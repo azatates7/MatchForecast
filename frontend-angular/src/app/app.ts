@@ -79,7 +79,6 @@ export class App {
   // Önbelleği Sil yalnızca cache.clear yetkisi olana görünür (Admin dahil; API de aynı yetkiyi ister).
   protected readonly canClearCache = computed(() => hasPermission(this.me(), 'cache.clear'));
   // Fikstür ID'leri yalnızca Admin'e gösterilir (API-Football'da maçı sorgulamak, log ve Redis anahtarlarını bulmak için).
-  protected readonly isAdmin = computed(() => this.me()?.roles.includes('Admin') ?? false);
   // Tarih seçimi: matches.any-date yetkisi (Admin dahil) yoksa yalnızca bugün ve yarın (API de aynı kuralı uygular).
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.

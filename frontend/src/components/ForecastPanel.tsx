@@ -140,7 +140,6 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
             </div>
           </div>
         )}
-        <p className="context-note">{t('context.note')}</p>
       </div>
     </section>
   )

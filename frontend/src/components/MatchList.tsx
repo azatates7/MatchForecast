@@ -14,8 +14,6 @@ interface Props {
   now: number
   /** Liste boşken gösterilecek metin (misafir gün/lig seçemediği için ona özel metin verilir) */
   emptyText?: string
-  /** true: her maçın altında fikstür ID'si (yalnızca Admin) */
-  showIds?: boolean
   /** Tahmini önbellekte hazır (anında açılan) maçlar; sağda küçük bir işaretle gösterilir */
   analyzedIds?: ReadonlySet<number>
 }
@@ -23,7 +21,7 @@ interface Props {
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, showIds = false, analyzedIds }: Props) {
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds }: Props) {
   const { t, locale } = useI18n()
   if (loading) return <p className="note">{t('matches.loading')}</p>
   if (error) return <p className="note note-error">{error}</p>
@@ -63,7 +61,6 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                     <span className="match-teams">
                       <span>{m.homeTeam}</span>
                       <span>{m.awayTeam}</span>
-                      {showIds && <span className="match-id">#{m.id}</span>}
                     </span>
                     {score && (
                       <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>

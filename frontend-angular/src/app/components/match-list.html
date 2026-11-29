@@ -27,9 +27,6 @@
                 <span class="match-teams">
                   <span>{{ m.homeTeam }}</span>
                   <span>{{ m.awayTeam }}</span>
-                  @if (showIds()) {
-                    <span class="match-id">#{{ m.id }}</span>
-                  }
                 </span>
                 @if (liveScore(m); as score) {
                   <span class="match-score" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">

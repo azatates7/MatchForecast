@@ -19,8 +19,6 @@ export class MatchList {
 
   /** Liste boşken gösterilecek metin (misafir gün/lig seçemediği için ona özel metin verilir) */
   readonly emptyText = input<string>();
-  /** true: her maçın altında fikstür ID'si (yalnızca Admin) */
-  readonly showIds = input(false);
   /** Tahmini önbellekte hazır (anında açılan) maçlar; sağda küçük bir işaretle gösterilir */
   readonly analyzedIds = input<ReadonlySet<number>>(new Set());
   readonly select = output<number>();

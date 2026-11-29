@@ -90,7 +90,6 @@
             [fetchedAt]="fetchedAt()"
             [now]="now()"
             [emptyText]="isGuest() ? i18n.t('guest.noMatches') : undefined"
-            [showIds]="isAdmin()"
             [analyzedIds]="analyzed()"
             (select)="selectMatch($event)"
           />
