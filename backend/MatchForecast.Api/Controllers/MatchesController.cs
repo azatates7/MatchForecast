@@ -83,7 +83,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return DateNotAllowed();
 
         var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct);
-        return Ok(result);
+        return Ok(result.Select(ForViewer).ToList());
     }
 
     /// <summary>Maç için AI tahmini üretir (gol/korner/kart beklentileri ve 10 tahmin); refresh=true ise önbelleği atlar.</summary>
@@ -107,8 +107,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct);
         await dailyLimit.RecordAsync(User, id);
-        return Ok(result);
+        return Ok(ForViewer(result));
     }
+
+    // Piyasa karşılaştırması deneme aşamasında: yalnızca forecast.market yetkisi olanlara (Admin dahil) döner. Önbellekteki kayıt herkes için ortaktır, alan burada çıkarılır.
+    private ForecastResult ForViewer(ForecastResult result) =>
+        result.Market is null || PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket) ? result : result with { Market = null };
 
     private ObjectResult DateNotAllowed() => Problem(statusCode: StatusCodes.Status400BadRequest,
         detail: Lang.T("Yalnızca bugünün ve yarının maçları görüntülenebilir.", "Only today's and tomorrow's matches can be viewed."));

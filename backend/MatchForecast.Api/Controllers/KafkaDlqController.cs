@@ -33,6 +33,7 @@ public sealed class KafkaDlqController(KafkaDlqService dlq) : ControllerBase
     public async Task<IActionResult> Dismiss(int partition, long offset)
     {
         await dlq.DismissAsync(partition, offset);
+        
         return NoContent();
     }
 

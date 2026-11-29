@@ -6,6 +6,7 @@ import {
   hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
+import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
 import { isLive, liveScore, minuteLabel } from '../core/match-status';
 import { StatsTable } from './stats-table';
 
@@ -35,6 +36,14 @@ export class ForecastPanel {
       this.linkCopied.set(true);
       setTimeout(() => this.linkCopied.set(false), 1500);
     }, () => undefined);
+  }
+
+  // Piyasa karşılaştırması (React: ForecastPanel içindeki Market); deneme aşaması, yalnızca Admin'e gelir.
+  protected readonly marketLabel = MARKET_LABEL;
+  protected readonly marketDivergence = MARKET_DIVERGENCE;
+  protected readonly isDivergent = isDivergent;
+  protected odd(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   // Hakem ve kart eğilimi (React: ForecastPanel içindeki Referee). Yalnızca bulunan bilgiler gösterilir.

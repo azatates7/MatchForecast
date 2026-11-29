@@ -25,6 +25,8 @@ public static class PermissionKeys
     public const string MatchesAnyDate = "matches.any-date";
     public const string KafkaManage = "kafka.manage";
     public const string ForecastUnlimited = "forecast.unlimited";
+    public const string ForecastMarket = "forecast.market";
+    public const string JobsManage = "jobs.manage";
 }
 
 /*
@@ -46,7 +48,9 @@ public static class PermissionSeed
         Define(PermissionKeys.AccuracyView, "Tahmin isabetini görüntüleme", "View forecast accuracy", "Yönetim panelindeki tahmin isabet raporu (biten maçların sonuçlarıyla karşılaştırma)."),
         Define(PermissionKeys.MatchesAnyDate, "Tüm tarihlerin maçlarını görme", "View matches of any date", "Maç listesinde bugün ve yarın dışındaki tarihleri (geçmiş dahil) seçebilir."),
         Define(PermissionKeys.KafkaManage, "Kafka hatalı kayıtlarını yönetme", "Manage Kafka failed messages", "Yönetim panelinde Kafka DLQ kayıtlarını görür ve yeniden işler."),
-        Define(PermissionKeys.ForecastUnlimited, "Sınırsız maç analizi", "Unlimited match analyses", "Günlük maç analizi sınırına (Forecast:DailyMatchLimit) tabi olmaz; toplu popüler tahmin ucunu kullanabilir.")
+        Define(PermissionKeys.ForecastUnlimited, "Sınırsız maç analizi", "Unlimited match analyses", "Günlük maç analizi sınırına (Forecast:DailyMatchLimit) tabi olmaz; toplu popüler tahmin ucunu kullanabilir."),
+        Define(PermissionKeys.ForecastMarket, "Piyasa karşılaştırmasını görme", "View market comparison", "Tahmin ekranında model ile bahis oranlarının karşılaştırmasını ve harmanlanmış olasılıkları görür."),
+        Define(PermissionKeys.JobsManage, "Zamanlanmış işleri yönetme", "Manage scheduled jobs", "Gece maç analizi işinin son çalışmasını görür ve işi elle başlatır.")
     ];
 
     private static Permission Define(string key, string name, string nameEn, string description) =>

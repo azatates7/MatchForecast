@@ -74,6 +74,26 @@ export interface ForecastResult {
   generatedAt: string
   /** Eksik oyuncu raporu; eski kayıtlarda yok */
   absences?: AbsenceReport | null
+  /** Model ile bahis piyasasının karşılaştırması; yalnızca forecast.market yetkisi olanlara (Admin) gelir */
+  market?: MarketComparison | null
+}
+
+export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'
+
+/** Bir seçenek için model, piyasa (marjı çıkarılmış, bahis şirketlerinin ortalaması) ve harman olasılıkları (%) */
+export interface MarketLine {
+  key: MarketKey
+  model: number
+  market: number
+  blended: number
+  averageOdd: number
+}
+
+export interface MarketComparison {
+  bookmakers: number
+  /** Harmanda piyasanın payı (%) */
+  marketWeightPercent: number
+  lines: MarketLine[]
 }
 
 export interface AuthConfigResponse {
@@ -307,7 +327,9 @@ export interface KafkaDlqReplayResult {
   failed: number
 }
 
-// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport). state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
+// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
+// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -320,9 +342,7 @@ export interface AbsenceReport {
 }
 
 /**
- * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L.
- * venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması.
- * lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
+ * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L. venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması. lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
  */
 export interface TeamForm {
   team: string

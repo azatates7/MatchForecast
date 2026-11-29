@@ -734,6 +734,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .stats-note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
+/* Piyasa karşılaştırması (oran harmanlama; yalnızca admin): istatistik tablosu biçimini kullanır */
+.market { margin: 1.25rem 0 0; }
+.market .absences-note { margin-bottom: 0.5rem; }
+.market-admin-tag { margin-left: 0.5rem; vertical-align: middle; color: var(--card); }
+.market-divergent { margin-left: 0.4rem; color: var(--danger); }
+
 .muted { color: var(--muted); }
 
 .forecast-foot {

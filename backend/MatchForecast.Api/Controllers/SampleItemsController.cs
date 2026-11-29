@@ -37,6 +37,7 @@ public sealed class SampleItemsController(AppDbContext db) : ControllerBase
         var item = new SampleItem { Name = request.Name, Description = request.Description };
         db.SampleItems.Add(item);
         await db.SaveChangesAsync(ct); // Id ve CreatedAt veritabanından geri okunur.
+
         return CreatedAtAction(nameof(Get), new { id = item.Id }, item);
     }
 
@@ -50,6 +51,7 @@ public sealed class SampleItemsController(AppDbContext db) : ControllerBase
         item.Name = request.Name;
         item.Description = request.Description;
         await db.SaveChangesAsync(ct);
+        
         return NoContent();
     }
 

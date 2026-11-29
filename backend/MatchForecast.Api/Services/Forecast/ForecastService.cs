@@ -15,8 +15,9 @@ namespace MatchForecast.Api.Services.Forecast;
  * 2. Model, metriklerin beklenen değerlerini JSON olarak verir.
  * 3. ProjectionBuilder değerleri doğrular, Poisson ile aralık ve olasılıkları hesaplar.
  * 4. PredictionSelector katalogdan tahmin listesini seçer.
- * 5. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
- * Oran artık kullanılmaz; tahmin başına API-Football oran isteği yapılmaz.
+ * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
+ *    (forecast.market yetkisi); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
+ * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
  */
 public sealed class ForecastService(
     IOddsProvider odds,
@@ -126,10 +127,27 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("Yapay zeka geçerli bir tahmin üretmedi, tekrar deneyin.", "The AI did not produce a valid forecast, please try again."));
         }
 
-        var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats, predictions, DateTimeOffset.Now, absences);
+        var market = MarketBlender.Compare(projection, await GetMarketOddsAsync(fixtureId, ct), opt.MarketWeight);
+        var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats, predictions, DateTimeOffset.Now, absences, market);
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, DateTime.Now));
         await SaveAsync(result);
         return result;
+    }
+
+    // Fail-open: oran alınamazsa (kota, ağ, sağlayıcı hatası) karşılaştırma olmadan devam edilir.
+    private async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
+    {
+        if (!forecastOptions.Value.MarketComparison)
+            return null;
+        try
+        {
+            return await odds.GetMarketOddsAsync(fixtureId, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Market odds for fixture {FixtureId} could not be loaded; forecasting without market comparison.", fixtureId);
+            return null;
+        }
     }
 
     // Fail-open: araştırma hata verirse (veya null dönerse) tahmin yine üretilir; prompt'ta "bilgi alınamadı" yazar.

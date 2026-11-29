@@ -1,0 +1,102 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace MatchForecast.Api.Services.ApiFootball;
+
+/// <param name="Probability">Marjı çıkarılmış olasılık (0-1), bahis şirketlerinin ortalaması</param>
+/// <param name="AverageOdd">Ortalama oran</param>
+public sealed record MarketPrice(double Probability, double AverageOdd);
+
+/// <param name="Bookmakers">Maç sonucu (1X2) oranı bulunan bahis şirketi sayısı; 0 = oran yok</param>
+public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes)
+{
+    public static readonly MarketOdds Empty = new(0, null, null, null, null, null);
+}
+
+/*
+ * API-Football /odds?fixture={id} cevabını ayrıştırır. Her bahis şirketi için:
+ * 1. Oranlar ima edilen olasılığa çevrilir (1 / oran). Toplamları 1'den büyüktür; fark şirketin marjıdır.
+ * 2. Aynı pazarın seçenekleri toplamı 1 olacak şekilde orantılı ölçeklenir (marj çıkarılır).
+ * Sonra şirketlerin olasılıkları ve oranları ortalanır. Bir pazarın seçeneklerinden biri eksik veya geçersizse o şirketin o pazarı atlanır.
+ * Pazarlar: Match Winner (id 1: Home/Draw/Away), Goals Over/Under (id 5: Over 2.5/Under 2.5), Both Teams Score (id 8: Yes/No).
+ */
+public static class MarketOddsParser
+{
+    private const int MatchWinnerId = 1;
+    private const int OverUnderId = 5;
+    private const int BttsId = 8;
+
+    public static MarketOdds Parse(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() == 0)
+            return MarketOdds.Empty;
+        if (!response[0].TryGetProperty("bookmakers", out var bookmakers) || bookmakers.ValueKind != JsonValueKind.Array)
+            return MarketOdds.Empty;
+
+        var result = new Accumulator(3);
+        var over = new Accumulator(2);
+        var btts = new Accumulator(2);
+
+        foreach (var bookmaker in bookmakers.EnumerateArray())
+        {
+            if (!bookmaker.TryGetProperty("bets", out var bets) || bets.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var bet in bets.EnumerateArray())
+            {
+                var id = bet.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Number ? idEl.GetInt32() : 0;
+                if (!bet.TryGetProperty("values", out var values) || values.ValueKind != JsonValueKind.Array)
+                    continue;
+
+                switch (id)
+                {
+                    case MatchWinnerId: result.Add(Odds(values, "Home", "Draw", "Away")); break;
+                    case OverUnderId: over.Add(Odds(values, "Over 2.5", "Under 2.5")); break;
+                    case BttsId: btts.Add(Odds(values, "Yes", "No")); break;
+                }
+            }
+        }
+
+        return new MarketOdds(result.Count, result.Price(0), result.Price(1), result.Price(2), over.Price(0), btts.Price(0));
+    }
+
+    // İstenen seçeneklerin oranları, verilen sırayla; biri eksik veya 1'den küçük/eşitse null.
+    private static double[]? Odds(JsonElement values, params string[] names)
+    {
+        var odds = new double[names.Length];
+        for (var i = 0; i < names.Length; i++)
+        {
+            var match = values.EnumerateArray().FirstOrDefault(v =>
+                v.TryGetProperty("value", out var name) && string.Equals(name.ToString(), names[i], StringComparison.OrdinalIgnoreCase));
+            if (match.ValueKind != JsonValueKind.Object || !match.TryGetProperty("odd", out var oddEl)
+                || !double.TryParse(oddEl.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var odd) || odd <= 1)
+                return null;
+            odds[i] = odd;
+        }
+        return odds;
+    }
+
+    private sealed class Accumulator(int size)
+    {
+        private readonly double[] _probability = new double[size];
+        private readonly double[] _odd = new double[size];
+
+        public int Count { get; private set; }
+
+        public void Add(double[]? odds)
+        {
+            if (odds is null) return;
+            var implied = odds.Select(o => 1 / o).ToArray();
+            var total = implied.Sum();
+            for (var i = 0; i < odds.Length; i++)
+            {
+                _probability[i] += implied[i] / total;
+                _odd[i] += odds[i];
+            }
+            Count++;
+        }
+
+        public MarketPrice? Price(int index) =>
+            Count == 0 ? null : new MarketPrice(_probability[index] / Count, Math.Round(_odd[index] / Count, 2));
+    }
+}

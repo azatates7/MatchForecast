@@ -33,6 +33,7 @@ public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment h
             query = query.Where(x => x.TargetProject == targetProject);
 
         var items = await query.OrderBy(x => x.TargetProject).ThenBy(x => x.Key).ToListAsync(ct);
+        
         return items.Select(ToResponse).ToList();
     }
 

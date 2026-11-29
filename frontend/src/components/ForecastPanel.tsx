@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import type { AbsenceReport, ForecastResult, MatchSummary, OutcomeProbabilities, RefereeInfo } from '../types'
+import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo } from '../types'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
@@ -7,6 +7,7 @@ import {
   hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
+import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
 import { isLive, liveScore, minuteLabel } from './MatchStatus'
 
 interface Props {
@@ -70,6 +71,55 @@ function Outcomes({ o }: { o: OutcomeProbabilities }) {
       <p className="btts">
         {t('outcome.btts')} <strong>{t('outcome.yes')} {pct(o.bttsYes)}</strong> · {t('outcome.no')} {pct(100 - o.bttsYes)}
       </p>
+    </section>
+  )
+}
+
+/*
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ */
+function Market({ m }: { m: MarketComparison }) {
+  const { t, pct, locale } = useI18n()
+  const odd = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return (
+    <section className="market">
+      <h3 className="section-title">
+        {t('market.title')}
+        <span className="absence-tag market-admin-tag">{t('market.adminOnly')}</span>
+      </h3>
+      <p className="absences-note">{t('market.adminNote')}</p>
+      <div className="stats-scroll">
+        <table className="stats-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('market.option')}</th>
+              <th scope="col" className="num">{t('market.model')}</th>
+              <th scope="col" className="num">{t('market.market')}</th>
+              <th scope="col" className="num">{t('market.odd')}</th>
+              <th scope="col" className="num">{t('market.blended')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.lines.map(l => (
+              <tr key={l.key}>
+                <th scope="row">
+                  {t(MARKET_LABEL[l.key])}
+                  {isDivergent(l) && (
+                    <span className="absence-tag market-divergent" title={t('market.divergentHint', { n: MARKET_DIVERGENCE })}>
+                      {t('market.divergent')}
+                    </span>
+                  )}
+                </th>
+                <td className="num">{pct(l.model)}</td>
+                <td className="num">{pct(l.market)}</td>
+                <td className="num">{odd(l.averageOdd)}</td>
+                <td className="num"><strong>{pct(l.blended)}</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="stats-note">{t('market.source', { n: m.bookmakers, w: m.marketWeightPercent })}</p>
     </section>
   )
 }
@@ -321,6 +371,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
 
           <Outcomes o={forecast.outcomes} />
+          {forecast.market && <Market m={forecast.market} />}
 
           <h3 className="section-title">{t('forecast.top', { n: forecast.predictions.length })}</h3>
           <ol className="picks">

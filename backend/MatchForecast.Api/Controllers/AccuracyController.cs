@@ -10,8 +10,7 @@ namespace MatchForecast.Api.Controllers;
 
 /*
  * Tahmin isabet raporu: dönemde başlamış maçların tahminleri, toplanan sonuçlarla (match_results) karşılaştırılır.
- * Yalnızca accuracy.view yetkisi (Admin örtük olarak sahip) ile açılır. Hesap bellekte yapılır (AccuracyReportBuilder);
- * satır sayısı küçüktür (günde en fazla birkaç yüz tahmin, en fazla 180 gün).
+ * Yalnızca accuracy.view yetkisi (Admin örtük olarak sahip) ile açılır. Hesap bellekte yapılır (AccuracyReportBuilder); satır sayısı küçüktür (günde en fazla birkaç yüz tahmin, en fazla 180 gün).
  */
 [ApiController]
 [Route("api/accuracy")]

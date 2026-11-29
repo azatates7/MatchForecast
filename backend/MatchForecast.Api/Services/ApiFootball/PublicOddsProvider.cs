@@ -41,6 +41,9 @@ public sealed class PublicOddsProvider(HttpClient http, IMemoryCache cache, ILog
             .ToList();
     }
 
+    // Bu sağlayıcıda oran yok; piyasa karşılaştırması gösterilmez.
+    public Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct) => Task.FromResult<MarketOdds?>(null);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         // Not required for current workflows; implement a simple lookup in cached list.

@@ -546,8 +546,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 /*
- * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler).
- * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
+ * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler). Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
  */
 .forecast { max-width: 76rem; }
 
@@ -734,6 +733,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .stats-note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
+/* Piyasa karşılaştırması (oran harmanlama; yalnızca admin): istatistik tablosu biçimini kullanır */
+.market { margin: 1.25rem 0 0; }
+.market .absences-note { margin-bottom: 0.5rem; }
+.market-admin-tag { margin-left: 0.5rem; vertical-align: middle; color: var(--card); }
+.market-divergent { margin-left: 0.4rem; color: var(--danger); }
+
 .muted { color: var(--muted); }
 
 .forecast-foot {
@@ -865,7 +870,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .context-team:last-child { margin-bottom: 0; }
 .context-team-name { font-weight: 600; min-width: 9.5rem; }
 .context-muted { color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
-.context-note { margin: 0; color: var(--muted); font-size: 0.8rem; }
 .context-row .absence-tag { white-space: nowrap; margin-left: 0.25rem; }
 .form-results { display: inline-flex; gap: 3px; }
 .form-result { width: 1.15rem; height: 1.15rem; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; }

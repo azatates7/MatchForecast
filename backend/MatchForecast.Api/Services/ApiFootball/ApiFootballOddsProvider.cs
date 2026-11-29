@@ -8,7 +8,7 @@ using MatchForecast.Api.Services.Redis;
 
 namespace MatchForecast.Api.Services.ApiFootball;
 
-// API-Football (api-sports.io v3) üzerinden fikstürleri çeker; kota için sonuçlar Redis'te önbelleğe alınır. Oranlar artık kullanılmaz.
+// API-Football (api-sports.io v3) üzerinden fikstürleri ve maç öncesi oranları çeker; kota için sonuçlar Redis'te önbelleğe alınır.
 public sealed class ApiFootballOddsProvider(
     HttpClient http,
     IRedisCacheService cache,
@@ -18,6 +18,9 @@ public sealed class ApiFootballOddsProvider(
     private readonly OddsProviderOptions _opt = options.Value;
     private TimeSpan CacheTtl => TimeSpan.FromMinutes(_opt.CacheMinutes);
     private static readonly TimeSpan LiveCacheTtl = TimeSpan.FromMinutes(1);
+
+    // API-Football maç öncesi oranları yaklaşık 3 saatte bir günceller; 1 saat hem güncel hem kotaya dost.
+    private static readonly TimeSpan OddsCacheTtl = TimeSpan.FromHours(1);
 
     private static readonly HashSet<string> PopularLeagues = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -80,6 +83,20 @@ public sealed class ApiFootballOddsProvider(
         var match = ParseFixture(items[0]);
         await cache.SetAsync(key, match, CacheTtl);
         return match;
+    }
+
+    // Oran yoksa (ör. alt lig, çok uzak tarih) boş sonuç da önbelleğe alınır; aynı maç için tekrar tekrar istek yapılmaz.
+    public async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
+    {
+        var key = $"odds:v1:{fixtureId}";
+        var cached = await cache.GetAsync<MarketOdds>(key);
+        if (cached is not null)
+            return cached.Bookmakers == 0 ? null : cached;
+
+        using var doc = await GetAsync($"odds?fixture={fixtureId}", ct);
+        var odds = MarketOddsParser.Parse(doc.RootElement);
+        await cache.SetAsync(key, odds, OddsCacheTtl);
+        return odds.Bookmakers == 0 ? null : odds;
     }
 
     private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)

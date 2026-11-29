@@ -71,6 +71,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
         group.Description = request.Description;
         group.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -93,6 +94,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
 
         db.Groups.Remove(group);
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -125,6 +127,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
 
         group.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -156,6 +159,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
 
         group.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        
         return NoContent();
     }
 

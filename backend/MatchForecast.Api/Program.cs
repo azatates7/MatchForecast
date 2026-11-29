@@ -1,3 +1,4 @@
+using Hangfire;
 using MatchForecast.Models.Common;
 using System.Globalization;
 using System.Text;
@@ -273,14 +274,14 @@ try
     builder.Services.AddOptions<ForecastOptions>()
         .Bind(builder.Configuration.GetSection(ForecastOptions.Section))
         .Validate(o => o.PredictionCount >= 1, "Forecast:PredictionCount en az 1 olmalı.")
-        .Validate(o => o.MinPickProbability is >= 0 and <= 100 
-                       && o.MaxPickProbability is >= 0 and <= 100
+        .Validate(o => o.MinPickProbability is >= 0 and <= 100 && o.MaxPickProbability is >= 0 and <= 100
                        && o.MinPickProbability <= o.MaxPickProbability,
             "Forecast:MinPickProbability/MaxPickProbability 0-100 arasında olmalı ve Min <= Max olmalı.")
         .Validate(o => o.MinShownProbability is >= 0 and <= 100, "Forecast:MinShownProbability 0-100 arasında olmalı.")
         .Validate(o => o.DixonColesRho is >= -0.2 and <= 0, "Forecast:DixonColesRho -0,2 ile 0 arasında olmalı.")
         .Validate(o => o.CornersDispersion >= 0 && o.YellowCardsDispersion >= 0, "Forecast:CornersDispersion ve YellowCardsDispersion negatif olamaz.")
         .Validate(o => o.DailyMatchLimit >= 0, "Forecast:DailyMatchLimit negatif olamaz (0 = sınır yok).")
+        .Validate(o => o.MarketWeight is >= 0 and <= 1, "Forecast:MarketWeight 0 ile 1 arasında olmalı.")
         .ValidateOnStart();
     /*
      * Tahminlerin kalıcı kaydı. Kafka kapalıyken (varsayılan) ForecastService doğrudan ForecastStore'a yazar.
@@ -350,6 +351,24 @@ try
     // Girişte günün Süper Lig tahminlerini arka planda önceden üretir (Forecast:PrewarmOnLogin).
     builder.Services.AddSingleton<ForecastPrewarmQueue>();
     builder.Services.AddHostedService<ForecastPrewarmWorker>();
+
+    /*
+     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API tam çalışma saatinde kapalıysa o geceki çalışma kaçar (POST /api/admin/jobs/daily-forecasts/run ile elle başlatılır).
+     * Dashboard açılmaz; son çalışma GET /api/admin/jobs/daily-forecasts ve loglardan izlenir.
+     */
+    builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
+    var dailyForecast = builder.Configuration.GetSection(DailyForecastOptions.Section).Get<DailyForecastOptions>() ?? new DailyForecastOptions();
+    if (dailyForecast.Enabled)
+    {
+        builder.Services.AddHangfire(c => c
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseInMemoryStorage());
+        // Tek worker: AI'a aynı anda tek istek gider, iş sırayla ilerler.
+        builder.Services.AddHangfireServer(o => o.WorkerCount = 1);
+        builder.Services.AddScoped<DailyForecastJob>();
+    }
 
     // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
     builder.Services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>
@@ -480,6 +499,15 @@ try
         {
             c.SwaggerEndpoint("/swagger/v1/swagger.json", "MatchForecast API v1");
         });
+    }
+
+    if (dailyForecast.Enabled)
+    {
+        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<DailyForecastJob>(
+            DailyForecastJob.RecurringJobId,
+            job => job.RunAsync(CancellationToken.None), // Hangfire çalışırken kendi iptal token'ını verir.
+            dailyForecast.Cron,
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(dailyForecast.TimeZone) });
     }
 
     app.UseCors();

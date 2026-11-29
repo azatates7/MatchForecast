@@ -6,7 +6,6 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -135,6 +134,7 @@ public sealed class UsersController(
         user.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
+
         return NoContent();
     }
 
@@ -179,6 +179,7 @@ public sealed class UsersController(
 
         user.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -207,6 +208,7 @@ public sealed class UsersController(
 
         user.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        
         return NoContent();
     }
 

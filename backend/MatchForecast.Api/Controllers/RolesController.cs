@@ -79,6 +79,7 @@ public sealed class RolesController(AppDbContext db) : ControllerBase
         role.Description = request.Description;
         role.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -105,6 +106,7 @@ public sealed class RolesController(AppDbContext db) : ControllerBase
 
         db.Roles.Remove(role);
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -130,6 +132,7 @@ public sealed class RolesController(AppDbContext db) : ControllerBase
 
         role.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
+        
         return NoContent();
     }
 

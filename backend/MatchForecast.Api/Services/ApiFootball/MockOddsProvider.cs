@@ -33,6 +33,9 @@ public sealed class MockOddsProvider : IOddsProvider
             .Where(m => !MatchStatus.IsFinished(m.Status))
             .OrderBy(m => m.Kickoff);
 
+    // Bu sağlayıcıda oran yok; piyasa karşılaştırması gösterilmez.
+    public Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct) => Task.FromResult<MarketOdds?>(null);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         var s = Seed.FirstOrDefault(x => x.Id == fixtureId);

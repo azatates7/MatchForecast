@@ -5,8 +5,7 @@ namespace MatchForecast.Api.Options;
  * - Username: Gmail adresi (ör. ornek@gmail.com).
  * - Password: Gmail hesap şifresi DEĞİL, 16 haneli "Uygulama Şifresi" (App Password). Google normal şifreyle
  *   SMTP girişine izin vermez; hesapta 2 Adımlı Doğrulama açık olmalı. user-secrets'ta tutulmalı, appsettings'e yazılmamalı.
- * - FromAddress: Boşsa Username kullanılır. Gmail, gönderen adresini oturum açılan hesapla (veya hesapta tanımlı
- *   bir alias ile) değiştirir; farklı bir adres yazmak işe yaramaz.
+ * - FromAddress: Boşsa Username kullanılır. Gmail, gönderen adresini oturum açılan hesapla (veya hesapta tanımlı bir alias ile) değiştirir; farklı bir adres yazmak işe yaramaz.
  * - AdminEmails: Bildirimin gideceği adres(ler).
  * - ThrottleMinutes: Aynı hata (aynı status + exception tipi + mesaj) bu süre içinde tekrar olursa yeniden mail atılmaz.
  *   Örneğin Gemini 10 dk boyunca 503 dönerse, popüler maç toplu tahmini onlarca mail üretmez.
