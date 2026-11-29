@@ -11,8 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatchForecast.Tests;
 
 /*
- * Her test WithTestJwt/CreateAuthorizedClient ile yeni bir host (dolayısıyla yeni, boş rate limiter sayaçları) kullanır;
- * testler birbirinin hakkını tüketmez. Limitler appsettings varsayılanlarıdır (token: 10/dk, cache: 2/60 dk).
+ * Her test WithTestJwt/CreateAuthorizedClient ile yeni bir host (dolayısıyla yeni, boş rate limiter sayaçları) kullanır; testler birbirinin hakkını tüketmez. Limitler appsettings varsayılanlarıdır (token: 10/dk, cache: 2/60 dk).
  */
 public class RateLimitingIntegrationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {

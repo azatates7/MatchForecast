@@ -15,8 +15,7 @@ using Xunit;
 namespace MatchForecast.Tests;
 
 /*
- * Consumer'ın Kafka'dan bağımsız kısmı: mesaj gövdesinin okunması ve DB'ye yazılması. Consume döngüsü gerçek bir broker
- * ister; o kısım docker compose ile elle doğrulanır (README'deki "Kafka" bölümü).
+ * Consumer'ın Kafka'dan bağımsız kısmı: mesaj gövdesinin okunması ve DB'ye yazılması. Consume döngüsü gerçek bir broker ister; o kısım docker compose ile elle doğrulanır (README'deki "Kafka" bölümü).
  */
 public class ForecastPersistenceConsumerTests
 {

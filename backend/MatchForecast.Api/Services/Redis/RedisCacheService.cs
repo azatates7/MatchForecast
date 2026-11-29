@@ -19,6 +19,12 @@ public interface IRedisCacheService
     // Anahtar yoksa oluşturur ve true döner (SET NX + süre); varsa veya Redis'e ulaşılamazsa false. Basit dağıtık kilit için.
     Task<bool> TryLockAsync(string key, TimeSpan ttl);
 
+    // Kümede üye var mı ve kümede kaç üye var (SISMEMBER + SCARD). Redis'e ulaşılamazsa null.
+    Task<(bool Contains, long Count)?> SetInfoAsync(string key, string member);
+
+    // Kümeye üye ekler ve anahtarın süresini ayarlar (SADD + EXPIRE). Hata yutulur (loglanır).
+    Task SetAddAsync(string key, string member, TimeSpan ttl);
+
     // Uygulamanın önekiyle (Redis:InstanceName) başlayan tüm key'leri siler, silinen key sayısını döner.
     Task<long> ClearAsync();
 }
@@ -88,6 +94,36 @@ public sealed class RedisCacheService(
         {
             logger.LogWarning(ex, "Redis lock failed for key {Key}.", key);
             return false;
+        }
+    }
+
+    public async Task<(bool Contains, long Count)?> SetInfoAsync(string key, string member)
+    {
+        try
+        {
+            var db = Database;
+            var contains = db.SetContainsAsync(Prefixed(key), member);
+            var count = db.SetLengthAsync(Prefixed(key));
+            return (await contains, await count);
+        }
+        catch (Exception ex) when (IsCacheFailure(ex))
+        {
+            logger.LogWarning(ex, "Redis set read failed for key {Key}.", key);
+            return null;
+        }
+    }
+
+    public async Task SetAddAsync(string key, string member, TimeSpan ttl)
+    {
+        try
+        {
+            var db = Database;
+            await db.SetAddAsync(Prefixed(key), member);
+            await db.KeyExpireAsync(Prefixed(key), ttl);
+        }
+        catch (Exception ex) when (IsCacheFailure(ex))
+        {
+            logger.LogWarning(ex, "Redis set write failed for key {Key}.", key);
         }
     }
 

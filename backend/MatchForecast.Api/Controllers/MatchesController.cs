@@ -7,7 +7,6 @@ using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Security.Guest;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -15,7 +14,7 @@ namespace MatchForecast.Api.Controllers;
 
 [ApiController]
 [Route("api/matches")]
-public sealed class MatchesController(IOddsProvider odds, ForecastService forecastService, IRedisCacheService cache) : ControllerBase
+public sealed class MatchesController(IOddsProvider odds, ForecastService forecastService, IRedisCacheService cache, ForecastDailyLimit dailyLimit) : ControllerBase
 {
     // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
     private const int MaxPopularCount = 10;
@@ -74,7 +73,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// <summary>Günün popüler maçları için toplu tahmin üretir.</summary>
     [HttpGet("popular/forecasts")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
-    [Authorize(Policy = GuestAccess.NotGuestPolicy)] // Toplu AI çağrısı; misafire kapalı.
+    // Toplu AI çağrısı (10 maça kadar); günlük maç sınırını atlamasın diye yalnızca sınırsız kullanıcılara (Admin dahil) açık. Misafire kapalı.
+    [RequirePermission(PermissionKeys.ForecastUnlimited)]
     public async Task<ActionResult<IReadOnlyList<ForecastResult>>> GetPopularForecasts(
         [FromQuery] string? date, [FromQuery] int? count, [FromQuery] bool? refresh, CancellationToken ct)
     {
@@ -99,7 +99,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         }
 
+        // Günlük maç sınırı (ForecastDailyLimit): bugün açılmış maçlar sınırdan bağımsız tekrar açılır.
+        if (!await dailyLimit.CanOpenAsync(User, id))
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: Lang.T(
+                $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
+                $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
+
         var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct);
+        await dailyLimit.RecordAsync(User, id);
         return Ok(result);
     }
 
@@ -110,8 +117,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Önbelleği atlayıp AI'ı yeniden çağırmak forecast.refresh yetkisi (Admin dahil) ister; diğerleri için refresh yok sayılır.
-     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından
-     * normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
+     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
      */
     private bool CanRefresh(bool? refresh) => refresh == true && PermissionPolicy.HasPermission(User, PermissionKeys.ForecastRefresh);
 

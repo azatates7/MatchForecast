@@ -273,12 +273,14 @@ try
     builder.Services.AddOptions<ForecastOptions>()
         .Bind(builder.Configuration.GetSection(ForecastOptions.Section))
         .Validate(o => o.PredictionCount >= 1, "Forecast:PredictionCount en az 1 olmalı.")
-        .Validate(o => o.MinPickProbability is >= 0 and <= 100 && o.MaxPickProbability is >= 0 and <= 100
+        .Validate(o => o.MinPickProbability is >= 0 and <= 100 
+                       && o.MaxPickProbability is >= 0 and <= 100
                        && o.MinPickProbability <= o.MaxPickProbability,
             "Forecast:MinPickProbability/MaxPickProbability 0-100 arasında olmalı ve Min <= Max olmalı.")
         .Validate(o => o.MinShownProbability is >= 0 and <= 100, "Forecast:MinShownProbability 0-100 arasında olmalı.")
         .Validate(o => o.DixonColesRho is >= -0.2 and <= 0, "Forecast:DixonColesRho -0,2 ile 0 arasında olmalı.")
         .Validate(o => o.CornersDispersion >= 0 && o.YellowCardsDispersion >= 0, "Forecast:CornersDispersion ve YellowCardsDispersion negatif olamaz.")
+        .Validate(o => o.DailyMatchLimit >= 0, "Forecast:DailyMatchLimit negatif olamaz (0 = sınır yok).")
         .ValidateOnStart();
     /*
      * Tahminlerin kalıcı kaydı. Kafka kapalıyken (varsayılan) ForecastService doğrudan ForecastStore'a yazar.
@@ -328,8 +330,7 @@ try
             c.DefaultRequestHeaders.Add("x-goog-api-key", g.ApiKey);
     });
 
-    // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz,
-    // yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
+    // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz, yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
     builder.Services.AddHttpClient<ISourceLinkChecker, SourceLinkChecker>(c =>
         {
             c.Timeout = TimeSpan.FromSeconds(5);
@@ -344,6 +345,7 @@ try
             ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
         });
     builder.Services.AddScoped<ForecastService>();
+    builder.Services.AddSingleton<ForecastDailyLimit>();
 
     // Girişte günün Süper Lig tahminlerini arka planda önceden üretir (Forecast:PrewarmOnLogin).
     builder.Services.AddSingleton<ForecastPrewarmQueue>();

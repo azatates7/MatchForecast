@@ -95,6 +95,7 @@ internal static class TestAuth
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(userId, $"user{userId}", roles, permissions);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        
         return client;
     }
 
@@ -105,6 +106,7 @@ internal static class TestAuth
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", roles);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        
         return client;
     }
 }
@@ -118,6 +120,7 @@ internal sealed class FakeEmailSender : IEmailSender
     {
         foreach (var address in to)
             Sent.Enqueue((address, subject, body));
+        
         return Task.CompletedTask;
     }
 
@@ -129,6 +132,7 @@ internal sealed class FakeEmailSender : IEmailSender
             var mail = Sent.FirstOrDefault(m => m.To == to);
             if (mail.Body is not null)
                 return mail.Body;
+            
             await Task.Delay(100);
         }
         throw new TimeoutException($"{to} adresine e-posta gönderilmedi.");

@@ -23,7 +23,7 @@ public sealed class ForecastOptions
 
     public int PredictionCount { get; set; } = 10;
     public int MinPickProbability { get; set; } = 55;
-    public int MaxPickProbability { get; set; } = 95;
+    public int MaxPickProbability { get; set; } = 97;
     public int MinShownProbability { get; set; } = 51;
 
     public double DixonColesRho { get; set; } = -0.10;
@@ -38,4 +38,7 @@ public sealed class ForecastOptions
 
     // Girişte günün Süper Lig tahminlerini arka planda önceden üret (ForecastPrewarmWorker). false = kapalı.
     public bool PrewarmOnLogin { get; set; } = true;
+
+    // Kullanıcı başına günde analiz edilebilecek farklı maç sayısı (İstanbul gününe göre). Admin, misafir ve forecast.unlimited yetkisi olanlar muaftır. 0 = sınır yok. Ayrıntılar ForecastDailyLimit'te.
+    public int DailyMatchLimit { get; set; } = 5;
 }

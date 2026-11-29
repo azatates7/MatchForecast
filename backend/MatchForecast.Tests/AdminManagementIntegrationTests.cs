@@ -53,6 +53,7 @@ public class AdminManagementIntegrationTests(WebApplicationFactory<Program> fact
     private static async Task<T> InDbAsync<T>(Seeded seeded, Func<AppDbContext, Task<T>> action)
     {
         using var scope = seeded.Factory.Services.CreateScope();
+        
         return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
@@ -62,14 +63,17 @@ public class AdminManagementIntegrationTests(WebApplicationFactory<Program> fact
             var user = new User { UserName = userName, Email = $"{userName}@test.local" };
             foreach (var roleId in roleIds)
                 user.UserRoles.Add(new UserRole { RoleId = roleId });
+            
             db.Users.Add(user);
             await db.SaveChangesAsync();
+            
             return user.Id;
         });
 
     private static async Task<T> CreatedAsync<T>(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 

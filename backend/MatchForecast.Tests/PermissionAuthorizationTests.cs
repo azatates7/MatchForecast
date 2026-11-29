@@ -14,8 +14,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace MatchForecast.Tests;
 
 /*
- * Yetki tabanlı yetkilendirme: [RequirePermission] token'daki "perm" claim'ine bakar, Admin rolü her yetkiye sahiptir;
- * token'a yazılan yetkiler kullanıcının doğrudan ve grup üzerinden gelen rollerinden hesaplanır.
+ * Yetki tabanlı yetkilendirme: [RequirePermission] token'daki "perm" claim'ine bakar, Admin rolü her yetkiye sahiptir; token'a yazılan yetkiler kullanıcının doğrudan ve grup üzerinden gelen rollerinden hesaplanır.
  */
 public class PermissionAuthorizationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
@@ -135,6 +134,7 @@ public class PermissionAuthorizationTests(WebApplicationFactory<Program> factory
         var response = await client.PostAsJsonAsync("/api/auth/token", new { username = userName, password = TestAuth.Password });
         response.EnsureSuccessStatusCode();
         var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        
         return new JsonWebToken(token!.AccessToken).Claims
             .Where(c => c.Type == JwtTokenService.PermissionClaimType)
             .Select(c => c.Value)

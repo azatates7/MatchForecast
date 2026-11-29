@@ -27,6 +27,7 @@ public class EmailErrorNotifierTests
     {
         for (var i = 0; i < 50 && _sender.Invocations.Count < expected; i++)
             await Task.Delay(20);
+        
         await Task.Delay(100);
     }
 

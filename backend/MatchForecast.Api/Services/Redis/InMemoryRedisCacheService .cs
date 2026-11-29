@@ -7,6 +7,7 @@ namespace MatchForecast.Api.Services.Redis;
 public sealed class InMemoryRedisCacheService : IRedisCacheService
 {
     private readonly ConcurrentDictionary<string, string> _store = new();
+    private readonly Dictionary<string, HashSet<string>> _sets = new();
 
     public Task<T?> GetAsync<T>(string key) =>
         Task.FromResult(_store.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
@@ -28,10 +29,31 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
     // TTL uygulanmaz: kilit ancak RemoveAsync / ClearAsync ile kalkar.
     public Task<bool> TryLockAsync(string key, TimeSpan ttl) => Task.FromResult(_store.TryAdd(key, "\"1\""));
 
+    public Task<(bool Contains, long Count)?> SetInfoAsync(string key, string member)
+    {
+        lock (_sets)
+        {
+            (bool Contains, long Count)? info = _sets.TryGetValue(key, out var set) ? (set.Contains(member), (long)set.Count) : (false, 0L);
+            return Task.FromResult(info);
+        }
+    }
+
+    public Task SetAddAsync(string key, string member, TimeSpan ttl)
+    {
+        lock (_sets)
+        {
+            if (!_sets.TryGetValue(key, out var set))
+                _sets[key] = set = new HashSet<string>();
+            set.Add(member);
+        }
+        return Task.CompletedTask;
+    }
+
     public Task<long> ClearAsync()
     {
-        long count = _store.Count;
+        long count = _store.Count + _sets.Count;
         _store.Clear();
+        lock (_sets) _sets.Clear();
         return Task.FromResult(count);
     }
 }
