@@ -90,6 +90,7 @@ public sealed class GeminiAbsenceResearcher(
           Bulamadığın her sayıyı null yaz; sayı uydurma. Sayıları JSON sayısı olarak yaz (ör. 4.8).
         - style: hakemin tarzı, 1 cümle Türkçe (kart eşiği, oyunu akıtıp akıtmadığı, sert müdahalelere tutumu);
           styleEn: aynı cümlenin İngilizcesi. Kaynaklarda tarz bilgisi yoksa ikisini de null yaz.
+        - var / avar: bu maça atanan VAR ve AVAR (yardımcı VAR) hakemlerinin adı (atama duyurusundan). Açıklanmadıysa veya emin değilsen null yaz; tahmin etme.
         - Hakem bilgisinin kaynaklarını da sources listesine ekle.
 
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
@@ -108,7 +109,7 @@ public sealed class GeminiAbsenceResearcher(
         JSON şeması:
         { "players": [ { "team": "...", "player": "...", "status": "Suspended|NotInSquad|Injured|Doubtful", "reason": "...", "reasonEn": "..." } ],
           "referee": { "name": "...", "matches": 12, "yellowPerMatch": 4.8, "redPerMatch": 0.2, "penaltiesPerMatch": 0.3,
-                       "foulsPerMatch": 27.5, "style": "...", "styleEn": "..." },
+                       "foulsPerMatch": 27.5, "style": "...", "styleEn": "...", "var": "...", "avar": "..." },
           "form": [ { "team": "...", "last5": "WWDLW", "leaguePosition": 3, "venueMatches": 8, "venueGoalsFor": 2.1,
                       "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "lastMatchDate": "2026-01-15",
                       "lastMatchCompetition": "..." } ],
@@ -390,8 +391,14 @@ public sealed class GeminiAbsenceResearcher(
         var name = officialName ?? foundName;
         if (name is null)
             return null;
+        // Model başka bir hakem bulduysa onun istatistikleri ve VAR bilgisi de güvenilmez sayılır.
         if (obj is null || !sameReferee)
             return new RefereeInfo(name, null, null, null, null, null, null, null);
+
+        var varName = OfficialName(obj.Var, name);
+        var avarName = OfficialName(obj.Avar, name);
+        if (avarName is not null && varName is not null && SamePerson(varName, avarName))
+            avarName = null;
 
         var yellow = InRange(obj.YellowPerMatch, 0, 12);
         var style = LocalizedText.Of(obj.Style, obj.StyleEn);
@@ -403,7 +410,20 @@ public sealed class GeminiAbsenceResearcher(
             InRange(obj.PenaltiesPerMatch, 0, 3),
             InRange(obj.FoulsPerMatch, 5, 60),
             style.Tr.Length == 0 ? null : style,
-            RefereeInfo.StrictnessFor(yellow));
+            RefereeInfo.StrictnessFor(yellow),
+            varName,
+            avarName);
+    }
+
+    // VAR/AVAR adı: makul uzunlukta, harf içeren ve orta hakemle aynı kişi olmayan bir ad; değilse null.
+    private static string? OfficialName(string? value, string referee)
+    {
+        var s = value?.Trim();
+        if (string.IsNullOrEmpty(s) || s.Length > 60 || !s.Any(char.IsLetter) || s.Any(char.IsDigit))
+            return null;
+        if (s.Equals("null", StringComparison.OrdinalIgnoreCase) || SamePerson(s, referee))
+            return null;
+        return s;
     }
 
     private static double? InRange(double? v, double min, double max) =>
@@ -546,7 +566,7 @@ public sealed class GeminiAbsenceResearcher(
         double? VenueGoalsFor, double? VenueGoalsAgainst, double? XgFor, double? XgAgainst,
         string? LastMatchDate = null, string? LastMatchCompetition = null);
     private sealed record RawReferee(string? Name, double? Matches, double? YellowPerMatch, double? RedPerMatch,
-        double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn);
+        double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn, string? Var = null, string? Avar = null);
     private sealed record RawSource(string? Title, string? Url);
     private sealed record RawPlayer(string? Team, string? Player, string? Status, string? Reason, string? ReasonEn);
 }

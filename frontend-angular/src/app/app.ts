@@ -154,6 +154,8 @@ export class App {
     const f = this.forecast();
     return this.matches().find(m => m.id === id) ?? (f?.match.id === id ? f.match : null);
   });
+  // Canlı skor/dakika yalnızca güncel listeden gelen maç için gösterilir; tahmindeki maç bilgisi üretim anının kopyasıdır.
+  protected readonly selectedInList = computed(() => this.matches().some(m => m.id === this.selectedId()));
 
   // Hızlı art arda tıklamalarda eski cevabın yenisini ezmemesi için
   private requestSeq = 0;

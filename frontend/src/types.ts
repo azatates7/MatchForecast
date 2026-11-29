@@ -14,6 +14,9 @@ export interface MatchSummary {
   elapsed?: number | null
   /** Uzatma dakikası (45+2 için 2); yoksa null */
   elapsedExtra?: number | null
+  /** Skor (API-Football goals); maç başlamadıysa null. Liste yenilendikçe güncellenir. */
+  homeGoals?: number | null
+  awayGoals?: number | null
 }
 
 export interface Prediction {
@@ -347,6 +350,9 @@ export interface RefereeInfo {
   foulsPerMatch: number | null
   style: LocalizedText | null
   strictness: 'Strict' | 'Balanced' | 'Lenient' | null
+  /** Maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null (gösterilmez). */
+  var?: string | null
+  avar?: string | null
 }
 
 // status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli

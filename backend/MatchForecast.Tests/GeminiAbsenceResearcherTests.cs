@@ -302,6 +302,33 @@ public class GeminiAbsenceResearcherTests
     }
 
     [Fact]
+    public void ParseReferee_ReadsVarOfficials_AndDropsInvalidOnes()
+    {
+        var r = GeminiAbsenceResearcher.ParseReferee(Referee("""
+            { "name": "Halil Umut Meler", "yellowPerMatch": 4.8, "var": "Ali Şansalan", "avar": "Mehmet Türkmen" }
+            """), "Halil Umut Meler")!;
+        Assert.Equal(("Ali Şansalan", "Mehmet Türkmen"), (r.Var, r.Avar));
+
+        // Orta hakemle aynı kişi, rakam içeren ad ve VAR ile aynı AVAR atılır.
+        var bad = GeminiAbsenceResearcher.ParseReferee(Referee("""
+            { "name": "Halil Umut Meler", "var": "H. U. Meler", "avar": "Hakem 2" }
+            """), "Halil Umut Meler")!;
+        Assert.Null(bad.Var);
+        Assert.Null(bad.Avar);
+        var same = GeminiAbsenceResearcher.ParseReferee(Referee("""{ "name": "Halil Umut Meler", "var": "Ali Şansalan", "avar": "A. Şansalan" }"""), null)!;
+        Assert.Equal(("Ali Şansalan", (string?)null), (same.Var, same.Avar));
+    }
+
+    [Fact]
+    public void ParseReferee_DropsVar_WhenModelFoundAnotherReferee()
+    {
+        var r = GeminiAbsenceResearcher.ParseReferee(Referee("""{ "name": "Cüneyt Çakır", "var": "Ali Şansalan" }"""), "Halil Umut Meler")!;
+
+        Assert.Equal("Halil Umut Meler", r.Name);
+        Assert.Null(r.Var);
+    }
+
+    [Fact]
     public void ParseReferee_ReturnsNull_WhenNothingFound()
     {
         Assert.Null(GeminiAbsenceResearcher.ParseReferee(null, null));

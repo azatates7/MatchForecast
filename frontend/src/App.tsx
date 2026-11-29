@@ -306,7 +306,10 @@ export default function App() {
   }
 
   // Bağlantıyla açılan maç o anki listede olmayabilir (başka gün, liste henüz yüklenmedi); bilgisi tahminden alınır.
-  const selected = matches.find(m => m.id === selectedId) ?? (forecast?.match.id === selectedId ? forecast.match : null)
+  const listed = matches.find(m => m.id === selectedId)
+  const selected = listed ?? (forecast?.match.id === selectedId ? forecast.match : null)
+  // Canlı skor/dakika yalnızca güncel listeden gelen maç için gösterilir; tahmindeki maç bilgisi üretim anının kopyasıdır.
+  const selectedInList = listed !== undefined
 
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
   if (!loggedIn) {
@@ -413,6 +416,9 @@ export default function App() {
               error={forecastState.error}
               onRetry={() => selectedId && analyze(selectedId, true)}
               canRetry={!isGuest}
+              live={selectedInList}
+              fetchedAt={fetchedAt}
+              now={now}
             />
           </section>
         </main>

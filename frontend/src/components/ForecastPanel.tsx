@@ -7,6 +7,7 @@ import {
   hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
+import { isLive, liveScore, minuteLabel } from './MatchStatus'
 
 interface Props {
   match: MatchSummary | null
@@ -16,6 +17,13 @@ interface Props {
   onRetry: () => void
   /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
   canRetry?: boolean
+  /**
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   */
+  live?: boolean
+  /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
+  fetchedAt?: number
+  now?: number
 }
 
 /*
@@ -169,12 +177,20 @@ function Referee({ referee }: { referee: RefereeInfo }) {
           </p>
         )}
         {style && <p className="referee-style">{style}</p>}
+        {(referee.var || referee.avar) && (
+          <p className="referee-var">
+            {referee.var && <><span className="referee-var-key">{t('referee.var')}</span><strong>{referee.var}</strong></>}
+            {referee.var && referee.avar && <span className="referee-sep" aria-hidden="true"> · </span>}
+            {referee.avar && <span className="referee-matches"><span className="referee-var-key">{t('referee.avar')}</span>{referee.avar}</span>}
+          </p>
+        )}
       </div>
     </section>
   )
 }
 
-// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
+// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar
+// ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
 function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, loc, locale } = useI18n()
   return (
@@ -242,7 +258,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, fetchedAt, now }: Props) {
   const { t, pct, loc } = useI18n()
 
   // Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir.
@@ -265,6 +281,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   }
 
   const summary = forecast ? loc(forecast.summary) : ''
+  const score = live ? liveScore(match) : null
 
   return (
     <article className="forecast">
@@ -273,9 +290,18 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <p className="fixture-league">{match.league}</p>
         <h2 className="fixture-title">
           <span>{match.homeTeam}</span>
-          <span className="vs">–</span>
+          {score
+            ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
+            : <span className="vs">–</span>}
           <span>{match.awayTeam}</span>
         </h2>
+        {/* Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). */}
+        {live && isLive(match) && (
+          <p className="fixture-live">
+            <span className="match-live">{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
+            <span className="fixture-live-note">{t('forecast.liveNote')}</span>
+          </p>
+        )}
       </header>
 
       {loading && <p className="note pulse">{t('forecast.loading')}</p>}

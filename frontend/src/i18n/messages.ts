@@ -239,6 +239,10 @@ export const tr = {
   'matches.loading': 'Maçlar yükleniyor…',
   'matches.empty': 'Gösterilecek maç yok. Başka bir gün veya lig seçin.',
   'matches.analyzed': 'Analiz hazır: tahmin anında açılır',
+  'matches.score': 'Skor: {home} – {away}',
+  'forecast.liveNote': 'canlı · skor ve dakika birkaç dakikada bir yenilenir',
+  'referee.var': 'VAR',
+  'referee.avar': 'AVAR',
   'matches.live': 'Canlı, {minute}',
 
   'status.live': 'Canlı',
@@ -627,6 +631,10 @@ export const en: Dict = {
   'matches.loading': 'Loading matches…',
   'matches.empty': 'No matches to show. Pick another day or league.',
   'matches.analyzed': 'Analysis ready: the forecast opens instantly',
+  'matches.score': 'Score: {home} – {away}',
+  'forecast.liveNote': 'live · score and minute refresh every few minutes',
+  'referee.var': 'VAR',
+  'referee.avar': 'AVAR',
   'matches.live': 'Live, {minute}',
 
   'status.live': 'Live',

@@ -23,9 +23,20 @@
       <p class="fixture-league">{{ m.league }}</p>
       <h2 class="fixture-title">
         <span>{{ m.homeTeam }}</span>
-        <span class="vs">–</span>
+        @if (score(m); as s) {
+          <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
+        } @else {
+          <span class="vs">–</span>
+        }
         <span>{{ m.awayTeam }}</span>
       </h2>
+      <!-- Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). -->
+      @if (isLiveMatch(m)) {
+        <p class="fixture-live">
+          <span class="match-live">{{ minute(m) }}</span>
+          <span class="fixture-live-note">{{ i18n.t('forecast.liveNote') }}</span>
+        </p>
+      }
     </header>
 
     @if (loading()) {
@@ -126,6 +137,19 @@
             }
             @if (referee.style && i18n.loc(referee.style)) {
               <p class="referee-style">{{ i18n.loc(referee.style) }}</p>
+            }
+            @if (referee.var || referee.avar) {
+              <p class="referee-var">
+                @if (referee.var) {
+                  <span class="referee-var-key">{{ i18n.t('referee.var') }}</span><strong>{{ referee.var }}</strong>
+                }
+                @if (referee.var && referee.avar) {
+                  <span class="referee-sep" aria-hidden="true"> · </span>
+                }
+                @if (referee.avar) {
+                  <span class="referee-matches"><span class="referee-var-key">{{ i18n.t('referee.avar') }}</span>{{ referee.avar }}</span>
+                }
+              </p>
             }
           </div>
         </section>

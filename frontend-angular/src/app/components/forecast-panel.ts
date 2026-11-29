@@ -6,6 +6,7 @@ import {
   hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
+import { isLive, liveScore, minuteLabel } from '../core/match-status';
 import { StatsTable } from './stats-table';
 
 interface ResultBar {
@@ -88,6 +89,27 @@ export class ForecastPanel {
   readonly error = input<string>();
   /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
   readonly canRetry = input(true);
+  /**
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   */
+  readonly live = input(false);
+  /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
+  readonly fetchedAt = input<number>();
+  readonly now = input<number>();
+
+  protected score(m: MatchSummary) {
+    return this.live() ? liveScore(m) : null;
+  }
+
+  protected isLiveMatch(m: MatchSummary) {
+    return this.live() && isLive(m);
+  }
+
+  // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
+  protected minute(m: MatchSummary): string {
+    this.i18n.lang();
+    return minuteLabel(m, this.fetchedAt() ?? Date.now(), this.now() ?? Date.now());
+  }
 
   readonly retry = output<void>();
 

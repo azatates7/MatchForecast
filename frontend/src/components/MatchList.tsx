@@ -1,5 +1,5 @@
 import type { MatchSummary } from '../types'
-import { isLive, minuteLabel } from './MatchStatus'
+import { isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 
 interface Props {
@@ -44,6 +44,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
           <ul>
             {items.map(m => {
               const live = isLive(m)
+              const score = liveScore(m)
               return (
                 <li key={m.id}>
                   <button
@@ -64,6 +65,12 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span>{m.awayTeam}</span>
                       {showIds && <span className="match-id">#{m.id}</span>}
                     </span>
+                    {score && (
+                      <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>
+                        <span>{score[0]}</span>
+                        <span>{score[1]}</span>
+                      </span>
+                    )}
                     {analyzedIds?.has(m.id) && (
                       <span className="match-analyzed" title={t('matches.analyzed')} aria-label={t('matches.analyzed')}>✓</span>
                     )}

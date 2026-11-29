@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MatchSummary } from '../core/types';
-import { isLive, minuteLabel } from '../core/match-status';
+import { isLive, liveScore, minuteLabel } from '../core/match-status';
 
 @Component({
   selector: 'app-match-list',
@@ -38,6 +38,7 @@ export class MatchList {
   });
 
   protected readonly isLive = isLive;
+  protected readonly liveScore = liveScore;
 
   // minuteLabel i18n.ts'teki o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
   protected minute(m: MatchSummary): string {

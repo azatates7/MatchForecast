@@ -31,6 +31,12 @@
                     <span class="match-id">#{{ m.id }}</span>
                   }
                 </span>
+                @if (liveScore(m); as score) {
+                  <span class="match-score" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">
+                    <span>{{ score[0] }}</span>
+                    <span>{{ score[1] }}</span>
+                  </span>
+                }
                 @if (analyzedIds().has(m.id)) {
                   <span class="match-analyzed" [attr.title]="i18n.t('matches.analyzed')" [attr.aria-label]="i18n.t('matches.analyzed')">✓</span>
                 }

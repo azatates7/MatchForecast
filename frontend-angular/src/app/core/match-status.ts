@@ -19,6 +19,10 @@ const PAUSED: Record<string, MessageKey> = {
 
 export const isLive = (m: MatchSummary) => LIVE.has(m.status)
 
+// Canlı maçın skoru [ev, deplasman]; maç canlı değilse veya skor yoksa null. Liste her yenilendiğinde güncellenir.
+export const liveScore = (m: MatchSummary): [number, number] | null =>
+  isLive(m) && m.homeGoals != null && m.awayGoals != null ? [m.homeGoals, m.awayGoals] : null
+
 /**
  * Canlı maçın dakika etiketi, ör. "37'", "45+2'", "İY" / "HT".
  * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.

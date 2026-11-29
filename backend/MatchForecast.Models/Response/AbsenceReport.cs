@@ -50,6 +50,7 @@ public sealed record TeamAbsence(string Team, string Player, string Status, Loca
  * Ortalamalar maç başınadır; Matches bunların dayandığı maç sayısı (tercihen bu sezon, tüm organizasyonlar).
  * Strictness kodda sarı kart ortalamasından hesaplanır (modelin yorumuna bırakılmaz):
  *   "Strict" (>= 5.0 sarı), "Lenient" (< 3.5 sarı), arası "Balanced"; ortalama yoksa null.
+ * Var / Avar: maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null. Yalnızca ekranda gösterilir, tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
  */
 public sealed record RefereeInfo(
     string Name,
@@ -59,7 +60,9 @@ public sealed record RefereeInfo(
     double? PenaltiesPerMatch,
     double? FoulsPerMatch,
     LocalizedText? Style,
-    string? Strictness)
+    string? Strictness,
+    string? Var = null,
+    string? Avar = null)
 {
     public const string Strict = "Strict";
     public const string Balanced = "Balanced";

@@ -141,12 +141,14 @@ public sealed class ApiFootballOddsProvider(
         _ => false
     };
 
-    private static MatchSummary ParseFixture(JsonElement item)
+    public static MatchSummary ParseFixture(JsonElement item)
     {
         var fixture = item.GetProperty("fixture");
         var league = item.GetProperty("league");
         var teams = item.GetProperty("teams");
         var status = fixture.GetProperty("status");
+        // Canlı skor aynı cevapta gelir (ek istek yok); başlamamış maçta goals.home/away null.
+        var goals = item.TryGetProperty("goals", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
         return new MatchSummary(
             fixture.GetProperty("id").GetInt32(),
             DateTimeOffset.Parse(fixture.GetProperty("date").GetString()!, CultureInfo.InvariantCulture),
@@ -157,7 +159,9 @@ public sealed class ApiFootballOddsProvider(
             status.GetProperty("short").GetString() ?? "",
             OptionalInt(status, "elapsed"),
             OptionalInt(status, "extra"),
-            ParseReferee(fixture));
+            ParseReferee(fixture),
+            goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "home") : null,
+            goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "away") : null);
     }
 
     // "Halil Umut Meler, Turkey" → "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.
