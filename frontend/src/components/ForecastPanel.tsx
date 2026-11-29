@@ -317,9 +317,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <>
           {summary && <p className="summary">{summary}</p>}
 
-          {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
-          {forecast.absences?.referee && <Referee referee={forecast.absences.referee} />}
-          {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
+            {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
+            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} />}
+            {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
 
           <Outcomes o={forecast.outcomes} />
 

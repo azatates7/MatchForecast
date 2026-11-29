@@ -545,8 +545,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   50% { opacity: 0.25; }
 }
 
-/* Tahmin paneli */
-.forecast { max-width: 46rem; }
+/*
+ * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler).
+ * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
+ */
+.forecast { max-width: 76rem; }
 
 .fixture-league { margin: 0; color: var(--muted); font-weight: 500; }
 
@@ -574,7 +577,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-var-key { color: var(--muted); font-size: 0.8rem; font-weight: 600; margin-right: 0.3rem; }
 
 .summary {
-  max-width: 62ch;
+  max-width: 90ch;
   margin: 0 0 1.75rem;
   font-size: 1.05rem;
 }
@@ -590,6 +593,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 .pick:last-child { border-bottom: 1px solid var(--line); }
+
+/* Geniş ekranda seçenekler iki sütun: satırlar üst çizgiyle ayrılır, listenin altı tek çizgiyle kapanır. */
+@media (min-width: 1200px) {
+  .picks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; border-bottom: 1px solid var(--line); }
+  .pick:last-child { border-bottom: 0; }
+}
 
 .pick-rank {
   font-family: var(--font-display);
@@ -643,7 +652,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .meter-legend span:first-child { color: var(--pitch); font-weight: 600; }
 
-.pick-reason { margin: 0.6rem 0 0; max-width: 62ch; }
+.pick-reason { margin: 0.6rem 0 0; max-width: 90ch; }
 
 .section-title {
   margin: 2rem 0 0.6rem;
@@ -654,7 +663,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 /* Maç sonucu ve ilk yarı: 1 / X / 2 tek çubukta, parça genişliği olasılık kadar */
-.outcomes { display: grid; gap: 0.9rem; max-width: 46rem; }
+.outcomes { display: grid; gap: 0.9rem; }
 
 .result-title { margin: 0 0 0.3rem; color: var(--muted); font-size: 0.85rem; }
 
@@ -717,7 +726,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .stats-table tbody th { font-weight: 600; }
 .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.stats-reason { display: block; margin-top: 0.15rem; color: var(--muted); font-weight: 400; font-size: 0.82rem; max-width: 34ch; }
+.stats-reason { display: block; margin-top: 0.15rem; color: var(--muted); font-weight: 400; font-size: 0.82rem; max-width: 60ch; }
 
 .stats-lines { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stats-lines span { display: block; }
@@ -847,7 +856,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 /* Eksik oyuncular: iki takım yan yana (dar ekranda alt alta), oyuncu adı + durum etiketi + neden */
 /* Hakem: eksik oyuncuların üstünde; kart eğilimi etiketi (kartçı kırmızı, dengeli nötr, serbest bırakan yeşil) */
 /* Maç bağlamı kartı: form (son 5) ve dinlenme */
-.match-context { margin: 0 0 1.25rem; max-width: 46rem; }
+.match-context { margin: 0 0 1.25rem; }
 .match-context .section-title { margin-top: 0; }
 .context-card { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 0.7rem; }
 .context-row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.6rem; align-items: baseline; font-size: 0.9rem; }
@@ -857,6 +866,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .context-team-name { font-weight: 600; min-width: 9.5rem; }
 .context-muted { color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .context-note { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.context-row .absence-tag { white-space: nowrap; }
 .form-results { display: inline-flex; gap: 3px; }
 .form-result { width: 1.15rem; height: 1.15rem; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; }
 .form-result.is-W { background: var(--pitch); color: var(--surface); }
@@ -864,7 +874,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .form-result.is-L { background: var(--danger); color: #fff; }
 @media (max-width: 560px) { .context-row { grid-template-columns: 1fr; gap: 0.25rem; } }
 
-.referee { margin: 0 0 1.25rem; max-width: 46rem; }
+.referee { margin: 0 0 1.25rem; }
 .referee .section-title { margin-top: 0; }
 .referee-card { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 0.35rem; }
 .referee-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
@@ -877,7 +887,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-balanced { color: var(--ink); }
 .referee-lenient { color: var(--pitch); }
 
-.absences { margin: 0 0 1.75rem; max-width: 46rem; }
+.absences { margin: 0 0 1.75rem; }
 .absences .section-title { margin-top: 0; }
 .absences-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }
 /* Ön bilgi notu (maç günü öncesi): liste maç günü yeniden kontrol edilecek */
