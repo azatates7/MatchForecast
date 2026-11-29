@@ -2,7 +2,7 @@ import type {
   AccuracyReport,
   AiUsageReport,
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
-  KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport,
+  KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus,
   MatchSummary, MeResponse, PasswordResponse, PermissionResponse, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
@@ -235,3 +235,7 @@ export const replayAllKafkaDlq = () => request<KafkaDlqReplayResult>('/api/admin
 export const dismissKafkaDlq = (partition: number, offset: number) =>
   request<void>(`/api/admin/kafka/dlq/${partition}/${offset}`, 'DELETE')
 export const purgeKafkaDlq = () => request<KafkaDlqPurgeResult>('/api/admin/kafka/dlq', 'DELETE')
+
+// Zamanlanmış işler (jobs.manage): gece maç analizinin durumu ve elle çalıştırma (tahminleri yeniden üretir).
+export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/admin/jobs/daily-forecasts')
+export const runDailyForecastJob = () => request<{ jobId: string }>('/api/admin/jobs/daily-forecasts/run', 'POST')

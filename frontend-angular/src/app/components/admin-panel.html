@@ -23,7 +23,11 @@
       <app-usage-tab />
     } @else if (active().id === 'accuracy') {
       <app-accuracy-tab />
-    } @else {
+    } @else if (active().id === 'kafka') {
+      <app-kafka-tab />
+    } @else if (active().id === 'jobs') {
+      <app-jobs-tab />
+    } @else if (active().id === 'permissions') {
       <app-permissions-tab />
     }
   </section>

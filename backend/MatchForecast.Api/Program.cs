@@ -353,8 +353,8 @@ try
     builder.Services.AddHostedService<ForecastPrewarmWorker>();
 
     /*
-     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API tam çalışma saatinde kapalıysa o geceki çalışma kaçar (POST /api/admin/jobs/daily-forecasts/run ile elle başlatılır).
-     * Dashboard açılmaz; son çalışma GET /api/admin/jobs/daily-forecasts ve loglardan izlenir.
+     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API tam çalışma saatinde kapalıysa o geceki çalışma kaçar (admin paneli → Zamanlanmış işler → Şimdi çalıştır).
+     * Hangfire dashboard açılmaz; durum admin panelindeki sekmeden (GET /api/admin/jobs/daily-forecasts) ve loglardan izlenir.
      */
     builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
     var dailyForecast = builder.Configuration.GetSection(DailyForecastOptions.Section).Get<DailyForecastOptions>() ?? new DailyForecastOptions();
@@ -505,7 +505,7 @@ try
     {
         app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<DailyForecastJob>(
             DailyForecastJob.RecurringJobId,
-            job => job.RunAsync(CancellationToken.None), // Hangfire çalışırken kendi iptal token'ını verir.
+            job => job.RunAsync(false, CancellationToken.None), // Gece çalışması önbellektekileri atlar; Hangfire kendi iptal token'ını verir.
             dailyForecast.Cron,
             new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(dailyForecast.TimeZone) });
     }

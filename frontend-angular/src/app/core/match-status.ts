@@ -38,3 +38,18 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
 
   return total > limit ? `${limit}+${total - limit}'` : `${total}'`
 }
+
+// Türkiye Süper Lig (API-Football'daki ülke ve lig adı; backend GuestAccess ile aynı).
+const SUPER_LIG_KEY = 'Turkey / Süper Lig'
+
+/**
+ * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur; listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
+ */
+export function groupByLeague(matches: MatchSummary[]): [string, MatchSummary[]][] {
+  const groups = new Map<string, MatchSummary[]>()
+  for (const m of matches) {
+    const key = `${m.country} / ${m.league}`
+    groups.set(key, [...(groups.get(key) ?? []), m])
+  }
+  return [...groups].sort(([a], [b]) => Number(b === SUPER_LIG_KEY) - Number(a === SUPER_LIG_KEY))
+}

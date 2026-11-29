@@ -557,8 +557,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 /*
- * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler).
- * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
+ * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler). Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
  */
 .forecast { max-width: 76rem; }
 
@@ -841,6 +840,10 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .usage-stats > div { padding: 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .usage-stats dt { color: var(--muted); font-size: 0.8rem; }
 .usage-stats dd { margin: 0.25rem 0 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Zamanlanmış işler sekmesi: durum kartları usage-stats ile aynı */
+.jobs-current { margin: 0 0 1rem; color: var(--muted); font-size: 0.88rem; }
+.jobs-failed { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.85rem; }
 .admin-table .usage-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .usage-range { display: inline-flex; align-items: center; gap: 0.4rem; }
 .usage-range select {

@@ -6,7 +6,7 @@ import { hasPermission, PERMISSIONS, type MeResponse } from './types'
  * Her sekme yalnızca ilgili yetkisi olana görünür (Admin hepsini görür). Hiç sekmesi olmayan biri #admin açarsa maç ekranında kalır. Asıl kontrol API'dedir; bu yalnızca görünüm içindir.
  * Not: frontend-angular/src/app/core/admin-view.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
-export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka'
+export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka' | 'jobs'
 
 export interface AdminTabDef {
   id: AdminTab
@@ -21,7 +21,8 @@ export const ADMIN_TABS: readonly AdminTabDef[] = [
   { id: 'permissions', permission: PERMISSIONS.permissionsManage, label: 'admin.tab.permissions' },
   { id: 'usage', permission: PERMISSIONS.aiUsageView, label: 'admin.tab.usage' },
   { id: 'accuracy', permission: PERMISSIONS.accuracyView, label: 'admin.tab.accuracy' },
-  { id: 'kafka', permission: PERMISSIONS.kafkaManage, label: 'admin.tab.kafka' }
+  { id: 'kafka', permission: PERMISSIONS.kafkaManage, label: 'admin.tab.kafka' },
+  { id: 'jobs', permission: PERMISSIONS.jobsManage, label: 'admin.tab.jobs' }
 ]
 
 export const adminHash = (tab?: AdminTab) => (tab ? `#admin/${tab}` : '#admin')

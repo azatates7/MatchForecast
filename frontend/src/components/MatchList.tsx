@@ -1,5 +1,5 @@
 import type { MatchSummary } from '../types'
-import { isLive, liveScore, minuteLabel } from './MatchStatus'
+import { groupByLeague, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 
 interface Props {
@@ -27,16 +27,12 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   if (error) return <p className="note note-error">{error}</p>
   if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
 
-  // Lig bazında grupla, sıralama API'den gelen başlama saatine göre korunur
-  const groups = new Map<string, MatchSummary[]>()
-  for (const m of matches) {
-    const key = `${m.country} / ${m.league}`
-    groups.set(key, [...(groups.get(key) ?? []), m])
-  }
+  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
+  const groups = groupByLeague(matches)
 
   return (
     <div className="match-groups">
-      {[...groups].map(([league, items]) => (
+      {groups.map(([league, items]) => (
         <div key={league} className="league">
           <h2 className="league-name">{league}</h2>
           <ul>

@@ -138,7 +138,8 @@ export const PERMISSIONS = {
   aiUsageView: 'ai-usage.view',
   accuracyView: 'accuracy.view',
   matchesAnyDate: 'matches.any-date',
-  kafkaManage: 'kafka.manage'
+  kafkaManage: 'kafka.manage',
+  jobsManage: 'jobs.manage'
 } as const
 
 // ---- Admin paneli (kullanıcı / rol / grup / yetki yönetimi) ----
@@ -322,6 +323,36 @@ export interface KafkaDlqReport {
 
 export interface KafkaDlqPurgeResult {
   deleted: number
+}
+
+// ---- Zamanlanmış işler: gece maç analizi (jobs.manage) ----
+
+export interface DailyForecastRun {
+  startedAt: string
+  finishedAt: string
+  /** true: elle başlatıldı, tahminler yeniden üretildi */
+  force: boolean
+  total: number
+  generated: number
+  alreadyCached: number
+  failed: string[]
+}
+
+export interface DailyForecastProgress {
+  startedAt: string
+  force: boolean
+  total: number
+  done: number
+  current: string | null
+}
+
+export interface DailyForecastJobStatus {
+  enabled: boolean
+  cron: string
+  timeZone: string
+  nextRun: string | null
+  running: DailyForecastProgress | null
+  lastRun: DailyForecastRun | null
 }
 
 export interface KafkaDlqReplayResult {

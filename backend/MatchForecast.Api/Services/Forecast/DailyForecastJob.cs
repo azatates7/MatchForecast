@@ -11,13 +11,13 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Gece maç analizi (Hangfire recurring job, DailyForecast:Cron; varsayılan her gün 00:15, İstanbul saati).
- * - Kapsam: günün tüm Türkiye Süper Lig maçları + Süper Lig dışındaki en popüler DailyForecast:PopularCount (10) maç.
- *   Popülerlik IOddsProvider.GetPopularMatchesAsync sırasıdır (büyük ligler önce, sonra başlama saati). Başlamış maçlar atlanır.
- * - Tahminler normal akışla (ForecastService) üretilir ve önbelleğe yazılır; maç listesindeki "analiz edildi" işareti
- *   (GET /api/matches/analyzed) bu kayıtlara baktığı için işaret kendiliğinden görünür. Önbellekte olan maç için AI çağrılmaz.
+ * - Kapsam: günün tüm Türkiye Süper Lig maçları + Süper Lig dışındaki popüler liglerden DailyForecast:PopularCount (10) maç.
+ *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
+ *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz. Başlamış maçlar atlanır. force=false (gece çalışması): önbellekte olan maç atlanır, AI çağrılmaz. force=true (admin panelinden elle): tahminler yeniden üretilir, önbellekteki ve veritabanındaki kayıtların üzerine yazılır.
+ * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
- * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi); kullanıcı maçı açtığında hak yine düşer.
- * - Son çalışmanın özeti Redis'e yazılır (LastRunKey, 7 gün); admin ucu ve loglardan izlenir.
+ * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
+ * - Sürerken ilerleme RunningKey'de (her maçtan sonra), bitince özet LastRunKey'de (7 gün) tutulur; admin paneli ikisini gösterir.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
@@ -28,56 +28,69 @@ public sealed class DailyForecastJob(
 {
     public const string RecurringJobId = "daily-forecasts";
     public const string LastRunKey = "jobs:daily-forecasts:last";
+    public const string RunningKey = "jobs:daily-forecasts:running";
+
+    // Çalışma bu süreden uzun sürmez; işlem çökerse "çalışıyor" işareti en geç bu sürede kendiliğinden kalkar.
+    public static readonly TimeSpan RunningTtl = TimeSpan.FromHours(1);
 
     // Hangfire'ın otomatik tekrarı kapalı: başarısız maçlar zaten tek tek loglanır, tüm işi baştan çalıştırmak AI maliyetini katlar.
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(bool force, CancellationToken ct)
     {
         var started = DateTimeOffset.Now;
-        var today = GuestAccess.Today;
-        var popularCount = Math.Max(0, options.Value.PopularCount);
-
-        var superLig = GuestAccess.Filter(await odds.GetMatchesAsync(today, ct));
-        // Süper Lig maçları da popüler listede olduğu için onların sayısı kadar fazla istenir, sonra ayıklanır.
-        var popular = await odds.GetPopularMatchesAsync(today, superLig.Count + popularCount, ct);
-        var targets = SelectTargets(superLig, popular, popularCount);
-
-        int generated = 0, cached = 0;
-        var failed = new List<string>();
-        foreach (var match in targets)
+        await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, 0, 0, null), RunningTtl);
+        try
         {
-            try
-            {
-                if (await cache.ExistsAsync(ForecastService.CacheKey(match.Id)))
-                {
-                    cached++;
-                    continue;
-                }
-                await forecasts.GetForecastAsync(match.Id, refresh: false, ct);
-                generated++;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                failed.Add($"{match.HomeTeam} – {match.AwayTeam}");
-                logger.LogWarning(ex, "Daily forecast failed for fixture {Id} ({Home} vs {Away})", match.Id, match.HomeTeam, match.AwayTeam);
-            }
-        }
+            var today = GuestAccess.Today;
+            var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), Math.Max(0, options.Value.PopularCount));
 
-        var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, targets.Count, generated, cached, failed);
-        await cache.SetAsync(LastRunKey, run, TimeSpan.FromDays(7));
-        logger.LogInformation("Daily forecasts for {Date}: {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
-            today, run.Total, generated, cached, failed.Count);
+            int generated = 0, cached = 0, done = 0;
+            var failed = new List<string>();
+            foreach (var match in targets)
+            {
+                var name = $"{match.HomeTeam} – {match.AwayTeam}";
+                await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, targets.Count, done, name), RunningTtl);
+                try
+                {
+                    if (!force && await cache.ExistsAsync(ForecastService.CacheKey(match.Id)))
+                        cached++;
+                    else
+                    {
+                        await forecasts.GetForecastAsync(match.Id, refresh: force, ct);
+                        generated++;
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failed.Add(name);
+                    logger.LogWarning(ex, "Daily forecast failed for fixture {Id} ({Match})", match.Id, name);
+                }
+                done++;
+            }
+
+            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, targets.Count, generated, cached, failed);
+            await cache.SetAsync(LastRunKey, run, TimeSpan.FromDays(7));
+            logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
+                today, force, run.Total, generated, cached, failed.Count);
+        }
+        finally
+        {
+            await cache.RemoveAsync(RunningKey);
+        }
     }
 
-    // Süper Lig maçlarının hepsi + Süper Lig dışından ilk popularCount maç; başlamış/canlı maçlar ve tekrarlar çıkarılır.
-    public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> superLig, IReadOnlyList<MatchSummary> popular, int popularCount)
+    // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç; başlamış maçlar çıkarılır.
+    // Sıra: Süper Lig (başlama saatine göre), sonra popüler ligler (lig sırası, sonra başlama saati).
+    public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, int popularCount)
     {
-        static bool NotStarted(MatchSummary m) => !MatchStatus.IsLive(m.Status) && !MatchStatus.IsFinished(m.Status);
-
-        return superLig.Where(NotStarted)
-            .Concat(popular.Where(m => !GuestAccess.IsAllowed(m) && NotStarted(m)).Take(popularCount))
-            .DistinctBy(m => m.Id)
-            .ToList();
+        var upcoming = all.Where(m => !MatchStatus.IsLive(m.Status) && !MatchStatus.IsFinished(m.Status)).ToList();
+        var superLig = upcoming.Where(GuestAccess.IsAllowed).OrderBy(m => m.Kickoff);
+        var popular = upcoming
+            .Where(m => !GuestAccess.IsAllowed(m) && PopularLeagues.Rank(m) is not null)
+            .OrderBy(m => PopularLeagues.Rank(m))
+            .ThenBy(m => m.Kickoff)
+            .Take(popularCount);
+        return superLig.Concat(popular).DistinctBy(m => m.Id).ToList();
     }
 }

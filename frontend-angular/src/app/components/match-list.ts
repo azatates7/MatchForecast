@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MatchSummary } from '../core/types';
-import { isLive, liveScore, minuteLabel } from '../core/match-status';
+import { groupByLeague, isLive, liveScore, minuteLabel } from '../core/match-status';
 
 @Component({
   selector: 'app-match-list',
@@ -25,15 +25,8 @@ export class MatchList {
 
   protected readonly i18n = inject(I18nService);
 
-  // Lig bazında grupla, sıralama API'den gelen başlama saatine göre korunur
-  protected readonly groups = computed(() => {
-    const groups = new Map<string, MatchSummary[]>();
-    for (const m of this.matches()) {
-      const key = `${m.country} / ${m.league}`;
-      groups.set(key, [...(groups.get(key) ?? []), m]);
-    }
-    return [...groups].map(([league, items]) => ({ league, items }));
-  });
+  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
+  protected readonly groups = computed(() => groupByLeague(this.matches()).map(([league, items]) => ({ league, items })));
 
   protected readonly isLive = isLive;
   protected readonly liveScore = liveScore;

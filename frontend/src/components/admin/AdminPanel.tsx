@@ -9,6 +9,7 @@ import PermissionsTab from './PermissionsTab'
 import UsageTab from './UsageTab'
 import AccuracyTab from './AccuracyTab'
 import KafkaTab from './KafkaTab'
+import JobsTab from './JobsTab'
 
 interface Props {
   me: MeResponse
@@ -17,7 +18,8 @@ interface Props {
 }
 
 /*
- * Yönetim paneli iskeleti: yetkiye göre filtrelenmiş sekmeler (Kullanıcılar, Roller, Gruplar, Yetkiler, AI kullanımı).
+ * Yönetim paneli iskeleti: yetkiye göre filtrelenmiş sekmeler (Kullanıcılar, Roller, Gruplar, Yetkiler, AI kullanımı,
+ * Tahmin isabeti, Kafka DLQ, Zamanlanmış işler).
  * Sekmeler bağlantıdır (#admin/<sekme>); tarayıcının geri/ileri düğmeleri sekmeler arasında çalışır.
  * Sekmeler: Kullanıcılar, Roller, Gruplar, Yetkiler (her biri kendi bileşeninde, components/admin/).
  */
@@ -62,7 +64,9 @@ export default function AdminPanel({ me, tab }: Props) {
           : active.id === 'usage' ? <UsageTab />
           : active.id === 'accuracy' ? <AccuracyTab />
           : active.id === 'kafka' ? <KafkaTab />
-          : <PermissionsTab />}
+          : active.id === 'jobs' ? <JobsTab />
+          : active.id === 'permissions' ? <PermissionsTab />
+          : null}
       </section>
     </main>
   )

@@ -22,19 +22,6 @@ public sealed class ApiFootballOddsProvider(
     // API-Football maç öncesi oranları yaklaşık 3 saatte bir günceller; 1 saat hem güncel hem kotaya dost.
     private static readonly TimeSpan OddsCacheTtl = TimeSpan.FromHours(1);
 
-    private static readonly HashSet<string> PopularLeagues = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Süper Lig", "Super Lig",
-        "UEFA Champions League", "Champions League",
-        "Premier League",
-        "La Liga",
-        "Serie A",
-        "Bundesliga",
-        "Ligue 1",
-        "UEFA Europa League", "Europa League",
-        "UEFA Europa Conference League", "Conference League"
-    };
-
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
         var key = $"fixtures:{date:yyyy-MM-dd}";
@@ -60,8 +47,9 @@ public sealed class ApiFootballOddsProvider(
     public async Task<IReadOnlyList<MatchSummary>> GetPopularMatchesAsync(DateOnly date, int count, CancellationToken ct)
     {
         var all = await GetMatchesAsync(date, ct);
+        // Önce popüler ligler (PopularLeagues sırasıyla, ülke + lig adına göre), sonra diğerleri başlama saatine göre.
         return all
-            .OrderByDescending(m => PopularLeagues.Contains(m.League))
+            .OrderBy(m => PopularLeagues.Rank(m) ?? int.MaxValue)
             .ThenBy(m => m.Kickoff)
             .Take(count)
             .ToList();
