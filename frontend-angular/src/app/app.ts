@@ -45,7 +45,6 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
   selector: 'app-root',
   imports: [MatchList, ForecastPanel, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter],
   templateUrl: './app.html',
-  styleUrl: './app.css',
   host: { '(window:hashchange)': 'onHashChange()' },
 })
 export class App {

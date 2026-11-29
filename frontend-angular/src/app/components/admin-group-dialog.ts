@@ -6,14 +6,12 @@ import type { GroupResponse, MeResponse, RoleResponse, UserResponse } from '../c
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
- * Grup diyaloğu (native <dialog>). Yeni grupta yalnızca ad/açıklama; oluşturulunca üst bileşen aynı grup için düzenleme
- * diyaloğunu açar. Düzenlemede: bilgiler, roller (Admin seçiliyse üyelerin Admin olacağı uyarısı), üyeler (aranabilir
- * liste), silme. Kullanıcıların kendisi silinmez; yalnızca üyelikler ve grubun rol atamaları kaldırılır.
+ * Grup diyaloğu (native <dialog>). Yeni grupta yalnızca ad/açıklama; oluşturulunca üst bileşen aynı grup için düzenleme diyaloğunu açar. Düzenlemede: bilgiler, roller (Admin seçiliyse üyelerin Admin olacağı uyarısı), üyeler (aranabilir liste), silme. Kullanıcıların kendisi silinmez; yalnızca üyelikler ve grubun rol atamaları kaldırılır.
  */
 @Component({
   selector: 'app-group-dialog',
   imports: [NgTemplateOutlet],
-  templateUrl: './group-dialog.html',
+  templateUrl: './admin-group-dialog.html',
 })
 export class GroupDialog implements OnInit {
   readonly me = input.required<MeResponse>();

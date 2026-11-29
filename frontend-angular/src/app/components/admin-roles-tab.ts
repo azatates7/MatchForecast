@@ -12,7 +12,7 @@ import { RoleDialog } from './admin-role-dialog';
 @Component({
   selector: 'app-roles-tab',
   imports: [RoleDialog],
-  templateUrl: './roles-tab.html',
+  templateUrl: './admin-roles-tab.html',
 })
 export class RolesTab {
   protected readonly i18n = inject(I18nService);

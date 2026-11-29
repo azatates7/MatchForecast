@@ -12,7 +12,7 @@ import { GroupDialog } from './admin-group-dialog';
 @Component({
   selector: 'app-groups-tab',
   imports: [GroupDialog],
-  templateUrl: './groups-tab.html',
+  templateUrl: './admin-groups-tab.html',
 })
 export class GroupsTab {
   readonly me = input.required<MeResponse>();

@@ -16,14 +16,12 @@ const groupByArea = (permissions: PermissionResponse[]) => {
 };
 
 /*
- * Rol diyaloğu (native <dialog>). Yeni rolde yalnızca ad/açıklama; oluşturulunca üst bileşen aynı rol için düzenleme
- * diyaloğunu açar. Düzenlemede: bilgiler (sistem rolünde ad kilitli), yetkiler (Admin'de düzenlenemez), silme (sistem
- * rolünde yok). Atanmış bir rol silinirken atamalar da kaldırılır (force=true); bu, onay alanının üstünde açıkça yazılır.
+ * Rol diyaloğu (native <dialog>). Yeni rolde yalnızca ad/açıklama; oluşturulunca üst bileşen aynı rol için düzenleme diyaloğunu açar. Düzenlemede: bilgiler (sistem rolünde ad kilitli), yetkiler (Admin'de düzenlenemez), silme (sistem rolünde yok). Atanmış bir rol silinirken atamalar da kaldırılır (force=true); bu, onay alanının üstünde açıkça yazılır.
  */
 @Component({
   selector: 'app-role-dialog',
   imports: [NgTemplateOutlet],
-  templateUrl: './role-dialog.html',
+  templateUrl: './admin-role-dialog.html',
 })
 export class RoleDialog implements OnInit {
   /** null = yeni rol */
