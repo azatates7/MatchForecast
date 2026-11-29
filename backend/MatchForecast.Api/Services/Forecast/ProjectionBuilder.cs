@@ -13,14 +13,15 @@ public sealed record AiStatsResponse(
     AiMetric? FirstHalfGoals,
     AiMetric? Corners,
     AiMetric? YellowCards,
-    AiMetric? RedCards);
+    AiMetric? RedCards,
+    AiMetric? Penalties = null);
 
 // Reasoning: Türkçe, ReasoningEn: İngilizce gerekçe (ikisi tek çağrıda istenir).
 public sealed record AiMetric(double? Expected, string? Reasoning, string? ReasoningEn = null);
 
 /*
  * Doğrulanmış λ'lar ve bunlardan türetilen tüm olasılıklar. Result/BothTeamsScore/FirstHalf yuvarlanmamış değerlerdir; tahmin seçimi bunlarla yapılır, ekranda gösterilen yüzdeler Outcomes ve Stats içindedir.
- * Distributions: her metriğin dağılımı (üst/alt ve aralık bunlardan hesaplanır): ev/deplasman gol → Poisson, toplam ve ilk yarı gol → Dixon-Coles skor tablosu, korner/sarı kart → negatif binom.
+ * Distributions: her metriğin dağılımı (üst/alt ve aralık bunlardan hesaplanır): ev/deplasman gol → Poisson, toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu, korner/sarı kart → negatif binom, kırmızı kart ve penaltı → Poisson.
  */
 public sealed record MatchProjection(
     IReadOnlyDictionary<StatMetric, double> Lambdas,
@@ -52,9 +53,11 @@ public static class ProjectionBuilder
         new(StatMetric.AwayGoals, new("Deplasman gol", "Away goals"), [0.5m, 1.5m]),
         new(StatMetric.TotalGoals, new("Toplam gol", "Total goals"), [1.5m, 2.5m, 3.5m]),
         new(StatMetric.FirstHalfGoals, new("İlk yarı gol", "First-half goals"), [0.5m, 1.5m]),
+        new(StatMetric.SecondHalfGoals, new("İkinci yarı gol", "Second-half goals"), [0.5m, 1.5m]),
         new(StatMetric.Corners, new("Korner", "Corners"), []),
         new(StatMetric.YellowCards, new("Sarı kart", "Yellow cards"), [3.5m, 4.5m, 5.5m]),
         new(StatMetric.RedCards, new("Kırmızı kart", "Red cards"), [0.5m]),
+        new(StatMetric.Penalties, new("Penaltı", "Penalties"), [0.5m]),
     ];
 
     public static MatchProjection Build(AiStatsResponse ai, ForecastOptions opt, ILogger logger)
@@ -79,6 +82,7 @@ public static class ProjectionBuilder
         Take(StatMetric.Corners, ai.Corners, opt.MaxCorners);
         Take(StatMetric.YellowCards, ai.YellowCards, opt.MaxYellowCards);
         Take(StatMetric.RedCards, ai.RedCards, opt.MaxRedCards);
+        Take(StatMetric.Penalties, ai.Penalties, opt.MaxPenalties);
 
         if (!lambdas.TryGetValue(StatMetric.HomeGoals, out var home) || !lambdas.TryGetValue(StatMetric.AwayGoals, out var away))
         {
@@ -112,6 +116,12 @@ public static class ProjectionBuilder
             var firstHalfScores = new ScoreMatrix(fh * homeShare, fh * (1 - homeShare), rho);
             firstHalf = firstHalfScores.Outcome();
             distributions[StatMetric.FirstHalfGoals] = firstHalfScores.Total();
+
+            // İkinci yarı = toplam − ilk yarı; aynı ev/deplasman oranıyla bölünür. Modelden ayrıca istenmez ki ilk yarı + ikinci yarı her zaman toplam gol beklentisine eşit kalsın.
+            var sh = Math.Round(Math.Max(total - fh, 0), 2);
+            lambdas[StatMetric.SecondHalfGoals] = sh;
+            reasons[StatMetric.SecondHalfGoals] = SecondHalfReason(total, fh);
+            distributions[StatMetric.SecondHalfGoals] = new ScoreMatrix(sh * homeShare, sh * (1 - homeShare), rho).Total();
         }
 
         if (lambdas.TryGetValue(StatMetric.Corners, out var corners))
@@ -120,13 +130,16 @@ public static class ProjectionBuilder
             distributions[StatMetric.YellowCards] = CountDistribution.NegativeBinomial(yellow, opt.YellowCardsDispersion);
         if (lambdas.TryGetValue(StatMetric.RedCards, out var red))
             distributions[StatMetric.RedCards] = CountDistribution.Poisson(red);
+        if (lambdas.TryGetValue(StatMetric.Penalties, out var penalties))
+            distributions[StatMetric.Penalties] = CountDistribution.Poisson(penalties);
 
         var (h, d, a) = PoissonMath.ToPercents(result);
         var fhPercents = firstHalf is { } f ? PoissonMath.ToPercents(f) : ((int, int, int)?)null;
         var outcomes = new OutcomeProbabilities(
             h, d, a,
             PoissonMath.ToPercent(btts),
-            fhPercents?.Item1, fhPercents?.Item2, fhPercents?.Item3);
+            fhPercents?.Item1, fhPercents?.Item2, fhPercents?.Item3,
+            distributions.TryGetValue(StatMetric.Penalties, out var penaltyDist) ? PoissonMath.ToPercent(penaltyDist.Over(0.5m)) : null);
 
         var stats = Defs
             .Where(def => lambdas.ContainsKey(def.Metric))
@@ -154,6 +167,15 @@ public static class ProjectionBuilder
             dist.Quantile(0.90),
             lines,
             reasoning);
+    }
+
+    private static LocalizedText SecondHalfReason(double total, double firstHalf)
+    {
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        var en = System.Globalization.CultureInfo.InvariantCulture;
+        return new LocalizedText(
+            string.Format(tr, "Toplam gol beklentisinden ({0:0.0#}) ilk yarı beklentisi ({1:0.0#}) çıkarılarak hesaplandı.", total, firstHalf),
+            string.Format(en, "Total goal expectation ({0:0.0#}) minus the first-half expectation ({1:0.0#}).", total, firstHalf));
     }
 
     internal static string Join(params string[] parts) =>

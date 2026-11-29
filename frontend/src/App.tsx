@@ -75,6 +75,8 @@ export default function App() {
   const anyDate = hasPermission(me, 'matches.any-date')
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   const [analyzed, setAnalyzed] = useState<ReadonlySet<number>>(() => new Set())
+  // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
+  const [onlyPicked, setOnlyPicked] = useState(false)
   const range = selectableRange()
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   useEffect(() => { setDate(d => clampMatchDate(d, anyDate)) }, [anyDate])
@@ -192,6 +194,11 @@ export default function App() {
   const filtered = useMemo(
     () => (leagues.length > 0 ? searched.filter(m => leagues.includes(leagueKey(m))) : searched),
     [searched, leagues])
+
+  const pickedCount = useMemo(() => filtered.filter(m => analyzed.has(m.id)).length, [filtered, analyzed])
+  const shown = useMemo(
+    () => (onlyPicked ? filtered.filter(m => analyzed.has(m.id)) : filtered),
+    [filtered, analyzed, onlyPicked])
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -394,15 +401,26 @@ export default function App() {
                 onToggleFavorite={toggleFavorite}
               />
             )}
+            <button
+              type="button"
+              className={`picked-toggle${onlyPicked ? ' is-active' : ''}`}
+              aria-pressed={onlyPicked}
+              title={t('matches.pickedHint')}
+              onClick={() => setOnlyPicked(v => !v)}
+            >
+              <span className="match-analyzed" aria-hidden="true">✓</span>
+              {t('matches.picked')}
+              <span className="picked-count">{pickedCount}</span>
+            </button>
             <MatchList
-              matches={filtered}
+              matches={shown}
               loading={matchesState.loading}
               error={matchesState.error}
               selectedId={selectedId}
               onSelect={selectMatch}
               fetchedAt={fetchedAt}
               now={now}
-              emptyText={isGuest ? t('guest.noMatches') : undefined}
+              emptyText={onlyPicked ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
               analyzedIds={analyzed}
             />
           </section>

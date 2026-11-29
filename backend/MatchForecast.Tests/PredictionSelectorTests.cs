@@ -68,6 +68,55 @@ public class PredictionSelectorTests
     }
 
     [Fact]
+    public void Build_SecondHalfGoals_IsTotalMinusFirstHalf()
+    {
+        var projection = Build(Sample());
+
+        Assert.Equal(1.5, projection.Lambdas[StatMetric.SecondHalfGoals]);
+        var sh = projection.Stats.Single(s => s.Metric == StatMetric.SecondHalfGoals);
+        Assert.Equal(76, sh.Lines.Single(l => l.Line == 0.5m).Over);
+        Assert.Contains("ilk yarı", sh.Reasoning.Tr);
+    }
+
+    [Fact]
+    public void Build_SecondHalfGoals_SkippedWithoutFirstHalf()
+    {
+        var projection = Build(Sample(firstHalf: null));
+
+        Assert.DoesNotContain(projection.Stats, s => s.Metric == StatMetric.SecondHalfGoals);
+    }
+
+    [Fact]
+    public void Build_Penalties_GivesYesProbability()
+    {
+        var ai = Sample() with { Penalties = new AiMetric(0.3, "Hakem sık penaltı veriyor.") };
+        var projection = Build(ai);
+
+        // P(en az bir penaltı) = 1 − e^−0,3 ≈ %26
+        Assert.Equal(26, projection.Outcomes.PenaltyYes);
+        var penalties = projection.Stats.Single(s => s.Metric == StatMetric.Penalties);
+        Assert.Equal(26, penalties.Lines.Single().Over);
+    }
+
+    [Fact]
+    public void Build_Penalties_MissingMetric_LeavesOutcomeNull()
+    {
+        var projection = Build(Sample());
+
+        Assert.Null(projection.Outcomes.PenaltyYes);
+        Assert.DoesNotContain(projection.Stats, s => s.Metric == StatMetric.Penalties);
+    }
+
+    [Fact]
+    public void Select_NeverPicksPenalties()
+    {
+        var ai = Sample() with { Penalties = new AiMetric(0.05, "-") };
+        var picks = PredictionSelector.Select(Build(ai), new ForecastOptions { MinPickProbability = 0, MaxPickProbability = 100, PredictionCount = 30 });
+
+        Assert.DoesNotContain(picks, p => p.Market.Contains("Penalt"));
+    }
+
+    [Fact]
     public void Build_CornersHaveNoLines()
     {
         var corners = Build(Sample()).Stats.Single(s => s.Metric == StatMetric.Corners);
@@ -81,9 +130,9 @@ public class PredictionSelectorTests
     {
         var picks = PredictionSelector.Select(Build(Sample()), DefaultOptions);
 
-        // Dixon-Coles (rho -0,10) beraberliği artırdığı için ÇŞ 1X 76 → 78; toplam golde 1.5 Üst ile 3.5 Alt eşit (%74), aynı gruptan yalnızca biri seçilir.
-        Assert.Equal(new[] { "Ev 0.5 Üst", "ÇŞ 1X", "1.5 Üst", "Dep 1.5 Alt", "İY 1.5 Alt" }, picks.Select(p => p.Label.Tr));
-        Assert.Equal(new[] { 80, 78, 74, 74, 69 }, picks.Select(p => p.Confidence));
+        // Dixon-Coles (rho -0,10) beraberliği artırdığı için ÇŞ 1X 76 → 78; toplam golde 1.5 Üst ile 3.5 Alt eşit (%74), aynı gruptan yalnızca biri seçilir. İkinci yarı beklentisi 2,6 − 1,1 = 1,5 → 2Y 0.5 Üst %76.
+        Assert.Equal(new[] { "Ev 0.5 Üst", "ÇŞ 1X", "2Y 0.5 Üst", "1.5 Üst", "Dep 1.5 Alt" }, picks.Select(p => p.Label.Tr));
+        Assert.Equal(new[] { 80, 78, 76, 74, 74 }, picks.Select(p => p.Confidence));
         Assert.Equal(new[] { 1, 2, 3, 4, 5 }, picks.Select(p => p.Rank));
     }
 

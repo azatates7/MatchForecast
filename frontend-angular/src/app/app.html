@@ -82,14 +82,26 @@
               (toggleFavorite)="toggleFavorite($event)"
             />
           }
+          <button
+            type="button"
+            class="picked-toggle"
+            [class.is-active]="onlyPicked()"
+            [attr.aria-pressed]="onlyPicked()"
+            [title]="i18n.t('matches.pickedHint')"
+            (click)="onlyPicked.update(v => !v)"
+          >
+            <span class="match-analyzed" aria-hidden="true">✓</span>
+            {{ i18n.t('matches.picked') }}
+            <span class="picked-count">{{ pickedCount() }}</span>
+          </button>
           <app-match-list
-            [matches]="filtered()"
+            [matches]="shown()"
             [loading]="matchesState().loading"
             [error]="matchesState().error"
             [selectedId]="selectedId()"
             [fetchedAt]="fetchedAt()"
             [now]="now()"
-            [emptyText]="isGuest() ? i18n.t('guest.noMatches') : undefined"
+            [emptyText]="onlyPicked() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
             [analyzedIds]="analyzed()"
             (select)="selectMatch($event)"
           />

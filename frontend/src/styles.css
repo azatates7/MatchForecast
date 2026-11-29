@@ -306,6 +306,17 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .dlq-status-pending { color: var(--muted); }
 .dlq-actions { display: flex; gap: 0.4rem; justify-content: flex-end; white-space: nowrap; }
 
+/* "Günün seçilen maçları": yalnızca analizi hazır (✓) maçları gösteren aç/kapa filtresi */
+.picked-toggle {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+  margin: -0.5rem 0 1rem; padding: 0.5rem 0.75rem;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.picked-toggle.is-active { border-color: var(--pitch); background: var(--pitch-soft); }
+.picked-toggle .match-analyzed { margin-left: 0; }
+.picked-count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* Lig / turnuva filtresi */
 .league-filter {
   width: 100%;

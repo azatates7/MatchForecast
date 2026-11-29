@@ -142,9 +142,11 @@ export class ForecastPanel {
       ],
     });
 
-    const bars = [bar(i18n.t('outcome.fullTime'), i18n.t('outcome.fullTimeShort'), o.home, o.draw, o.away)];
+    // Zaman sırasıyla: önce ilk yarı, sonra maç sonucu.
+    const bars: ResultBar[] = [];
     if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
       bars.push(bar(i18n.t('outcome.firstHalf'), i18n.t('outcome.firstHalfShort'), o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway));
+    bars.push(bar(i18n.t('outcome.fullTime'), i18n.t('outcome.fullTimeShort'), o.home, o.draw, o.away));
     return bars;
   }
 }

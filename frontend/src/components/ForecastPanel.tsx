@@ -64,13 +64,19 @@ function Outcomes({ o }: { o: OutcomeProbabilities }) {
   const { t, pct } = useI18n()
   return (
     <section className="outcomes">
-      <ResultBar title={t('outcome.fullTime')} prefix={t('outcome.fullTimeShort')} home={o.home} draw={o.draw} away={o.away} />
+      {/* Zaman sırasıyla: önce ilk yarı, sonra maç sonucu */}
       {o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null && (
         <ResultBar title={t('outcome.firstHalf')} prefix={t('outcome.firstHalfShort')} home={o.firstHalfHome} draw={o.firstHalfDraw} away={o.firstHalfAway} />
       )}
+      <ResultBar title={t('outcome.fullTime')} prefix={t('outcome.fullTimeShort')} home={o.home} draw={o.draw} away={o.away} />
       <p className="btts">
         {t('outcome.btts')} <strong>{t('outcome.yes')} {pct(o.bttsYes)}</strong> · {t('outcome.no')} {pct(100 - o.bttsYes)}
       </p>
+      {o.penaltyYes != null && (
+        <p className="btts">
+          {t('outcome.penalty')} <strong>{t('outcome.penaltyYes')} {pct(o.penaltyYes)}</strong> · {t('outcome.penaltyNo')} {pct(100 - o.penaltyYes)}
+        </p>
+      )}
     </section>
   )
 }

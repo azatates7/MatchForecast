@@ -6,11 +6,11 @@ interface Props {
   stats: StatProjection[]
 }
 
-/* Kırmızı kartta tek çizgi (0.5) "Var/Yok" olarak okunur; diğer metriklerde "Üst/Alt". */
+/* Kırmızı kart ve penaltıda tek çizgi (0.5) "Var/Yok" olarak okunur; diğer metriklerde "Üst/Alt". */
 function formatLine(metric: StatProjection['metric'], l: LineProbability) {
   const over = pct(l.over)
   const under = pct(l.under)
-  if (metric === 'RedCards') return t('stats.yesNo', { over, under })
+  if (metric === 'RedCards' || metric === 'Penalties') return t('stats.yesNo', { over, under })
   return t('stats.line', { line: l.line.toFixed(1), over, under })
 }
 

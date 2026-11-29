@@ -63,7 +63,7 @@ public class ForecastServiceTests
         var result = await CreateService().GetForecastAsync(1, false, CancellationToken.None);
 
         Assert.Equal("Ev sahibi önde.", result.Summary.Tr);
-        Assert.Equal(7, result.Stats.Count); // 6 model metriği + hesaplanan toplam gol
+        Assert.Equal(8, result.Stats.Count); // 6 model metriği + hesaplanan toplam ve ikinci yarı gol (penaltı bu cevapta yok)
         Assert.Equal(100, result.Outcomes.Home + result.Outcomes.Draw + result.Outcomes.Away);
         Assert.Equal(5, result.Predictions.Count);
         Assert.Equal("Ev 0.5 Üst", result.Predictions[0].Label.Tr);

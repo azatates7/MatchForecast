@@ -83,6 +83,8 @@ export class App {
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
+  // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
+  protected readonly onlyPicked = signal(false);
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   private readonly clampDateToRange = effect(() => {
     const anyDate = this.anyDate();
@@ -145,6 +147,10 @@ export class App {
     const leagues = this.leagues();
     return leagues.length > 0 ? this.searched().filter(m => leagues.includes(leagueKey(m))) : this.searched();
   });
+
+  protected readonly pickedCount = computed(() => this.filtered().filter(m => this.analyzed().has(m.id)).length);
+  protected readonly shown = computed(() =>
+    this.onlyPicked() ? this.filtered().filter(m => this.analyzed().has(m.id)) : this.filtered());
 
   // Bağlantıyla açılan maç o anki listede olmayabilir (başka gün, liste henüz yüklenmedi); bilgisi tahminden alınır.
   protected readonly selected = computed(() => {

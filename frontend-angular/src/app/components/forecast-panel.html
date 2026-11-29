@@ -238,6 +238,12 @@
           {{ i18n.t('outcome.btts') }} <strong>{{ i18n.t('outcome.yes') }} {{ i18n.pct(f.outcomes.bttsYes) }}</strong>
           · {{ i18n.t('outcome.no') }} {{ i18n.pct(100 - f.outcomes.bttsYes) }}
         </p>
+        @if (f.outcomes.penaltyYes != null) {
+          <p class="btts">
+            {{ i18n.t('outcome.penalty') }} <strong>{{ i18n.t('outcome.penaltyYes') }} {{ i18n.pct(f.outcomes.penaltyYes) }}</strong>
+            · {{ i18n.t('outcome.penaltyNo') }} {{ i18n.pct(100 - f.outcomes.penaltyYes) }}
+          </p>
+        }
       </section>
 
       <!-- Piyasa karşılaştırması (deneme): API yalnızca forecast.market yetkisi olanlara (Admin) gönderir. -->

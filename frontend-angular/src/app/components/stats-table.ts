@@ -14,7 +14,7 @@ export class StatsTable {
   protected formatLine(metric: StatProjection['metric'], l: LineProbability): string {
     const over = this.i18n.pct(l.over);
     const under = this.i18n.pct(l.under);
-    if (metric === 'RedCards') return this.i18n.t('stats.yesNo', { over, under });
+    if (metric === 'RedCards' || metric === 'Penalties') return this.i18n.t('stats.yesNo', { over, under });
     return this.i18n.t('stats.line', { line: l.line.toFixed(1), over, under });
   }
 }

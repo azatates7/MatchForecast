@@ -33,6 +33,8 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     [InlineData("Away Team Goals", "Under 0.5", 2, 0, true)]
     [InlineData("First Half Winner", "Away", 2, 1, true)]    // ilk yarı 0-1
     [InlineData("Goals Over/Under First Half", "Over 0.5", 2, 1, true)]
+    [InlineData("Goals Over/Under Second Half", "Over 1.5", 2, 1, true)]   // ikinci yarı 3 − 1 = 2 gol
+    [InlineData("Goals Over/Under Second Half", "Under 0.5", 0, 1, true)]  // ikinci yarı golsüz
     public void Settle_UsesFullTimeAndHalfTimeScores(string market, string selection, int home, int away, bool expected)
     {
         var result = Result(1, home, away, htHome: 0, htAway: 1);
@@ -43,6 +45,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     [Theory]
     [InlineData("Yellow Cards Over/Under", "Over 3.5")] // sarı kart istatistiği yok
     [InlineData("First Half Winner", "Home")]           // ilk yarı skoru yok
+    [InlineData("Goals Over/Under Second Half", "Over 0.5")] // ilk yarı skoru yok, ikinci yarı hesaplanamaz
     [InlineData("Unknown", "Home")]
     public void Settle_ReturnsNull_WhenItCannotBeDecided(string market, string selection)
     {
@@ -248,7 +251,6 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
             absences = absences is null ? null : new { state = absences }
         });
         var kickoff = Kickoff.AddHours(id);
-        
         return new AccuracyForecast(id, kickoff, "Süper Lig", $"Ev{id}", $"Dep{id}",
             generatedAfterKickoff ? kickoff.AddMinutes(30) : kickoff.AddHours(-3), json);
     }
@@ -265,7 +267,6 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         public Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct)
         {
             Requested.AddRange(fixtureIds);
-
             return Task.FromResult<IReadOnlyList<FixtureResult>>(results.Where(r => fixtureIds.Contains(r.FixtureId)).ToList());
         }
     }

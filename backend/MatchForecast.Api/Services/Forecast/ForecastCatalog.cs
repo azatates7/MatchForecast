@@ -24,8 +24,8 @@ public sealed record CatalogOption(
  * Eski StandardMarkets listesinin yerini alır. Model artık bu listeyi görmez; listedeki her seçeneğin olasılığı
  * MatchProjection'dan hesaplanır. Yeni market eklemek için buraya bir satır eklemek yeterlidir.
  * Eski API-Football market id'leri (1, 12, 5, 8, 13, 6) korunur; yeni marketler 100 ve üstünü kullanır.
- * Korner (yalnızca sayı olarak gösterilir) ve kırmızı kart ("Yok" neredeyse her maçta %80 üstü çıkar) bilerek listede yoktur.
- * Etiketler iki dillidir (Türkçe kısaltmalar: MS = maç sonucu, ÇŞ = çifte şans, KG = karşılıklı gol, İY = ilk yarı).
+ * Korner (yalnızca sayı olarak gösterilir), kırmızı kart ("Yok" neredeyse her maçta %80 üstü çıkar) ve penaltı ("Olmaz" çoğu maçta %70 üstü çıkar, listeyi doldurur) bilerek listede yoktur; ikisi de istatistik tablosunda ve sonuç bölümünde gösterilir.
+ * Etiketler iki dillidir (Türkçe kısaltmalar: MS = maç sonucu, ÇŞ = çifte şans, KG = karşılıklı gol, İY = ilk yarı, 2Y = ikinci yarı).
  */
 public static class ForecastCatalog
 {
@@ -88,6 +88,7 @@ public static class ForecastCatalog
             ("Away", L("İY 2", "HT 2"), p => p.FirstHalf?.Away));
 
         AddLines(6, "Goals Over/Under First Half", StatMetric.FirstHalfGoals, "İY ", "HT ", 0.5m, 1.5m);
+        AddLines(105, "Goals Over/Under Second Half", StatMetric.SecondHalfGoals, "2Y ", "2H ", 0.5m, 1.5m);
         AddLines(103, "Home Team Goals", StatMetric.HomeGoals, "Ev ", "Home ", 0.5m, 1.5m);
         AddLines(104, "Away Team Goals", StatMetric.AwayGoals, "Dep ", "Away ", 0.5m, 1.5m);
         AddLines(102, "Yellow Cards Over/Under", StatMetric.YellowCards, "Sarı kart ", "Yellow cards ", 3.5m, 4.5m, 5.5m);

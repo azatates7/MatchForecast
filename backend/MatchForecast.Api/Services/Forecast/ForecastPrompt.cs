@@ -22,11 +22,12 @@ public static class ForecastPrompt
         - corners: maçtaki toplam korner (iki takım)
         - yellowCards: maçtaki toplam sarı kart (iki takım)
         - redCards: maçtaki toplam kırmızı kart (iki takım)
+        - penalties: maçta verilecek toplam penaltı (iki takım; kaçırılanlar dahil)
 
         Kurallar:
         - expected bir ortalama beklentidir, skor tahmini değildir; ondalıklı yaz (ör. 1.4).
         - Başlangıç noktası olarak üst düzey liglerin yaklaşık maç ortalamalarını al (toplam gol ~2.7,
-          ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2) ve bunu takımların gücü,
+          ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2, penaltı ~0.3) ve bunu takımların gücü,
           oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
         - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
           oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
@@ -36,7 +37,10 @@ public static class ForecastPrompt
           bilgi alınamadıysa bu konuda yorum yapma. Liste "ön bilgi" ise kesin sayılmaz: "şüpheli" oyuncuların etkisini
           daha da az say.
         - Kullanıcı mesajında hakem satırı varsa yellowCards ve redCards beklentisini hakemin maç başı ortalamalarına ve
-          tarzına göre ayarla (lig ve takım etkisini de koruyarak); kart reasoning'inde hakemi kısaca an.
+          tarzına göre ayarla (lig ve takım etkisini de koruyarak); kart reasoning'inde hakemi kısaca an. Hakemin maç başı
+          penaltı ortalaması varsa penalties beklentisini de buna göre ayarla (az maça dayanıyorsa lig ortalamasına doğru çek).
+        - penalties için ayrıca ceza sahasına çok giren, çok top taşıyan hücum takımlarını ve VAR'ın kullanıldığı ligleri
+          hesaba kat; bu bilgiler yoksa lig ortalamasından fazla sapma.
           Hakem satırı yoksa hakem hakkında hiçbir varsayım yapma ve hakemden söz etme.
         - Kullanıcı mesajında form satırları varsa bunlar bu sezonun güncel verisidir; gol beklentisinde kendi genel
           bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol/xG ortalamalarını
@@ -60,7 +64,8 @@ public static class ForecastPrompt
           "firstHalfGoals": { "expected": 1.2, "reasoning": "...", "reasoningEn": "..." },
           "corners": { "expected": 10.0, "reasoning": "...", "reasoningEn": "..." },
           "yellowCards": { "expected": 4.5, "reasoning": "...", "reasoningEn": "..." },
-          "redCards": { "expected": 0.2, "reasoning": "...", "reasoningEn": "..." }
+          "redCards": { "expected": 0.2, "reasoning": "...", "reasoningEn": "..." },
+          "penalties": { "expected": 0.3, "reasoning": "...", "reasoningEn": "..." }
         }
         """;
 

@@ -33,6 +33,7 @@ export interface Prediction {
 export type StatMetric =
   | 'HomeGoals' | 'AwayGoals' | 'TotalGoals' | 'FirstHalfGoals'
   | 'Corners' | 'YellowCards' | 'RedCards'
+  | 'SecondHalfGoals' | 'Penalties'
 
 /** Bir Alt/Üst çizgisi; over + under = 100 */
 export interface LineProbability {
@@ -63,6 +64,8 @@ export interface OutcomeProbabilities {
   firstHalfHome: number | null
   firstHalfDraw: number | null
   firstHalfAway: number | null
+  /** Maçta en az bir penaltı olasılığı; model vermediyse veya eski kayıtsa yok */
+  penaltyYes?: number | null
 }
 
 export interface ForecastResult {
