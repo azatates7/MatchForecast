@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MatchForecast.Common\MatchForecast.Common.csproj" />
     <ProjectReference Include="..\MatchForecast.Models\MatchForecast.Models.csproj" />
     <ProjectReference Include="..\MatchForecast.Logger\MatchForecast.Logger.csproj" />
     <ProjectReference Include="..\MatchForecast.Data\MatchForecast.Data.csproj" />

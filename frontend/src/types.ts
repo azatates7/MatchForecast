@@ -349,6 +349,8 @@ export interface DailyForecastProgress {
 export interface DailyForecastJobStatus {
   enabled: boolean
   cron: string
+  /** Her gün tek saatte çalışıyorsa o saat ("00:15"); cron başka biçimdeyse null */
+  time: string | null
   timeZone: string
   nextRun: string | null
   running: DailyForecastProgress | null
@@ -390,8 +392,7 @@ export interface TeamForm {
 }
 
 /**
- * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.
- * strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
+ * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı. strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
  */
 export interface RefereeInfo {
   name: string

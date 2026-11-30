@@ -9,7 +9,7 @@ dinlenme). Hiçbir şey girişsiz görünmez (kullanıcı adı/şifre, Google ve
 
 | Katman | Teknoloji |
 |---|---|
-| Backend | .NET 10 Web API (controller'lar): `backend/MatchForecast.Api`, `.Models`, `.Data`, `.Logger`, `.Tests` |
+| Backend | .NET 10 Web API (controller'lar): `backend/MatchForecast.Api`, `.Common`, `.Models`, `.Data`, `.Logger`, `.Tests` |
 | Frontend | Angular 22, signals + standalone (`frontend-angular`, **canlıda bu**) veya React 19 + Vite (`frontend`); arayüz birebir aynı |
 | Veritabanı | Supabase (PostgreSQL), EF Core + Npgsql, tablolar `matchforecast` şemasında |
 | Önbellek | Redis (`StackExchange.Redis`); kapalıyken API çalışmaya devam eder, yalnızca önbellek devre dışı kalır |
@@ -99,7 +99,7 @@ MatchForecast/
 ├── azure-pipelines.yml              CI/CD: main'e push → test → VPS'te deploy (self-hosted agent)
 ├── docker-compose.yml               yerel: redis + api + web
 ├── docker-compose.prod.yml          canlı: aynı servisler + cloudflared, açık port yok; web = frontend-angular
-├── MatchForecast.slnx               çözüm: Api, Models, Data, Logger, Tests
+├── MatchForecast.slnx               çözüm: Api, Common, Models, Data, Logger, Tests
 ├── README.md
 ├── backend/
 │   ├── Dockerfile                   (curl kurulu: compose healthcheck için)
@@ -128,6 +128,7 @@ MatchForecast/
 │   │   │                            PermissionResolver, AdminGuard
 │   │   ├── Program.cs
 │   │   └── appsettings.json
+│   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate)
 │   ├── MatchForecast.Models/        Common/ (Lang, StatMetric, MatchStatus, ...), Request/, Response/ (record DTO'lar)
 │   ├── MatchForecast.Data/          Configuration/AppDbContext, Entity/, Migrations/, Seed/ (RoleSeed, PermissionSeed)
 │   ├── MatchForecast.Logger/        NLog, Middleware/ (Logging, Exception), Notifications/IErrorNotifier
@@ -172,7 +173,9 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
    (maç başı kart/penaltı, VAR/AVAR), iki takımın formunu (son 5 maç, sıra, iç saha/deplasman gol ve xG) ve son resmi
-   maç tarihini (dinlenme günü) bulur. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
+   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ve maça en fazla `Absences:VarLookupDaysAhead`
+   (3) gün varsa yalnızca VAR atamasını arayan ikinci, dar bir arama yapılır (`Absences:VarLookup`; maliyeti AI
+   kullanımına yazılır, hata olursa rapor VAR'sız döner). Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
    (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
 3. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
@@ -206,12 +209,15 @@ Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede 
 
 **Gece maç analizi (Hangfire, `DailyForecastJob`):** her gün `DailyForecast:Cron` (varsayılan `15 0 * * *`, İstanbul
 saati) zamanında çalışır.
+- Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan, henüz başlamamış maçlar alınır.
 - Kapsam: günün **tüm Süper Lig maçları** + popüler liglerden en fazla `PopularCount` (10) maç. Popüler ligler
   `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Şampiyonlar Ligi, Premier League, La Liga, Serie A,
   Bundesliga, Avrupa Ligi, Ligue 1, Konferans Ligi, Eredivisie, Primeira Liga, Championship). Böylece ör. Ermenistan
   "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
-- Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** aynı maçların
-  tahminlerini **yeniden üretir** ve mevcutların üzerine yazar.
+- Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** önce bu maçların
+  önbellekteki tahminlerini siler (✓ hemen kalkar), sonra sırayla **yeniden üretir** (✓ maç maç geri gelir).
+- **Çalışma saati** yönetim panelinden değiştirilir (`PUT /api/admin/jobs/daily-forecasts/schedule`): Hangfire'da hemen
+  geçerli olur ve `app_settings`'teki `DailyForecast:Cron`'a yazılır, yeniden başlatınca da korunur.
 - Depolama bellek içidir: tek recurring job her açılışta yeniden kaydedilir; API tam o saatte kapalıysa o çalışma
   kaçar (panelden elle başlatılır). Hangfire dashboard açılmaz; durum yönetim panelindeki sekmededir.
 - Not: maç günü tahminlerin önbellek süresi 4 saat olduğu için 00:15'te üretilenler sabaha düşer. Gün boyu ✓ kalsın
@@ -319,7 +325,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
 | Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
 | Kafka DLQ (`kafka`) | kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil |
-| Zamanlanmış işler (`jobs`) | gece analizi: zamanlama, sonraki çalışma, ilerleme, son çalışma özeti, **Şimdi çalıştır** |
+| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saati (değiştirilebilir), sonraki çalışma, ilerleme, son çalışma özeti, **Şimdi çalıştır** |
 
 ---
 
@@ -345,7 +351,8 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | GET | `/api/accuracy` | İsabet raporu — `accuracy.view` |
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |
 | GET | `/api/admin/jobs/daily-forecasts` | Gece analizi durumu — `jobs.manage` |
-| POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (tahminleri yeniden üretir) — `jobs.manage` |
+| POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (✓'i kaldırır, tahminleri yeniden üretir) — `jobs.manage` |
+| PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saati `{ "time": "HH:mm" }` — `jobs.manage` |
 | * | `/api/users`, `/api/roles`, `/api/groups`, `/api/permissions` | Yönetim uçları |
 | * | `/api/app-settings[/{id}]` | Veritabanındaki ayarlar — `app-settings.manage` |
 | GET | `/healthz`, `/healthz/ready` | Sağlık kontrolleri — anonim |

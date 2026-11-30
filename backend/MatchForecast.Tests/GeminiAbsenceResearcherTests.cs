@@ -271,6 +271,77 @@ public class GeminiAbsenceResearcherTests
         }
     }
 
+    // ---------- VAR için ikinci arama ----------
+
+    private const string RefereeWithoutVarResponse = """
+        { "candidates": [{ "content": { "parts": [ { "text": "{\"players\":[],\"referee\":{\"name\":\"Cihan Aydın\",\"yellowPerMatch\":4.4,\"var\":null,\"avar\":null}}" } ] } }] }
+        """;
+
+    private const string VarResponse = """
+        { "candidates": [{ "content": { "parts": [ { "text": "{\"var\":\"Ali Şansalan\",\"avar\":\"Kadir Sağlam\"}" } ] },
+            "groundingMetadata": { "groundingChunks": [ { "web": { "uri": "https://vertexaisearch.example/tff", "title": "tff.org" } } ] } }] }
+        """;
+
+    [Fact]
+    public async Task MatchDay_RefereeWithoutVar_RunsSecondSearch_AndAddsVar()
+    {
+        var calls = 0;
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, ++calls == 1 ? RefereeWithoutVarResponse : VarResponse));
+
+        var report = await researcher.GetAsync(Match(DateTimeOffset.Now.AddHours(2)), CancellationToken.None);
+
+        Assert.Equal(2, bodies.Count);
+        Assert.Equal("Ali Şansalan", report.Referee!.Var);
+        Assert.Equal("Kadir Sağlam", report.Referee.Avar);
+        Assert.Equal(4.4, report.Referee.YellowPerMatch); // ana aramanın verisi korunur
+        Assert.Contains(report.Sources, x => x.Title == "tff.org");
+    }
+
+    [Fact]
+    public async Task VarSearchFinding_Nothing_KeepsReport()
+    {
+        var calls = 0;
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK,
+            ++calls == 1 ? RefereeWithoutVarResponse : """{ "candidates": [{ "content": { "parts": [ { "text": "{\"var\":null,\"avar\":null}" } ] } }] }"""));
+
+        var report = await researcher.GetAsync(Match(DateTimeOffset.Now.AddHours(2)), CancellationToken.None);
+
+        Assert.Equal(2, bodies.Count);
+        Assert.Equal("Cihan Aydın", report.Referee!.Name);
+        Assert.Null(report.Referee.Var);
+    }
+
+    [Theory]
+    [InlineData(true, null, 0, true)]          // maç günü, VAR yok → ara
+    [InlineData(true, "Ali Şansalan", 0, false)] // ana arama bulmuş
+    [InlineData(true, null, 5, false)]         // maça 5 gün var: atama henüz açıklanmamıştır
+    [InlineData(false, null, 0, false)]        // ayar kapalı
+    public void ShouldLookUpVar_Rules(bool enabled, string? varName, int daysAhead, bool expected)
+    {
+        var referee = new RefereeInfo("Cihan Aydın", null, null, null, null, null, null, null, varName);
+        var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, referee);
+
+        Assert.Equal(expected, GeminiAbsenceResearcher.ShouldLookUpVar(report, daysAhead, new AbsencesOptions { VarLookup = enabled }));
+    }
+
+    [Fact]
+    public void ShouldLookUpVar_NoReferee_IsFalse()
+    {
+        var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now);
+
+        Assert.False(GeminiAbsenceResearcher.ShouldLookUpVar(report, 0, new AbsencesOptions()));
+    }
+
+    [Theory]
+    [InlineData("```json\n{\"var\":\"Ali Şansalan\",\"avar\":\"Ali Şansalan\"}\n```", "Ali Şansalan", null)] // AVAR = VAR → atılır
+    [InlineData("{\"var\":\"Cihan Aydın\",\"avar\":\"Kadir Sağlam\"}", null, "Kadir Sağlam")]       // VAR = orta hakem → atılır
+    [InlineData("bulunamadı", null, null)]
+    [InlineData("{\"var\": 12}", null, null)]                                                             // bozuk JSON
+    public void ParseVar_AppliesNameRules(string text, string? expectedVar, string? expectedAvar)
+    {
+        Assert.Equal((expectedVar, expectedAvar), GeminiAbsenceResearcher.ParseVar(text, "Cihan Aydın"));
+    }
+
     // ---------- Hakem ----------
 
     private static JsonElement Referee(string json) => JsonDocument.Parse(json).RootElement.Clone();
@@ -345,7 +416,10 @@ public class GeminiAbsenceResearcherTests
 
         await researcher.GetAsync(Match(DateTimeOffset.Now) with { Referee = "Halil Umut Meler" }, CancellationToken.None);
 
-        Assert.Contains("Hakem (resmi atama): Halil Umut Meler", Assert.Single(bodies));
+        // Ana arama VAR bulamadığı için (cevapta hakem nesnesi yok) ikinci, VAR araması da yapılır; ikisi de resmi hakemi taşır.
+        Assert.Equal(2, bodies.Count);
+        Assert.Contains("Hakem (resmi atama): Halil Umut Meler", bodies[0]);
+        Assert.Contains("Orta hakem: Halil Umut Meler", bodies[1]);
     }
 
     [Fact]

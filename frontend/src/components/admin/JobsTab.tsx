@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
-import { getDailyForecastJob, runDailyForecastJob } from '../../api'
+import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../../api'
 import type { DailyForecastJobStatus } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
@@ -10,7 +10,8 @@ const POLL_MS = 5000
 /*
  * Zamanlanmış işler sekmesi (jobs.manage; Admin örtük olarak sahip): gece maç analizi (DailyForecastJob, Hangfire).
  * Zamanlama, sonraki çalışma, süren çalışmanın ilerlemesi ve son çalışmanın özeti gösterilir.
- * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının tahminlerini yeniden üretir (önbellektekilerin üzerine yazar).
+ * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
+ * Çalışma saati buradan değiştirilir (Hangfire'da hemen, app_settings'te kalıcı).
  * Asıl yetki kontrolü API'dedir (GET/POST /api/admin/jobs/daily-forecasts).
  * Angular karşılığı: frontend-angular/src/app/components/admin-jobs-tab.ts
  */
@@ -19,11 +20,15 @@ export default function JobsTab() {
   const [status, setStatus] = useState<DailyForecastJobStatus | null>(null)
   const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: true })
   const action = useAction()
+  const scheduleAction = useAction()
+  const [timeInput, setTimeInput] = useState('')
 
   const reload = useCallback(async (silent = false) => {
     if (!silent) setState({ loading: true })
     try {
-      setStatus(await getDailyForecastJob())
+      const s = await getDailyForecastJob()
+      setStatus(s)
+      if (!silent) setTimeInput(s.time ?? '')
       setState({ loading: false })
     } catch (e) {
       setState({ loading: false, error: (e as Error).message })
@@ -54,6 +59,17 @@ export default function JobsTab() {
     }, t('jobs.started'))
   }
 
+  const saveTime = () => {
+    if (!timeInput) {
+      scheduleAction.run(async () => { throw new Error(t('jobs.timeRequired')) })
+      return
+    }
+    scheduleAction.run(async () => {
+      await updateDailyForecastSchedule(timeInput)
+      await reload(true)
+    }, t('jobs.timeSaved', { time: timeInput }))
+  }
+
   const r = status?.running
   const last = status?.lastRun
 
@@ -74,7 +90,7 @@ export default function JobsTab() {
         : status && (
           <>
             <dl className="usage-stats">
-              <div><dt>{t('jobs.schedule')}</dt><dd>{status.cron}</dd><dd className="acc-sub">{status.timeZone}</dd></div>
+              <div><dt>{t('jobs.schedule')}</dt><dd>{status.time ?? status.cron}</dd><dd className="acc-sub">{status.timeZone}</dd></div>
               <div><dt>{t('jobs.nextRun')}</dt><dd>{status.nextRun ? time(status.nextRun) : t('jobs.unknown')}</dd></div>
               <div>
                 <dt>{t('jobs.status')}</dt>
@@ -86,6 +102,16 @@ export default function JobsTab() {
               </div>
             </dl>
             {r?.current && <p className="jobs-current">{t('jobs.current', { match: r.current })}</p>}
+
+            <div className="jobs-schedule">
+              <div className="admin-toolbar admin-toolbar-tight">
+                <label htmlFor="jobs-time">{t('jobs.time')}</label>
+                <input id="jobs-time" type="time" className="search jobs-time" value={timeInput} onChange={e => setTimeInput(e.target.value)} />
+                <button type="button" className="cache-btn" onClick={saveTime} disabled={scheduleAction.busy}>{t('jobs.saveTime')}</button>
+              </div>
+              {status.time == null && <p className="admin-hint">{t('jobs.cronNonDaily', { cron: status.cron })}</p>}
+              <ActionStatus state={scheduleAction} />
+            </div>
 
             <h3 className="section-title">{t('jobs.lastRun')}</h3>
             {!last ? <p className="admin-placeholder">{t('jobs.never')}</p> : (

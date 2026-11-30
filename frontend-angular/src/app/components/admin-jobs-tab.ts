@@ -1,6 +1,6 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { getDailyForecastJob, runDailyForecastJob } from '../core/api';
+import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../core/api';
 import type { DailyForecastJobStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
@@ -10,7 +10,8 @@ const POLL_MS = 5000;
 /*
  * Zamanlanmış işler sekmesi (jobs.manage; Admin örtük olarak sahip): gece maç analizi (DailyForecastJob, Hangfire).
  * Zamanlama, sonraki çalışma, süren çalışmanın ilerlemesi ve son çalışmanın özeti gösterilir.
- * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının tahminlerini yeniden üretir (önbellektekilerin üzerine yazar).
+ * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
+ * Çalışma saati buradan değiştirilir (Hangfire'da hemen, app_settings'te kalıcı).
  * Asıl yetki kontrolü API'dedir (GET/POST /api/admin/jobs/daily-forecasts).
  * React karşılığı: frontend/src/components/admin/JobsTab.tsx
  */
@@ -24,6 +25,8 @@ export class JobsTab {
   protected readonly status = signal<DailyForecastJobStatus | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
   protected readonly action = signal<ActionState>(idle());
+  protected readonly scheduleAction = signal<ActionState>(idle());
+  protected readonly timeInput = signal('');
 
   constructor() {
     this.reload();
@@ -41,7 +44,9 @@ export class JobsTab {
   protected async reload(silent = false) {
     if (!silent) this.state.set({ loading: true });
     try {
-      this.status.set(await getDailyForecastJob());
+      const s = await getDailyForecastJob();
+      this.status.set(s);
+      if (!silent) this.timeInput.set(s.time ?? '');
       this.state.set({ loading: false });
     } catch (e) {
       this.state.set({ loading: false, error: (e as Error).message });
@@ -56,6 +61,18 @@ export class JobsTab {
       await new Promise(r => setTimeout(r, 1500));
       await this.reload(true);
     }, this.i18n.t('jobs.started'));
+  }
+
+  protected saveTime() {
+    const time = this.timeInput();
+    if (!time) {
+      this.scheduleAction.set({ busy: false, error: this.i18n.t('jobs.timeRequired') });
+      return;
+    }
+    runAction(this.scheduleAction, async () => {
+      await updateDailyForecastSchedule(time);
+      await this.reload(true);
+    }, this.i18n.t('jobs.timeSaved', { time }));
   }
 
   protected num(n: number): string {

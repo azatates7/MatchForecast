@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MatchForecast.Common;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 
@@ -21,9 +22,7 @@ public static class GuestAccess
     public static bool IsGuest(ClaimsPrincipal user) => user.IsInRole(RoleNames.Guest);
 
     // "Bugün" sunucunun saat diliminden bağımsız olarak İstanbul saatine göre hesaplanır (fikstürler de bu saat diliminde gelir).
-    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-
-    public static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Istanbul).DateTime);
+    public static DateOnly Today => IstanbulTime.Today;
 
     public static bool IsAllowed(MatchSummary match) =>
         string.Equals(match.Country, Country, StringComparison.OrdinalIgnoreCase) &&
@@ -31,7 +30,7 @@ public static class GuestAccess
 
     // Maçın günü de İstanbul saatine çevrilerek bulunur; Kickoff hangi offset ile gelirse gelsin sonuç aynı olur.
     public static bool IsAllowedToday(MatchSummary match) =>
-        IsAllowed(match) && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(match.Kickoff, Istanbul).DateTime) == Today;
+        IsAllowed(match) && IstanbulTime.LocalDate(match.Kickoff) == Today;
 
     public static IReadOnlyList<MatchSummary> Filter(IReadOnlyList<MatchSummary> matches) =>
         matches.Where(IsAllowed).ToList();

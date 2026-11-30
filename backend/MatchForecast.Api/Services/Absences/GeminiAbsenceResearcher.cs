@@ -90,7 +90,9 @@ public sealed class GeminiAbsenceResearcher(
           Bulamadığın her sayıyı null yaz; sayı uydurma. Sayıları JSON sayısı olarak yaz (ör. 4.8).
         - style: hakemin tarzı, 1 cümle Türkçe (kart eşiği, oyunu akıtıp akıtmadığı, sert müdahalelere tutumu);
           styleEn: aynı cümlenin İngilizcesi. Kaynaklarda tarz bilgisi yoksa ikisini de null yaz.
-        - var / avar: bu maça atanan VAR ve AVAR (yardımcı VAR) hakemlerinin adı (atama duyurusundan). Açıklanmadıysa veya emin değilsen null yaz; tahmin etme.
+        - var / avar: bu maça atanan VAR ve AVAR (yardımcı VAR) hakemlerinin adı. Orta hakemle aynı atama duyurusunda yer
+          alır (Türkiye: TFF'nin haftalık hakem atamaları; spor basını "VAR'da ... görev yapacak" diye yazar). Açıklanmadıysa
+          veya emin değilsen null yaz; tahmin etme.
         - Hakem bilgisinin kaynaklarını da sources listesine ekle.
 
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
@@ -153,6 +155,8 @@ public sealed class GeminiAbsenceResearcher(
         try
         {
             report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, ct);
+            if (ShouldLookUpVar(report, daysAhead, opt))
+                report = await AddVarAsync(match, report, model, ct);
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
             ttl = preliminary
@@ -242,9 +246,26 @@ public sealed class GeminiAbsenceResearcher(
                 : "")}
             """;
 
+        var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, ct);
+
+        var parsed = ParseResponse(text);
+        var players = ParsePlayers(parsed, match);
+        var sources = ParseSources(candidate);
+        if (sources.Count == 0)
+            sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
+
+        return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
+            ParseFormSafe(parsed, match));
+    }
+
+    // Google Search açık tek Gemini çağrısı: aday (kopya; belge kapandıktan sonra da okunabilir) ve düşünce olmayan metin.
+    // Faturalanan kısım (token, arama sayısı) usage'a yazılır; HTTP hatasında exception.
+    private async Task<(JsonElement Candidate, string Text)> GenerateWithSearchAsync(
+        string model, string system, string user, SearchUsage usage, CancellationToken ct)
+    {
         var body = new
         {
-            systemInstruction = new { parts = new[] { new { text = SystemPrompt } } },
+            systemInstruction = new { parts = new[] { new { text = system } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = user } } } },
             tools = new[] { new { google_search = new { } } },
             generationConfig = new { maxOutputTokens = aiOptions.Value.MaxTokens }
@@ -260,7 +281,7 @@ public sealed class GeminiAbsenceResearcher(
 
         using var doc = JsonDocument.Parse(raw);
         usage.Completion = ReadCompletion(doc.RootElement);
-        var candidate = doc.RootElement.GetProperty("candidates")[0];
+        var candidate = doc.RootElement.GetProperty("candidates")[0].Clone();
         usage.SearchQueries = CountSearchQueries(candidate);
         var text = candidate.TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts)
             ? string.Concat(parts.EnumerateArray()
@@ -268,16 +289,90 @@ public sealed class GeminiAbsenceResearcher(
                             && !(p.TryGetProperty("thought", out var t) && t.ValueKind == JsonValueKind.True))
                 .Select(p => p.GetProperty("text").GetString()))
             : "";
-
-        var parsed = ParseResponse(text);
-        var players = ParsePlayers(parsed, match);
-        var sources = ParseSources(candidate);
-        if (sources.Count == 0)
-            sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
-
-        return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match));
+        return (candidate, text);
     }
+
+    /*
+     * VAR/AVAR için ikinci, dar kapsamlı arama. Ana arama tek seferde eksik oyuncu, hakem, form ve dinlenmeyi aradığı için
+     * VAR atamasını çoğu zaman bulamıyor (atama tablosu arama özetlerinde öne çıkmıyor). Yalnızca şu durumda yapılır:
+     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
+     * Hata olursa rapor VAR'sız döner (fail-open).
+     */
+    public static bool ShouldLookUpVar(AbsenceReport report, int daysAhead, AbsencesOptions opt) =>
+        opt.VarLookup && report.Referee is { Var: null } && daysAhead <= opt.VarLookupDaysAhead;
+
+    private const string VarSystemPrompt = """
+        Futbol maçlarının hakem atamalarını araştıran bir asistansın. Google'da ara.
+        Yalnızca verilen maç için resmi atama duyurusunda veya haberlerde açıkça VAR ve AVAR (yardımcı VAR) olarak geçen
+        hakemlerin adını yaz. Başka bir maçın ataması, geçmiş sezon veya tahmin kabul edilmez; emin değilsen null yaz.
+        Cevabın yalnızca şu JSON olsun: { "var": "Ad Soyad" veya null, "avar": "Ad Soyad" veya null }
+        """;
+
+    private async Task<AbsenceReport> AddVarAsync(MatchSummary match, AbsenceReport report, string model, CancellationToken ct)
+    {
+        var referee = report.Referee!;
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        var user = $"""
+            Maç: {match.HomeTeam} - {match.AwayTeam}
+            Turnuva: {match.League} ({match.Country})
+            Tarih: {match.Kickoff.ToLocalTime().ToString("dd MMMM yyyy HH:mm", tr)}
+            Orta hakem: {referee.Name}
+            Bu maçın VAR ve AVAR hakemleri kim? Türkiye maçlarında TFF'nin hakem atama duyurusu ve spor haberleri
+            ("VAR'da ... görev yapacak") kaynaktır; diğer liglerde federasyonun veya UEFA'nın atama duyurusu.
+            """;
+
+        var usage = new SearchUsage();
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var (candidate, text) = await GenerateWithSearchAsync(model, VarSystemPrompt, user, usage, ct);
+            var (varName, avarName) = ParseVar(text, referee.Name);
+            if (varName is null && avarName is null)
+                return report;
+
+            // VAR kaynağı (en fazla 2) listede yer bulsun diye ana aramanın kaynaklarından o kadar yer açılır.
+            var varSources = ParseSources(candidate).Take(2).ToList();
+            var sources = report.Sources.Take(MaxSources - varSources.Count)
+                .Concat(varSources)
+                .DistinctBy(s => s.Url, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return report with { Referee = referee with { Var = varName, Avar = avarName }, Sources = sources };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "VAR lookup for fixture {FixtureId} failed; report kept without VAR.", match.Id);
+            return report;
+        }
+        finally
+        {
+            await RecordUsageAsync(match.Id, model, usage, Stopwatch.GetElapsedTime(started));
+        }
+    }
+
+    // VAR araması cevabı → (VAR, AVAR). Ana aramadaki kurallar geçerli: makul bir ad, orta hakemle aynı kişi değil,
+    // AVAR VAR ile aynıysa atılır. JSON yoksa veya bozuksa (null, null).
+    public static (string? Var, string? Avar) ParseVar(string text, string referee)
+    {
+        var start = text.IndexOf('{');
+        var end = text.LastIndexOf('}');
+        if (start < 0 || end <= start)
+            return (null, null);
+        try
+        {
+            var raw = JsonSerializer.Deserialize<RawVar>(text[start..(end + 1)], JsonOpts);
+            var varName = OfficialName(raw?.Var, referee);
+            var avarName = OfficialName(raw?.Avar, referee);
+            if (avarName is not null && varName is not null && SamePerson(varName, avarName))
+                avarName = null;
+            return (varName, avarName);
+        }
+        catch (JsonException)
+        {
+            return (null, null);
+        }
+    }
+
+    private sealed record RawVar(string? Var, string? Avar);
 
     private IReadOnlyList<TeamForm> ParseFormSafe(RawResponse parsed, MatchSummary match)
     {
@@ -465,7 +560,8 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor; istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
+     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular
+     * (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor; istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
      */
     public static int CountSearchQueries(JsonElement candidate)
     {

@@ -9,11 +9,12 @@ namespace MatchForecast.Tests;
 public class DailyForecastJobTests
 {
     private static readonly DateTimeOffset Day = new(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3));
+    private static readonly DateOnly Today = new(2026, 11, 30);
 
-    private static MatchSummary Match(int id, string league, string country, int hour = 20, string status = "NS") =>
+    private static MatchSummary Match(int id, string league, string country, double hour = 20, string status = "NS") =>
         new(id, Day.AddHours(hour), league, country, $"Ev {id}", $"Dep {id}", status);
 
-    private static MatchSummary SuperLig(int id, int hour = 20, string status = "NS") => Match(id, "Süper Lig", "Turkey", hour, status);
+    private static MatchSummary SuperLig(int id, double hour = 20, string status = "NS") => Match(id, "Süper Lig", "Turkey", hour, status);
 
     [Fact]
     public void SelectTargets_TakesAllSuperLig_ThenPopularLeaguesByRank()
@@ -28,7 +29,7 @@ public class DailyForecastJobTests
             Match(13, "La Liga", "Spain", hour: 21),
         };
 
-        var targets = DailyForecastJob.SelectTargets(all, popularCount: 3);
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 3);
 
         // Süper Lig saat sırasıyla; popülerler lig sırasıyla: Şampiyonlar Ligi, Premier League, La Liga (Serie A kontenjana girmez).
         Assert.Equal(new[] { 2, 1, 11, 12, 13 }, targets.Select(m => m.Id));
@@ -46,7 +47,7 @@ public class DailyForecastJobTests
             Match(24, "Premier League", "England"),
         };
 
-        var targets = DailyForecastJob.SelectTargets(all, popularCount: 10);
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10);
 
         // Popüler ligde yeterli maç yoksa liste kısa kalır; düşük popülerlikteki liglerle tamamlanmaz.
         Assert.Equal(new[] { 24 }, targets.Select(m => m.Id));
@@ -57,9 +58,45 @@ public class DailyForecastJobTests
     {
         var all = new[] { SuperLig(1, status: "1H"), SuperLig(2), Match(10, "Bundesliga", "Germany", status: "HT"), Match(11, "Bundesliga", "Germany") };
 
-        var targets = DailyForecastJob.SelectTargets(all, popularCount: 10);
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10);
 
         Assert.Equal(new[] { 2, 11 }, targets.Select(m => m.Id));
+    }
+
+    [Fact]
+    public void SelectTargets_OnlyMatchesStartingThatDay()
+    {
+        var all = new[]
+        {
+            SuperLig(1, hour: -0.5),                          // önceki gün 23:30 TSİ → dahil değil
+            SuperLig(2, hour: 0),                             // 00:00 TSİ → dahil
+            SuperLig(3, hour: 23.5),                          // 23:30 TSİ → dahil
+            Match(10, "Premier League", "England", hour: 24.5), // ertesi gün 00:30 → dahil değil
+            Match(11, "Premier League", "England", hour: 21),
+        };
+
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10);
+
+        Assert.Equal(new[] { 2, 3, 11 }, targets.Select(m => m.Id));
+    }
+
+    [Theory]
+    [InlineData(0, 15, "15 0 * * *")]
+    [InlineData(23, 5, "5 23 * * *")]
+    public void DailyCron_FromTime(int hour, int minute, string expected)
+    {
+        Assert.Equal(expected, DailyForecastJob.DailyCron(new TimeOnly(hour, minute)));
+        Assert.Equal(new TimeOnly(hour, minute), DailyForecastJob.TimeOf(expected));
+    }
+
+    [Theory]
+    [InlineData("15 0,10,14 * * *")] // günde birkaç kez: panelde tek saat gösterilemez
+    [InlineData("0 3 * * 1")]        // yalnızca pazartesi
+    [InlineData("")]
+    [InlineData(null)]
+    public void TimeOf_NonDailyCron_IsNull(string? cron)
+    {
+        Assert.Null(DailyForecastJob.TimeOf(cron));
     }
 
     [Theory]

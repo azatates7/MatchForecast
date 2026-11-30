@@ -20,10 +20,13 @@ public sealed record DailyForecastProgressResponse(DateTimeOffset StartedAt, boo
 
 /// <summary>GET /api/admin/jobs/daily-forecasts: zamanlama, varsa süren çalışma ve son çalışma.</summary>
 /// <param name="Enabled">false: DailyForecast:Enabled=false, Hangfire kapalı</param>
+/// <param name="Cron">Geçerli zamanlama (Hangfire'daki; panelden değiştirildiyse yenisi)</param>
+/// <param name="Time">Cron her gün tek saatse o saat ("00:15"); başka biçimdeyse null</param>
 /// <param name="NextRun">Sonraki zamanlanmış çalışma; bilinmiyorsa null</param>
 public sealed record DailyForecastJobStatusResponse(
     bool Enabled,
     string Cron,
+    string? Time,
     string TimeZone,
     DateTimeOffset? NextRun,
     DailyForecastProgressResponse? Running,

@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatchForecast.Api\MatchForecast.Api.csproj" />
+    <ProjectReference Include="..\MatchForecast.Common\MatchForecast.Common.csproj" />
     <ProjectReference Include="..\MatchForecast.Models\MatchForecast.Models.csproj" />
   </ItemGroup>
 
