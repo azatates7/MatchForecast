@@ -49,8 +49,7 @@ try
     builder.Host.UseNLog();
 
     /*
-     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün
-     * builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
+     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
      * Ortamdan yalnızca ConnectionStrings:Supabase ve AppSettings:EncryptionKey okunur (bkz. DatabaseSettings).
      */
     var settingsCrypto = await DatabaseSettings.LoadAsync(builder, logger);
@@ -91,6 +90,7 @@ try
     // Şifreler PBKDF2 (HMAC-SHA512, 100.000 iterasyon, tuzlu) ile hash'lenir. ASP.NET Core'un içinde; ek paket gerekmez.
     builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
     builder.Services.AddScoped<AuthService>();
+    builder.Services.AddScoped<TwoFactorService>();
 
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
@@ -501,14 +501,9 @@ try
         });
     }
 
+    // Zamanlama: DailyForecast:Times (panelden yönetilir) veya eski DailyForecast:Cron; ayrıntılar DailyForecastSchedule'da.
     if (dailyForecast.Enabled)
-    {
-        app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<DailyForecastJob>(
-            DailyForecastJob.RecurringJobId,
-            job => job.RunAsync(false, CancellationToken.None), // Gece çalışması önbellektekileri atlar; Hangfire kendi iptal token'ını verir.
-            dailyForecast.Cron,
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById(dailyForecast.TimeZone) });
-    }
+        DailyForecastSchedule.Register(app.Services.GetRequiredService<IRecurringJobManager>(), dailyForecast);
 
     app.UseCors();
 

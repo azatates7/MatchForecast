@@ -6,14 +6,18 @@ import { ActionStatus, useAction } from './AdminUI'
 
 // İş sürerken ilerleme bu aralıkla yeniden okunur.
 const POLL_MS = 5000
+// Backend sınırı (DailyForecastSchedule.MaxTimes) ile aynı.
+const MAX_TIMES = 6
+const pad = (n: number) => String(n).padStart(2, '0')
+const HOURS = Array.from({ length: 24 }, (_, i) => pad(i))
+const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5))
 
 /*
  * Zamanlanmış işler sekmesi (jobs.manage; Admin örtük olarak sahip): gece maç analizi (DailyForecastJob, Hangfire).
- * Zamanlama, sonraki çalışma, süren çalışmanın ilerlemesi ve son çalışmanın özeti gösterilir.
- * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
- * Çalışma saati buradan değiştirilir (Hangfire'da hemen, app_settings'te kalıcı).
- * Asıl yetki kontrolü API'dedir (GET/POST /api/admin/jobs/daily-forecasts).
- * Angular karşılığı: frontend-angular/src/app/components/admin-jobs-tab.ts
+ * - Çalışma saatleri: saat + dakika seçilip eklenir, × ile kaldırılır; her değişiklik hemen kaydedilir. Cron'a backend çevirir, her saat ayrı bir job olur (aynı iş günde birden fazla kez çalışabilir).
+ * - Durum: süren çalışmanın ilerlemesi ve başlatan. Son çalışma: başlangıç, süre, başlatan, maç sayıları.
+ * - "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
+ * Asıl yetki kontrolü API'dedir (/api/admin/jobs/daily-forecasts). Angular karşılığı: admin-jobs-tab.ts
  */
 export default function JobsTab() {
   const { t, locale } = useI18n()
@@ -21,14 +25,13 @@ export default function JobsTab() {
   const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: true })
   const action = useAction()
   const scheduleAction = useAction()
-  const [timeInput, setTimeInput] = useState('')
+  const [hour, setHour] = useState('00')
+  const [minute, setMinute] = useState('15')
 
   const reload = useCallback(async (silent = false) => {
     if (!silent) setState({ loading: true })
     try {
-      const s = await getDailyForecastJob()
-      setStatus(s)
-      if (!silent) setTimeInput(s.time ?? '')
+      setStatus(await getDailyForecastJob())
       setState({ loading: false })
     } catch (e) {
       setState({ loading: false, error: (e as Error).message })
@@ -37,7 +40,7 @@ export default function JobsTab() {
 
   useEffect(() => { reload() }, [reload])
 
-  // Çalışırken (veya yeni başlatıldıysa) birkaç saniyede bir sessizce yenile; bitince durur.
+  // Çalışırken birkaç saniyede bir sessizce yenile; bitince durur.
   const running = status?.running != null
   useEffect(() => {
     if (!running) return
@@ -48,6 +51,7 @@ export default function JobsTab() {
   const num = (n: number) => n.toLocaleString(locale)
   const time = (iso: string) => new Date(iso).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   const minutes = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60000))
+  const who = (user: string | null) => (user ? t('jobs.byUser', { user }) : t('jobs.byScheduler'))
 
   const run = () => {
     if (!window.confirm(t('jobs.confirmRun'))) return
@@ -59,15 +63,27 @@ export default function JobsTab() {
     }, t('jobs.started'))
   }
 
-  const saveTime = () => {
-    if (!timeInput) {
-      scheduleAction.run(async () => { throw new Error(t('jobs.timeRequired')) })
-      return
-    }
+  // Saat listesini kaydeder; doğrulama hatası API'ye gitmeden gösterilir.
+  const saveTimes = (times: string[], error?: string) => {
     scheduleAction.run(async () => {
-      await updateDailyForecastSchedule(timeInput)
+      if (error) throw new Error(error)
+      await updateDailyForecastSchedule(times)
       await reload(true)
-    }, t('jobs.timeSaved', { time: timeInput }))
+    }, t('jobs.scheduleSaved', { times: [...times].sort().join(', ') }))
+  }
+
+  const addTime = () => {
+    const current = status?.times ?? []
+    const value = `${hour}:${minute}`
+    saveTimes([...current, value],
+      current.includes(value) ? t('jobs.timeExists', { time: value })
+        : current.length >= MAX_TIMES ? t('jobs.maxTimes', { n: MAX_TIMES })
+        : undefined)
+  }
+
+  const removeTime = (value: string) => {
+    const rest = (status?.times ?? []).filter(x => x !== value)
+    saveTimes(rest, rest.length === 0 ? t('jobs.lastTime') : undefined)
   }
 
   const r = status?.running
@@ -89,44 +105,69 @@ export default function JobsTab() {
         : status && !status.enabled ? <p className="admin-placeholder">{t('jobs.disabled')}</p>
         : status && (
           <>
-            <dl className="usage-stats">
-              <div><dt>{t('jobs.schedule')}</dt><dd>{status.time ?? status.cron}</dd><dd className="acc-sub">{status.timeZone}</dd></div>
-              <div><dt>{t('jobs.nextRun')}</dt><dd>{status.nextRun ? time(status.nextRun) : t('jobs.unknown')}</dd></div>
-              <div>
-                <dt>{t('jobs.status')}</dt>
-                <dd>
-                  {!r ? t('jobs.idle')
-                    : r.total === 0 ? t('jobs.preparing')
-                    : t('jobs.progress', { done: num(r.done), total: num(r.total) })}
-                </dd>
+            <section className="jobs-section">
+              <h3 className="section-title">{t('jobs.times')}</h3>
+              <div className="jobs-times">
+                {status.times.map(x => (
+                  <span key={x} className="jobs-time-chip">
+                    {x}
+                    <button type="button" aria-label={t('jobs.removeTime', { time: x })} title={t('jobs.removeTime', { time: x })}
+                      onClick={() => removeTime(x)} disabled={scheduleAction.busy}>×</button>
+                  </span>
+                ))}
+                {status.cron && <span className="jobs-time-chip">{status.cron}</span>}
               </div>
-            </dl>
-            {r?.current && <p className="jobs-current">{t('jobs.current', { match: r.current })}</p>}
-
-            <div className="jobs-schedule">
-              <div className="admin-toolbar admin-toolbar-tight">
-                <label htmlFor="jobs-time">{t('jobs.time')}</label>
-                <input id="jobs-time" type="time" className="search jobs-time" value={timeInput} onChange={e => setTimeInput(e.target.value)} />
-                <button type="button" className="cache-btn" onClick={saveTime} disabled={scheduleAction.busy}>{t('jobs.saveTime')}</button>
+              {status.cron && <p className="admin-hint">{t('jobs.legacyCron', { cron: status.cron })}</p>}
+              <div className="jobs-add">
+                <select className="search" aria-label={t('jobs.hour')} value={hour} onChange={e => setHour(e.target.value)}>
+                  {HOURS.map(h => <option key={h} value={h}>{h}</option>)}
+                </select>
+                <span className="jobs-add-sep" aria-hidden="true">:</span>
+                <select className="search" aria-label={t('jobs.minute')} value={minute} onChange={e => setMinute(e.target.value)}>
+                  {MINUTES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <button type="button" className="cache-btn" onClick={addTime} disabled={scheduleAction.busy}>{t('jobs.addTime')}</button>
               </div>
-              {status.time == null && <p className="admin-hint">{t('jobs.cronNonDaily', { cron: status.cron })}</p>}
+              <p className="jobs-meta">
+                {t('jobs.nextRun', { time: status.nextRun ? time(status.nextRun) : t('jobs.unknown') })}
+                {' · '}{t('jobs.zone', { tz: status.timeZone })}
+                {status.scheduleUpdatedBy && status.scheduleUpdatedAt && (
+                  <>{' · '}{t('jobs.changedBy', { user: status.scheduleUpdatedBy, time: time(status.scheduleUpdatedAt) })}</>
+                )}
+              </p>
               <ActionStatus state={scheduleAction} />
-            </div>
+            </section>
 
-            <h3 className="section-title">{t('jobs.lastRun')}</h3>
-            {!last ? <p className="admin-placeholder">{t('jobs.never')}</p> : (
-              <>
-                <dl className="usage-stats">
-                  <div><dt>{t('jobs.started.at')}</dt><dd>{time(last.startedAt)}</dd><dd className="acc-sub">{t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) })}</dd></div>
-                  <div><dt>{t('jobs.kind')}</dt><dd>{t(last.force ? 'jobs.kind.manual' : 'jobs.kind.nightly')}</dd></div>
-                  <div><dt>{t('jobs.total')}</dt><dd>{num(last.total)}</dd></div>
-                  <div><dt>{t('jobs.generated')}</dt><dd>{num(last.generated)}</dd></div>
-                  <div><dt>{t('jobs.cached')}</dt><dd>{num(last.alreadyCached)}</dd></div>
-                  <div><dt>{t('jobs.failed')}</dt><dd>{num(last.failed.length)}</dd></div>
-                </dl>
-                {last.failed.length > 0 && <p className="jobs-failed">{t('jobs.failedList', { list: last.failed.join(', ') })}</p>}
-              </>
-            )}
+            <section className="jobs-section">
+              <h3 className="section-title">{t('jobs.status')}</h3>
+              {!r ? <p className="jobs-meta">{t('jobs.idle')}</p> : (
+                <>
+                  <div className="jobs-progress" role="progressbar" aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={r.done}>
+                    <div className="jobs-progress-bar" style={{ width: `${r.total ? Math.round((r.done / r.total) * 100) : 0}%` }} />
+                  </div>
+                  <p className="jobs-meta">
+                    {r.total === 0 ? t('jobs.preparing') : t('jobs.progress', { done: num(r.done), total: num(r.total) })}
+                    {r.current && <>{' · '}{t('jobs.current', { match: r.current })}</>}
+                    {' · '}{t('jobs.runningBy', { who: who(r.triggeredBy) })}
+                  </p>
+                </>
+              )}
+            </section>
+
+            <section className="jobs-section">
+              <h3 className="section-title">{t('jobs.lastRun')}</h3>
+              {!last ? <p className="jobs-meta">{t('jobs.never')}</p> : (
+                <>
+                  <dl className="usage-stats">
+                    <div><dt>{t('jobs.startedAt')}</dt><dd>{time(last.startedAt)}</dd><dd className="acc-sub">{t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) })}</dd></div>
+                    <div><dt>{t('jobs.triggeredBy')}</dt><dd>{who(last.triggeredBy)}</dd></div>
+                    <div><dt>{t('jobs.matches')}</dt><dd>{num(last.total)}</dd><dd className="acc-sub">{t('jobs.matchesSub', { generated: num(last.generated), cached: num(last.alreadyCached) })}</dd></div>
+                    <div><dt>{t('jobs.failed')}</dt><dd>{num(last.failed.length)}</dd></div>
+                  </dl>
+                  {last.failed.length > 0 && <p className="jobs-failed">{t('jobs.failedList', { list: last.failed.join(', ') })}</p>}
+                </>
+              )}
+            </section>
           </>
         )}
     </>

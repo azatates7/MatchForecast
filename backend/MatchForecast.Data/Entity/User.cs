@@ -21,6 +21,17 @@ public sealed class User
     public DateTime? UpdatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
 
+    // Giriş kilitleme (AuthService): art arda hatalı şifre / doğrulama kodu sayısı ve kilidin bittiği an.
+    public int FailedLoginCount { get; set; }
+    public DateTime? LockoutEndAt { get; set; }
+
+    // İki adımlı doğrulama (TOTP, TwoFactorService). Secret AES-GCM ile şifreli (AppSettings:EncryptionKey); kurulum onaylanana kadar Enabled false kalır. Kurtarma kodlarının yalnızca SHA-256 hash'leri tutulur (";" ile ayrılmış).
+    // LastUsedStep: son kabul edilen 30 sn'lik adım; aynı kod ikinci kez kullanılamaz.
+    public bool TwoFactorEnabled { get; set; }
+    public string? TwoFactorSecret { get; set; }
+    public string? TwoFactorRecoveryCodes { get; set; }
+    public long? TwoFactorLastUsedStep { get; set; }
+
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroup> UserGroups { get; set; } = [];
     public List<UserLogin> Logins { get; set; } = [];

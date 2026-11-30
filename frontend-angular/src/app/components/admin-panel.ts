@@ -10,6 +10,7 @@ import { UsageTab } from './admin-usage-tab';
 import { AccuracyTab } from './admin-accuracy-tab';
 import { KafkaTab } from './admin-kafka-tab';
 import { JobsTab } from './admin-jobs-tab';
+import { SecurityTab } from './admin-security-tab';
 
 /*
  * Yönetim paneli iskeleti: yetkiye göre filtrelenmiş sekmeler (Kullanıcılar, Roller, Gruplar, Yetkiler, AI kullanımı,
@@ -19,7 +20,7 @@ import { JobsTab } from './admin-jobs-tab';
  */
 @Component({
   selector: 'app-admin-panel',
-  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab],
+  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab, SecurityTab],
   templateUrl: './admin-panel.html',
 })
 export class AdminPanel {

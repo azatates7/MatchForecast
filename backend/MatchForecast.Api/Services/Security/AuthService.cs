@@ -25,6 +25,11 @@ namespace MatchForecast.Api.Services.Security;
  *   olabilir: kullanıcının tüm aktif refresh token'ları iptal edilir ve yeniden giriş gerekir (reuse detection).
  * - Başarısız durumlarda null döner; çağıran tek tip 401 verir, sebebi (kullanıcı yok / şifre yanlış / pasif) dışarı sızmaz.
  * - Kayıt, Google ile giriş ve şifre sıfırlama da burada; hepsi sonunda aynı token çiftini üretir.
+ * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu →
+ *   Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
+ *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
+ * - İki adımlı doğrulama açıksa şifre (veya Google) doğru olduğunda token yerine kısa ömürlü challenge döner; token
+ *   CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde sayacı sıfırlayıp kod denemeye devam edebilirdi.
  */
 public sealed partial class AuthService(
     AppDbContext db,
@@ -35,6 +40,7 @@ public sealed partial class AuthService(
     IOptions<AuthOptions> authOptions,
     IEmailSender emailSender,
     ForecastPrewarmQueue prewarm,
+    TwoFactorService twoFactor,
     ILogger<AuthService> logger)
 {
     public const string GoogleProvider = "Google";
@@ -42,7 +48,7 @@ public sealed partial class AuthService(
     // Kullanıcı bulunamadığında da bir hash doğrulaması yapılır; yanıt süresinden kullanıcı adının var olup olmadığı anlaşılmasın.
     private static readonly string DummyPasswordHash = new PasswordHasher<User>().HashPassword(new User(), "dummy-password");
 
-    public async Task<TokenResponse?> LoginAsync(string userName, string password, CancellationToken ct)
+    public async Task<LoginOutcome> LoginAsync(string userName, string password, CancellationToken ct)
     {
         var normalized = userName.Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(x => x.UserName == normalized, ct);
@@ -50,19 +56,93 @@ public sealed partial class AuthService(
         if (user?.PasswordHash is null)
         {
             hasher.VerifyHashedPassword(new User(), DummyPasswordHash, password);
-            return null;
+            return LoginOutcome.Failed;
+        }
+
+        // Kilitliyken şifre denenmez (doğru şifre de kilidi açmaz); süre farkı olmasın diye yine bir doğrulama yapılır.
+        if (LockedUntil(user) is { } lockedUntil)
+        {
+            hasher.VerifyHashedPassword(new User(), DummyPasswordHash, password);
+            return new LoginOutcome(LockedUntil: lockedUntil);
         }
 
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, password);
-        if (result == PasswordVerificationResult.Failed || !user.IsActive)
-            return null;
+        if (result == PasswordVerificationResult.Failed)
+            return await RegisterFailureAsync(user, ct);
+        if (!user.IsActive)
+            return LoginOutcome.Failed;
 
         // Hash algoritması/iterasyon sayısı güncellendiyse şifre yeni ayarlarla tekrar hash'lenir.
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = hasher.HashPassword(user, password);
 
+        return await FirstFactorPassedAsync(user, ct);
+    }
+
+    /*
+     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
+     */
+    public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct)
+    {
+        if (twoFactor.ReadChallenge(twoFactorToken, DateTimeOffset.Now) is not { } userId)
+            return LoginOutcome.Failed;
+
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
+        if (user is null || !user.IsActive || !user.TwoFactorEnabled)
+            return LoginOutcome.Failed;
+        if (LockedUntil(user) is { } lockedUntil)
+            return new LoginOutcome(LockedUntil: lockedUntil);
+
+        if (!twoFactor.VerifyCode(user, code, DateTimeOffset.Now))
+            return await RegisterFailureAsync(user, ct);
+
+        ResetFailures(user);
         user.LastLoginAt = DateTime.Now;
-        return await IssueTokensAsync(user, ct);
+        return new LoginOutcome(await IssueTokensAsync(user, ct));
+    }
+
+    // Şifre (veya Google) doğru: 2FA açıksa challenge (değişiklikler, ör. yeni hash, kaydedilir), değilse token.
+    private async Task<LoginOutcome> FirstFactorPassedAsync(User user, CancellationToken ct)
+    {
+        if (user.TwoFactorEnabled)
+        {
+            await db.SaveChangesAsync(ct);
+            return new LoginOutcome(Challenge: twoFactor.CreateChallenge(user, DateTimeOffset.Now));
+        }
+
+        ResetFailures(user);
+        user.LastLoginAt = DateTime.Now;
+        return new LoginOutcome(await IssueTokensAsync(user, ct));
+    }
+
+    private DateTime? LockedUntil(User user) =>
+        user.LockoutEndAt is { } end && end > DateTime.Now ? end : null;
+
+    // Hatalı şifre/kod: sayaç artar; sınıra ulaşınca hesap kilitlenir ve sayaç sıfırlanır (kilit bitince yeniden 5 hak).
+    private async Task<LoginOutcome> RegisterFailureAsync(User user, CancellationToken ct)
+    {
+        var opt = authOptions.Value;
+        if (opt.MaxFailedLoginAttempts <= 0 || opt.LockoutMinutes <= 0)
+            return LoginOutcome.Failed;
+
+        user.FailedLoginCount++;
+        DateTime? lockedUntil = null;
+        if (user.FailedLoginCount >= opt.MaxFailedLoginAttempts)
+        {
+            lockedUntil = DateTime.Now.AddMinutes(opt.LockoutMinutes);
+            user.LockoutEndAt = lockedUntil;
+            user.FailedLoginCount = 0;
+            logger.LogWarning("User {UserId} locked out until {Until} after {Count} failed sign-in attempts.",
+                user.Id, lockedUntil, opt.MaxFailedLoginAttempts);
+        }
+        await db.SaveChangesAsync(ct);
+        return lockedUntil is null ? LoginOutcome.Failed : new LoginOutcome(LockedUntil: lockedUntil);
+    }
+
+    private static void ResetFailures(User user)
+    {
+        user.FailedLoginCount = 0;
+        user.LockoutEndAt = null;
     }
 
     /*
@@ -154,15 +234,32 @@ public sealed partial class AuthService(
         await AddDefaultRoleAsync(user, ct);
         user.LastLoginAt = DateTime.Now;
         db.Users.Add(user);
-        await db.SaveChangesAsync(ct); // Token üretmeden önce kullanıcının Id'si oluşmalı.
+        try
+        {
+            await db.SaveChangesAsync(ct); // Token üretmeden önce kullanıcının Id'si oluşmalı.
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            /*
+             * Aynı ad/e-postayla eşzamanlı iki kayıt: ikisi de yukarıdaki kontrolü geçer, ikincisini unique index reddeder. 500 yerine diğer çakışmalarla aynı 409 mesajı döner. Başarısız ekleme scope'ta kalmasın diye temizlenir.
+             */
+            db.ChangeTracker.Clear();
+            return (null, await db.Users.AnyAsync(x => x.UserName == userName, ct)
+                ? Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.")
+                : Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password."));
+        }
 
         return (await IssueTokensAsync(user, ct), null);
     }
 
+    // PostgreSQL unique_violation (23505); Users tablosunda UserName ve Email unique index'li.
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+
     /*
      * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
      */
-    public async Task<TokenResponse?> GoogleLoginAsync(GoogleUser google, CancellationToken ct)
+    public async Task<LoginOutcome> GoogleLoginAsync(GoogleUser google, CancellationToken ct)
     {
         var login = await db.UserLogins.Include(x => x.User)
             .FirstOrDefaultAsync(x => x.Provider == GoogleProvider && x.ProviderKey == google.Subject, ct);
@@ -176,7 +273,7 @@ public sealed partial class AuthService(
         else
         {
             if (!google.EmailVerified)
-                return null;
+                return LoginOutcome.Failed;
 
             var email = google.Email.Trim().ToLowerInvariant();
             var existing = await db.Users.FirstOrDefaultAsync(x => x.Email == email, ct);
@@ -195,11 +292,11 @@ public sealed partial class AuthService(
         }
 
         if (!user.IsActive)
-            return null;
+            return LoginOutcome.Failed;
 
-        user.LastLoginAt = DateTime.Now;
         await db.SaveChangesAsync(ct); // Yeni kullanıcıysa Id oluşsun.
-        return await IssueTokensAsync(user, ct);
+        // Google girişi şifre kilidine takılmaz (şifre denemesi değil), ama 2FA açıksa kod yine istenir.
+        return await FirstFactorPassedAsync(user, ct);
     }
 
     /*
@@ -360,4 +457,11 @@ public sealed partial class AuthService(
     private static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(64));
 
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+}
+/// <summary>
+/// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız; sebebi dışarı sızdırılmaz).
+/// </summary>
+public sealed record LoginOutcome(TokenResponse? Token = null, TwoFactorChallengeResponse? Challenge = null, DateTime? LockedUntil = null)
+{
+    public static readonly LoginOutcome Failed = new();
 }

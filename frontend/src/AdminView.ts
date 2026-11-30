@@ -6,11 +6,12 @@ import { hasPermission, PERMISSIONS, type MeResponse } from './types'
  * Her sekme yalnızca ilgili yetkisi olana görünür (Admin hepsini görür). Hiç sekmesi olmayan biri #admin açarsa maç ekranında kalır. Asıl kontrol API'dedir; bu yalnızca görünüm içindir.
  * Not: frontend-angular/src/app/core/admin-view.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
-export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka' | 'jobs'
+export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka' | 'jobs' | 'security'
 
 export interface AdminTabDef {
   id: AdminTab
-  permission: string
+  /** null: yetki istemez, yönetim panelini açabilen herkese görünür (ör. kendi hesabının güvenliği) */
+  permission: string | null
   label: MessageKey
 }
 
@@ -22,7 +23,8 @@ export const ADMIN_TABS: readonly AdminTabDef[] = [
   { id: 'usage', permission: PERMISSIONS.aiUsageView, label: 'admin.tab.usage' },
   { id: 'accuracy', permission: PERMISSIONS.accuracyView, label: 'admin.tab.accuracy' },
   { id: 'kafka', permission: PERMISSIONS.kafkaManage, label: 'admin.tab.kafka' },
-  { id: 'jobs', permission: PERMISSIONS.jobsManage, label: 'admin.tab.jobs' }
+  { id: 'jobs', permission: PERMISSIONS.jobsManage, label: 'admin.tab.jobs' },
+  { id: 'security', permission: null, label: 'admin.tab.security' }
 ]
 
 export const adminHash = (tab?: AdminTab) => (tab ? `#admin/${tab}` : '#admin')
@@ -35,7 +37,11 @@ export const parseAdminHash = (hash: string): { admin: boolean; tab: AdminTab | 
   return { admin: true, tab }
 }
 
-export const visibleAdminTabs = (me: MeResponse | null) => ADMIN_TABS.filter(x => hasPermission(me, x.permission))
+// Yetkili olduğu en az bir sekme varsa panel açılır; yetki istemeyen sekmeler (Güvenlik) o zaman eklenir.
+export const visibleAdminTabs = (me: MeResponse | null) => {
+  const permitted = ADMIN_TABS.filter(x => x.permission !== null && hasPermission(me, x.permission))
+  return permitted.length === 0 ? [] : ADMIN_TABS.filter(x => x.permission === null || permitted.includes(x))
+}
 
 export const canOpenAdmin = (me: MeResponse | null) => visibleAdminTabs(me).length > 0
 

@@ -3,6 +3,7 @@ import type {
   AiUsageReport,
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus,
+  TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
   MatchSummary, MeResponse, PasswordResponse, PermissionResponse, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
@@ -22,8 +23,7 @@ const apiFetch = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() } })
 
 let accessToken: string | null = null
-// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez
-// gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
+// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
 let refreshing: Promise<string | null> | null = null
 let sessionExpiredHandler: (() => void) | null = null
 
@@ -62,8 +62,21 @@ async function readJson<T>(res: Response): Promise<T> {
 const postJson = (url: string, body: unknown) =>
   apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-export async function login(username: string, password: string): Promise<void> {
-  saveSession(await readJson<TokenResponse>(await postJson('/api/auth/token', { username, password })))
+// Token gelirse oturum açılır ve null döner; hesapta iki adımlı doğrulama açıksa challenge döner (kod completeTwoFactor ile).
+async function finishLogin(res: Response): Promise<TwoFactorChallenge | null> {
+  const body = await readJson<TokenResponse | TwoFactorChallenge>(res)
+  if ('twoFactorRequired' in body && body.twoFactorRequired) return body
+  saveSession(body as TokenResponse)
+  return null
+}
+
+export async function login(username: string, password: string): Promise<TwoFactorChallenge | null> {
+  return finishLogin(await postJson('/api/auth/token', { username, password }))
+}
+
+// Giriş ikinci adımı: authenticator kodu veya kurtarma kodu.
+export async function completeTwoFactor(twoFactorToken: string, code: string): Promise<void> {
+  saveSession(await readJson<TokenResponse>(await postJson('/api/auth/2fa', { twoFactorToken, code })))
 }
 
 // Giriş ekranı ayarları (Google Client ID). Token gerektirmez.
@@ -76,8 +89,8 @@ export async function register(userName: string, email: string, password: string
   saveSession(await readJson<TokenResponse>(await postJson('/api/auth/register', body)))
 }
 
-export async function loginWithGoogle(idToken: string): Promise<void> {
-  saveSession(await readJson<TokenResponse>(await postJson('/api/auth/google', { idToken })))
+export async function loginWithGoogle(idToken: string): Promise<TwoFactorChallenge | null> {
+  return finishLogin(await postJson('/api/auth/google', { idToken }))
 }
 
 // Şifresiz misafir girişi: yalnızca bugünün Süper Lig maçları görülür (kısıtlar API'de).
@@ -185,7 +198,8 @@ export const removeFavoriteLeague = (league: string) =>
   request<string[]>(favoriteLeaguesUrl(league), 'DELETE')
 
 /*
- * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage / permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
+ * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage /
+ * permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
  * Atama uçları (…/roles, …/groups, …/users, …/permissions) listeyi verilen id'lerle değiştirir.
  */
 export const getUsers = () => request<UserResponse[]>('/api/users')
@@ -239,5 +253,13 @@ export const purgeKafkaDlq = () => request<KafkaDlqPurgeResult>('/api/admin/kafk
 // Zamanlanmış işler (jobs.manage): gece maç analizinin durumu ve elle çalıştırma (tahminleri yeniden üretir).
 export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/admin/jobs/daily-forecasts')
 export const runDailyForecastJob = () => request<{ jobId: string }>('/api/admin/jobs/daily-forecasts/run', 'POST')
-export const updateDailyForecastSchedule = (time: string) =>
-  request<void>('/api/admin/jobs/daily-forecasts/schedule', 'PUT', { time })
+export const updateDailyForecastSchedule = (times: string[]) =>
+  request<void>('/api/admin/jobs/daily-forecasts/schedule', 'PUT', { times })
+
+// Kendi hesabının iki adımlı doğrulaması (yönetim paneli → Güvenlik).
+export const getTwoFactor = () => request<TwoFactorStatus>('/api/me/2fa')
+export const setupTwoFactor = () => request<TwoFactorSetup>('/api/me/2fa/setup', 'POST')
+export const enableTwoFactor = (code: string) => request<TwoFactorRecoveryCodes>('/api/me/2fa/enable', 'POST', { code })
+export const disableTwoFactor = (code: string) => request<void>('/api/me/2fa/disable', 'POST', { code })
+export const regenerateRecoveryCodes = (code: string) =>
+  request<TwoFactorRecoveryCodes>('/api/me/2fa/recovery-codes', 'POST', { code })

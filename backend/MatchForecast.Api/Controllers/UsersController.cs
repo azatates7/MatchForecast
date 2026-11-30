@@ -6,6 +6,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,8 @@ namespace MatchForecast.Api.Controllers;
  * Kullanıcı yönetimi: görüntülemek users.view, değiştirmek ayrıca users.manage ister (Admin her ikisine de sahiptir).
  * Liste groups.manage ile de okunabilir (gruba üye seçmek için); bu yetki tek başına kullanıcı değiştiremez.
  * İlk admin, açılışta AdminUserBootstrapper ile oluşturulur.
- * Kilitlenme koruması: kimse kendi hesabını pasife alamaz/silemez, kendi Admin'liğini (doğrudan rol veya Admin rolü veren grup) kaldıramaz; son aktif Admin de pasife alınamaz, silinemez ve Admin'liği kaldırılamaz.
+ * Kilitlenme koruması: kimse kendi hesabını pasife alamaz/silemez, kendi Admin'liğini (doğrudan rol veya Admin rolü
+ * veren grup) kaldıramaz; son aktif Admin de pasife alınamaz, silinemez ve Admin'liği kaldırılamaz.
  */
 [ApiController]
 [Route("api/users")]
@@ -134,8 +136,35 @@ public sealed class UsersController(
         user.UpdatedAt = DateTime.Now;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
-
         return NoContent();
+    }
+
+    /// <summary>
+    /// Kullanıcının iki adımlı doğrulamasını kapatır (telefonunu ve kurtarma kodlarını kaybeden kullanıcı için); kullanıcı sonra yalnızca şifreyle girip yeniden kurabilir. Açık oturumları da kapatılır.
+    /// </summary>
+    [RequirePermission(PermissionKeys.UsersManage)]
+    [HttpDelete("{id:int}/2fa")]
+    public async Task<IActionResult> ResetTwoFactor(int id, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (user is null)
+            return NotFound();
+
+        TwoFactorService.Disable(user);
+        user.UpdatedAt = DateTime.Now;
+        await db.SaveChangesAsync(ct);
+        await auth.RevokeAllAsync(user.Id, ct);
+        return NoContent();
+    }
+
+    /// <summary>Hatalı giriş denemeleri yüzünden kilitlenen hesabın kilidini süre dolmadan açar.</summary>
+    [RequirePermission(PermissionKeys.UsersManage)]
+    [HttpDelete("{id:int}/lockout")]
+    public async Task<IActionResult> Unlock(int id, CancellationToken ct)
+    {
+        var updated = await db.Users.Where(x => x.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedLoginCount, 0).SetProperty(x => x.LockoutEndAt, (DateTime?)null), ct);
+        return updated == 0 ? NotFound() : NoContent();
     }
 
     // Rol/grup atamaları, harici login hesapları ve refresh token'lar DB'de cascade ile birlikte silinir.

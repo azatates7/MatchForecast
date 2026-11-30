@@ -3,7 +3,8 @@ namespace MatchForecast.Api.Options;
 /*
  * Gece maç analizi (DailyForecast bölümü; Hangfire ile çalışan DailyForecastJob).
  * - Enabled: false ise Hangfire hiç başlatılmaz (testler, yerel geliştirme).
- * - Cron: çalışma zamanı, TimeZone'a göre. Varsayılan "15 0 * * *" = her gün 00:15. Birden fazla saat için ör. "15 0,9,13,17 * * *".
+ * - Times: her gün çalışma saatleri (TimeZone'a göre), virgülle ayrılmış "SS:dd" listesi, ör. "00:15,12:15". Her saat Hangfire'da ayrı bir recurring job olur. Admin panelinden (Zamanlanmış işler) yönetilir ve app_settings'e yazılır.
+ * - Cron: eski / gelişmiş ayar; yalnızca Times boşsa kullanılır. "dakika saat * * *" biçimindeyse saat olarak okunur, başka biçimdeyse (ör. "0 3 * * 1") tek bir job olarak aynen kaydedilir.
  * - PopularCount: Süper Lig maçlarına ek olarak analiz edilecek, Süper Lig dışındaki popüler maç sayısı.
  */
 public sealed class DailyForecastOptions
@@ -11,6 +12,7 @@ public sealed class DailyForecastOptions
     public const string Section = "DailyForecast";
 
     public bool Enabled { get; set; } = true;
+    public string Times { get; set; } = "";
     public string Cron { get; set; } = "15 0 * * *";
     public string TimeZone { get; set; } = "Europe/Istanbul";
     public int PopularCount { get; set; } = 10;

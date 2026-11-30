@@ -19,57 +19,84 @@
   @if (!s.enabled) {
     <p class="admin-placeholder">{{ i18n.t('jobs.disabled') }}</p>
   } @else {
-    <dl class="usage-stats">
-      <div><dt>{{ i18n.t('jobs.schedule') }}</dt><dd>{{ s.time ?? s.cron }}</dd><dd class="acc-sub">{{ s.timeZone }}</dd></div>
-      <div><dt>{{ i18n.t('jobs.nextRun') }}</dt><dd>{{ s.nextRun ? time(s.nextRun) : i18n.t('jobs.unknown') }}</dd></div>
-      <div>
-        <dt>{{ i18n.t('jobs.status') }}</dt>
-        <dd>
-          @if (!s.running) {
-            {{ i18n.t('jobs.idle') }}
-          } @else if (s.running.total === 0) {
-            {{ i18n.t('jobs.preparing') }}
-          } @else {
-            {{ i18n.t('jobs.progress', { done: num(s.running.done), total: num(s.running.total) }) }}
-          }
-        </dd>
+    <section class="jobs-section">
+      <h3 class="section-title">{{ i18n.t('jobs.times') }}</h3>
+      <div class="jobs-times">
+        @for (x of s.times; track x) {
+          <span class="jobs-time-chip">
+            {{ x }}
+            <button type="button" [attr.aria-label]="i18n.t('jobs.removeTime', { time: x })" [title]="i18n.t('jobs.removeTime', { time: x })"
+              (click)="removeTime(x)" [disabled]="scheduleAction().busy">×</button>
+          </span>
+        }
+        @if (s.cron) {
+          <span class="jobs-time-chip">{{ s.cron }}</span>
+        }
       </div>
-    </dl>
-    @if (s.running?.current; as current) {
-      <p class="jobs-current">{{ i18n.t('jobs.current', { match: current }) }}</p>
-    }
-
-    <div class="jobs-schedule">
-      <div class="admin-toolbar admin-toolbar-tight">
-        <label for="jobs-time">{{ i18n.t('jobs.time') }}</label>
-        <input id="jobs-time" type="time" class="search jobs-time" [value]="timeInput()" (input)="timeInput.set($any($event.target).value)" />
-        <button type="button" class="cache-btn" (click)="saveTime()" [disabled]="scheduleAction().busy">{{ i18n.t('jobs.saveTime') }}</button>
-      </div>
-      @if (s.time == null) {
-        <p class="admin-hint">{{ i18n.t('jobs.cronNonDaily', { cron: s.cron }) }}</p>
+      @if (s.cron) {
+        <p class="admin-hint">{{ i18n.t('jobs.legacyCron', { cron: s.cron }) }}</p>
       }
+      <div class="jobs-add">
+        <select class="search" [attr.aria-label]="i18n.t('jobs.hour')" [value]="hour()" (change)="hour.set($any($event.target).value)">
+          @for (h of hours; track h) {
+            <option [value]="h" [selected]="h === hour()">{{ h }}</option>
+          }
+        </select>
+        <span class="jobs-add-sep" aria-hidden="true">:</span>
+        <select class="search" [attr.aria-label]="i18n.t('jobs.minute')" [value]="minute()" (change)="minute.set($any($event.target).value)">
+          @for (m of minutesList; track m) {
+            <option [value]="m" [selected]="m === minute()">{{ m }}</option>
+          }
+        </select>
+        <button type="button" class="cache-btn" (click)="addTime()" [disabled]="scheduleAction().busy">{{ i18n.t('jobs.addTime') }}</button>
+      </div>
+      <p class="jobs-meta">
+        {{ i18n.t('jobs.nextRun', { time: s.nextRun ? time(s.nextRun) : i18n.t('jobs.unknown') }) }}
+        · {{ i18n.t('jobs.zone', { tz: s.timeZone }) }}
+        @if (s.scheduleUpdatedBy && s.scheduleUpdatedAt) {
+          · {{ i18n.t('jobs.changedBy', { user: s.scheduleUpdatedBy, time: time(s.scheduleUpdatedAt) }) }}
+        }
+      </p>
       @if (scheduleAction().error) {
         <p class="note-error admin-status" role="alert">{{ scheduleAction().error }}</p>
       } @else if (scheduleAction().info) {
         <p class="auth-info admin-status" role="status">{{ scheduleAction().info }}</p>
       }
-    </div>
+    </section>
 
-    <h3 class="section-title">{{ i18n.t('jobs.lastRun') }}</h3>
-    @if (s.lastRun; as last) {
-      <dl class="usage-stats">
-        <div><dt>{{ i18n.t('jobs.started.at') }}</dt><dd>{{ time(last.startedAt) }}</dd><dd class="acc-sub">{{ i18n.t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) }) }}</dd></div>
-        <div><dt>{{ i18n.t('jobs.kind') }}</dt><dd>{{ i18n.t(last.force ? 'jobs.kind.manual' : 'jobs.kind.nightly') }}</dd></div>
-        <div><dt>{{ i18n.t('jobs.total') }}</dt><dd>{{ num(last.total) }}</dd></div>
-        <div><dt>{{ i18n.t('jobs.generated') }}</dt><dd>{{ num(last.generated) }}</dd></div>
-        <div><dt>{{ i18n.t('jobs.cached') }}</dt><dd>{{ num(last.alreadyCached) }}</dd></div>
-        <div><dt>{{ i18n.t('jobs.failed') }}</dt><dd>{{ num(last.failed.length) }}</dd></div>
-      </dl>
-      @if (last.failed.length > 0) {
-        <p class="jobs-failed">{{ i18n.t('jobs.failedList', { list: last.failed.join(', ') }) }}</p>
+    <section class="jobs-section">
+      <h3 class="section-title">{{ i18n.t('jobs.status') }}</h3>
+      @if (s.running; as r) {
+        <div class="jobs-progress" role="progressbar" aria-valuemin="0" [attr.aria-valuemax]="r.total" [attr.aria-valuenow]="r.done">
+          <div class="jobs-progress-bar" [style.width.%]="percent(r.done, r.total)"></div>
+        </div>
+        <p class="jobs-meta">
+          {{ r.total === 0 ? i18n.t('jobs.preparing') : i18n.t('jobs.progress', { done: num(r.done), total: num(r.total) }) }}
+          @if (r.current) {
+            · {{ i18n.t('jobs.current', { match: r.current }) }}
+          }
+          · {{ i18n.t('jobs.runningBy', { who: who(r.triggeredBy) }) }}
+        </p>
+      } @else {
+        <p class="jobs-meta">{{ i18n.t('jobs.idle') }}</p>
       }
-    } @else {
-      <p class="admin-placeholder">{{ i18n.t('jobs.never') }}</p>
-    }
+    </section>
+
+    <section class="jobs-section">
+      <h3 class="section-title">{{ i18n.t('jobs.lastRun') }}</h3>
+      @if (s.lastRun; as last) {
+        <dl class="usage-stats">
+          <div><dt>{{ i18n.t('jobs.startedAt') }}</dt><dd>{{ time(last.startedAt) }}</dd><dd class="acc-sub">{{ i18n.t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) }) }}</dd></div>
+          <div><dt>{{ i18n.t('jobs.triggeredBy') }}</dt><dd>{{ who(last.triggeredBy) }}</dd></div>
+          <div><dt>{{ i18n.t('jobs.matches') }}</dt><dd>{{ num(last.total) }}</dd><dd class="acc-sub">{{ i18n.t('jobs.matchesSub', { generated: num(last.generated), cached: num(last.alreadyCached) }) }}</dd></div>
+          <div><dt>{{ i18n.t('jobs.failed') }}</dt><dd>{{ num(last.failed.length) }}</dd></div>
+        </dl>
+        @if (last.failed.length > 0) {
+          <p class="jobs-failed">{{ i18n.t('jobs.failedList', { list: last.failed.join(', ') }) }}</p>
+        }
+      } @else {
+        <p class="jobs-meta">{{ i18n.t('jobs.never') }}</p>
+      }
+    </section>
   }
 }

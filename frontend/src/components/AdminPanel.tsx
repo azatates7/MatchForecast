@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react'
-import { useI18n } from '../../i18n/useI18n'
-import { adminHash, visibleAdminTabs, type AdminTab } from '../../AdminView'
-import type { MeResponse } from '../../types'
-import UsersTab from './UsersTab'
-import RolesTab from './RolesTab'
-import GroupsTab from './GroupsTab'
-import PermissionsTab from './PermissionsTab'
-import UsageTab from './UsageTab'
-import AccuracyTab from './AccuracyTab'
-import KafkaTab from './KafkaTab'
-import JobsTab from './JobsTab'
+import { useI18n } from '../i18n/useI18n'
+import { adminHash, visibleAdminTabs, type AdminTab } from '../AdminView'
+import type { MeResponse } from '../types'
+import UsersTab from './admin/UsersTab'
+import RolesTab from './admin/RolesTab'
+import GroupsTab from './admin/GroupsTab'
+import PermissionsTab from './admin/PermissionsTab'
+import UsageTab from './admin/UsageTab'
+import AccuracyTab from './admin/AccuracyTab'
+import KafkaTab from './admin/KafkaTab'
+import JobsTab from './admin/JobsTab'
+import SecurityTab from './admin/SecurityTab'
 
 interface Props {
   me: MeResponse
@@ -65,6 +66,7 @@ export default function AdminPanel({ me, tab }: Props) {
           : active.id === 'accuracy' ? <AccuracyTab />
           : active.id === 'kafka' ? <KafkaTab />
           : active.id === 'jobs' ? <JobsTab />
+          : active.id === 'security' ? <SecurityTab />
           : active.id === 'permissions' ? <PermissionsTab />
           : null}
       </section>

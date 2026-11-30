@@ -80,6 +80,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Email).HasMaxLength(256).IsRequired();
             e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.PasswordHash).HasMaxLength(500);
+            e.Property(x => x.TwoFactorSecret).HasMaxLength(200);
+            e.Property(x => x.TwoFactorRecoveryCodes).HasMaxLength(1000);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.HasIndex(x => x.UserName).IsUnique();
             e.HasIndex(x => x.Email).IsUnique();

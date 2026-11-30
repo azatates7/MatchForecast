@@ -27,16 +27,37 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(ct));
     }
 
-    /// <summary>Kullanıcı adı ve şifre ile access token + refresh token üretir.</summary>
+    /// <summary>
+    /// Kullanıcı adı ve şifre ile access token + refresh token üretir. Hesapta iki adımlı doğrulama açıksa token yerine TwoFactorChallengeResponse döner (kod POST /api/auth/2fa ile gönderilir). Hesap kilitliyse 423.
+    /// </summary>
     [HttpPost("token")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)] // IP başına dakikada en fazla TokenPermitLimit deneme; şifre denemeye karşı da koruma.
-    public async Task<ActionResult<TokenResponse>> GetToken(GetTokenRequest request, CancellationToken ct)
-    {
-        var token = await auth.LoginAsync(request.Username, request.Password, ct);
-        if (token is null)
-            return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: Lang.T("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
+    public async Task<IActionResult> GetToken(GetTokenRequest request, CancellationToken ct) =>
+        ToResult(await auth.LoginAsync(request.Username, request.Password, ct),
+            Lang.T("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
 
-        return token;
+    /// <summary>Giriş ikinci adımı: şifre adımının verdiği twoFactorToken + authenticator kodu (veya kurtarma kodu).</summary>
+    [HttpPost("2fa")]
+    [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
+    public async Task<IActionResult> TwoFactor(TwoFactorLoginRequest request, CancellationToken ct) =>
+        ToResult(await auth.CompleteTwoFactorAsync(request.TwoFactorToken, request.Code, ct),
+            Lang.T("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired."));
+
+    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, diğer her şey 401 (sebep sızdırılmaz).
+    private IActionResult ToResult(LoginOutcome outcome, string failedMessage)
+    {
+        if (outcome.Token is not null)
+            return Ok(outcome.Token);
+        if (outcome.Challenge is not null)
+            return Ok(outcome.Challenge);
+        if (outcome.LockedUntil is { } until)
+        {
+            var at = until.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            return Problem(statusCode: StatusCodes.Status423Locked, detail: Lang.T(
+                $"Çok fazla hatalı deneme yapıldı. Hesap {at}'e kadar kilitlendi; sonra tekrar deneyin.",
+                $"Too many failed attempts. The account is locked until {at}; try again later."));
+        }
+        return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: failedMessage);
     }
 
     /// <summary>Refresh token ile yeni access token + yeni refresh token alır. Gönderilen refresh token geçersiz olur.</summary>
@@ -75,17 +96,17 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return token;
     }
 
-    /// <summary>Google ile giriş: Google Identity Services butonunun verdiği ID token doğrulanır, bizim token çiftimiz döner.</summary>
+    /// <summary>
+    /// Google ile giriş: Google Identity Services butonunun verdiği ID token doğrulanır, bizim token çiftimiz döner.
+    /// İki adımlı doğrulama açıksa token yerine TwoFactorChallengeResponse döner.
+    /// </summary>
     [HttpPost("google")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> Google(GoogleLoginRequest request, CancellationToken ct)
+    public async Task<IActionResult> Google(GoogleLoginRequest request, CancellationToken ct)
     {
         var googleUser = await google.ValidateAsync(request.IdToken, ct);
-        var token = googleUser is null ? null : await auth.GoogleLoginAsync(googleUser, ct);
-        if (token is null)
-            return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: Lang.T("Google ile giriş yapılamadı.", "Google sign-in failed."));
-
-        return token;
+        var outcome = googleUser is null ? LoginOutcome.Failed : await auth.GoogleLoginAsync(googleUser, ct);
+        return ToResult(outcome, Lang.T("Google ile giriş yapılamadı.", "Google sign-in failed."));
     }
 
     /// <summary>Şifre sıfırlama bağlantısı gönderir. E-posta kayıtlı olsun olmasın 204 döner.</summary>

@@ -9,6 +9,14 @@
       @case ('register') { <p class="auth-intro">{{ i18n.t('auth.intro.register') }}</p> }
       @case ('forgot') { <p class="auth-intro">{{ i18n.t('auth.intro.forgot') }}</p> }
       @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
+      @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
+    }
+
+    @if (mode() === 'twoFactor') {
+      <label class="login-field">
+        <span>{{ i18n.t('auth.code') }}</span>
+        <input type="text" autocomplete="one-time-code" required autofocus [value]="code()" (input)="code.set($any($event.target).value)" />
+      </label>
     }
 
     @if (mode() === 'login' || mode() === 'register') {
@@ -49,7 +57,7 @@
       </label>
     }
 
-    @if (mode() !== 'forgot') {
+    @if (mode() !== 'forgot' && mode() !== 'twoFactor') {
       <label class="login-field">
         <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
         <input

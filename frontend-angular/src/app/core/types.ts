@@ -332,6 +332,8 @@ export interface DailyForecastRun {
   finishedAt: string
   /** true: elle başlatıldı, tahminler yeniden üretildi */
   force: boolean
+  /** Elle başlatanın kullanıcı adı; zamanlanmış çalışmada null */
+  triggeredBy: string | null
   total: number
   generated: number
   alreadyCached: number
@@ -341,6 +343,7 @@ export interface DailyForecastRun {
 export interface DailyForecastProgress {
   startedAt: string
   force: boolean
+  triggeredBy: string | null
   total: number
   done: number
   current: string | null
@@ -348,11 +351,15 @@ export interface DailyForecastProgress {
 
 export interface DailyForecastJobStatus {
   enabled: boolean
-  cron: string
-  /** Her gün tek saatte çalışıyorsa o saat ("00:15"); cron başka biçimdeyse null */
-  time: string | null
+  /** Her gün çalışma saatleri, sıralı ("00:15", "12:15") */
+  times: string[]
+  /** Yalnızca saat listesine çevrilemeyen eski bir cron kullanılıyorsa dolu */
+  cron: string | null
   timeZone: string
   nextRun: string | null
+  /** Saatleri panelden en son değiştiren ve zamanı; hiç değiştirilmediyse null */
+  scheduleUpdatedBy: string | null
+  scheduleUpdatedAt: string | null
   running: DailyForecastProgress | null
   lastRun: DailyForecastRun | null
 }
@@ -363,7 +370,9 @@ export interface KafkaDlqReplayResult {
   failed: number
 }
 
-// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport). state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
+// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
+// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -392,7 +401,8 @@ export interface TeamForm {
 }
 
 /**
- * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı. strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
+ * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.
+ * strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
  */
 export interface RefereeInfo {
   name: string
@@ -495,4 +505,30 @@ export interface AccuracyReport {
   markets: AccuracyMarket[]
   byAbsences: AccuracyGroup[]
   recent: AccuracyMatch[]
+}
+
+// ---- İki adımlı doğrulama (/api/auth/2fa, /api/me/2fa) ----
+
+/** Şifre (veya Google) doğru ama 2FA açık: token yerine bu döner; kod completeTwoFactor ile gönderilir. */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true
+  twoFactorToken: string
+  expiresAt: string
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean
+  recoveryCodesLeft: number
+}
+
+export interface TwoFactorSetup {
+  /** Elle girmek için Base32 anahtar (4'lü gruplar) */
+  secret: string
+  otpAuthUri: string
+  /** img src'ye verilecek QR (data URI) */
+  qrCodePng: string
+}
+
+export interface TwoFactorRecoveryCodes {
+  recoveryCodes: string[]
 }

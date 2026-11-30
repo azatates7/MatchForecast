@@ -1,0 +1,62 @@
+<p class="admin-hint admin-note admin-intro">{{ i18n.t('security.intro') }}</p>
+
+<ng-template #codeInput>
+  <input type="text" class="search security-code" autocomplete="one-time-code" [placeholder]="i18n.t('auth.code')"
+    [attr.aria-label]="i18n.t('auth.code')" [value]="code()" (input)="code.set($any($event.target).value)" />
+</ng-template>
+
+@if (state().loading) {
+  <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
+} @else if (state().error) {
+  <p class="note-error" role="alert">{{ state().error }}</p>
+} @else if (status(); as s) {
+  <section class="jobs-section">
+    <h3 class="section-title">{{ i18n.t('security.title') }}</h3>
+    <p class="jobs-meta">{{ s.enabled ? i18n.t('security.on', { n: s.recoveryCodesLeft }) : i18n.t('security.off') }}</p>
+
+    @if (recoveryCodes(); as codes) {
+      <div class="security-codes">
+        <h4>{{ i18n.t('security.codesTitle') }}</h4>
+        <p class="admin-hint">{{ i18n.t('security.codesNote') }}</p>
+        <ul>
+          @for (c of codes; track c) {
+            <li><code>{{ c }}</code></li>
+          }
+        </ul>
+        <div class="admin-toolbar">
+          <button type="button" class="cache-btn" (click)="copyCodes()">{{ i18n.t(copied() ? 'security.copied' : 'security.copy') }}</button>
+          <button type="button" class="cache-btn" (click)="recoveryCodes.set(null)">{{ i18n.t('security.done') }}</button>
+        </div>
+      </div>
+    } @else if (s.enabled) {
+      <div class="admin-toolbar">
+        <ng-container [ngTemplateOutlet]="codeInput" />
+        <button type="button" class="cache-btn" (click)="regenerate()" [disabled]="action().busy">{{ i18n.t('security.regenerate') }}</button>
+        <button type="button" class="cache-btn danger-btn" (click)="disable()" [disabled]="action().busy">{{ i18n.t('security.disable') }}</button>
+      </div>
+      <p class="admin-hint">{{ i18n.t('security.codeHint') }}</p>
+    } @else if (setup(); as st) {
+      <div class="security-setup">
+        <p>{{ i18n.t('security.scan') }}</p>
+        <img [src]="st.qrCodePng" alt="QR" width="200" height="200" class="security-qr" />
+        <p class="admin-hint">{{ i18n.t('security.manual') }} <code class="security-secret">{{ st.secret }}</code></p>
+        <p>{{ i18n.t('security.enterCode') }}</p>
+        <div class="admin-toolbar">
+          <ng-container [ngTemplateOutlet]="codeInput" />
+          <button type="button" class="cache-btn" (click)="enable()" [disabled]="action().busy">{{ i18n.t('security.enable') }}</button>
+          <button type="button" class="cache-btn" (click)="cancel()" [disabled]="action().busy">{{ i18n.t('security.cancel') }}</button>
+        </div>
+      </div>
+    } @else {
+      <div class="admin-toolbar">
+        <button type="button" class="cache-btn" (click)="start()" [disabled]="action().busy">{{ i18n.t('security.start') }}</button>
+      </div>
+    }
+
+    @if (action().error) {
+      <p class="note-error admin-status" role="alert">{{ action().error }}</p>
+    } @else if (action().info) {
+      <p class="auth-info admin-status" role="status">{{ action().info }}</p>
+    }
+  </section>
+}

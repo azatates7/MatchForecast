@@ -30,8 +30,10 @@ describe('admin-view', () => {
   });
 
   it('shows tabs by permission', () => {
-    expect(visibleAdminTabs(admin).map(x => x.id)).toEqual(['users', 'roles', 'groups', 'permissions']);
-    expect(visibleAdminTabs(permissionManager).map(x => x.id)).toEqual(['permissions']);
+    expect(visibleAdminTabs(admin).map(x => x.id)).toEqual(
+      ['users', 'roles', 'groups', 'permissions', 'usage', 'accuracy', 'kafka', 'jobs', 'security']);
+    // Güvenlik sekmesi yetki istemez; paneli açabilen herkese eklenir.
+    expect(visibleAdminTabs(permissionManager).map(x => x.id)).toEqual(['permissions', 'security']);
     expect(canOpenAdmin({ ...permissionManager, permissions: ['cache.clear'] })).toBe(false);
     expect(canOpenAdmin(null)).toBe(false);
   });

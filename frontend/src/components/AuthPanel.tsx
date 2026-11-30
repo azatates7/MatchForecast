@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../api'
+import { completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../api'
+import type { TwoFactorChallenge } from '../types'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset'
+type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'twoFactor'
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000
 interface FormState { loading: boolean; error?: string; info?: string }
 
-// E-postadaki bağlantı ?resetToken=... ile açılır. Okuma saf tutulur (StrictMode useState başlatıcısını iki kez çağırır);
-// token adres çubuğundan bir effect'te silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
+// E-postadaki bağlantı ?resetToken=... ile açılır. Okuma saf tutulur (StrictMode useState başlatıcısını iki kez çağırır); token adres çubuğundan bir effect'te silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
 const readResetToken = (): string | null => new URL(window.location.href).searchParams.get('resetToken')
 
 const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
@@ -21,6 +21,7 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   register: ['auth.submit.register', 'auth.busy.register'],
   forgot: ['auth.submit.forgot', 'auth.busy.forgot'],
   reset: ['auth.submit.reset', 'auth.busy.reset'],
+  twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
 }
 
 // Giriş, kayıt, şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
@@ -41,6 +42,9 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
   const [generating, setGenerating] = useState(false)
   const [copied, setCopied] = useState(false)
   const googleButton = useRef<HTMLDivElement>(null)
+  // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
+  const [twoFactorToken, setTwoFactorToken] = useState('')
+  const [code, setCode] = useState('')
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -59,12 +63,12 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
       .catch(() => undefined)
   }, [])
 
-  // İşlemi çalıştırır, hata mesajını gösterir. authenticates=true ise başarıda oturumun açıldığını bildirir.
-  const run = async (action: () => Promise<void>, authenticates = false) => {
+  // İşlemi çalıştırır, hata mesajını gösterir. authenticates=true ise başarıda oturumun açıldığını bildirir; işlem false dönerse (ör. 2FA kodu istendi) oturum henüz açılmamıştır.
+  const run = async (action: () => Promise<void | false>, authenticates = false) => {
     setState({ loading: true })
     try {
-      await action()
-      if (authenticates) {
+      const result = await action()
+      if (authenticates && result !== false) {
         setPassword('')
         onAuthenticated()
       } else {
@@ -82,9 +86,19 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
   useEffect(() => {
     const element = googleButton.current
     if (mode !== 'login' || !element || !googleClientId) return
-    renderGoogleButton(element, googleClientId, idToken => void runRef.current(() => loginWithGoogle(idToken), true))
+    renderGoogleButton(element, googleClientId, idToken => void runRef.current(async () => askCode(await loginWithGoogle(idToken)), true))
       .catch((e: Error) => setState({ loading: false, error: e.message }))
   }, [mode, googleClientId, lang])
+
+  // Şifre/Google doğru ama 2FA açıksa kod ekranına geçilir (false: oturum henüz açılmadı).
+  const askCode = (challenge: TwoFactorChallenge | null): void | false => {
+    if (!challenge) return
+    setTwoFactorToken(challenge.twoFactorToken)
+    setCode('')
+    setPassword('')
+    setMode('twoFactor')
+    return false
+  }
 
   const switchTo = (next: Mode, info?: string) => {
     setMode(next)
@@ -124,7 +138,10 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
 
     switch (mode) {
       case 'login':
-        void run(() => login(userName.trim(), password), true)
+        void run(async () => askCode(await login(userName.trim(), password)), true)
+        break
+      case 'twoFactor':
+        void run(() => completeTwoFactor(twoFactorToken, code.trim()), true)
         break
       case 'register':
         void run(() => register(userName.trim(), email.trim(), password, displayName.trim()), true)
@@ -159,6 +176,14 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
         {mode === 'register' && <p className="auth-intro">{t('auth.intro.register')}</p>}
         {mode === 'forgot' && <p className="auth-intro">{t('auth.intro.forgot')}</p>}
         {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
+        {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
+
+        {mode === 'twoFactor' && (
+          <label className="login-field">
+            <span>{t('auth.code')}</span>
+            <input type="text" autoComplete="one-time-code" required autoFocus value={code} onChange={e => setCode(e.target.value)} />
+          </label>
+        )}
 
         {(mode === 'login' || mode === 'register') && (
           <label className="login-field">
@@ -181,7 +206,7 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
           </label>
         )}
 
-        {mode !== 'forgot' && (
+        {mode !== 'forgot' && mode !== 'twoFactor' && (
           <label className="login-field">
             <span>{t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')}</span>
             <input

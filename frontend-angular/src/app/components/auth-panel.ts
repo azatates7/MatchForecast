@@ -1,12 +1,13 @@
 import { Component, ElementRef, computed, effect, inject, output, signal, viewChild } from '@angular/core';
-import { forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../core/api';
+import { completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../core/api';
+import type { TwoFactorChallenge } from '../core/types';
 import { renderGoogleButton } from '../core/google';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MessageKey } from '../core/i18n/messages';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset';
+type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'twoFactor';
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000;
@@ -29,6 +30,7 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   register: ['auth.submit.register', 'auth.busy.register'],
   forgot: ['auth.submit.forgot', 'auth.busy.forgot'],
   reset: ['auth.submit.reset', 'auth.busy.reset'],
+  twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
 };
 
 // Giriş, kayıt, şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
@@ -53,6 +55,9 @@ export class AuthPanel {
   protected readonly state = signal<FormState>({ loading: false });
   protected readonly googleClientId = signal<string | null>(null);
   protected readonly guestLoginEnabled = signal(false);
+  // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
+  private readonly twoFactorToken = signal('');
+  protected readonly code = signal('');
 
   // Kayıt ekranındaki şifre oluşturucu: oluşturulan şifre alana yazılır ve görünür yapılır ki kullanıcı kaydedebilsin.
   protected readonly showPassword = signal(false);
@@ -78,13 +83,23 @@ export class AuthPanel {
       const clientId = this.googleClientId();
       this.i18n.lang();
       if (!element || !clientId) return;
-      renderGoogleButton(element, clientId, idToken => void this.run(() => loginWithGoogle(idToken), true))
+      renderGoogleButton(element, clientId, idToken => void this.run(async () => this.askCode(await loginWithGoogle(idToken)), true))
         .catch((e: Error) => this.state.set({ loading: false, error: e.message }));
     });
   }
 
   protected guestLogin() {
     void this.run(loginAsGuest, true);
+  }
+
+  // Şifre/Google doğru ama 2FA açıksa kod ekranına geçilir (false: oturum henüz açılmadı).
+  private askCode(challenge: TwoFactorChallenge | null): void | false {
+    if (!challenge) return;
+    this.twoFactorToken.set(challenge.twoFactorToken);
+    this.code.set('');
+    this.password.set('');
+    this.mode.set('twoFactor');
+    return false;
   }
 
   protected switchTo(mode: Mode, info?: string) {
@@ -100,7 +115,10 @@ export class AuthPanel {
 
     switch (this.mode()) {
       case 'login':
-        void this.run(() => login(this.userName().trim(), this.password()), true);
+        void this.run(async () => this.askCode(await login(this.userName().trim(), this.password())), true);
+        break;
+      case 'twoFactor':
+        void this.run(() => completeTwoFactor(this.twoFactorToken(), this.code().trim()), true);
         break;
       case 'register':
         void this.run(() => register(this.userName().trim(), this.email().trim(), this.password(), this.displayName().trim()), true);
@@ -150,11 +168,12 @@ export class AuthPanel {
   }
 
   // İşlemi çalıştırır, hata mesajını gösterir. authenticates=true ise başarıda uygulamaya oturumun açıldığını bildirir.
-  private async run(action: () => Promise<void>, authenticates = false) {
+  // authenticates=true ise başarıda oturumun açıldığı bildirilir; işlem false dönerse (2FA kodu istendi) henüz açılmamıştır.
+  private async run(action: () => Promise<void | false>, authenticates = false) {
     this.state.set({ loading: true });
     try {
-      await action();
-      if (authenticates) {
+      const result = await action();
+      if (authenticates && result !== false) {
         this.password.set('');
         this.authenticated.emit();
       } else {

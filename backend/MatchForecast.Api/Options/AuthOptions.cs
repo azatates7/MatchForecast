@@ -7,8 +7,17 @@ public sealed class AuthOptions
     // Google Cloud Console > APIs & Services > Credentials > OAuth client ID (Web application). Boşsa Google girişi kapalıdır.
     public string GoogleClientId { get; set; } = "";
 
-    // Şifre sıfırlama e-postasındaki bağlantının adresi; sonuna ?resetToken=... eklenir. İstekten (Origin) değil ayardan alınır: aksi halde saldırgan, kurbana kendi sitesine giden ve token'ı ele geçiren bir bağlantı gönderttirebilirdi.
+    // Şifre sıfırlama e-postasındaki bağlantının adresi; sonuna ?resetToken=... eklenir. İstekten (Origin) değil ayardan
+    // alınır: aksi halde saldırgan, kurbana kendi sitesine giden ve token'ı ele geçiren bir bağlantı gönderttirebilirdi.
     public string PasswordResetUrl { get; set; } = "http://localhost:4200/"; // Angular url
 
     public int PasswordResetTokenMinutes { get; set; } = 30;
+
+    // Kullanıcı adı bazında giriş kilitleme: art arda MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu → LockoutMinutes boyunca giriş yapılamaz. 0 = kapalı. Başarılı girişte sayaç sıfırlanır.
+    public int MaxFailedLoginAttempts { get; set; } = 5;
+    public int LockoutMinutes { get; set; } = 15;
+
+    // İki adımlı doğrulama: authenticator uygulamasında görünen ad ve şifre adımından sonra kod girmek için süre.
+    public string TwoFactorIssuer { get; set; } = "Maç Analiz";
+    public int TwoFactorChallengeMinutes { get; set; } = 5;
 }

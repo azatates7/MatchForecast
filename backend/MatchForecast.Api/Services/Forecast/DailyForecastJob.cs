@@ -18,7 +18,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
  * - force=false (zamanlanmış çalışma): önbellekte olan maç atlanır, AI çağrılmaz.
  *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar), sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
- * - Çalışma saati admin panelinden değiştirilebilir (JobsController: Hangfire'da hemen, app_settings'te kalıcı).
+ * - Çalışma saatleri admin panelinden yönetilir, günde birden fazla kez çalışabilir (DailyForecastSchedule). triggeredBy: elle başlatanın kullanıcı adı; zamanlanmış çalışmada null. İlerlemede ve son çalışma özetinde gösterilir.
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
@@ -31,7 +31,6 @@ public sealed class DailyForecastJob(
     IOptions<DailyForecastOptions> options,
     ILogger<DailyForecastJob> logger)
 {
-    public const string RecurringJobId = "daily-forecasts";
     public const string LastRunKey = "jobs:daily-forecasts:last";
     public const string RunningKey = "jobs:daily-forecasts:running";
 
@@ -41,10 +40,10 @@ public sealed class DailyForecastJob(
     // Hangfire'ın otomatik tekrarı kapalı: başarısız maçlar zaten tek tek loglanır, tüm işi baştan çalıştırmak AI maliyetini katlar.
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
-    public async Task RunAsync(bool force, CancellationToken ct)
+    public async Task RunAsync(bool force, string? triggeredBy, CancellationToken ct)
     {
         var started = DateTimeOffset.Now;
-        await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, 0, 0, null), RunningTtl);
+        await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, 0, 0, null), RunningTtl);
         try
         {
             var today = GuestAccess.Today;
@@ -60,7 +59,7 @@ public sealed class DailyForecastJob(
             foreach (var match in targets)
             {
                 var name = $"{match.HomeTeam} – {match.AwayTeam}";
-                await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, targets.Count, done, name), RunningTtl);
+                await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, targets.Count, done, name), RunningTtl);
                 try
                 {
                     if (!force && await cache.ExistsAsync(ForecastService.CacheKey(match.Id)))
@@ -79,7 +78,7 @@ public sealed class DailyForecastJob(
                 done++;
             }
 
-            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, targets.Count, generated, cached, failed);
+            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed);
             await cache.SetAsync(LastRunKey, run, TimeSpan.FromDays(7));
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);
@@ -88,22 +87,6 @@ public sealed class DailyForecastJob(
         {
             await cache.RemoveAsync(RunningKey);
         }
-    }
-
-    // Panelden girilen saat (İstanbul) → her gün o saatte çalışan cron ("15 0 * * *" = 00:15).
-    public static string DailyCron(TimeOnly time) => $"{time.Minute} {time.Hour} * * *";
-
-    // "dakika saat * * *" biçimindeki cron'un saati; başka biçimdeyse (ör. günde birkaç kez) null.
-    public static TimeOnly? TimeOf(string? cron)
-    {
-        var parts = cron?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts is not { Length: 5 } || parts[2] != "*" || parts[3] != "*" || parts[4] != "*")
-            return null;
-        
-        return int.TryParse(parts[0], out var minute) && int.TryParse(parts[1], out var hour)
-               && minute is >= 0 and < 60 && hour is >= 0 and < 24
-            ? new TimeOnly(hour, minute)
-            : null;
     }
 
     // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç. Yalnızca başlama saati

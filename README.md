@@ -28,14 +28,20 @@ dinlenme). Hiçbir şey girişsiz görünmez (kullanıcı adı/şifre, Google ve
 Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotnet build` / `dotnet test` ile yerelde
 çalıştırılıp doğrulanmalı. Frontend'ler (React `tsc`, Angular production build) derlendi.
 
-1. `dotnet restore` (yeni paketler: `Hangfire.AspNetCore 1.8.17`, `Hangfire.InMemory 1.0.0`), sonra
+1. `dotnet restore` (yeni paketler: `Hangfire.AspNetCore 1.8.17`, `Hangfire.InMemory 1.0.0`, `QRCoder 1.6.0`), sonra
    `dotnet test backend/MatchForecast.Tests/MatchForecast.Tests.csproj`.
 2. **Migration `AddMatchResultYellowCards`** henüz üretilmediyse (`match_results` tablosuna sarı kart kolonları):
    ```bash
    cd backend
    dotnet ef migrations add AddMatchResultYellowCards --project MatchForecast.Data --startup-project MatchForecast.Api
    ```
-3. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
+3. **Migration `AddAccountSecurity`** (giriş kilitleme ve iki adımlı doğrulama kolonları, `users` tablosu):
+   ```bash
+   dotnet ef migrations add AddAccountSecurity --project MatchForecast.Data --startup-project MatchForecast.Api
+   ```
+   Beklenen: `failed_login_count` (int, 0), `lockout_end_at`, `two_factor_enabled` (bool, false), `two_factor_secret`
+   (200), `two_factor_recovery_codes` (1000), `two_factor_last_used_step` (bigint).
+4. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
 ---
@@ -216,8 +222,11 @@ saati) zamanında çalışır.
   "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
 - Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** önce bu maçların
   önbellekteki tahminlerini siler (✓ hemen kalkar), sonra sırayla **yeniden üretir** (✓ maç maç geri gelir).
-- **Çalışma saati** yönetim panelinden değiştirilir (`PUT /api/admin/jobs/daily-forecasts/schedule`): Hangfire'da hemen
-  geçerli olur ve `app_settings`'teki `DailyForecast:Cron`'a yazılır, yeniden başlatınca da korunur.
+- **Çalışma saatleri** yönetim panelinden saat + dakika seçilerek eklenir/kaldırılır; günde 1-6 kez çalışabilir. Her saat
+  ayrı bir Hangfire job'ı olur (`daily-forecasts-0015`), cron'a backend çevirir (`DailyForecastSchedule`). Değişiklik
+  hemen geçerli olur ve `app_settings`'teki `DailyForecast:Times`'a ("00:15,12:15") yazılır; yeniden başlatınca da
+  korunur. `Times` boşsa eski `DailyForecast:Cron` kullanılır. Panel kimin ne zaman değiştirdiğini ve her çalışmayı
+  kimin başlattığını gösterir.
 - Depolama bellek içidir: tek recurring job her açılışta yeniden kaydedilir; API tam o saatte kapalıysa o çalışma
   kaçar (panelden elle başlatılır). Hangfire dashboard açılmaz; durum yönetim panelindeki sekmededir.
 - Not: maç günü tahminlerin önbellek süresi 4 saat olduğu için 00:15'te üretilenler sabaha düşer. Gün boyu ✓ kalsın
@@ -281,6 +290,13 @@ ve e-posta atamaz. UptimeRobot bu durumu dışarıdan yakalar.
 - **Yetkiler:** veritabanındaki satırlardır (`area.action`). Etkin yetkiler = doğrudan ve gruptan gelen tüm rollerin
   yetkileri; **`Admin` tüm yetkilere sahiptir.** JWT'ye `perm` claim'i olarak yazılır; değişiklikler **token yenilenince**
   yansır. Asıl kontrol API'dedir (`[RequirePermission(...)]`, `PermissionPolicy.HasPermission`).
+- **Giriş kilitleme:** kullanıcı adı bazında art arda `Auth:MaxFailedLoginAttempts` (5) hatalı şifre veya doğrulama kodu →
+  `Auth:LockoutMinutes` (15) dk kilit (423; doğru şifre de kabul edilmez). Başarılı girişte sayaç sıfırlanır. Admin
+  kilidi erken açabilir: `DELETE /api/users/{id}/lockout`.
+- **İki adımlı doğrulama (TOTP):** yönetim paneli → Güvenlik sekmesinden kurulur (QR + authenticator kodu, 8 kurtarma
+  kodu bir kez gösterilir). Açıksa şifre/Google adımı token yerine `{ twoFactorRequired, twoFactorToken }` döner;
+  kod `POST /api/auth/2fa` ile gönderilir. Secret AES-GCM ile şifreli (`AppSettings:EncryptionKey`), kurtarma kodlarının
+  yalnızca hash'i tutulur, aynı kod iki kez kabul edilmez. Telefonunu kaybeden kullanıcı için `DELETE /api/users/{id}/2fa`.
 - **Kilitlenme koruması:** kimse kendi hesabını pasife alamaz, silemez veya kendi Admin'liğini kaldıramaz; son aktif
   Admin korunur (`AdminGuard`).
 
@@ -325,7 +341,8 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
 | Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
 | Kafka DLQ (`kafka`) | kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil |
-| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saati (değiştirilebilir), sonraki çalışma, ilerleme, son çalışma özeti, **Şimdi çalıştır** |
+| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son çalışma özeti, **Şimdi çalıştır** |
+| Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
 
 ---
 
@@ -337,10 +354,12 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 |---|---|---|
 | GET | `/api/auth/config` | Giriş ekranı ayarları — anonim |
 | POST | `/api/auth/token`, `/refresh`, `/register`, `/google`, `/guest` | Giriş ve token — anonim |
+| POST | `/api/auth/2fa` | Giriş ikinci adımı (twoFactorToken + kod) — anonim |
 | POST | `/api/auth/forgot-password`, `/reset-password` | Şifre sıfırlama — anonim |
 | POST | `/api/auth/revoke` | Çıkış |
 | GET | `/api/me` | Kullanıcı adı, roller, etkin yetkiler |
 | GET, PUT, DELETE | `/api/me/favorite-leagues[?league=]` | Favori ligler — misafir hariç |
+| GET, POST | `/api/me/2fa` (+ `/setup`, `/enable`, `/disable`, `/recovery-codes`) | Kendi iki adımlı doğrulaması — misafir hariç |
 | GET | `/api/matches?date=` | O günün maçları (bugün/yarın; `matches.any-date` ile her gün) |
 | GET | `/api/matches/analyzed?date=` | Tahmini önbellekte hazır maç id'leri (✓) |
 | GET | `/api/matches/popular?date=&count=` | Popüler liglerden maçlar |
@@ -352,7 +371,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |
 | GET | `/api/admin/jobs/daily-forecasts` | Gece analizi durumu — `jobs.manage` |
 | POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (✓'i kaldırır, tahminleri yeniden üretir) — `jobs.manage` |
-| PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saati `{ "time": "HH:mm" }` — `jobs.manage` |
+| PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saatleri `{ "times": ["00:15", "12:15"] }` (1-6) — `jobs.manage` |
 | * | `/api/users`, `/api/roles`, `/api/groups`, `/api/permissions` | Yönetim uçları |
 | * | `/api/app-settings[/{id}]` | Veritabanındaki ayarlar — `app-settings.manage` |
 | GET | `/healthz`, `/healthz/ready` | Sağlık kontrolleri — anonim |

@@ -6,14 +6,16 @@ import { idle, runAction, type ActionState } from './admin-action';
 
 // İş sürerken ilerleme bu aralıkla yeniden okunur.
 const POLL_MS = 5000;
+// Backend sınırı (DailyForecastSchedule.MaxTimes) ile aynı.
+const MAX_TIMES = 6;
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /*
  * Zamanlanmış işler sekmesi (jobs.manage; Admin örtük olarak sahip): gece maç analizi (DailyForecastJob, Hangfire).
- * Zamanlama, sonraki çalışma, süren çalışmanın ilerlemesi ve son çalışmanın özeti gösterilir.
- * "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
- * Çalışma saati buradan değiştirilir (Hangfire'da hemen, app_settings'te kalıcı).
- * Asıl yetki kontrolü API'dedir (GET/POST /api/admin/jobs/daily-forecasts).
- * React karşılığı: frontend/src/components/admin/JobsTab.tsx
+ * - Çalışma saatleri: saat + dakika seçilip eklenir, × ile kaldırılır; her değişiklik hemen kaydedilir. Cron'a backend çevirir, her saat ayrı bir job olur (aynı iş günde birden fazla kez çalışabilir).
+ * - Durum: süren çalışmanın ilerlemesi ve başlatan. Son çalışma: başlangıç, süre, başlatan, maç sayıları.
+ * - "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
+ * Asıl yetki kontrolü API'dedir (/api/admin/jobs/daily-forecasts). React karşılığı: frontend/src/components/admin/JobsTab.tsx
  */
 @Component({
   selector: 'app-jobs-tab',
@@ -22,11 +24,15 @@ const POLL_MS = 5000;
 export class JobsTab {
   protected readonly i18n = inject(I18nService);
 
+  protected readonly hours = Array.from({ length: 24 }, (_, i) => pad(i));
+  protected readonly minutesList = Array.from({ length: 12 }, (_, i) => pad(i * 5));
+
   protected readonly status = signal<DailyForecastJobStatus | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
   protected readonly action = signal<ActionState>(idle());
   protected readonly scheduleAction = signal<ActionState>(idle());
-  protected readonly timeInput = signal('');
+  protected readonly hour = signal('00');
+  protected readonly minute = signal('15');
 
   constructor() {
     this.reload();
@@ -44,9 +50,7 @@ export class JobsTab {
   protected async reload(silent = false) {
     if (!silent) this.state.set({ loading: true });
     try {
-      const s = await getDailyForecastJob();
-      this.status.set(s);
-      if (!silent) this.timeInput.set(s.time ?? '');
+      this.status.set(await getDailyForecastJob());
       this.state.set({ loading: false });
     } catch (e) {
       this.state.set({ loading: false, error: (e as Error).message });
@@ -63,16 +67,38 @@ export class JobsTab {
     }, this.i18n.t('jobs.started'));
   }
 
-  protected saveTime() {
-    const time = this.timeInput();
-    if (!time) {
-      this.scheduleAction.set({ busy: false, error: this.i18n.t('jobs.timeRequired') });
+  // Saat listesini kaydeder; doğrulama hatası API'ye gitmeden gösterilir.
+  private saveTimes(times: string[], error?: string) {
+    if (error) {
+      this.scheduleAction.set({ busy: false, error });
       return;
     }
     runAction(this.scheduleAction, async () => {
-      await updateDailyForecastSchedule(time);
+      await updateDailyForecastSchedule(times);
       await this.reload(true);
-    }, this.i18n.t('jobs.timeSaved', { time }));
+    }, this.i18n.t('jobs.scheduleSaved', { times: [...times].sort().join(', ') }));
+  }
+
+  protected addTime() {
+    const current = this.status()?.times ?? [];
+    const value = `${this.hour()}:${this.minute()}`;
+    this.saveTimes([...current, value],
+      current.includes(value) ? this.i18n.t('jobs.timeExists', { time: value })
+        : current.length >= MAX_TIMES ? this.i18n.t('jobs.maxTimes', { n: MAX_TIMES })
+        : undefined);
+  }
+
+  protected removeTime(value: string) {
+    const rest = (this.status()?.times ?? []).filter(x => x !== value);
+    this.saveTimes(rest, rest.length === 0 ? this.i18n.t('jobs.lastTime') : undefined);
+  }
+
+  protected who(user: string | null): string {
+    return user ? this.i18n.t('jobs.byUser', { user }) : this.i18n.t('jobs.byScheduler');
+  }
+
+  protected percent(done: number, total: number): number {
+    return total ? Math.round((done / total) * 100) : 0;
   }
 
   protected num(n: number): string {

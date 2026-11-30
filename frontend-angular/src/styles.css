@@ -842,12 +842,40 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .usage-stats dt { color: var(--muted); font-size: 0.8rem; }
 .usage-stats dd { margin: 0.25rem 0 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Zamanlanmış işler sekmesi: durum kartları usage-stats ile aynı */
-.jobs-current { margin: 0 0 1rem; color: var(--muted); font-size: 0.88rem; }
+/* Zamanlanmış işler sekmesi: bölümler (saatler, durum, son çalışma); kartlar usage-stats ile aynı */
+.jobs-section { margin: 0 0 1.75rem; }
+.jobs-section .section-title { margin-bottom: 0.75rem; }
+.jobs-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.jobs-time-chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.jobs-time-chip button {
+  width: 1.4rem; height: 1.4rem; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); font: inherit; line-height: 1; cursor: pointer;
+}
+.jobs-time-chip button:hover { color: var(--danger); }
+.jobs-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.jobs-add select { width: auto; min-width: 4.5rem; margin: 0; }
+.jobs-add-sep { color: var(--muted); font-weight: 600; }
+.jobs-meta { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.jobs-progress { height: 0.5rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.jobs-progress-bar { height: 100%; background: var(--pitch); transition: width 0.4s ease; }
 .jobs-failed { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.85rem; }
-.jobs-schedule { margin: 0 0 1rem; }
-.jobs-schedule label { color: var(--muted); font-size: 0.85rem; }
-.jobs-time { width: auto; min-width: 7rem; margin: 0; }
+
+/* Güvenlik sekmesi (iki adımlı doğrulama) */
+.security-code { width: auto; min-width: 10rem; margin: 0; letter-spacing: 0.08em; }
+.security-setup { margin-top: 0.9rem; }
+.security-setup p { margin: 0 0 0.6rem; }
+.security-qr { display: block; margin: 0 0 0.75rem; padding: 0.5rem; background: #fff; border-radius: 8px; image-rendering: pixelated; }
+.security-secret { font-size: 0.95rem; letter-spacing: 0.06em; word-break: break-all; }
+.security-codes h4 { margin: 0 0 0.4rem; }
+.security-codes ul {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem;
+  margin: 0.5rem 0 1rem; padding: 0; list-style: none;
+}
+.security-codes code { display: block; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; text-align: center; letter-spacing: 0.08em; }
 .admin-table .usage-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .usage-range { display: inline-flex; align-items: center; gap: 0.4rem; }
 .usage-range select {

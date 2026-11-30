@@ -1,3 +1,4 @@
+using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Models.Response;
@@ -85,8 +86,8 @@ public class DailyForecastJobTests
     [InlineData(23, 5, "5 23 * * *")]
     public void DailyCron_FromTime(int hour, int minute, string expected)
     {
-        Assert.Equal(expected, DailyForecastJob.DailyCron(new TimeOnly(hour, minute)));
-        Assert.Equal(new TimeOnly(hour, minute), DailyForecastJob.TimeOf(expected));
+        Assert.Equal(expected, DailyForecastSchedule.DailyCron(new TimeOnly(hour, minute)));
+        Assert.Equal(new TimeOnly(hour, minute), DailyForecastSchedule.TimeOf(expected));
     }
 
     [Theory]
@@ -96,7 +97,28 @@ public class DailyForecastJobTests
     [InlineData(null)]
     public void TimeOf_NonDailyCron_IsNull(string? cron)
     {
-        Assert.Null(DailyForecastJob.TimeOf(cron));
+        Assert.Null(DailyForecastSchedule.TimeOf(cron));
+    }
+
+    [Fact]
+    public void ParseTimes_SortsDedupesAndSkipsInvalid()
+    {
+        var times = DailyForecastSchedule.ParseTimes(" 12:15,00:15, 25:00, 12:15 ,x, 9:05");
+
+        Assert.Equal(new[] { new TimeOnly(0, 15), new TimeOnly(9, 5), new TimeOnly(12, 15) }, times);
+        Assert.Equal("00:15,09:05,12:15", DailyForecastSchedule.Format(times));
+        Assert.Equal("daily-forecasts-0905", DailyForecastSchedule.JobId(new TimeOnly(9, 5)));
+    }
+
+    [Theory]
+    [InlineData("00:15,12:15", "15 0 * * *", new[] { "00:15", "12:15" })] // Times önceliklidir
+    [InlineData("", "30 1 * * *", new[] { "01:30" })]                      // Times boş: eski günlük cron saate çevrilir
+    [InlineData("", "0 3 * * 1", new string[0])]                            // günlük olmayan cron: saat listesi yok (legacy job)
+    public void Resolve_UsesTimesThenCron(string times, string cron, string[] expected)
+    {
+        var resolved = DailyForecastSchedule.Resolve(new DailyForecastOptions { Times = times, Cron = cron });
+
+        Assert.Equal(expected, resolved.Select(t => t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     [Theory]
