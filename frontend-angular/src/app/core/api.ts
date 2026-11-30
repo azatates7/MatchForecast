@@ -239,3 +239,5 @@ export const purgeKafkaDlq = () => request<KafkaDlqPurgeResult>('/api/admin/kafk
 // Zamanlanmış işler (jobs.manage): gece maç analizinin durumu ve elle çalıştırma (tahminleri yeniden üretir).
 export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/admin/jobs/daily-forecasts')
 export const runDailyForecastJob = () => request<{ jobId: string }>('/api/admin/jobs/daily-forecasts/run', 'POST')
+export const updateDailyForecastSchedule = (time: string) =>
+  request<void>('/api/admin/jobs/daily-forecasts/schedule', 'PUT', { time })

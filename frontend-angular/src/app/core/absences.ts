@@ -52,7 +52,6 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
 }
 
 // ---- Hakem ----
-
 export const STRICTNESS_LABEL = {
   Strict: 'referee.strict',
   Balanced: 'referee.balanced',
@@ -91,7 +90,6 @@ export function sourceLabel(s: AbsenceSource): string {
 }
 
 // ---- Maç bağlamı kartı (form ve dinlenme) ----
-
 export type FormResult = 'W' | 'D' | 'L'
 
 export const FORM_LABEL = { W: 'context.result.W', D: 'context.result.D', L: 'context.result.L' } as const
