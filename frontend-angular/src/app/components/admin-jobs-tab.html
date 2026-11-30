@@ -83,19 +83,42 @@
     </section>
 
     <section class="jobs-section">
-      <h3 class="section-title">{{ i18n.t('jobs.lastRun') }}</h3>
-      @if (s.lastRun; as last) {
-        <dl class="usage-stats">
-          <div><dt>{{ i18n.t('jobs.startedAt') }}</dt><dd>{{ time(last.startedAt) }}</dd><dd class="acc-sub">{{ i18n.t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) }) }}</dd></div>
-          <div><dt>{{ i18n.t('jobs.triggeredBy') }}</dt><dd>{{ who(last.triggeredBy) }}</dd></div>
-          <div><dt>{{ i18n.t('jobs.matches') }}</dt><dd>{{ num(last.total) }}</dd><dd class="acc-sub">{{ i18n.t('jobs.matchesSub', { generated: num(last.generated), cached: num(last.alreadyCached) }) }}</dd></div>
-          <div><dt>{{ i18n.t('jobs.failed') }}</dt><dd>{{ num(last.failed.length) }}</dd></div>
-        </dl>
-        @if (last.failed.length > 0) {
-          <p class="jobs-failed">{{ i18n.t('jobs.failedList', { list: last.failed.join(', ') }) }}</p>
-        }
-      } @else {
+      <h3 class="section-title">{{ i18n.t('jobs.recentRuns') }}</h3>
+      @if (s.recentRuns.length === 0) {
         <p class="jobs-meta">{{ i18n.t('jobs.never') }}</p>
+      } @else {
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('jobs.startedAt') }}</th>
+                <th>{{ i18n.t('jobs.duration') }}</th>
+                <th>{{ i18n.t('jobs.triggeredBy') }}</th>
+                <th>{{ i18n.t('jobs.matches') }}</th>
+                <th>{{ i18n.t('jobs.failed') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (run of s.recentRuns; track run.startedAt) {
+                <tr>
+                  <td>{{ time(run.startedAt) }}</td>
+                  <td>{{ i18n.t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) }) }}</td>
+                  <td>{{ who(run.triggeredBy) }}</td>
+                  <td>
+                    {{ num(run.total) }}
+                    <div class="acc-sub">{{ i18n.t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) }) }}</div>
+                  </td>
+                  <td>
+                    {{ num(run.failed.length) }}
+                    @if (run.failed.length > 0) {
+                      <div class="jobs-failed">{{ run.failed.join(', ') }}</div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
     </section>
   }

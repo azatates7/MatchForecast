@@ -28,6 +28,7 @@ public sealed record DailyForecastProgressResponse(
 /// <param name="Cron">Yalnızca saat listesine çevrilemeyen eski bir cron kullanılıyorsa dolu (ör. "0 3 * * 1")</param>
 /// <param name="NextRun">Bütün saatler içinde en yakın çalışma; bilinmiyorsa null</param>
 /// <param name="ScheduleUpdatedBy">Saatleri panelden en son değiştiren; hiç değiştirilmediyse null</param>
+/// <param name="RecentRuns">Son çalışmalar, en yeni önce (en fazla 3)</param>
 public sealed record DailyForecastJobStatusResponse(
     bool Enabled,
     IReadOnlyList<string> Times,
@@ -37,4 +38,4 @@ public sealed record DailyForecastJobStatusResponse(
     string? ScheduleUpdatedBy,
     DateTimeOffset? ScheduleUpdatedAt,
     DailyForecastProgressResponse? Running,
-    DailyForecastRunResponse? LastRun);
+    IReadOnlyList<DailyForecastRunResponse> RecentRuns);

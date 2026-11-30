@@ -21,7 +21,7 @@ namespace MatchForecast.Api.Controllers;
 
 /*
  * Zamanlanmış işler (jobs.manage yetkisi; Admin örtük olarak sahip). Admin panelindeki "Zamanlanmış işler" sekmesi kullanır.
- * - GET daily-forecasts: çalışma saatleri, sonraki çalışma, saatleri en son değiştiren, süren çalışmanın ilerlemesi ve son çalışmanın özeti (başlatan dahil).
+ * - GET daily-forecasts: çalışma saatleri, sonraki çalışma, saatleri en son değiştiren, süren çalışmanın ilerlemesi ve son 3 çalışmanın özeti (başlatan dahil; geçmiş Redis'te, DailyForecastJob.HistoryKey).
  * - POST daily-forecasts/run: işi hemen kuyruğa ekler (başlatan = istek yapan kullanıcı); hedef maçların ✓'i kalkar ve tahminler yeniden üretilir. 202 döner, iş arka planda sürer. Zaten çalışıyorsa 409.
  * - PUT daily-forecasts/schedule { "times": ["00:15", "12:15"] }: her gün çalışma saatleri (1-6 saat). Her saat ayrı bir Hangfire job'ı olur, cron'a DailyForecastSchedule çevirir. Hemen geçerli olur (yeniden başlatma gerekmez) ve app_settings'teki DailyForecast:Times'a yazılır; açılışta bu değer kullanılır.
  * DailyForecast:Enabled=false ise Hangfire kayıtlı değildir; POST ve PUT 409 döner.
@@ -63,7 +63,7 @@ public sealed class JobsController(
             setting is null ? null : setting.UpdatedBy ?? setting.CreatedBy,
             setting is null ? null : Istanbul(setting.UpdatedAt ?? setting.CreatedAt),
             await cache.GetAsync<DailyForecastProgressResponse>(DailyForecastJob.RunningKey),
-            await cache.GetAsync<DailyForecastRunResponse>(DailyForecastJob.LastRunKey)));
+            await RecentRunsAsync()));
     }
 
     [HttpPost("daily-forecasts/run")]
@@ -104,6 +104,18 @@ public sealed class JobsController(
 
         logger.LogInformation("Daily forecast schedule changed to {Times} by {User}", DailyForecastSchedule.Format(distinct), User.Identity?.Name);
         return NoContent();
+    }
+
+    private const int RecentRunCount = 3;
+
+    // Geçmiş henüz yoksa (eski sürüm yalnızca son çalışmayı tutuyordu) o tek kayıt gösterilir.
+    private async Task<IReadOnlyList<DailyForecastRunResponse>> RecentRunsAsync()
+    {
+        var history = await cache.GetAsync<List<DailyForecastRunResponse>>(DailyForecastJob.HistoryKey);
+        if (history is { Count: > 0 })
+            return history.Take(RecentRunCount).ToList();
+        var legacy = await cache.GetAsync<DailyForecastRunResponse>(DailyForecastJob.LegacyLastRunKey);
+        return legacy is null ? [] : [legacy];
     }
 
     private IQueryable<AppSetting> TimesSettingQuery()

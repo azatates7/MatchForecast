@@ -22,7 +22,8 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
- * - Sürerken ilerleme RunningKey'de (her maçtan sonra), bitince özet LastRunKey'de (7 gün) tutulur; admin paneli ikisini gösterir.
+ * - Sürerken ilerleme RunningKey'de (her maçtan sonra) tutulur. Bitince özet HistoryKey'deki listenin başına eklenir (en fazla HistorySize çalışma, 30 gün); admin paneli son 3'ünü gösterir. Kayıt Redis'te durur (veritabanında değil):
+ *   Redis sıfırlanırsa geçmiş de gider; ayrıntı ve kalıcı iz için API logları (Daily forecasts for ...) kullanılır.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
@@ -31,7 +32,11 @@ public sealed class DailyForecastJob(
     IOptions<DailyForecastOptions> options,
     ILogger<DailyForecastJob> logger)
 {
-    public const string LastRunKey = "jobs:daily-forecasts:last";
+    public const string HistoryKey = "jobs:daily-forecasts:history";
+    public const int HistorySize = 10;
+
+    // Eski sürümün yalnızca son çalışmayı tuttuğu anahtar; geçmiş boşsa okunur (JobsController), yeni kayıt yazılmaz.
+    public const string LegacyLastRunKey = "jobs:daily-forecasts:last";
     public const string RunningKey = "jobs:daily-forecasts:running";
 
     // Çalışma bu süreden uzun sürmez; işlem çökerse "çalışıyor" işareti en geç bu sürede kendiliğinden kalkar.
@@ -79,7 +84,7 @@ public sealed class DailyForecastJob(
             }
 
             var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed);
-            await cache.SetAsync(LastRunKey, run, TimeSpan.FromDays(7));
+            await AppendHistoryAsync(run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);
         }
@@ -87,6 +92,14 @@ public sealed class DailyForecastJob(
         {
             await cache.RemoveAsync(RunningKey);
         }
+    }
+
+    // Çalışma özetini geçmişin başına ekler (en yeni önce, en fazla HistorySize). Tek çalışma aynı anda sürdüğü için (DisableConcurrentExecution) oku-yaz yarışı olmaz.
+    private async Task AppendHistoryAsync(DailyForecastRunResponse run)
+    {
+        var history = await cache.GetAsync<List<DailyForecastRunResponse>>(HistoryKey) ?? [];
+        history.Insert(0, run);
+        await cache.SetAsync(HistoryKey, history.Take(HistorySize).ToList(), TimeSpan.FromDays(30));
     }
 
     // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç. Yalnızca başlama saati

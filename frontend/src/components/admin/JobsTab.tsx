@@ -87,7 +87,6 @@ export default function JobsTab() {
   }
 
   const r = status?.running
-  const last = status?.lastRun
 
   return (
     <>
@@ -155,17 +154,38 @@ export default function JobsTab() {
             </section>
 
             <section className="jobs-section">
-              <h3 className="section-title">{t('jobs.lastRun')}</h3>
-              {!last ? <p className="jobs-meta">{t('jobs.never')}</p> : (
-                <>
-                  <dl className="usage-stats">
-                    <div><dt>{t('jobs.startedAt')}</dt><dd>{time(last.startedAt)}</dd><dd className="acc-sub">{t('jobs.minutes', { n: num(minutes(last.startedAt, last.finishedAt)) })}</dd></div>
-                    <div><dt>{t('jobs.triggeredBy')}</dt><dd>{who(last.triggeredBy)}</dd></div>
-                    <div><dt>{t('jobs.matches')}</dt><dd>{num(last.total)}</dd><dd className="acc-sub">{t('jobs.matchesSub', { generated: num(last.generated), cached: num(last.alreadyCached) })}</dd></div>
-                    <div><dt>{t('jobs.failed')}</dt><dd>{num(last.failed.length)}</dd></div>
-                  </dl>
-                  {last.failed.length > 0 && <p className="jobs-failed">{t('jobs.failedList', { list: last.failed.join(', ') })}</p>}
-                </>
+              <h3 className="section-title">{t('jobs.recentRuns')}</h3>
+              {status.recentRuns.length === 0 ? <p className="jobs-meta">{t('jobs.never')}</p> : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>{t('jobs.startedAt')}</th>
+                        <th>{t('jobs.duration')}</th>
+                        <th>{t('jobs.triggeredBy')}</th>
+                        <th>{t('jobs.matches')}</th>
+                        <th>{t('jobs.failed')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {status.recentRuns.map(run => (
+                        <tr key={run.startedAt}>
+                          <td>{time(run.startedAt)}</td>
+                          <td>{t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) })}</td>
+                          <td>{who(run.triggeredBy)}</td>
+                          <td>
+                            {num(run.total)}
+                            <div className="acc-sub">{t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) })}</div>
+                          </td>
+                          <td>
+                            {num(run.failed.length)}
+                            {run.failed.length > 0 && <div className="jobs-failed">{run.failed.join(', ')}</div>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
           </>

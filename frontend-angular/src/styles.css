@@ -223,6 +223,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .app { display: flex; flex-direction: column; min-height: 100vh; }
 .app > main { flex: 1 0 auto; }
 .app > main.login { min-height: 0; }
+/* Footer her zaman en altta: içerik kısa olsa da (ör. yönetim sekmeleri) .app'in boş kalan yüksekliği footer'ın üstüne verilir. Angular'da footer bileşeninin etiketi display: contents olduğu için kural etikete değil footer'ın kendisine yazılır. */
+.site-foot { margin-top: auto; }
 
 .layout {
   display: grid;

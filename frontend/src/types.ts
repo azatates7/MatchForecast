@@ -361,7 +361,8 @@ export interface DailyForecastJobStatus {
   scheduleUpdatedBy: string | null
   scheduleUpdatedAt: string | null
   running: DailyForecastProgress | null
-  lastRun: DailyForecastRun | null
+  /** Son çalışmalar, en yeni önce (en fazla 3) */
+  recentRuns: DailyForecastRun[]
 }
 
 export interface KafkaDlqReplayResult {
