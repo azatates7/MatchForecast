@@ -3,8 +3,7 @@ using MatchForecast.Models.Common;
 namespace MatchForecast.Models.Response;
 
 /*
- * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı)
- * web araması ile taranarak oluşturulur; elle girilmez.
+ * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı) web araması ile taranarak oluşturulur; elle girilmez.
  * State:
  *   - "Pending": maç gününe Absences:PreliminaryDaysAhead günden fazla var (veya ön bilgi kapalı); arama yapılmaz.
  *   - "Preliminary": maç günü değil; şu ana kadar açıklanan eksikler tarandı (ön bilgi). Günde bir yenilenir (Absences:PreliminaryCacheHours), maç günü ayrıca taranır ("Ready" olur); ekranda "maç günü yeniden kontrol edilecek" notu çıkar.
@@ -37,7 +36,12 @@ public sealed record AbsenceReport(
 /// <param name="Team">Fikstürdeki ev veya deplasman takımının adı (birebir).</param>
 /// <param name="Status">"Suspended" (cezalı), "NotInSquad" (kadroda yok: UEFA listesi, kontenjan, teknik karar),
 /// "Injured" (sakat, oynamayacak), "Doubtful" (şüpheli: yetişme ihtimali var / kesinleşmedi).</param>
-public sealed record TeamAbsence(string Team, string Player, string Status, LocalizedText Reason)
+/// <param name="PlayerId">Takım kadrosunda (API-Football /players/squads) eşleşen oyuncunun id'si; eşleşmediyse null.</param>
+/// <param name="Position">Kadrodaki mevki: "Goalkeeper" | "Defender" | "Midfielder" | "Attacker"; bilinmiyorsa null.</param>
+/// <param name="Number">Forma numarası; bilinmiyorsa null.</param>
+/// <param name="Photo">Oyuncu fotoğrafının adresi (API-Football media); eşleşmediyse null, ekranda baş harfler gösterilir.</param>
+public sealed record TeamAbsence(string Team, string Player, string Status, LocalizedText Reason,
+    int? PlayerId = null, string? Position = null, int? Number = null, string? Photo = null)
 {
     public const string Suspended = "Suspended";
     public const string NotInSquad = "NotInSquad";

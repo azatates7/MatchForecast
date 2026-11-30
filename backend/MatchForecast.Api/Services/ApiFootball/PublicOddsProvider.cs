@@ -44,6 +44,10 @@ public sealed class PublicOddsProvider(HttpClient http, IMemoryCache cache, ILog
     // Bu sağlayıcıda oran yok; piyasa karşılaştırması gösterilmez.
     public Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct) => Task.FromResult<MarketOdds?>(null);
 
+    // Bu sağlayıcıda kadro yok; eksik oyuncular fotoğrafsız ve mevkisiz gösterilir.
+    public Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SquadPlayer>>([]);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         // Not required for current workflows; implement a simple lookup in cached list.

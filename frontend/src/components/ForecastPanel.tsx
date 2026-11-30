@@ -3,7 +3,7 @@ import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, Out
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
-  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
+  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
@@ -82,7 +82,8 @@ function Outcomes({ o }: { o: OutcomeProbabilities }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
+ * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -264,7 +265,18 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
                   <ul>
                     {g.absences.map(a => (
                       <li key={a.player}>
+                        <span className="absence-photo" aria-hidden="true">
+                          {a.initials}
+                          {a.photo && <img src={a.photo} alt="" loading="lazy" referrerPolicy="no-referrer"
+                            onError={e => { e.currentTarget.hidden = true }} />}
+                        </span>
                         <span>{a.player}</span>
+                        {a.position && (
+                          <span className="absence-pos"
+                            title={[t(POSITION_NAME[a.position]), a.number !== null ? t('absences.number', { n: a.number }) : ''].filter(Boolean).join(' · ')}>
+                            {t(POSITION_LABEL[a.position])}
+                          </span>
+                        )}
                         <span className={`absence-tag absence-${a.kind}`}>{t(ABSENCE_LABEL[a.kind])}</span>
                         {loc(a.reason) && <span className="absence-reason">{loc(a.reason)}</span>}
                       </li>

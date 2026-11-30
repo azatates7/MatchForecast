@@ -371,9 +371,7 @@ export interface KafkaDlqReplayResult {
   failed: number
 }
 
-// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
-// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
-// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport). state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -402,8 +400,7 @@ export interface TeamForm {
 }
 
 /**
- * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.
- * strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
+ * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı. strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
  */
 export interface RefereeInfo {
   name: string
@@ -419,13 +416,19 @@ export interface RefereeInfo {
   avar?: string | null
 }
 
-// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli
+// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
 export interface TeamAbsence {
   team: string
   player: string
   status: 'Suspended' | 'NotInSquad' | 'Injured' | 'Doubtful'
   reason: LocalizedText
+  playerId?: number | null
+  position?: PlayerPosition | null
+  number?: number | null
+  photo?: string | null
 }
+
+export type PlayerPosition = 'Goalkeeper' | 'Defender' | 'Midfielder' | 'Attacker'
 
 export interface AbsenceSource {
   title: string

@@ -1,4 +1,4 @@
-import type { AbsenceReport, AbsenceSource, LocalizedText, MatchSummary, RefereeInfo, TeamAbsence, TeamForm } from './types'
+import type { AbsenceReport, AbsenceSource, LocalizedText, MatchSummary, PlayerPosition, RefereeInfo, TeamAbsence, TeamForm } from './types'
 
 /*
  * Eksik oyuncuları ev/deplasman takımına göre gruplar ve etiketler. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Absences.ts = frontend-angular/src/app/core/absences.ts).
@@ -10,6 +10,34 @@ export interface Absence {
   player: string
   kind: AbsenceKind
   reason: LocalizedText
+  /** Kadrodan gelen fotoğraf adresi; yoksa (veya yüklenemezse) baş harfler gösterilir. */
+  photo: string | null
+  initials: string
+  position: PlayerPosition | null
+  number: number | null
+}
+
+// Mevki: kısa etiket (rozet) ve tam ad (ipucu).
+export const POSITION_LABEL = {
+  Goalkeeper: 'position.short.Goalkeeper',
+  Defender: 'position.short.Defender',
+  Midfielder: 'position.short.Midfielder',
+  Attacker: 'position.short.Attacker'
+} as const
+
+export const POSITION_NAME = {
+  Goalkeeper: 'position.name.Goalkeeper',
+  Defender: 'position.name.Defender',
+  Midfielder: 'position.name.Midfielder',
+  Attacker: 'position.name.Attacker'
+} as const
+
+// "Mauro Icardi" → "MI", "Talisca" → "TA"; nokta ve tire ayırıcıdır.
+export function playerInitials(name: string): string {
+  const parts = name.split(/[\s.\-]+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR')
+  return (parts[0][0] + parts[parts.length - 1][0]).toLocaleUpperCase('tr-TR')
 }
 
 export const ABSENCE_LABEL = {
@@ -33,7 +61,15 @@ export function groupAbsences(match: MatchSummary, players: TeamAbsence[]): { te
     team,
     absences: players
       .filter(p => p.team === team)
-      .map(p => ({ player: p.player, kind: absenceKind(p.status), reason: p.reason }))
+      .map(p => ({
+        player: p.player,
+        kind: absenceKind(p.status),
+        reason: p.reason,
+        photo: p.photo ?? null,
+        initials: playerInitials(p.player),
+        position: p.position ?? null,
+        number: p.number ?? null
+      }))
   }))
 }
 
@@ -52,6 +88,7 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
 }
 
 // ---- Hakem ----
+
 export const STRICTNESS_LABEL = {
   Strict: 'referee.strict',
   Balanced: 'referee.balanced',
@@ -90,6 +127,7 @@ export function sourceLabel(s: AbsenceSource): string {
 }
 
 // ---- Maç bağlamı kartı (form ve dinlenme) ----
+
 export type FormResult = 'W' | 'D' | 'L'
 
 export const FORM_LABEL = { W: 'context.result.W', D: 'context.result.D', L: 'context.result.L' } as const

@@ -2,8 +2,8 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { ForecastResult, MatchSummary } from '../core/types';
 import {
-  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext,
+  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
+  hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -25,6 +25,7 @@ interface ResultBar {
 export class ForecastPanel {
   // Eksik oyuncular (React: ForecastPanel içindeki Absences); maç günü resmi açıklamalardan, öncesinde "maç günü netleşir".
   protected readonly absenceLabel = ABSENCE_LABEL;
+  protected readonly positionLabel = POSITION_LABEL;
   protected readonly absenceFootnote = absenceFootnote;
   protected readonly hasAbsenceList = hasAbsenceList;
   protected readonly sourceLabel = sourceLabel;
@@ -86,6 +87,14 @@ export class ForecastPanel {
 
   protected absences(f: ForecastResult) {
     return f.absences ? groupAbsences(f.match, f.absences.players) : [];
+  }
+
+  // Mevki rozetinin ipucu: tam mevki adı ve (varsa) forma numarası.
+  protected positionTitle(a: Absence): string {
+    const t = this.i18n.t.bind(this.i18n);
+    const parts = a.position ? [t(POSITION_NAME[a.position])] : [];
+    if (a.number !== null) parts.push(t('absences.number', { n: a.number }));
+    return parts.join(' · ');
   }
 
   protected checkedAt(iso: string): string {

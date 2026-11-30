@@ -176,7 +176,16 @@
                     <ul>
                       @for (a of g.absences; track a.player) {
                         <li>
+                          <span class="absence-photo" aria-hidden="true">
+                            {{ a.initials }}
+                            @if (a.photo) {
+                              <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                            }
+                          </span>
                           <span>{{ a.player }}</span>
+                          @if (a.position) {
+                            <span class="absence-pos" [title]="positionTitle(a)">{{ i18n.t(positionLabel[a.position]) }}</span>
+                          }
                           <span [class]="'absence-tag absence-' + a.kind">{{ i18n.t(absenceLabel[a.kind]) }}</span>
                           @if (i18n.loc(a.reason); as reason) {
                             <span class="absence-reason">{{ reason }}</span>

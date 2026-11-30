@@ -10,4 +10,7 @@ public interface IOddsProvider
 
     // Maç öncesi oranlar (bahis şirketlerinin ortalaması, marj çıkarılmış). Oran yoksa veya sağlayıcı desteklemiyorsa null.
     Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct);
+
+    // Takımın güncel kadrosu (eksik oyuncu mevkisi ve fotoğrafı için). Sağlayıcı desteklemiyorsa veya kadro yoksa boş liste.
+    Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct);
 }

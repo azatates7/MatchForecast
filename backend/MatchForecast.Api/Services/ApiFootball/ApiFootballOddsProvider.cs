@@ -22,6 +22,11 @@ public sealed class ApiFootballOddsProvider(
     // API-Football maç öncesi oranları yaklaşık 3 saatte bir günceller; 1 saat hem güncel hem kotaya dost.
     private static readonly TimeSpan OddsCacheTtl = TimeSpan.FromHours(1);
 
+    // Kadro sezon içinde nadiren değişir (transfer dönemi dışında); takım başına haftada bir istek yeterli.
+    // Boş kadro (ör. alt lig, veri yok) daha kısa tutulur ki sonradan eklenirse geç kalınmasın.
+    private static readonly TimeSpan SquadCacheTtl = TimeSpan.FromDays(7);
+    private static readonly TimeSpan EmptySquadCacheTtl = TimeSpan.FromDays(1);
+
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
         var key = $"fixtures:{date:yyyy-MM-dd}";
@@ -86,6 +91,44 @@ public sealed class ApiFootballOddsProvider(
         await cache.SetAsync(key, odds, OddsCacheTtl);
         return odds.Bookmakers == 0 ? null : odds;
     }
+
+    public async Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct)
+    {
+        var key = $"squad:v1:{teamId}";
+        var cached = await cache.GetAsync<List<SquadPlayer>>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"players/squads?team={teamId}", ct);
+        var squad = ParseSquad(doc.RootElement);
+        await cache.SetAsync(key, squad, squad.Count == 0 ? EmptySquadCacheTtl : SquadCacheTtl);
+        return squad;
+    }
+
+    // response[0].players[] { id, name, number, position, photo }; id'si veya adı olmayan oyuncu atlanır.
+    public static List<SquadPlayer> ParseSquad(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return response.EnumerateArray()
+            .Where(team => team.TryGetProperty("players", out var p) && p.ValueKind == JsonValueKind.Array)
+            .SelectMany(team => team.GetProperty("players").EnumerateArray())
+            .Where(p => p.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number
+                        && p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String)
+            .Select(p => new SquadPlayer(
+                p.GetProperty("id").GetInt32(),
+                p.GetProperty("name").GetString()!.Trim(),
+                SquadPlayer.NormalizePosition(OptionalString(p, "position")),
+                OptionalInt(p, "number"),
+                OptionalString(p, "photo") is { } photo && photo.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? photo : null))
+            .Where(p => p.Name.Length > 0)
+            .DistinctBy(p => p.Id)
+            .ToList();
+    }
+
+    private static string? OptionalString(JsonElement parent, string name) =>
+        parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)
     {
@@ -166,7 +209,9 @@ public sealed class ApiFootballOddsProvider(
             OptionalInt(status, "extra"),
             ParseReferee(fixture),
             goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "home") : null,
-            goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "away") : null);
+            goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "away") : null,
+            OptionalInt(teams.GetProperty("home"), "id"),
+            OptionalInt(teams.GetProperty("away"), "id"));
     }
 
     // "Halil Umut Meler, Turkey" → "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.

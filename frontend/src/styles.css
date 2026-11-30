@@ -223,7 +223,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .app { display: flex; flex-direction: column; min-height: 100vh; }
 .app > main { flex: 1 0 auto; }
 .app > main.login { min-height: 0; }
-/* Footer her zaman en altta: içerik kısa olsa da (ör. yönetim sekmeleri) .app'in boş kalan yüksekliği footer'ın üstüne verilir. Angular'da footer bileşeninin etiketi display: contents olduğu için kural etikete değil footer'ın kendisine yazılır. */
+/* Footer her zaman en altta: içerik kısa olsa da (ör. yönetim sekmeleri) .app'in boş kalan yüksekliği footer'ın üstüne verilir.
+ Angular'da footer bileşeninin etiketi display: contents olduğu için kural etikete değil footer'ın kendisine yazılır. */
 .site-foot { margin-top: auto; }
 
 .layout {
@@ -948,7 +949,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .absences-team { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .absences-team h4 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .absences-team ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-.absences-team li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; font-size: 0.9rem; }
+.absences-team li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+/* Oyuncu fotoğrafı: baş harfler her zaman altta; fotoğraf varsa üstünü kaplar, yüklenemezse gizlenir. */
+.absence-photo { position: relative; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-size: 0.68rem; font-weight: 700; }
+.absence-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); }
+.absence-pos { padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--line); color: var(--ink); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; }
 .absences-none { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .absence-reason { color: var(--muted); font-size: 0.8rem; }
 .absence-tag { padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; border: 1px solid currentColor; }

@@ -36,6 +36,10 @@ public sealed class MockOddsProvider : IOddsProvider
     // Bu sağlayıcıda oran yok; piyasa karşılaştırması gösterilmez.
     public Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct) => Task.FromResult<MarketOdds?>(null);
 
+    // Bu sağlayıcıda kadro yok; eksik oyuncular fotoğrafsız ve mevkisiz gösterilir.
+    public Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SquadPlayer>>([]);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         var s = Seed.FirstOrDefault(x => x.Id == fixtureId);

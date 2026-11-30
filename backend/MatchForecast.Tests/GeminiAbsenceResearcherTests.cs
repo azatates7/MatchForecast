@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Redis;
@@ -42,6 +43,7 @@ public class GeminiAbsenceResearcherTests
 
     private readonly Mock<IAiUsageStore> _usage = new();
     private readonly Mock<ISourceLinkChecker> _links = new();
+    private readonly Mock<IOddsProvider> _squads = new();
 
     public GeminiAbsenceResearcherTests()
     {
@@ -60,7 +62,7 @@ public class GeminiAbsenceResearcherTests
         ai.Gemini.Model = "gemini-test";
         var researcher = new GeminiAbsenceResearcher(http, new InMemoryRedisCacheService(), Options.Create(ai),
             Options.Create(new AbsencesOptions { Enabled = enabled, CacheMinutes = 240, PreliminaryDaysAhead = preliminaryDaysAhead }), _usage.Object, _links.Object,
-            NullLogger<GeminiAbsenceResearcher>.Instance);
+            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance);
         return (researcher, bodies);
     }
 
@@ -487,5 +489,75 @@ public class GeminiAbsenceResearcherTests
         Assert.Single(bodies); // ek arama yok
         var f = Assert.Single(report.Form!);
         Assert.Equal(("Trabzonspor", "WDW", 4), (f.Team, f.Last5, f.LeaguePosition));
+    }
+
+    // ---- Kadro: mevki ve fotoğraf ----
+
+    private static readonly SquadPlayer Okay = new(501, "O. Yokuşlu", SquadPlayer.Midfielder, 5, "https://media.api-sports.io/football/players/501.png");
+    private static readonly SquadPlayer Nayir = new(502, "U. Nayir", SquadPlayer.Attacker, 9, "https://media.api-sports.io/football/players/502.png");
+    private static readonly SquadPlayer OtherYokuslu = new(503, "A. Yokuşlu", SquadPlayer.Defender, 4, null);
+
+    [Fact]
+    public async Task WithTeamIds_AddsSquadToPrompt_AndEnrichesPlayers_ById_ThenByName()
+    {
+        _squads.Setup(x => x.GetSquadAsync(611, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<SquadPlayer>)[Okay, Nayir, OtherYokuslu]);
+        _squads.Setup(x => x.GetSquadAsync(700, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("quota")); // kadro alınamayan takım: yalnızca adla
+        const string body = """
+            { "candidates": [{ "content": { "parts": [ { "text": "{\"players\":[{\"team\":\"Trabzonspor\",\"player\":\"Okay Yokuşlu\",\"playerId\":501,\"status\":\"Injured\"},{\"team\":\"Trabzonspor\",\"player\":\"Umut Nayir\",\"playerId\":999,\"status\":\"Suspended\"},{\"team\":\"CSKA Sofia\",\"player\":\"X. Player\",\"status\":\"Injured\"}]}" } ] } }] }
+            """;
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, body));
+        var match = Match(DateTimeOffset.Now) with { HomeTeamId = 700, AwayTeamId = 611 };
+
+        var report = await researcher.GetAsync(match, CancellationToken.None);
+
+        Assert.Contains("501: O. Yoku", Assert.Single(bodies));
+        Assert.Collection(report.Players,
+            p => Assert.Equal((501, SquadPlayer.Midfielder, 5, Okay.Photo), (p.PlayerId, p.Position, p.Number, p.Photo)),
+            // Kadroda olmayan id (999) yok sayılır, isimle eşlenir.
+            p => Assert.Equal((502, SquadPlayer.Attacker), (p.PlayerId, p.Position)),
+            p => Assert.Equal(((int?)null, (string?)null), (p.PlayerId, p.Photo)));
+    }
+
+    [Fact]
+    public async Task WithoutTeamIds_DoesNotLoadSquads()
+    {
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
+
+        var report = await researcher.GetAsync(Match(DateTimeOffset.Now), CancellationToken.None);
+
+        Assert.DoesNotContain("Kadrolar", Assert.Single(bodies));
+        Assert.All(report.Players, p => Assert.Null(p.PlayerId));
+        _squads.Verify(x => x.GetSquadAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("Okay Yokuşlu", 501)]   // soyadı iki adayda var, baş harf ayırır
+    [InlineData("okay yokuslu", 501)]   // aksan ve büyük/küçük harf yok sayılır
+    [InlineData("U. Nayir", 502)]       // tam ad eşit
+    [InlineData("Nayir", 502)]          // yalnızca soyadı
+    [InlineData("Emre Yokuşlu", null)]  // baş harf hiçbir adaya uymuyor: eşleştirme yok
+    [InlineData("Mauro Icardi", null)]  // kadroda yok
+    public void SquadMatcher_MatchesByName_OnlyWhenUnique(string player, int? expected)
+    {
+        Assert.Equal(expected, SquadMatcher.Find(player, null, [Okay, Nayir, OtherYokuslu])?.Id);
+    }
+
+    [Fact]
+    public void ParseSquad_ReadsPlayers_AndKeepsOnlyHttpsPhotos()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "response": [ { "team": { "id": 611 }, "players": [
+              { "id": 501, "name": "O. Yokuşlu", "number": 5, "position": "Midfielder", "photo": "https://media.api-sports.io/football/players/501.png" },
+              { "id": 502, "name": "U. Nayir", "number": null, "position": "Unknown", "photo": "http://insecure.example/502.png" },
+              { "id": null, "name": "No Id" } ] } ] }
+            """);
+
+        var squad = ApiFootballOddsProvider.ParseSquad(doc.RootElement);
+
+        Assert.Equal(2, squad.Count);
+        Assert.Equal((5, SquadPlayer.Midfielder), (squad[0].Number, squad[0].Position));
+        Assert.Equal(((int?)null, (string?)null, (string?)null), (squad[1].Number, squad[1].Position, squad[1].Photo));
     }
 }
