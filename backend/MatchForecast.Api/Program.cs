@@ -522,13 +522,14 @@ try
         PreMatchRefreshJob.Register(recurring,
             app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
 
-        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa açılışta kuyruğa alınır (sonra panelden/uçtan elle).
+        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).
         if (app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TransfermarktOptions>>().Value.ImportOnStartup)
         {
             try
             {
                 using var scope = app.Services.CreateScope();
-                if (!await scope.ServiceProvider.GetRequiredService<AppDbContext>().TransfermarktLinks.AnyAsync())
+                if (!await scope.ServiceProvider.GetRequiredService<AppDbContext>().TransfermarktLinks
+                        .AnyAsync(x => x.Kind == MatchForecast.Data.Entity.TransfermarktLinkKinds.Team && x.NameKey != ""))
                     app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<TransfermarktImportJob>(j => j.RunAsync(CancellationToken.None));
             }
             catch (Exception ex)

@@ -221,8 +221,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.ToTable("transfermarkt_links");
             e.Property(x => x.Kind).HasMaxLength(10);
             e.Property(x => x.Name).HasMaxLength(200);
-            // Bağlantı tıklandığında (tür, API-Football numarası) ile tek satır okunur.
-            e.HasIndex(x => new { x.Kind, x.ApiFootballId }).IsUnique();
+            e.Property(x => x.NameKey).HasMaxLength(200);
+            // Bağlantı tıklandığında önce (tür, API-Football numarası), eşleşme yoksa kulüpte (tür, ad anahtarı) okunur.
+            // Numarası bilinmeyen kulüpler 0 ile tutulduğu için ilk indeks tekil değildir (tekillik içe aktarmada sağlanır).
+            e.HasIndex(x => new { x.Kind, x.ApiFootballId });
+            e.HasIndex(x => new { x.Kind, x.NameKey });
         });
 
         modelBuilder.Entity<JobRun>(e =>

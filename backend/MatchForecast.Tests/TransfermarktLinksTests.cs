@@ -59,7 +59,50 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
             TransfermarktLinkKinds.Team, Now);
 
         Assert.Equal((645, 141), (Assert.Single(teams).ApiFootballId, teams[0].TransfermarktId));
+        Assert.Equal("galatasaray", teams[0].NameKey);
         Assert.Empty(broken);
+    }
+
+    // Kulüpte API-Football numarası boş olsa da satır alınır (adla bulunmak için); oyuncuda alınmaz.
+    [Fact]
+    public void Parse_KeepsTeamsWithoutApiId_ButNotPlayers()
+    {
+        const string csv = "name,type,key_api_football,key_transfermarkt\nIpswich Town,player,,677\nKonyaspor,player,,2293\n";
+
+        var teams = TransfermarktImportJob.Parse(new StringReader(csv.Replace(",player,", ",,")), TransfermarktLinkKinds.Team, Now);
+        var players = TransfermarktImportJob.Parse(new StringReader(csv), TransfermarktLinkKinds.Player, Now);
+
+        Assert.Equal(new[] { (0, 677, "ipswich town"), (0, 2293, "konyaspor") },
+            teams.Select(t => (t.ApiFootballId, t.TransfermarktId, t.NameKey)));
+        Assert.Empty(players);
+    }
+
+    [Theory]
+    [InlineData("Beşiktaş JK", "besiktas")]
+    [InlineData("1. FC Köln", "koln")]
+    [InlineData("Paris Saint-Germain", "paris saint germain")]
+    [InlineData("FC Barcelona", "barcelona")]
+    public void NameKey_DropsAccentsAndClubAffixes(string name, string expected) =>
+        Assert.Equal(expected, TransfermarktLinks.NameKey(name));
+
+    [Theory]
+    [InlineData("Coventry", 990)]     // ön ek: Coventry City (kadın takımı ve daha yeni kulüpler elenir/sonra gelir)
+    [InlineData("Ipswich", 677)]
+    [InlineData("Konyaspor", 2293)]   // tam eşleşme, U19 takımına bakılmaz
+    [InlineData("Inter", 46)]         // birden fazla "Inter ...": numarası en küçük olan
+    [InlineData("Xy", null)]          // çok kısa
+    [InlineData("Unknown FC", null)]
+    public void PickTeam_PrefersExact_ThenPrefix_SkipsNonFirstTeams_LowestId(string apiName, int? expected)
+    {
+        var candidates = new[]
+        {
+            ("Coventry City", 990), ("Coventry City Women", 40), ("Coventry United", 61000),
+            ("Ipswich Town", 677), ("Ipswich Town U21", 30),
+            ("Konyaspor", 2293), ("Konyaspor U19", 15), ("Konyaspor Kadın", 10),
+            ("Inter Milan", 46), ("Inter Turku", 3400), ("Inter Miami CF", 69261)
+        }.Select(c => (TransfermarktLinks.NameKey(c.Item1), c.Item2));
+
+        Assert.Equal(expected, TransfermarktLinks.PickTeam(candidates, TransfermarktLinks.NameKey(apiName)));
     }
 
     // Uç anonim çalışır (yeni sekmede token yok): eşleşme varsa profile, yoksa aramaya 302.
@@ -83,5 +126,23 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         Assert.Equal("https://www.transfermarkt.com.tr/galatasaray/startseite/verein/141", mapped.Headers.Location!.AbsoluteUri);
         Assert.Equal("https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=Leif%20Davis", unmapped.Headers.Location!.AbsoluteUri);
         Assert.Equal(HttpStatusCode.NotFound, badKind.StatusCode);
+    }
+
+    // API-Football numarası eşleşmeyen kulüp adından bulunur (ör. API "Ipswich" → reep "Ipswich Town").
+    [Fact]
+    public async Task Redirect_FindsTeamByName_WhenIdNotMapped()
+    {
+        var testFactory = factory.WithTestJwt();
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.TransfermarktLinks.Add(new TransfermarktLink { Kind = TransfermarktLinkKinds.Team, ApiFootballId = 0, TransfermarktId = 677, Name = "Ipswich Town", NameKey = "ipswich town", ImportedAt = Now });
+            await db.SaveChangesAsync();
+        }
+        var client = testFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/api/links/transfermarkt/team/987057?name=Ipswich&lang=tr");
+
+        Assert.Equal("https://www.transfermarkt.com.tr/ipswich-town/startseite/verein/677", response.Headers.Location!.AbsoluteUri);
     }
 }

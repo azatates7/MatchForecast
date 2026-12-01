@@ -12,9 +12,11 @@ namespace MatchForecast.Api.Services.Links;
 
 /*
  * reep CSV'lerinden (TransfermarktOptions) API-Football → Transfermarkt eşleştirmesini transfermarkt_links tablosuna aktarır.
- * - teams.csv: tüm satırlar; people.csv: yalnızca type = "player". İki numarası da tam sayı olmayan satır atlanır; aynı API-Football numarası birden fazla geçerse ilki alınır.
+ * - teams.csv: Transfermarkt numarası olan tüm kulüpler; API-Football numarası yoksa 0 ile (adla bulunabilsin diye).
+ *   people.csv: yalnızca type = "player" ve iki numarası da olanlar. Aynı API-Football numarası birden fazla geçerse ilki.
  * - Dosyalar akış olarak okunur (people.csv yüz binlerce satır); bellekte yalnızca eşleşen satırlar tutulur.
- * - Hiç satır okunamazsa (adres değişti, indirme bozuk) mevcut tablo silinmez. Okunursa tek işlemde (transaction) tablo boşaltılıp yeniden doldurulur; içe aktarma sürerken bağlantılar aramaya düşer, hata olursa eski veri kalır.
+ * - Hiç satır okunamazsa (adres değişti, indirme bozuk) mevcut tablo silinmez. Okunursa tek işlemde (transaction)
+ *   tablo boşaltılıp yeniden doldurulur; içe aktarma sürerken bağlantılar aramaya düşer, hata olursa eski veri kalır.
  */
 public sealed class TransfermarktImportJob(
     HttpClient http,
@@ -46,7 +48,8 @@ public sealed class TransfermarktImportJob(
             db.ChangeTracker.Clear();
         }
         await tx.CommitAsync(ct);
-        logger.LogInformation("Transfermarkt import: {Teams} teams, {Players} players.", teams.Count, players.Count);
+        logger.LogInformation("Transfermarkt import: {Teams} teams ({TeamsWithApiId} with API-Football id), {Players} players.",
+            teams.Count, teams.Count(t => t.ApiFootballId > 0), players.Count);
     }
 
     private async Task<List<TransfermarktLink>> DownloadAsync(string url, string kind, DateTime now, CancellationToken ct)
@@ -70,7 +73,8 @@ public sealed class TransfermarktImportJob(
     }
 
     /*
-     * CSV → eşleştirme satırları. Başlıktaki key_api_football, key_transfermarkt ve name sütunları kullanılır; "type" sütunu varsa (people.csv) Player için yalnızca "player" satırları alınır. Sütun yoksa boş liste.
+     * CSV → eşleştirme satırları. Başlıktaki key_api_football, key_transfermarkt ve name sütunları kullanılır; "type"
+     * sütunu varsa (people.csv) Player için yalnızca "player" satırları alınır. Sütun yoksa boş liste.
      */
     public static List<TransfermarktLink> Parse(TextReader reader, string kind, DateTime now)
     {
@@ -91,15 +95,19 @@ public sealed class TransfermarktImportJob(
             string Col(int i) => i >= 0 && i < r.Count ? r[i].Trim() : "";
             if (kind == TransfermarktLinkKinds.Player && typeCol >= 0 && !Col(typeCol).Equals("player", StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (!int.TryParse(Col(apiCol), NumberStyles.None, CultureInfo.InvariantCulture, out var apiId) || apiId <= 0
-                || !int.TryParse(Col(tmCol), NumberStyles.None, CultureInfo.InvariantCulture, out var tmId) || tmId <= 0
-                || !seen.Add(apiId))
+            if (!int.TryParse(Col(tmCol), NumberStyles.None, CultureInfo.InvariantCulture, out var tmId) || tmId <= 0)
+                continue;
+            if (!int.TryParse(Col(apiCol), NumberStyles.None, CultureInfo.InvariantCulture, out var apiId) || apiId <= 0)
+                apiId = 0;
+            // Oyuncu yalnızca numarasıyla bulunur; numarasız oyuncu işe yaramaz. Kulüp adla da bulunabilir.
+            if (apiId == 0 ? kind == TransfermarktLinkKinds.Player : !seen.Add(apiId))
                 continue;
             var name = Col(nameCol);
+            name = name.Length > 200 ? name[..200] : name;
             result.Add(new TransfermarktLink
             {
-                Kind = kind, ApiFootballId = apiId, TransfermarktId = tmId,
-                Name = name.Length > 200 ? name[..200] : name, ImportedAt = now
+                Kind = kind, ApiFootballId = apiId, TransfermarktId = tmId, Name = name,
+                NameKey = kind == TransfermarktLinkKinds.Team ? TransfermarktLinks.NameKey(name) : "", ImportedAt = now
             });
         }
         return result;

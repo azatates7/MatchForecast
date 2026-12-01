@@ -13,7 +13,7 @@ namespace MatchForecast.Api.Controllers;
 /*
  * Dış bağlantılar.
  * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla
- *   Transfermarkt profiline yönlendirir (302). Eşleşme yoksa Transfermarkt aramasına (name ile) yönlendirir.
+ *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam); o da yoksa Transfermarkt aramasına (name ile) yönlendirir.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
  */
@@ -34,9 +34,29 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
             .Where(x => x.Kind == kind && x.ApiFootballId == id)
             .Select(x => new { x.TransfermarktId, x.Name })
             .FirstOrDefaultAsync(ct);
-        return Redirect(link is not null
-            ? TransfermarktLinks.ProfileUrl(kind, link.TransfermarktId, name ?? link.Name, lang)
-            : TransfermarktLinks.SearchUrl(name, lang));
+        // Adreste Transfermarkt'taki ad kullanılır ("Coventry" → "coventry-city"); kayıtta ad yoksa gelen ad.
+        if (link is not null)
+            return Redirect(TransfermarktLinks.ProfileUrl(kind, link.TransfermarktId, link.Name.Length > 0 ? link.Name : name, lang));
+        if (kind == TransfermarktLinkKinds.Team && name is not null && await FindTeamByNameAsync(name, ct) is { } team)
+            return Redirect(TransfermarktLinks.ProfileUrl(kind, team.TransfermarktId, team.Name, lang));
+        return Redirect(TransfermarktLinks.SearchUrl(name, lang));
+    }
+
+    // Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
+    private async Task<(int TransfermarktId, string Name)?> FindTeamByNameAsync(string name, CancellationToken ct)
+    {
+        var key = TransfermarktLinks.NameKey(name);
+        if (key.Length < 3)
+            return null;
+        var prefix = key + " ";
+        var candidates = await db.TransfermarktLinks.AsNoTracking()
+            .Where(x => x.Kind == TransfermarktLinkKinds.Team && (x.NameKey == key || x.NameKey.StartsWith(prefix)))
+            .Select(x => new { x.NameKey, x.TransfermarktId, x.Name })
+            .Take(200)
+            .ToListAsync(ct);
+        return TransfermarktLinks.PickTeam(candidates.Select(c => (c.NameKey, c.TransfermarktId)), key) is { } id
+            ? (id, candidates.First(c => c.TransfermarktId == id).Name)
+            : null;
     }
 
     public sealed record TransfermarktLinkStatus(int Teams, int Players, DateTime? ImportedAt);

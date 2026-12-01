@@ -52,6 +52,11 @@ Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotn
    dotnet ef migrations add AddTransfermarktLinks --project MatchForecast.Data --startup-project MatchForecast.Api
    ```
    Beklenen: `id`, `kind` (10), `api_football_id`, `transfermarkt_id`, `name` (200), `imported_at`; tekil indeks (`kind`, `api_football_id`).
+   Ardından **Migration `AddTransfermarktNameKey`**: `name_key` (200) sütunu, (`kind`, `name_key`) indeksi; (`kind`, `api_football_id`)
+   indeksi tekil olmaktan çıkar (API-Football numarası bilinmeyen kulüpler 0 ile tutulur).
+   ```bash
+   dotnet ef migrations add AddTransfermarktNameKey --project MatchForecast.Data --startup-project MatchForecast.Api
+   ```
 6. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
@@ -268,7 +273,11 @@ diğerlerinde transfermarkt.com.tr.
 - Eşleştirme kaynağı: [reep](https://github.com/withqwerty/reep) (Wikidata'dan derlenmiş, CC0) `data/teams.csv` ve
   `data/people.csv` (`key_api_football` → `key_transfermarkt`; people'da yalnızca `type = player`). v0 dosyaları Haziran 2026'dan
   beri güncellenmiyor: sonradan çıkan oyuncular aramaya düşer. Adresler `Transfermarkt:TeamsCsvUrl` / `PeopleCsvUrl`.
-- İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa açılışta kendiliğinden kuyruğa alınır
+- Kulüplerde reep'te API-Football numarası çoğu zaman boş olduğundan, Transfermarkt numarası olan tüm kulüpler adlarıyla
+  içe aktarılır. Numara eşleşmesi yoksa ad anahtarıyla bulunur (`TransfermarktLinks.NameKey`: aksansız, "FC/SK/JK" gibi
+  kısaltmalar atılmış): önce tam eşit ad, yoksa o adla başlayanlar ("Coventry" → "Coventry City"); kadın/genç/rezerv takımları
+  elenir, birden fazla aday kalırsa Transfermarkt numarası en küçük olan seçilir. Bulunamazsa arama.
+- İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa veya kulüp ad anahtarları yoksa açılışta kendiliğinden kuyruğa alınır
   (`Transfermarkt:ImportOnStartup`); elle `POST /api/admin/links/transfermarkt/import`, durum `GET /api/admin/links/transfermarkt`
   (`jobs.manage`). Hiç satır okunamazsa mevcut tablo korunur; okunursa tek işlemde yenilenir.
 

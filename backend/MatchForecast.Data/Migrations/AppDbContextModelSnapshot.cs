@@ -796,14 +796,21 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_key");
+
                     b.Property<int>("TransfermarktId")
                         .HasColumnType("integer")
                         .HasColumnName("transfermarkt_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "ApiFootballId")
-                        .IsUnique();
+                    b.HasIndex("Kind", "ApiFootballId");
+
+                    b.HasIndex("Kind", "NameKey");
 
                     b.ToTable("transfermarkt_links", "matchforecast");
                 });
