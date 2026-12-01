@@ -18,6 +18,8 @@ export interface Absence {
   initials: string
   position: PlayerPosition | null
   number: number | null
+  /** API-Football oyuncu numarası (Transfermarkt bağlantısı için); kadroyla eşleşmediyse null */
+  playerId: number | null
 }
 
 // Mevki: kısa etiket (rozet) ve tam ad (ipucu).
@@ -71,7 +73,8 @@ export function groupAbsences(match: MatchSummary, players: TeamAbsence[]): { te
         photo: p.photo ?? null,
         initials: playerInitials(p.player),
         position: p.position ?? null,
-        number: p.number ?? null
+        number: p.number ?? null,
+        playerId: p.playerId ?? null
       }))
   }))
 }
@@ -207,7 +210,7 @@ export interface LineupView {
   team: string
   formation: string | null
   kind: TeamLineup['kind'] | null
-  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string }[]
+  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }[]
 }
 
 // Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
@@ -226,7 +229,8 @@ export function matchLineups(f: ForecastResult): LineupView[] {
         number: p.number ?? null,
         position: p.position ?? null,
         photo: p.photo ?? null,
-        initials: playerInitials(p.name)
+        initials: playerInitials(p.name),
+        playerId: p.playerId ?? null
       }))
     }))
 }
@@ -276,6 +280,16 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
     result.push({ period: 'firstHalf', ...pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), score: score(o.likelyFirstHalfScores) })
   result.push({ period: 'fullTime', ...pick(o.home, o.draw, o.away), score: score(o.likelyScores) })
   return result
+}
+
+/**
+ * Transfermarkt bağlantısı. API-Football numarası varsa backend yönlendirmesi (eşleşme varsa profil, yoksa arama); numara yoksa doğrudan Transfermarkt araması. İngilizce arayüzde transfermarkt.com, diğerlerinde .com.tr.
+ */
+export function transfermarktUrl(kind: 'player' | 'team', apiId: number | null | undefined, name: string, locale: string): string {
+  const lang = locale.startsWith('en') ? 'en' : 'tr'
+  if (apiId) return `/api/links/transfermarkt/${kind}/${apiId}?name=${encodeURIComponent(name)}&lang=${lang}`
+  const host = lang === 'en' ? 'www.transfermarkt.com' : 'www.transfermarkt.com.tr'
+  return `https://${host}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(name)}`
 }
 
 /** Takım logosu (API-Football görsel adresi); takım id'si yoksa null, ekranda baş harfler gösterilir. */

@@ -4,7 +4,7 @@ import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, shortName, teamLogo, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
+  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, shortName, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
@@ -300,11 +300,7 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
                   <ul>
                     {g.absences.map(a => (
                       <li key={a.player}>
-                        <span className="absence-photo" aria-hidden="true">
-                          {a.initials}
-                          {a.photo && <img src={a.photo} alt="" loading="lazy" referrerPolicy="no-referrer"
-                            onError={e => { e.currentTarget.hidden = true }} />}
-                        </span>
+                        <PlayerPhoto name={a.player} playerId={a.playerId} initials={a.initials} photo={a.photo} />
                         <span>{a.player}</span>
                         {a.position && (
                           <span className="absence-pos"
@@ -374,11 +370,7 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
                   <div key={i} className="pitch-row">
                     {row.map(p => (
                       <div key={p.name} className="pitch-player" title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name}>
-                        <span className="absence-photo" aria-hidden="true">
-                          {p.initials}
-                          {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer"
-                            onError={e => { e.currentTarget.hidden = true }} />}
-                        </span>
+                        <PlayerPhoto name={p.name} playerId={p.playerId} initials={p.initials} photo={p.photo} />
                         <span className="pitch-label">
                           {p.number !== null && <span className="pitch-number">{p.number}</span>}
                           <span>{shortName(p.name)}</span>
@@ -393,11 +385,7 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
               {l.players.map(p => (
                 <li key={p.name}>
                   <span className="lineup-number">{p.number ?? ''}</span>
-                  <span className="absence-photo" aria-hidden="true">
-                    {p.initials}
-                    {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer"
-                      onError={e => { e.currentTarget.hidden = true }} />}
-                  </span>
+                  <PlayerPhoto name={p.name} playerId={p.playerId} initials={p.initials} photo={p.photo} />
                   <span>{p.name}</span>
                   {p.position && (
                     <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
@@ -413,6 +401,20 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
   )
 }
 
+// Oyuncu fotoğrafı (yoksa baş harfler); tıklanınca oyuncunun Transfermarkt sayfası yeni sekmede açılır.
+function PlayerPhoto({ name, playerId, initials, photo }: { name: string; playerId: number | null; initials: string; photo: string | null }) {
+  const { t, locale } = useI18n()
+  const label = t('links.transfermarkt', { name })
+  return (
+    <a className="tm-link" href={transfermarktUrl('player', playerId, name, locale)} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}>
+      <span className="absence-photo" aria-hidden="true">
+        {initials}
+        {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+      </span>
+    </a>
+  )
+}
+
 /*
  * Başlıktaki takım sütunu: logo (yoksa baş harfler) + lig sırası rozeti, takım adı, teknik direktör ve son 5 maç.
  * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
@@ -424,11 +426,13 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
   const logo = teamLogo(teamId)
   return (
     <span className="fixture-side">
-      <span className="fixture-logo" aria-hidden="true">
-        <span className="fixture-logo-initials">{playerInitials(name)}</span>
+      {/* Logo tıklanınca kulübün Transfermarkt sayfası (yeni sekme) */}
+      <a className="fixture-logo tm-link" href={transfermarktUrl('team', teamId, name, locale)} target="_blank" rel="noopener noreferrer"
+        title={t('links.transfermarkt', { name })} aria-label={t('links.transfermarkt', { name })}>
+        <span className="fixture-logo-initials" aria-hidden="true">{playerInitials(name)}</span>
         {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
-        {context?.position != null && <span className="fixture-rank" title={t('fixture.rankTitle')}>{rankLabel(context.position, locale)}</span>}
-      </span>
+        {context?.position != null && <span className="fixture-rank" aria-hidden="true">{rankLabel(context.position, locale)}</span>}
+      </a>
       <span className="fixture-team-name">{name}</span>
       {showCoach && (
         <span className="fixture-coach" title={t('fixture.coachTitle')}>

@@ -47,7 +47,12 @@ Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotn
    ```
    Beklenen: `id` (bigint), `job` (50), `started_at`, `finished_at`, `force`, `triggered_by` (50), `total`, `generated`,
    `already_cached`, `failed` (text[]); indeks (`job`, `started_at`).
-5. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
+5. **Migration `AddTransfermarktLinks`** (Transfermarkt bağlantı eşleştirmesi, `transfermarkt_links` tablosu):
+   ```bash
+   dotnet ef migrations add AddTransfermarktLinks --project MatchForecast.Data --startup-project MatchForecast.Api
+   ```
+   Beklenen: `id`, `kind` (10), `api_football_id`, `transfermarkt_id`, `name` (200), `imported_at`; tekil indeks (`kind`, `api_football_id`).
+6. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
 ---
@@ -253,6 +258,19 @@ saati) zamanında çalışır.
 
 **Tahminlerin kaydı:** Üretilen her tahmin `forecasts` tablosuna da yazılır (maç başına tek satır, `result_json` jsonb).
 Okuma Redis'ten yapılır; tablo isabet takibi ve analiz içindir.
+
+**Transfermarkt bağlantıları:** Kulüp logosu ve oyuncu fotoğrafları (eksikler, ilk 11 listesi ve saha görünümü) yeni
+sekmede Transfermarkt'ı açar. Bağlantı `GET /api/links/transfermarkt/{team|player}/{apiFootballId}?name=&lang=` ucuna
+gider (anonim; yeni sekme token göndermez). Uç `transfermarkt_links` tablosunda eşleşme varsa profile
+(`/{ad}/startseite/verein/{id}`, `/{ad}/profil/spieler/{id}`), yoksa Transfermarkt aramasına 302 ile yönlendirir. API-Football
+numarası olmayan oyuncuda (kadroyla eşleşmemiş) frontend doğrudan aramaya bağlanır. İngilizce arayüzde transfermarkt.com,
+diğerlerinde transfermarkt.com.tr.
+- Eşleştirme kaynağı: [reep](https://github.com/withqwerty/reep) (Wikidata'dan derlenmiş, CC0) `data/teams.csv` ve
+  `data/people.csv` (`key_api_football` → `key_transfermarkt`; people'da yalnızca `type = player`). v0 dosyaları Haziran 2026'dan
+  beri güncellenmiyor: sonradan çıkan oyuncular aramaya düşer. Adresler `Transfermarkt:TeamsCsvUrl` / `PeopleCsvUrl`.
+- İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa açılışta kendiliğinden kuyruğa alınır
+  (`Transfermarkt:ImportOnStartup`); elle `POST /api/admin/links/transfermarkt/import`, durum `GET /api/admin/links/transfermarkt`
+  (`jobs.manage`). Hiç satır okunamazsa mevcut tablo korunur; okunursa tek işlemde yenilenir.
 
 **Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
 `LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).

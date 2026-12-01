@@ -5,7 +5,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -48,6 +48,7 @@ export class ForecastPanel {
       const c = contexts.find(x => x.home === home);
       return {
         name,
+        teamId: teamId ?? null,
         logo: teamLogo(teamId),
         initials: playerInitials(name),
         rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
@@ -59,6 +60,11 @@ export class ForecastPanel {
       side(m.homeTeam, m.homeTeamId, true, f?.coaches?.home ?? null),
       side(m.awayTeam, m.awayTeamId, false, f?.coaches?.away ?? null),
     ];
+  }
+
+  // Transfermarkt bağlantısı (oyuncu fotoğrafı / kulüp logosu); numara yoksa doğrudan arama.
+  protected tmUrl(kind: 'player' | 'team', apiId: number | null, name: string): string {
+    return transfermarktUrl(kind, apiId, name, this.i18n.locale());
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.

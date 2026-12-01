@@ -767,6 +767,47 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("sample_items", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.TransfermarktLink", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ApiFootballId")
+                        .HasColumnType("integer")
+                        .HasColumnName("api_football_id");
+
+                    b.Property<DateTime>("ImportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("TransfermarktId")
+                        .HasColumnType("integer")
+                        .HasColumnName("transfermarkt_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "ApiFootballId")
+                        .IsUnique();
+
+                    b.ToTable("transfermarkt_links", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.User", b =>
                 {
                     b.Property<int>("Id")

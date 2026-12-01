@@ -1,0 +1,87 @@
+using System.Net;
+using MatchForecast.Api.Services.Links;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatchForecast.Tests;
+
+// Transfermarkt bağlantı adresleri ve reep CSV içe aktarma ayrıştırması.
+public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    private static readonly DateTime Now = new(2026, 12, 1, 12, 0, 0);
+
+    [Theory]
+    [InlineData("Barış Alper Yılmaz", "baris-alper-yilmaz")]
+    [InlineData("Aurèle Amenda", "aurele-amenda")]
+    [InlineData("Brighton & Hove Albion", "brighton-hove-albion")]
+    [InlineData("  ", "-")]
+    [InlineData(null, "-")]
+    public void Slug_IsAsciiLowercaseWithHyphens(string? name, string expected) =>
+        Assert.Equal(expected, TransfermarktLinks.Slug(name));
+
+    [Fact]
+    public void ProfileAndSearchUrls_UseLanguageHost()
+    {
+        Assert.Equal("https://www.transfermarkt.com.tr/mauro-icardi/profil/spieler/68863",
+            TransfermarktLinks.ProfileUrl(TransfermarktLinkKinds.Player, 68863, "Mauro Icardi", "tr"));
+        Assert.Equal("https://www.transfermarkt.com/galatasaray/startseite/verein/141",
+            TransfermarktLinks.ProfileUrl(TransfermarktLinkKinds.Team, 141, "Galatasaray", "en-US"));
+        Assert.Equal("https://www.transfermarkt.com.tr/schnellsuche/ergebnis/schnellsuche?query=Leif%20Davis",
+            TransfermarktLinks.SearchUrl("Leif Davis", null));
+    }
+
+    [Fact]
+    public void Parse_ReadsBothKeys_FiltersPlayers_AndSkipsDuplicatesAndBlanks()
+    {
+        const string csv = "﻿reep_id,type,name,key_api_football,key_transfermarkt\n"
+                           + "r1,player,\"Icardi, Mauro\",1100,68863\n"
+                           + "r2,coach,Okan Buruk,9999,50100\n"          // teknik direktör: oyuncu içe aktarmasına girmez
+                           + "r3,player,No Tm,1200,\n"                   // Transfermarkt numarası yok
+                           + "r4,player,Duplicate,1100,1\n"              // aynı API numarası: ilki kalır
+                           + "r5,player,\"Quote \"\"Q\"\" Name\",1300,555\r\n";
+
+        var links = TransfermarktImportJob.Parse(new StringReader(csv), TransfermarktLinkKinds.Player, Now);
+
+        Assert.Equal(2, links.Count);
+        Assert.Equal((1100, 68863, "Icardi, Mauro"), (links[0].ApiFootballId, links[0].TransfermarktId, links[0].Name));
+        Assert.Equal(("Quote \"Q\" Name", 555), (links[1].Name, links[1].TransfermarktId));
+        Assert.All(links, l => Assert.Equal((TransfermarktLinkKinds.Player, Now), (l.Kind, l.ImportedAt)));
+    }
+
+    [Fact]
+    public void Parse_Teams_HasNoTypeColumn_AndMissingColumnsYieldNothing()
+    {
+        var teams = TransfermarktImportJob.Parse(new StringReader("reep_id,name,key_transfermarkt,key_api_football\nt1,Galatasaray,141,645"),
+            TransfermarktLinkKinds.Team, Now);
+        var broken = TransfermarktImportJob.Parse(new StringReader("version https://git-lfs.github.com/spec/v1\noid sha256:abc"),
+            TransfermarktLinkKinds.Team, Now);
+
+        Assert.Equal((645, 141), (Assert.Single(teams).ApiFootballId, teams[0].TransfermarktId));
+        Assert.Empty(broken);
+    }
+
+    // Uç anonim çalışır (yeni sekmede token yok): eşleşme varsa profile, yoksa aramaya 302.
+    [Fact]
+    public async Task Redirect_GoesToProfile_WhenMapped_ElseToSearch()
+    {
+        var testFactory = factory.WithTestJwt();
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.TransfermarktLinks.Add(new TransfermarktLink { Kind = TransfermarktLinkKinds.Team, ApiFootballId = 987645, TransfermarktId = 141, Name = "Galatasaray", ImportedAt = Now });
+            await db.SaveChangesAsync();
+        }
+        var client = testFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var mapped = await client.GetAsync("/api/links/transfermarkt/team/987645?lang=tr");
+        var unmapped = await client.GetAsync("/api/links/transfermarkt/player/987001?name=Leif%20Davis&lang=en");
+        var badKind = await client.GetAsync("/api/links/transfermarkt/coach/1");
+
+        Assert.Equal(HttpStatusCode.Redirect, mapped.StatusCode);
+        Assert.Equal("https://www.transfermarkt.com.tr/galatasaray/startseite/verein/141", mapped.Headers.Location!.AbsoluteUri);
+        Assert.Equal("https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=Leif%20Davis", unmapped.Headers.Location!.AbsoluteUri);
+        Assert.Equal(HttpStatusCode.NotFound, badKind.StatusCode);
+    }
+}

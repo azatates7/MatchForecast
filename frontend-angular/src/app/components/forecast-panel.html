@@ -26,15 +26,17 @@
       <h2 class="fixture-board" [attr.aria-label]="m.homeTeam + ' – ' + m.awayTeam">
         @for (t of teams; track $index; let first = $first) {
           <span class="fixture-side">
-            <span class="fixture-logo" aria-hidden="true">
-              <span class="fixture-logo-initials">{{ t.initials }}</span>
+            <!-- Logo tıklanınca kulübün Transfermarkt sayfası (yeni sekme) -->
+            <a class="fixture-logo tm-link" [href]="tmUrl('team', t.teamId, t.name)" target="_blank" rel="noopener noreferrer"
+               [title]="i18n.t('links.transfermarkt', { name: t.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: t.name })">
+              <span class="fixture-logo-initials" aria-hidden="true">{{ t.initials }}</span>
               @if (t.logo) {
                 <img [src]="t.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
               }
               @if (t.rank) {
-                <span class="fixture-rank" [title]="i18n.t('fixture.rankTitle')">{{ t.rank }}</span>
+                <span class="fixture-rank" aria-hidden="true">{{ t.rank }}</span>
               }
-            </span>
+            </a>
             <span class="fixture-team-name">{{ t.name }}</span>
             @if (f) {
               <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
@@ -225,12 +227,15 @@
                     <ul>
                       @for (a of g.absences; track a.player) {
                         <li>
-                          <span class="absence-photo" aria-hidden="true">
-                            {{ a.initials }}
-                            @if (a.photo) {
-                              <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                            }
-                          </span>
+                          <a class="tm-link" [href]="tmUrl('player', a.playerId, a.player)" target="_blank" rel="noopener noreferrer"
+                             [title]="i18n.t('links.transfermarkt', { name: a.player })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: a.player })">
+                            <span class="absence-photo" aria-hidden="true">
+                              {{ a.initials }}
+                              @if (a.photo) {
+                                <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                              }
+                            </span>
+                          </a>
                           <span>{{ a.player }}</span>
                           @if (a.position) {
                             <span class="absence-pos" [title]="positionTitle(a)">{{ i18n.t(positionLabel[a.position]) }}</span>
@@ -303,12 +308,15 @@
                       <div class="pitch-row">
                         @for (p of row; track p.name) {
                           <div class="pitch-player" [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name">
-                            <span class="absence-photo" aria-hidden="true">
-                              {{ p.initials }}
-                              @if (p.photo) {
-                                <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                              }
-                            </span>
+                            <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
+                               [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
+                              <span class="absence-photo" aria-hidden="true">
+                                {{ p.initials }}
+                                @if (p.photo) {
+                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                                }
+                              </span>
+                            </a>
                             <span class="pitch-label">
                               @if (p.number !== null) {
                                 <span class="pitch-number">{{ p.number }}</span>
@@ -325,12 +333,15 @@
                   @for (p of l.players; track p.name) {
                     <li>
                       <span class="lineup-number">{{ p.number ?? '' }}</span>
-                      <span class="absence-photo" aria-hidden="true">
-                        {{ p.initials }}
-                        @if (p.photo) {
-                          <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                        }
-                      </span>
+                      <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
+                         [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
+                        <span class="absence-photo" aria-hidden="true">
+                          {{ p.initials }}
+                          @if (p.photo) {
+                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                          }
+                        </span>
+                      </a>
                       <span>{{ p.name }}</span>
                       @if (p.position) {
                         <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>

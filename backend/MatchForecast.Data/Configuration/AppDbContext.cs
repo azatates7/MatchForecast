@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
+    public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -215,6 +216,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         // AI çağrı kaydı; rapor tarih aralığıyla sorgulandığı için CreatedAt index'li.
+        modelBuilder.Entity<TransfermarktLink>(e =>
+        {
+            e.ToTable("transfermarkt_links");
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.Name).HasMaxLength(200);
+            // Bağlantı tıklandığında (tür, API-Football numarası) ile tek satır okunur.
+            e.HasIndex(x => new { x.Kind, x.ApiFootballId }).IsUnique();
+        });
+
         modelBuilder.Entity<JobRun>(e =>
         {
             e.ToTable("job_runs");

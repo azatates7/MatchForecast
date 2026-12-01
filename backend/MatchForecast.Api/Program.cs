@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Links;
 using Hangfire;
 using MatchForecast.Models.Common;
 using System.Globalization;
@@ -358,6 +359,14 @@ try
      * Hangfire dashboard açılmaz; durum admin panelindeki sekmeden (GET /api/admin/jobs/daily-forecasts) ve loglardan izlenir.
      */
     builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
+    // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
+    // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
+    builder.Services.Configure<TransfermarktOptions>(builder.Configuration.GetSection(TransfermarktOptions.Section));
+    builder.Services.AddHttpClient<TransfermarktImportJob>(c =>
+    {
+        c.Timeout = TimeSpan.FromMinutes(15);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0");
+    });
     var dailyForecast = builder.Configuration.GetSection(DailyForecastOptions.Section).Get<DailyForecastOptions>() ?? new DailyForecastOptions();
     if (dailyForecast.Enabled)
     {
@@ -366,7 +375,8 @@ try
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UseInMemoryStorage());
-        // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı: gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
+        // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı:
+        // gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
         builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
         builder.Services.AddScoped<DailyForecastJob>();
         builder.Services.AddScoped<PreMatchRefreshJob>();
@@ -511,6 +521,21 @@ try
         // Maç öncesi yenileme (Forecast:PreMatchRefresh); 5 dakikada bir tarar.
         PreMatchRefreshJob.Register(recurring,
             app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
+
+        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa açılışta kuyruğa alınır (sonra panelden/uçtan elle).
+        if (app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TransfermarktOptions>>().Value.ImportOnStartup)
+        {
+            try
+            {
+                using var scope = app.Services.CreateScope();
+                if (!await scope.ServiceProvider.GetRequiredService<AppDbContext>().TransfermarktLinks.AnyAsync())
+                    app.Services.GetRequiredService<IBackgroundJobClient>().Enqueue<TransfermarktImportJob>(j => j.RunAsync(CancellationToken.None));
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogWarning(ex, "Transfermarkt links could not be checked at startup (migration AddTransfermarktLinks applied?).");
+            }
+        }
     }
 
     app.UseCors();

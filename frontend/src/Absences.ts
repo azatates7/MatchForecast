@@ -18,6 +18,8 @@ export interface Absence {
   initials: string
   position: PlayerPosition | null
   number: number | null
+  /** API-Football oyuncu numarası (Transfermarkt bağlantısı için); kadroyla eşleşmediyse null */
+  playerId: number | null
 }
 
 // Mevki: kısa etiket (rozet) ve tam ad (ipucu).
@@ -71,7 +73,8 @@ export function groupAbsences(match: MatchSummary, players: TeamAbsence[]): { te
         photo: p.photo ?? null,
         initials: playerInitials(p.player),
         position: p.position ?? null,
-        number: p.number ?? null
+        number: p.number ?? null,
+        playerId: p.playerId ?? null
       }))
   }))
 }
@@ -207,10 +210,11 @@ export interface LineupView {
   team: string
   formation: string | null
   kind: TeamLineup['kind'] | null
-  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string }[]
+  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }[]
 }
 
-// Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
+// Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım
+// kind = null ile döner, ekranda "bulunamadı" yazılır.
 export function matchLineups(f: ForecastResult): LineupView[] {
   const official = f.lineups ?? []
   const probable = f.absences?.lineups ?? []
@@ -226,14 +230,14 @@ export function matchLineups(f: ForecastResult): LineupView[] {
         number: p.number ?? null,
         position: p.position ?? null,
         photo: p.photo ?? null,
-        initials: playerInitials(p.name)
+        initials: playerInitials(p.name),
+        playerId: p.playerId ?? null
       }))
     }))
 }
 
 /**
- * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 →
- * [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
+ * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 → [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
  * Diziliş yoksa veya oyuncu sayısı tutmuyorsa null (ekranda liste görünümü kullanılır).
  */
 export function pitchRows<T>(formation: string | null, players: T[]): T[][] | null {
@@ -256,7 +260,8 @@ export function shortName(name: string): string {
 }
 
 /**
- * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor.
+ * outcome: 'home' | 'draw' | 'away'; skor yoksa null.
  */
 export interface PeriodSummary {
   period: 'firstHalf' | 'fullTime'
@@ -277,6 +282,16 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
     result.push({ period: 'firstHalf', ...pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), score: score(o.likelyFirstHalfScores) })
   result.push({ period: 'fullTime', ...pick(o.home, o.draw, o.away), score: score(o.likelyScores) })
   return result
+}
+
+/**
+ * Transfermarkt bağlantısı. API-Football numarası varsa backend yönlendirmesi (eşleşme varsa profil, yoksa arama); numara yoksa doğrudan Transfermarkt araması. İngilizce arayüzde transfermarkt.com, diğerlerinde .com.tr.
+ */
+export function transfermarktUrl(kind: 'player' | 'team', apiId: number | null | undefined, name: string, locale: string): string {
+  const lang = locale.startsWith('en') ? 'en' : 'tr'
+  if (apiId) return `/api/links/transfermarkt/${kind}/${apiId}?name=${encodeURIComponent(name)}&lang=${lang}`
+  const host = lang === 'en' ? 'www.transfermarkt.com' : 'www.transfermarkt.com.tr'
+  return `https://${host}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(name)}`
 }
 
 /** Takım logosu (API-Football görsel adresi); takım id'si yoksa null, ekranda baş harfler gösterilir. */
@@ -309,8 +324,7 @@ export function expectedGoals(stats: StatProjection[]): { home: number; away: nu
 }
 
 /**
- * Tahmin maç başlamadan en fazla bu kadar dakika önce üretildiyse "maç öncesi son durumla güncellendi" notu çıkar
- * (maç öncesi yenileme varsayılan 60 dk; tarama 5 dk'da bir olduğundan pay bırakıldı).
+ * Tahmin maç başlamadan en fazla bu kadar dakika önce üretildiyse "maç öncesi son durumla güncellendi" notu çıkar (maç öncesi yenileme varsayılan 60 dk; tarama 5 dk'da bir olduğundan pay bırakıldı).
  */
 export const PRE_MATCH_UPDATED_MINUTES = 75
 
