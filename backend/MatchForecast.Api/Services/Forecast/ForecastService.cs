@@ -18,6 +18,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
  *    (forecast.market yetkisi); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
+ * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer). Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
  */
 public sealed class ForecastService(
     IOddsProvider odds,
@@ -114,7 +115,8 @@ public sealed class ForecastService(
         }
 
         var absences = await GetAbsencesAsync(match, ct);
-        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences), ct)).Text;
+        var lineups = await GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
+        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups), ct)).Text;
         var response = Parse(raw);
 
         var opt = forecastOptions.Value;
@@ -128,10 +130,74 @@ public sealed class ForecastService(
         }
 
         var market = MarketBlender.Compare(projection, await GetMarketOddsAsync(fixtureId, ct), opt.MarketWeight);
-        var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats, predictions, DateTimeOffset.Now, absences, market);
+        var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
+            predictions, DateTimeOffset.Now, absences, market, await GetCoachesAsync(match, ct), lineups.Count > 0 ? lineups : null);
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, DateTime.Now));
         await SaveAsync(result);
         return result;
+    }
+
+    /*
+     * Okuma anında eklenenler (önbelleğe yazılmaz):
+     * - Resmi 11: tahmin üretildiğinde açıklanmamışsa ve maça PreMatchMinutes kaldıysa API'den (5 dk önbellekle) sorulur.
+     * - PreMatchRefreshAt: maç öncesi yenileme açıksa (preMatchScheduled) ve zamanı gelmediyse planlanan zaman.
+     */
+    public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
+    {
+        var now = DateTimeOffset.Now;
+        if (result.Lineups is not { Count: > 0 })
+        {
+            var lineups = await GetOfficialLineupsAsync(result.Match, now, ct);
+            if (lineups.Count > 0)
+                result = result with { Lineups = lineups };
+        }
+
+        var opt = forecastOptions.Value;
+        var refreshAt = result.Match.Kickoff.AddMinutes(-Math.Max(1, opt.PreMatchMinutes));
+        if (preMatchScheduled && opt.PreMatchRefresh && now < refreshAt && result.GeneratedAt < refreshAt
+            && !MatchStatus.IsFinished(result.Match.Status) && !MatchStatus.IsLive(result.Match.Status))
+            result = result with { PreMatchRefreshAt = refreshAt };
+        return result;
+    }
+
+    // Resmi 11 yalnızca maça PreMatchMinutes kala ve maçtan en fazla 3 saat sonrasına kadar sorulur (öncesinde açıklanmaz).
+    private async Task<IReadOnlyList<TeamLineup>> GetOfficialLineupsAsync(MatchSummary match, DateTimeOffset now, CancellationToken ct)
+    {
+        var untilKickoff = match.Kickoff - now;
+        if (untilKickoff > TimeSpan.FromMinutes(Math.Max(1, forecastOptions.Value.PreMatchMinutes)) || untilKickoff < TimeSpan.FromHours(-3))
+            return [];
+        try
+        {
+            return await odds.GetLineupsAsync(match.Id, ct) ?? [];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded.", match.Id);
+            return [];
+        }
+    }
+
+    // Takım id'si yoksa (eski önbellek, başka sağlayıcı) veya ikisi de bulunamazsa null.
+    private async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, CancellationToken ct)
+    {
+        async Task<string?> Coach(int? teamId)
+        {
+            if (teamId is null)
+                return null;
+            try
+            {
+                return await odds.GetCoachAsync(teamId.Value, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Coach of team {TeamId} could not be loaded.", teamId);
+                return null;
+            }
+        }
+
+        var home = await Coach(match.HomeTeamId);
+        var away = await Coach(match.AwayTeamId);
+        return home is null && away is null ? null : new MatchCoaches(home, away);
     }
 
     // Fail-open: oran alınamazsa (kota, ağ, sağlayıcı hatası) karşılaştırma olmadan devam edilir.

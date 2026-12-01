@@ -107,6 +107,7 @@ public static class ProjectionBuilder
         };
 
         (double Home, double Draw, double Away)? firstHalf = null;
+        IReadOnlyList<ScoreChance>? likelyFirstHalf = null;
         if (lambdas.TryGetValue(StatMetric.FirstHalfGoals, out var fh))
         {
             fh = Math.Min(fh, total);
@@ -115,6 +116,7 @@ public static class ProjectionBuilder
             var homeShare = total > 0 ? home / total : 0.5;
             var firstHalfScores = new ScoreMatrix(fh * homeShare, fh * (1 - homeShare), rho);
             firstHalf = firstHalfScores.Outcome();
+            likelyFirstHalf = LikelyScores(firstHalfScores);
             distributions[StatMetric.FirstHalfGoals] = firstHalfScores.Total();
 
             // İkinci yarı = toplam − ilk yarı; aynı ev/deplasman oranıyla bölünür. Modelden ayrıca istenmez ki ilk yarı + ikinci yarı her zaman toplam gol beklentisine eşit kalsın.
@@ -139,7 +141,9 @@ public static class ProjectionBuilder
             h, d, a,
             PoissonMath.ToPercent(btts),
             fhPercents?.Item1, fhPercents?.Item2, fhPercents?.Item3,
-            distributions.TryGetValue(StatMetric.Penalties, out var penaltyDist) ? PoissonMath.ToPercent(penaltyDist.Over(0.5m)) : null);
+            distributions.TryGetValue(StatMetric.Penalties, out var penaltyDist) ? PoissonMath.ToPercent(penaltyDist.Over(0.5m)) : null,
+            LikelyScores(scores),
+            likelyFirstHalf);
 
         var stats = Defs
             .Where(def => lambdas.ContainsKey(def.Metric))
@@ -148,6 +152,12 @@ public static class ProjectionBuilder
 
         return new MatchProjection(lambdas, reasons, result, btts, firstHalf, outcomes, stats, distributions);
     }
+
+    // Muhtemel skor: en olası 3 skor (yüzde, yuvarlanmış). Tek skorun olasılığı düşüktür (genelde %10-15); ekranda "en olası" diye gösterilir, kesin skor tahmini değildir.
+    public const int LikelyScoreCount = 3;
+
+    private static IReadOnlyList<ScoreChance> LikelyScores(ScoreMatrix matrix) =>
+        matrix.Likely(LikelyScoreCount).Select(x => new ScoreChance(x.Home, x.Away, PoissonMath.ToPercent(x.P))).ToList();
 
     private static StatProjection ToStat(MetricDef def, double lambda, CountDistribution dist, LocalizedText reasoning)
     {

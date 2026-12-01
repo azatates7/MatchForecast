@@ -43,8 +43,7 @@ public sealed class CountDistribution
     /*
      * Negatif binom (ortalama λ, dağılım parametresi r): Var = λ + λ²/r. r büyüdükçe Poisson'a yaklaşır.
      * Korner ve kartlar maçtan maça Poisson'un varsaydığından fazla değişir (ör. tempolu maçlarda kart yağar);
-     * NB bu fazla değişkenliği hesaba katar, üst/alt yüzdeleri uçlarda daha temkinli olur ve aralık genişler.
-     * r <= 0 verilirse Poisson kullanılır.
+     * NB bu fazla değişkenliği hesaba katar, üst/alt yüzdeleri uçlarda daha temkinli olur ve aralık genişler. r <= 0 verilirse Poisson kullanılır.
      */
     public static CountDistribution NegativeBinomial(double mean, double r)
     {
@@ -75,8 +74,7 @@ public sealed class CountDistribution
 
 /*
  * Ev ve deplasman gollerinin birlikte dağılımı (skor tablosu, 0-10 gol).
- * Dixon-Coles düzeltmesi: bağımsız Poisson düşük skorlu sonuçları (0-0, 1-1) eksik, 1-0 ve 0-1'i fazla hesaplar.
- * rho < 0 iken 0-0 ve 1-1 artar, 1-0 ve 0-1 azalır; beraberlik ve alt seçenekleri gerçekçi düzeye gelir.
+ * Dixon-Coles düzeltmesi: bağımsız Poisson düşük skorlu sonuçları (0-0, 1-1) eksik, 1-0 ve 0-1'i fazla hesaplar. rho < 0 iken 0-0 ve 1-1 artar, 1-0 ve 0-1 azalır; beraberlik ve alt seçenekleri gerçekçi düzeye gelir.
  * Takımların kendi gol dağılımı (marjinaller) değişmez, yalnızca birlikte dağılım düzeltilir. rho = 0 → bağımsız Poisson.
  */
 public sealed class ScoreMatrix
@@ -108,6 +106,14 @@ public sealed class ScoreMatrix
         (1, 1) => 1 - rho,
         _ => 1
     };
+
+    // En olası count skor (olasılığa göre azalan; eşitlikte az gollü önce). Muhtemel skor gösterimi için.
+    public IReadOnlyList<(int Home, int Away, double P)> Likely(int count)
+    {
+        var all = new List<(int Home, int Away, double P)>();
+        Each((h, a, p) => all.Add((h, a, p)));
+        return all.OrderByDescending(x => x.P).ThenBy(x => x.Home + x.Away).Take(count).ToList();
+    }
 
     public (double Home, double Draw, double Away) Outcome()
     {

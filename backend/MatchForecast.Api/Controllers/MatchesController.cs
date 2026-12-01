@@ -107,6 +107,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct);
         await dailyLimit.RecordAsync(User, id);
+        // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
+        result = await forecastService.WithLiveDetailsAsync(result,
+            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
         return Ok(ForViewer(result));
     }
 

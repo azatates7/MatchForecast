@@ -48,6 +48,11 @@ public sealed class PublicOddsProvider(HttpClient http, IMemoryCache cache, ILog
     public Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SquadPlayer>>([]);
 
+    public Task<string?> GetCoachAsync(int teamId, CancellationToken ct) => Task.FromResult<string?>(null);
+
+    public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TeamLineup>>([]);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         // Not required for current workflows; implement a simple lookup in cached list.

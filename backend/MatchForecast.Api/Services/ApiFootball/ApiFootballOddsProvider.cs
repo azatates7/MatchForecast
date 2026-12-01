@@ -27,6 +27,11 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan SquadCacheTtl = TimeSpan.FromDays(7);
     private static readonly TimeSpan EmptySquadCacheTtl = TimeSpan.FromDays(1);
 
+    // Teknik direktör kadro gibi seyrek değişir. Resmi 11 açıklanınca değişmez (6 saat); açıklanmadıysa 5 dk sonra yeniden sorulur.
+    private static readonly TimeSpan CoachCacheTtl = TimeSpan.FromDays(7);
+    private static readonly TimeSpan LineupCacheTtl = TimeSpan.FromHours(6);
+    private static readonly TimeSpan EmptyLineupCacheTtl = TimeSpan.FromMinutes(5);
+
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
         var key = $"fixtures:{date:yyyy-MM-dd}";
@@ -104,6 +109,109 @@ public sealed class ApiFootballOddsProvider(
         await cache.SetAsync(key, squad, squad.Count == 0 ? EmptySquadCacheTtl : SquadCacheTtl);
         return squad;
     }
+
+    public async Task<string?> GetCoachAsync(int teamId, CancellationToken ct)
+    {
+        var key = $"coach:v1:{teamId}";
+        var cached = await cache.GetAsync<CachedCoach>(key);
+        if (cached is not null)
+            return cached.Name;
+
+        using var doc = await GetAsync($"coachs?team={teamId}", ct);
+        var name = ParseCoach(doc.RootElement, teamId);
+        await cache.SetAsync(key, new CachedCoach(name), name is null ? EmptySquadCacheTtl : CoachCacheTtl);
+        return name;
+    }
+
+    // Önbellekte "bulunamadı" ile "hiç sorulmadı" ayrılsın diye sarmalanır.
+    private sealed record CachedCoach(string? Name);
+
+    /*
+     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
+     */
+    public static string? ParseCoach(JsonElement root, int teamId)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return null;
+
+        static int? TeamId(JsonElement e) =>
+            e.TryGetProperty("team", out var t) && t.ValueKind == JsonValueKind.Object ? OptionalInt(t, "id") : null;
+
+        (string? Name, string Start) best = (null, "");
+        foreach (var c in response.EnumerateArray())
+        {
+            var name = OptionalString(c, "name")?.Trim();
+            if (string.IsNullOrEmpty(name))
+                continue;
+
+            string? start = null;
+            if (c.TryGetProperty("career", out var career) && career.ValueKind == JsonValueKind.Array && career.GetArrayLength() > 0)
+            {
+                foreach (var stint in career.EnumerateArray())
+                    if (TeamId(stint) == teamId && (!stint.TryGetProperty("end", out var end) || end.ValueKind == JsonValueKind.Null))
+                        start ??= OptionalString(stint, "start") ?? "";
+            }
+            else if (TeamId(c) == teamId)
+                start = "";
+
+            if (start is not null && (best.Name is null || string.CompareOrdinal(start, best.Start) > 0))
+                best = (name, start);
+        }
+        return best.Name;
+    }
+
+    public async Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct)
+    {
+        var key = $"lineups:v1:{fixtureId}";
+        var cached = await cache.GetAsync<List<TeamLineup>>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", ct);
+        var lineups = ParseLineups(doc.RootElement);
+        await cache.SetAsync(key, lineups, lineups.Count == 0 ? EmptyLineupCacheTtl : LineupCacheTtl);
+        return lineups;
+    }
+
+    // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } } }. 11 oyuncusu olmayan (eksik/bozuk) kadro atlanır. Fotoğraf API'nin oyuncu görseli adresinden kurulur.
+    public static List<TeamLineup> ParseLineups(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var result = new List<TeamLineup>();
+        foreach (var t in response.EnumerateArray())
+        {
+            var team = t.TryGetProperty("team", out var te) && te.ValueKind == JsonValueKind.Object ? OptionalString(te, "name") : null;
+            if (string.IsNullOrWhiteSpace(team) || !t.TryGetProperty("startXI", out var xi) || xi.ValueKind != JsonValueKind.Array)
+                continue;
+            var players = xi.EnumerateArray()
+                .Select(x => x.TryGetProperty("player", out var p) && p.ValueKind == JsonValueKind.Object ? p : default)
+                .Where(p => p.ValueKind == JsonValueKind.Object && OptionalString(p, "name") is { Length: > 0 })
+                .Select(p =>
+                {
+                    var id = OptionalInt(p, "id");
+                    return new LineupPlayer(OptionalString(p, "name")!.Trim(), OptionalInt(p, "number"), LineupPosition(OptionalString(p, "pos")),
+                        id, id is { } i ? $"https://media.api-sports.io/football/players/{i}.png" : null);
+                })
+                .ToList();
+            if (players.Count != 11)
+                continue;
+            var coach = t.TryGetProperty("coach", out var c) && c.ValueKind == JsonValueKind.Object ? OptionalString(c, "name")?.Trim() : null;
+            result.Add(new TeamLineup(team.Trim(), OptionalString(t, "formation")?.Trim(), players, TeamLineup.Official,
+                string.IsNullOrEmpty(coach) ? null : coach));
+        }
+        return result;
+    }
+
+    private static string? LineupPosition(string? pos) => pos?.Trim().ToUpperInvariant() switch
+    {
+        "G" => SquadPlayer.Goalkeeper,
+        "D" => SquadPlayer.Defender,
+        "M" => SquadPlayer.Midfielder,
+        "F" => SquadPlayer.Attacker,
+        _ => null
+    };
 
     // response[0].players[] { id, name, number, position, photo }; id'si veya adı olmayan oyuncu atlanır.
     public static List<SquadPlayer> ParseSquad(JsonElement root)

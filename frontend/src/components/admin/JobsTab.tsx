@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../../api'
-import type { DailyForecastJobStatus } from '../../types'
+import type { DailyForecastJobStatus, DailyForecastRun } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
 // İş sürerken ilerleme bu aralıkla yeniden okunur.
@@ -88,6 +88,40 @@ export default function JobsTab() {
 
   const r = status?.running
 
+  // Son çalışmalar tablosu (gece analizi ve maç öncesi güncelleme aynı biçimde).
+  const runsTable = (runs: DailyForecastRun[]) => (
+    <div className="admin-table-wrap">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>{t('jobs.startedAt')}</th>
+            <th>{t('jobs.duration')}</th>
+            <th>{t('jobs.triggeredBy')}</th>
+            <th>{t('jobs.matches')}</th>
+            <th>{t('jobs.failed')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map(run => (
+            <tr key={run.startedAt}>
+              <td>{time(run.startedAt)}</td>
+              <td>{t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) })}</td>
+              <td>{who(run.triggeredBy)}</td>
+              <td>
+                {num(run.total)}
+                <div className="acc-sub">{t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) })}</div>
+              </td>
+              <td>
+                {num(run.failed.length)}
+                {run.failed.length > 0 && <div className="jobs-failed">{run.failed.join(', ')}</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+
   return (
     <>
       <p className="admin-hint admin-note admin-intro">{t('jobs.intro')}</p>
@@ -155,38 +189,18 @@ export default function JobsTab() {
 
             <section className="jobs-section">
               <h3 className="section-title">{t('jobs.recentRuns')}</h3>
-              {status.recentRuns.length === 0 ? <p className="jobs-meta">{t('jobs.never')}</p> : (
-                <div className="admin-table-wrap">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>{t('jobs.startedAt')}</th>
-                        <th>{t('jobs.duration')}</th>
-                        <th>{t('jobs.triggeredBy')}</th>
-                        <th>{t('jobs.matches')}</th>
-                        <th>{t('jobs.failed')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {status.recentRuns.map(run => (
-                        <tr key={run.startedAt}>
-                          <td>{time(run.startedAt)}</td>
-                          <td>{t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) })}</td>
-                          <td>{who(run.triggeredBy)}</td>
-                          <td>
-                            {num(run.total)}
-                            <div className="acc-sub">{t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) })}</div>
-                          </td>
-                          <td>
-                            {num(run.failed.length)}
-                            {run.failed.length > 0 && <div className="jobs-failed">{run.failed.join(', ')}</div>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              {status.recentRuns.length === 0 ? <p className="jobs-meta">{t('jobs.never')}</p> : runsTable(status.recentRuns)}
+            </section>
+
+            {/* Maç öncesi tekil yenileme (PreMatchRefreshJob): açıklama ve son çalışmaları; zamanlama sabit (5 dk'da bir). */}
+            <section className="jobs-section">
+              <h3 className="section-title">{t('jobs.preMatch')}</h3>
+              <p className="jobs-meta">
+                {status.preMatchEnabled ? t('jobs.preMatchOn', { n: status.preMatchMinutes ?? 60 }) : t('jobs.preMatchOff')}
+              </p>
+              {status.preMatchEnabled && (!status.recentPreMatchRuns?.length
+                ? <p className="jobs-meta">{t('jobs.preMatchNone')}</p>
+                : runsTable(status.recentPreMatchRuns))}
             </section>
           </>
         )}

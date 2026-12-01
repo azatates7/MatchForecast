@@ -87,39 +87,59 @@
       @if (s.recentRuns.length === 0) {
         <p class="jobs-meta">{{ i18n.t('jobs.never') }}</p>
       } @else {
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>{{ i18n.t('jobs.startedAt') }}</th>
-                <th>{{ i18n.t('jobs.duration') }}</th>
-                <th>{{ i18n.t('jobs.triggeredBy') }}</th>
-                <th>{{ i18n.t('jobs.matches') }}</th>
-                <th>{{ i18n.t('jobs.failed') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (run of s.recentRuns; track run.startedAt) {
-                <tr>
-                  <td>{{ time(run.startedAt) }}</td>
-                  <td>{{ i18n.t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) }) }}</td>
-                  <td>{{ who(run.triggeredBy) }}</td>
-                  <td>
-                    {{ num(run.total) }}
-                    <div class="acc-sub">{{ i18n.t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) }) }}</div>
-                  </td>
-                  <td>
-                    {{ num(run.failed.length) }}
-                    @if (run.failed.length > 0) {
-                      <div class="jobs-failed">{{ run.failed.join(', ') }}</div>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <ng-container *ngTemplateOutlet="runsTable; context: { $implicit: s.recentRuns }" />
+      }
+    </section>
+
+    <!-- Maç öncesi tekil yenileme (PreMatchRefreshJob): açıklama ve son çalışmaları; zamanlama sabit (5 dk'da bir). -->
+    <section class="jobs-section">
+      <h3 class="section-title">{{ i18n.t('jobs.preMatch') }}</h3>
+      <p class="jobs-meta">
+        {{ s.preMatchEnabled ? i18n.t('jobs.preMatchOn', { n: s.preMatchMinutes ?? 60 }) : i18n.t('jobs.preMatchOff') }}
+      </p>
+      @if (s.preMatchEnabled) {
+        @if (!s.recentPreMatchRuns?.length) {
+          <p class="jobs-meta">{{ i18n.t('jobs.preMatchNone') }}</p>
+        } @else {
+          <ng-container *ngTemplateOutlet="runsTable; context: { $implicit: s.recentPreMatchRuns }" />
+        }
       }
     </section>
   }
 }
+
+<!-- Son çalışmalar tablosu (gece analizi ve maç öncesi güncelleme aynı biçimde). -->
+<ng-template #runsTable let-runs>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('jobs.startedAt') }}</th>
+          <th>{{ i18n.t('jobs.duration') }}</th>
+          <th>{{ i18n.t('jobs.triggeredBy') }}</th>
+          <th>{{ i18n.t('jobs.matches') }}</th>
+          <th>{{ i18n.t('jobs.failed') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (run of runs; track run.startedAt) {
+          <tr>
+            <td>{{ time(run.startedAt) }}</td>
+            <td>{{ i18n.t('jobs.minutes', { n: num(minutes(run.startedAt, run.finishedAt)) }) }}</td>
+            <td>{{ who(run.triggeredBy) }}</td>
+            <td>
+              {{ num(run.total) }}
+              <div class="acc-sub">{{ i18n.t('jobs.matchesSub', { generated: num(run.generated), cached: num(run.alreadyCached) }) }}</div>
+            </td>
+            <td>
+              {{ num(run.failed.length) }}
+              @if (run.failed.length > 0) {
+                <div class="jobs-failed">{{ run.failed.join(', ') }}</div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ng-template>

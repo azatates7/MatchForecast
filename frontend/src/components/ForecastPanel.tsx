@@ -1,10 +1,10 @@
 import { Fragment, useState } from 'react'
-import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo } from '../types'
+import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance } from '../types'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, refereeStats, sourceLabel, teamContexts, type TeamContext
+  hasFormLine, expectedGoals, matchLineups, refereeStats, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
@@ -60,8 +60,24 @@ function ResultBar({ title, prefix, home, draw, away }: { title: string; prefix:
   )
 }
 
-function Outcomes({ o }: { o: OutcomeProbabilities }) {
+// "1-1 %13 · 1-0 %11 · 2-0 %10"
+function LikelyScores({ title, scores }: { title: string; scores: ScoreChance[] }) {
   const { t, pct } = useI18n()
+  return (
+    <p className="likely" title={t('outcome.likelyHint')}>
+      <span className="likely-key">{title}</span>
+      {scores.map(s => (
+        <span key={`${s.home}-${s.away}`} className="likely-score"><strong>{s.home}-{s.away}</strong>{pct(s.percent)}</span>
+      ))}
+    </p>
+  )
+}
+
+function Outcomes({ f }: { f: ForecastResult }) {
+  const { t, pct, locale } = useI18n()
+  const o: OutcomeProbabilities = f.outcomes
+  const xg = expectedGoals(f.stats)
+  const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return (
     <section className="outcomes">
       {/* Zaman sırasıyla: önce ilk yarı, sonra maç sonucu */}
@@ -69,6 +85,20 @@ function Outcomes({ o }: { o: OutcomeProbabilities }) {
         <ResultBar title={t('outcome.firstHalf')} prefix={t('outcome.firstHalfShort')} home={o.firstHalfHome} draw={o.firstHalfDraw} away={o.firstHalfAway} />
       )}
       <ResultBar title={t('outcome.fullTime')} prefix={t('outcome.fullTimeShort')} home={o.home} draw={o.draw} away={o.away} />
+      {/* Muhtemel skor: zaman sırasıyla önce ilk yarı, sonra maç sonu */}
+      {(o.likelyScores?.length || xg) && (
+        <div className="likely-block">
+          <p className="result-title">{t('outcome.likely')}</p>
+          {!!o.likelyFirstHalfScores?.length && <LikelyScores title={t('outcome.firstHalf')} scores={o.likelyFirstHalfScores} />}
+          {!!o.likelyScores?.length && <LikelyScores title={t('outcome.fullTime')} scores={o.likelyScores} />}
+          {xg && (
+            <p className="likely" title={t('outcome.xgHint')}>
+              <span className="likely-key">{t('outcome.xg')}</span>
+              <span>{f.match.homeTeam} <strong>{num(xg.home)}</strong> – <strong>{num(xg.away)}</strong> {f.match.awayTeam}</span>
+            </p>
+          )}
+        </div>
+      )}
       <p className="btts">
         {t('outcome.btts')} <strong>{t('outcome.yes')} {pct(o.bttsYes)}</strong> · {t('outcome.no')} {pct(100 - o.bttsYes)}
       </p>
@@ -82,8 +112,7 @@ function Outcomes({ o }: { o: OutcomeProbabilities }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
- * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -155,6 +184,8 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
     }
     if (c.xgFor !== null || c.xgAgainst !== null)
       parts.push(t('context.xg', { for: c.xgFor !== null ? num(c.xgFor) : '–', against: c.xgAgainst !== null ? num(c.xgAgainst) : '–' }))
+    if (c.ppda !== null)
+      parts.push(t('context.ppda', { n: num(c.ppda) }))
     return parts.join(' · ')
   }
 
@@ -176,7 +207,12 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
                       ))}
                     </span>
                   )}
-                  {details(c) && <span className="context-muted" title={c.xgFor !== null || c.xgAgainst !== null ? t('context.xgHint') : undefined}>{details(c)}</span>}
+                  {details(c) && (
+                    <span className="context-muted"
+                      title={[c.xgFor !== null || c.xgAgainst !== null ? t('context.xgHint') : '', c.ppda !== null ? t('context.ppdaHint') : ''].filter(Boolean).join(' ') || undefined}>
+                      {details(c)}
+                    </span>
+                  )}
                 </p>
               ))}
             </div>
@@ -245,8 +281,7 @@ function Referee({ referee }: { referee: RefereeInfo }) {
   )
 }
 
-// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar
-// ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
+// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
 function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, loc, locale } = useI18n()
   return (
@@ -308,6 +343,54 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
   )
 }
 
+/*
+ * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı, numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
+ */
+function Lineups({ lineups }: { lineups: LineupView[] }) {
+  const { t } = useI18n()
+  return (
+    <section className="absences lineups">
+      <h3 className="section-title">{t('lineups.title')}</h3>
+      {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
+      <div className="absences-grid">
+        {lineups.map(l => (
+          <div key={l.team} className="absences-team">
+            <div className="lineup-head">
+              <h4>{l.team}</h4>
+              {l.formation && <span className="lineup-formation">{l.formation}</span>}
+              <span className={`absence-tag ${l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful'}`}>
+                {t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable')}
+              </span>
+            </div>
+            <ol className="lineup-list">
+              {l.players.map(p => (
+                <li key={p.name}>
+                  <span className="lineup-number">{p.number ?? ''}</span>
+                  <span className="absence-photo" aria-hidden="true">
+                    {p.initials}
+                    {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer"
+                      onError={e => { e.currentTarget.hidden = true }} />}
+                  </span>
+                  <span>{p.name}</span>
+                  {p.position && (
+                    <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+// Takım adının altındaki teknik direktör satırı ("TD Okan Buruk").
+function Coach({ name }: { name: string }) {
+  const { t } = useI18n()
+  return <small className="fixture-coach"><abbr title={t('fixture.coachTitle')}>{t('fixture.coach')}</abbr>{name}</small>
+}
+
 // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
 function ShareLink({ id }: { id: number }) {
   const { t } = useI18n()
@@ -326,7 +409,8 @@ function ShareLink({ id }: { id: number }) {
 }
 
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, fetchedAt, now }: Props) {
-  const { t, pct, loc } = useI18n()
+  const { t, pct, loc, locale } = useI18n()
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
   // Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir.
   if (!match && (loading || error)) {
@@ -356,11 +440,17 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
         <p className="fixture-league">{match.league}</p>
         <h2 className="fixture-title">
-          <span>{match.homeTeam}</span>
+          <span className="fixture-team">
+            {match.homeTeam}
+            {forecast?.coaches?.home && <Coach name={forecast.coaches.home} />}
+          </span>
           {score
             ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
             : <span className="vs">–</span>}
-          <span>{match.awayTeam}</span>
+          <span className="fixture-team">
+            {match.awayTeam}
+            {forecast?.coaches?.away && <Coach name={forecast.coaches.away} />}
+          </span>
         </h2>
         {/* Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). */}
         {live && isLive(match) && (
@@ -382,13 +472,17 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
       {forecast && (
         <>
+          {forecast.preMatchRefreshAt
+            ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(forecast.preMatchRefreshAt) })}</p>
+            : updatedBeforeMatch(forecast) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(forecast.generatedAt) })}</p>}
           {summary && <p className="summary">{summary}</p>}
 
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
+            {matchLineups(forecast).length > 0 && <Lineups lineups={matchLineups(forecast)} />}
 
-          <Outcomes o={forecast.outcomes} />
+          <Outcomes f={forecast} />
           {forecast.market && <Market m={forecast.market} />}
 
           <h3 className="section-title">{t('forecast.top', { n: forecast.predictions.length })}</h3>

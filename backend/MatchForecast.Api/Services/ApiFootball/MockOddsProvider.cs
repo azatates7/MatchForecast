@@ -40,6 +40,11 @@ public sealed class MockOddsProvider : IOddsProvider
     public Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<SquadPlayer>>([]);
 
+    public Task<string?> GetCoachAsync(int teamId, CancellationToken ct) => Task.FromResult<string?>(null);
+
+    public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TeamLineup>>([]);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         var s = Seed.FirstOrDefault(x => x.Id == fixtureId);
@@ -55,8 +60,7 @@ public sealed class MockOddsProvider : IOddsProvider
     }
 
     /*
-     * Başlama saatine göre maç durumunu taklit eder: 45 dk 1. yarı + 2 dk uzatma, 15 dk devre arası,
-     * 45 dk 2. yarı + 4 dk uzatma. Toplam ~111 dk sonra maç biter (FT).
+     * Başlama saatine göre maç durumunu taklit eder: 45 dk 1. yarı + 2 dk uzatma, 15 dk devre arası, 45 dk 2. yarı + 4 dk uzatma. Toplam ~111 dk sonra maç biter (FT).
      */
     private static (string Status, int? Elapsed, int? Extra) SimulateStatus(DateTimeOffset kickoff, DateTimeOffset now)
     {

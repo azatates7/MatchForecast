@@ -4,6 +4,7 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Redis;
 using MatchForecast.Api.Services.Security.Guest;
+using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
@@ -22,20 +23,18 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
- * - Sürerken ilerleme RunningKey'de (her maçtan sonra) tutulur. Bitince özet HistoryKey'deki listenin başına eklenir (en fazla HistorySize çalışma, 30 gün); admin paneli son 3'ünü gösterir. Kayıt Redis'te durur (veritabanında değil):
- *   Redis sıfırlanırsa geçmiş de gider; ayrıntı ve kalıcı iz için API logları (Daily forecasts for ...) kullanılır.
+ * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore) yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
     ForecastService forecasts,
     IRedisCacheService cache,
+    JobRunStore runs,
     IOptions<DailyForecastOptions> options,
     ILogger<DailyForecastJob> logger)
 {
+    // Önceki sürümlerin Redis'teki geçmişi; job_runs tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
     public const string HistoryKey = "jobs:daily-forecasts:history";
-    public const int HistorySize = 10;
-
-    // Eski sürümün yalnızca son çalışmayı tuttuğu anahtar; geçmiş boşsa okunur (JobsController), yeni kayıt yazılmaz.
     public const string LegacyLastRunKey = "jobs:daily-forecasts:last";
     public const string RunningKey = "jobs:daily-forecasts:running";
 
@@ -84,7 +83,7 @@ public sealed class DailyForecastJob(
             }
 
             var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed);
-            await AppendHistoryAsync(run);
+            await runs.AddAsync(JobRunNames.DailyForecasts, run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);
         }
@@ -92,14 +91,6 @@ public sealed class DailyForecastJob(
         {
             await cache.RemoveAsync(RunningKey);
         }
-    }
-
-    // Çalışma özetini geçmişin başına ekler (en yeni önce, en fazla HistorySize). Tek çalışma aynı anda sürdüğü için (DisableConcurrentExecution) oku-yaz yarışı olmaz.
-    private async Task AppendHistoryAsync(DailyForecastRunResponse run)
-    {
-        var history = await cache.GetAsync<List<DailyForecastRunResponse>>(HistoryKey) ?? [];
-        history.Insert(0, run);
-        await cache.SetAsync(HistoryKey, history.Take(HistorySize).ToList(), TimeSpan.FromDays(30));
     }
 
     // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç. Yalnızca başlama saati

@@ -29,6 +29,9 @@ public sealed record DailyForecastProgressResponse(
 /// <param name="NextRun">Bütün saatler içinde en yakın çalışma; bilinmiyorsa null</param>
 /// <param name="ScheduleUpdatedBy">Saatleri panelden en son değiştiren; hiç değiştirilmediyse null</param>
 /// <param name="RecentRuns">Son çalışmalar, en yeni önce (en fazla 3)</param>
+/// <param name="PreMatchEnabled">Maç öncesi tekil yenileme açık mı (Forecast:PreMatchRefresh ve Hangfire)</param>
+/// <param name="PreMatchMinutes">Maçtan kaç dakika önce yenilendiği (Forecast:PreMatchMinutes)</param>
+/// <param name="RecentPreMatchRuns">Maç öncesi yenilemenin son çalışmaları, en yeni önce (en fazla 5)</param>
 public sealed record DailyForecastJobStatusResponse(
     bool Enabled,
     IReadOnlyList<string> Times,
@@ -38,4 +41,7 @@ public sealed record DailyForecastJobStatusResponse(
     string? ScheduleUpdatedBy,
     DateTimeOffset? ScheduleUpdatedAt,
     DailyForecastProgressResponse? Running,
-    IReadOnlyList<DailyForecastRunResponse> RecentRuns);
+    IReadOnlyList<DailyForecastRunResponse> RecentRuns,
+    bool PreMatchEnabled = false,
+    int PreMatchMinutes = 0,
+    IReadOnlyList<DailyForecastRunResponse>? RecentPreMatchRuns = null);

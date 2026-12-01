@@ -46,6 +46,8 @@ public interface IAbsenceResearcher
  *   "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir
  *   (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata)
  *   liste eskisi gibi yalnızca adla döner (fail-open).
+ * - PPDA: aynı aramada form ile birlikte takımın sezon PPDA değeri istenir (3-30 aralığı dışı atılır).
+ * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır; oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  */
 public sealed class GeminiAbsenceResearcher(
     HttpClient http,
@@ -72,7 +74,7 @@ public sealed class GeminiAbsenceResearcher(
 
     public const string SystemPrompt = """
         Sen bir futbol veri asistanısın. Google araması yaparak verilen maçta iki takımın OYNAYAMAYACAK veya
-        oynaması ŞÜPHELİ oyuncularını, maçın HAKEMİNİ ve iki takımın güncel FORMUNU bul.
+        oynaması ŞÜPHELİ oyuncularını, maçın HAKEMİNİ, iki takımın güncel FORMUNU ve MUHTEMEL 11'lerini bul.
 
         Kaynaklar: son 7 gündeki resmi açıklamalar (kulüp, lig/federasyon, UEFA), teknik direktörün maç öncesi
         basın toplantısı ve güvenilir spor haberleri. Eski haberleri kullanma.
@@ -116,19 +118,28 @@ public sealed class GeminiAbsenceResearcher(
           için DEPLASMAN lig maçları. Maç sayısı ile maç başına attığı ve yediği gol ortalaması.
         - xgFor, xgAgainst: aynı maçların maç başına beklenen gol (xG) ortalaması (FBref, Understat, Sofascore, FotMob vb.).
           Bulamazsan null yaz.
+        - ppda: takımın bu sezonki PPDA değeri (rakibin pas sayısı / savunma aksiyonu; düşük = yoğun pres; FBref, Understat,
+          Opta, WhoScored vb.). Bulamazsan null yaz; tahmin etme.
         - lastMatchDate: takımın BU MAÇTAN HEMEN ÖNCEKİ resmi maçının tarihi, "yyyy-MM-dd" (lig, kupa, Avrupa kupaları
           dahil; hazırlık maçları hariç). Bu maçtan önce oynanacak, fikstürde planlı bir maçı varsa onun tarihini yaz. lastMatchCompetition: o maçın turnuvası (ör. "UEFA Avrupa Ligi", "Türkiye Kupası").
           Emin değilsen ikisini de null yaz.
         - Bulamadığın her alanı null yaz; sayı veya sonuç uydurma. team alanına iki takım adından birini birebir yaz.
         - Form bilgisinin kaynaklarını da sources listesine ekle.
 
+        Muhtemel 11 (iki takım için ayrı ayrı):
+        - Resmi ilk 11 açıklandıysa onu, açıklanmadıysa güvenilir basının (maç önü haberleri, teknik direktör açıklaması,
+          Sofascore/FotMob muhtemel kadro) muhtemel 11'ini yaz. Tam 11 oyuncu, kaleciden başlayarak.
+        - formation: diziliş (ör. "4-2-3-1"); bilinmiyorsa null. Eksik/cezalı listesindeki oyuncuyu 11'e koyma.
+        - Bulamadığın takımı listeye ekleme; oyuncu uydurma. team alanına iki takım adından birini birebir yaz.
+
         JSON şeması:
         { "players": [ { "team": "...", "player": "...", "playerId": 123, "status": "Suspended|NotInSquad|Injured|Doubtful", "reason": "...", "reasonEn": "..." } ],
           "referee": { "name": "...", "matches": 12, "yellowPerMatch": 4.8, "redPerMatch": 0.2, "penaltiesPerMatch": 0.3,
                        "foulsPerMatch": 27.5, "style": "...", "styleEn": "...", "var": "...", "avar": "..." },
           "form": [ { "team": "...", "last5": "WWDLW", "leaguePosition": 3, "venueMatches": 8, "venueGoalsFor": 2.1,
-                      "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "lastMatchDate": "2026-01-15",
+                      "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "ppda": 9.8, "lastMatchDate": "2026-01-15",
                       "lastMatchCompetition": "..." } ],
+          "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
           "sources": [ { "title": "...", "url": "https://..." } ] }
         Hakem bulunamazsa: "referee": null
         """;
@@ -148,7 +159,7 @@ public sealed class GeminiAbsenceResearcher(
 
         // Ön bilgi maç günü taramasından ayrı anahtarda tutulur: maç günü ilk istekte liste yeniden taranır.
         var preliminary = daysAhead > 0;
-        var key = preliminary ? $"absences:v1:pre:{match.Id}" : $"absences:v1:{match.Id}";
+        var key = preliminary ? $"absences:v1:pre:{match.Id}" : MatchDayCacheKey(match.Id);
         var cached = await cache.GetAsync<AbsenceReport>(key);
         if (cached is not null)
             return cached;
@@ -188,6 +199,9 @@ public sealed class GeminiAbsenceResearcher(
         await cache.SetAsync(key, report, ttl);
         return report;
     }
+
+    // Maç günü raporunun önbellek anahtarı; maç öncesi yenileme (PreMatchRefreshJob) yeniden tarama için siler.
+    public static string MatchDayCacheKey(int fixtureId) => $"absences:v1:{fixtureId}";
 
     // Ön bilgi: PreliminaryCacheHours, en geç maç gününün başı (00:00); en az 1 dk.
     public static TimeSpan PreliminaryTtl(TimeSpan untilMatchDay, AbsencesOptions opt)
@@ -271,7 +285,7 @@ public sealed class GeminiAbsenceResearcher(
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match));
+            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players));
     }
 
     // İki takımın kadrosu (takım adı → kadro). Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
@@ -345,8 +359,7 @@ public sealed class GeminiAbsenceResearcher(
     /*
      * VAR/AVAR için ikinci, dar kapsamlı arama. Ana arama tek seferde eksik oyuncu, hakem, form ve dinlenmeyi aradığı için
      * VAR atamasını çoğu zaman bulamıyor (atama tablosu arama özetlerinde öne çıkmıyor). Yalnızca şu durumda yapılır:
-     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var
-     * (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
+     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
      * Hata olursa rapor VAR'sız döner (fail-open).
      */
     public static bool ShouldLookUpVar(AbsenceReport report, int daysAhead, AbsencesOptions opt) =>
@@ -425,6 +438,78 @@ public sealed class GeminiAbsenceResearcher(
 
     private sealed record RawVar(string? Var, string? Avar);
 
+    private IReadOnlyList<TeamLineup> ParseLineupsSafe(RawResponse parsed, MatchSummary match,
+        IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads, IReadOnlyList<TeamAbsence> absences)
+    {
+        try
+        {
+            return ParseLineups(parsed.Lineups, match, teamSquads, absences);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            logger.LogWarning(ex, "Probable lineups for fixture {FixtureId} could not be parsed; ignored.", match.Id);
+            return [];
+        }
+    }
+
+    /*
+     * Model cevabındaki muhtemel 11'ler (ev sahibi önce). Oyuncu adı metin ya da { "name": ... } olabilir.
+     * Tam 11 farklı ad yoksa takım atılır (eksik/uydurma liste göstermektense hiç göstermemek). Kesin eksik (cezalı, sakat, kadroda yok) olarak listelenen oyuncuyu içeren 11 de atılır: model kendi çıktısıyla çelişiyor demektir.
+     * Diziliş "4-2-3-1" biçiminde ve toplamı 10 değilse null.
+     */
+    public static IReadOnlyList<TeamLineup> ParseLineups(JsonElement? raw, MatchSummary match,
+        IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads, IReadOnlyList<TeamAbsence>? absences = null)
+    {
+        if (raw is not { ValueKind: JsonValueKind.Array } arr)
+            return [];
+
+        var result = new List<TeamLineup>();
+        foreach (var e in arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+        {
+            var team = ResolveTeam(e.TryGetProperty("team", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null, match);
+            if (team is null || result.Any(l => l.Team == team) || !e.TryGetProperty("players", out var ps) || ps.ValueKind != JsonValueKind.Array)
+                continue;
+
+            var names = ps.EnumerateArray()
+                .Select(p => p.ValueKind switch
+                {
+                    JsonValueKind.String => p.GetString(),
+                    JsonValueKind.Object when p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String => n.GetString(),
+                    _ => null
+                })
+                .Select(n => n?.Trim())
+                .Where(n => !string.IsNullOrEmpty(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (names.Count != 11)
+                continue;
+
+            var ruledOut = (absences ?? []).Where(a => a.Team == team && a.Status != TeamAbsence.Doubtful)
+                .Select(a => Normalize(a.Player)).ToHashSet();
+            if (names.Any(n => ruledOut.Contains(Normalize(n!))))
+                continue;
+
+            var squad = teamSquads.TryGetValue(team, out var sq) ? sq : [];
+            var players = names.Select(n => SquadMatcher.Find(n!, null, squad) is { } p
+                    ? new LineupPlayer(n!, p.Number, p.Position, p.Id, p.Photo)
+                    : new LineupPlayer(n!))
+                .ToList();
+            var formation = e.TryGetProperty("formation", out var f) && f.ValueKind == JsonValueKind.String ? NormalizeFormation(f.GetString()) : null;
+            result.Add(new TeamLineup(team, formation, players, TeamLineup.Probable));
+        }
+        return result.OrderBy(l => l.Team == match.HomeTeam ? 0 : 1).ToList();
+    }
+
+    // "4-2-3-1" (2-5 sayı, her biri 1-6, toplam 10); değilse null.
+    public static string? NormalizeFormation(string? s)
+    {
+        var parts = s?.Trim().Split('-');
+        if (parts is null || parts.Length is < 2 or > 5)
+            return null;
+        var nums = parts.Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).ToList();
+        return nums.All(n => n is >= 1 and <= 6) && nums.Sum() == 10 ? string.Join('-', nums) : null;
+    }
+
     private IReadOnlyList<TeamForm> ParseFormSafe(RawResponse parsed, MatchSummary match)
     {
         try
@@ -469,7 +554,8 @@ public sealed class GeminiAbsenceResearcher(
                     InRange(x.f.XgAgainst, 0, 5),
                     lastMatch,
                     // Turnuva adı yalnızca geçerli tarihle birlikte anlamlı; aşırı uzun metin atılır.
-                    lastMatch is not null && competition is { Length: > 0 and <= 60 } ? competition : null);
+                    lastMatch is not null && competition is { Length: > 0 and <= 60 } ? competition : null,
+                    InRange(x.f.Ppda, 3, 30));
             })
             .Where(f => f.HasData)
             .DistinctBy(f => f.Team)
@@ -520,9 +606,7 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Model cevabındaki hakem nesnesi → RefereeInfo.
-     * - officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok)
-     *   istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin).
+     * Model cevabındaki hakem nesnesi → RefereeInfo. - officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok) istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin).
      * - Makul aralık dışındaki sayı null yapılır (ör. maç başı 30 sarı kart).
      * - Ne ad ne istatistik varsa null.
      */
@@ -611,9 +695,7 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular
-     * (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor;
-     * istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
+     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor; istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
      */
     public static int CountSearchQueries(JsonElement candidate)
     {
@@ -713,10 +795,11 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     // Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
-    private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null);
+    private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
+        JsonElement? Lineups = null);
     private sealed record RawForm(string? Team, string? Last5, double? LeaguePosition, double? VenueMatches,
         double? VenueGoalsFor, double? VenueGoalsAgainst, double? XgFor, double? XgAgainst,
-        string? LastMatchDate = null, string? LastMatchCompetition = null);
+        string? LastMatchDate = null, string? LastMatchCompetition = null, double? Ppda = null);
     private sealed record RawReferee(string? Name, double? Matches, double? YellowPerMatch, double? RedPerMatch,
         double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn, string? Var = null, string? Avar = null);
     private sealed record RawSource(string? Title, string? Url);

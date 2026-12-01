@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../core/api';
 import type { DailyForecastJobStatus } from '../core/types';
@@ -20,6 +21,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 @Component({
   selector: 'app-jobs-tab',
   templateUrl: './admin-jobs-tab.html',
+  imports: [NgTemplateOutlet],
 })
 export class JobsTab {
   protected readonly i18n = inject(I18nService);

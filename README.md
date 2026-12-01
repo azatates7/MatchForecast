@@ -14,7 +14,7 @@ dinlenme). Hiçbir şey girişsiz görünmez (kullanıcı adı/şifre, Google ve
 | Veritabanı | Supabase (PostgreSQL), EF Core + Npgsql, tablolar `matchforecast` şemasında |
 | Önbellek | Redis (`StackExchange.Redis`); kapalıyken API çalışmaya devam eder, yalnızca önbellek devre dışı kalır |
 | Mesajlaşma | Kafka (`Confluent.Kafka`, isteğe bağlı, `Kafka:Enabled`); tahmin kayıtları `forecast.generated` topic'i üzerinden DB'ye yazılır, DLQ yönetim panelinden izlenir |
-| Zamanlanmış işler | Hangfire (`Hangfire.AspNetCore` + `Hangfire.InMemory`): gece maç analizi |
+| Zamanlanmış işler | Hangfire (`Hangfire.AspNetCore` + `Hangfire.InMemory`, 2 worker): gece maç analizi ve maç öncesi tekil yenileme; çalışma geçmişi `job_runs` tablosunda |
 | Veri | API-Football (api-sports.io v3, Pro plan): `/fixtures` (maçlar, canlı skor, sonuçlar), `/odds` (piyasa karşılaştırması) |
 | Yapay zeka | `Ai:Provider` ile seçilir: Gemini, Claude veya Ollama. Eksik oyuncu / hakem / form araması Gemini + Google Search ile |
 | Kimlik / yetki | JWT + dönen refresh token; veritabanındaki roller, gruplar ve yetkiler; yönetim paneli |
@@ -41,7 +41,13 @@ Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotn
    ```
    Beklenen: `failed_login_count` (int, 0), `lockout_end_at`, `two_factor_enabled` (bool, false), `two_factor_secret`
    (200), `two_factor_recovery_codes` (1000), `two_factor_last_used_step` (bigint).
-4. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
+4. **Migration `AddJobRuns`** (iş çalışma geçmişi, `job_runs` tablosu):
+   ```bash
+   dotnet ef migrations add AddJobRuns --project MatchForecast.Data --startup-project MatchForecast.Api
+   ```
+   Beklenen: `id` (bigint), `job` (50), `started_at`, `finished_at`, `force`, `triggered_by` (50), `total`, `generated`,
+   `already_cached`, `failed` (text[]); indeks (`job`, `started_at`).
+5. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
 ---
@@ -187,6 +193,12 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
    eşlenir (`SquadMatcher`: soyadı + baş harf, tek aday şartı). Eşleşen oyuncu mevki, forma numarası ve fotoğrafla
    gösterilir; eşleşmeyen veya fotoğrafı yüklenemeyen oyuncuda baş harfler görünür. Kadro alınamazsa liste yalnızca adla döner.
+   Aynı aramada takımların sezon **PPDA**'sı (3-30 dışı atılır) ve basının **muhtemel 11**'i istenir (ek arama yok; tam 11
+   farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
+   **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
+   (`lineups:v1:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
+   **Teknik direktör** API-Football `/coachs?team=` (kariyerinde bu takım için bitişi boş olan; `coach:v1:{teamId}`, 7 gün)
+   ile alınır ve ekranda takım adının altında gösterilir.
 3. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
    Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi) prompt'a eklenir.
@@ -241,6 +253,20 @@ saati) zamanında çalışır.
 
 **Tahminlerin kaydı:** Üretilen her tahmin `forecasts` tablosuna da yazılır (maç başına tek satır, `result_json` jsonb).
 Okuma Redis'ten yapılır; tablo isabet takibi ve analiz içindir.
+
+**Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
+`LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).
+
+**Maç öncesi güncelleme (`PreMatchRefreshJob`):** Hangfire 5 dakikada bir tarar (`DailyForecast:Enabled` ve
+`Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç
+günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (60) ile 5 dk arası kala bir kez yenilenir: maç günü
+eksik oyuncu önbelleği silinir (eksikler, hakem, form, muhtemel 11 yeniden aranır), tahmin `refresh=true` ile üretilir.
+- Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.
+- Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat); başarısız maç tekrar denenmez. Taramalar üst üste binmez
+  (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
+- Ekranda: yenileme zamanı gelmediyse "Maç öncesi otomatik güncelleme: HH:mm" (`ForecastResult.PreMatchRefreshAt`, okunurken
+  eklenir); tahmin maçtan en fazla 75 dk önce üretildiyse "Maç öncesi son durumla güncellendi".
+- Maliyet: yenilenen her maç için 1 arama (gerekirse +1 VAR araması) ve 1 tahmin çağrısı.
 
 **İsabet takibi:** `ResultSettlementWorker` (`Accuracy:IntervalMinutes`) biten maçların sonucunu (skor, ilk yarı,
 sarı kart) `match_results`'a yazar; `PredictionSettler` her tahmini değerlendirir (2Y alt/üst dahil). Rapor yönetim
@@ -345,7 +371,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
 | Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
 | Kafka DLQ (`kafka`) | kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil |
-| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son çalışma özeti, **Şimdi çalıştır** |
+| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
 | Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
 
 ---

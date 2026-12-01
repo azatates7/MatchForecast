@@ -38,6 +38,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ForecastRecord> Forecasts => Set<ForecastRecord>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
+    public DbSet<JobRun> JobRuns => Set<JobRun>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -214,6 +215,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         // AI çağrı kaydı; rapor tarih aralığıyla sorgulandığı için CreatedAt index'li.
+        modelBuilder.Entity<JobRun>(e =>
+        {
+            e.ToTable("job_runs");
+            e.Property(x => x.Job).HasMaxLength(50);
+            e.Property(x => x.TriggeredBy).HasMaxLength(50);
+            // Panel her işin son çalışmalarını ister: (iş, başlangıç) sırasıyla okunur.
+            e.HasIndex(x => new { x.Job, x.StartedAt });
+        });
+
         modelBuilder.Entity<AiUsage>(e =>
         {
             e.ToTable("ai_usages");

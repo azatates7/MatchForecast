@@ -1,9 +1,10 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { ForecastResult, MatchSummary } from '../core/types';
+import type { ForecastResult, MatchSummary, ScoreChance } from '../core/types';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
+  expectedGoals, matchLineups, updatedBeforeMatch, type LineupView,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -26,6 +27,34 @@ export class ForecastPanel {
   // Eksik oyuncular (React: ForecastPanel içindeki Absences); maç günü resmi açıklamalardan, öncesinde "maç günü netleşir".
   protected readonly absenceLabel = ABSENCE_LABEL;
   protected readonly positionLabel = POSITION_LABEL;
+  protected readonly positionName = POSITION_NAME;
+  protected readonly matchLineups = matchLineups;
+  protected readonly expectedGoals = expectedGoals;
+  protected readonly updatedBeforeMatch = updatedBeforeMatch;
+  protected hasProbable(lineups: LineupView[]): boolean {
+    return lineups.some(l => l.kind === 'Probable');
+  }
+
+  // Muhtemel skor satırları: önce ilk yarı (varsa), sonra maç sonu.
+  protected likelyRows(f: ForecastResult): { title: string; scores: ScoreChance[] }[] {
+    const rows: { title: string; scores: ScoreChance[] }[] = [];
+    if (f.outcomes.likelyFirstHalfScores?.length) rows.push({ title: this.i18n.t('outcome.firstHalf'), scores: f.outcomes.likelyFirstHalfScores });
+    if (f.outcomes.likelyScores?.length) rows.push({ title: this.i18n.t('outcome.fullTime'), scores: f.outcomes.likelyScores });
+    return rows;
+  }
+
+  protected xgNum(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Form satırı ipucu: xG ve/veya PPDA açıklaması.
+  protected contextHint(c: TeamContext): string | null {
+    const hints = [
+      c.xgFor !== null || c.xgAgainst !== null ? this.i18n.t('context.xgHint') : '',
+      c.ppda !== null ? this.i18n.t('context.ppdaHint') : '',
+    ].filter(Boolean);
+    return hints.length ? hints.join(' ') : null;
+  }
   protected readonly absenceFootnote = absenceFootnote;
   protected readonly hasAbsenceList = hasAbsenceList;
   protected readonly sourceLabel = sourceLabel;
@@ -78,6 +107,8 @@ export class ForecastPanel {
     }
     if (c.xgFor !== null || c.xgAgainst !== null)
       parts.push(t('context.xg', { for: c.xgFor !== null ? num(c.xgFor) : '–', against: c.xgAgainst !== null ? num(c.xgAgainst) : '–' }));
+    if (c.ppda !== null)
+      parts.push(t('context.ppda', { n: num(c.ppda) }));
     return parts.join(' · ');
   }
 

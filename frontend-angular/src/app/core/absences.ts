@@ -1,4 +1,7 @@
-import type { AbsenceReport, AbsenceSource, LocalizedText, MatchSummary, PlayerPosition, RefereeInfo, TeamAbsence, TeamForm } from './types'
+import type {
+  AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchSummary, PlayerPosition, RefereeInfo, StatProjection, TeamAbsence,
+  TeamForm, TeamLineup
+} from './types'
 
 /*
  * Eksik oyuncuları ev/deplasman takımına göre gruplar ve etiketler. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Absences.ts = frontend-angular/src/app/core/absences.ts).
@@ -146,6 +149,7 @@ export interface TeamContext {
   goalsAgainst: number | null
   xgFor: number | null
   xgAgainst: number | null
+  ppda: number | null
   restDays: number | null
   previousCompetition: string | null
   congested: boolean
@@ -182,16 +186,65 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         goalsAgainst: f.venueGoalsAgainst,
         xgFor: f.xgFor,
         xgAgainst: f.xgAgainst,
+        ppda: f.ppda ?? null,
         restDays,
         previousCompetition: restDays !== null ? f.lastMatchCompetition ?? null : null,
         congested: restDays !== null && restDays <= CONGESTED_DAYS
       }
     })
     .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null
-      || c.xgFor !== null || c.xgAgainst !== null || c.restDays !== null)
+      || c.xgFor !== null || c.xgAgainst !== null || c.ppda !== null || c.restDays !== null)
     .sort((a, b) => Number(b.home) - Number(a.home))
 }
 
 // Formu olan takımlar (form satırı) ve dinlenme bilgisi olan takımlar (dinlenme satırı) ayrı gösterilir.
 export const hasFormLine = (c: TeamContext) =>
   c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.xgFor !== null || c.xgAgainst !== null
+  || c.ppda !== null
+
+/** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel. */
+export interface LineupView {
+  team: string
+  formation: string | null
+  kind: TeamLineup['kind']
+  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string }[]
+}
+
+// Ev sahibi önce; takım bazında resmi 11 muhtemelin yerine geçer. Hiç 11 yoksa boş (bölüm gösterilmez).
+export function matchLineups(f: ForecastResult): LineupView[] {
+  const official = f.lineups ?? []
+  const probable = f.absences?.lineups ?? []
+  return [f.match.homeTeam, f.match.awayTeam]
+    .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team))
+    .filter((l): l is TeamLineup => !!l)
+    .map(l => ({
+      team: l.team,
+      formation: l.formation,
+      kind: l.kind,
+      players: l.players.map(p => ({
+        name: p.name,
+        number: p.number ?? null,
+        position: p.position ?? null,
+        photo: p.photo ?? null,
+        initials: playerInitials(p.name)
+      }))
+    }))
+}
+
+/** Maçın beklenen golü (xG): modelin ev ve deplasman gol beklentisi. Biri yoksa null. */
+export function expectedGoals(stats: StatProjection[]): { home: number; away: number } | null {
+  const home = stats.find(s => s.metric === 'HomeGoals')?.expected
+  const away = stats.find(s => s.metric === 'AwayGoals')?.expected
+  return home != null && away != null ? { home, away } : null
+}
+
+/**
+ * Tahmin maç başlamadan en fazla bu kadar dakika önce üretildiyse "maç öncesi son durumla güncellendi" notu çıkar (maç öncesi yenileme varsayılan 60 dk; tarama 5 dk'da bir olduğundan pay bırakıldı).
+ */
+export const PRE_MATCH_UPDATED_MINUTES = 75
+
+export function updatedBeforeMatch(f: ForecastResult): boolean {
+  const kickoff = Date.parse(f.match.kickoff)
+  const generated = Date.parse(f.generatedAt)
+  return generated < kickoff && kickoff - generated <= PRE_MATCH_UPDATED_MINUTES * 60_000
+}

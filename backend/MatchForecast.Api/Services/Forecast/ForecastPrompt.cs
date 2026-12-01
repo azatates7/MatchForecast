@@ -6,8 +6,7 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Prompt metinleri tek yerde. Model artık bahis seçeneği seçmez; yalnızca metriklerin beklenen değerlerini (λ) verir.
- * Olasılıklar ve tahmin listesi kodda hesaplanır (ProjectionBuilder, PredictionSelector). Bu yüzden prompt'ta seçenek
- * listesi yoktur ve boyutu oranlı eski prompt'un küçük bir kesridir.
+ * Olasılıklar ve tahmin listesi kodda hesaplanır (ProjectionBuilder, PredictionSelector). Bu yüzden prompt'ta seçenek listesi yoktur ve boyutu oranlı eski prompt'un küçük bir kesridir.
  */
 public static class ForecastPrompt
 {
@@ -46,7 +45,11 @@ public static class ForecastPrompt
           bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol/xG ortalamalarını
           rakibin yediği gol/xG ile birlikte değerlendir; xG varsa gerçekleşen golden daha güvenilir say. Son 5 maç ve lig
           sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme. Az maça (ör. 5'ten az) dayanan ortalamaları lig
-          ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma.
+          ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma. PPDA varsa pres yoğunluğunu gösterir
+          (düşük = yoğun pres): yoğun pres yapan takım rakibin hücum kurgusunu bozar ve top kazanıp pozisyon üretir; etkisini
+          xG kadar büyük sayma.
+        - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
+          hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
         - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
           hesaba kat (özellikle rakibi 5 gün veya daha fazla dinlendiyse); gol beklentisini en fazla hafifçe ayarla, kadrosu
           geniş takımlarda etkiyi daha az say. Belirgin bir fark varsa ilgili reasoning'de kısaca an. Dinlenme satırı yoksa
@@ -70,7 +73,8 @@ public static class ForecastPrompt
         """;
 
     /// <param name="absences">Eksik oyuncu raporu; null ise bilgi alınamamış sayılır.</param>
-    public static string BuildUser(MatchSummary match, AbsenceReport? absences = null)
+    /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
+    public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sb = new StringBuilder();
@@ -82,6 +86,7 @@ public static class ForecastPrompt
         AppendRest(sb, match, absences?.Form);
         AppendReferee(sb, absences?.Referee);
         AppendAbsences(sb, match, absences);
+        AppendLineups(sb, match, officialLineups is { Count: > 0 } ? officialLineups : absences?.Lineups);
         sb.AppendLine();
         sb.AppendLine("Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
         return sb.ToString();
@@ -115,6 +120,8 @@ public static class ForecastPrompt
             }
             if (f.XgFor is not null || f.XgAgainst is not null)
                 parts.Add($"xG {(f.XgFor is { } xf ? N(xf) : "?")} / {(f.XgAgainst is { } xa ? N(xa) : "?")} (lehine / aleyhine)");
+            if (f.Ppda is { } ppda)
+                parts.Add($"PPDA {N(ppda)} (düşük = yoğun pres)");
             // Yalnızca dinlenme bilgisi olan takım form satırına girmez (o bilgi AppendRest'te).
             if (parts.Count > 0)
                 lines.Add($"- {f.Team}: {string.Join("; ", parts)}.");
@@ -205,7 +212,25 @@ public static class ForecastPrompt
         }
     }
 
-    // "M. Icardi (sakat, Diz sakatlığı)"
+    /*
+     * İlk 11: "- Galatasaray (resmi, 4-2-3-1): Muslera, ..." Hiç 11 yoksa satır eklenmez; yalnızca bir takımınki varsa o yazılır.
+     */
+    private static void AppendLineups(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamLineup>? lineups)
+    {
+        if (lineups is null || lineups.Count == 0)
+            return;
+        var lines = new[] { match.HomeTeam, match.AwayTeam }
+            .Select(team => lineups.FirstOrDefault(l => l.Team == team))
+            .OfType<TeamLineup>()
+            .Select(l => $"- {l.Team} ({(l.Kind == TeamLineup.Official ? "resmi" : "muhtemel")}{(l.Formation is { } f ? $", {f}" : "")}): {string.Join(", ", l.Players.Select(p => p.Name))}")
+            .ToList();
+        if (lines.Count == 0)
+            return;
+        sb.AppendLine("İlk 11:");
+        lines.ForEach(l => sb.AppendLine(l));
+    }
+
+    // "M. Icardi (forvet, sakat, Diz sakatlığı)"; mevki kadrodan eşleştiyse yazılır.
     private static string Describe(TeamAbsence p)
     {
         var status = p.Status switch
@@ -215,6 +240,14 @@ public static class ForecastPrompt
             TeamAbsence.Injured => "sakat",
             _ => "şüpheli"
         };
-        return string.IsNullOrWhiteSpace(p.Reason.Tr) ? $"{p.Player} ({status})" : $"{p.Player} ({status}, {p.Reason.Tr})";
+        var position = p.Position switch
+        {
+            SquadPlayer.Goalkeeper => "kaleci, ",
+            SquadPlayer.Defender => "defans, ",
+            SquadPlayer.Midfielder => "orta saha, ",
+            SquadPlayer.Attacker => "forvet, ",
+            _ => ""
+        };
+        return string.IsNullOrWhiteSpace(p.Reason.Tr) ? $"{p.Player} ({position}{status})" : $"{p.Player} ({position}{status}, {p.Reason.Tr})";
     }
 }

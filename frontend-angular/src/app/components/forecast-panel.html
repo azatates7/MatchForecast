@@ -22,13 +22,23 @@
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
       <h2 class="fixture-title">
-        <span>{{ m.homeTeam }}</span>
+        <span class="fixture-team">
+          {{ m.homeTeam }}
+          @if (f?.coaches?.home; as coach) {
+            <small class="fixture-coach"><abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>{{ coach }}</small>
+          }
+        </span>
         @if (score(m); as s) {
           <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
         } @else {
           <span class="vs">–</span>
         }
-        <span>{{ m.awayTeam }}</span>
+        <span class="fixture-team">
+          {{ m.awayTeam }}
+          @if (f?.coaches?.away; as coach) {
+            <small class="fixture-coach"><abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>{{ coach }}</small>
+          }
+        </span>
       </h2>
       <!-- Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). -->
       @if (isLiveMatch(m)) {
@@ -53,6 +63,11 @@
     }
 
     @if (f) {
+      @if (f.preMatchRefreshAt) {
+        <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
+      } @else if (updatedBeforeMatch(f)) {
+        <p class="prematch-note">{{ i18n.t('forecast.preMatchUpdated', { time: checkedAt(f.generatedAt) }) }}</p>
+      }
       @if (i18n.loc(f.summary); as summary) {
         <p class="summary">{{ summary }}</p>
       }
@@ -77,7 +92,7 @@
                         </span>
                       }
                       @if (contextDetails(c); as details) {
-                        <span class="context-muted" [attr.title]="c.xgFor !== null || c.xgAgainst !== null ? i18n.t('context.xgHint') : null">{{ details }}</span>
+                        <span class="context-muted" [attr.title]="contextHint(c)">{{ details }}</span>
                       }
                     </p>
                   }
@@ -220,6 +235,49 @@
         </section>
       }
 
+      @let lineups = matchLineups(f);
+      @if (lineups.length > 0) {
+        <!-- İlk 11: takım başına resmi 11 ya da yoksa basının muhtemel 11'i. -->
+        <section class="absences lineups">
+          <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
+          @if (hasProbable(lineups)) {
+            <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
+          }
+          <div class="absences-grid">
+            @for (l of lineups; track l.team) {
+              <div class="absences-team">
+                <div class="lineup-head">
+                  <h4>{{ l.team }}</h4>
+                  @if (l.formation) {
+                    <span class="lineup-formation">{{ l.formation }}</span>
+                  }
+                  <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
+                    {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
+                  </span>
+                </div>
+                <ol class="lineup-list">
+                  @for (p of l.players; track p.name) {
+                    <li>
+                      <span class="lineup-number">{{ p.number ?? '' }}</span>
+                      <span class="absence-photo" aria-hidden="true">
+                        {{ p.initials }}
+                        @if (p.photo) {
+                          <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                        }
+                      </span>
+                      <span>{{ p.name }}</span>
+                      @if (p.position) {
+                        <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
+                      }
+                    </li>
+                  }
+                </ol>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
       <section class="outcomes">
         @for (b of resultBars(f); track b.title) {
           <div class="result">
@@ -241,6 +299,27 @@
                 </span>
               }
             </p>
+          </div>
+        }
+        <!-- Muhtemel skor: zaman sırasıyla önce ilk yarı, sonra maç sonu; altında maçın xG'si -->
+        @let xg = expectedGoals(f.stats);
+        @if (f.outcomes.likelyScores?.length || xg) {
+          <div class="likely-block">
+            <p class="result-title">{{ i18n.t('outcome.likely') }}</p>
+            @for (row of likelyRows(f); track row.title) {
+              <p class="likely" [title]="i18n.t('outcome.likelyHint')">
+                <span class="likely-key">{{ row.title }}</span>
+                @for (s of row.scores; track s.home + '-' + s.away) {
+                  <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
+                }
+              </p>
+            }
+            @if (xg) {
+              <p class="likely" [title]="i18n.t('outcome.xgHint')">
+                <span class="likely-key">{{ i18n.t('outcome.xg') }}</span>
+                <span>{{ f.match.homeTeam }} <strong>{{ xgNum(xg.home) }}</strong> – <strong>{{ xgNum(xg.away) }}</strong> {{ f.match.awayTeam }}</span>
+              </p>
+            }
           </div>
         }
         <p class="btts">

@@ -287,4 +287,39 @@ public class ForecastServiceTests
         Assert.Equal(8, result.Match.Id);
         Assert.NotEmpty(result.Predictions);
     }
+
+    // ---- Okuma anı: maç öncesi yenileme zamanı ve resmi 11 ----
+
+    private static ForecastResult Result(MatchSummary match, DateTimeOffset generatedAt) =>
+        new(match, LocalizedText.Of("x", "x"), new OutcomeProbabilities(50, 25, 25, 55, null, null, null), [], [], generatedAt);
+
+    [Fact]
+    public async Task WithLiveDetails_AddsPreMatchRefreshTime_OnlyWhenScheduledAndNotYetDue()
+    {
+        var kickoff = DateTimeOffset.Now.AddHours(3);
+        var match = new MatchSummary(1, kickoff, "Serie A", "Italy", "Inter", "Milan", "NS");
+        var service = CreateService();
+
+        var scheduled = await service.WithLiveDetailsAsync(Result(match, DateTimeOffset.Now), true, CancellationToken.None);
+        var notScheduled = await service.WithLiveDetailsAsync(Result(match, DateTimeOffset.Now), false, CancellationToken.None);
+        var soon = await service.WithLiveDetailsAsync(Result(match with { Kickoff = DateTimeOffset.Now.AddMinutes(30) }, DateTimeOffset.Now), true, CancellationToken.None);
+
+        Assert.Equal(kickoff.AddMinutes(-60), scheduled.PreMatchRefreshAt);
+        Assert.Null(notScheduled.PreMatchRefreshAt);
+        Assert.Null(soon.PreMatchRefreshAt); // yenileme zamanı geçti
+        // Maça 3 saat varken resmi 11 sorulmaz (henüz açıklanmaz; kota harcanmasın).
+        _mockOdds.Verify(o => o.GetLineupsAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task WithLiveDetails_AttachesOfficialLineups_NearKickoff()
+    {
+        var match = new MatchSummary(1, DateTimeOffset.Now.AddMinutes(25), "Serie A", "Italy", "Inter", "Milan", "NS");
+        var lineup = new TeamLineup("Inter", "3-5-2", Enumerable.Range(1, 11).Select(i => new LineupPlayer($"P{i}")).ToList(), TeamLineup.Official);
+        _mockOdds.Setup(o => o.GetLineupsAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamLineup>)[lineup]);
+
+        var result = await CreateService().WithLiveDetailsAsync(Result(match, DateTimeOffset.Now.AddHours(-2)), true, CancellationToken.None);
+
+        Assert.Same(lineup, Assert.Single(result.Lineups!));
+    }
 }

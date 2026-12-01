@@ -579,6 +579,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 .fixture-title .vs { color: var(--pitch); }
+/* Takım adı ve altında teknik direktör (Maçkolik tarzı) */
+.fixture-team { display: inline-flex; flex-direction: column; }
+.fixture-coach { font-family: var(--font-body); font-size: 0.85rem; font-weight: 500; line-height: 1.3; color: var(--muted); letter-spacing: 0; }
+.fixture-coach abbr { text-decoration: none; font-weight: 700; margin-right: 0.3rem; }
+.prematch-note { margin: -0.75rem 0 1.25rem; font-size: 0.85rem; color: var(--muted); }
 .fixture-title .fixture-score { color: var(--pitch); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fixture-live { margin: -0.6rem 0 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .fixture-live-note { color: var(--muted); font-size: 0.82rem; }
@@ -718,6 +723,21 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .legend-dot { width: 0.65rem; height: 0.65rem; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.5); }
 
 .btts { margin: 0; font-size: 0.95rem; }
+/* Muhtemel skor ve maç xG'si (sonuç çubuklarının altında) */
+.likely { margin: 0; font-size: 0.95rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
+.likely-key { color: var(--muted); font-size: 0.85rem; min-width: 7.5rem; }
+.likely-score { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.likely-score strong { margin-right: 0.2rem; }
+
+/* İlk 11: eksik oyuncu kartlarıyla aynı ızgara */
+.lineup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
+.lineup-head h4 { margin: 0; font-size: 0.95rem; }
+.lineup-formation { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.lineup-official { border-color: var(--pitch); color: var(--pitch); }
+.lineup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.lineup-list li { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+.lineup-number { min-width: 1.4rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+.lineup-list .absence-photo { width: 1.6rem; height: 1.6rem; font-size: 0.6rem; }
 
 /* İstatistik tablosu: dar ekranda yatay kaydırılır, sayfa taşmaz */
 .stats-scroll { overflow-x: auto; }

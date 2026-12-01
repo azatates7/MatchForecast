@@ -13,4 +13,10 @@ public interface IOddsProvider
 
     // Takımın güncel kadrosu (eksik oyuncu mevkisi ve fotoğrafı için). Sağlayıcı desteklemiyorsa veya kadro yoksa boş liste.
     Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct);
+
+    // Takımın şu anki teknik direktörünün adı; bilinmiyorsa null.
+    Task<string?> GetCoachAsync(int teamId, CancellationToken ct);
+
+    // Maçın resmi ilk 11'leri (Kind = Official); henüz açıklanmadıysa veya sağlayıcı desteklemiyorsa boş liste.
+    Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct);
 }

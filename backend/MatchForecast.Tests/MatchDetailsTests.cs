@@ -1,0 +1,211 @@
+using System.Text.Json;
+using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Absences;
+using MatchForecast.Api.Services.ApiFootball;
+using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
+using MatchForecast.Models.Common;
+using MatchForecast.Models.Response;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MatchForecast.Tests;
+
+// Muhtemel skor, teknik direktör, resmi/muhtemel 11, PPDA, maç öncesi yenileme zamanı ve iş geçmişi (job_runs).
+public class MatchDetailsTests
+{
+    private static readonly MatchSummary Match = new(1, DateTimeOffset.Now.AddHours(3), "Süper Lig", "Turkey", "Galatasaray", "Fenerbahce", "NS",
+        HomeTeamId: 645, AwayTeamId: 611);
+
+    // ---- Muhtemel skor (Dixon-Coles tablosu; beklenen değerler Python ile hesaplandı) ----
+
+    [Fact]
+    public void Projection_ListsMostLikelyScores()
+    {
+        var ai = new AiStatsResponse("x", "x", new AiMetric(1.6, "a"), new AiMetric(1.0, "b"), new AiMetric(1.1, "c"),
+            new AiMetric(10.2, "d"), new AiMetric(4.6, "e"), new AiMetric(0.2, "f"));
+
+        var outcomes = ProjectionBuilder.Build(ai, new ForecastOptions(), NullLogger.Instance).Outcomes;
+
+        Assert.Equal(3, outcomes.LikelyScores!.Count);
+        Assert.Equal(new ScoreChance(1, 1, 13), outcomes.LikelyScores[0]);
+        Assert.Equal(new ScoreChance(1, 0, 11), outcomes.LikelyScores[1]);
+        Assert.Equal(new[] { new ScoreChance(0, 0, 34), new ScoreChance(1, 0, 22), new ScoreChance(0, 1, 13) }, outcomes.LikelyFirstHalfScores);
+    }
+
+    [Fact]
+    public void Projection_WithoutFirstHalf_HasNoFirstHalfScores()
+    {
+        var ai = new AiStatsResponse("x", "x", new AiMetric(1.6, "a"), new AiMetric(1.0, "b"), null, null, null, null);
+
+        var outcomes = ProjectionBuilder.Build(ai, new ForecastOptions(), NullLogger.Instance).Outcomes;
+
+        Assert.NotNull(outcomes.LikelyScores);
+        Assert.Null(outcomes.LikelyFirstHalfScores);
+    }
+
+    // ---- Teknik direktör (/coachs) ----
+
+    [Fact]
+    public void ParseCoach_PicksCurrentCoachOfTheTeam()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "response": [
+              { "name": "Eski Hoca", "career": [ { "team": { "id": 645 }, "start": "2020-07-01", "end": "2022-06-30" } ] },
+              { "name": "O. Buruk", "career": [ { "team": { "id": 645 }, "start": "2022-06-10", "end": null },
+                                                 { "team": { "id": 1 }, "start": "2018-01-01", "end": "2022-06-01" } ] },
+              { "name": "Başka Takımda", "career": [ { "team": { "id": 7 }, "start": "2024-01-01", "end": null } ] } ] }
+            """);
+
+        Assert.Equal("O. Buruk", ApiFootballOddsProvider.ParseCoach(doc.RootElement, 645));
+        Assert.Null(ApiFootballOddsProvider.ParseCoach(doc.RootElement, 999));
+    }
+
+    // ---- Resmi 11 (/fixtures/lineups) ----
+
+    [Fact]
+    public void ParseLineups_ReadsOfficialStartingElevens_AndSkipsIncomplete()
+    {
+        var eleven = string.Join(",", Enumerable.Range(1, 11).Select(i =>
+            $$"""{ "player": { "id": {{100 + i}}, "name": "Oyuncu {{i}}", "number": {{i}}, "pos": "{{(i == 1 ? "G" : i <= 5 ? "D" : i <= 9 ? "M" : "F")}}" } }"""));
+        using var doc = JsonDocument.Parse($$"""
+            { "response": [
+              { "team": { "name": "Galatasaray" }, "coach": { "name": "O. Buruk" }, "formation": "4-4-2", "startXI": [ {{eleven}} ] },
+              { "team": { "name": "Fenerbahce" }, "formation": "4-2-3-1", "startXI": [ { "player": { "id": 1, "name": "Tek" } } ] } ] }
+            """);
+
+        var lineup = Assert.Single(ApiFootballOddsProvider.ParseLineups(doc.RootElement));
+
+        Assert.Equal(("Galatasaray", "4-4-2", TeamLineup.Official, "O. Buruk"), (lineup.Team, lineup.Formation, lineup.Kind, lineup.Coach));
+        Assert.Equal(11, lineup.Players.Count);
+        Assert.Equal((SquadPlayer.Goalkeeper, 1, "https://media.api-sports.io/football/players/101.png"),
+            (lineup.Players[0].Position, lineup.Players[0].Number, lineup.Players[0].Photo));
+        Assert.Equal(SquadPlayer.Attacker, lineup.Players[10].Position);
+    }
+
+    // ---- Muhtemel 11 (Gemini araması) ----
+
+    private static JsonElement Json(string s) => JsonDocument.Parse(s).RootElement.Clone();
+
+    private static string Names(string prefix, int count = 11) =>
+        string.Join(",", Enumerable.Range(1, count).Select(i => $"\"{prefix} {i}\""));
+
+    [Fact]
+    public void ParseProbableLineups_KeepsFullElevens_EnrichesFromSquad_AndDropsContradictions()
+    {
+        var squads = new Dictionary<string, IReadOnlyList<SquadPlayer>>
+        {
+            ["Galatasaray"] = [new SquadPlayer(501, "G. Oyuncu 1", SquadPlayer.Goalkeeper, 1, "https://media.api-sports.io/football/players/501.png")]
+        };
+        var raw = Json($$"""
+            [ { "team": "Galatasaray", "formation": "4-2-3-1", "players": [ {{Names("Gs Oyuncu")}} ] },
+              { "team": "Fenerbahce", "formation": "4-4-2", "players": [ {{Names("Fb Oyuncu")}} ] },
+              { "team": "Başka Takım", "players": [ {{Names("X")}} ] } ]
+            """);
+        // Fenerbahçe'nin 11'inde cezalı listesindeki oyuncu var: model kendiyle çelişiyor, o 11 atılır.
+        var absences = new[] { new TeamAbsence("Fenerbahce", "Fb Oyuncu 3", TeamAbsence.Suspended, LocalizedText.Of("Kırmızı kart", null)) };
+
+        var lineups = GeminiAbsenceResearcher.ParseLineups(raw, Match, squads, absences);
+
+        var gs = Assert.Single(lineups);
+        Assert.Equal(("Galatasaray", "4-2-3-1", TeamLineup.Probable), (gs.Team, gs.Formation, gs.Kind));
+        Assert.Equal((501, 1, SquadPlayer.Goalkeeper), (gs.Players[0].PlayerId, gs.Players[0].Number, gs.Players[0].Position));
+        Assert.Null(gs.Players[1].PlayerId);
+    }
+
+    [Fact]
+    public void ParseProbableLineups_DropsTeamsWithoutElevenPlayers()
+    {
+        var raw = Json($$"""[ { "team": "Galatasaray", "formation": "4-2-3-1", "players": [ {{Names("Gs", 10)}} ] } ]""");
+
+        Assert.Empty(GeminiAbsenceResearcher.ParseLineups(raw, Match, new Dictionary<string, IReadOnlyList<SquadPlayer>>()));
+    }
+
+    [Theory]
+    [InlineData("4-2-3-1", "4-2-3-1")]
+    [InlineData(" 3-5-2 ", "3-5-2")]
+    [InlineData("4-4-3", null)]   // toplam 11
+    [InlineData("442", null)]
+    [InlineData(null, null)]
+    public void NormalizeFormation_AcceptsOnlyTenOutfieldPlayers(string? input, string? expected) =>
+        Assert.Equal(expected, GeminiAbsenceResearcher.NormalizeFormation(input));
+
+    // ---- PPDA ----
+
+    [Fact]
+    public void ParseForm_ReadsPpda_WithinRange()
+    {
+        var raw = Json("""
+            [ { "team": "Galatasaray", "last5": "WWDLW", "ppda": 8.7 },
+              { "team": "Fenerbahce", "last5": "WDWWL", "ppda": 95 } ]
+            """);
+
+        var form = GeminiAbsenceResearcher.ParseForm(raw, Match);
+
+        Assert.Equal(8.7, form[0].Ppda);
+        Assert.Null(form[1].Ppda);
+    }
+
+    [Fact]
+    public void Prompt_IncludesPpda_Lineups_AndAbsentPlayerPosition()
+    {
+        var lineup = new TeamLineup("Galatasaray", "4-2-3-1",
+            Enumerable.Range(1, 11).Select(i => new LineupPlayer($"Gs {i}")).ToList(), TeamLineup.Probable);
+        var report = new AbsenceReport(AbsenceReport.Ready,
+            [new TeamAbsence("Fenerbahce", "E. Dzeko", TeamAbsence.Injured, LocalizedText.Of("Kas", null), Position: SquadPlayer.Attacker)],
+            [], DateTimeOffset.Now,
+            Form: [new TeamForm("Galatasaray", "WWDLW", null, null, null, null, null, null, Ppda: 8.7)],
+            Lineups: [lineup]);
+
+        var prompt = ForecastPrompt.BuildUser(Match, report);
+
+        Assert.Contains("PPDA 8,7 (düşük = yoğun pres)", prompt);
+        Assert.Contains("- Galatasaray (muhtemel, 4-2-3-1): Gs 1, Gs 2", prompt);
+        Assert.Contains("E. Dzeko (forvet, sakat, Kas)", prompt);
+
+        // Resmi 11 verilirse muhtemel yerine o yazılır.
+        var official = lineup with { Kind = TeamLineup.Official };
+        Assert.Contains("- Galatasaray (resmi, 4-2-3-1)", ForecastPrompt.BuildUser(Match, report, [official]));
+    }
+
+    // ---- Maç öncesi yenileme ----
+
+    [Theory]
+    [InlineData(61, "NS", false)]  // henüz erken
+    [InlineData(60, "NS", true)]
+    [InlineData(30, "NS", true)]   // kesinti sonrası geç kalınmış: hâlâ anlamlı
+    [InlineData(4, "NS", false)]   // çok geç
+    [InlineData(30, "PST", false)] // ertelendi
+    [InlineData(30, "1H", false)]
+    public void PreMatch_IsDue_OnlyInsideTheWindow(int minutesLeft, string status, bool expected)
+    {
+        var now = DateTimeOffset.Now;
+        var match = Match with { Kickoff = now.AddMinutes(minutesLeft), Status = status };
+
+        Assert.Equal(expected, PreMatchRefreshJob.IsDue(match, now, 60));
+    }
+
+    // ---- İş geçmişi (job_runs) ----
+
+    [Fact]
+    public async Task JobRunStore_KeepsRunsPerJob_NewestFirst()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        var store = new JobRunStore(db, NullLogger<JobRunStore>.Instance);
+        var t0 = DateTimeOffset.Now.AddDays(-2);
+        for (var i = 0; i < 5; i++)
+            await store.AddAsync(JobRunNames.DailyForecasts, new DailyForecastRunResponse(t0.AddHours(i), t0.AddHours(i).AddMinutes(3),
+                i == 4, i == 4 ? "root" : null, 7, 7 - i % 2, 0, i == 3 ? ["A – B"] : []));
+        await store.AddAsync(JobRunNames.PreMatch, new DailyForecastRunResponse(t0, t0, true, null, 2, 2, 0, []));
+
+        var recent = await store.RecentAsync(JobRunNames.DailyForecasts, 3, CancellationToken.None);
+
+        Assert.Equal(3, recent.Count);
+        Assert.Equal("root", recent[0].TriggeredBy);
+        Assert.Equal(t0.AddHours(4).ToUnixTimeSeconds(), recent[0].StartedAt.ToUnixTimeSeconds());
+        Assert.Equal(new[] { "A – B" }, recent[1].Failed);
+        Assert.Single(await store.RecentAsync(JobRunNames.PreMatch, 5, CancellationToken.None));
+    }
+}

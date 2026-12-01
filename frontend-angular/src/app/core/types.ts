@@ -66,6 +66,38 @@ export interface OutcomeProbabilities {
   firstHalfAway: number | null
   /** Maçta en az bir penaltı olasılığı; model vermediyse veya eski kayıtsa yok */
   penaltyYes?: number | null
+  /** En olası 3 maç sonu / ilk yarı skoru (olasılığa göre azalan); eski kayıtta yok */
+  likelyScores?: ScoreChance[] | null
+  likelyFirstHalfScores?: ScoreChance[] | null
+}
+
+export interface ScoreChance {
+  home: number
+  away: number
+  percent: number
+}
+
+/** Teknik direktörler (API-Football); bulunamayan null */
+export interface MatchCoaches {
+  home: string | null
+  away: string | null
+}
+
+/** İlk 11: Official = resmi (API-Football, maçtan ~30 dk önce), Probable = basının muhtemel 11'i (arama) */
+export interface TeamLineup {
+  team: string
+  formation: string | null
+  players: LineupPlayer[]
+  kind: 'Official' | 'Probable'
+  coach?: string | null
+}
+
+export interface LineupPlayer {
+  name: string
+  number?: number | null
+  position?: PlayerPosition | null
+  playerId?: number | null
+  photo?: string | null
 }
 
 export interface ForecastResult {
@@ -79,6 +111,11 @@ export interface ForecastResult {
   absences?: AbsenceReport | null
   /** Model ile bahis piyasasının karşılaştırması; yalnızca forecast.market yetkisi olanlara (Admin) gelir */
   market?: MarketComparison | null
+  coaches?: MatchCoaches | null
+  /** Resmi ilk 11'ler (maça yakın açıklandıysa); muhtemel 11'ler absences.lineups'ta */
+  lineups?: TeamLineup[] | null
+  /** Maç öncesi otomatik yeniden analizin planlandığı zaman; yoksa planlı yenileme yok veya zamanı geçti */
+  preMatchRefreshAt?: string | null
 }
 
 export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'
@@ -363,6 +400,10 @@ export interface DailyForecastJobStatus {
   running: DailyForecastProgress | null
   /** Son çalışmalar, en yeni önce (en fazla 3) */
   recentRuns: DailyForecastRun[]
+  /** Maç öncesi tekil yenileme: açık mı, kaç dk kala ve son çalışmaları (en fazla 5) */
+  preMatchEnabled?: boolean
+  preMatchMinutes?: number
+  recentPreMatchRuns?: DailyForecastRun[] | null
 }
 
 export interface KafkaDlqReplayResult {
@@ -381,6 +422,8 @@ export interface AbsenceReport {
   referee?: RefereeInfo | null
   /** Aynı aramada bulunan takım formu ve son maç tarihi (maç bağlamı kartı); bulunamayan takım listede yok. */
   form?: TeamForm[] | null
+  /** Aynı aramada bulunan muhtemel 11'ler */
+  lineups?: TeamLineup[] | null
 }
 
 /**
@@ -397,6 +440,8 @@ export interface TeamForm {
   xgAgainst: number | null
   lastMatchDate?: string | null
   lastMatchCompetition?: string | null
+  /** Sezon PPDA (düşük = yoğun pres); bulunamadıysa null */
+  ppda?: number | null
 }
 
 /**

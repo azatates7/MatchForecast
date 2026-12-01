@@ -346,6 +346,7 @@ try
             ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
         });
     builder.Services.AddScoped<ForecastService>();
+    builder.Services.AddScoped<JobRunStore>();
     builder.Services.AddSingleton<ForecastDailyLimit>();
 
     // Girişte günün Süper Lig tahminlerini arka planda önceden üretir (Forecast:PrewarmOnLogin).
@@ -365,9 +366,10 @@ try
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UseInMemoryStorage());
-        // Tek worker: AI'a aynı anda tek istek gider, iş sırayla ilerler.
-        builder.Services.AddHangfireServer(o => o.WorkerCount = 1);
+        // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı: gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
+        builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
         builder.Services.AddScoped<DailyForecastJob>();
+        builder.Services.AddScoped<PreMatchRefreshJob>();
     }
 
     // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
@@ -503,7 +505,13 @@ try
 
     // Zamanlama: DailyForecast:Times (panelden yönetilir) veya eski DailyForecast:Cron; ayrıntılar DailyForecastSchedule'da.
     if (dailyForecast.Enabled)
-        DailyForecastSchedule.Register(app.Services.GetRequiredService<IRecurringJobManager>(), dailyForecast);
+    {
+        var recurring = app.Services.GetRequiredService<IRecurringJobManager>();
+        DailyForecastSchedule.Register(recurring, dailyForecast);
+        // Maç öncesi yenileme (Forecast:PreMatchRefresh); 5 dakikada bir tarar.
+        PreMatchRefreshJob.Register(recurring,
+            app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
+    }
 
     app.UseCors();
 
