@@ -8,7 +8,8 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { liveScore, minuteLabel } from './MatchStatus'
+import { halftimeScore, liveScore, minuteLabel } from './MatchStatus'
+import MatchEvents from './MatchEvents'
 
 interface Props {
   match: MatchSummary | null
@@ -528,11 +529,15 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {score
               ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
               : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
+            {score && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
         </h2>
       </header>
+
+      {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
+      <MatchEvents match={match} />
 
       {loading && <p className="note pulse">{t('forecast.loading')}</p>}
 

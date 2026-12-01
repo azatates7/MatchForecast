@@ -9,7 +9,8 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { liveScore, minuteLabel } from '../core/match-status';
+import { halftimeScore, liveScore, minuteLabel } from '../core/match-status';
+import { MatchEvents } from '../core/match-events';
 import { StatsTable } from './stats-table';
 
 interface ResultBar {
@@ -21,7 +22,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable],
+  imports: [StatsTable, MatchEvents],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -196,6 +197,12 @@ export class ForecastPanel {
   }
 
   // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
+  // İkinci yarıdan itibaren skorun altında "(İY 3-1)".
+  protected halftime(m: MatchSummary): string | null {
+    const score = halftimeScore(m);
+    return score ? this.i18n.t('fixture.halftime', { score }) : null;
+  }
+
   protected minute(m: MatchSummary): string {
     this.i18n.lang();
     return minuteLabel(m, this.fetchedAt() ?? Date.now(), this.now() ?? Date.now());

@@ -7,6 +7,8 @@ namespace MatchForecast.Models.Response;
 /// <param name="AwayGoals">Skor (API-Football goals.away); maç başlamadıysa null.</param>
 /// <param name="HomeTeamId">API-Football takım id'si (teams.home.id); kadro (eksik oyuncu fotoğrafı/mevkisi) için. Eski önbellekte veya diğer sağlayıcılarda null.</param>
 /// <param name="AwayTeamId">API-Football takım id'si (teams.away.id); yoksa null.</param>
+/// <param name="HalftimeHome">İlk yarı skoru (score.halftime.home); ilk yarı bitmediyse null.</param>
+/// <param name="HalftimeAway">İlk yarı skoru (score.halftime.away); ilk yarı bitmediyse null.</param>
 public sealed record MatchSummary(
     int Id,
     DateTimeOffset Kickoff,
@@ -21,4 +23,6 @@ public sealed record MatchSummary(
     int? HomeGoals = null,
     int? AwayGoals = null,
     int? HomeTeamId = null,
-    int? AwayTeamId = null);
+    int? AwayTeamId = null,
+    int? HalftimeHome = null,
+    int? HalftimeAway = null);

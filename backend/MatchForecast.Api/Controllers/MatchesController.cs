@@ -87,6 +87,18 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /// <summary>Maç için AI tahmini üretir (gol/korner/kart beklentileri ve 10 tahmin); refresh=true ise önbelleği atlar.</summary>
+    // Canlı veya bitmiş maçın olayları: gol (skor, asist), kart, oyuncu değişikliği, penaltı, VAR. Başlamamış maçta boş.
+    // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
+    // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
+    [HttpGet("{id:int}/events")]
+    public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        return Ok(await odds.GetEventsAsync(match, ct));
+    }
+
     [HttpGet("{id:int}/forecast")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
     public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken ct)

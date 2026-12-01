@@ -19,4 +19,7 @@ public interface IOddsProvider
 
     // Maçın resmi ilk 11'leri (Kind = Official); henüz açıklanmadıysa veya sağlayıcı desteklemiyorsa boş liste.
     Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct);
+
+    // Canlı veya bitmiş maçın olayları (gol, asist, kart, oyuncu değişikliği, penaltı, VAR); başlamamışsa boş liste.
+    Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct);
 }

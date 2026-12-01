@@ -58,6 +58,9 @@
                 <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
                 <!-- Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir) -->
                 <span class="fixture-day match-live" [title]="i18n.t('forecast.liveNote')">{{ minute(m) }}</span>
+                @if (halftime(m); as ht) {
+                  <span class="fixture-ht">{{ ht }}</span>
+                }
               } @else {
                 <span class="fixture-time">{{ checkedAt(m.kickoff) }}</span>
                 <span class="fixture-day">{{ kickoffDayLabel(m) }}</span>
@@ -67,6 +70,9 @@
         }
       </h2>
     </header>
+
+    <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
+    <app-match-events [match]="m" />
 
     @if (loading()) {
       <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>

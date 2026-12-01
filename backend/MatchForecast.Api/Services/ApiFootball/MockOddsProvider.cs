@@ -45,6 +45,9 @@ public sealed class MockOddsProvider : IOddsProvider
     public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<TeamLineup>>([]);
 
+    public Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MatchEvent>>([]);
+
     public Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
         var s = Seed.FirstOrDefault(x => x.Id == fixtureId);

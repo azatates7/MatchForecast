@@ -264,6 +264,15 @@ saati) zamanında çalışır.
 **Tahminlerin kaydı:** Üretilen her tahmin `forecasts` tablosuna da yazılır (maç başına tek satır, `result_json` jsonb).
 Okuma Redis'ten yapılır; tablo isabet takibi ve analiz içindir.
 
+**Canlı maç olayları:** `GET /api/matches/{id}/events` canlı veya bitmiş maçın olaylarını döner (API-Football
+`/fixtures/events`): gol (o anki skor, asist), kendi kalesine gol, penaltı golü / kaçan penaltı, sarı / kırmızı / ikinci sarı (gerekçesiyle),
+oyuncu değişikliği (giren/çıkan), VAR kararı. Başlamamış maçta API çağrılmaz. Önbellek `events:v1:{id}`: canlıda 60 sn,
+bitmişte 12 saat; ekran canlıda dakikada bir sorar (maç başına dakikada en fazla 1 API isteği).
+- Oyuncu değişikliğinde giren/çıkan ayrımı sahadaki oyunculardan yapılır (resmi ilk 11 ile başlar, her değişiklikte güncellenir);
+  kadro yoksa API'nin `player` alanı çıkan sayılır. Kendi kalesine golün hangi takıma yazıldığı maçın güncel skoruyla tutan
+  yoruma göre seçilir. Penaltı atışları listelenmez.
+- İlk yarı skoru `score.halftime`'dan (`MatchSummary.HalftimeHome/Away`); ikinci yarıdan itibaren skorun altında "(İY 3-1)".
+
 **Transfermarkt bağlantıları:** Kulüp logosu ve oyuncu fotoğrafları (eksikler, ilk 11 listesi ve saha görünümü) yeni
 sekmede Transfermarkt'ı açar. Bağlantı `GET /api/links/transfermarkt/{team|player}/{apiFootballId}?name=&lang=` ucuna
 gider (anonim; yeni sekme token göndermez). Uç `transfermarkt_links` tablosunda eşleşme varsa profile

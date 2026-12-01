@@ -1,4 +1,4 @@
-import type { MatchSummary } from './types'
+import type { MatchEvent, MatchSummary } from './types'
 import { t } from './i18n/i18n'
 import type { MessageKey } from './i18n/messages'
 
@@ -25,7 +25,8 @@ export const liveScore = (m: MatchSummary): [number, number] | null =>
 
 /**
  * Canlı maçın dakika etiketi, ör. "37'", "45+2'", "İY" / "HT".
- * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.
+ * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre
+ * dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.
  */
 export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): string {
   if (PAUSED[m.status]) return t(PAUSED[m.status])
@@ -37,6 +38,101 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
   const total = m.elapsed + (m.elapsedExtra ?? 0) + sinceFetch
 
   return total > limit ? `${limit}+${total - limit}'` : `${total}'`
+}
+
+// Bitmiş maç durumları (backend MatchStatus.Finished ile aynı); olaylar bitmiş maçta da gösterilir.
+const FINISHED = new Set(['FT', 'AET', 'PEN'])
+export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
+
+// İlk yarı bittiyse (devre arası hariç: o an skor zaten ilk yarı skoru) ilk yarı skoru "3-1"; yoksa null.
+const AFTER_HALFTIME = new Set(['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'])
+export const halftimeScore = (m: MatchSummary): string | null =>
+  AFTER_HALFTIME.has(m.status) && m.halftimeHome != null && m.halftimeAway != null ? `${m.halftimeHome}-${m.halftimeAway}` : null
+
+/** Olay dakikası: "22'", "45+2'". */
+export const eventMinute = (minute: number, extra: number | null) => (extra ? `${minute}+${extra}'` : `${minute}'`)
+
+/**
+ * Kart gerekçesi / VAR kararı (API İngilizce verir) için sözlük anahtarı; tanınmayan metin olduğu gibi gösterilir (null).
+ */
+export function eventDetailKey(detail: string | null): MessageKey | null {
+  const d = detail?.toLowerCase() ?? ''
+  if (!d) return null
+  if (d.includes('goal cancelled') || d.includes('goal disallowed'))
+    return d.includes('offside') ? 'events.detail.goalCancelledOffside' : 'events.detail.goalCancelled'
+  if (d.includes('goal confirmed')) return 'events.detail.goalConfirmed'
+  if (d.includes('penalty confirmed')) return 'events.detail.penaltyConfirmed'
+  if (d.includes('penalty cancelled')) return 'events.detail.penaltyCancelled'
+  if (d.includes('card upgrade') || d.includes('red card')) return 'events.detail.cardUpgrade'
+  if (d.includes('foul')) return 'events.detail.foul'
+  if (d.includes('argument')) return 'events.detail.argument'
+  if (d.includes('time wasting')) return 'events.detail.timeWasting'
+  if (d.includes('handball')) return 'events.detail.handball'
+  if (d.includes('unsportsmanlike')) return 'events.detail.unsportsmanlike'
+  if (d.includes('simulation')) return 'events.detail.simulation'
+  if (d.includes('violent')) return 'events.detail.violent'
+  return null
+}
+
+/*
+ * Zaman çizelgesi satırı: ya ayraç (Başlama / İY / MS) ya da olay. Olayda metinler hazırdır: main = golü atan / kartı gören / değişiklikte giren / VAR kararı; sub = asist, gerekçe, çıkan oyuncu vb.
+ */
+export type TimelineIcon = 'goal' | 'missedPenalty' | 'yellow' | 'red' | 'secondYellow' | 'sub' | 'var'
+
+export type TimelineRow =
+  | { kind: 'divider'; key: string; label: string }
+  | { kind: 'event'; key: string; side: 'home' | 'away'; minute: string; icon: TimelineIcon; goal: boolean;
+      score: string | null; main: string; sub: string | null }
+
+// Bölüm ayraçları: en üstte Başlama; ilk yarı bittiyse ikinci yarı olaylarından önce İY; maç bittiyse en altta MS.
+const PAST_FIRST_HALF = new Set(['HT', '2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'])
+
+export function timelineRows(m: MatchSummary, events: MatchEvent[]): TimelineRow[] {
+  const rows: TimelineRow[] = [{ kind: 'divider', key: 'kickoff', label: t('events.kickoff') }]
+  const showHalftime = PAST_FIRST_HALF.has(m.status)
+  let halftimeAdded = false
+  const halftime = () => {
+    if (showHalftime && !halftimeAdded) rows.push({ kind: 'divider', key: 'ht', label: t('events.halftime') })
+    halftimeAdded = true
+  }
+  events.forEach((e, i) => {
+    if (e.minute > 45) halftime()
+    rows.push(eventRow(e, i))
+  })
+  if (showHalftime && !halftimeAdded && m.status === 'HT') halftime()
+  if (FINISHED.has(m.status)) {
+    halftime()
+    rows.push({ kind: 'divider', key: 'ft', label: t('events.fulltime') })
+  }
+  return rows
+}
+
+function eventRow(e: MatchEvent, i: number): TimelineRow {
+  const detail = e.detail ? (eventDetailKey(e.detail) ? t(eventDetailKey(e.detail)!) : e.detail) : null
+  const base = { kind: 'event' as const, key: `${i}-${e.minute}-${e.type}`, side: e.side, minute: eventMinute(e.minute, e.extra), score: null }
+  const name = e.player ?? '?'
+  switch (e.type) {
+    case 'Goal':
+    case 'PenaltyGoal':
+    case 'OwnGoal':
+      return {
+        ...base, icon: 'goal', goal: true, main: name,
+        score: e.score ? `(${e.score.replace('-', ' - ')})` : null,
+        sub: e.type === 'PenaltyGoal' ? t('events.penaltyGoal') : e.type === 'OwnGoal' ? t('events.ownGoal') : e.related
+      }
+    case 'MissedPenalty':
+      return { ...base, icon: 'missedPenalty', goal: false, main: name, sub: t('events.missedPenalty') }
+    case 'YellowCard':
+      return { ...base, icon: 'yellow', goal: false, main: name, sub: detail }
+    case 'RedCard':
+      return { ...base, icon: 'red', goal: false, main: name, sub: detail ?? t('events.red') }
+    case 'SecondYellow':
+      return { ...base, icon: 'secondYellow', goal: false, main: name, sub: [t('events.secondYellow'), detail].filter(Boolean).join(' · ') }
+    case 'Substitution':
+      return { ...base, icon: 'sub', goal: false, main: name, sub: e.related }
+    default:
+      return { ...base, icon: 'var', goal: false, main: detail ?? t('events.var'), sub: e.player }
+  }
 }
 
 // Türkiye Süper Lig (API-Football'daki ülke ve lig adı; backend GuestAccess ile aynı).

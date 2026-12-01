@@ -20,7 +20,29 @@ export interface MatchSummary {
   /** API-Football takım id'leri (logo için); eski önbellekte veya diğer sağlayıcılarda yok */
   homeTeamId?: number | null
   awayTeamId?: number | null
+  /** İlk yarı skoru; ilk yarı bitmediyse yok */
+  halftimeHome?: number | null
+  halftimeAway?: number | null
 }
+
+/**
+ * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan / değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
+ */
+export interface MatchEvent {
+  minute: number
+  extra: number | null
+  side: 'home' | 'away'
+  type: MatchEventType
+  player: string | null
+  playerId: number | null
+  related: string | null
+  relatedId: number | null
+  detail: string | null
+  score: string | null
+}
+
+export type MatchEventType =
+  | 'Goal' | 'OwnGoal' | 'PenaltyGoal' | 'MissedPenalty' | 'YellowCard' | 'RedCard' | 'SecondYellow' | 'Substitution' | 'Var'
 
 export interface Prediction {
   rank: number

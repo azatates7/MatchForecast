@@ -32,6 +32,10 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan LineupCacheTtl = TimeSpan.FromHours(6);
     private static readonly TimeSpan EmptyLineupCacheTtl = TimeSpan.FromMinutes(5);
 
+    // Maç olayları: canlıda 60 sn (ekran dakikada bir sorar; maç başına dakikada en fazla 1 API isteği), bitmişte 12 saat.
+    private static readonly TimeSpan LiveEventsCacheTtl = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan FinishedEventsCacheTtl = TimeSpan.FromHours(12);
+
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
         var key = $"fixtures:{date:yyyy-MM-dd}";
@@ -213,6 +217,152 @@ public sealed class ApiFootballOddsProvider(
         _ => null
     };
 
+    public async Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct)
+    {
+        var finished = MatchStatus.IsFinished(match.Status);
+        if (!finished && !MatchStatus.IsLive(match.Status))
+            return [];
+
+        var key = $"events:v1:{match.Id}";
+        var cached = await cache.GetAsync<List<MatchEvent>>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"fixtures/events?fixture={match.Id}", ct);
+        // Oyuncu değişikliğinde giren/çıkan ayrımı resmi ilk 11'den yapılır; değişiklik yoksa kadro hiç istenmez.
+        IReadOnlyList<TeamLineup> lineups = [];
+        if (HasSubstitution(doc.RootElement))
+        {
+            try { lineups = await GetLineupsAsync(match.Id, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; substitutions use the default order.", match.Id);
+            }
+        }
+        var events = ParseEvents(doc.RootElement, match, lineups);
+        await cache.SetAsync(key, events, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
+        return events;
+    }
+
+    private static bool HasSubstitution(JsonElement root) =>
+        root.TryGetProperty("response", out var r) && r.ValueKind == JsonValueKind.Array
+        && r.EnumerateArray().Any(e => string.Equals(OptionalString(e, "type"), "subst", StringComparison.OrdinalIgnoreCase));
+
+    /*
+     * /fixtures/events cevabı → MatchEvent listesi (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır).
+     * - Taraf: olayın takımı (id, yoksa ad) ev/deplasmanla eşlenir; eşleşmeyen olay atlanır.
+     * - Oyuncu değişikliği: API'nin player/assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur
+     *   (resmi ilk 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
+     * - Skor: her golden sonra ev-dep. Kendi kalesine golün hangi takıma yazıldığı iki türlü hesaplanır; maçın güncel
+     *   skoruyla tutan seçilir (skor bilinmiyorsa gol rakibe yazılır).
+     */
+    public static List<MatchEvent> ParseEvents(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup> lineups)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var onPitch = new Dictionary<string, HashSet<int>>
+        {
+            ["home"] = lineups.FirstOrDefault(l => l.Team == match.HomeTeam)?.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet() ?? [],
+            ["away"] = lineups.FirstOrDefault(l => l.Team == match.AwayTeam)?.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet() ?? []
+        };
+
+        var raw = response.EnumerateArray()
+            .Select((e, index) => (e, index))
+            .Select(x =>
+            {
+                var time = x.e.TryGetProperty("time", out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
+                var team = x.e.TryGetProperty("team", out var tm) && tm.ValueKind == JsonValueKind.Object ? tm : default;
+                var teamId = team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
+                var teamName = team.ValueKind == JsonValueKind.Object ? OptionalString(team, "name") : null;
+                // Takım numarası ikisinde de varsa numarayla, yoksa adla (aynı kaynak, adlar birebir).
+                var side = teamId is not null && match.HomeTeamId is not null
+                    ? teamId == match.HomeTeamId ? "home" : teamId == match.AwayTeamId ? "away" : null
+                    : teamName == match.HomeTeam ? "home" : teamName == match.AwayTeam ? "away" : null;
+                return (x.index, Elapsed: time.ValueKind == JsonValueKind.Object ? OptionalInt(time, "elapsed") : null,
+                    Extra: time.ValueKind == JsonValueKind.Object ? OptionalInt(time, "extra") : null, Side: side,
+                    Type: OptionalString(x.e, "type") ?? "", Detail: OptionalString(x.e, "detail") ?? "",
+                    Comments: OptionalString(x.e, "comments"), Player: Person(x.e, "player"), Assist: Person(x.e, "assist"));
+            })
+            .Where(x => x.Side is not null && x.Elapsed is not null
+                        && !(x.Comments ?? "").Contains("Shootout", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.Elapsed).ThenBy(x => x.Extra ?? 0).ThenBy(x => x.index)
+            .ToList();
+
+        var events = new List<MatchEvent>();
+        foreach (var x in raw)
+        {
+            var minute = x.Elapsed!.Value;
+            var side = x.Side!;
+            switch (x.Type.ToLowerInvariant())
+            {
+                case "goal":
+                    var goalType = x.Detail switch
+                    {
+                        _ when x.Detail.Contains("Missed", StringComparison.OrdinalIgnoreCase) => MatchEventTypes.MissedPenalty,
+                        _ when x.Detail.Contains("Own", StringComparison.OrdinalIgnoreCase) => MatchEventTypes.OwnGoal,
+                        _ when x.Detail.Contains("Penalty", StringComparison.OrdinalIgnoreCase) => MatchEventTypes.PenaltyGoal,
+                        _ => MatchEventTypes.Goal
+                    };
+                    var assist = goalType == MatchEventTypes.Goal ? x.Assist : default;
+                    events.Add(new MatchEvent(minute, x.Extra, side, goalType, x.Player.Name, x.Player.Id, assist.Name, assist.Id));
+                    break;
+                case "card":
+                    var cardType = x.Detail.Contains("Second", StringComparison.OrdinalIgnoreCase) ? MatchEventTypes.SecondYellow
+                        : x.Detail.Contains("Red", StringComparison.OrdinalIgnoreCase) ? MatchEventTypes.RedCard
+                        : MatchEventTypes.YellowCard;
+                    events.Add(new MatchEvent(minute, x.Extra, side, cardType, x.Player.Name, x.Player.Id, Detail: x.Comments));
+                    break;
+                case "subst":
+                    var pitch = onPitch[side];
+                    bool playerOn = x.Player.Id is { } pid && pitch.Contains(pid), assistOn = x.Assist.Id is { } aid && pitch.Contains(aid);
+                    var (playerIn, playerOut) = assistOn && !playerOn ? (x.Player, x.Assist) : (x.Assist, x.Player);
+                    if (playerOut.Id is { } outId) pitch.Remove(outId);
+                    if (playerIn.Id is { } inId) pitch.Add(inId);
+                    events.Add(new MatchEvent(minute, x.Extra, side, MatchEventTypes.Substitution, playerIn.Name, playerIn.Id, playerOut.Name, playerOut.Id));
+                    break;
+                case "var":
+                    events.Add(new MatchEvent(minute, x.Extra, side, MatchEventTypes.Var, x.Player.Name, x.Player.Id, Detail: x.Detail));
+                    break;
+            }
+        }
+        return WithScores(events, match);
+    }
+
+    private static (int? Id, string? Name) Person(JsonElement e, string property) =>
+        e.TryGetProperty(property, out var p) && p.ValueKind == JsonValueKind.Object
+            ? (OptionalInt(p, "id"), OptionalString(p, "name")?.Trim() is { Length: > 0 } n ? n : null)
+            : (null, null);
+
+    // Gollere o andaki skoru yazar; kendi kalesine golün yönü güncel skorla tutan yoruma göre seçilir.
+    private static List<MatchEvent> WithScores(List<MatchEvent> events, MatchSummary match)
+    {
+        List<MatchEvent> Apply(bool ownGoalForOpponent, out (int Home, int Away) final)
+        {
+            int home = 0, away = 0;
+            var result = new List<MatchEvent>(events.Count);
+            foreach (var e in events)
+            {
+                if (e.Type is MatchEventTypes.Goal or MatchEventTypes.PenaltyGoal or MatchEventTypes.OwnGoal)
+                {
+                    var forHome = e.Side == "home" ^ (e.Type == MatchEventTypes.OwnGoal && ownGoalForOpponent);
+                    if (forHome) home++; else away++;
+                    result.Add(e with { Score = $"{home}-{away}" });
+                }
+                else
+                    result.Add(e);
+            }
+            final = (home, away);
+            return result;
+        }
+
+        var forOpponent = Apply(true, out var finalA);
+        if (match.HomeGoals is not { } h || match.AwayGoals is not { } w || finalA == (h, w))
+            return forOpponent;
+        var forOwnTeam = Apply(false, out var finalB);
+        return finalB == (h, w) ? forOwnTeam : forOpponent;
+    }
+
     // response[0].players[] { id, name, number, position, photo }; id'si veya adı olmayan oyuncu atlanır.
     public static List<SquadPlayer> ParseSquad(JsonElement root)
     {
@@ -305,6 +455,9 @@ public sealed class ApiFootballOddsProvider(
         var status = fixture.GetProperty("status");
         // Canlı skor aynı cevapta gelir (ek istek yok); başlamamış maçta goals.home/away null.
         var goals = item.TryGetProperty("goals", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
+        // İlk yarı skoru: score.halftime (ilk yarı bitmeden null).
+        var halftime = item.TryGetProperty("score", out var sc) && sc.ValueKind == JsonValueKind.Object
+                       && sc.TryGetProperty("halftime", out var ht) && ht.ValueKind == JsonValueKind.Object ? ht : default;
         return new MatchSummary(
             fixture.GetProperty("id").GetInt32(),
             DateTimeOffset.Parse(fixture.GetProperty("date").GetString()!, CultureInfo.InvariantCulture),
@@ -319,7 +472,9 @@ public sealed class ApiFootballOddsProvider(
             goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "home") : null,
             goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "away") : null,
             OptionalInt(teams.GetProperty("home"), "id"),
-            OptionalInt(teams.GetProperty("away"), "id"));
+            OptionalInt(teams.GetProperty("away"), "id"),
+            halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "home") : null,
+            halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "away") : null);
     }
 
     // "Halil Umut Meler, Turkey" → "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.

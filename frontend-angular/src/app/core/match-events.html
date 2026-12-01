@@ -1,0 +1,41 @@
+@if (rows(); as rows) {
+  <section class="events">
+    <h3 class="section-title">{{ i18n.t('events.title') }}</h3>
+    @if (empty()) {
+      <p class="absences-note">{{ i18n.t('events.empty') }}</p>
+    }
+    <ol class="events-timeline">
+      @for (r of rows; track r.key) {
+        @if (r.kind === 'divider') {
+          <li class="event-divider"><span>{{ r.label }}</span></li>
+        } @else {
+          <li [class]="'event-row side-' + r.side + (r.goal ? ' is-goal' : '')">
+            <span class="event-minute">{{ r.minute }}</span>
+            <span class="event-card">
+              @switch (r.icon) {
+                @case ('goal') { <span class="event-icon" aria-hidden="true">⚽</span> }
+                @case ('missedPenalty') { <span class="event-icon ev-miss" [title]="i18n.t('events.missedPenalty')">✕</span> }
+                @case ('yellow') { <span class="event-icon" [title]="i18n.t('events.yellow')"><span class="ev-card is-yellow"></span></span> }
+                @case ('red') { <span class="event-icon" [title]="i18n.t('events.red')"><span class="ev-card is-red"></span></span> }
+                @case ('secondYellow') {
+                  <span class="event-icon" [title]="i18n.t('events.secondYellow')"><span class="ev-card is-yellow"></span><span class="ev-card is-red"></span></span>
+                }
+                @case ('sub') { <span class="event-icon" aria-hidden="true">⇅</span> }
+                @default { <span class="event-icon"><span class="ev-var">{{ i18n.t('events.var') }}</span></span> }
+              }
+              <span class="event-text">
+                @if (r.score) {
+                  <span class="event-score">{{ r.score }}</span>
+                }
+                <span class="event-main">@if (r.icon === 'sub') {<span class="ev-in" [attr.aria-label]="i18n.t('events.subIn')">▲ </span>}{{ r.main }}</span>
+                @if (r.sub) {
+                  <span class="event-sub">@if (r.icon === 'sub') {<span class="ev-out" [attr.aria-label]="i18n.t('events.subOut')">▼ </span>}{{ r.sub }}</span>
+                }
+              </span>
+            </span>
+          </li>
+        }
+      }
+    </ol>
+  </section>
+}
