@@ -231,6 +231,53 @@ export function matchLineups(f: ForecastResult): LineupView[] {
     }))
 }
 
+/**
+ * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 → [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
+ * Diziliş yoksa veya oyuncu sayısı tutmuyorsa null (ekranda liste görünümü kullanılır).
+ */
+export function pitchRows<T>(formation: string | null, players: T[]): T[][] | null {
+  const lines = formation?.split('-').map(Number)
+  if (!lines || lines.some(n => !Number.isInteger(n) || n < 1) || 1 + lines.reduce((a, b) => a + b, 0) !== players.length)
+    return null
+  const rows: T[][] = [players.slice(0, 1)]
+  let i = 1
+  for (const n of lines) {
+    rows.push(players.slice(i, i + n))
+    i += n
+  }
+  return rows
+}
+
+/** Sahada gösterilecek kısa ad: "Carl Rushworth" → "C. Rushworth"; tek parçalı ad olduğu gibi. */
+export function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/)
+  return parts.length < 2 ? name.trim() : `${parts[0][0]}. ${parts.slice(1).join(' ')}`
+}
+
+/**
+ * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ */
+export interface PeriodSummary {
+  period: 'firstHalf' | 'fullTime'
+  outcome: 'home' | 'draw' | 'away'
+  percent: number
+  score: string | null
+}
+
+export function periodSummaries(f: ForecastResult): PeriodSummary[] {
+  const o = f.outcomes
+  const pick = (home: number, draw: number, away: number) =>
+    home >= draw && home >= away ? { outcome: 'home' as const, percent: home }
+      : away > draw ? { outcome: 'away' as const, percent: away }
+        : { outcome: 'draw' as const, percent: draw }
+  const score = (s?: { home: number; away: number }[] | null) => (s?.[0] ? `${s[0].home}-${s[0].away}` : null)
+  const result: PeriodSummary[] = []
+  if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
+    result.push({ period: 'firstHalf', ...pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), score: score(o.likelyFirstHalfScores) })
+  result.push({ period: 'fullTime', ...pick(o.home, o.draw, o.away), score: score(o.likelyScores) })
+  return result
+}
+
 /** Maçın beklenen golü (xG): modelin ev ve deplasman gol beklentisi. Biri yoksa null. */
 export function expectedGoals(stats: StatProjection[]): { home: number; away: number } | null {
   const home = stats.find(s => s.metric === 'HomeGoals')?.expected

@@ -4,7 +4,7 @@ import type { ForecastResult, MatchSummary, ScoreChance } from '../core/types';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
-  expectedGoals, matchLineups, updatedBeforeMatch, type LineupView,
+  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -31,6 +31,9 @@ export class ForecastPanel {
   protected readonly matchLineups = matchLineups;
   protected readonly expectedGoals = expectedGoals;
   protected readonly updatedBeforeMatch = updatedBeforeMatch;
+  protected readonly periodSummaries = periodSummaries;
+  protected readonly pitchRows = pitchRows;
+  protected readonly shortName = shortName;
   protected hasProbable(lineups: LineupView[]): boolean {
     return lineups.some(l => l.kind === 'Probable');
   }

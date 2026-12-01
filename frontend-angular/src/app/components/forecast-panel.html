@@ -21,39 +21,26 @@
     <header class="fixture-head">
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
+      <div class="fixture-teams">
       <h2 class="fixture-title">
-        <span class="fixture-team">
-          {{ m.homeTeam }}
-          @if (f) {
-            <small class="fixture-coach">
-              <abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>
-              @if (f.coaches?.home; as coach) {
-                {{ coach }}
-              } @else {
-                <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span>
-              }
-            </small>
-          }
-        </span>
+        <span>{{ m.homeTeam }}</span>
         @if (score(m); as s) {
           <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
         } @else {
           <span class="vs">–</span>
         }
-        <span class="fixture-team">
-          {{ m.awayTeam }}
-          @if (f) {
-            <small class="fixture-coach">
-              <abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>
-              @if (f.coaches?.away; as coach) {
-                {{ coach }}
-              } @else {
-                <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span>
-              }
-            </small>
-          }
-        </span>
+        <span>{{ m.awayTeam }}</span>
       </h2>
+      <!-- Takımların altında teknik direktör: yalnızca ad, h2 dışında (başlık kopyalanınca araya karışmaz). -->
+      @if (f) {
+        <span class="fixture-coach fixture-coach-home" [title]="i18n.t('fixture.coachTitle')">
+          @if (f.coaches?.home; as coach) { {{ coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
+        </span>
+        <span class="fixture-coach fixture-coach-away" [title]="i18n.t('fixture.coachTitle')">
+          @if (f.coaches?.away; as coach) { {{ coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
+        </span>
+      }
+      </div>
       <!-- Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). -->
       @if (isLiveMatch(m)) {
         <p class="fixture-live">
@@ -85,6 +72,18 @@
       @if (i18n.loc(f.summary); as summary) {
         <p class="summary">{{ summary }}</p>
       }
+      <!-- Dönem özetleri: en olası sonuç ve skor -->
+      <p class="summary-periods">
+        @for (p of periodSummaries(f); track p.period) {
+          <span class="summary-period">
+            <span class="summary-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime') }}</span>
+            <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
+            @if (p.score) {
+              <span class="summary-period-score"> · {{ i18n.t('summary.likely', { score: p.score }) }}</span>
+            }
+          </span>
+        }
+      </p>
 
       @let ctx = context(f);
       @if (ctx.any) {
@@ -276,6 +275,31 @@
                 @if (l.kind === null) {
                   <p class="absences-none">{{ i18n.t('lineups.teamNone') }}</p>
                 }
+                @if (pitchRows(l.formation, l.players); as rows) {
+                  <!-- Saha görünümü: kaleci üstte, hatlar dizilişe göre (Maçkolik tarzı) -->
+                  <div class="pitch">
+                    @for (row of rows; track $index) {
+                      <div class="pitch-row">
+                        @for (p of row; track p.name) {
+                          <div class="pitch-player" [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name">
+                            <span class="absence-photo" aria-hidden="true">
+                              {{ p.initials }}
+                              @if (p.photo) {
+                                <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                              }
+                            </span>
+                            <span class="pitch-label">
+                              @if (p.number !== null) {
+                                <span class="pitch-number">{{ p.number }}</span>
+                              }
+                              <span>{{ shortName(p.name) }}</span>
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else if (l.players.length > 0) {
                 <ol class="lineup-list">
                   @for (p of l.players; track p.name) {
                     <li>
@@ -293,6 +317,7 @@
                     </li>
                   }
                 </ol>
+                }
               </div>
             }
           </div>
