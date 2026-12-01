@@ -1,6 +1,6 @@
 @let m = match();
 @let f = forecast();
-
+ 
 @if (!m && (loading() || error())) {
   <!-- Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir. -->
   <div class="empty">
@@ -72,11 +72,11 @@
         </p>
       }
     </header>
-
+ 
     @if (loading()) {
       <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
     }
-
+ 
     @if (error()) {
       <div class="note note-error">
         <p>{{ error() }}</p>
@@ -85,7 +85,7 @@
         }
       </div>
     }
-
+ 
     @if (f) {
       @if (f.preMatchRefreshAt) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
@@ -107,7 +107,7 @@
           </span>
         }
       </p>
-
+ 
       @let ctx = context(f);
       @if (ctx.any) {
         <section class="match-context">
@@ -157,7 +157,7 @@
           </div>
         </section>
       }
-
+ 
       @if (f.absences?.referee; as referee) {
         <section class="referee">
           <h3 class="section-title">{{ i18n.t('referee.title') }}</h3>
@@ -273,7 +273,7 @@
           }
         </section>
       }
-
+ 
       @let lineups = matchLineups(f);
       @if (lineups.length > 0) {
         <!-- İlk 11: takım başına resmi 11, yoksa basının muhtemel 11'i; ikisi de yoksa "bulunamadı". -->
@@ -355,7 +355,7 @@
           </div>
         </section>
       }
-
+ 
       <section class="outcomes">
         @for (b of resultBars(f); track b.title) {
           <div class="result">
@@ -411,7 +411,7 @@
           </p>
         }
       </section>
-
+ 
       <!-- Piyasa karşılaştırması (deneme): API yalnızca forecast.market yetkisi olanlara (Admin) gönderir. -->
       @if (f.market; as m) {
         <section class="market">
@@ -454,7 +454,7 @@
           <p class="stats-note">{{ i18n.t('market.source', { n: m.bookmakers, w: m.marketWeightPercent }) }}</p>
         </section>
       }
-
+ 
       <h3 class="section-title">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
       <ol class="picks">
         @for (p of f.predictions; track p.market + '-' + p.selection) {
@@ -465,14 +465,14 @@
                 <h3 class="pick-label">{{ i18n.loc(p.label) }}</h3>
               </div>
               <p class="pick-market">{{ p.market }}: {{ p.selection }}</p>
-
+ 
               <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
                 <span class="meter-fill" [style.width.%]="p.confidence"></span>
               </div>
               <p class="meter-legend">
                 <span>{{ i18n.t('forecast.probability', { p: i18n.pct(p.confidence) }) }}</span>
               </p>
-
+ 
               @if (i18n.loc(p.reasoning); as reason) {
                 <p class="pick-reason">{{ reason }}</p>
               }
@@ -480,9 +480,9 @@
           </li>
         }
       </ol>
-
+ 
       <app-stats-table [stats]="f.stats" />
-
+ 
       <footer class="forecast-foot">
         <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>
         <span class="forecast-actions">
