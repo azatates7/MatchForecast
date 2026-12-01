@@ -21,26 +21,47 @@
     <header class="fixture-head">
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
-      <div class="fixture-teams">
-      <h2 class="fixture-title">
-        <span>{{ m.homeTeam }}</span>
-        @if (score(m); as s) {
-          <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
-        } @else {
-          <span class="vs">–</span>
+      <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
+      @let teams = sides(m, f);
+      <h2 class="fixture-board" [attr.aria-label]="m.homeTeam + ' – ' + m.awayTeam">
+        @for (t of teams; track $index; let first = $first) {
+          <span class="fixture-side">
+            <span class="fixture-logo" aria-hidden="true">
+              <span class="fixture-logo-initials">{{ t.initials }}</span>
+              @if (t.logo) {
+                <img [src]="t.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+              }
+              @if (t.rank) {
+                <span class="fixture-rank" [title]="i18n.t('fixture.rankTitle')">{{ t.rank }}</span>
+              }
+            </span>
+            <span class="fixture-team-name">{{ t.name }}</span>
+            @if (f) {
+              <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
+                @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
+              </span>
+            }
+            @if (t.form.length) {
+              <span class="form-results" [title]="i18n.t('fixture.formTitle')">
+                @for (r of t.form; track $index) {
+                  <span [class]="'form-result is-' + r" [title]="i18n.t(formName[r])">{{ i18n.t(formLabel[r]) }}</span>
+                }
+              </span>
+            }
+          </span>
+          <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
+          @if (first) {
+            <span class="fixture-center">
+              @if (score(m); as s) {
+                <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
+              } @else {
+                <span class="fixture-time">{{ checkedAt(m.kickoff) }}</span>
+                <span class="fixture-day">{{ kickoffDayLabel(m) }}</span>
+              }
+            </span>
+          }
         }
-        <span>{{ m.awayTeam }}</span>
       </h2>
-      <!-- Takımların altında teknik direktör: yalnızca ad, h2 dışında (başlık kopyalanınca araya karışmaz). -->
-      @if (f) {
-        <span class="fixture-coach fixture-coach-home" [title]="i18n.t('fixture.coachTitle')">
-          @if (f.coaches?.home; as coach) { {{ coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
-        </span>
-        <span class="fixture-coach fixture-coach-away" [title]="i18n.t('fixture.coachTitle')">
-          @if (f.coaches?.away; as coach) { {{ coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
-        </span>
-      }
-      </div>
       <!-- Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). -->
       @if (isLiveMatch(m)) {
         <p class="fixture-live">

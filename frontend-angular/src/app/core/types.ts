@@ -17,6 +17,9 @@ export interface MatchSummary {
   /** Skor (API-Football goals); maç başlamadıysa null. Liste yenilendikçe güncellenir. */
   homeGoals?: number | null
   awayGoals?: number | null
+  /** API-Football takım id'leri (logo için); eski önbellekte veya diğer sağlayıcılarda yok */
+  homeTeamId?: number | null
+  awayTeamId?: number | null
 }
 
 export interface Prediction {

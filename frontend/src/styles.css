@@ -567,41 +567,30 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .fixture-league { margin: 0; color: var(--muted); font-weight: 500; }
 
-.fixture-title {
-  margin: 0.1rem 0 1rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.02;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
-}
 
-.fixture-title .vs { color: var(--pitch); }
 /*
- * Başlık ve teknik direktörler (Maçkolik tarzı): üç sütunlu ızgara; üst satırda ev – skor – deplasman (h2), alt satırda her takımın altında yalnızca hocasının adı. Hoca adları h2'nin dışında: başlık kopyalanınca araya karışmaz. h2 "display: contents" ile kendi çocuklarını ızgaraya bırakır (yazı tipi miras olarak yine h2'den gelir).
+ * Maç başlığı (Maçkolik tarzı): iki yanda logo + lig sırası, takım adı, teknik direktör ve son 5 maç; ortada saat ve gün (canlıda skor). Takım adı dışındaki her şey seçilemez: başlık kopyalanınca yalnızca "Coventry 23:00 Ipswich" gelir.
  */
-.fixture-teams { margin: 0.1rem 0 1rem; display: grid; grid-template-columns: auto auto auto; justify-content: start; column-gap: 0.5rem; }
-.fixture-teams .fixture-title { display: contents; }
-.fixture-coach { grid-row: 2; margin-top: 0.55rem; font-size: 0.92rem; font-weight: 600; color: var(--ink); }
-.fixture-coach-home { grid-column: 1; }
-.fixture-coach-away { grid-column: 3; }
-.fixture-coach-unknown { color: var(--muted); font-weight: 400; font-style: italic; opacity: 0.75; }
-/* Dar ekran: takım sütunları ekranı paylaşır (taşmaz), yazı ekranla küçülür; çok uzun tek kelime en son çare bölünür. */
-@media (max-width: 640px) {
-  .fixture-teams { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-  .fixture-teams .fixture-title { font-size: clamp(1.25rem, 6vw, 2rem); }
-  .fixture-teams .fixture-title > span { overflow-wrap: anywhere; }
-  .fixture-coach { font-size: 0.8rem; }
-}
+.fixture-board { margin: 0.6rem 0 1.25rem; max-width: 46rem; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 1rem; font-weight: 400; }
+.fixture-side { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; min-width: 0; }
+.fixture-logo { position: relative; width: 4.25rem; height: 4.25rem; display: flex; align-items: center; justify-content: center; margin-bottom: 0.35rem; user-select: none; }
+.fixture-logo-initials { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 700; font-size: 1.05rem; }
+.fixture-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fixture-rank { position: absolute; bottom: -0.55rem; left: 50%; transform: translateX(-50%); padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+.fixture-team-name { font-family: var(--font-display); font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.fixture-coach { font-size: 0.85rem; color: var(--muted); user-select: none; }
+.fixture-coach-unknown { font-style: italic; opacity: 0.75; }
+.fixture-side .form-results { user-select: none; }
+.fixture-center { display: flex; flex-direction: column; align-items: center; padding-top: 1.1rem; }
+.fixture-time { font-family: var(--font-display); font-size: clamp(1.8rem, 4.5vw, 2.6rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.fixture-day { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); user-select: none; }
+.fixture-board .fixture-score { font-family: var(--font-display); font-size: clamp(1.8rem, 4.5vw, 2.6rem); font-weight: 700; line-height: 1; color: var(--pitch); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Maç yorumunun altında dönem özetleri: en olası sonuç ve skor */
 .summary-periods { margin: -0.5rem 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.35rem 1.4rem; font-size: 0.95rem; }
 .summary-period-key { color: var(--muted); margin-right: 0.4rem; }
 .summary-period-score { color: var(--muted); }
 .prematch-note { margin: -0.75rem 0 1.25rem; font-size: 0.85rem; color: var(--muted); }
-.fixture-title .fixture-score { color: var(--pitch); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fixture-live { margin: -0.6rem 0 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .fixture-live-note { color: var(--muted); font-size: 0.82rem; }
 

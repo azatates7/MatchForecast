@@ -4,7 +4,7 @@ import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, matchLineups, periodSummaries, pitchRows, refereeStats, shortName, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
+  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, shortName, teamLogo, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
@@ -413,12 +413,35 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
   )
 }
 
-// Takımın altındaki teknik direktör: yalnızca ad (ipucunda "Teknik direktör"); bulunamadıysa "Bilgi yok".
-function Coach({ side, name }: { side: 'home' | 'away'; name: string | null }) {
-  const { t } = useI18n()
+/*
+ * Başlıktaki takım sütunu: logo (yoksa baş harfler) + lig sırası rozeti, takım adı, teknik direktör ve son 5 maç.
+ * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
+ */
+function TeamSide({ name, teamId, context, coach, showCoach }: {
+  name: string; teamId?: number | null; context?: TeamContext; coach: string | null; showCoach: boolean
+}) {
+  const { t, locale } = useI18n()
+  const logo = teamLogo(teamId)
   return (
-    <span className={`fixture-coach fixture-coach-${side}`} title={t('fixture.coachTitle')}>
-      {name ?? <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
+    <span className="fixture-side">
+      <span className="fixture-logo" aria-hidden="true">
+        <span className="fixture-logo-initials">{playerInitials(name)}</span>
+        {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+        {context?.position != null && <span className="fixture-rank" title={t('fixture.rankTitle')}>{rankLabel(context.position, locale)}</span>}
+      </span>
+      <span className="fixture-team-name">{name}</span>
+      {showCoach && (
+        <span className="fixture-coach" title={t('fixture.coachTitle')}>
+          {coach ?? <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
+        </span>
+      )}
+      {!!context?.form.length && (
+        <span className="form-results" title={t('fixture.formTitle')}>
+          {context.form.map((r, i) => (
+            <span key={i} className={`form-result is-${r}`} title={t(FORM_NAME[r])}>{t(FORM_LABEL[r])}</span>
+          ))}
+        </span>
+      )}
     </span>
   )
 }
@@ -482,23 +505,26 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
   const summary = forecast ? loc(forecast.summary) : ''
   const score = live ? liveScore(match) : null
+  const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
+  const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
 
   return (
     <article className="forecast">
       <header className="fixture-head">
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
         <p className="fixture-league">{match.league}</p>
-        <div className="fixture-teams">
-          <h2 className="fixture-title">
-            <span>{match.homeTeam}</span>
+        <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
+          <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
+            coach={forecast?.coaches?.home ?? null} showCoach={!!forecast} />
+          <span className="fixture-center">
             {score
               ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
-              : <span className="vs">–</span>}
-            <span>{match.awayTeam}</span>
-          </h2>
-          {forecast && <Coach side="home" name={forecast.coaches?.home ?? null} />}
-          {forecast && <Coach side="away" name={forecast.coaches?.away ?? null} />}
-        </div>
+              : <span className="fixture-time">{time(match.kickoff)}</span>}
+            {!score && <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
+          </span>
+          <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
+            coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
+        </h2>
         {/* Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). */}
         {live && isLive(match) && (
           <p className="fixture-live">

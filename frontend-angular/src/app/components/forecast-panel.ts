@@ -5,6 +5,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
+  kickoffDay, playerInitials, rankLabel, teamLogo,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -34,6 +35,37 @@ export class ForecastPanel {
   protected readonly periodSummaries = periodSummaries;
   protected readonly pitchRows = pitchRows;
   protected readonly shortName = shortName;
+  protected readonly teamLogo = teamLogo;
+  protected readonly playerInitials = playerInitials;
+
+  /*
+   * Başlıktaki takım sütunları: logo (yoksa baş harfler), lig sırası, teknik direktör ve son 5 maç.
+   * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
+   */
+  protected sides(m: MatchSummary, f: ForecastResult | null) {
+    const contexts = f?.absences ? teamContexts(f.absences, f.match) : [];
+    const side = (name: string, teamId: number | null | undefined, home: boolean, coach: string | null) => {
+      const c = contexts.find(x => x.home === home);
+      return {
+        name,
+        logo: teamLogo(teamId),
+        initials: playerInitials(name),
+        rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
+        form: c?.form ?? [],
+        coach,
+      };
+    };
+    return [
+      side(m.homeTeam, m.homeTeamId, true, f?.coaches?.home ?? null),
+      side(m.awayTeam, m.awayTeamId, false, f?.coaches?.away ?? null),
+    ];
+  }
+
+  // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.
+  protected kickoffDayLabel(m: MatchSummary): string {
+    const d = kickoffDay(m.kickoff, this.now() ?? Date.now(), this.i18n.locale());
+    return 'key' in d ? this.i18n.t(d.key) : d.text;
+  }
   protected hasProbable(lineups: LineupView[]): boolean {
     return lineups.some(l => l.kind === 'Probable');
   }

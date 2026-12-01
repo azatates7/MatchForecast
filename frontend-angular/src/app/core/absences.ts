@@ -278,6 +278,28 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
   return result
 }
 
+/** Takım logosu (API-Football görsel adresi); takım id'si yoksa null, ekranda baş harfler gösterilir. */
+export const teamLogo = (teamId?: number | null): string | null =>
+  teamId ? `https://media.api-sports.io/football/teams/${teamId}.png` : null
+
+/** Lig sırası rozeti: Türkçe "16.", İngilizce "16th" / "1st" / "2nd" / "3rd". */
+export function rankLabel(n: number, locale: string): string {
+  if (!locale.startsWith('en')) return `${n}.`
+  const tens = n % 100
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'
+  return `${n}${suffix}`
+}
+
+/** Başlama gününün etiketi: bugün / yarın anahtarı ya da kısa tarih (ör. "3 Ara"). */
+export function kickoffDay(iso: string, now: number, locale: string): { key: 'fixture.today' | 'fixture.tomorrow' } | { text: string } {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const kickoff = new Date(iso)
+  const diff = Math.round((day(kickoff) - day(new Date(now))) / 86_400_000)
+  if (diff === 0) return { key: 'fixture.today' }
+  if (diff === 1) return { key: 'fixture.tomorrow' }
+  return { text: kickoff.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }
+}
+
 /** Maçın beklenen golü (xG): modelin ev ve deplasman gol beklentisi. Biri yoksa null. */
 export function expectedGoals(stats: StatProjection[]): { home: number; away: number } | null {
   const home = stats.find(s => s.metric === 'HomeGoals')?.expected
