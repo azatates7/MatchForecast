@@ -8,7 +8,7 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { isLive, liveScore, minuteLabel } from './MatchStatus'
+import { liveScore, minuteLabel } from './MatchStatus'
 
 interface Props {
   match: MatchSummary | null
@@ -524,18 +524,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {score
               ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
               : <span className="fixture-time">{time(match.kickoff)}</span>}
-            {!score && <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
+            {/* Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir); değilse gün. */}
+            {score
+              ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
+              : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
         </h2>
-        {/* Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). */}
-        {live && isLive(match) && (
-          <p className="fixture-live">
-            <span className="match-live">{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
-            <span className="fixture-live-note">{t('forecast.liveNote')}</span>
-          </p>
-        )}
       </header>
 
       {loading && <p className="note pulse">{t('forecast.loading')}</p>}

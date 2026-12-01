@@ -595,8 +595,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .summary-period-key { color: var(--muted); margin-right: 0.4rem; }
 .summary-period-score { color: var(--muted); }
 .prematch-note { margin: -0.75rem 0 1.25rem; font-size: 0.85rem; color: var(--muted); }
-.fixture-live { margin: -0.6rem 0 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.fixture-live-note { color: var(--muted); font-size: 0.82rem; }
+/* Canlı maçta skorun altındaki dakika / İY etiketi (yeşil nokta .match-live'dan) */
+.fixture-center .match-live { margin-top: 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--pitch); }
 
 /* Canlı skor (maç listesi): takım adlarıyla aynı satırlarda */
 .match-score { display: flex; flex-direction: column; line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; padding: 0 0.5rem; color: var(--pitch); }

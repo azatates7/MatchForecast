@@ -9,7 +9,7 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { isLive, liveScore, minuteLabel } from '../core/match-status';
+import { liveScore, minuteLabel } from '../core/match-status';
 import { StatsTable } from './stats-table';
 
 interface ResultBar {
@@ -193,10 +193,6 @@ export class ForecastPanel {
 
   protected score(m: MatchSummary) {
     return this.live() ? liveScore(m) : null;
-  }
-
-  protected isLiveMatch(m: MatchSummary) {
-    return this.live() && isLive(m);
   }
 
   // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
