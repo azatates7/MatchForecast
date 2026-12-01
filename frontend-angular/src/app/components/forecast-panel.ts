@@ -35,6 +35,10 @@ export class ForecastPanel {
     return lineups.some(l => l.kind === 'Probable');
   }
 
+  protected noLineups(lineups: LineupView[]): boolean {
+    return lineups.every(l => l.kind === null);
+  }
+
   // Muhtemel skor satırları: önce ilk yarı (varsa), sonra maç sonu.
   protected likelyRows(f: ForecastResult): { title: string; scores: ScoreChance[] }[] {
     const rows: { title: string; scores: ScoreChance[] }[] = [];

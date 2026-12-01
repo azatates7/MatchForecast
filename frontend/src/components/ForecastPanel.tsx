@@ -351,17 +351,22 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
   return (
     <section className="absences lineups">
       <h3 className="section-title">{t('lineups.title')}</h3>
-      {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
+      {lineups.every(l => l.kind === null)
+        ? <p className="absences-note">{t('lineups.none')}</p>
+        : lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
       <div className="absences-grid">
         {lineups.map(l => (
           <div key={l.team} className="absences-team">
             <div className="lineup-head">
               <h4>{l.team}</h4>
               {l.formation && <span className="lineup-formation">{l.formation}</span>}
-              <span className={`absence-tag ${l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful'}`}>
-                {t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable')}
-              </span>
+              {l.kind && (
+                <span className={`absence-tag ${l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful'}`}>
+                  {t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable')}
+                </span>
+              )}
             </div>
+            {l.kind === null && <p className="absences-none">{t('lineups.teamNone')}</p>}
             <ol className="lineup-list">
               {l.players.map(p => (
                 <li key={p.name}>
@@ -385,10 +390,15 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
   )
 }
 
-// Takım adının altındaki teknik direktör satırı ("TD Okan Buruk").
-function Coach({ name }: { name: string }) {
+// Takım adının altındaki teknik direktör satırı ("TD Okan Buruk"); bulunamadıysa "TD Bilgi yok".
+function Coach({ name }: { name: string | null }) {
   const { t } = useI18n()
-  return <small className="fixture-coach"><abbr title={t('fixture.coachTitle')}>{t('fixture.coach')}</abbr>{name}</small>
+  return (
+    <small className="fixture-coach">
+      <abbr title={t('fixture.coachTitle')}>{t('fixture.coach')}</abbr>
+      {name ?? <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
+    </small>
+  )
 }
 
 // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
@@ -442,14 +452,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <h2 className="fixture-title">
           <span className="fixture-team">
             {match.homeTeam}
-            {forecast?.coaches?.home && <Coach name={forecast.coaches.home} />}
+            {forecast && <Coach name={forecast.coaches?.home ?? null} />}
           </span>
           {score
             ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
             : <span className="vs">–</span>}
           <span className="fixture-team">
             {match.awayTeam}
-            {forecast?.coaches?.away && <Coach name={forecast.coaches.away} />}
+            {forecast && <Coach name={forecast.coaches?.away ?? null} />}
           </span>
         </h2>
         {/* Canlı maç: skor ve dakika maç listesinden gelir (liste yenilendikçe güncellenir; tahmin yeniden üretilmez). */}
@@ -480,7 +490,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
-            {matchLineups(forecast).length > 0 && <Lineups lineups={matchLineups(forecast)} />}
+            <Lineups lineups={matchLineups(forecast)} />
 
           <Outcomes f={forecast} />
           {forecast.market && <Market m={forecast.market} />}

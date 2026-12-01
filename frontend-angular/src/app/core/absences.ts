@@ -202,21 +202,21 @@ export const hasFormLine = (c: TeamContext) =>
   c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.xgFor !== null || c.xgAgainst !== null
   || c.ppda !== null
 
-/** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel. */
+/** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel; ikisi de yoksa kind null ve liste boş. */
 export interface LineupView {
   team: string
   formation: string | null
-  kind: TeamLineup['kind']
+  kind: TeamLineup['kind'] | null
   players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string }[]
 }
 
-// Ev sahibi önce; takım bazında resmi 11 muhtemelin yerine geçer. Hiç 11 yoksa boş (bölüm gösterilmez).
+// Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
 export function matchLineups(f: ForecastResult): LineupView[] {
   const official = f.lineups ?? []
   const probable = f.absences?.lineups ?? []
   return [f.match.homeTeam, f.match.awayTeam]
-    .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team))
-    .filter((l): l is TeamLineup => !!l)
+    .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team)
+      ?? { team, formation: null, players: [], kind: null })
     .map(l => ({
       team: l.team,
       formation: l.formation,

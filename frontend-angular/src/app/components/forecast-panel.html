@@ -24,8 +24,15 @@
       <h2 class="fixture-title">
         <span class="fixture-team">
           {{ m.homeTeam }}
-          @if (f?.coaches?.home; as coach) {
-            <small class="fixture-coach"><abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>{{ coach }}</small>
+          @if (f) {
+            <small class="fixture-coach">
+              <abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>
+              @if (f.coaches?.home; as coach) {
+                {{ coach }}
+              } @else {
+                <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span>
+              }
+            </small>
           }
         </span>
         @if (score(m); as s) {
@@ -35,8 +42,15 @@
         }
         <span class="fixture-team">
           {{ m.awayTeam }}
-          @if (f?.coaches?.away; as coach) {
-            <small class="fixture-coach"><abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>{{ coach }}</small>
+          @if (f) {
+            <small class="fixture-coach">
+              <abbr [title]="i18n.t('fixture.coachTitle')">{{ i18n.t('fixture.coach') }}</abbr>
+              @if (f.coaches?.away; as coach) {
+                {{ coach }}
+              } @else {
+                <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span>
+              }
+            </small>
           }
         </span>
       </h2>
@@ -237,10 +251,12 @@
 
       @let lineups = matchLineups(f);
       @if (lineups.length > 0) {
-        <!-- İlk 11: takım başına resmi 11 ya da yoksa basının muhtemel 11'i. -->
+        <!-- İlk 11: takım başına resmi 11, yoksa basının muhtemel 11'i; ikisi de yoksa "bulunamadı". -->
         <section class="absences lineups">
           <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
-          @if (hasProbable(lineups)) {
+          @if (noLineups(lineups)) {
+            <p class="absences-note">{{ i18n.t('lineups.none') }}</p>
+          } @else if (hasProbable(lineups)) {
             <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
           }
           <div class="absences-grid">
@@ -251,10 +267,15 @@
                   @if (l.formation) {
                     <span class="lineup-formation">{{ l.formation }}</span>
                   }
-                  <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
-                    {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
-                  </span>
+                  @if (l.kind) {
+                    <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
+                      {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
+                    </span>
+                  }
                 </div>
+                @if (l.kind === null) {
+                  <p class="absences-none">{{ i18n.t('lineups.teamNone') }}</p>
+                }
                 <ol class="lineup-list">
                   @for (p of l.players; track p.name) {
                     <li>
