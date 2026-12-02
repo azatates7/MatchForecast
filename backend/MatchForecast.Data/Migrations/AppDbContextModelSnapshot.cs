@@ -274,6 +274,14 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("initiated_by");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Generated")
+                        .HasColumnName("kind");
+
                     b.Property<string>("MatchResultScore")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
