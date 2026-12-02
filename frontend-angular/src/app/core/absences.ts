@@ -182,7 +182,8 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
       return {
         team: f.team,
         home: f.team === match.homeTeam,
-        form: (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L'),
+        // Backend "en yeni önce" verir; ekranda Maçkolik / FotMob gibi en eski solda, en son maç sağda gösterilir.
+        form: (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse(),
         position: f.leaguePosition,
         venueMatches: f.venueMatches,
         goalsFor: f.venueGoalsFor,

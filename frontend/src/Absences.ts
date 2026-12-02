@@ -182,7 +182,8 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
       return {
         team: f.team,
         home: f.team === match.homeTeam,
-        form: (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L'),
+        // Backend "en yeni önce" verir; ekranda Maçkolik / FotMob gibi en eski solda, en son maç sağda gösterilir.
+        form: (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse(),
         position: f.leaguePosition,
         venueMatches: f.venueMatches,
         goalsFor: f.venueGoalsFor,
@@ -213,8 +214,7 @@ export interface LineupView {
   players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }[]
 }
 
-// Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım
-// kind = null ile döner, ekranda "bulunamadı" yazılır.
+// Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
 export function matchLineups(f: ForecastResult): LineupView[] {
   const official = f.lineups ?? []
   const probable = f.absences?.lineups ?? []
@@ -260,8 +260,7 @@ export function shortName(name: string): string {
 }
 
 /**
- * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor.
- * outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
  */
 export interface PeriodSummary {
   period: 'firstHalf' | 'fullTime'
