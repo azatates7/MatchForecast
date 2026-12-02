@@ -114,8 +114,8 @@
             [loading]="forecastState().loading"
             [error]="forecastState().error"
             [canRetry]="!isGuest()"
-            [live]="selectedInList()"
-            [fetchedAt]="fetchedAt()"
+            [live]="selectedFresh()"
+            [fetchedAt]="selectedFetchedAt()"
             [now]="now()"
             (retry)="retry()"
           />

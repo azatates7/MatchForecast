@@ -5,6 +5,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MatchForecast.Common.Enums;
 
 namespace MatchForecast.Api.Services.Forecast;
 
@@ -22,7 +23,13 @@ public interface IForecastStore
 {
     // request null ise (eski mesaj, test) yalnızca tahmin kaydı güncellenir, işlem satırı yazılmaz.
     Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct);
+
+    // Hazır tahminin görüntülenmesi: yalnızca işlem satırı (Kind = View); tahmin kaydına dokunulmaz.
+    Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct);
 }
+
+/// <summary>Görüntüleme mesajının gövdesi: tahminin tamamı değil, işlem satırı için gereken maç bilgisi.</summary>
+public sealed record ForecastView(int FixtureId, DateTimeOffset Kickoff);
 
 public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions) : IForecastStore
 {
@@ -62,19 +69,8 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
         record.ResultJson = JsonSerializer.Serialize(result, JsonOpts);
         record.GeneratedAt = TimeZoneInfo.ConvertTime(result.GeneratedAt, Istanbul).DateTime;
 
-        if (request is not null && !await db.ForecastRequests.AnyAsync(x => x.UniqueId == request.UniqueId, ct))
-        {
-            var settled = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == match.Id, ct);
-            db.ForecastRequests.Add(new ForecastRequest
-            {
-                UniqueId = request.UniqueId,
-                RequestedAt = TimeZoneInfo.ConvertTime(request.RequestedAt, Istanbul).DateTime,
-                InitiatedBy = request.InitiatedBy.Length > 100 ? request.InitiatedBy[..100] : request.InitiatedBy,
-                FixtureId = match.Id,
-                MatchStartDate = record.Kickoff,
-                MatchResultScore = settled is null ? null : ResultScore(settled)
-            });
-        }
+        if (request is not null)
+            await AddRequestAsync(request, match.Id, match.Kickoff, ForecastRequestKind.Generated, ct);
 
         try
         {
@@ -86,6 +82,42 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
             db.ChangeTracker.Clear();
             throw;
         }
+    }
+
+    public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
+    {
+        if (!await AddRequestAsync(request, view.FixtureId, view.Kickoff, ForecastRequestKind.View, ct))
+            return;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    /*
+     * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
+     */
+    private async Task<bool> AddRequestAsync(ForecastRequestInfo request, int fixtureId, DateTimeOffset kickoff, ForecastRequestKind kind, CancellationToken ct)
+    {
+        if (await db.ForecastRequests.AnyAsync(x => x.UniqueId == request.UniqueId, ct))
+            return false;
+        var settled = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
+        db.ForecastRequests.Add(new ForecastRequest
+        {
+            UniqueId = request.UniqueId,
+            Kind = kind,
+            RequestedAt = TimeZoneInfo.ConvertTime(request.RequestedAt, Istanbul).DateTime,
+            InitiatedBy = request.InitiatedBy.Length > 100 ? request.InitiatedBy[..100] : request.InitiatedBy,
+            FixtureId = fixtureId,
+            MatchStartDate = TimeZoneInfo.ConvertTime(kickoff, Istanbul).DateTime,
+            MatchResultScore = settled is null ? null : ResultScore(settled)
+        });
+        return true;
     }
 
     // Biten maçta "ev-dep" (ör. "4-1"); iptal / erteleme gibi skorsuz sonuçta durum kodu (ör. "PST").

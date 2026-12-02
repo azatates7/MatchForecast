@@ -42,10 +42,18 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         return Redirect(TransfermarktLinks.SearchUrl(name, lang));
     }
 
-    // Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
+    // Önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" → "muenchen") denenir (TransfermarktLinks.NameKeys).
     private async Task<(int TransfermarktId, string Name)?> FindTeamByNameAsync(string name, CancellationToken ct)
     {
-        var key = TransfermarktLinks.NameKey(name);
+        foreach (var key in TransfermarktLinks.NameKeys(name))
+            if (await FindTeamByKeyAsync(key, ct) is { } found)
+                return found;
+        return null;
+    }
+
+    // Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
+    private async Task<(int TransfermarktId, string Name)?> FindTeamByKeyAsync(string key, CancellationToken ct)
+    {
         if (key.Length < 3)
             return null;
         var prefix = key + " ";
@@ -64,7 +72,8 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
     [RequirePermission(PermissionKeys.JobsManage)]
     [HttpGet("api/admin/links/transfermarkt")]
     public async Task<TransfermarktLinkStatus> Status(CancellationToken ct) => new(
-        await db.TransfermarktLinks.CountAsync(x => x.Kind == TransfermarktLinkKinds.Team, ct),
+        // Kulüpte ek ad satırları da olduğundan farklı Transfermarkt numarası sayılır.
+        await db.TransfermarktLinks.Where(x => x.Kind == TransfermarktLinkKinds.Team).Select(x => x.TransfermarktId).Distinct().CountAsync(ct),
         await db.TransfermarktLinks.CountAsync(x => x.Kind == TransfermarktLinkKinds.Player, ct),
         await db.TransfermarktLinks.MaxAsync(x => (DateTime?)x.ImportedAt, ct));
 

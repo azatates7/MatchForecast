@@ -90,13 +90,30 @@ public sealed class ForecastPersistenceConsumer(
         }
     }
 
+    /*
+     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
+     */
     private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken ct)
     {
-        ForecastResult forecast;
         var request = ReadRequest(result.Message.Headers);
+        var isView = ReadHeader(result.Message.Headers, KafkaClientFactory.EventTypeHeader) == KafkaClientFactory.ForecastViewedEventType;
+        Func<Task> persist;
+        int fixtureId;
         try
         {
-            forecast = Deserialize(result.Message.Value);
+            if (isView)
+            {
+                var view = DeserializeView(result.Message.Value);
+                var info = request ?? throw new JsonException("Forecast view message has no request-id header.");
+                fixtureId = view.FixtureId;
+                persist = () => PersistViewAsync(view, info, ct);
+            }
+            else
+            {
+                var forecast = Deserialize(result.Message.Value);
+                fixtureId = forecast.Match.Id;
+                persist = () => PersistAsync(forecast, request, ct);
+            }
         }
         catch (JsonException ex)
         {
@@ -109,23 +126,33 @@ public sealed class ForecastPersistenceConsumer(
         {
             try
             {
-                await PersistAsync(forecast, request, ct);
+                await persist();
                 return;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 if (attempt >= _opt.MaxPersistAttempts)
                 {
-                    logger.LogError(ex, "Forecast for fixture {FixtureId} could not be saved after {Attempts} attempts; moving to DLQ.", forecast.Match.Id, attempt);
+                    logger.LogError(ex, "Forecast message for fixture {FixtureId} could not be saved after {Attempts} attempts; moving to DLQ.", fixtureId, attempt);
                     await SendToDlqAsync(result, ex, ct);
                     return;
                 }
 
-                logger.LogWarning(ex, "Saving forecast for fixture {FixtureId} failed (attempt {Attempt}/{Max}).", forecast.Match.Id, attempt, _opt.MaxPersistAttempts);
+                logger.LogWarning(ex, "Saving forecast message for fixture {FixtureId} failed (attempt {Attempt}/{Max}).", fixtureId, attempt, _opt.MaxPersistAttempts);
                 await Task.Delay(TimeSpan.FromSeconds(2 * attempt), ct);
             }
         }
     }
+
+    public static ForecastView DeserializeView(string json)
+    {
+        var view = JsonSerializer.Deserialize<ForecastView>(json, KafkaClientFactory.JsonOptions)
+                   ?? throw new JsonException("Empty forecast view message.");
+        return view.FixtureId > 0 ? view : throw new JsonException("Forecast view message has no fixture id.");
+    }
+
+    private static string? ReadHeader(Headers? headers, string name) =>
+        headers is not null && headers.TryGetLastBytes(name, out var b) ? Encoding.UTF8.GetString(b) : null;
 
     /*
      * JSON geçerli olsa da maç bilgisi yoksa (ör. "{}") mesaj bozuk sayılır ve JsonException ile DLQ'ya gider.
@@ -162,6 +189,13 @@ public sealed class ForecastPersistenceConsumer(
         await using var scope = scopeFactory.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<ForecastStore>();
         await store.SaveAsync(forecast, request, ct);
+    }
+
+    public async Task PersistViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<ForecastStore>();
+        await store.SaveViewAsync(view, request, ct);
     }
 
     private async Task SendToDlqAsync(ConsumeResult<int, string> result, Exception error, CancellationToken ct)

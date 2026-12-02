@@ -2,6 +2,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using MatchForecast.Common.Enums;
 
 namespace MatchForecast.Data.Configuration;
 
@@ -228,6 +229,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(x => x.RequestedAt);
             e.Property(x => x.InitiatedBy).HasMaxLength(100);
             e.Property(x => x.MatchResultScore).HasMaxLength(10);
+            // Enum adıyla tutulur ("Generated" / "View"): ayrı tablo yok, SQL'de okunur. Sütun sonradan eklenirse eski satırlar üretim sayılır (o zamana kadar yalnızca üretim kaydediliyordu).
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(ForecastRequestKind.Generated);
         });
 
         modelBuilder.Entity<TransfermarktLink>(e =>

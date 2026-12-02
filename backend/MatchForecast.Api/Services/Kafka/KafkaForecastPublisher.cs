@@ -15,6 +15,7 @@ namespace MatchForecast.Api.Services.Kafka;
  * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin, eskisinin üzerine yazılır, araya girmez).
  * - ProduceAsync broker onayı (acks=all) gelene kadar bekler; dönüş = mesaj Kafka'da kalıcı.
  * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
+ * - Görüntüleme (önbellekten verilen tahmin) aynı topic'e event-type = ForecastViewed ile, yalnızca maç numarası ve başlama zamanı taşıyan küçük gövdeyle yazılır. Aynı anahtar (maç) olduğu için o maçın mesajlarıyla aynı partition'dadır; tüketici, DLQ ve yeniden gönderme ortak kullanılır.
  * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır.
  *   O da başarısız olursa exception ForecastService'e çıkar; orada zaten loglanıp yutuluyor (fail-open).
  */
@@ -28,22 +29,8 @@ public sealed class KafkaForecastPublisher(
 
     public async Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct)
     {
-        var message = new Message<int, string>
-        {
-            Key = result.Match.Id,
-            Value = JsonSerializer.Serialize(result, KafkaClientFactory.JsonOptions),
-            Headers = new Headers
-            {
-                { KafkaClientFactory.EventTypeHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedEventType) },
-                { KafkaClientFactory.SchemaVersionHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedSchemaVersion) }
-            }
-        };
-        if (request is not null)
-        {
-            message.Headers.Add(KafkaClientFactory.RequestIdHeader, Encoding.UTF8.GetBytes(request.UniqueId.ToString()));
-            message.Headers.Add(KafkaClientFactory.InitiatedByHeader, Encoding.UTF8.GetBytes(request.InitiatedBy));
-            message.Headers.Add(KafkaClientFactory.RequestedAtHeader, Encoding.UTF8.GetBytes(request.RequestedAt.ToString("O")));
-        }
+        var message = Message(result.Match.Id, JsonSerializer.Serialize(result, KafkaClientFactory.JsonOptions),
+            KafkaClientFactory.ForecastGeneratedEventType, request);
 
         try
         {
@@ -55,5 +42,42 @@ public sealed class KafkaForecastPublisher(
             logger.LogWarning(ex, "Forecast for fixture {FixtureId} could not be published to Kafka; writing directly to the database.", result.Match.Id);
             await databaseStore.SaveAsync(result, request, ct);
         }
+    }
+
+    public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
+    {
+        var message = Message(view.FixtureId, JsonSerializer.Serialize(view, KafkaClientFactory.JsonOptions),
+            KafkaClientFactory.ForecastViewedEventType, request);
+        try
+        {
+            await producer.ProduceAsync(_opt.ForecastGeneratedTopic, message, ct);
+        }
+        catch (Exception ex) when (ex is ProduceException<int, string> or KafkaException)
+        {
+            logger.LogWarning(ex, "Forecast view for fixture {FixtureId} could not be published to Kafka; writing directly to the database.", view.FixtureId);
+            await databaseStore.SaveViewAsync(view, request, ct);
+        }
+    }
+
+    // Anahtar = maç numarası; işlem bilgisi (request-id, initiated-by, requested-at) başlıklarda.
+    private static Message<int, string> Message(int fixtureId, string value, string eventType, ForecastRequestInfo? request)
+    {
+        var message = new Message<int, string>
+        {
+            Key = fixtureId,
+            Value = value,
+            Headers = new Headers
+            {
+                { KafkaClientFactory.EventTypeHeader, Encoding.UTF8.GetBytes(eventType) },
+                { KafkaClientFactory.SchemaVersionHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedSchemaVersion) }
+            }
+        };
+        if (request is not null)
+        {
+            message.Headers.Add(KafkaClientFactory.RequestIdHeader, Encoding.UTF8.GetBytes(request.UniqueId.ToString()));
+            message.Headers.Add(KafkaClientFactory.InitiatedByHeader, Encoding.UTF8.GetBytes(request.InitiatedBy));
+            message.Headers.Add(KafkaClientFactory.RequestedAtHeader, Encoding.UTF8.GetBytes(request.RequestedAt.ToString("O")));
+        }
+        return message;
     }
 }

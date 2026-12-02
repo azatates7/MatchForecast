@@ -399,6 +399,8 @@ try
 
     // Süresi dolmuş refresh token'ları ve kullanılmış/süresi dolmuş şifre sıfırlama kayıtlarını günde bir siler.
     builder.Services.AddHostedService<TokenCleanUpWorker>();
+    // Tahmin işlem kaydı (forecast_requests) ForecastRequests:RetentionDays gün (varsayılan 30) tutulur; günde bir temizlenir.
+    builder.Services.AddHostedService<ForecastRequestRetentionWorker>();
 
     /*
      * Rate limiting (ASP.NET Core'un yerleşik middleware'i, ek paket gerekmez). Policy'ler endpoint'lere

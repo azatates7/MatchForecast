@@ -1,3 +1,4 @@
+using MatchForecast.Data.Entity;
 using System.Text;
 using Confluent.Kafka;
 using MatchForecast.Api.Options;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
+using MatchForecast.Common.Enums;
 
 namespace MatchForecast.Tests;
 
@@ -71,5 +73,37 @@ public class KafkaForecastPublisherTests
         Assert.Equal(7, record.FixtureId);
         // Kafka yokken işlem kaydı da doğrudan DB'ye yazılır.
         Assert.Equal("scheduler", Assert.Single(await _db.ForecastRequests.ToListAsync()).InitiatedBy);
+    }
+
+    [Fact]
+    public async Task SaveViewAsync_PublishesSmallViewMessage_WithEventType()
+    {
+        Message<int, string>? sent = null;
+        _producer.Setup(p => p.ProduceAsync(It.IsAny<string>(), It.IsAny<Message<int, string>>(), It.IsAny<CancellationToken>()))
+            .Callback<string, Message<int, string>, CancellationToken>((_, m, _) => sent = m)
+            .ReturnsAsync(new DeliveryResult<int, string>());
+        var request = ForecastRequestInfo.New("ali");
+
+        await CreatePublisher().SaveViewAsync(new ForecastView(42, DateTimeOffset.Now), request, CancellationToken.None);
+
+        Assert.Equal(42, sent!.Key);
+        Assert.True(sent.Headers.TryGetLastBytes(KafkaClientFactory.EventTypeHeader, out var type));
+        Assert.Equal(KafkaClientFactory.ForecastViewedEventType, System.Text.Encoding.UTF8.GetString(type));
+        Assert.Equal(42, ForecastPersistenceConsumer.DeserializeView(sent.Value).FixtureId);
+        Assert.Equal(request, ForecastPersistenceConsumer.ReadRequest(sent.Headers));
+        Assert.Empty(await _db.ForecastRequests.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SaveViewAsync_FallsBackToDatabase_WhenKafkaUnavailable()
+    {
+        _producer.Setup(p => p.ProduceAsync(It.IsAny<string>(), It.IsAny<Message<int, string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ProduceException<int, string>(new Error(ErrorCode.Local_MsgTimedOut), new DeliveryResult<int, string>()));
+
+        await CreatePublisher().SaveViewAsync(new ForecastView(7, DateTimeOffset.Now), ForecastRequestInfo.New("guest"), CancellationToken.None);
+
+        var row = Assert.Single(await _db.ForecastRequests.ToListAsync());
+        Assert.Equal((ForecastRequestKind.View, "guest", 7), (row.Kind, row.InitiatedBy, row.FixtureId));
+        Assert.Empty(await _db.Forecasts.ToListAsync()); // görüntüleme tahmin kaydına dokunmaz
     }
 }

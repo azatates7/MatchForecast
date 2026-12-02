@@ -90,6 +90,18 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Canlı veya bitmiş maçın olayları: gol (skor, asist), kart, oyuncu değişikliği, penaltı, VAR. Başlamamış maçta boş.
     // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
     // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
+    /*
+     * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına dakikada en fazla bir API-Football isteği olur.
+     */
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        return Ok(match);
+    }
+
     [HttpGet("{id:int}/events")]
     public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken ct)
     {

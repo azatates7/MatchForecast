@@ -83,8 +83,21 @@ public sealed class ApiFootballOddsProvider(
             return null;
 
         var match = ParseFixture(items[0]);
-        await cache.SetAsync(key, match, CacheTtl);
+        await cache.SetAsync(key, match, MatchCacheTtl(match, DateTimeOffset.Now));
         return match;
+    }
+
+    /*
+     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
+     */
+    public TimeSpan MatchCacheTtl(MatchSummary match, DateTimeOffset now)
+    {
+        if (MatchStatus.IsFinished(match.Status))
+            return CacheTtl;
+        var untilKickoff = match.Kickoff - now;
+        if (MatchStatus.IsLive(match.Status) || untilKickoff <= LiveCacheTtl)
+            return LiveCacheTtl;
+        return untilKickoff < CacheTtl ? untilKickoff : CacheTtl;
     }
 
     // Oran yoksa (ör. alt lig, çok uzak tarih) boş sonuç da önbelleğe alınır; aynı maç için tekrar tekrar istek yapılmaz.

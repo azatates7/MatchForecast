@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
+using MatchForecast.Common.Enums;
 
 namespace MatchForecast.Tests;
 
@@ -104,6 +105,29 @@ public class ForecastPersistenceConsumerTests
         Assert.Equal(9, row.FixtureId);
         Assert.Equal("pre-match", row.InitiatedBy);
         Assert.Null(row.MatchResultScore);
+    }
+
+    [Fact]
+    public async Task PersistViewAsync_WritesViewRowOnce()
+    {
+        var consumer = CreateConsumer();
+        var request = ForecastRequestInfo.New("ali");
+        var view = new ForecastView(9, new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.FromHours(3)));
+
+        await consumer.PersistViewAsync(view, request, CancellationToken.None);
+        await consumer.PersistViewAsync(view, request, CancellationToken.None); // tekrar teslim
+
+        await using var db = new AppDbContext(_dbOptions);
+        var row = Assert.Single(await db.ForecastRequests.ToListAsync());
+        Assert.Equal((ForecastRequestKind.View, 9, new DateTime(2026, 12, 2, 20, 0, 0)), (row.Kind, row.FixtureId, row.MatchStartDate));
+        Assert.Empty(await db.Forecasts.ToListAsync());
+    }
+
+    [Fact]
+    public void DeserializeView_RejectsMessagesWithoutFixture()
+    {
+        Assert.Throws<System.Text.Json.JsonException>(() => ForecastPersistenceConsumer.DeserializeView("{}"));
+        Assert.Equal(5, ForecastPersistenceConsumer.DeserializeView("""{"fixtureId":5,"kickoff":"2026-12-02T20:00:00+03:00"}""").FixtureId);
     }
 
     [Fact]

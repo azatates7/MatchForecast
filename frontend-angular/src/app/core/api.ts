@@ -180,6 +180,10 @@ export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)
 
 // Canlı / bitmiş maçın olayları (gol, kart, değişiklik, penaltı, VAR); başlamamış maçta boş liste.
+// Tek maçın güncel durumu (skor, dakika, İY); listede olmayan seçili maç için.
+export const getMatch = (id: number) =>
+  request<MatchSummary>(`/api/matches/${id}`)
+
 export const getMatchEvents = (id: number) =>
   request<MatchEvent[]>(`/api/matches/${id}/events`)
 

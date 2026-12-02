@@ -77,7 +77,7 @@ public sealed class DailyForecastJob(
                     else
                     {
                         await forecasts.GetForecastAsync(match.Id, refresh: force, ct,
-                            triggeredBy ?? ForecastInitiators.Scheduler);
+                            ForecastInitiators.SchedulerRun(triggeredBy));
                         generated++;
                     }
                 }

@@ -2,11 +2,13 @@ using System.Text.Json;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Xunit;
+using MatchForecast.Common.Enums;
 
 namespace MatchForecast.Tests;
 
@@ -66,6 +68,36 @@ public class ForecastStoreTests
         Assert.All(rows, x => Assert.Equal(42, x.FixtureId));
         Assert.All(rows, x => Assert.Equal(new DateTime(2026, 11, 4, 19, 0, 0), x.MatchStartDate));
         Assert.Equal(new DateTime(2026, 11, 4, 10, 0, 0), rows[0].RequestedAt);
+    }
+
+    [Fact]
+    public async Task SaveViewAsync_AddsViewRow_AndKeepsGeneratedKind()
+    {
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 10, 0, 0, TimeSpan.FromHours(3));
+        await store.SaveAsync(Forecast(42, "ilk", at), ForecastRequestInfo.New("azat"), CancellationToken.None);
+
+        await store.SaveViewAsync(new ForecastView(42, new DateTimeOffset(2026, 11, 4, 19, 0, 0, TimeSpan.FromHours(3))),
+            ForecastRequestInfo.New("guest"), CancellationToken.None);
+
+        var rows = await _db.ForecastRequests.OrderBy(x => x.UniqueNumber).ToListAsync();
+        Assert.Equal(new[] { (ForecastRequestKind.Generated, "azat"), (ForecastRequestKind.View, "guest") }, rows.Select(x => (x.Kind, x.InitiatedBy)));
+        Assert.All(rows, x => Assert.Equal(new DateTime(2026, 11, 4, 19, 0, 0), x.MatchStartDate));
+        Assert.Equal(1, await _db.Forecasts.CountAsync());
+    }
+
+    [Fact]
+    public async Task RetentionCleanup_DeletesRowsOlderThanLimit()
+    {
+        var now = new DateTime(2026, 12, 2, 12, 0, 0);
+        foreach (var days in new[] { 31, 30, 29, 1 })
+            _db.ForecastRequests.Add(new ForecastRequest { UniqueId = Guid.CreateVersion7(), FixtureId = days, InitiatedBy = "x", RequestedAt = now.AddDays(-days).AddMinutes(1), MatchStartDate = now });
+        await _db.SaveChangesAsync();
+
+        var deleted = await ForecastRequestRetentionWorker.CleanupAsync(_db, now.AddDays(-30), CancellationToken.None);
+
+        Assert.Equal(1, deleted); // 31 gün önceki; 30 günü doldurmamışlar kalır
+        Assert.Equal(new[] { 1, 29, 30 }, (await _db.ForecastRequests.ToListAsync()).Select(x => x.FixtureId).OrderBy(x => x));
     }
 
     [Fact]

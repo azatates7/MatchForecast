@@ -11,4 +11,8 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\MatchForecast.Common\MatchForecast.Common.csproj" />
+  </ItemGroup>
+
 </Project>

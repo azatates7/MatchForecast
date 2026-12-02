@@ -91,7 +91,7 @@ public sealed class ForecastService(
         {
             var cached = await cache.GetAsync<ForecastResult>(key);
             if (cached is not null)
-                return cached;
+                return await ViewedAsync(cached, initiatedBy);
         }
 
         var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
@@ -103,7 +103,7 @@ public sealed class ForecastService(
             {
                 var cached = await cache.GetAsync<ForecastResult>(key);
                 if (cached is not null)
-                    return cached;
+                    return await ViewedAsync(cached, initiatedBy);
             }
 
             return await GenerateAsync(fixtureId, key, ct, initiatedBy);
@@ -112,6 +112,26 @@ public sealed class ForecastService(
         {
             gate.Release();
         }
+    }
+
+    /*
+     * Önbellekten verilen hazır tahmin, kullanıcı ya da misafir istediyse görüntüleme olarak kaydedilir (forecast_requests,
+     * Kind = View). İşlerin (gece, maç öncesi, ön ısıtma) okumaları kaydedilmez. Kayıt hatası cevabı engellemez (fail-open).
+     */
+    private async Task<ForecastResult> ViewedAsync(ForecastResult cached, string? initiatedBy)
+    {
+        if (ForecastInitiators.IsJob(initiatedBy))
+            return cached;
+        try
+        {
+            await store.SaveViewAsync(new ForecastView(cached.Match.Id, cached.Match.Kickoff), ForecastRequestInfo.New(initiatedBy),
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Forecast view for fixture {FixtureId} could not be recorded.", cached.Match.Id);
+        }
+        return cached;
     }
 
     private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct, string? initiatedBy)

@@ -63,6 +63,29 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         Assert.Empty(broken);
     }
 
+    // reep'te ad İngilizce ("FC Bayern Munich"); kicker / worldfootball / Capology / Club Elo kimlikleri ek ad anahtarı olur.
+    [Fact]
+    public void Parse_AddsAliasKeysFromSlugColumns()
+    {
+        const string csv = "name,key_transfermarkt,key_kicker,key_worldfootball,key_capology,key_clubelo,key_api_football\n" +
+                           "FC Bayern Munich,27,fc-bayern-muenchen,bayern-muenchen,bayern-munich,Bayern,157\n" +
+                           "Konyaspor,2293,,,,,\n";
+
+        var teams = TransfermarktImportJob.Parse(new StringReader(csv), TransfermarktLinkKinds.Team, Now);
+
+        // "fc-bayern-muenchen" ile "bayern-muenchen" aynı anahtar ("bayern muenchen"); "bayern-munich" adla aynı: tek kez.
+        Assert.Equal(new[] { (157, 27, "bayern munich"), (0, 27, "bayern muenchen"), (0, 27, "bayern"), (0, 2293, "konyaspor") },
+            teams.Select(t => (t.ApiFootballId, t.TransfermarktId, t.NameKey)));
+        Assert.All(teams.Take(3), t => Assert.Equal("FC Bayern Munich", t.Name));
+    }
+
+    [Theory]
+    [InlineData("Bayern München", new[] { "bayern munchen", "bayern muenchen" })]
+    [InlineData("Borussia Mönchengladbach", new[] { "borussia monchengladbach", "borussia moenchengladbach" })]
+    [InlineData("Galatasaray", new[] { "galatasaray" })]
+    public void NameKeys_AddsGermanSpelling_WhenDifferent(string name, string[] expected) =>
+        Assert.Equal(expected, TransfermarktLinks.NameKeys(name));
+
     // Kulüpte API-Football numarası boş olsa da satır alınır (adla bulunmak için); oyuncuda alınmaz.
     [Fact]
     public void Parse_KeepsTeamsWithoutApiId_ButNotPlayers()
@@ -144,5 +167,25 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         var response = await client.GetAsync("/api/links/transfermarkt/team/987057?name=Ipswich&lang=tr");
 
         Assert.Equal("https://www.transfermarkt.com.tr/ipswich-town/startseite/verein/677", response.Headers.Location!.AbsoluteUri);
+    }
+
+    // API "Bayern München" → düz anahtarla ("bayern munchen") yok, Almanca yazımla ek ad satırı ("bayern muenchen") bulunur.
+    [Fact]
+    public async Task Redirect_FindsTeamByGermanSpellingAlias()
+    {
+        var testFactory = factory.WithTestJwt();
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.TransfermarktLinks.AddRange(
+                new TransfermarktLink { Kind = TransfermarktLinkKinds.Team, ApiFootballId = 0, TransfermarktId = 27, Name = "FC Bayern Munich", NameKey = "bayern munich", ImportedAt = Now },
+                new TransfermarktLink { Kind = TransfermarktLinkKinds.Team, ApiFootballId = 0, TransfermarktId = 27, Name = "FC Bayern Munich", NameKey = "bayern muenchen", ImportedAt = Now });
+            await db.SaveChangesAsync();
+        }
+        var client = testFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/api/links/transfermarkt/team/987157?name=" + Uri.EscapeDataString("Bayern München") + "&lang=tr");
+
+        Assert.Equal("https://www.transfermarkt.com.tr/fc-bayern-munich/startseite/verein/27", response.Headers.Location!.AbsoluteUri);
     }
 }

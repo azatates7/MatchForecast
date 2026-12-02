@@ -22,6 +22,9 @@ public static class KafkaClientFactory
     public const string ForecastGeneratedEventType = "ForecastGenerated";
     public const string ForecastGeneratedSchemaVersion = "1";
 
+    // Hazır tahminin görüntülenmesi; aynı topic'e küçük gövdeyle (ForecastView) yazılır, tüketici event-type'a göre ayırır.
+    public const string ForecastViewedEventType = "ForecastViewed";
+
     public static IProducer<int, string> CreateProducer(KafkaOptions o, ILogger logger) =>
         new ProducerBuilder<int, string>(new ProducerConfig
         {

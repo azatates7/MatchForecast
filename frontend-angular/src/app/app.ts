@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
+import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
@@ -19,6 +19,9 @@ import { I18nService } from './core/i18n/i18n.service';
 const LIVE_REFRESH_MS = 5 * 60_000;
 // Ekrandaki dakika etiketinin güncellenme aralığı (ağ isteği yapmaz)
 const CLOCK_TICK_MS = 30_000;
+// Listede olmayan seçili maçın (bitince listeden düşen / başka günden açılan) canlıyken yenilenme aralığı.
+// Sunucu tek maçı canlıda 1 dk önbellekte tutar; maç başına dakikada en fazla bir API-Football isteği olur.
+const CURRENT_REFRESH_MS = 60_000;
 // Cache temizleme sonucunun ekranda kalma süresi
 const CACHE_MSG_MS = 4_000;
 
@@ -123,7 +126,12 @@ export class App {
     else this.resetHash();
   }
 
-  protected readonly hasLive = computed(() => this.matches().some(isLive));
+  // Listede olmayan seçili maçın güncel durumu; at: alındığı an (dakika etiketi buradan ilerletilir).
+  private readonly current = signal<{ match: MatchSummary; at: number } | null>(null);
+  // Listeden en son görülen kopya: maç bitip listeden düştüğünde güncel durum gelene kadar saat yerine skor kalsın.
+  private lastListed: MatchSummary | null = null;
+
+  protected readonly hasLive = computed(() => this.matches().some(isLive) || (this.current() !== null && isLive(this.current()!.match)));
 
   // Arama metnine uyan maçlar. Lig filtresindeki sayılar da bunlardan hesaplanır ki aramayla tutarlı olsun.
   protected readonly searched = computed(() => {
@@ -152,14 +160,34 @@ export class App {
   protected readonly shown = computed(() =>
     this.onlyPicked() ? this.filtered().filter(m => this.analyzed().has(m.id)) : this.filtered());
 
-  // Bağlantıyla açılan maç o anki listede olmayabilir (başka gün, liste henüz yüklenmedi); bilgisi tahminden alınır.
-  protected readonly selected = computed(() => {
+  /*
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   */
+  private readonly listed = computed(() => this.matches().find(m => m.id === this.selectedId()));
+  private readonly source = computed(() => {
     const id = this.selectedId();
+    const listed = this.listed();
+    if (listed) {
+      this.lastListed = listed;
+      return { match: listed, fresh: true, at: this.fetchedAt() };
+    }
+    const cur = this.current();
+    if (cur?.match.id === id) return { match: cur.match, fresh: true, at: cur.at };
+    if (this.lastListed?.id === id) return { match: this.lastListed, fresh: true, at: this.fetchedAt() };
     const f = this.forecast();
-    return this.matches().find(m => m.id === id) ?? (f?.match.id === id ? f.match : null);
+    return f?.match.id === id ? { match: f.match, fresh: false, at: this.fetchedAt() } : null;
   });
-  // Canlı skor/dakika yalnızca güncel listeden gelen maç için gösterilir; tahmindeki maç bilgisi üretim anının kopyasıdır.
-  protected readonly selectedInList = computed(() => this.matches().some(m => m.id === this.selectedId()));
+  protected readonly selected = computed(() => this.source()?.match ?? null);
+  // Canlı skor/dakika yalnızca güncel kaynaktan (liste ya da tek maç sorgusu) gelen maç için gösterilir.
+  protected readonly selectedFresh = computed(() => this.source()?.fresh ?? false);
+  protected readonly selectedFetchedAt = computed(() => this.source()?.at ?? this.fetchedAt());
+  // Listede olmayan ve başlama saati geçmiş maç (tek maç sorgusu bunun için yapılır).
+  private readonly unlistedStarted = computed(() => {
+    const id = this.selectedId();
+    if (id == null || this.listed()) return null;
+    const known = this.lastListed?.id === id ? this.lastListed : this.forecast()?.match.id === id ? this.forecast()!.match : null;
+    return known && Date.parse(known.kickoff) <= Date.now() ? id : null;
+  });
 
   // Hızlı art arda tıklamalarda eski cevabın yenisini ezmemesi için
   private requestSeq = 0;
@@ -223,6 +251,24 @@ export class App {
           this.clearSelection();
         }
       });
+    });
+
+    // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
+    effect(onCleanup => {
+      const id = this.unlistedStarted();
+      if (!this.loggedIn() || id == null) return;
+      let cancelled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const load = () => getMatch(id)
+        .then(m => {
+          if (cancelled) return;
+          this.current.set({ match: m, at: Date.now() });
+          this.now.set(Date.now());
+          if (isLive(m) || m.status === 'NS') timer = setTimeout(load, CURRENT_REFRESH_MS);
+        })
+        .catch(() => { /* bulunamadı / ağ hatası: tahmindeki bilgiyle kalınır */ });
+      untracked(load);
+      onCleanup(() => { cancelled = true; clearTimeout(timer); });
     });
 
     // Canlı maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet

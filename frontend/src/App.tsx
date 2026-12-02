@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
+import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
 import { hasPermission, type MeResponse } from './types'
 import type { ForecastResult, MatchSummary } from './types'
 import { isLive } from './components/MatchStatus'
@@ -20,6 +20,9 @@ import { useI18n } from './i18n/useI18n'
 const LIVE_REFRESH_MS = 5 * 60_000
 // Ekrandaki dakika etiketinin güncellenme aralığı (ağ isteği yapmaz)
 const CLOCK_TICK_MS = 30_000
+// Listede olmayan seçili maçın (bitince listeden düşen / başka günden açılan) canlıyken yenilenme aralığı.
+// Sunucu tek maçı canlıda 1 dk önbellekte tutar; maç başına dakikada en fazla bir API-Football isteği olur.
+const CURRENT_REFRESH_MS = 60_000
 // Cache temizleme sonucunun ekranda kalma süresi
 const CACHE_MSG_MS = 4_000
 
@@ -162,7 +165,12 @@ export default function App() {
     return () => { cancelled = true }
   }, [loadMatches, loggedIn])
 
-  const hasLive = useMemo(() => matches.some(isLive), [matches])
+  // Listede olmayan seçili maçın güncel durumu; at: alındığı an (dakika etiketi buradan ilerletilir).
+  const [current, setCurrent] = useState<{ match: MatchSummary; at: number } | null>(null)
+  // Listeden en son görülen kopya: maç bitip listeden düştüğünde güncel durum gelene kadar saat yerine skor kalsın.
+  const lastListed = useRef<MatchSummary | null>(null)
+
+  const hasLive = useMemo(() => matches.some(isLive) || (current !== null && isLive(current.match)), [matches, current])
 
   // Canlı maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
   useEffect(() => {
@@ -311,11 +319,38 @@ export default function App() {
     setForecast(null)
   }
 
-  // Bağlantıyla açılan maç o anki listede olmayabilir (başka gün, liste henüz yüklenmedi); bilgisi tahminden alınır.
+  /*
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   */
   const listed = matches.find(m => m.id === selectedId)
-  const selected = listed ?? (forecast?.match.id === selectedId ? forecast.match : null)
-  // Canlı skor/dakika yalnızca güncel listeden gelen maç için gösterilir; tahmindeki maç bilgisi üretim anının kopyasıdır.
-  const selectedInList = listed !== undefined
+  useEffect(() => { if (listed) lastListed.current = listed }, [listed])
+  const fromCurrent = current?.match.id === selectedId ? current : null
+  const fromLastList = !listed && lastListed.current?.id === selectedId ? lastListed.current : null
+  const fromForecast = forecast?.match.id === selectedId ? forecast.match : null
+  const selected = listed ?? fromCurrent?.match ?? fromLastList ?? fromForecast
+  // Canlı skor/dakika yalnızca güncel kaynaktan (liste ya da tek maç sorgusu) gelen maç için gösterilir.
+  const selectedFresh = listed !== undefined || fromCurrent !== null || fromLastList !== null
+  const selectedFetchedAt = !listed && fromCurrent ? fromCurrent.at : fetchedAt
+
+  // Listede olmayan ve başlama saati geçmiş maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
+  const unlistedId = !listed && selectedId != null ? selectedId : null
+  const knownKickoff = (fromLastList ?? fromForecast)?.kickoff
+  const kickoffPassed = knownKickoff !== undefined && Date.parse(knownKickoff) <= Date.now()
+  useEffect(() => {
+    if (!loggedIn || unlistedId == null || !kickoffPassed) return
+    let cancelled = false
+    let timer: number | undefined
+    const load = () => getMatch(unlistedId)
+      .then(m => {
+        if (cancelled) return
+        setCurrent({ match: m, at: Date.now() })
+        setNow(Date.now())
+        if (isLive(m) || m.status === 'NS') timer = window.setTimeout(load, CURRENT_REFRESH_MS)
+      })
+      .catch(() => { /* bulunamadı / ağ hatası: tahmindeki bilgiyle kalınır */ })
+    load()
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [unlistedId, kickoffPassed, loggedIn])
 
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
   if (!loggedIn) {
@@ -432,8 +467,8 @@ export default function App() {
               error={forecastState.error}
               onRetry={() => selectedId && analyze(selectedId, true)}
               canRetry={!isGuest}
-              live={selectedInList}
-              fetchedAt={fetchedAt}
+              live={selectedFresh}
+              fetchedAt={selectedFetchedAt}
               now={now}
             />
           </section>

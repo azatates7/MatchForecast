@@ -1,3 +1,4 @@
+using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
@@ -268,13 +269,20 @@ public class ForecastServiceTests
         var service = CreateService();
 
         var result = await service.GetForecastAsync(7, false, CancellationToken.None, "azat");
-        await service.GetForecastAsync(7, false, CancellationToken.None, "azat"); // Redis'ten gelir, tekrar kaydedilmez.
+        await service.GetForecastAsync(7, false, CancellationToken.None, "ali"); // Redis'ten gelir: görüntüleme
+        await service.GetForecastAsync(7, false, CancellationToken.None, ForecastInitiators.Prewarm); // iş: kaydedilmez
+        await service.GetForecastAsync(7, false, CancellationToken.None, ForecastInitiators.SchedulerRun("azat")); // elle gece işi: kaydedilmez
 
-        // Üretim başına bir işlem kaydı: başlatan ve UUIDv7 kimlikle; önbellekten dönen cevap işlem sayılmaz.
+        // Üretim başına bir işlem kaydı (başlatan ve UUIDv7 kimlikle); önbellekten dönen cevap yalnızca kullanıcıda görüntüleme.
         _mockStore.Verify(s => s.SaveAsync(
             It.Is<ForecastResult>(r => r.Match.Id == 7 && r.GeneratedAt == result.GeneratedAt),
             It.Is<ForecastRequestInfo>(i => i.InitiatedBy == "azat" && i.UniqueId.Version == 7),
             It.IsAny<CancellationToken>()), Times.Once);
+        _mockStore.Verify(s => s.SaveViewAsync(
+            It.Is<ForecastView>(v => v.FixtureId == 7 && v.Kickoff == result.Match.Kickoff),
+            It.Is<ForecastRequestInfo>(i => i.InitiatedBy == "ali"),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mockStore.Verify(s => s.SaveViewAsync(It.IsAny<ForecastView>(), It.IsAny<ForecastRequestInfo>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

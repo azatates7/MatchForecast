@@ -62,8 +62,9 @@ Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotn
    dotnet ef migrations add AddForecastRequests --project MatchForecast.Data --startup-project MatchForecast.Api
    ```
    Beklenen: `unique_number` (bigint, `GENERATED ALWAYS AS IDENTITY`, PK, 1'den başlar), `unique_id` (uuid, tekil indeks),
-   `requested_at`, `initiated_by` (100), `fixture_id` (indeks), `match_start_date`, `match_result_score` (10, null olabilir);
-   `requested_at` indeksi.
+   `requested_at`, `initiated_by` (100), `fixture_id` (indeks), `match_start_date`, `match_result_score` (10, null olabilir),
+   `kind` (20, varsayılan `'Generated'`); `requested_at` indeksi. `AddForecastRequests` daha önce oluşturulup **uygulanmadıysa**
+   `dotnet ef migrations remove` ile silinip yeniden oluşturulur; **uygulandıysa** ayrıca `AddForecastRequestKind` eklenir.
 7. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
@@ -293,19 +294,30 @@ diğerlerinde transfermarkt.com.tr.
   içe aktarılır. Numara eşleşmesi yoksa ad anahtarıyla bulunur (`TransfermarktLinks.NameKey`: aksansız, "FC/SK/JK" gibi
   kısaltmalar atılmış): önce tam eşit ad, yoksa o adla başlayanlar ("Coventry" → "Coventry City"); kadın/genç/rezerv takımları
   elenir, birden fazla aday kalırsa Transfermarkt numarası en küçük olan seçilir. Bulunamazsa arama.
+- reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"), API-Football yerel adı verir ("Bayern München"). Bu yüzden
+  aynı satırdaki ad biçimli kimlikler (`key_kicker`, `key_worldfootball`, `key_capology`, `key_clubelo`) ek ad anahtarı olarak
+  ayrı satırlara yazılır; aramada düz anahtar bulunmazsa Almanca yazım denenir ("München" → "muenchen"). Bu değişiklikten
+  sonra içe aktarma bir kez elle çalıştırılmalıdır (aşağıdaki uç). reep kulüp listesi eksiktir (ör. FC Barcelona, Olympiakos,
+  Legia yok); bunlar aramaya düşer.
 - İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa veya kulüp ad anahtarları yoksa açılışta kendiliğinden kuyruğa alınır
   (`Transfermarkt:ImportOnStartup`); elle `POST /api/admin/links/transfermarkt/import`, durum `GET /api/admin/links/transfermarkt`
   (`jobs.manage`). Hiç satır okunamazsa mevcut tablo korunur; okunursa tek işlemde yenilenir.
 
-**Tahmin işlem kaydı (`forecast_requests`):** Her tahmin *üretimi* bir satırdır (önbellekten dönen cevap işlem sayılmaz):
-kullanıcı isteği (başlatan = kullanıcı adı, girişsizse `guest`), gece işi (`scheduler`, elle çalıştırmada çalıştıran),
-maç öncesi yenileme (`pre-match`) ve ön ısıtma (`prewarm`). Toplu işlerde her maç ayrı satırdır.
+**Tahmin işlem kaydı (`forecast_requests`, 30 gün):** `kind` sütunu (`MatchForecast.Common.Enums.ForecastRequestKind`; ayrı
+tablo yok, enum adıyla metin olarak tutulur) iki türü ayırır:
+- `Generated`: tahmin *üretimi* — kullanıcı isteği (başlatan = kullanıcı adı, girişsizse `guest`), gece işi (`scheduler`, elle
+  çalıştırmada `scheduler:kullanıcı`), maç öncesi yenileme (`pre-match`), ön ısıtma (`prewarm`). Toplu işlerde her maç ayrı satır.
+- `View`: kullanıcının / misafirin önbellekten aldığı hazır tahmin. İşlerin önbellek okumaları kaydedilmez.
+- Saklama: `ForecastRequestRetentionWorker` günde bir `requested_at`'i `ForecastRequests:RetentionDays` (30) günden eski
+  satırları siler (Hangfire'dan bağımsız).
 - `unique_number`: Postgres identity; 1'den başlar, her satırda artar, paralel yazmada kilitsiz ve tekildir. Hata alıp geri
   alınan yazımın numarası tekrar kullanılmaz (boşluk olabilir, sıra hep artandır). Boşluksuz numara tüm yazımları tek sıraya
   sokmayı gerektirir; bilinçli olarak yapılmadı.
 - `unique_id`: üretim anında verilen UUIDv7. Kafka açıkken `forecast.generated` mesajının başlıklarında (`request-id`,
   `initiated-by`, `requested-at`) taşınır; tüketici tahminle aynı `SaveChanges` içinde satırı ekler. At-least-once teslimde
   aynı mesaj tekrar gelirse `unique_id` kontrolü ikinci satırı engeller. Kafka'ya ulaşılamazsa doğrudan DB yolu aynısını yazar.
+  Görüntüleme aynı topic'e `event-type: ForecastViewed` ve yalnızca `{ fixtureId, kickoff }` gövdesiyle yazılır (anahtar = maç;
+  aynı partition, tüketici, DLQ ve yeniden gönderim); tüketici tahmin kaydına dokunmadan yalnızca işlem satırı ekler.
   Başlıklar DLQ'ya ve yeniden gönderime aynen taşınır; başlıksız eski mesajlarda yalnızca tahmin kaydedilir.
 - `match_result_score`: `ResultSettlementWorker` maç sonucu geldiğinde doldurur (`4-1`; iptal/ertelemede durum kodu, ör. `PST`).
   Tahmin maç bittikten sonra üretildiyse skor hemen yazılır.
@@ -320,6 +332,12 @@ havasız üretilir. Open-Meteo'nun anahtarsız uç noktaları ticari olmayan kul
 
 **Bitmiş maç başlığı:** Saat yerine skor, altında `MS` (uzatmada `UZ`, penaltıda `PEN`) ve `(İY x-x)`. Bağlantıyla açılan,
 listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken fikstürden (önbellekli) güncellenir.
+
+**Listede olmayan seçili maç:** Liste bitmiş maçları göstermez; izlenen maç bitince listeden düşer. Ekran o zaman (ya da başka
+günden bağlantıyla açılan, başlama saati geçmiş maçta) `GET /api/matches/{id}` ile güncel durumu sorar; maç canlıyken
+dakikada bir yineler, bitince durur. Seçili maçın bilgisi sırasıyla: güncel liste → tek maç sorgusu → listeden son görülen
+kopya → tahmindeki kopya. Tek maç önbelleği (`fixture:{id}`) canlıda ve başlama saati geçmiş "NS"de 1 dk, maç öncesinde
+başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya başladıktan sonra da dönebiliyordu).
 
 **Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
 `LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).
@@ -461,6 +479,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | GET | `/api/matches/analyzed?date=` | Tahmini önbellekte hazır maç id'leri (✓) |
 | GET | `/api/matches/popular?date=&count=` | Popüler liglerden maçlar |
 | GET | `/api/matches/popular/forecasts?date=&count=` | Toplu tahmin — `forecast.unlimited` |
+| GET | `/api/matches/{id}` | Tek maçın güncel durumu (skor, dakika, İY, stat); canlıda 1 dk önbellek |
 | GET | `/api/matches/{id}/forecast` | Maçın tahmini (günlük limit; `refresh=true` yalnızca `forecast.refresh`) |
 | DELETE | `/api/cache` | Redis önbelleğini temizler — `cache.clear` |
 | GET | `/api/ai-usage` | AI kullanım raporu + API-Football kotası — `ai-usage.view` |

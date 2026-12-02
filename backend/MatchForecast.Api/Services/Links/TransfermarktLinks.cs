@@ -41,6 +41,17 @@ public static class TransfermarktLinks
         string.Join(' ', Slug(name).Split('-', StringSplitOptions.RemoveEmptyEntries).Where(t => !ClubAffixes.Contains(t)));
 
     /*
+     * Aramada denenecek anahtarlar: önce düz anahtar ("Bayern München" → "bayern munchen"), farklıysa Almanca yazımı ("bayern muenchen"; ü→ue, ö→oe, ä→ae, ß→ss). reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"); Almanca biçim kicker / worldfootball kimliklerinden gelen ek adlarda bulunur ("bayern-muenchen").
+     */
+    public static IReadOnlyList<string> NameKeys(string? name)
+    {
+        var plain = NameKey(name);
+        var german = NameKey((name ?? "").Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue")
+            .Replace("Ä", "Ae").Replace("Ö", "Oe").Replace("Ü", "Ue").Replace("ß", "ss"));
+        return german == plain ? [plain] : [plain, german];
+    }
+
+    /*
      * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da
      * "key " ile başlayanlardır ("Coventry" → "Coventry City"). Tam eşit olan önce gelir; ana takım olmayanlar (kadın,
      * genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası

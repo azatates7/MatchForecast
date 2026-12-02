@@ -75,6 +75,7 @@ public sealed class TransfermarktImportJob(
     /*
      * CSV → eşleştirme satırları. Başlıktaki key_api_football, key_transfermarkt ve name sütunları kullanılır; "type"
      * sütunu varsa (people.csv) Player için yalnızca "player" satırları alınır. Sütun yoksa boş liste.
+     * Kulüpte ad İngilizce olabilir ("FC Bayern Munich"), API-Football ise yerel adı verir ("Bayern München"). Bu yüzden aynı satırdaki ad biçimli kimlikler (AliasColumns: "bayern-muenchen", "bayern-munich", "Bayern") ek ad anahtarı olarak ayrı satırlara yazılır (API-Football numarası yalnızca ilk satırda; ek satırlar 0). Bulmada tek satır seçilir.
      */
     public static List<TransfermarktLink> Parse(TextReader reader, string kind, DateTime now)
     {
@@ -84,6 +85,7 @@ public sealed class TransfermarktImportJob(
         var header = rows.Current.Select(h => h.Trim().TrimStart('﻿')).ToList();
         int apiCol = header.IndexOf("key_api_football"), tmCol = header.IndexOf("key_transfermarkt"),
             nameCol = header.IndexOf("name"), typeCol = header.IndexOf("type");
+        var aliasCols = AliasColumns.Select(c => header.IndexOf(c)).Where(i => i >= 0).ToList();
         if (apiCol < 0 || tmCol < 0)
             return [];
 
@@ -104,14 +106,33 @@ public sealed class TransfermarktImportJob(
                 continue;
             var name = Col(nameCol);
             name = name.Length > 200 ? name[..200] : name;
-            result.Add(new TransfermarktLink
+            if (kind != TransfermarktLinkKinds.Team)
             {
-                Kind = kind, ApiFootballId = apiId, TransfermarktId = tmId, Name = name,
-                NameKey = kind == TransfermarktLinkKinds.Team ? TransfermarktLinks.NameKey(name) : "", ImportedAt = now
-            });
+                result.Add(new TransfermarktLink { Kind = kind, ApiFootballId = apiId, TransfermarktId = tmId, Name = name, NameKey = "", ImportedAt = now });
+                continue;
+            }
+
+            var keys = new List<string> { TransfermarktLinks.NameKey(name) };
+            foreach (var alias in aliasCols.Select(Col))
+            {
+                // Sayısal kimlikler (ör. kicker'da bazen numara) ad değildir; atlanır.
+                if (alias.Length == 0 || alias.All(char.IsAsciiDigit))
+                    continue;
+                var key = TransfermarktLinks.NameKey(alias);
+                if (key.Length >= 3 && !keys.Contains(key))
+                    keys.Add(key);
+            }
+            for (var i = 0; i < keys.Count; i++)
+                result.Add(new TransfermarktLink
+                {
+                    Kind = kind, ApiFootballId = i == 0 ? apiId : 0, TransfermarktId = tmId, Name = name, NameKey = keys[i], ImportedAt = now
+                });
         }
         return result;
     }
+
+    // reep teams.csv'de ad biçimli kimlik sütunları (kicker / worldfootball slug'ı, Capology slug'ı, Club Elo adı).
+    private static readonly string[] AliasColumns = ["key_kicker", "key_worldfootball", "key_capology", "key_clubelo"];
 
     // RFC 4180 CSV: tırnaklı alanlarda virgül, satır sonu ve "" (kaçışlı tırnak) desteklenir.
     public static IEnumerable<List<string>> ReadRecords(TextReader reader)
