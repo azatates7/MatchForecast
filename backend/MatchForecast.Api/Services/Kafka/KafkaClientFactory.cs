@@ -14,6 +14,11 @@ public static class KafkaClientFactory
     public const string EventTypeHeader = "event-type";
     public const string SchemaVersionHeader = "schema-version";
     public const string ErrorHeader = "error";
+
+    // Tahmin işlem kaydı (forecast_requests) başlıkları: tahmin gövdesine girmez, DLQ'dan yeniden gönderimde korunur.
+    public const string RequestIdHeader = "request-id";
+    public const string InitiatedByHeader = "initiated-by";
+    public const string RequestedAtHeader = "requested-at";
     public const string ForecastGeneratedEventType = "ForecastGenerated";
     public const string ForecastGeneratedSchemaVersion = "1";
 

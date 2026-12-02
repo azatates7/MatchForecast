@@ -474,7 +474,21 @@ public sealed class ApiFootballOddsProvider(
             OptionalInt(teams.GetProperty("home"), "id"),
             OptionalInt(teams.GetProperty("away"), "id"),
             halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "home") : null,
-            halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "away") : null);
+            halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "away") : null,
+            VenueText(fixture, "name"),
+            VenueText(fixture, "city"));
+    }
+
+    // fixture.venue.name / city; boş ya da yoksa null. Şehir bazen "Istanbul, Turkey" gibi ülke ekli gelir, ek atılır.
+    private static string? VenueText(JsonElement fixture, string field)
+    {
+        if (!fixture.TryGetProperty("venue", out var v) || v.ValueKind != JsonValueKind.Object
+            || !v.TryGetProperty(field, out var f) || f.ValueKind != JsonValueKind.String)
+            return null;
+        var text = f.GetString()!.Trim();
+        if (field == "city")
+            text = text.Split(',', 2)[0].Trim();
+        return text.Length == 0 ? null : text;
     }
 
     // "Halil Umut Meler, Turkey" → "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.

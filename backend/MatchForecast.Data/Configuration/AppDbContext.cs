@@ -40,6 +40,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
+    public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -216,6 +217,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         // AI çağrı kaydı; rapor tarih aralığıyla sorgulandığı için CreatedAt index'li.
+        modelBuilder.Entity<ForecastRequest>(e =>
+        {
+            e.ToTable("forecast_requests");
+            // 1'den başlayan artan numara: identity (Postgres sequence). Paralel eklemelerde kilitsiz, tekil.
+            e.HasKey(x => x.UniqueNumber);
+            e.Property(x => x.UniqueNumber).UseIdentityAlwaysColumn();
+            e.HasIndex(x => x.UniqueId).IsUnique();
+            e.HasIndex(x => x.FixtureId);
+            e.HasIndex(x => x.RequestedAt);
+            e.Property(x => x.InitiatedBy).HasMaxLength(100);
+            e.Property(x => x.MatchResultScore).HasMaxLength(10);
+        });
+
         modelBuilder.Entity<TransfermarktLink>(e =>
         {
             e.ToTable("transfermarkt_links");

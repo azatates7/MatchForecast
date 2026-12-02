@@ -255,6 +255,54 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("forecasts", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.ForecastRequest", b =>
+                {
+                    b.Property<long>("UniqueNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("unique_number");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("UniqueNumber"));
+
+                    b.Property<int>("FixtureId")
+                        .HasColumnType("integer")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<string>("InitiatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("initiated_by");
+
+                    b.Property<string>("MatchResultScore")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("match_result_score");
+
+                    b.Property<DateTime>("MatchStartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("match_start_date");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("UniqueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unique_id");
+
+                    b.HasKey("UniqueNumber");
+
+                    b.HasIndex("FixtureId");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("UniqueId")
+                        .IsUnique();
+
+                    b.ToTable("forecast_requests", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.Group", b =>
                 {
                     b.Property<int>("Id")

@@ -50,6 +50,38 @@ public class ForecastStoreTests
     }
 
     [Fact]
+    public async Task SaveAsync_AddsRequestRowPerGeneration_WithKickoffAndInitiator()
+    {
+        // Tahmin satırı maç başına tek; işlem satırı her üretimde bir tane (toplu işte her maç ayrı satır).
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 10, 0, 0, TimeSpan.FromHours(3));
+
+        await store.SaveAsync(Forecast(42, "ilk", at), new ForecastRequestInfo(Guid.CreateVersion7(), "azat", at), CancellationToken.None);
+        await store.SaveAsync(Forecast(42, "ikinci", at.AddHours(1)), new ForecastRequestInfo(Guid.CreateVersion7(), "scheduler", at.AddHours(1)), CancellationToken.None);
+        await store.SaveAsync(Forecast(43, "x", at), null, CancellationToken.None); // işlem bilgisi yok: satır yazılmaz
+
+        Assert.Equal(2, await _db.Forecasts.CountAsync());
+        var rows = await _db.ForecastRequests.OrderBy(x => x.RequestedAt).ToListAsync();
+        Assert.Equal(new[] { "azat", "scheduler" }, rows.Select(x => x.InitiatedBy));
+        Assert.All(rows, x => Assert.Equal(42, x.FixtureId));
+        Assert.All(rows, x => Assert.Equal(new DateTime(2026, 11, 4, 19, 0, 0), x.MatchStartDate));
+        Assert.Equal(new DateTime(2026, 11, 4, 10, 0, 0), rows[0].RequestedAt);
+    }
+
+    [Fact]
+    public async Task SaveAsync_FillsResultScore_WhenMatchAlreadySettled()
+    {
+        _db.MatchResults.Add(new MatchForecast.Data.Entity.MatchResult { FixtureId = 5, Status = "FT", HomeGoals = 4, AwayGoals = 1, CreatedAt = DateTime.Now });
+        await _db.SaveChangesAsync();
+
+        await CreateStore().SaveAsync(Forecast(5, "x", DateTimeOffset.Now), ForecastRequestInfo.New(null), CancellationToken.None);
+
+        var row = Assert.Single(await _db.ForecastRequests.ToListAsync());
+        Assert.Equal("4-1", row.MatchResultScore);
+        Assert.Equal("system", row.InitiatedBy);
+    }
+
+    [Fact]
     public async Task SaveAsync_StoresProviderAndModel()
     {
         await CreateStore("Ollama").SaveAsync(Forecast(1, "x", DateTimeOffset.Now), CancellationToken.None);

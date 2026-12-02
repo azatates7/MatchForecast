@@ -148,6 +148,31 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task SettleAsync_FillsResultScore_OnForecastRequests()
+    {
+        // İşlem kayıtlarına maç sonucu yazılır: biten maçta "ev-dep", ertelenende durum kodu, canlıda boş kalır.
+        var now = new DateTime(2026, 11, 27, 12, 0, 0);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        db.Forecasts.AddRange(Record(1, now.AddHours(-20)), Record(2, now.AddHours(-18)), Record(3, now.AddHours(-3)));
+        foreach (var (id, by) in new[] { (1, "azat"), (1, "scheduler"), (2, "guest"), (3, "pre-match") })
+            db.ForecastRequests.Add(new ForecastRequest { UniqueId = Guid.CreateVersion7(), FixtureId = id, InitiatedBy = by, RequestedAt = now, MatchStartDate = now });
+        await db.SaveChangesAsync();
+
+        var provider = new FakeResultProvider(
+            new FixtureResult(1, "FT", 4, 1, 2, 0),
+            new FixtureResult(2, "PST", null, null, null, null),
+            new FixtureResult(3, "2H", 1, 0, 1, 0));
+
+        await ResultSettlementWorker.SettleAsync(db, provider, new AccuracyOptions(), now, CancellationToken.None);
+
+        var scores = await db.ForecastRequests.OrderBy(x => x.UniqueNumber).Select(x => new { x.FixtureId, x.MatchResultScore }).ToListAsync();
+        Assert.All(scores.Where(x => x.FixtureId == 1), x => Assert.Equal("4-1", x.MatchResultScore));
+        Assert.Equal("PST", scores.Single(x => x.FixtureId == 2).MatchResultScore);
+        Assert.Null(scores.Single(x => x.FixtureId == 3).MatchResultScore);
+    }
+
+    [Fact]
     public void ResultProvider_ParsesRegularTimeScore_NotExtraTime()
     {
         using var doc = JsonDocument.Parse("""
@@ -229,7 +254,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal("3-0", Assert.Single(report.Recent).Score);
     }
 
-    // ---------- Yardımcılar ----------
+    // ---------- yardımcılar ----------
 
     private static MatchResult Result(int id, int home, int away, int? htHome = null, int? htAway = null) => new()
     {

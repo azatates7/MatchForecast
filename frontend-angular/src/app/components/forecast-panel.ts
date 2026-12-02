@@ -1,6 +1,6 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { ForecastResult, MatchSummary, ScoreChance } from '../core/types';
+import type { ForecastResult, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
@@ -9,7 +9,7 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { halftimeScore, liveScore, minuteLabel } from '../core/match-status';
+import { finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { StatsTable } from './stats-table';
 
@@ -194,6 +194,27 @@ export class ForecastPanel {
 
   protected score(m: MatchSummary) {
     return this.live() ? liveScore(m) : null;
+  }
+
+  // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
+  protected readonly finalScore = finalScore;
+
+  protected finished(m: MatchSummary): string {
+    this.i18n.lang();
+    return finishedLabel(m);
+  }
+
+  // Başlama saatindeki hava (tahminle gelir): simge + metin, rüzgâr, yağış; zorlu koşullar ayrı etiket.
+  protected weatherLine(w: MatchWeather): string {
+    const info = weatherInfo(w.weatherCode);
+    const parts = [`${info.icon} ${Math.round(w.temperature)}°C`, this.i18n.t(info.key), this.i18n.t('weather.wind', { speed: Math.round(w.windSpeed) })];
+    if (w.precipitation > 0) parts.push(this.i18n.t('weather.rain', { mm: w.precipitation.toLocaleString(this.i18n.locale()) }));
+    return parts.join(' · ');
+  }
+
+  protected severe(w: MatchWeather): string {
+    this.i18n.lang();
+    return severeConditions(w);
   }
 
   // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.

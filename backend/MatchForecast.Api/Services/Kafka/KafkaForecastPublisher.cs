@@ -14,6 +14,7 @@ namespace MatchForecast.Api.Services.Kafka;
  *
  * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin, eskisinin üzerine yazılır, araya girmez).
  * - ProduceAsync broker onayı (acks=all) gelene kadar bekler; dönüş = mesaj Kafka'da kalıcı.
+ * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
  * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır.
  *   O da başarısız olursa exception ForecastService'e çıkar; orada zaten loglanıp yutuluyor (fail-open).
  */
@@ -25,7 +26,7 @@ public sealed class KafkaForecastPublisher(
 {
     private readonly KafkaOptions _opt = options.Value;
 
-    public async Task SaveAsync(ForecastResult result, CancellationToken ct)
+    public async Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct)
     {
         var message = new Message<int, string>
         {
@@ -37,6 +38,12 @@ public sealed class KafkaForecastPublisher(
                 { KafkaClientFactory.SchemaVersionHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedSchemaVersion) }
             }
         };
+        if (request is not null)
+        {
+            message.Headers.Add(KafkaClientFactory.RequestIdHeader, Encoding.UTF8.GetBytes(request.UniqueId.ToString()));
+            message.Headers.Add(KafkaClientFactory.InitiatedByHeader, Encoding.UTF8.GetBytes(request.InitiatedBy));
+            message.Headers.Add(KafkaClientFactory.RequestedAtHeader, Encoding.UTF8.GetBytes(request.RequestedAt.ToString("O")));
+        }
 
         try
         {
@@ -46,7 +53,7 @@ public sealed class KafkaForecastPublisher(
         catch (Exception ex) when (ex is ProduceException<int, string> or KafkaException)
         {
             logger.LogWarning(ex, "Forecast for fixture {FixtureId} could not be published to Kafka; writing directly to the database.", result.Match.Id);
-            await databaseStore.SaveAsync(result, ct);
+            await databaseStore.SaveAsync(result, request, ct);
         }
     }
 }

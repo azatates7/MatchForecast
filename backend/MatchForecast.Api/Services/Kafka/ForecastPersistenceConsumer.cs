@@ -12,7 +12,7 @@ namespace MatchForecast.Api.Services.Kafka;
 /*
  * "forecast.generated" topic'ini okuyup tahminleri veritabanına (forecasts tablosu) yazar.
  *
- * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra, commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir (fixture_id başına tek satır; varsa günceller).
+ * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra, commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir (fixture_id başına tek satır; varsa günceller; işlem satırı başlıktaki request-id ile tekil).
  *
  * Hata yönetimi:
  * - Bozuk mesaj (JSON okunamıyor): tekrar denemek işe yaramaz, doğrudan DLQ'ya.
@@ -93,6 +93,7 @@ public sealed class ForecastPersistenceConsumer(
     private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken ct)
     {
         ForecastResult forecast;
+        var request = ReadRequest(result.Message.Headers);
         try
         {
             forecast = Deserialize(result.Message.Value);
@@ -108,7 +109,7 @@ public sealed class ForecastPersistenceConsumer(
         {
             try
             {
-                await PersistAsync(forecast, ct);
+                await PersistAsync(forecast, request, ct);
                 return;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -140,12 +141,27 @@ public sealed class ForecastPersistenceConsumer(
             : forecast;
     }
 
+    /*
+     * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null: tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
+     */
+    public static ForecastRequestInfo? ReadRequest(Headers? headers)
+    {
+        string? Read(string name) => headers is not null && headers.TryGetLastBytes(name, out var b) ? Encoding.UTF8.GetString(b) : null;
+        if (!Guid.TryParse(Read(KafkaClientFactory.RequestIdHeader), out var id))
+            return null;
+        var at = DateTimeOffset.TryParse(Read(KafkaClientFactory.RequestedAtHeader), System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var parsed) ? parsed : DateTimeOffset.Now;
+        return new ForecastRequestInfo(id, Read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at);
+    }
+
     // ForecastStore ve AppDbContext scoped; singleton consumer her mesaj için kendi scope'unu açar.
-    public async Task PersistAsync(ForecastResult forecast, CancellationToken ct)
+    public Task PersistAsync(ForecastResult forecast, CancellationToken ct) => PersistAsync(forecast, null, ct);
+
+    public async Task PersistAsync(ForecastResult forecast, ForecastRequestInfo? request, CancellationToken ct)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<ForecastStore>();
-        await store.SaveAsync(forecast, ct);
+        await store.SaveAsync(forecast, request, ct);
     }
 
     private async Task SendToDlqAsync(ConsumeResult<int, string> result, Exception error, CancellationToken ct)

@@ -15,15 +15,21 @@ namespace MatchForecast.Api.Services.Forecast;
  * Gece maç analizi (Hangfire recurring job, DailyForecast:Cron; varsayılan her gün 00:15, İstanbul saati).
  * - Kapsam: günün tüm Türkiye Süper Lig maçları + Süper Lig dışındaki popüler liglerden DailyForecast:PopularCount (10) maç.
  *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
- *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
- * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
+ *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç
+ *   yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
+ * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç
+ *   listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
  * - force=false (zamanlanmış çalışma): önbellekte olan maç atlanır, AI çağrılmaz.
- *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar), sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
- * - Çalışma saatleri admin panelinden yönetilir, günde birden fazla kez çalışabilir (DailyForecastSchedule). triggeredBy: elle başlatanın kullanıcı adı; zamanlanmış çalışmada null. İlerlemede ve son çalışma özetinde gösterilir.
+ *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar),
+ *   sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın
+ *   yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
+ * - Çalışma saatleri admin panelinden yönetilir, günde birden fazla kez çalışabilir (DailyForecastSchedule).
+ * - triggeredBy: elle başlatanın kullanıcı adı; zamanlanmış çalışmada null. İlerlemede ve son çalışma özetinde gösterilir.
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
- * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore) yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
+ * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore)
+ *   yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
@@ -70,7 +76,8 @@ public sealed class DailyForecastJob(
                         cached++;
                     else
                     {
-                        await forecasts.GetForecastAsync(match.Id, refresh: force, ct);
+                        await forecasts.GetForecastAsync(match.Id, refresh: force, ct,
+                            triggeredBy ?? ForecastInitiators.Scheduler);
                         generated++;
                     }
                 }
@@ -94,7 +101,8 @@ public sealed class DailyForecastJob(
     }
 
     // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç. Yalnızca başlama saati
-    // İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig (başlama saatine göre), sonra popüler ligler (lig sırası, sonra başlama saati).
+    // İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig (başlama saatine göre), sonra popüler
+    // ligler (lig sırası, sonra başlama saati).
     public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount)
     {
         var upcoming = all

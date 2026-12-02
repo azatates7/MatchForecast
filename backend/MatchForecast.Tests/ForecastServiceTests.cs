@@ -267,10 +267,14 @@ public class ForecastServiceTests
         SetupAi(ValidAiJson);
         var service = CreateService();
 
-        var result = await service.GetForecastAsync(7, false, CancellationToken.None);
-        await service.GetForecastAsync(7, false, CancellationToken.None); // Redis'ten gelir, tekrar kaydedilmez.
+        var result = await service.GetForecastAsync(7, false, CancellationToken.None, "azat");
+        await service.GetForecastAsync(7, false, CancellationToken.None, "azat"); // Redis'ten gelir, tekrar kaydedilmez.
 
-        _mockStore.Verify(s => s.SaveAsync(It.Is<ForecastResult>(r => r.Match.Id == 7 && r.GeneratedAt == result.GeneratedAt), It.IsAny<CancellationToken>()), Times.Once);
+        // Üretim başına bir işlem kaydı: başlatan ve UUIDv7 kimlikle; önbellekten dönen cevap işlem sayılmaz.
+        _mockStore.Verify(s => s.SaveAsync(
+            It.Is<ForecastResult>(r => r.Match.Id == 7 && r.GeneratedAt == result.GeneratedAt),
+            It.Is<ForecastRequestInfo>(i => i.InitiatedBy == "azat" && i.UniqueId.Version == 7),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -279,7 +283,7 @@ public class ForecastServiceTests
         // Veritabanı hatası kullanıcıya tahmin dönülmesini engellememeli (fail-open).
         SetupMatch(8);
         SetupAi(ValidAiJson);
-        _mockStore.Setup(s => s.SaveAsync(It.IsAny<ForecastResult>(), It.IsAny<CancellationToken>()))
+        _mockStore.Setup(s => s.SaveAsync(It.IsAny<ForecastResult>(), It.IsAny<ForecastRequestInfo?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db down"));
 
         var result = await CreateService().GetForecastAsync(8, false, CancellationToken.None);
@@ -321,5 +325,22 @@ public class ForecastServiceTests
         var result = await CreateService().WithLiveDetailsAsync(Result(match, DateTimeOffset.Now.AddHours(-2)), true, CancellationToken.None);
 
         Assert.Same(lineup, Assert.Single(result.Lineups!));
+    }
+
+    [Fact]
+    public async Task WithLiveDetails_RefreshesStaleStatus_AfterKickoff()
+    {
+        // Tahmin maç öncesi üretildi (NS); maç bitti. Bağlantıyla açılınca başlık skoru gösterebilsin diye güncel durum gelir.
+        var kickoff = DateTimeOffset.Now.AddHours(-3);
+        var stale = new MatchSummary(3, kickoff, "Serie A", "Italy", "Inter", "Milan", "NS");
+        var finished = stale with { Status = "FT", HomeGoals = 4, AwayGoals = 1, HalftimeHome = 2, HalftimeAway = 0 };
+        _mockOdds.Setup(o => o.GetMatchAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+
+        var result = await CreateService().WithLiveDetailsAsync(Result(stale, kickoff.AddHours(-5)), true, CancellationToken.None);
+        var again = await CreateService().WithLiveDetailsAsync(result, true, CancellationToken.None);
+
+        Assert.Equal(finished, result.Match);
+        Assert.Equal(finished, again.Match);
+        _mockOdds.Verify(o => o.GetMatchAsync(3, It.IsAny<CancellationToken>()), Times.Once); // bitmiş maç tekrar sorulmaz
     }
 }

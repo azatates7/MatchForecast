@@ -87,4 +87,30 @@ public class ForecastPersistenceConsumerTests
         Assert.Equal(9, record.FixtureId);
         Assert.Equal("Galatasaray", record.HomeTeam);
     }
+
+    [Fact]
+    public async Task PersistAsync_WritesSingleRequestRow_WhenSameMessageArrivesTwice()
+    {
+        // Aynı request-id ile iki teslim: işlem kaydı tek satır kalmalı (UniqueId ile idempotent).
+        var consumer = CreateConsumer();
+        var request = ForecastRequestInfo.New("pre-match");
+
+        await consumer.PersistAsync(KafkaForecastPublisherTests.Forecast(9), request, CancellationToken.None);
+        await consumer.PersistAsync(KafkaForecastPublisherTests.Forecast(9), request, CancellationToken.None);
+
+        await using var db = new AppDbContext(_dbOptions);
+        var row = Assert.Single(await db.ForecastRequests.ToListAsync());
+        Assert.Equal(request.UniqueId, row.UniqueId);
+        Assert.Equal(9, row.FixtureId);
+        Assert.Equal("pre-match", row.InitiatedBy);
+        Assert.Null(row.MatchResultScore);
+    }
+
+    [Fact]
+    public void ReadRequest_ReturnsNull_ForMessagesWithoutRequestId()
+    {
+        // Bu özellikten önce üretilmiş mesajlar: tahmin kaydedilir, işlem satırı yazılmaz.
+        Assert.Null(ForecastPersistenceConsumer.ReadRequest(null));
+        Assert.Null(ForecastPersistenceConsumer.ReadRequest(new Confluent.Kafka.Headers { { KafkaClientFactory.RequestIdHeader, "x"u8.ToArray() } }));
+    }
 }

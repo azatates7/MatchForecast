@@ -57,7 +57,14 @@ Son backend değişiklikleri NuGet erişimi olmayan bir ortamda yazıldı; `dotn
    ```bash
    dotnet ef migrations add AddTransfermarktNameKey --project MatchForecast.Data --startup-project MatchForecast.Api
    ```
-6. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
+6. **Migration `AddForecastRequests`** (tahmin işlem kaydı, `forecast_requests` tablosu):
+   ```bash
+   dotnet ef migrations add AddForecastRequests --project MatchForecast.Data --startup-project MatchForecast.Api
+   ```
+   Beklenen: `unique_number` (bigint, `GENERATED ALWAYS AS IDENTITY`, PK, 1'den başlar), `unique_id` (uuid, tekil indeks),
+   `requested_at`, `initiated_by` (100), `fixture_id` (indeks), `match_start_date`, `match_result_score` (10, null olabilir);
+   `requested_at` indeksi.
+7. Doğrulanacak özellikler: günlük maç limiti, piyasa karşılaştırması (yalnızca admin), gece maç analizi ve
    "Zamanlanmış işler" sekmesi, ikinci yarı gol / penaltı istatistikleri, "Günün seçilen maçları" filtresi.
 
 ---
@@ -289,6 +296,30 @@ diğerlerinde transfermarkt.com.tr.
 - İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa veya kulüp ad anahtarları yoksa açılışta kendiliğinden kuyruğa alınır
   (`Transfermarkt:ImportOnStartup`); elle `POST /api/admin/links/transfermarkt/import`, durum `GET /api/admin/links/transfermarkt`
   (`jobs.manage`). Hiç satır okunamazsa mevcut tablo korunur; okunursa tek işlemde yenilenir.
+
+**Tahmin işlem kaydı (`forecast_requests`):** Her tahmin *üretimi* bir satırdır (önbellekten dönen cevap işlem sayılmaz):
+kullanıcı isteği (başlatan = kullanıcı adı, girişsizse `guest`), gece işi (`scheduler`, elle çalıştırmada çalıştıran),
+maç öncesi yenileme (`pre-match`) ve ön ısıtma (`prewarm`). Toplu işlerde her maç ayrı satırdır.
+- `unique_number`: Postgres identity; 1'den başlar, her satırda artar, paralel yazmada kilitsiz ve tekildir. Hata alıp geri
+  alınan yazımın numarası tekrar kullanılmaz (boşluk olabilir, sıra hep artandır). Boşluksuz numara tüm yazımları tek sıraya
+  sokmayı gerektirir; bilinçli olarak yapılmadı.
+- `unique_id`: üretim anında verilen UUIDv7. Kafka açıkken `forecast.generated` mesajının başlıklarında (`request-id`,
+  `initiated-by`, `requested-at`) taşınır; tüketici tahminle aynı `SaveChanges` içinde satırı ekler. At-least-once teslimde
+  aynı mesaj tekrar gelirse `unique_id` kontrolü ikinci satırı engeller. Kafka'ya ulaşılamazsa doğrudan DB yolu aynısını yazar.
+  Başlıklar DLQ'ya ve yeniden gönderime aynen taşınır; başlıksız eski mesajlarda yalnızca tahmin kaydedilir.
+- `match_result_score`: `ResultSettlementWorker` maç sonucu geldiğinde doldurur (`4-1`; iptal/ertelemede durum kodu, ör. `PST`).
+  Tahmin maç bittikten sonra üretildiyse skor hemen yazılır.
+
+**Stat ve hava durumu:** Stat API-Football fikstüründen (`fixture.venue`), hava Open-Meteo'dan (stat şehri → koordinat, başlama
+saatinin saatlik tahmini; ~15 gün ilerisi). Tahmin üretilirken prompt'a "Stat" ve "Hava" satırları girer; zorlu koşulda
+(yağış ≥ 4 mm/sa, kar, fırtına, rüzgâr ≥ 40 km/sa veya hamle ≥ 60, sıcaklık ≥ 32 °C ya da ≤ −5 °C — `Weather:*`) model gol,
+ilk yarı golü ve korneri ~%5-10 düşürür, sarı kartı hafifçe artırabilir; zorlu koşul yoksa havayı etkisiz sayar. Hava sonuçla
+saklanır (`ForecastResult.Weather`) ve başlığın altında gösterilir; maç öncesi yenilemede güncellenir. Hava alınamazsa tahmin
+havasız üretilir. Open-Meteo'nun anahtarsız uç noktaları ticari olmayan kullanım içindir; ticari kullanımda abonelik alıp
+`Weather:ApiKey` ve `customer-` önekli adresler yazılmalıdır.
+
+**Bitmiş maç başlığı:** Saat yerine skor, altında `MS` (uzatmada `UZ`, penaltıda `PEN`) ve `(İY x-x)`. Bağlantıyla açılan,
+listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken fikstürden (önbellekli) güncellenir.
 
 **Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
 `LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).

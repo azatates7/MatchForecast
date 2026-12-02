@@ -82,7 +82,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (!MatchDateAccess.IsAllowed(User, day))
             return DateNotAllowed();
 
-        var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct);
+        var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct, Initiator);
         return Ok(result.Select(ForViewer).ToList());
     }
 
@@ -117,7 +117,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
 
-        var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct);
+        var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator);
         await dailyLimit.RecordAsync(User, id);
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
         result = await forecastService.WithLiveDetailsAsync(result,
@@ -138,6 +138,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Önbelleği atlayıp AI'ı yeniden çağırmak forecast.refresh yetkisi (Admin dahil) ister; diğerleri için refresh yok sayılır.
      * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
      */
+    // İşlem kaydındaki başlatan: giriş yapmış kullanıcının adı, yoksa "guest".
+    private string Initiator => User.Identity?.Name is { Length: > 0 } name ? name : "guest";
+
     private bool CanRefresh(bool? refresh) => refresh == true && PermissionPolicy.HasPermission(User, PermissionKeys.ForecastRefresh);
 
     private static DateOnly ParseDate(string? date) =>

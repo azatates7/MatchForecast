@@ -23,6 +23,9 @@ export interface MatchSummary {
   /** İlk yarı skoru; ilk yarı bitmediyse yok */
   halftimeHome?: number | null
   halftimeAway?: number | null
+  // Stat (fixture.venue); hava durumu stat şehri için alınır. Eski önbellekte yok.
+  venueName?: string | null
+  venueCity?: string | null
 }
 
 /**
@@ -141,6 +144,8 @@ export interface ForecastResult {
   lineups?: TeamLineup[] | null
   /** Maç öncesi otomatik yeniden analizin planlandığı zaman; yoksa planlı yenileme yok veya zamanı geçti */
   preMatchRefreshAt?: string | null
+  // Başlama saatindeki hava (tahmin üretilirken alınır ve prompt'a girer); alınamadıysa null.
+  weather?: MatchWeather | null
 }
 
 export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'
@@ -605,4 +610,18 @@ export interface TwoFactorSetup {
 
 export interface TwoFactorRecoveryCodes {
   recoveryCodes: string[]
+}
+
+// Başlama saatindeki hava (Open-Meteo). conditions: zorlu koşul kodları; doluysa tahmine etki etmiştir.
+export type WeatherCondition = 'heavyRain' | 'snow' | 'storm' | 'wind' | 'heat' | 'cold'
+
+export interface MatchWeather {
+  city: string
+  temperature: number
+  precipitation: number
+  windSpeed: number
+  windGusts: number | null
+  weatherCode: number
+  conditions: WeatherCondition[]
+  severe: boolean
 }

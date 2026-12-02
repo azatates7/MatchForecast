@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Weather;
 using MatchForecast.Api.Services.Links;
 using Hangfire;
 using MatchForecast.Models.Common;
@@ -146,8 +147,7 @@ try
 
     /*
      * i18n: Accept-Language başlığına göre CurrentUICulture ayarlanır (tr veya en; desteklenmeyen/eksikse tr).
-     * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri
-     * (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
+     * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
      */
     // İstek dışındaki işler (ön ısıtma, arka plan servisleri) makinenin diline göre değil, varsayılan dilde (tr) çalışsın.
     CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr");
@@ -381,6 +381,10 @@ try
         builder.Services.AddScoped<DailyForecastJob>();
         builder.Services.AddScoped<PreMatchRefreshJob>();
     }
+
+    // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
+    builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.Section));
+    builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
 
     // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
     builder.Services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>

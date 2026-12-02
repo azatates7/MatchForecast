@@ -15,6 +15,7 @@ namespace MatchForecast.Models.Response;
 /// <param name="PreMatchRefreshAt">
 /// Maç öncesi otomatik yeniden analizin planlandığı zaman (başlama − PreMatchMinutes). Yalnızca okunurken, bu zaman henüz gelmediyse ve özellik açıksa doldurulur; önbelleğe yazılmaz.
 /// </param>
+/// <param name="Weather">Başlama saatindeki hava (stat şehri, Open-Meteo); tahmin üretilirken prompt'a girer. Alınamadıysa null.</param>
 public sealed record ForecastResult(
     MatchSummary Match,
     LocalizedText Summary,
@@ -26,4 +27,5 @@ public sealed record ForecastResult(
     MarketComparison? Market = null,
     MatchCoaches? Coaches = null,
     IReadOnlyList<TeamLineup>? Lineups = null,
-    DateTimeOffset? PreMatchRefreshAt = null);
+    DateTimeOffset? PreMatchRefreshAt = null,
+    MatchWeather? Weather = null);

@@ -8,7 +8,7 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { halftimeScore, liveScore, minuteLabel } from './MatchStatus'
+import { finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 
 interface Props {
@@ -510,6 +510,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
   const summary = forecast ? loc(forecast.summary) : ''
   const score = live ? liveScore(match) : null
+  // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
+  const final = finalScore(match)
+  const weather = forecast?.weather ?? null
   const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
   const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
 
@@ -522,18 +525,44 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
             coach={forecast?.coaches?.home ?? null} showCoach={!!forecast} />
           <span className="fixture-center">
-            {score
-              ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
-              : <span className="fixture-time">{time(match.kickoff)}</span>}
-            {/* Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir); değilse gün. */}
-            {score
-              ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
-              : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
-            {score && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
+            {final
+              ? <span className="fixture-score" aria-label={t('matches.score', { home: final[0], away: final[1] })}>{final[0]} – {final[1]}</span>
+              : score
+                ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
+                : <span className="fixture-time">{time(match.kickoff)}</span>}
+            {/* Bitmişte "MS"; canlıda skorun altında dakika / İY (liste yenilendikçe güncellenir); değilse gün. */}
+            {final
+              ? <span className="fixture-day fixture-final">{finishedLabel(match)}</span>
+              : score
+                ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
+                : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
+            {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
         </h2>
+        {/* Stat ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
+        {(match.venueName || weather) && (
+          <p className="fixture-meta">
+            {match.venueName && (
+              <span className="fixture-venue" title={t('fixture.venueTitle')}>
+                🏟️ {match.venueName}{match.venueCity ? `, ${match.venueCity}` : ''}
+              </span>
+            )}
+            {weather && (
+              <span className="fixture-weather" title={t('weather.title')}>
+                {weatherInfo(weather.weatherCode).icon} {Math.round(weather.temperature)}°C · {t(weatherInfo(weather.weatherCode).key)}
+                {' · '}{t('weather.wind', { speed: Math.round(weather.windSpeed) })}
+                {weather.precipitation > 0 && <>{' · '}{t('weather.rain', { mm: weather.precipitation.toLocaleString(locale) })}</>}
+              </span>
+            )}
+            {weather?.severe && (
+              <span className="weather-severe" title={t('weather.severeNote', { conditions: severeConditions(weather) })}>
+                ⚠️ {t('weather.severe')}: {severeConditions(weather)}
+              </span>
+            )}
+          </p>
+        )}
       </header>
 
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}

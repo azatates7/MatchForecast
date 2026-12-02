@@ -1,4 +1,4 @@
-import type { MatchEvent, MatchSummary } from './types'
+import type { MatchEvent, MatchSummary, MatchWeather } from './types'
 import { t } from './i18n/i18n'
 import type { MessageKey } from './i18n/messages'
 
@@ -43,6 +43,13 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
 // Bitmiş maç durumları (backend MatchStatus.Finished ile aynı); olaylar bitmiş maçta da gösterilir.
 const FINISHED = new Set(['FT', 'AET', 'PEN'])
 export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
+
+// Bitmiş maçın skoru [ev, deplasman]; skor yoksa null. Başlıkta saat yerine gösterilir (altında "MS" ve İY skoru).
+export const finalScore = (m: MatchSummary): [number, number] | null =>
+  isFinished(m) && m.homeGoals != null && m.awayGoals != null ? [m.homeGoals, m.awayGoals] : null
+
+// Bitmiş maçın durum etiketi: normal süre "MS" / "FT", uzatma "UZ" / "AET", penaltılar "PEN".
+export const finishedLabel = (m: MatchSummary): string => t(`status.${m.status}` as MessageKey)
 
 // İlk yarı bittiyse (devre arası hariç: o an skor zaten ilk yarı skoru) ilk yarı skoru "3-1"; yoksa null.
 const AFTER_HALFTIME = new Set(['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'])
@@ -149,3 +156,18 @@ export function groupByLeague(matches: MatchSummary[]): [string, MatchSummary[]]
   }
   return [...groups].sort(([a], [b]) => Number(b === SUPER_LIG_KEY) - Number(a === SUPER_LIG_KEY))
 }
+
+// WMO hava kodu → kısa metin ve simge (Open-Meteo weather_code).
+export function weatherInfo(code: number): { key: MessageKey; icon: string } {
+  if (code === 0 || code === 1) return { key: 'weather.clear', icon: '☀️' }
+  if (code === 2 || code === 3) return { key: 'weather.cloudy', icon: '☁️' }
+  if (code === 45 || code === 48) return { key: 'weather.fog', icon: '🌫️' }
+  if (code >= 51 && code <= 57) return { key: 'weather.drizzle', icon: '🌦️' }
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { key: 'weather.snowy', icon: '❄️' }
+  if (code >= 95) return { key: 'weather.thunder', icon: '⛈️' }
+  return { key: 'weather.rainy', icon: '🌧️' }
+}
+
+// Zorlu koşulların okunur listesi, ör. "yoğun yağmur, sert rüzgâr".
+export const severeConditions = (w: MatchWeather): string =>
+  w.conditions.map(c => t((c === 'wind' ? 'weather.wind.strong' : `weather.${c}`) as MessageKey)).join(', ')

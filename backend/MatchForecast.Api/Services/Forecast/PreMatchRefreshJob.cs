@@ -101,7 +101,7 @@ public sealed class PreMatchRefreshJob(
                 {
                     await using var scope = scopes.CreateAsyncScope();
                     await cache.RemoveAsync(GeminiAbsenceResearcher.MatchDayCacheKey(match.Id));
-                    await scope.ServiceProvider.GetRequiredService<ForecastService>().GetForecastAsync(match.Id, refresh: true, token);
+                    await scope.ServiceProvider.GetRequiredService<ForecastService>().GetForecastAsync(match.Id, refresh: true, token, ForecastInitiators.PreMatch);
                     Interlocked.Increment(ref generated);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -118,7 +118,8 @@ public sealed class PreMatchRefreshJob(
 
     /*
      * Aday: forecasts tablosunda başlama saati yakın olan kayıtlar (geniş pencere; kayıttaki saat eskimiş olabilir).
-     * Kesin karar maçın güncel bilgisine (API-Football, önbellekli) göre IsDue ile verilir. Seçilen maç DoneKey ile hemen işaretlenir (SET NX): işlenmiş ya da başka taramanın aldığı maç atlanır.
+     * Kesin karar maçın güncel bilgisine (API-Football, önbellekli) göre IsDue ile verilir. Seçilen maç DoneKey ile hemen
+     * işaretlenir (SET NX): işlenmiş ya da başka taramanın aldığı maç atlanır.
      */
     private async Task<IReadOnlyList<MatchSummary>> DueMatchesAsync(DateTimeOffset now, int preMatchMinutes, CancellationToken ct)
     {

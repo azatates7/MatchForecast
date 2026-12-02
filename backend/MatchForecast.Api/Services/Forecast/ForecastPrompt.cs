@@ -54,6 +54,11 @@ public static class ForecastPrompt
           hesaba kat (özellikle rakibi 5 gün veya daha fazla dinlendiyse); gol beklentisini en fazla hafifçe ayarla, kadrosu
           geniş takımlarda etkiyi daha az say. Belirgin bir fark varsa ilgili reasoning'de kısaca an. Dinlenme satırı yoksa
           veya bir takımın süresi yazmıyorsa bu konuda varsayım yapma.
+        - Kullanıcı mesajında stat ve hava satırı varsa: "zorlu koşul" YAZMIYORSA havanın etkisini sayma ve havadan söz etme.
+          Zorlu koşul yazıyorsa: yoğun yağmur, kar, fırtına veya sert rüzgârda pas oyunu ve isabet bozulur; toplam gol ve
+          korner beklentisini yaklaşık %5-10 düşür (birden çok koşulda en fazla ~%15), ilk yarı golünü de aynı oranda düşür.
+          Ağır zeminde mücadele sertleşir: sarı kart beklentisini hafifçe artırabilirsin. Aşırı sıcakta tempo düşer (gol ve
+          korner hafifçe düşer); aşırı soğukta etkiyi daha az say. Etkiyi ilgili reasoning'de ve summary'de kısaca an.
         - reasoning: en fazla 1 cümle, Türkçe. reasoningEn: aynı cümlenin İngilizcesi.
         - summary: maçın 1-2 cümlelik genel değerlendirmesi, Türkçe. summaryEn: aynı metnin İngilizcesi.
         - Cevabın SADECE geçerli JSON olsun; açıklama, markdown veya kod bloğu ekleme.
@@ -74,13 +79,16 @@ public static class ForecastPrompt
 
     /// <param name="absences">Eksik oyuncu raporu; null ise bilgi alınamamış sayılır.</param>
     /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
-    public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null)
+    /// <param name="weather">Başlama saatindeki hava; null ise hava satırı yazılmaz.</param>
+    public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null,
+        MatchWeather? weather = null)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sb = new StringBuilder();
         sb.AppendLine($"Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)");
         sb.AppendLine($"Lig: {match.League} ({match.Country})");
         sb.AppendLine($"Başlama: {match.Kickoff.ToString("dd MMMM yyyy HH:mm", tr)}");
+        AppendVenueAndWeather(sb, match, weather);
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
         AppendRest(sb, match, absences?.Form);
@@ -93,7 +101,36 @@ public static class ForecastPrompt
     }
 
     /*
-     * Yalnızca bulunan alanlar yazılır; hiç form verisi yoksa bölüm eklenmez. Ör: "- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç); xG 2,1 / 0,9."
+     * Ör: "Stat: RAMS Park (Istanbul)" ve
+     * "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur."
+     * Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
+     */
+    private static void AppendVenueAndWeather(StringBuilder sb, MatchSummary match, MatchWeather? weather)
+    {
+        if (match.VenueName is { } venue)
+            sb.AppendLine($"Stat: {venue}{(match.VenueCity is { } city ? $" ({city})" : "")}");
+        if (weather is null)
+            return;
+
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
+        var line = $"Hava (başlama saatinde): {weather.Temperature.ToString("0.#", tr)} °C, yağış {weather.Precipitation.ToString("0.#", tr)} mm/sa, " +
+                   $"rüzgâr {weather.WindSpeed.ToString("0", tr)} km/sa{(weather.WindGusts is { } g ? $" (hamle {g.ToString("0", tr)})" : "")}";
+        var names = weather.Conditions.Select(c => c switch
+        {
+            MatchWeatherConditions.HeavyRain => "yoğun yağmur",
+            MatchWeatherConditions.Snow => "kar",
+            MatchWeatherConditions.Storm => "fırtına",
+            MatchWeatherConditions.Wind => "sert rüzgâr",
+            MatchWeatherConditions.Heat => "aşırı sıcak",
+            MatchWeatherConditions.Cold => "aşırı soğuk",
+            _ => c
+        }).ToList();
+        sb.AppendLine(names.Count > 0 ? $"{line}; zorlu koşul: {string.Join(", ", names)}." : $"{line}; zorlu koşul yok.");
+    }
+
+    /*
+     * Yalnızca bulunan alanlar yazılır; hiç form verisi yoksa bölüm eklenmez. Ör:
+     * "- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç); xG 2,1 / 0,9."
      */
     private static void AppendForm(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamForm>? form)
     {

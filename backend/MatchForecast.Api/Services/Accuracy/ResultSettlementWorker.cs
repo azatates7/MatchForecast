@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Options;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -110,6 +111,18 @@ public sealed class ResultSettlementWorker(
                     CreatedAt = now
                 });
                 saved++;
+            }
+
+            // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu.
+            // Toplu güncelleme yerine yükle-değiştir: testlerdeki InMemory sağlayıcı ExecuteUpdate desteklemez; maç başına satır sayısı (üretim sayısı) küçüktür.
+            var settled = db.ChangeTracker.Entries<MatchResult>().Where(e => e.State == EntityState.Added).Select(e => e.Entity)
+                .ToDictionary(x => x.FixtureId);
+            if (settled.Count > 0)
+            {
+                var ids = settled.Keys.ToList();
+                var requests = await db.ForecastRequests.Where(x => ids.Contains(x.FixtureId) && x.MatchResultScore == null).ToListAsync(ct);
+                foreach (var request in requests)
+                    request.MatchResultScore = ForecastStore.ResultScore(settled[request.FixtureId]);
             }
 
             // Her istekten sonra kaydedilir: sonraki istek kotaya takılırsa alınan sonuçlar kaybolmasın.

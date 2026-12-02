@@ -54,7 +54,14 @@
           <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
           @if (first) {
             <span class="fixture-center">
-              @if (score(m); as s) {
+              @if (finalScore(m); as f) {
+                <!-- Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru -->
+                <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: f[0], away: f[1] })">{{ f[0] }} – {{ f[1] }}</span>
+                <span class="fixture-day fixture-final">{{ finished(m) }}</span>
+                @if (halftime(m); as ht) {
+                  <span class="fixture-ht">{{ ht }}</span>
+                }
+              } @else if (score(m); as s) {
                 <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
                 <!-- Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir) -->
                 <span class="fixture-day match-live" [title]="i18n.t('forecast.liveNote')">{{ minute(m) }}</span>
@@ -69,6 +76,20 @@
           }
         }
       </h2>
+      <!-- Stat ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
+      @if (m.venueName || forecast()?.weather) {
+        <p class="fixture-meta">
+          @if (m.venueName) {
+            <span class="fixture-venue" [title]="i18n.t('fixture.venueTitle')">🏟️ {{ m.venueName }}{{ m.venueCity ? ', ' + m.venueCity : '' }}</span>
+          }
+          @if (forecast()?.weather; as w) {
+            <span class="fixture-weather" [title]="i18n.t('weather.title')">{{ weatherLine(w) }}</span>
+            @if (w.severe) {
+              <span class="weather-severe" [title]="i18n.t('weather.severeNote', { conditions: severe(w) })">⚠️ {{ i18n.t('weather.severe') }}: {{ severe(w) }}</span>
+            }
+          }
+        </p>
+      }
     </header>
 
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->

@@ -1,4 +1,6 @@
+using MatchForecast.Api.Services.Weather;
 using System.Text.Json;
+using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
@@ -18,7 +20,8 @@ namespace MatchForecast.Api.Services.Forecast;
  * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
  *    (forecast.market yetkisi); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
- * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer). Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
+ * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
+ * Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
  */
 public sealed class ForecastService(
     IOddsProvider odds,
@@ -30,7 +33,8 @@ public sealed class ForecastService(
     IOptions<AiOptions> aiOptions,
     IOptions<AbsencesOptions> absenceOptions,
     IOptions<ForecastOptions> forecastOptions,
-    ILogger<ForecastService> logger)
+    ILogger<ForecastService> logger,
+    IWeatherProvider? weather = null)
 {
     /*
      * Aynı maç için eşzamanlı cache miss'lerde AI bir kez çağrılsın (ör. ön ısıtma çalışırken kullanıcı aynı maça tıklarsa).
@@ -45,7 +49,8 @@ public sealed class ForecastService(
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
 
-    public async Task<IReadOnlyList<ForecastResult>> GetPopularForecastsAsync(DateOnly date, int count, bool refresh, CancellationToken ct)
+    public async Task<IReadOnlyList<ForecastResult>> GetPopularForecastsAsync(DateOnly date, int count, bool refresh, CancellationToken ct,
+        string? initiatedBy = null)
     {
         var popularMatches = await odds.GetPopularMatchesAsync(date, count, ct);
         var results = new List<ForecastResult>();
@@ -54,7 +59,7 @@ public sealed class ForecastService(
         {
             try
             {
-                var forecast = await GetForecastAsync(match.Id, refresh, ct);
+                var forecast = await GetForecastAsync(match.Id, refresh, ct, initiatedBy);
                 results.Add(forecast);
             }
             catch (Exception ex)
@@ -69,7 +74,11 @@ public sealed class ForecastService(
     // Maç listesindeki "analiz edildi" işareti de bu anahtara bakar (MatchesController.GetAnalyzed).
     public static string CacheKey(int fixtureId) => $"forecast:v6:{fixtureId}";
 
-    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct)
+    /// <param name="initiatedBy">
+    /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators). Yalnızca tahmin
+    /// üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
+    /// </param>
+    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -97,7 +106,7 @@ public sealed class ForecastService(
                     return cached;
             }
 
-            return await GenerateAsync(fixtureId, key, ct);
+            return await GenerateAsync(fixtureId, key, ct, initiatedBy);
         }
         finally
         {
@@ -105,7 +114,7 @@ public sealed class ForecastService(
         }
     }
 
-    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct)
+    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct, string? initiatedBy)
     {
         var match = await odds.GetMatchAsync(fixtureId, ct);
         if (match is null)
@@ -116,7 +125,9 @@ public sealed class ForecastService(
 
         var absences = await GetAbsencesAsync(match, ct);
         var lineups = await GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
-        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups), ct)).Text;
+        // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
+        var conditions = weather is null ? null : await weather.GetAsync(match, ct);
+        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions), ct)).Text;
         var response = Parse(raw);
 
         var opt = forecastOptions.Value;
@@ -131,9 +142,10 @@ public sealed class ForecastService(
 
         var market = MarketBlender.Compare(projection, await GetMarketOddsAsync(fixtureId, ct), opt.MarketWeight);
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
-            predictions, DateTimeOffset.Now, absences, market, await GetCoachesAsync(match, ct), lineups.Count > 0 ? lineups : null);
+            predictions, DateTimeOffset.Now, absences, market, await GetCoachesAsync(match, ct), lineups.Count > 0 ? lineups : null,
+            Weather: conditions);
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, DateTime.Now));
-        await SaveAsync(result);
+        await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));
         return result;
     }
 
@@ -141,10 +153,24 @@ public sealed class ForecastService(
      * Okuma anında eklenenler (önbelleğe yazılmaz):
      * - Resmi 11: tahmin üretildiğinde açıklanmamışsa ve maça PreMatchMinutes kaldıysa API'den (5 dk önbellekle) sorulur.
      * - PreMatchRefreshAt: maç öncesi yenileme açıksa (preMatchScheduled) ve zamanı gelmediyse planlanan zaman.
+     * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli) alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
      */
     public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
     {
         var now = DateTimeOffset.Now;
+        if (now > result.Match.Kickoff && !MatchStatus.IsFinished(result.Match.Status))
+        {
+            try
+            {
+                if (await odds.GetMatchAsync(result.Match.Id, ct) is { } current)
+                    result = result with { Match = current };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Current status for fixture {FixtureId} could not be loaded.", result.Match.Id);
+            }
+        }
+
         if (result.Lineups is not { Count: > 0 })
         {
             var lineups = await GetOfficialLineupsAsync(result.Match, now, ct);
@@ -233,7 +259,8 @@ public sealed class ForecastService(
     /*
      * Tahmin önbellek süresi (Ai:CacheMinutes) eksik oyuncu durumuna göre kısalır:
      * - Pending (maç günü değil): en geç maç gününün başında (00:00) biter; maç günü tahmin eksiklerle yeniden üretilir.
-     * - Preliminary (ön bilgi): ayrıca ön bilginin yenilenme aralığını (Absences:PreliminaryCacheHours) aşmaz; yenilenen eksik listesiyle tahmin de güncellenir. Maç günü kesinleşen eksiklerle yeniden üretilir.
+     * - Preliminary (ön bilgi): ayrıca ön bilginin yenilenme aralığını (Absences:PreliminaryCacheHours) aşmaz; yenilenen
+     *   eksik listesiyle tahmin de güncellenir. Maç günü kesinleşen eksiklerle yeniden üretilir.
      * - Ready (maç günü): Absences:CacheMinutes'ı aşmaz; kadro bilgisi maça yaklaştıkça netleştiği için tahmin de tazelenir.
      */
     public TimeSpan ForecastCacheTtl(MatchSummary match, AbsenceReport absences, DateTime now)
@@ -297,11 +324,12 @@ public sealed class ForecastService(
      * Kalıcı kayıt fail-open: veritabanı hatası kullanıcıya tahmin dönülmesini engellemez (Redis gibi).
      * CancellationToken.None: istemci bağlantıyı kapatsa da AI'a ödenen tahmin kaydedilsin.
      */
-    private async Task SaveAsync(ForecastResult result)
+    // Tahmin ve işlem kaydı (forecast_requests) birlikte; hata tahmini döndürmeyi engellemez (fail-open, loglanır).
+    private async Task SaveAsync(ForecastResult result, ForecastRequestInfo request)
     {
         try
         {
-            await store.SaveAsync(result, CancellationToken.None);
+            await store.SaveAsync(result, request, CancellationToken.None);
         }
         catch (Exception ex)
         {

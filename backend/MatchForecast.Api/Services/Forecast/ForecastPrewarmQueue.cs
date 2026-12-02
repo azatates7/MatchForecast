@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using MatchForecast.Data.Entity;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Redis;
@@ -79,7 +80,7 @@ public sealed class ForecastPrewarmWorker(
         {
             try
             {
-                await forecasts.GetForecastAsync(match.Id, refresh: false, ct);
+                await forecasts.GetForecastAsync(match.Id, refresh: false, ct, ForecastInitiators.Prewarm);
                 warmed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

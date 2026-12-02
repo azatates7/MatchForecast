@@ -46,9 +46,12 @@ public class KafkaForecastPublisherTests
             .Callback<string, Message<int, string>, CancellationToken>((_, m, _) => sent = m)
             .ReturnsAsync(new DeliveryResult<int, string> { Topic = Topic, Partition = new Partition(0), Offset = new Offset(1) });
 
-        await CreatePublisher().SaveAsync(Forecast(42), CancellationToken.None);
+        var request = new ForecastRequestInfo(Guid.CreateVersion7(), "azat", new DateTimeOffset(2026, 11, 14, 9, 30, 0, TimeSpan.FromHours(3)));
+        await CreatePublisher().SaveAsync(Forecast(42), request, CancellationToken.None);
 
         Assert.NotNull(sent);
+        // İşlem bilgisi başlıklarda taşınır ve tüketici aynısını okur.
+        Assert.Equal(request, ForecastPersistenceConsumer.ReadRequest(sent!.Headers));
         Assert.Equal(42, sent!.Key);
         Assert.Equal(KafkaClientFactory.ForecastGeneratedEventType,
             Encoding.UTF8.GetString(sent.Headers.GetLastBytes(KafkaClientFactory.EventTypeHeader)));
@@ -62,9 +65,11 @@ public class KafkaForecastPublisherTests
         _producer.Setup(p => p.ProduceAsync(It.IsAny<string>(), It.IsAny<Message<int, string>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new ProduceException<int, string>(new Error(ErrorCode.Local_MsgTimedOut), new DeliveryResult<int, string>()));
 
-        await CreatePublisher().SaveAsync(Forecast(7), CancellationToken.None);
+        await CreatePublisher().SaveAsync(Forecast(7), ForecastRequestInfo.New("scheduler"), CancellationToken.None);
 
         var record = Assert.Single(await _db.Forecasts.ToListAsync());
         Assert.Equal(7, record.FixtureId);
+        // Kafka yokken işlem kaydı da doğrudan DB'ye yazılır.
+        Assert.Equal("scheduler", Assert.Single(await _db.ForecastRequests.ToListAsync()).InitiatedBy);
     }
 }
