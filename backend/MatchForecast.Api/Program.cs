@@ -380,6 +380,7 @@ try
         builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
         builder.Services.AddScoped<DailyForecastJob>();
         builder.Services.AddScoped<PreMatchRefreshJob>();
+        builder.Services.AddScoped<HalfTimeAnalysisJob>();
     }
 
     // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
@@ -526,6 +527,9 @@ try
         DailyForecastSchedule.Register(recurring, dailyForecast);
         // Maç öncesi yenileme (Forecast:PreMatchRefresh); 5 dakikada bir tarar.
         PreMatchRefreshJob.Register(recurring,
+            app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
+        // Devre arasında ikinci yarı analizi (Forecast:SecondHalf + SecondHalfAuto); 3 dakikada bir tarar.
+        HalfTimeAnalysisJob.Register(recurring,
             app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
 
         // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).

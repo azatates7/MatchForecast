@@ -34,6 +34,8 @@ public static class ForecastInitiators
     public const string PreMatch = "pre-match";
     public const string Prewarm = "prewarm";
     public const string System = "system";
+    // Devre arasında ikinci yarı analizini kendiliğinden üreten iş (HalfTimeAnalysisJob).
+    public const string HalfTime = "half-time";
 
     // Gece işi: zamanlayıcıyla "scheduler", elle çalıştırıldıysa "scheduler:kullanıcı" (kim başlattığı görünür, iş olduğu da).
     public static string SchedulerRun(string? triggeredBy) =>
@@ -41,5 +43,5 @@ public static class ForecastInitiators
 
     // İşlerin başlattığı okumalar görüntüleme sayılmaz (yalnızca üretimleri kaydedilir).
     public static bool IsJob(string? initiatedBy) =>
-        initiatedBy is null or PreMatch or Prewarm or System || initiatedBy == Scheduler || initiatedBy.StartsWith(Scheduler + ":", StringComparison.Ordinal);
+        initiatedBy is null or PreMatch or Prewarm or System or HalfTime || initiatedBy == Scheduler || initiatedBy.StartsWith(Scheduler + ":", StringComparison.Ordinal);
 }

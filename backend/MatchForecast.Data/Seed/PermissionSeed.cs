@@ -27,10 +27,13 @@ public static class PermissionKeys
     public const string ForecastUnlimited = "forecast.unlimited";
     public const string ForecastMarket = "forecast.market";
     public const string JobsManage = "jobs.manage";
+    public const string ForecastSecondHalf = "forecast.second-half";
 }
 
 /*
- * Sistem yetkileri: her Migrate() sonunda eksik olan (anahtara göre) eklenir; var olanın yalnızca IsSystem işareti düzeltilir (ad/açıklama panelden değiştirilmiş olabilir). Rol-yetki atamalarına hiç dokunulmaz: varsayılan olarak yalnızca Admin (örtük olarak) yetkilidir, diğer roller panelden yetkilendirilir.
+ * Sistem yetkileri: her Migrate() sonunda eksik olan (anahtara göre) eklenir; var olanın yalnızca IsSystem işareti
+ * düzeltilir (ad/açıklama panelden değiştirilmiş olabilir). Rol-yetki atamalarına hiç dokunulmaz: varsayılan olarak
+ * yalnızca Admin (örtük olarak) yetkilidir, diğer roller panelden yetkilendirilir.
  */
 public static class PermissionSeed
 {
@@ -50,7 +53,9 @@ public static class PermissionSeed
         Define(PermissionKeys.KafkaManage, "Kafka hatalı kayıtlarını yönetme", "Manage Kafka failed messages", "Yönetim panelinde Kafka DLQ kayıtlarını görür ve yeniden işler."),
         Define(PermissionKeys.ForecastUnlimited, "Sınırsız maç analizi", "Unlimited match analyses", "Günlük maç analizi sınırına (Forecast:DailyMatchLimit) tabi olmaz; toplu popüler tahmin ucunu kullanabilir."),
         Define(PermissionKeys.ForecastMarket, "Piyasa karşılaştırmasını görme", "View market comparison", "Tahmin ekranında model ile bahis oranlarının karşılaştırmasını ve harmanlanmış olasılıkları görür."),
-        Define(PermissionKeys.JobsManage, "Zamanlanmış işleri yönetme", "Manage scheduled jobs", "Gece maç analizi işinin son çalışmasını görür ve işi elle başlatır.")
+        Define(PermissionKeys.JobsManage, "Zamanlanmış işleri yönetme", "Manage scheduled jobs", "Gece maç analizi işinin son çalışmasını görür ve işi elle başlatır."),
+        Define(PermissionKeys.ForecastSecondHalf, "İkinci yarı analizi", "Second-half analysis",
+            "Devre arasında üretilen ikinci yarı analizini görür ve üretir. Forecast:SecondHalfOpenToAll açıkken herkes görür (ör. Pro üyelik grubuna bağlanmadan önce).")
     ];
 
     private static Permission Define(string key, string name, string nameEn, string description) =>

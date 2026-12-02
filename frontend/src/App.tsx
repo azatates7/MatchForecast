@@ -16,7 +16,8 @@ import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
-// Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
+// Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için
+// kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000
 // Ekrandaki dakika etiketinin güncellenme aralığı (ağ isteği yapmaz)
 const CLOCK_TICK_MS = 30_000
@@ -284,7 +285,8 @@ export default function App() {
     } else if (!adminRoute.admin && selectedId !== null) {
       clearSelection()
     }
-    // Yalnızca adres (ve giriş) değişince çalışır; selectedId/analyze eklenirse her seçimde tekrar tetiklenir. eslint-disable-next-line react-hooks/exhaustive-deps
+    // Yalnızca adres (ve giriş) değişince çalışır; selectedId/analyze eklenirse her seçimde tekrar tetiklenir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, routeMatchId, adminRoute.admin])
 
   // Cache silindikten sonra maç listesi API'den taze çekilir; ekrandaki tahmin korunur, sonraki analiz AI'dan yeniden üretilir.
@@ -320,7 +322,9 @@ export default function App() {
   }
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
+   * kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç
+   * sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   const listed = matches.find(m => m.id === selectedId)
   useEffect(() => { if (listed) lastListed.current = listed }, [listed])
@@ -332,10 +336,11 @@ export default function App() {
   const selectedFresh = listed !== undefined || fromCurrent !== null || fromLastList !== null
   const selectedFetchedAt = !listed && fromCurrent ? fromCurrent.at : fetchedAt
 
-  // Listede olmayan ve başlama saati geçmiş maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
+  // Listede olmayan maçın güncel durumu: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan
+  // bitmiş maç: analiz 409 döner, başlık bu sorguyla çizilir) sorulur; canlıyken dakikada bir yinelenir, bitince durur.
   const unlistedId = !listed && selectedId != null ? selectedId : null
   const knownKickoff = (fromLastList ?? fromForecast)?.kickoff
-  const kickoffPassed = knownKickoff !== undefined && Date.parse(knownKickoff) <= Date.now()
+  const kickoffPassed = knownKickoff === undefined || Date.parse(knownKickoff) <= Date.now()
   useEffect(() => {
     if (!loggedIn || unlistedId == null || !kickoffPassed) return
     let cancelled = false
@@ -468,6 +473,7 @@ export default function App() {
               onRetry={() => selectedId && analyze(selectedId, true)}
               canRetry={!isGuest}
               live={selectedFresh}
+              onForecastUpdate={setForecast}
               fetchedAt={selectedFetchedAt}
               now={now}
             />

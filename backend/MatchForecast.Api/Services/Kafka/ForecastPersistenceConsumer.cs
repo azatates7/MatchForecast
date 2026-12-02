@@ -1,3 +1,4 @@
+using MatchForecast.Common.Enums;
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
@@ -12,11 +13,14 @@ namespace MatchForecast.Api.Services.Kafka;
 /*
  * "forecast.generated" topic'ini okuyup tahminleri veritabanına (forecasts tablosu) yazar.
  *
- * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra, commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir (fixture_id başına tek satır; varsa günceller; işlem satırı başlıktaki request-id ile tekil).
+ * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra,
+ * commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir
+ * (fixture_id başına tek satır; varsa günceller; işlem satırı başlıktaki request-id ile tekil).
  *
  * Hata yönetimi:
  * - Bozuk mesaj (JSON okunamıyor): tekrar denemek işe yaramaz, doğrudan DLQ'ya.
- * - DB hatası: MaxPersistAttempts kez artan beklemeyle denenir, olmazsa DLQ'ya. DLQ'ya da yazılamazsa (Kafka gitti) offset geri sarılır (Seek) ve mesaj sonra yeniden işlenir; hiçbir tahmin sessizce kaybolmaz.
+ * - DB hatası: MaxPersistAttempts kez artan beklemeyle denenir, olmazsa DLQ'ya. DLQ'ya da yazılamazsa (Kafka gitti)
+ *   offset geri sarılır (Seek) ve mesaj sonra yeniden işlenir; hiçbir tahmin sessizce kaybolmaz.
  *
  * Consume() bloklayan bir çağrıdır; döngü ayrı bir thread'de çalışır ki host'un açılışı beklemesin.
  */
@@ -91,7 +95,8 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
+     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve
+     * başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
      */
     private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken ct)
     {
@@ -156,7 +161,8 @@ public sealed class ForecastPersistenceConsumer(
 
     /*
      * JSON geçerli olsa da maç bilgisi yoksa (ör. "{}") mesaj bozuk sayılır ve JsonException ile DLQ'ya gider.
-     * Bu kontrol olmazsa kayıt sırasında NullReferenceException oluşur; catch bloğundaki log da Match.Id'ye eriştiği için ikinci hata yeniden deneme/DLQ akışını atlar ve aynı mesaj sonsuza kadar tekrar işlenip partition'ı kilitlerdi.
+     * Bu kontrol olmazsa kayıt sırasında NullReferenceException oluşur; catch bloğundaki log da Match.Id'ye eriştiği için
+     * ikinci hata yeniden deneme/DLQ akışını atlar ve aynı mesaj sonsuza kadar tekrar işlenip partition'ı kilitlerdi.
      */
     public static ForecastResult Deserialize(string json)
     {
@@ -169,7 +175,8 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null: tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
+     * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null:
+     * tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
      */
     public static ForecastRequestInfo? ReadRequest(Headers? headers)
     {
@@ -178,7 +185,8 @@ public sealed class ForecastPersistenceConsumer(
             return null;
         var at = DateTimeOffset.TryParse(Read(KafkaClientFactory.RequestedAtHeader), System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.RoundtripKind, out var parsed) ? parsed : DateTimeOffset.Now;
-        return new ForecastRequestInfo(id, Read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at);
+        var kind = Enum.TryParse<ForecastRequestKind>(Read(KafkaClientFactory.RequestKindHeader), out var k) ? k : ForecastRequestKind.Generated;
+        return new ForecastRequestInfo(id, Read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at, kind);
     }
 
     // ForecastStore ve AppDbContext scoped; singleton consumer her mesaj için kendi scope'unu açar.
@@ -213,7 +221,8 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * Topic'leri yoksa oluşturur (varsa dokunmaz). Kafka henüz ayağa kalkmadıysa (docker compose'da API önce açılabilir) erişilene kadar bekler; bu sırada API çalışmaya devam eder, publisher da DB fallback'ine düşer.
+     * Topic'leri yoksa oluşturur (varsa dokunmaz). Kafka henüz ayağa kalkmadıysa (docker compose'da API önce açılabilir)
+     * erişilene kadar bekler; bu sırada API çalışmaya devam eder, publisher da DB fallback'ine düşer.
      */
     private async Task EnsureTopicsAsync(CancellationToken ct)
     {

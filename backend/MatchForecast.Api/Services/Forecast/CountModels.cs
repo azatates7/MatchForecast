@@ -143,6 +143,15 @@ public sealed class ScoreMatrix
         return new CountDistribution(pmf);
     }
 
+    // Tüm skor hücreleri (ikinci yarı analizinde ilk yarı skoruna eklenerek maç sonu hesaplanır).
+    public IEnumerable<(int Home, int Away, double P)> Cells()
+    {
+        var n = PoissonMath.MaxGoals;
+        for (var h = 0; h <= n; h++)
+        for (var a = 0; a <= n; a++)
+            yield return (h, a, _p[h, a]);
+    }
+
     private void Each(Action<int, int, double> f)
     {
         var n = PoissonMath.MaxGoals;

@@ -14,7 +14,8 @@ import { getLang, t } from './i18n/i18n'
  * - Access token yalnızca bellekte tutulur (kısa ömürlü; XSS ile kalıcı olarak ele geçirilemez).
  * - Refresh token localStorage'da tutulur ki sayfa yenilenince tekrar giriş gerekmesin. Bedeli: XSS olursa okunabilir.
  *   Daha güvenli seçenek httpOnly cookie'dir (backend değişikliği gerekir).
- * - Access token yoksa veya 401 alınırsa refresh token ile yenisi alınır; o da başarısız olursa oturum kapanır ve onSessionExpired ile uygulamaya haber verilir (login ekranı gösterilir).
+ * - Access token yoksa veya 401 alınırsa refresh token ile yenisi alınır; o da başarısız olursa oturum kapanır
+ *   ve onSessionExpired ile uygulamaya haber verilir (login ekranı gösterilir).
  */
 const REFRESH_KEY = 'matchforecast.refreshToken'
 
@@ -23,7 +24,8 @@ const apiFetch = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() } })
 
 let accessToken: string | null = null
-// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
+// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez
+// gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
 let refreshing: Promise<string | null> | null = null
 let sessionExpiredHandler: (() => void) | null = null
 
@@ -179,6 +181,10 @@ export const getAnalyzed = (date: string) =>
 export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)
 
+// İkinci yarı analizini üretir (yalnızca devre arasında, maç başına bir kez); üretilmişse aynısı döner.
+export const createSecondHalf = (id: number) =>
+  request<ForecastResult>(`/api/matches/${id}/second-half`, 'POST')
+
 // Canlı / bitmiş maçın olayları (gol, kart, değişiklik, penaltı, VAR); başlamamış maçta boş liste.
 // Tek maçın güncel durumu (skor, dakika, İY); listede olmayan seçili maç için.
 export const getMatch = (id: number) =>
@@ -206,7 +212,8 @@ export const removeFavoriteLeague = (league: string) =>
   request<string[]>(favoriteLeaguesUrl(league), 'DELETE')
 
 /*
- * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage / permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
+ * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage /
+ * permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
  * Atama uçları (…/roles, …/groups, …/users, …/permissions) listeyi verilen id'lerle değiştirir.
  */
 export const getUsers = () => request<UserResponse[]>('/api/users')

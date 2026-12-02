@@ -19,6 +19,8 @@ public static class KafkaClientFactory
     public const string RequestIdHeader = "request-id";
     public const string InitiatedByHeader = "initiated-by";
     public const string RequestedAtHeader = "requested-at";
+    // Üretim türü (ForecastRequestKind adı: Generated / SecondHalf); yoksa Generated.
+    public const string RequestKindHeader = "request-kind";
     public const string ForecastGeneratedEventType = "ForecastGenerated";
     public const string ForecastGeneratedSchemaVersion = "1";
 

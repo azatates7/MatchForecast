@@ -87,6 +87,20 @@ public class ForecastStoreTests
     }
 
     [Fact]
+    public async Task GetSavedAsync_ReturnsStoredForecast_OrNull()
+    {
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 10, 0, 0, TimeSpan.FromHours(3));
+        await store.SaveAsync(Forecast(42, "kayıtlı", at), null, CancellationToken.None);
+
+        var saved = await store.GetSavedAsync(42, CancellationToken.None);
+
+        Assert.Equal(42, saved!.Match.Id);
+        Assert.Equal(at, saved.GeneratedAt);
+        Assert.Null(await store.GetSavedAsync(43, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RetentionCleanup_DeletesRowsOlderThanLimit()
     {
         var now = new DateTime(2026, 12, 2, 12, 0, 0);

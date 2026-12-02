@@ -16,7 +16,8 @@
 }
 
 /*
- * Karanlık tema <html data-theme="dark"> ile açılır. İlk değeri index.html'deki betik atar (kayıtlı seçim, yoksa sistem tercihi); üst bardaki tema düğmesi değiştirir ve localStorage'a kaydeder.
+ * Karanlık tema <html data-theme="dark"> ile açılır. İlk değeri index.html'deki betik atar (kayıtlı seçim, yoksa sistem
+ * tercihi); üst bardaki tema düğmesi değiştirir ve localStorage'a kaydeder.
  */
 :root[data-theme="dark"] {
   --paper: #0f1a22;
@@ -560,7 +561,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /*
  * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler).
- * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
+ * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda
+ * daha fazlası görünsün.
  */
 .forecast { max-width: 76rem; }
 
@@ -568,7 +570,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 
 /*
- * Maç başlığı (Maçkolik tarzı): iki yanda logo + lig sırası, takım adı, teknik direktör ve son 5 maç; ortada saat ve gün (canlıda skor). Takım adı dışındaki her şey seçilemez: başlık kopyalanınca yalnızca "Coventry 23:00 Ipswich" gelir.
+ * Maç başlığı (Maçkolik tarzı): iki yanda logo + lig sırası, takım adı, teknik direktör ve son 5 maç; ortada saat ve gün
+ * (canlıda skor). Takım adı dışındaki her şey seçilemez: başlık kopyalanınca yalnızca "Coventry 23:00 Ipswich" gelir.
  */
 .fixture-board { margin: 0.6rem 0 1.25rem; max-width: 46rem; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 1rem; font-weight: 400; }
 .fixture-side { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; min-width: 0; }
@@ -747,6 +750,13 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .likely-key { color: var(--muted); font-size: 0.85rem; min-width: 7.5rem; }
 .likely-score { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .likely-score strong { margin-right: 0.2rem; }
+
+/* İkinci yarı analizi: maç öncesi analizden ayrı, üstte; kenarlıklı blok */
+.second-half { margin: 1.25rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.second-half .section-title { margin-top: 0; }
+.second-half .sh-gap { margin-left: 1rem; min-width: 0; }
+.second-half .sh-muted { color: var(--muted); font-size: 0.85rem; }
+.second-half .sh-stats { gap: 0.25rem 0.9rem; }
 
 /* İlk 11: eksik oyuncu kartlarıyla aynı ızgara */
 .lineup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }

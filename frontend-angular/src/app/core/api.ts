@@ -23,7 +23,8 @@ const apiFetch = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() } })
 
 let accessToken: string | null = null
-// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
+// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez
+// gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
 let refreshing: Promise<string | null> | null = null
 let sessionExpiredHandler: (() => void) | null = null
 
@@ -178,6 +179,10 @@ export const getAnalyzed = (date: string) =>
 
 export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)
+
+// İkinci yarı analizini üretir (yalnızca devre arasında, maç başına bir kez); üretilmişse aynısı döner.
+export const createSecondHalf = (id: number) =>
+  request<ForecastResult>(`/api/matches/${id}/second-half`, 'POST')
 
 // Canlı / bitmiş maçın olayları (gol, kart, değişiklik, penaltı, VAR); başlamamış maçta boş liste.
 // Tek maçın güncel durumu (skor, dakika, İY); listede olmayan seçili maç için.

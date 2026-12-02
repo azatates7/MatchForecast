@@ -44,6 +44,11 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
 const FINISHED = new Set(['FT', 'AET', 'PEN'])
 export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
 
+// Oynanması bitmiş ya da oynanmayacak maç (backend MatchStatus.IsFinished ile aynı küme: hükmen, iptal, yarıda kalan,
+// ertelenen dahil). Bu maçlar için yeni analiz yapılmaz; "Yeniden analiz et" gösterilmez.
+const OVER = new Set([...FINISHED, 'AWD', 'WO', 'CANC', 'ABD', 'PST'])
+export const isOver = (m: MatchSummary) => OVER.has(m.status)
+
 // Bitmiş maçın skoru [ev, deplasman]; skor yoksa null. Başlıkta saat yerine gösterilir (altında "MS" ve İY skoru).
 export const finalScore = (m: MatchSummary): [number, number] | null =>
   isFinished(m) && m.homeGoals != null && m.awayGoals != null ? [m.homeGoals, m.awayGoals] : null
@@ -147,7 +152,8 @@ function eventRow(e: MatchEvent, i: number): TimelineRow {
 const SUPER_LIG_KEY = 'Turkey / Süper Lig'
 
 /**
- * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur; listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
+ * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur;
+ * listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
  */
 export function groupByLeague(matches: MatchSummary[]): [string, MatchSummary[]][] {
   const groups = new Map<string, MatchSummary[]>()

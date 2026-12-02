@@ -748,6 +748,13 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .likely-score { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .likely-score strong { margin-right: 0.2rem; }
 
+/* İkinci yarı analizi: maç öncesi analizden ayrı, üstte; kenarlıklı blok */
+.second-half { margin: 1.25rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.second-half .section-title { margin-top: 0; }
+.second-half .sh-gap { margin-left: 1rem; min-width: 0; }
+.second-half .sh-muted { color: var(--muted); font-size: 0.85rem; }
+.second-half .sh-stats { gap: 0.25rem 0.9rem; }
+
 /* İlk 11: eksik oyuncu kartlarıyla aynı ızgara */
 .lineup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
 .lineup-head h4 { margin: 0; font-size: 0.95rem; }

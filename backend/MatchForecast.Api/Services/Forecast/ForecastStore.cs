@@ -11,12 +11,14 @@ namespace MatchForecast.Api.Services.Forecast;
 
 // Üretilen tahminleri veritabanında saklar (forecasts tablosu). Okuma tarafı hâlâ Redis'tir.
 /*
- * Tahmin üretiminin işlem bilgisi (forecast_requests satırı). Üretim anında ForecastService oluşturur; Kafka'da mesaj başlıklarıyla taşınır (tahmin gövdesine girmez: önbelleğe ve kullanıcıya dönen cevaba başlatan bilgisi karışmasın).
+ * Tahmin üretiminin işlem bilgisi (forecast_requests satırı). Üretim anında ForecastService oluşturur; Kafka'da mesaj
+ * başlıklarıyla taşınır (tahmin gövdesine girmez: önbelleğe ve kullanıcıya dönen cevaba başlatan bilgisi karışmasın).
  */
-public sealed record ForecastRequestInfo(Guid UniqueId, string InitiatedBy, DateTimeOffset RequestedAt)
+public sealed record ForecastRequestInfo(Guid UniqueId, string InitiatedBy, DateTimeOffset RequestedAt,
+    ForecastRequestKind Kind = ForecastRequestKind.Generated)
 {
-    public static ForecastRequestInfo New(string? initiatedBy) =>
-        new(Guid.CreateVersion7(), string.IsNullOrWhiteSpace(initiatedBy) ? ForecastInitiators.System : initiatedBy.Trim(), DateTimeOffset.Now);
+    public static ForecastRequestInfo New(string? initiatedBy, ForecastRequestKind kind = ForecastRequestKind.Generated) =>
+        new(Guid.CreateVersion7(), string.IsNullOrWhiteSpace(initiatedBy) ? ForecastInitiators.System : initiatedBy.Trim(), DateTimeOffset.Now, kind);
 }
 
 public interface IForecastStore
@@ -26,6 +28,9 @@ public interface IForecastStore
 
     // Hazır tahminin görüntülenmesi: yalnızca işlem satırı (Kind = View); tahmin kaydına dokunulmaz.
     Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct);
+
+    // Maç için kaydedilmiş son tahmin (forecasts.result_json); yoksa null. Önbellekten düşmüş bitmiş maçlar için.
+    Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct);
 }
 
 /// <summary>Görüntüleme mesajının gövdesi: tahminin tamamı değil, işlem satırı için gereken maç bilgisi.</summary>
@@ -70,7 +75,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
         record.GeneratedAt = TimeZoneInfo.ConvertTime(result.GeneratedAt, Istanbul).DateTime;
 
         if (request is not null)
-            await AddRequestAsync(request, match.Id, match.Kickoff, ForecastRequestKind.Generated, ct);
+            await AddRequestAsync(request, match.Id, match.Kickoff, request.Kind, ct);
 
         try
         {
@@ -82,6 +87,12 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
             db.ChangeTracker.Clear();
             throw;
         }
+    }
+
+    public async Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct)
+    {
+        var json = await db.Forecasts.AsNoTracking().Where(x => x.FixtureId == fixtureId).Select(x => x.ResultJson).FirstOrDefaultAsync(ct);
+        return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
     }
 
     public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
@@ -100,7 +111,8 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     }
 
     /*
-     * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
+     * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı
+     * mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
      */
     private async Task<bool> AddRequestAsync(ForecastRequestInfo request, int fixtureId, DateTimeOffset kickoff, ForecastRequestKind kind, CancellationToken ct)
     {

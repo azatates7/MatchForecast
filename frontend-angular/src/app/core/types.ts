@@ -146,6 +146,52 @@ export interface ForecastResult {
   preMatchRefreshAt?: string | null
   // Başlama saatindeki hava (tahmin üretilirken alınır ve prompt'a girer); alınamadıysa null.
   weather?: MatchWeather | null
+  // İkinci yarı analizi: devre arasında bir kez üretilir, sonra değişmez; yoksa (veya erişim yoksa) null.
+  secondHalf?: SecondHalfForecast | null
+}
+
+/** Takımın maç istatistikleri (devre arasında alındığında ilk yarınınkiler); sağlayıcının vermediği alan null. */
+export interface TeamMatchStats {
+  shots: number | null
+  shotsOnTarget: number | null
+  possession: number | null
+  corners: number | null
+  yellowCards: number | null
+  redCards: number | null
+  fouls: number | null
+  expectedGoals: number | null
+}
+
+export interface MatchStatistics {
+  home: TeamMatchStats
+  away: TeamMatchStats
+}
+
+/** İkinci yarı analizi (backend SecondHalfForecast). Yüzdeler 0-100. */
+export interface SecondHalfForecast {
+  generatedAt: string
+  halftimeHome: number
+  halftimeAway: number
+  expectedHomeGoals: number
+  expectedAwayGoals: number
+  goalYes: number
+  over15: number
+  finalHome: number
+  finalDraw: number
+  finalAway: number
+  bothTeamsScore: number
+  likelyFinalScores: ScoreChance[]
+  nextGoalHome: number
+  nextGoalAway: number
+  noMoreGoals: number
+  expectedCorners: number
+  cornersLine: number
+  cornersOver: number
+  expectedYellowCards: number
+  yellowCardsLine: number
+  yellowCardsOver: number
+  summary: LocalizedText
+  firstHalf: MatchStatistics | null
 }
 
 export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'

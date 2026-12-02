@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { ForecastResult, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
 import {
@@ -9,8 +9,9 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { finalScore, finishedLabel, halftimeScore, isOver, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
+import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
 
 interface ResultBar {
@@ -22,7 +23,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents],
+  imports: [StatsTable, MatchEvents, SecondHalfPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -184,6 +185,8 @@ export class ForecastPanel {
   readonly error = input<string>();
   /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
   readonly canRetry = input(true);
+  // Bitmiş maçta yeni analiz yapılmaz (backend 409 döner); yeniden dene / yeniden analiz et düğmeleri gizlenir.
+  protected readonly retryable = computed(() => this.canRetry() && !(this.match() && isOver(this.match()!)));
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
@@ -230,6 +233,8 @@ export class ForecastPanel {
   }
 
   readonly retry = output<void>();
+  // İkinci yarı analizi üretilince güncel tahmin üst bileşene verilir (ekrandaki tahmin yenilenir).
+  readonly forecastUpdate = output<ForecastResult>();
 
   protected readonly i18n = inject(I18nService);
 

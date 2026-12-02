@@ -22,4 +22,11 @@ public interface IOddsProvider
 
     // Canlı veya bitmiş maçın olayları (gol, asist, kart, oyuncu değişikliği, penaltı, VAR); başlamamışsa boş liste.
     Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct);
+
+    // Canlı veya bitmiş maçın takım istatistikleri (şut, topa sahip olma, korner, kart, xG); devre arasında ilk yarınınkiler.
+    // Başlamamışsa, sağlayıcı desteklemiyorsa veya veri yoksa null.
+    Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken ct);
+
+    // Takımın son oynanmış resmi maçları (en yeni önce; hazırlık maçları hariç), form için. Desteklenmiyorsa boş liste.
+    Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct);
 }

@@ -14,7 +14,8 @@ namespace MatchForecast.Api.Controllers;
 
 [ApiController]
 [Route("api/matches")]
-public sealed class MatchesController(IOddsProvider odds, ForecastService forecastService, IRedisCacheService cache, ForecastDailyLimit dailyLimit) : ControllerBase
+public sealed class MatchesController(IOddsProvider odds, ForecastService forecastService, IRedisCacheService cache, ForecastDailyLimit dailyLimit,
+    Microsoft.Extensions.Options.IOptions<ForecastOptions> forecastOptions) : ControllerBase
 {
     // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
     private const int MaxPopularCount = 10;
@@ -137,9 +138,46 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(ForViewer(result));
     }
 
-    // Piyasa karşılaştırması deneme aşamasında: yalnızca forecast.market yetkisi olanlara (Admin dahil) döner. Önbellekteki kayıt herkes için ortaktır, alan burada çıkarılır.
-    private ForecastResult ForViewer(ForecastResult result) =>
-        result.Market is null || PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket) ? result : result with { Market = null };
+    /*
+     * İkinci yarı analizi: devre arasında maç başına bir kez üretilir (yalnızca HT; sonra değişmez). Üretilmişse aynısı döner.
+     * Günlük analiz sınırına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast:SecondHalfOpenToAll açıkken herkes; kapalıyken forecast.second-half yetkisi (ör. Pro grubu). Misafir yalnızca kendi maçlarında.
+     */
+    [HttpPost("{id:int}/second-half")]
+    [EnableRateLimiting(RateLimitOptions.AiPolicy)]
+    public async Task<ActionResult<ForecastResult>> CreateSecondHalf(int id, CancellationToken ct)
+    {
+        if (!CanSeeSecondHalf())
+            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T(
+                "İkinci yarı analizi için yetkin yok.", "You do not have access to the second-half analysis."));
+        if (GuestAccess.IsGuest(User))
+        {
+            var match = await odds.GetMatchAsync(id, ct);
+            if (match is null || !GuestAccess.IsAllowedToday(match))
+                return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        }
+
+        var result = await forecastService.GetSecondHalfAsync(id, Initiator, ct);
+        result = await forecastService.WithLiveDetailsAsync(result,
+            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
+        return Ok(ForViewer(result));
+    }
+
+    private bool CanSeeSecondHalf() =>
+        forecastOptions.Value.SecondHalfOpenToAll || PermissionPolicy.HasPermission(User, PermissionKeys.ForecastSecondHalf);
+
+    /*
+     * Önbellekteki kayıt herkes için ortaktır; kişiye göre alanlar burada çıkarılır:
+     * - Piyasa karşılaştırması deneme aşamasında: yalnızca forecast.market yetkisi olanlara (Admin dahil).
+     * - İkinci yarı analizi: CanSeeSecondHalf.
+     */
+    private ForecastResult ForViewer(ForecastResult result)
+    {
+        if (result.Market is not null && !PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket))
+            result = result with { Market = null };
+        if (result.SecondHalf is not null && !CanSeeSecondHalf())
+            result = result with { SecondHalf = null };
+        return result;
+    }
 
     private ObjectResult DateNotAllowed() => Problem(statusCode: StatusCodes.Status400BadRequest,
         detail: Lang.T("Yalnızca bugünün ve yarının maçları görüntülenebilir.", "Only today's and tomorrow's matches can be viewed."));

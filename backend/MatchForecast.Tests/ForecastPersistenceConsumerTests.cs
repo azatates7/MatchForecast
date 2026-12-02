@@ -16,7 +16,8 @@ using MatchForecast.Common.Enums;
 namespace MatchForecast.Tests;
 
 /*
- * Consumer'ın Kafka'dan bağımsız kısmı: mesaj gövdesinin okunması ve DB'ye yazılması. Consume döngüsü gerçek bir broker ister; o kısım docker compose ile elle doğrulanır (README'deki "Kafka" bölümü).
+ * Consumer'ın Kafka'dan bağımsız kısmı: mesaj gövdesinin okunması ve DB'ye yazılması. Consume döngüsü gerçek bir broker
+ * ister; o kısım docker compose ile elle doğrulanır (README'deki "Kafka" bölümü).
  */
 public class ForecastPersistenceConsumerTests
 {
@@ -128,6 +129,21 @@ public class ForecastPersistenceConsumerTests
     {
         Assert.Throws<System.Text.Json.JsonException>(() => ForecastPersistenceConsumer.DeserializeView("{}"));
         Assert.Equal(5, ForecastPersistenceConsumer.DeserializeView("""{"fixtureId":5,"kickoff":"2026-12-02T20:00:00+03:00"}""").FixtureId);
+    }
+
+    [Fact]
+    public void ReadRequest_ReadsKind_DefaultingToGenerated()
+    {
+        var id = Guid.CreateVersion7().ToString();
+        var withKind = new Confluent.Kafka.Headers
+        {
+            { KafkaClientFactory.RequestIdHeader, System.Text.Encoding.UTF8.GetBytes(id) },
+            { KafkaClientFactory.RequestKindHeader, "SecondHalf"u8.ToArray() }
+        };
+        var withoutKind = new Confluent.Kafka.Headers { { KafkaClientFactory.RequestIdHeader, System.Text.Encoding.UTF8.GetBytes(id) } };
+
+        Assert.Equal(ForecastRequestKind.SecondHalf, ForecastPersistenceConsumer.ReadRequest(withKind)!.Kind);
+        Assert.Equal(ForecastRequestKind.Generated, ForecastPersistenceConsumer.ReadRequest(withoutKind)!.Kind);
     }
 
     [Fact]

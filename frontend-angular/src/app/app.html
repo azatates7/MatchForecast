@@ -118,6 +118,7 @@
             [fetchedAt]="selectedFetchedAt()"
             [now]="now()"
             (retry)="retry()"
+            (forecastUpdate)="forecast.set($event)"
           />
         </section>
       </main>

@@ -230,6 +230,131 @@ public sealed class ApiFootballOddsProvider(
         _ => null
     };
 
+    /*
+     * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
+     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek normal süre (OddsProvider:CacheMinutes): maç bitince form en geç bu süre sonra güncellenir; takım başına bu sürede tek istek.
+     */
+    public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
+    {
+        var key = $"team-recent:v1:{teamId}";
+        var cached = await cache.GetAsync<List<TeamRecentMatch>>(key);
+        if (cached is not null)
+            return cached;
+
+        var tz = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={tz}", ct);
+        var matches = ParseRecentMatches(doc.RootElement, teamId);
+        await cache.SetAsync(key, matches, CacheTtl);
+        return matches;
+    }
+
+    /*
+     * Sonuç takımın gözünden: önce teams.{taraf}.winner (true / false; uzatma ve penaltıda kazananı da verir), yoksa
+     * golleri karşılaştırılır. Hazırlık maçları (lig adında "Friendlies") ve bitmemiş / hükmen / iptal maçlar atılır.
+     */
+    public static List<TeamRecentMatch> ParseRecentMatches(JsonElement root, int teamId)
+    {
+        var result = new List<TeamRecentMatch>();
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return result;
+        foreach (var item in response.EnumerateArray())
+        {
+            if (!item.TryGetProperty("fixture", out var fixture) || !item.TryGetProperty("teams", out var teams)
+                || !item.TryGetProperty("goals", out var goals))
+                continue;
+            var status = fixture.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.Object ? OptionalString(st, "short") : null;
+            if (status is not ("FT" or "AET" or "PEN"))
+                continue;
+            var league = item.TryGetProperty("league", out var l) && l.ValueKind == JsonValueKind.Object ? OptionalString(l, "name")?.Trim() ?? "" : "";
+            if (league.Contains("Friendlies", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (OptionalString(fixture, "date") is not { } dateText || !DateTimeOffset.TryParse(dateText, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var kickoff))
+                continue;
+
+            int? Id(string side) => teams.TryGetProperty(side, out var t) && t.ValueKind == JsonValueKind.Object ? OptionalInt(t, "id") : null;
+            var side = Id("home") == teamId ? "home" : Id("away") == teamId ? "away" : null;
+            if (side is null)
+                continue;
+            var other = side == "home" ? "away" : "home";
+
+            var winner = teams.GetProperty(side).TryGetProperty("winner", out var w) && w.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? w.GetBoolean() : (bool?)null;
+            var (own, opp) = (OptionalInt(goals, side), OptionalInt(goals, other));
+            var res = winner switch
+            {
+                true => "W",
+                false => "L",
+                _ when own is { } a && opp is { } b => a > b ? "W" : a < b ? "L" : "D",
+                _ => null
+            };
+            if (res is not null)
+                result.Add(new TeamRecentMatch(kickoff, league, res));
+        }
+        return result.OrderByDescending(m => m.Kickoff).ToList();
+    }
+
+    /*
+     * Takım istatistikleri (fixtures/statistics). Devre arasında istenince değerler ilk yarınınkidir; ayrıca "half"
+     * parametresine gerek yoktur. Önbellek olaylarla aynı: canlıda 60 sn, bitmişte 12 saat.
+     */
+    public async Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken ct)
+    {
+        var finished = MatchStatus.IsFinished(match.Status);
+        if (!finished && !MatchStatus.IsLive(match.Status))
+            return null;
+
+        var key = $"statistics:v1:{match.Id}";
+        var cached = await cache.GetAsync<MatchStatistics>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"fixtures/statistics?fixture={match.Id}", ct);
+        var stats = ParseStatistics(doc.RootElement, match);
+        if (stats is not null)
+            await cache.SetAsync(key, stats, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
+        return stats;
+    }
+
+    /*
+     * response: [{ team: { id }, statistics: [{ type, value }] }, ...]. Takım, numarası biliniyorsa ona göre; bilinmiyorsa sıraya göre (ilk ev sahibi) eşlenir. Değerler sayı ya da "55%" / "1.21" metni olabilir; null değer null kalır.
+     * İki takımın verisi yoksa null.
+     */
+    public static MatchStatistics? ParseStatistics(JsonElement root, MatchSummary match)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
+            return null;
+        var teams = response.EnumerateArray().ToList();
+        int? TeamId(JsonElement t) => t.TryGetProperty("team", out var team) && team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
+        var home = match.HomeTeamId is { } h ? teams.FirstOrDefault(t => TeamId(t) == h) : default;
+        var away = match.AwayTeamId is { } a ? teams.FirstOrDefault(t => TeamId(t) == a) : default;
+        if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
+            (home, away) = (teams[0], teams[1]);
+        return new MatchStatistics(TeamStats(home), TeamStats(away));
+    }
+
+    private static TeamMatchStats TeamStats(JsonElement team)
+    {
+        var values = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
+        if (team.TryGetProperty("statistics", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var s in list.EnumerateArray())
+                if (s.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String)
+                    values[type.GetString()!] = s.TryGetProperty("value", out var v) ? StatNumber(v) : null;
+
+        int? Int(string name) => values.TryGetValue(name, out var v) && v is { } d ? (int)Math.Round(d) : null;
+        double? Dbl(string name) => values.TryGetValue(name, out var v) ? v : null;
+        return new TeamMatchStats(Int("Total Shots"), Int("Shots on Goal"), Int("Ball Possession"), Int("Corner Kicks"),
+            Int("Yellow Cards"), Int("Red Cards"), Int("Fouls"), Dbl("expected_goals"));
+    }
+
+    private static double? StatNumber(JsonElement v) => v.ValueKind switch
+    {
+        JsonValueKind.Number => v.GetDouble(),
+        JsonValueKind.String when double.TryParse(v.GetString()!.TrimEnd('%').Trim(), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var d) => d,
+        _ => null
+    };
+
     public async Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct)
     {
         var finished = MatchStatus.IsFinished(match.Status);

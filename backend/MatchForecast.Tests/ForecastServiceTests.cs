@@ -1,3 +1,4 @@
+using MatchForecast.Common.Enums;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
@@ -304,6 +305,124 @@ public class ForecastServiceTests
 
     private static ForecastResult Result(MatchSummary match, DateTimeOffset generatedAt) =>
         new(match, LocalizedText.Of("x", "x"), new OutcomeProbabilities(50, 25, 25, 55, null, null, null), [], [], generatedAt);
+
+    // Bitmiş maç (bağlantıyla ya da yenileyle açılsa da): yeni analiz yok; kayıtlı tahmin varsa o, yoksa 409.
+    [Fact]
+    public async Task GetForecastAsync_DoesNotAnalyseFinishedMatch_WhenNothingSaved()
+    {
+        _mockOdds.Setup(o => o.GetMatchAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(5, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "FT", HomeGoals: 2, AwayGoals: 0));
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(5, false, CancellationToken.None, "ali"));
+
+        Assert.Equal(409, ex.StatusCode);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetForecastAsync_ReturnsSavedForecast_ForFinishedMatch_EvenOnRefresh()
+    {
+        var finished = new MatchSummary(6, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "FT", HomeGoals: 2, AwayGoals: 0);
+        _mockOdds.Setup(o => o.GetMatchAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        var saved = Result(finished with { Status = "NS", HomeGoals = null, AwayGoals = null }, DateTimeOffset.Now.AddHours(-6));
+        _mockStore.Setup(s => s.GetSavedAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(saved);
+
+        var result = await CreateService().GetForecastAsync(6, true, CancellationToken.None, "ali");
+
+        Assert.Equal(saved.GeneratedAt, result.GeneratedAt); // maç öncesi üretilen tahmin
+        Assert.Equal("FT", result.Match.Status);             // maç bilgisi güncel
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockStore.Verify(s => s.SaveViewAsync(It.Is<ForecastView>(v => v.FixtureId == 6), It.IsAny<ForecastRequestInfo>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Okumada form API-Football'dan yeniden hesaplanır: önbellekteki (Gemini'nin) yanlış formu ezer, bitmiş maçın sonucu girer.
+    [Fact]
+    public async Task WithLiveDetails_ReplacesFormWithApiResults()
+    {
+        var kickoff = DateTimeOffset.Now.AddHours(-3);
+        var match = new MatchSummary(11, kickoff, "DFB Pokal", "Germany", "Bayern München", "Hertha BSC", "FT", HomeGoals: 6, AwayGoals: 1,
+            HomeTeamId: 157, AwayTeamId: 159);
+        var report = AbsenceReport.UnavailableReport() with
+        {
+            Form = [new TeamForm("Bayern München", "WWDLD", 2, null, null, null, null, null), new TeamForm("Hertha BSC", "WWWWW", 1, null, null, null, null, null)]
+        };
+        _mockOdds.Setup(o => o.GetRecentMatchesAsync(157, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new TeamRecentMatch(kickoff, "DFB Pokal", "W"), new TeamRecentMatch(kickoff.AddDays(-4), "Bundesliga", "W") });
+        _mockOdds.Setup(o => o.GetRecentMatchesAsync(159, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new TeamRecentMatch(kickoff, "DFB Pokal", "L") });
+
+        var result = await CreateService().WithLiveDetailsAsync(Result(match, kickoff.AddHours(-6)) with { Absences = report }, false, CancellationToken.None);
+
+        Assert.Equal(new[] { "WW", "L" }, result.Absences!.Form!.Select(f => f.Last5));
+        Assert.Equal(2, result.Absences.Form![0].LeaguePosition); // Gemini'nin diğer alanları korunur
+    }
+
+    private const string SecondHalfJson = """{"homeGoals": 0.9, "awayGoals": 0.6, "corners": 4.4, "yellowCards": 2.3, "summary": "Ev sahibi baskılı.", "summaryEn": "Hosts pressing."}""";
+
+    private void SetupStatus(int id, string status, int home = 1, int away = 0) =>
+        _mockOdds.Setup(o => o.GetMatchAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(id, DateTimeOffset.Now.AddMinutes(-50), "Serie A", "Italy", "Inter", "Milan", status,
+                HomeGoals: home, AwayGoals: away, HalftimeHome: status == "1H" ? null : home, HalftimeAway: status == "1H" ? null : away));
+
+    // Devre arasında bir kez üretilir; sonra (ikinci yarıda da) aynısı döner, AI tekrar çağrılmaz.
+    [Fact]
+    public async Task GetSecondHalfAsync_ProducesOnceAtHalfTime_ThenReturnsSame()
+    {
+        SetupMatch(8);
+        SetupAi(ValidAiJson);
+        var service = CreateService();
+        await service.GetForecastAsync(8, false, CancellationToken.None, "azat"); // maç öncesi tahmin
+
+        SetupStatus(8, "HT", 1, 0);
+        SetupAi(SecondHalfJson);
+        var first = await service.GetSecondHalfAsync(8, "ali", CancellationToken.None);
+        SetupStatus(8, "2H", 2, 0);
+        var second = await service.GetSecondHalfAsync(8, "veli", CancellationToken.None);
+
+        Assert.NotNull(first.SecondHalf);
+        Assert.Equal((1, 0), (first.SecondHalf!.HalftimeHome, first.SecondHalf.HalftimeAway));
+        Assert.Equal(first.SecondHalf.GeneratedAt, second.SecondHalf!.GeneratedAt);
+        _mockAi.Verify(a => a.CompleteAsync(SecondHalfPrompt.System, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockUsage.Verify(u => u.RecordPurposeAsync(8, "SecondHalf", It.IsAny<AiCompletion>(), null, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockStore.Verify(s => s.SaveAsync(It.Is<ForecastResult>(r => r.SecondHalf != null),
+            It.Is<ForecastRequestInfo>(i => i.Kind == ForecastRequestKind.SecondHalf && i.InitiatedBy == "ali"), It.IsAny<CancellationToken>()), Times.Once);
+
+        // Tahmin sonradan yeniden üretilse de ikinci yarı analizi korunur.
+        SetupStatus(8, "2H", 2, 0);
+        SetupAi(ValidAiJson);
+        var refreshed = await service.GetForecastAsync(8, true, CancellationToken.None, "azat");
+        Assert.Equal(first.SecondHalf.GeneratedAt, refreshed.SecondHalf!.GeneratedAt);
+    }
+
+    [Theory]
+    [InlineData("1H", "devre arasında açılır")]
+    [InlineData("2H", "yalnızca devre arasında üretilir")]
+    [InlineData("FT", "yalnızca devre arasında üretilir")]
+    public async Task GetSecondHalfAsync_RefusesOutsideHalfTime(string status, string message)
+    {
+        SetupMatch(9);
+        SetupAi(ValidAiJson);
+        var service = CreateService();
+        await service.GetForecastAsync(9, false, CancellationToken.None, "azat");
+        SetupStatus(9, status);
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() => service.GetSecondHalfAsync(9, "ali", CancellationToken.None));
+
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains(message, ex.Message);
+        _mockAi.Verify(a => a.CompleteAsync(SecondHalfPrompt.System, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetSecondHalfAsync_RequiresPreMatchForecast()
+    {
+        SetupStatus(10, "HT");
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetSecondHalfAsync(10, "ali", CancellationToken.None));
+
+        Assert.Equal(409, ex.StatusCode);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 
     [Fact]
     public async Task WithLiveDetails_AddsPreMatchRefreshTime_OnlyWhenScheduledAndNotYetDue()

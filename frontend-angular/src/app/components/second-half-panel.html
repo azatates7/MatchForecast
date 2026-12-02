@@ -1,0 +1,104 @@
+@if (sh(); as sh) {
+  <section class="second-half outcomes">
+    <h3 class="section-title">{{ i18n.t('secondHalf.title') }}</h3>
+    <p class="prematch-note">{{ i18n.t('secondHalf.updated', { time: time(sh), score: sh.halftimeHome + '-' + sh.halftimeAway }) }}</p>
+    @if (i18n.loc(sh.summary); as summary) {
+      <p class="summary">{{ summary }}</p>
+    }
+    @if (sh.firstHalf) {
+      @let rows = firstHalf(sh.firstHalf.home, sh.firstHalf.away);
+      @if (rows.length) {
+        <p class="likely sh-stats">
+          <span class="likely-key">{{ i18n.t('secondHalf.firstHalf') }}</span>
+          @for (r of rows; track r.key) {
+            <span>{{ r.key }} <strong>{{ r.value }}</strong></span>
+          }
+        </p>
+      }
+    }
+
+    <div class="likely-block">
+      <p class="result-title">{{ i18n.t('secondHalf.goals') }}</p>
+      <p class="likely">
+        <span class="likely-key">{{ i18n.t('secondHalf.expected') }}</span>
+        <span>{{ match().homeTeam }} <strong>{{ num(sh.expectedHomeGoals, 2) }}</strong> – <strong>{{ num(sh.expectedAwayGoals, 2) }}</strong> {{ match().awayTeam }}</span>
+      </p>
+      <p class="likely">
+        <span class="likely-key">{{ i18n.t('secondHalf.goalYes') }}</span><strong>{{ i18n.pct(sh.goalYes) }}</strong>
+        <span class="likely-key sh-gap">{{ i18n.t('secondHalf.over15') }}</span><strong>{{ i18n.pct(sh.over15) }}</strong>
+      </p>
+    </div>
+
+    @let b = bar(sh);
+    <div class="result">
+      <p class="result-title">{{ b.title }}</p>
+      <div class="result-bar" role="img" [attr.aria-label]="b.label">
+        @for (p of b.parts; track p.key) {
+          <span class="result-seg" [class]="p.className" [style.flex-grow]="p.value">
+            @if (p.value >= 12) {
+              {{ b.prefix }} {{ p.key }} {{ i18n.pct(p.value) }}
+            }
+          </span>
+        }
+      </div>
+      <p class="result-legend" aria-hidden="true">
+        @for (p of b.parts; track p.key) {
+          <span class="legend-item">
+            <i class="legend-dot" [class]="p.className"></i>
+            {{ p.name }} <strong>{{ i18n.pct(p.value) }}</strong>
+          </span>
+        }
+      </p>
+    </div>
+
+    <div class="likely-block">
+      <p class="likely" [title]="i18n.t('outcome.likelyHint')">
+        <span class="likely-key">{{ i18n.t('secondHalf.likely') }}</span>
+        @for (s of sh.likelyFinalScores; track s.home + '-' + s.away) {
+          <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
+        }
+      </p>
+      <p class="likely">
+        <span class="likely-key">{{ i18n.t('secondHalf.nextGoal') }}</span>
+        <span>{{ match().homeTeam }} <strong>{{ i18n.pct(sh.nextGoalHome) }}</strong></span>
+        <span>{{ i18n.t('secondHalf.noMoreGoals') }} <strong>{{ i18n.pct(sh.noMoreGoals) }}</strong></span>
+        <span>{{ match().awayTeam }} <strong>{{ i18n.pct(sh.nextGoalAway) }}</strong></span>
+      </p>
+    </div>
+    <p class="btts">{{ i18n.t('secondHalf.btts') }} <strong>{{ i18n.pct(sh.bothTeamsScore) }}</strong></p>
+
+    <div class="likely-block">
+      <p class="result-title">{{ i18n.t('secondHalf.cornersCards') }}</p>
+      <p class="likely">
+        <span class="likely-key">{{ i18n.t('secondHalf.corners', { line: num(sh.cornersLine) }) }}</span>
+        <strong>{{ i18n.pct(sh.cornersOver) }}</strong>
+        <span class="sh-muted">({{ i18n.t('secondHalf.expectedValue', { value: num(sh.expectedCorners) }) }})</span>
+      </p>
+      <p class="likely">
+        <span class="likely-key">{{ i18n.t('secondHalf.cards', { line: num(sh.yellowCardsLine) }) }}</span>
+        <strong>{{ i18n.pct(sh.yellowCardsOver) }}</strong>
+        <span class="sh-muted">({{ i18n.t('secondHalf.expectedValue', { value: num(sh.expectedYellowCards) }) }})</span>
+      </p>
+    </div>
+  </section>
+} @else {
+  @switch (mode()) {
+    @case ('create') {
+      <section class="second-half">
+        <h3 class="section-title">{{ i18n.t('secondHalf.title') }}</h3>
+        @if (state().error) {
+          <p class="note note-error">{{ state().error }}</p>
+        }
+        <button type="button" class="cache-btn" (click)="create()" [disabled]="state().loading">
+          {{ i18n.t(state().loading ? 'secondHalf.creating' : 'secondHalf.create') }}
+        </button>
+      </section>
+    }
+    @case ('opens') {
+      <p class="prematch-note">{{ i18n.t('secondHalf.opensAtHalfTime') }}</p>
+    }
+    @case ('missed') {
+      <p class="prematch-note">{{ i18n.t('secondHalf.onlyAtHalfTime') }}</p>
+    }
+  }
+}

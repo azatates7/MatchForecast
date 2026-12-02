@@ -11,6 +11,9 @@ public interface IAiUsageStore
 {
     Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct);
 
+    // Tahmin modeliyle yapılan başka amaçlı çağrı (ör. AiUsagePurpose.SecondHalf); fiyatlandırma RecordAsync ile aynı.
+    Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct);
+
     /// <summary>Eksik oyuncu araması (Gemini + Google araması). completion null ise çağrı başarısızdır.</summary>
     Task RecordSearchAsync(int fixtureId, string model, AiCompletion? completion, int searchQueries, int? failedStatusCode,
         TimeSpan duration, CancellationToken ct);
@@ -21,7 +24,11 @@ public interface IAiUsageStore
 
 public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions) : IAiUsageStore
 {
-    public async Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct)
+    public Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct) =>
+        RecordPurposeAsync(fixtureId, AiUsagePurpose.Forecast, completion, failedStatusCode, duration, ct);
+
+    public async Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration,
+        CancellationToken ct)
     {
         var ai = aiOptions.Value;
         var (provider, model) = ai.CurrentModel();
@@ -30,7 +37,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
         await SaveAsync(new AiUsage
         {
             FixtureId = fixtureId,
-            Purpose = AiUsagePurpose.Forecast,
+            Purpose = purpose,
             Provider = provider,
             Model = model,
             Success = completion is not null,

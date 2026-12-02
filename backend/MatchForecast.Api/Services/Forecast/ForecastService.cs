@@ -1,3 +1,4 @@
+using MatchForecast.Common.Enums;
 using MatchForecast.Api.Services.Weather;
 using System.Text.Json;
 using MatchForecast.Data.Entity;
@@ -114,6 +115,154 @@ public sealed class ForecastService(
         }
     }
 
+    // Bitmiş, oynanmayacak (iptal / erteleme) ya da başlama saatinin üzerinden 3 saat geçip hâlâ "NS" görünen maç.
+    public static bool IsOver(MatchSummary match, DateTimeOffset now) =>
+        MatchStatus.IsFinished(match.Status) || MatchStatus.IsStaleNotStarted(match.Status, match.Kickoff, now);
+
+    /*
+     * Bitmiş maç için yeni analiz yapılmaz (AI ve web araması harcanmaz; sonucu belli maçın "tahmini" anlamsızdır). Bağlantıyla
+     * ya da yenile isteğiyle gelinse de: önce önbellekteki, yoksa veritabanında kayıtlı tahmin (maç öncesi üretilmiş olan)
+     * gösterilir; hiç yoksa 409. Kayıtlı tahmin varsa görüntüleme sayılır.
+     */
+    private async Task<ForecastResult> FinishedAsync(MatchSummary match, string key, string? initiatedBy, CancellationToken ct)
+    {
+        var saved = await cache.GetAsync<ForecastResult>(key) ?? await LoadSavedAsync(match.Id, ct);
+        if (saved is not null)
+            return await ViewedAsync(saved with { Match = match }, initiatedBy);
+
+        logger.LogInformation("Forecast for finished fixture {FixtureId} ({Status}) was not generated.", match.Id, match.Status);
+        throw new ForecastException(Lang.T(
+            "Bu maç bitti; biten maçlar için analiz yapılmaz.",
+            "This match has finished; finished matches are not analysed."), StatusCodes.Status409Conflict);
+    }
+
+    // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
+    private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken ct)
+    {
+        try
+        {
+            return await store.GetSavedAsync(fixtureId, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Saved forecast for fixture {FixtureId} could not be loaded.", fixtureId);
+            return null;
+        }
+    }
+
+    /*
+     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız
+     * olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
+     * "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
+     */
+    private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
+    {
+        if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
+            return report;
+        var home = await FailOpenAsync(() => odds.GetRecentMatchesAsync(homeId, ct), "home form", match.Id) ?? [];
+        var away = await FailOpenAsync(() => odds.GetRecentMatchesAsync(awayId, ct), "away form", match.Id) ?? [];
+        if (home.Count == 0 && away.Count == 0)
+            return report;
+
+        var form = (report?.Form ?? []).ToList();
+        void Set(string team, IReadOnlyList<TeamRecentMatch> recent, int order)
+        {
+            var i = form.FindIndex(f => f.Team == team);
+            var updated = RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff);
+            if (updated is null)
+                return;
+            if (i >= 0) form[i] = updated;
+            else form.Insert(Math.Min(order, form.Count), updated);
+        }
+        Set(match.HomeTeam, home, 0);
+        Set(match.AwayTeam, away, 1);
+        return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
+    }
+
+    /*
+     * İkinci yarı analizi (ForecastResult.SecondHalf). Kurallar:
+     * - Bir kez: maçın tahmininde zaten varsa olduğu gibi döner; yeniden üretilmez (kim isterse istesin).
+     * - Yalnızca devre arasında (durum HT) üretilir. Önce: "devre arasında açılır"; sonra (2. yarı, bitmiş): üretilmediyse
+     *   "yalnızca devre arasında üretilir" (409).
+     * - Maç öncesi tahmin gerekir (başlangıç noktası): önbellekte ya da veritabanında yoksa 409; burada yeni maç analizi
+     *   başlatılmaz.
+     * - Girdi: güncel maç (devre arası skoru), ilk yarı istatistikleri ve olayları (alınamazsa onlarsız), maç öncesi tahmin.
+     *   AI çağrısı AiUsagePurpose.SecondHalf olarak kaydedilir; sonuç tahminle birlikte önbelleğe ve veritabanına yazılır,
+     *   işlem kaydı Kind = SecondHalf.
+     * - Aynı maç için eşzamanlı istekler (kullanıcılar + HalfTimeAnalysisJob) maç kilidiyle tek üretime iner.
+     */
+    public async Task<ForecastResult> GetSecondHalfAsync(int fixtureId, string? initiatedBy, CancellationToken ct)
+    {
+        var opt = forecastOptions.Value;
+        if (!opt.SecondHalf)
+            throw new ForecastException(Lang.T("İkinci yarı analizi kapalı.", "Second-half analysis is disabled."), StatusCodes.Status404NotFound);
+
+        var key = CacheKey(fixtureId);
+        var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
+        await gate.WaitAsync(ct);
+        try
+        {
+            var baseline = await cache.GetAsync<ForecastResult>(key) ?? await LoadSavedAsync(fixtureId, ct);
+            if (baseline?.SecondHalf is not null)
+                return baseline;
+
+            var match = await odds.GetMatchAsync(fixtureId, ct)
+                        ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
+            if (!string.Equals(match.Status, "HT", StringComparison.OrdinalIgnoreCase))
+                throw new ForecastException(match.Status is "NS" or "TBD" or "1H"
+                    ? Lang.T("İkinci yarı analizi devre arasında açılır.", "Second-half analysis opens at half-time.")
+                    : Lang.T("İkinci yarı analizi yalnızca devre arasında üretilir; bu maç için üretilmedi.",
+                        "Second-half analysis is only produced at half-time; it was not produced for this match."),
+                    StatusCodes.Status409Conflict);
+            if (baseline is null)
+                throw new ForecastException(Lang.T(
+                    "Bu maçın maç öncesi analizi yok; ikinci yarı analizi bunun üzerine kurulur.",
+                    "This match has no pre-match analysis; the second-half analysis builds on it."), StatusCodes.Status409Conflict);
+
+            var stats = await FailOpenAsync(() => odds.GetStatisticsAsync(match, ct), "statistics", fixtureId);
+            var events = await FailOpenAsync(() => odds.GetEventsAsync(match, ct), "events", fixtureId) ?? [];
+            var raw = (await CallAiAsync(fixtureId, SecondHalfPrompt.System, SecondHalfPrompt.BuildUser(match, baseline, stats, events),
+                AiUsagePurpose.SecondHalf, ct)).Text;
+
+            SecondHalfBuilder.AiResponse parsed;
+            try
+            {
+                parsed = SecondHalfBuilder.Parse(raw);
+            }
+            catch (JsonException ex)
+            {
+                logger.LogWarning(ex, "Second-half AI response could not be read for fixture {FixtureId}. Raw: {Raw}", fixtureId, raw);
+                throw new ForecastException(Lang.T("Yapay zeka geçerli bir ikinci yarı analizi üretmedi, tekrar deneyin.",
+                    "The AI did not produce a valid second-half analysis, please try again."));
+            }
+
+            var secondHalf = SecondHalfBuilder.Build(parsed, match.HalftimeHome ?? match.HomeGoals ?? 0, match.HalftimeAway ?? match.AwayGoals ?? 0,
+                stats, opt, DateTimeOffset.Now);
+            var result = baseline with { SecondHalf = secondHalf };
+            await cache.SetAsync(key, result, TimeSpan.FromMinutes(Math.Max(1, aiOptions.Value.CacheMinutes)));
+            await SaveAsync(result, ForecastRequestInfo.New(initiatedBy, ForecastRequestKind.SecondHalf));
+            return result;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    // Yardımcı veri (istatistik, olay, form) alınamazsa onsuz devam edilir.
+    private async Task<T?> FailOpenAsync<T>(Func<Task<T>> load, string what, int fixtureId)
+    {
+        try
+        {
+            return await load();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Optional data ({What}) for fixture {FixtureId} could not be loaded.", what, fixtureId);
+            return default;
+        }
+    }
+
     /*
      * Önbellekten verilen hazır tahmin, kullanıcı ya da misafir istediyse görüntüleme olarak kaydedilir (forecast_requests,
      * Kind = View). İşlerin (gece, maç öncesi, ön ısıtma) okumaları kaydedilmez. Kayıt hatası cevabı engellemez (fail-open).
@@ -143,7 +292,11 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
         }
 
-        var absences = await GetAbsencesAsync(match, ct);
+        if (IsOver(match, DateTimeOffset.Now))
+            return await FinishedAsync(match, key, initiatedBy, ct);
+
+        // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
+        var absences = await WithRecentFormAsync(match, await GetAbsencesAsync(match, ct), ct) ?? AbsenceReport.UnavailableReport();
         var lineups = await GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var conditions = weather is null ? null : await weather.GetAsync(match, ct);
@@ -164,6 +317,9 @@ public sealed class ForecastService(
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
             predictions, DateTimeOffset.Now, absences, market, await GetCoachesAsync(match, ct), lineups.Count > 0 ? lineups : null,
             Weather: conditions);
+        // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
+        if (await cache.GetAsync<ForecastResult>(key) is { SecondHalf: { } secondHalf })
+            result = result with { SecondHalf = secondHalf };
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, DateTime.Now));
         await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));
         return result;
@@ -173,7 +329,10 @@ public sealed class ForecastService(
      * Okuma anında eklenenler (önbelleğe yazılmaz):
      * - Resmi 11: tahmin üretildiğinde açıklanmamışsa ve maça PreMatchMinutes kaldıysa API'den (5 dk önbellekle) sorulur.
      * - PreMatchRefreshAt: maç öncesi yenileme açıksa (preMatchScheduled) ve zamanı gelmediyse planlanan zaman.
-     * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli) alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
+     * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli)
+     *   alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
+     * - Form: API-Football'un oynanmış maçlarından maç anına göre yeniden hesaplanır (RecentForm); önbellekteki form
+     *   üretim anının kopyasıdır, maç bittikten sonra bu maçın sonucunu da içermesi için okumada güncellenir.
      */
     public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
     {
@@ -203,6 +362,9 @@ public sealed class ForecastService(
         if (preMatchScheduled && opt.PreMatchRefresh && now < refreshAt && result.GeneratedAt < refreshAt
             && !MatchStatus.IsFinished(result.Match.Status) && !MatchStatus.IsLive(result.Match.Status))
             result = result with { PreMatchRefreshAt = refreshAt };
+
+        if (result.Absences is not null)
+            result = result with { Absences = await WithRecentFormAsync(result.Match, result.Absences, ct) };
         return result;
     }
 
@@ -308,31 +470,37 @@ public sealed class ForecastService(
      * AI çağrısı ölçülür ve başarılı/başarısız her çağrı ai_usages'a yazılır (admin maliyet raporu).
      * İstemci iptali (OperationCanceledException) sağlayıcı hatası değildir, kaydedilmez.
      */
-    private async Task<AiCompletion> CallAiAsync(int fixtureId, string userPrompt, CancellationToken ct)
+    private Task<AiCompletion> CallAiAsync(int fixtureId, string userPrompt, CancellationToken ct) =>
+        CallAiAsync(fixtureId, ForecastPrompt.System, userPrompt, AiUsagePurpose.Forecast, ct);
+
+    private async Task<AiCompletion> CallAiAsync(int fixtureId, string systemPrompt, string userPrompt, string purpose, CancellationToken ct)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            var completion = await ai.CompleteAsync(ForecastPrompt.System, userPrompt, ct);
-            await RecordUsageAsync(fixtureId, completion, null, started);
+            var completion = await ai.CompleteAsync(systemPrompt, userPrompt, ct);
+            await RecordUsageAsync(fixtureId, purpose, completion, null, started);
             return completion;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Sağlayıcının gerçek kodu (ör. 429) kaydedilir; istemciye dönen kod farklı olabilir (429 → 503).
             var fe = ex as ForecastException;
-            await RecordUsageAsync(fixtureId, null, fe?.UpstreamStatusCode ?? fe?.StatusCode, started);
+            await RecordUsageAsync(fixtureId, purpose, null, fe?.UpstreamStatusCode ?? fe?.StatusCode, started);
             throw;
         }
     }
 
     // Fail-open: kullanım kaydı yazılamazsa tahmin akışı etkilenmez. CancellationToken.None: istemci kapansa da kayıt yazılsın.
-    private async Task RecordUsageAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, long started)
+    private async Task RecordUsageAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, long started)
     {
         try
         {
-            await usageStore.RecordAsync(fixtureId, completion, failedStatusCode,
-                System.Diagnostics.Stopwatch.GetElapsedTime(started), CancellationToken.None);
+            var duration = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            if (purpose == AiUsagePurpose.Forecast)
+                await usageStore.RecordAsync(fixtureId, completion, failedStatusCode, duration, CancellationToken.None);
+            else
+                await usageStore.RecordPurposeAsync(fixtureId, purpose, completion, failedStatusCode, duration, CancellationToken.None);
         }
         catch (Exception ex)
         {

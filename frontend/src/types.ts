@@ -29,7 +29,8 @@ export interface MatchSummary {
 }
 
 /**
- * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan / değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
+ * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan /
+ * değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
  */
 export interface MatchEvent {
   minute: number
@@ -146,6 +147,52 @@ export interface ForecastResult {
   preMatchRefreshAt?: string | null
   // Başlama saatindeki hava (tahmin üretilirken alınır ve prompt'a girer); alınamadıysa null.
   weather?: MatchWeather | null
+  // İkinci yarı analizi: devre arasında bir kez üretilir, sonra değişmez; yoksa (veya erişim yoksa) null.
+  secondHalf?: SecondHalfForecast | null
+}
+
+/** Takımın maç istatistikleri (devre arasında alındığında ilk yarınınkiler); sağlayıcının vermediği alan null. */
+export interface TeamMatchStats {
+  shots: number | null
+  shotsOnTarget: number | null
+  possession: number | null
+  corners: number | null
+  yellowCards: number | null
+  redCards: number | null
+  fouls: number | null
+  expectedGoals: number | null
+}
+
+export interface MatchStatistics {
+  home: TeamMatchStats
+  away: TeamMatchStats
+}
+
+/** İkinci yarı analizi (backend SecondHalfForecast). Yüzdeler 0-100. */
+export interface SecondHalfForecast {
+  generatedAt: string
+  halftimeHome: number
+  halftimeAway: number
+  expectedHomeGoals: number
+  expectedAwayGoals: number
+  goalYes: number
+  over15: number
+  finalHome: number
+  finalDraw: number
+  finalAway: number
+  bothTeamsScore: number
+  likelyFinalScores: ScoreChance[]
+  nextGoalHome: number
+  nextGoalAway: number
+  noMoreGoals: number
+  expectedCorners: number
+  cornersLine: number
+  cornersOver: number
+  expectedYellowCards: number
+  yellowCardsLine: number
+  yellowCardsOver: number
+  summary: LocalizedText
+  firstHalf: MatchStatistics | null
 }
 
 export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'
@@ -442,7 +489,9 @@ export interface KafkaDlqReplayResult {
   failed: number
 }
 
-// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport). state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
+// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
+// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -457,7 +506,9 @@ export interface AbsenceReport {
 }
 
 /**
- * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L. venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması. lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
+ * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L.
+ * venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması.
+ * lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
  */
 export interface TeamForm {
   team: string
@@ -475,7 +526,8 @@ export interface TeamForm {
 }
 
 /**
- * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı. strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
+ * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.
+ * strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
  */
 export interface RefereeInfo {
   name: string
@@ -491,7 +543,8 @@ export interface RefereeInfo {
   avar?: string | null
 }
 
-// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
+// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli
+// playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
 export interface TeamAbsence {
   team: string
   player: string

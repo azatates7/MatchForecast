@@ -95,6 +95,10 @@
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
     <app-match-events [match]="m" />
 
+    @if (forecast(); as fc) {
+      <app-second-half-panel [match]="m" [forecast]="fc" (updated)="forecastUpdate.emit($event)" />
+    }
+
     @if (loading()) {
       <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
     }
@@ -102,7 +106,7 @@
     @if (error()) {
       <div class="note note-error">
         <p>{{ error() }}</p>
-        @if (canRetry()) {
+        @if (retryable()) {
           <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.retry') }}</button>
         }
       </div>
@@ -511,7 +515,7 @@
           <button type="button" class="link-btn share-link" (click)="copyLink(f.match.id)" [title]="i18n.t('share.title')">
             {{ i18n.t(linkCopied() ? 'share.copied' : 'share.copy') }}
           </button>
-          @if (canRetry()) {
+          @if (retryable()) {
             <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.reanalyze') }}</button>
           }
         </span>

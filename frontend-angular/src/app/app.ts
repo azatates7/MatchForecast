@@ -181,12 +181,12 @@ export class App {
   // Canlı skor/dakika yalnızca güncel kaynaktan (liste ya da tek maç sorgusu) gelen maç için gösterilir.
   protected readonly selectedFresh = computed(() => this.source()?.fresh ?? false);
   protected readonly selectedFetchedAt = computed(() => this.source()?.at ?? this.fetchedAt());
-  // Listede olmayan ve başlama saati geçmiş maç (tek maç sorgusu bunun için yapılır).
+  // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç: analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
   private readonly unlistedStarted = computed(() => {
     const id = this.selectedId();
     if (id == null || this.listed()) return null;
     const known = this.lastListed?.id === id ? this.lastListed : this.forecast()?.match.id === id ? this.forecast()!.match : null;
-    return known && Date.parse(known.kickoff) <= Date.now() ? id : null;
+    return !known || Date.parse(known.kickoff) <= Date.now() ? id : null;
   });
 
   // Hızlı art arda tıklamalarda eski cevabın yenisini ezmemesi için

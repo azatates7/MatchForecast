@@ -1,0 +1,75 @@
+using System.Text.Json;
+using MatchForecast.Api.Services.ApiFootball;
+using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Models.Response;
+
+namespace MatchForecast.Tests;
+
+// Form API-Football'un oynanmış maçlarından, gösterilen maçın başlama saatine göre hesaplanır.
+public class RecentFormTests
+{
+    private static readonly TimeSpan Tr = TimeSpan.FromHours(3);
+    private static DateTimeOffset Day(int day, int hour = 20) => new(2026, 11, day, hour, 0, 0, Tr);
+
+    private static TeamRecentMatch M(int day, string result, string competition = "Süper Lig") => new(Day(day), competition, result);
+
+    [Fact]
+    public void ParseRecentMatches_UsesTeamSide_WinnerFlag_AndSkipsFriendliesAndUnfinished()
+    {
+        var root = JsonDocument.Parse("""
+            { "response": [
+              { "fixture": { "date": "2026-11-30T21:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 549, "winner": null }, "away": { "id": 645, "winner": null } }, "goals": { "home": 1, "away": 1 } },
+              { "fixture": { "date": "2026-11-26T20:45:00+03:00", "status": { "short": "PEN" } }, "league": { "name": "Türkiye Kupası" },
+                "teams": { "home": { "id": 645, "winner": true }, "away": { "id": 3573, "winner": false } }, "goals": { "home": 2, "away": 2 } },
+              { "fixture": { "date": "2026-11-22T19:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 607, "winner": true }, "away": { "id": 645, "winner": false } }, "goals": { "home": 2, "away": 1 } },
+              { "fixture": { "date": "2026-11-15T17:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Friendlies Clubs" },
+                "teams": { "home": { "id": 645, "winner": true }, "away": { "id": 9999, "winner": false } }, "goals": { "home": 5, "away": 0 } },
+              { "fixture": { "date": "2026-12-04T20:00:00+03:00", "status": { "short": "NS" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 645, "winner": null }, "away": { "id": 1005, "winner": null } }, "goals": { "home": null, "away": null } }
+            ] }
+            """).RootElement;
+
+        var matches = ApiFootballOddsProvider.ParseRecentMatches(root, 645);
+
+        Assert.Equal(new[] { "D", "W", "L" }, matches.Select(m => m.Result)); // en yeni önce; hazırlık ve oynanmamış maç yok
+        Assert.Equal("Türkiye Kupası", matches[1].Competition);
+    }
+
+    [Fact]
+    public void Apply_IncludesFinishedMatchItself_AndUsesPreviousMatchForRest()
+    {
+        // Bitmiş maç (30 Kasım) açıldığında formun en yenisi o maçın sonucu; dinlenme için önceki maç (26 Kasım).
+        var recent = new[] { M(30, "W", "DFB Pokal"), M(26, "D"), M(22, "W"), M(18, "L"), M(14, "W"), M(10, "W") };
+
+        var form = RecentForm.Apply(null, "Bayern München", recent, Day(30))!;
+
+        Assert.Equal("WDWLW", form.Last5);
+        Assert.Equal(new DateOnly(2026, 11, 26), form.LastMatchDate);
+        Assert.Equal("Bayern München", form.Team);
+    }
+
+    [Fact]
+    public void Apply_IgnoresMatchesAfterKickoff_AndKeepsOtherFields()
+    {
+        // Eski bir maç açıldığında sonradan oynanan maçlar sayılmaz; Gemini'nin sıra / xG gibi alanları korunur.
+        var recent = new[] { M(30, "L"), M(26, "W"), M(22, "W"), M(18, "D") };
+        var current = new TeamForm("Galatasaray", "LLLLL", 1, 7, 2.4, 0.6, 2.1, 0.8, null, null, 9.1);
+
+        var form = RecentForm.Apply(current, "Galatasaray", recent, Day(24))!;
+
+        Assert.Equal("WD", form.Last5);
+        Assert.Equal(new DateOnly(2026, 11, 22), form.LastMatchDate);
+        Assert.Equal((1, 2.1, 9.1), (form.LeaguePosition!.Value, form.XgFor!.Value, form.Ppda!.Value));
+    }
+
+    [Fact]
+    public void Apply_KeepsCurrent_WhenNoApiData()
+    {
+        var current = new TeamForm("Rizespor", "WWDLW", 9, null, null, null, null, null);
+
+        Assert.Same(current, RecentForm.Apply(current, "Rizespor", [], Day(30)));
+        Assert.Null(RecentForm.Apply(null, "Rizespor", [], Day(30)));
+    }
+}

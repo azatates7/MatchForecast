@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
-import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance } from '../types'
+import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
+import { createSecondHalf } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
@@ -8,7 +9,7 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
+import { finalScore, finishedLabel, halftimeScore, isOver, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 
 interface Props {
@@ -20,9 +21,12 @@ interface Props {
   /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
   canRetry?: boolean
   /**
-   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
+   * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
   live?: boolean
+  /** İkinci yarı analizi üretilince güncel tahmini üst bileşene verir (ekrandaki tahmin yenilenir). */
+  onForecastUpdate?: (forecast: ForecastResult) => void
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
   fetchedAt?: number
   now?: number
@@ -74,6 +78,118 @@ function LikelyScores({ title, scores }: { title: string; scores: ScoreChance[] 
   )
 }
 
+/*
+ * İkinci yarı analizi. Devre arasında bir kez üretilir (sonra değişmez; kullanıcı ya da otomatik iş üretebilir):
+ * - Üretildiyse: son güncelleme, ilk yarı istatistikleri, 2Y gol, güncel maç sonucu, sonraki gol, korner ve kart.
+ * - Devre arasındaysa ve yoksa: "oluştur" düğmesi. İlk yarıda: "devre arasında açılır". Sonrasında: "üretilmedi".
+ */
+function SecondHalf({ match, forecast, onUpdate }: { match: MatchSummary; forecast: ForecastResult; onUpdate?: (f: ForecastResult) => void }) {
+  const { t, locale } = useI18n()
+  const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: false })
+  const sh = forecast.secondHalf
+  const status = match.status
+
+  if (!sh) {
+    if (status === '1H') return <p className="prematch-note">{t('secondHalf.opensAtHalfTime')}</p>
+    if (status !== 'HT') return ['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'].includes(status)
+      ? <p className="prematch-note">{t('secondHalf.onlyAtHalfTime')}</p>
+      : null
+    const create = () => {
+      setState({ loading: true })
+      createSecondHalf(match.id)
+        .then(f => { setState({ loading: false }); onUpdate?.(f) })
+        .catch((e: Error) => setState({ loading: false, error: e.message }))
+    }
+    return (
+      <section className="second-half">
+        <h3 className="section-title">{t('secondHalf.title')}</h3>
+        {state.error && <p className="note note-error">{state.error}</p>}
+        <button type="button" className="cache-btn" onClick={create} disabled={state.loading}>
+          {state.loading ? t('secondHalf.creating') : t('secondHalf.create')}
+        </button>
+      </section>
+    )
+  }
+
+  const time = new Date(sh.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  return <SecondHalfCard match={match} sh={sh} time={time} />
+}
+
+function SecondHalfCard({ match, sh, time }: { match: MatchSummary; sh: SecondHalfForecast; time: string }) {
+  const { t, pct, loc, locale } = useI18n()
+  const num = (n: number, digits = 1) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const line = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const summary = loc(sh.summary)
+  return (
+    <section className="second-half outcomes">
+      <h3 className="section-title">{t('secondHalf.title')}</h3>
+      <p className="prematch-note">{t('secondHalf.updated', { time, score: `${sh.halftimeHome}-${sh.halftimeAway}` })}</p>
+      {summary && <p className="summary">{summary}</p>}
+      {sh.firstHalf && <FirstHalfStats home={sh.firstHalf.home} away={sh.firstHalf.away} />}
+
+      <div className="likely-block">
+        <p className="result-title">{t('secondHalf.goals')}</p>
+        <p className="likely">
+          <span className="likely-key">{t('secondHalf.expected')}</span>
+          <span>{match.homeTeam} <strong>{num(sh.expectedHomeGoals, 2)}</strong> – <strong>{num(sh.expectedAwayGoals, 2)}</strong> {match.awayTeam}</span>
+        </p>
+        <p className="likely">
+          <span className="likely-key">{t('secondHalf.goalYes')}</span><strong>{pct(sh.goalYes)}</strong>
+          <span className="likely-key sh-gap">{t('secondHalf.over15')}</span><strong>{pct(sh.over15)}</strong>
+        </p>
+      </div>
+
+      <ResultBar title={t('secondHalf.final')} prefix={t('outcome.fullTimeShort')} home={sh.finalHome} draw={sh.finalDraw} away={sh.finalAway} />
+      <div className="likely-block">
+        <LikelyScores title={t('secondHalf.likely')} scores={sh.likelyFinalScores} />
+        <p className="likely">
+          <span className="likely-key">{t('secondHalf.nextGoal')}</span>
+          <span>{match.homeTeam} <strong>{pct(sh.nextGoalHome)}</strong></span>
+          <span>{t('secondHalf.noMoreGoals')} <strong>{pct(sh.noMoreGoals)}</strong></span>
+          <span>{match.awayTeam} <strong>{pct(sh.nextGoalAway)}</strong></span>
+        </p>
+      </div>
+      <p className="btts">{t('secondHalf.btts')} <strong>{pct(sh.bothTeamsScore)}</strong></p>
+
+      <div className="likely-block">
+        <p className="result-title">{t('secondHalf.cornersCards')}</p>
+        <p className="likely">
+          <span className="likely-key">{t('secondHalf.corners', { line: line(sh.cornersLine) })}</span>
+          <strong>{pct(sh.cornersOver)}</strong>
+          <span className="sh-muted">({t('secondHalf.expectedValue', { value: num(sh.expectedCorners) })})</span>
+        </p>
+        <p className="likely">
+          <span className="likely-key">{t('secondHalf.cards', { line: line(sh.yellowCardsLine) })}</span>
+          <strong>{pct(sh.yellowCardsOver)}</strong>
+          <span className="sh-muted">({t('secondHalf.expectedValue', { value: num(sh.expectedYellowCards) })})</span>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+// İlk yarı istatistikleri, tek satırda "Şut 11-3 · İsabetli 5-1 · Topa sahip olma %62-38 · Korner 6-1 · xG 1,43-0,21".
+function FirstHalfStats({ home, away }: { home: TeamMatchStats; away: TeamMatchStats }) {
+  const { t, locale } = useI18n()
+  const xg = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const rows: [string, string][] = []
+  const add = (key: Parameters<typeof t>[0], h: number | null, a: number | null, f: (n: number) => string = String) => {
+    if (h != null && a != null) rows.push([t(key), `${f(h)}-${f(a)}`])
+  }
+  add('secondHalf.stat.shots', home.shots, away.shots)
+  add('secondHalf.stat.onTarget', home.shotsOnTarget, away.shotsOnTarget)
+  add('secondHalf.stat.possession', home.possession, away.possession, n => `%${n}`)
+  add('secondHalf.stat.corners', home.corners, away.corners)
+  add('secondHalf.stat.xg', home.expectedGoals, away.expectedGoals, xg)
+  if (rows.length === 0) return null
+  return (
+    <p className="likely sh-stats">
+      <span className="likely-key">{t('secondHalf.firstHalf')}</span>
+      {rows.map(([k, v]) => <span key={k}>{k} <strong>{v}</strong></span>)}
+    </p>
+  )
+}
+
 function Outcomes({ f }: { f: ForecastResult }) {
   const { t, pct, locale } = useI18n()
   const o: OutcomeProbabilities = f.outcomes
@@ -113,7 +229,8 @@ function Outcomes({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
+ * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -162,7 +279,8 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+ * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
+ * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale } = useI18n()
@@ -282,7 +400,8 @@ function Referee({ referee }: { referee: RefereeInfo }) {
   )
 }
 
-// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
+// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar
+// ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
 function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, loc, locale } = useI18n()
   return (
@@ -341,7 +460,8 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
 }
 
 /*
- * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı, numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
+ * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı,
+ * numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
  */
 function Lineups({ lineups }: { lineups: LineupView[] }) {
   const { t } = useI18n()
@@ -485,7 +605,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
@@ -510,6 +630,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
   const summary = forecast ? loc(forecast.summary) : ''
   const score = live ? liveScore(match) : null
+  // Bitmiş maçta yeni analiz yapılmaz (backend 409 döner); yeniden dene / yeniden analiz et düğmeleri gizlenir.
+  const retryable = canRetry && !isOver(match)
   // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
   const final = finalScore(match)
   const weather = forecast?.weather ?? null
@@ -568,12 +690,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
 
+      {forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
+
       {loading && <p className="note pulse">{t('forecast.loading')}</p>}
 
       {error && (
         <div className="note note-error">
           <p>{error}</p>
-          {canRetry && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.retry')}</button>}
+          {retryable && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.retry')}</button>}
         </div>
       )}
 
@@ -623,7 +747,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             <span>{t(absenceFootnote(forecast.absences))}</span>
             <span className="forecast-actions">
               <ShareLink id={forecast.match.id} />
-              {canRetry && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
+              {retryable && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
             </span>
           </footer>
         </>

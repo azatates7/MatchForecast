@@ -333,6 +333,32 @@ havasız üretilir. Open-Meteo'nun anahtarsız uç noktaları ticari olmayan kul
 **Bitmiş maç başlığı:** Saat yerine skor, altında `MS` (uzatmada `UZ`, penaltıda `PEN`) ve `(İY x-x)`. Bağlantıyla açılan,
 listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken fikstürden (önbellekli) güncellenir.
 
+**Form (son 5 maç):** API-Football'dan (`fixtures?team={id}&last=10`; yalnızca bitmiş resmi maçlar, hazırlık maçları hariç,
+uzatma / penaltıda kazanan sayılır), gösterilen maçın başlama saatine göre hesaplanır (`RecentForm`): bitmiş maç açılınca maçın
+kendi sonucu da girer, ileri tarihli maçta öncesindeki 5 maç; sonradan oynanan maçlar sayılmaz. Son maç tarihi (dinlenme süresi)
+bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumada yeniden hesaplanır (önbellekteki form ezilir).
+Gemini'nin formu yalnızca API verisi yoksa kalır; sıra, iç saha / deplasman ortalamaları, xG ve PPDA Gemini'den gelmeye devam
+eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
+
+**Bitmiş maçta analiz:** Bitmiş, iptal / ertelenmiş ya da başlama saatinden 3 saat sonra hâlâ "NS" görünen maç için yeni
+analiz yapılmaz (bağlantıyla ya da yenile isteğiyle gelinse de). Önbellekte ya da veritabanında maç öncesi tahmin varsa o
+gösterilir (görüntüleme olarak kaydedilir); yoksa 409. Ekranda "Tekrar dene / Yeniden analiz et" gizlenir; başlık tek maç
+sorgusuyla çizilir.
+
+**İkinci yarı analizi (`ForecastResult.SecondHalf`):** Devre arasında (durum `HT`) maç başına **bir kez** üretilir, sonra
+değişmez; tahmin yeniden üretilse de korunur. Gemini ilk yarı verisine (devre arası skoru, olaylar, `fixtures/statistics`
+ile şut / isabet / topa sahip olma / korner / kart / xG) ve maç öncesi tahmine bakıp ikinci yarının gol, korner ve sarı kart
+beklentisini verir; olasılıklar skor modelinde hesaplanır: 2Y gol var / 1.5 üst, ilk yarı skoru eklenmiş maç sonucu (1/X/2,
+muhtemel skorlar, KG), sonraki gol (ev / dep / gol yok), korner ve sarı kart x.5 çizgileri. Ekranda "son güncelleme" zamanı
+yazar.
+- Üretim: kullanıcı devre arasında `POST /api/matches/{id}/second-half` ile ya da `HalfTimeAnalysisJob` (3 dk'da bir;
+  analizi olan maçlar devre arasına girince) kendiliğinden. Eşzamanlı istekler maç kilidiyle tek üretime iner. Maç öncesi
+  tahmin yoksa üretilmez (409). İlk yarıda "devre arasında açılır", sonrasında üretilmediyse "yalnızca devre arasında üretilir".
+- AI kullanımı `SecondHalf` amacıyla, işlem kaydı `kind = 'SecondHalf'` ile yazılır. Günlük analiz sınırına sayılmaz.
+- Erişim: `Forecast:SecondHalfOpenToAll` (varsayılan açık) herkese gösterir; kapatılınca `forecast.second-half` yetkisi
+  gerekir (ör. Pro grubu). Ayarlar: `Forecast:SecondHalf`, `Forecast:SecondHalfAuto`, `Forecast:SecondHalfOpenToAll`.
+- Şema değişikliği yoktur (sonuç tahminin JSON'unda; tür ve amaç metin sütunlarında); migration gerekmez.
+
 **Listede olmayan seçili maç:** Liste bitmiş maçları göstermez; izlenen maç bitince listeden düşer. Ekran o zaman (ya da başka
 günden bağlantıyla açılan, başlama saati geçmiş maçta) `GET /api/matches/{id}` ile güncel durumu sorar; maç canlıyken
 dakikada bir yineler, bitince durur. Seçili maçın bilgisi sırasıyla: güncel liste → tek maç sorgusu → listeden son görülen
@@ -480,6 +506,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | GET | `/api/matches/popular?date=&count=` | Popüler liglerden maçlar |
 | GET | `/api/matches/popular/forecasts?date=&count=` | Toplu tahmin — `forecast.unlimited` |
 | GET | `/api/matches/{id}` | Tek maçın güncel durumu (skor, dakika, İY, stat); canlıda 1 dk önbellek |
+| POST | `/api/matches/{id}/second-half` | İkinci yarı analizi (yalnızca devre arasında, maç başına bir kez; üretilmişse aynısı) |
 | GET | `/api/matches/{id}/forecast` | Maçın tahmini (günlük limit; `refresh=true` yalnızca `forecast.refresh`) |
 | DELETE | `/api/cache` | Redis önbelleğini temizler — `cache.clear` |
 | GET | `/api/ai-usage` | AI kullanım raporu + API-Football kotası — `ai-usage.view` |

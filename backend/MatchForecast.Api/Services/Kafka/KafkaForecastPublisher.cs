@@ -12,10 +12,14 @@ namespace MatchForecast.Api.Services.Kafka;
  * Kafka açıkken IForecastStore bu sınıftır. ForecastService değişmez: hâlâ store.SaveAsync çağırır, ama tahmin artık
  * doğrudan veritabanına değil "forecast.generated" topic'ine yazılır. DB'ye yazımı ForecastPersistenceConsumer yapar.
  *
- * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin, eskisinin üzerine yazılır, araya girmez).
+ * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin,
+ *   eskisinin üzerine yazılır, araya girmez).
  * - ProduceAsync broker onayı (acks=all) gelene kadar bekler; dönüş = mesaj Kafka'da kalıcı.
- * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
- * - Görüntüleme (önbellekten verilen tahmin) aynı topic'e event-type = ForecastViewed ile, yalnızca maç numarası ve başlama zamanı taşıyan küçük gövdeyle yazılır. Aynı anahtar (maç) olduğu için o maçın mesajlarıyla aynı partition'dadır; tüketici, DLQ ve yeniden gönderme ortak kullanılır.
+ * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle
+ *   aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
+ * - Görüntüleme (önbellekten verilen tahmin) aynı topic'e event-type = ForecastViewed ile, yalnızca maç numarası ve başlama
+ *   zamanı taşıyan küçük gövdeyle yazılır. Aynı anahtar (maç) olduğu için o maçın mesajlarıyla aynı partition'dadır;
+ *   tüketici, DLQ ve yeniden gönderme ortak kullanılır.
  * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır.
  *   O da başarısız olursa exception ForecastService'e çıkar; orada zaten loglanıp yutuluyor (fail-open).
  */
@@ -59,6 +63,9 @@ public sealed class KafkaForecastPublisher(
         }
     }
 
+    // Okuma Kafka'dan geçmez; doğrudan veritabanından.
+    public Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct) => databaseStore.GetSavedAsync(fixtureId, ct);
+
     // Anahtar = maç numarası; işlem bilgisi (request-id, initiated-by, requested-at) başlıklarda.
     private static Message<int, string> Message(int fixtureId, string value, string eventType, ForecastRequestInfo? request)
     {
@@ -77,6 +84,7 @@ public sealed class KafkaForecastPublisher(
             message.Headers.Add(KafkaClientFactory.RequestIdHeader, Encoding.UTF8.GetBytes(request.UniqueId.ToString()));
             message.Headers.Add(KafkaClientFactory.InitiatedByHeader, Encoding.UTF8.GetBytes(request.InitiatedBy));
             message.Headers.Add(KafkaClientFactory.RequestedAtHeader, Encoding.UTF8.GetBytes(request.RequestedAt.ToString("O")));
+            message.Headers.Add(KafkaClientFactory.RequestKindHeader, Encoding.UTF8.GetBytes(request.Kind.ToString()));
         }
         return message;
     }
