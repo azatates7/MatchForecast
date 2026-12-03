@@ -252,6 +252,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.TriggeredBy).HasMaxLength(50);
             // Panel her işin son çalışmalarını ister: (iş, başlangıç) sırasıyla okunur.
             e.HasIndex(x => new { x.Job, x.StartedAt });
+
+            e.Property(e => e.FixtureIds)
+          .HasDefaultValueSql("'{}'::integer[]"); // veya .HasDefaultValue(Array.Empty<int>())
         });
 
         modelBuilder.Entity<AiUsage>(e =>

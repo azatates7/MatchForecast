@@ -438,8 +438,10 @@ namespace MatchForecast.Data.Migrations
 
                     b.PrimitiveCollection<List<int>>("FixtureIds")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer[]")
-                        .HasColumnName("fixture_ids");
+                        .HasColumnName("fixture_ids")
+                        .HasDefaultValueSql("'{}'::integer[]");
 
                     b.Property<bool>("Force")
                         .HasColumnType("boolean")
