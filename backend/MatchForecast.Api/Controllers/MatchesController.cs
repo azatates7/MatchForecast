@@ -58,7 +58,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * "Günün popüler maçları": o günün son gece analizi çalışmasının hazırladığı maçların ID'leri (job_runs.fixture_ids).
+     * "Günün popüler maçları": o günün son gece analizi çalışmasının hazırladığı maçların ID'leri (job_run_details.fixture_ids).
      * Kullanıcıların açtığı, önbellekte hazır diğer maçlar burada yok (onlar "analyzed" ile ✓ olarak işaretlenir).
      * Misafir yalnızca bugünün kendi maçlarını görür.
      */

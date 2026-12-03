@@ -39,7 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ForecastRecord> Forecasts => Set<ForecastRecord>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
-    public DbSet<JobRunDetails> JobRuns => Set<JobRunDetails>();
+    public DbSet<JobRunDetails> JobRunDetails => Set<JobRunDetails>();
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
 

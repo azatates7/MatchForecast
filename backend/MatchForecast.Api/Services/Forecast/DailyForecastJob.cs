@@ -32,7 +32,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
  *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer
  *   tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
- * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore)
+ * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_run_details, JobRunStore)
  *   yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
 public sealed class DailyForecastJob(
@@ -43,7 +43,7 @@ public sealed class DailyForecastJob(
     IOptions<DailyForecastOptions> options,
     ILogger<DailyForecastJob> logger)
 {
-    // Önceki sürümlerin Redis'teki geçmişi; job_runs tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
+    // Önceki sürümlerin Redis'teki geçmişi; job_run_details tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
     public const string HistoryKey = "jobs:daily-forecasts:history";
     public const string LegacyLastRunKey = "jobs:daily-forecasts:last";
     public const string RunningKey = "jobs:daily-forecasts:running";

@@ -16,7 +16,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
     {
         try
         {
-            db.JobRuns.Add(new JobRunDetails
+            db.JobRunDetails.Add(new JobRunDetails
             {
                 Job = job,
                 StartedAt = ToIstanbul(run.StartedAt),
@@ -39,7 +39,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
 
     public async Task<IReadOnlyList<DailyForecastRunResponse>> RecentAsync(string job, int count, CancellationToken ct)
     {
-        var rows = await db.JobRuns.AsNoTracking()
+        var rows = await db.JobRunDetails.AsNoTracking()
             .Where(x => x.Job == job)
             .OrderByDescending(x => x.StartedAt)
             .Take(count)
@@ -59,7 +59,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
         {
             var from = day.ToDateTime(TimeOnly.MinValue);
             var to = from.AddDays(1);
-            return await db.JobRuns.AsNoTracking()
+            return await db.JobRunDetails.AsNoTracking()
                 .Where(x => x.Job == JobRunNames.DailyForecasts && x.StartedAt >= from && x.StartedAt < to)
                 .OrderByDescending(x => x.StartedAt)
                 .Select(x => x.FixtureIds)

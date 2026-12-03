@@ -29,7 +29,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Paralellik: aynı saatte başlayan birden fazla maç Forecast:PreMatchParallelism (2) kadar paralel işlenir. Her maç
  *   kendi DI scope'unda (DbContext iş parçacığı güvenli değil). Aynı maç için kullanıcı isteğiyle yarış ForecastService
  *   kilidiyle önlenir. Sınır, Gemini ve API-Football dakika kotalarını aşmamak içindir.
- * - Hiç maç işlenmeyen taramalar kaydedilmez; işlenenler job_runs'a (Job = "pre-match") yazılır.
+ * - Hiç maç işlenmeyen taramalar kaydedilmez; işlenenler job_run_details'a (Job = "pre-match") yazılır.
  */
 public sealed class PreMatchRefreshJob(
     AppDbContext db,

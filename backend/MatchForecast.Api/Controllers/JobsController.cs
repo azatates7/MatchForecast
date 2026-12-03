@@ -21,7 +21,7 @@ namespace MatchForecast.Api.Controllers;
 
 /*
  * Zamanlanmış işler (jobs.manage yetkisi; Admin örtük olarak sahip). Admin panelindeki "Zamanlanmış işler" sekmesi kullanır.
- * - GET daily-forecasts: çalışma saatleri, sonraki çalışma, saatleri en son değiştiren, süren çalışmanın ilerlemesi ve son 3 çalışmanın özeti (başlatan dahil; kalıcı kayıt job_runs tablosunda, JobRunStore). Maç öncesi yenilemenin durumu (açık mı, kaç dakika kala) ve son 5 çalışması da döner.
+ * - GET daily-forecasts: çalışma saatleri, sonraki çalışma, saatleri en son değiştiren, süren çalışmanın ilerlemesi ve son 3 çalışmanın özeti (başlatan dahil; kalıcı kayıt job_run_details tablosunda, JobRunStore). Maç öncesi yenilemenin durumu (açık mı, kaç dakika kala) ve son 5 çalışması da döner.
  * - POST daily-forecasts/run: işi hemen kuyruğa ekler (başlatan = istek yapan kullanıcı); hedef maçların ✓'i kalkar ve tahminler yeniden üretilir. 202 döner, iş arka planda sürer. Zaten çalışıyorsa 409.
  * - PUT daily-forecasts/schedule { "times": ["00:15", "12:15"] }: her gün çalışma saatleri (1-6 saat). Her saat ayrı bir Hangfire job'ı olur, cron'a DailyForecastSchedule çevirir. Hemen geçerli olur (yeniden başlatma gerekmez) ve app_settings'teki DailyForecast:Times'a yazılır; açılışta bu değer kullanılır.
  * DailyForecast:Enabled=false ise Hangfire kayıtlı değildir; POST ve PUT 409 döner.
@@ -114,7 +114,7 @@ public sealed class JobsController(
     private const int RecentRunCount = 3;
     private const int RecentPreMatchCount = 5;
 
-    // Kalıcı kayıt (job_runs). Tablo henüz boşsa (yeni sürüme geçiş) Redis'teki eski geçmiş gösterilir.
+    // Kalıcı kayıt (job_run_details). Tablo henüz boşsa (yeni sürüme geçiş) Redis'teki eski geçmiş gösterilir.
     private async Task<IReadOnlyList<DailyForecastRunResponse>> RecentRunsAsync(CancellationToken ct)
     {
         var stored = await runs.RecentAsync(JobRunNames.DailyForecasts, RecentRunCount, ct);
