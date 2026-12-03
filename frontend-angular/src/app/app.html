@@ -110,6 +110,7 @@
         <section class="analysis" aria-live="polite">
           <app-forecast-panel
             [match]="selected()"
+            [pending]="routeMatchId() !== null"
             [forecast]="forecast()"
             [loading]="forecastState().loading"
             [error]="forecastState().error"

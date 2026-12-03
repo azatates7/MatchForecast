@@ -1,5 +1,7 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir. {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
+ * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
+ * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
+ * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
 export const tr = {
   brand: 'Maç Analiz',
@@ -418,6 +420,7 @@ export const tr = {
   'league.addFavorite': 'Favorilere ekle',
   'league.removeFavorite': 'Favorilerden çıkar',
 
+  'forecast.matchLoading': 'Maç yükleniyor…',
   'forecast.emptyTitle': 'Bir maç seçin',
   'forecast.emptyText': 'Yapay zeka seçtiğiniz maçın gol, korner ve kart beklentilerini çıkarır; bunlardan hesaplanan ve olasılığı %50\'nin üzerinde olan en fazla 10 tahmin listelenir.',
   'forecast.loading': 'Maç analiz ediliyor, bu 10-30 saniye sürebilir…',
@@ -1009,6 +1012,7 @@ export const en: Dict = {
   'league.addFavorite': 'Add to favorites',
   'league.removeFavorite': 'Remove from favorites',
 
+  'forecast.matchLoading': 'Loading the match…',
   'forecast.emptyTitle': 'Select a match',
   'forecast.emptyText': 'The AI estimates goals, corners and cards for the selected match; up to 10 predictions calculated from them with a probability above 50% are listed.',
   'forecast.loading': 'Analyzing the match, this can take 10-30 seconds…',

@@ -340,6 +340,15 @@ bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumad
 Gemini'nin formu yalnızca API verisi yoksa kalır; sıra, iç saha / deplasman ortalamaları, xG ve PPDA Gemini'den gelmeye devam
 eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
+**Analiz süresi:**
+- Düşünme seviyesi: Gemini 3 modelleri varsayılan olarak düşünür (`gemini-3.6-flash`: medium). Tahmin çağrısı
+  `Ai:Gemini:ThinkingLevel` (varsayılan `low`) ile, araştırma çağrısı `Absences:ThinkingLevel` (varsayılan boş = modelin
+  varsayılanı) ile `generationConfig.thinkingConfig.thinkingLevel` olarak gönderilir; boşsa alan hiç gönderilmez. Değerler
+  modele göre değişir (minimal / low / medium / high).
+- Paralel veri toplama: analiz üretilirken Gemini araştırması, iki takımın son maçları (form), resmi 11, hava, teknik
+  direktörler ve piyasa oranları aynı anda istenir (hepsi fail-open). AI çağrısı yalnızca prompt'a girenleri bekler.
+- AI kullanım tablosundaki süreler (amaç: Forecast / Absences) hangi adımın uzun sürdüğünü gösterir.
+
 **Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
 gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
 diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +

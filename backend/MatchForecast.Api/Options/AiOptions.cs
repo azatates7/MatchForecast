@@ -4,7 +4,7 @@ public sealed class AiOptions
 {
     public const string Section = "Ai";
 
-    // Kullanılacak sağlayıcı: "Gemini", "Groq", "Claude" veya "Ollama"; değiştirince API yeniden başlatılmalı.
+    // Kullanılacak sağlayıcı: "Gemini", "Claude", "Ollama", "Groq"; değiştirince API yeniden başlatılmalı.
     public string Provider { get; set; } = string.Empty;
     public int MaxTokens { get; set; } = 8000;
     public int CacheMinutes { get; set; } = 1440; // 1440 == 24 saat
@@ -67,6 +67,10 @@ public sealed class AiProviderOptions
     // 1M token başına USD fiyatı; yalnızca AI kullanım raporundaki tahmini maliyet için. Ücretsiz katmanda 0 bırakılır.
     public decimal InputPricePer1M { get; set; }
     public decimal OutputPricePer1M { get; set; }
+
+    // Yalnızca Gemini: tahmin çağrısının düşünme seviyesi (minimal / low / medium / high). Boşsa modelin varsayılanı.
+    // Varsayılan "low": tahmin, hazır verinin yorumlanmasıdır; derin düşünme süreyi uzatır, belirgin kazanç sağlamaz.
+    public string ThinkingLevel { get; set; } = "low";
 
     // Hata mesajlarında hangi anahtarın kullanıldığını göstermek için ilk 4 ve son 4 karakter (ör. "AIza…x9Kf").
     public string MaskedApiKey() =>

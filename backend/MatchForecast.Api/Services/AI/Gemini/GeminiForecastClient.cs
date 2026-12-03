@@ -29,7 +29,7 @@ public sealed class GeminiForecastClient(
         {
             systemInstruction = new { parts = new[] { new { text = systemPrompt } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = userPrompt } } } },
-            generationConfig = new { maxOutputTokens = _maxTokens }
+            generationConfig = GeminiThinking.GenerationConfig(_maxTokens, _opt.ThinkingLevel)
         };
 
         // BaseUrl ".../v1beta/" olmalı; istek ".../v1beta/models/{model}:generateContent" adresine gider.
@@ -73,8 +73,6 @@ public sealed class GeminiForecastClient(
 
         return new AiCompletion(text, AiCompletion.ReadInt(usage, "promptTokenCount"), outputTokens);
     }
-
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 
     private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
 

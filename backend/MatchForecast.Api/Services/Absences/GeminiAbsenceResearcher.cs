@@ -332,7 +332,7 @@ public sealed class GeminiAbsenceResearcher(
             systemInstruction = new { parts = new[] { new { text = system } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = user } } } },
             tools = new[] { new { google_search = new { } } },
-            generationConfig = new { maxOutputTokens = aiOptions.Value.MaxTokens }
+            generationConfig = MatchForecast.Api.Services.AI.Gemini.GeminiThinking.GenerationConfig(aiOptions.Value.MaxTokens, absenceOptions.Value.ThinkingLevel)
         };
 
         using var res = await http.PostAsJsonAsync($"models/{model}:generateContent", body, ct);
@@ -606,7 +606,9 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Model cevabındaki hakem nesnesi → RefereeInfo. - officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok) istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin).
+     * Model cevabındaki hakem nesnesi → RefereeInfo.
+     * - officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok)
+     *   istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin).
      * - Makul aralık dışındaki sayı null yapılır (ör. maç başı 30 sarı kart).
      * - Ne ad ne istatistik varsa null.
      */
@@ -695,7 +697,9 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor; istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
+     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular
+     * (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor;
+     * istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
      */
     public static int CountSearchQueries(JsonElement candidate)
     {

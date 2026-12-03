@@ -206,10 +206,24 @@ public sealed class ForecastService(
      */
     private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
     {
-        if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
+        if (match.HomeTeamId is null || match.AwayTeamId is null)
             return report;
-        var home = await FailOpenAsync(() => odds.GetRecentMatchesAsync(homeId, ct), "home form", match.Id) ?? [];
-        var away = await FailOpenAsync(() => odds.GetRecentMatchesAsync(awayId, ct), "away form", match.Id) ?? [];
+        var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
+        var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
+        return ApplyRecentForm(match, report, await home, await away);
+    }
+
+    // Takımın oynanmış son maçları; takım numarası yoksa ya da istek başarısızsa boş (fail-open).
+    private async Task<IReadOnlyList<TeamRecentMatch>> RecentMatchesAsync(int? teamId, int fixtureId, CancellationToken ct)
+    {
+        if (teamId is not { } id)
+            return [];
+        return await FailOpenAsync(() => odds.GetRecentMatchesAsync(id, ct), "form", fixtureId) ?? [];
+    }
+
+    private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away)
+    {
         if (home.Count == 0 && away.Count == 0)
             return report;
 
@@ -345,11 +359,24 @@ public sealed class ForecastService(
         if (ClosedReason(match, DateTimeOffset.Now) is { } reason)
             throw Closed(match, reason);
 
-        // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
-        var absences = await WithRecentFormAsync(match, await GetAbsencesAsync(match, ct), ct) ?? AbsenceReport.UnavailableReport();
-        var lineups = await GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
+        /*
+         * Birbirinden bağımsız veriler aynı anda istenir (hepsi fail-open: hata olursa o bilgi olmadan devam edilir). En uzunu
+         * Gemini araştırmasıdır (web araması); diğerleri onun süresi içinde biter. AI çağrısı yalnızca prompt'a girenleri
+         * bekler (araştırma + form, resmi 11, hava); teknik direktör ve piyasa oranları AI çalışırken tamamlanır.
+         */
+        var absencesTask = GetAbsencesAsync(match, ct);
+        var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
+        var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
+        var lineupsTask = GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
-        var conditions = weather is null ? null : await weather.GetAsync(match, ct);
+        var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
+        var coachesTask = GetCoachesAsync(match, ct);
+        var marketTask = GetMarketOddsAsync(fixtureId, ct);
+
+        // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
+        var absences = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask) ?? AbsenceReport.UnavailableReport();
+        var lineups = await lineupsTask;
+        var conditions = await weatherTask;
         var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions), ct)).Text;
         var response = Parse(raw);
 
@@ -363,9 +390,9 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("Yapay zeka geçerli bir tahmin üretmedi, tekrar deneyin.", "The AI did not produce a valid forecast, please try again."));
         }
 
-        var market = MarketBlender.Compare(projection, await GetMarketOddsAsync(fixtureId, ct), opt.MarketWeight);
+        var market = MarketBlender.Compare(projection, await marketTask, opt.MarketWeight);
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
-            predictions, DateTimeOffset.Now, absences, market, await GetCoachesAsync(match, ct), lineups.Count > 0 ? lineups : null,
+            predictions, DateTimeOffset.Now, absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
             Weather: conditions);
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
         if (await cache.GetAsync<ForecastResult>(key) is { SecondHalf: { } secondHalf })
@@ -453,8 +480,9 @@ public sealed class ForecastService(
             }
         }
 
-        var home = await Coach(match.HomeTeamId);
-        var away = await Coach(match.AwayTeamId);
+        var homeTask = Coach(match.HomeTeamId);
+        var awayTask = Coach(match.AwayTeamId);
+        var (home, away) = (await homeTask, await awayTask);
         return home is null && away is null ? null : new MatchCoaches(home, away);
     }
 

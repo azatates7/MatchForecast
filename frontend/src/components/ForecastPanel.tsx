@@ -25,6 +25,8 @@ interface Props {
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
   live?: boolean
+  /** Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor". */
+  pending?: boolean
   /** İkinci yarı analizi üretilince güncel tahmini üst bileşene verir (ekrandaki tahmin yenilenir). */
   onForecastUpdate?: (forecast: ForecastResult) => void
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
@@ -229,8 +231,7 @@ function Outcomes({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
- * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -279,8 +280,7 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
- * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+ * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale } = useI18n()
@@ -605,7 +605,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
@@ -615,6 +615,15 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       <div className="empty">
         {loading && <p className="note pulse">{t('forecast.loading')}</p>}
         {error && <p className="note note-error">{error}</p>}
+      </div>
+    )
+  }
+
+  // Bağlantıyla açılış / sayfa yenileme: maç bilgisi gelene kadar "Bir maç seçin" yerine bu görünür.
+  if (!match && pending) {
+    return (
+      <div className="empty">
+        <p className="note pulse">{t('forecast.matchLoading')}</p>
       </div>
     )
   }

@@ -491,6 +491,7 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             <ForecastPanel
               match={selected}
+              pending={routeMatchId !== null}
               forecast={forecast}
               loading={forecastState.loading}
               error={forecastState.error}
