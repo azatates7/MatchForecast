@@ -81,11 +81,6 @@ public sealed class ForecastService(
     /// </param>
     public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null)
     {
-        var match = await odds.GetMatchAsync(fixtureId, ct)
-                    ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
-        if (IsOver(match, DateTimeOffset.Now))
-            throw Finished(match);
-
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
          * v6: eksik oyuncular API-Football yerine maç günü resmi açıklamalardan (AbsenceReport); sonuç alanı Absences.
@@ -97,7 +92,10 @@ public sealed class ForecastService(
         {
             var cached = await cache.GetAsync<ForecastResult>(key);
             if (cached is not null)
+            {
+                await EnsureOpenAsync(cached.Match, ct);
                 return await ViewedAsync(cached, initiatedBy);
+            }
         }
 
         var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
@@ -109,7 +107,10 @@ public sealed class ForecastService(
             {
                 var cached = await cache.GetAsync<ForecastResult>(key);
                 if (cached is not null)
+                {
+                    await EnsureOpenAsync(cached.Match, ct);
                     return await ViewedAsync(cached, initiatedBy);
+                }
             }
 
             return await GenerateAsync(fixtureId, key, ct, initiatedBy);
@@ -120,17 +121,70 @@ public sealed class ForecastService(
         }
     }
 
-    // Bitmiş, oynanmayacak (iptal / erteleme) ya da başlama saatinin üzerinden 3 saat geçip hâlâ "NS" görünen maç.
-    public static bool IsOver(MatchSummary match, DateTimeOffset now) =>
-        MatchStatus.IsFinished(match.Status) || MatchStatus.IsStaleNotStarted(match.Status, match.Kickoff, now);
+    public const string ClosedFinished = "finished";
+    public const string ClosedCancelled = "cancelled";
+    public const string ClosedLate = "late";
 
-    // Bitmiş maç için yeni analiz yapılmaz (AI ve web araması harcanmaz) ve eski analizler (önbellek / veritabanı) gösterilmez.
-    private ForecastException Finished(MatchSummary match)
+    /*
+     * Analizin kapalı olduğu maçlar (Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin kullanılmaz; ekranda yalnızca
+     * maç olayları ve bir not görünür):
+     * - finished: bitti (FT / AET / PEN / hükmen) ya da başlama saatinden 3 saat sonra hâlâ "NS" görünüyor (canlı takibi yok).
+     * - cancelled: ertelendi, iptal edildi ya da yarıda kaldı (PST / CANC / ABD).
+     * - late: ikinci yarıda 60. dakika geçti; uzatma, devre arası ve penaltılar dahil. Dakika bilinmiyorsa başlamadan bu yana
+     *   geçen süreden (15 dk devre arası düşülerek) tahmin edilir.
+     * Açıksa null. Frontend'deki karşılığı: MatchStatus analysisClosed.
+     */
+    public static string? ClosedReason(MatchSummary match, DateTimeOffset now)
     {
-        logger.LogInformation("Forecast for finished fixture {FixtureId} ({Status}) was refused.", match.Id, match.Status);
-        return new ForecastException(Lang.T(
-            "Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",
-            "This match has finished; finished matches are not analysed and previous analyses are not shown."), StatusCodes.Status409Conflict);
+        var status = match.Status?.ToUpperInvariant();
+        if (status is "PST" or "CANC" or "ABD")
+            return ClosedCancelled;
+        if (MatchStatus.IsFinished(status) || MatchStatus.IsStaleNotStarted(status, match.Kickoff, now))
+            return ClosedFinished;
+        if (status is "ET" or "BT" or "P")
+            return ClosedLate;
+        if (status == "2H")
+        {
+            var minute = match.Elapsed ?? (int)(now - match.Kickoff).TotalMinutes - 15;
+            if (minute > 60)
+                return ClosedLate;
+        }
+        return null;
+    }
+
+    private static ForecastException Closed(MatchSummary match, string reason) => new(reason switch
+    {
+        ClosedCancelled => Lang.T("Bu maç ertelendi ya da iptal edildi; analiz yapılmaz.",
+            "This match was postponed or cancelled; it is not analysed."),
+        ClosedLate => Lang.T("Maç 60. dakikayı geçti; analiz yapılmaz, eski analizler gösterilmez.",
+            "The match is past the 60th minute; it is not analysed and earlier analyses are not shown."),
+        _ => Lang.T("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",
+            "This match has finished; finished matches are not analysed and earlier analyses are not shown.")
+    }, StatusCodes.Status409Conflict);
+
+    /*
+     * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
+     */
+    private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken ct)
+    {
+        var now = DateTimeOffset.Now;
+        if (ClosedReason(cachedMatch, now) is { } known)
+            throw Closed(cachedMatch, known);
+        if (now - cachedMatch.Kickoff < TimeSpan.FromMinutes(60))
+            return;
+
+        MatchSummary? current;
+        try
+        {
+            current = await odds.GetMatchAsync(cachedMatch.Id, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Current status for fixture {FixtureId} could not be checked.", cachedMatch.Id);
+            return;
+        }
+        if (current is not null && ClosedReason(current, now) is { } reason)
+            throw Closed(current, reason);
     }
 
     // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
@@ -148,9 +202,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız
-     * olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
-     * "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
+     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
      */
     private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
     {
@@ -194,11 +246,6 @@ public sealed class ForecastService(
         if (!opt.SecondHalf)
             throw new ForecastException(Lang.T("İkinci yarı analizi kapalı.", "Second-half analysis is disabled."), StatusCodes.Status404NotFound);
 
-        var match = await odds.GetMatchAsync(fixtureId, ct)
-                    ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
-        if (IsOver(match, DateTimeOffset.Now))
-            throw Finished(match);
-
         var key = CacheKey(fixtureId);
         var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
         await gate.WaitAsync(ct);
@@ -208,10 +255,8 @@ public sealed class ForecastService(
             if (baseline?.SecondHalf is not null)
                 return baseline;
 
-            match = await odds.GetMatchAsync(fixtureId, ct)
-                    ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
-            if (IsOver(match, DateTimeOffset.Now))
-                throw Finished(match);
+            var match = await odds.GetMatchAsync(fixtureId, ct)
+                        ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
             if (!string.Equals(match.Status, "HT", StringComparison.OrdinalIgnoreCase))
                 throw new ForecastException(match.Status is "NS" or "TBD" or "1H"
                     ? Lang.T("İkinci yarı analizi devre arasında açılır.", "Second-half analysis opens at half-time.")
@@ -296,8 +341,9 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
         }
 
-        if (IsOver(match, DateTimeOffset.Now))
-            throw Finished(match);
+        // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta Gemini ve arama hiç çağrılmaz.
+        if (ClosedReason(match, DateTimeOffset.Now) is { } reason)
+            throw Closed(match, reason);
 
         // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
         var absences = await WithRecentFormAsync(match, await GetAbsencesAsync(match, ct), ct) ?? AbsenceReport.UnavailableReport();

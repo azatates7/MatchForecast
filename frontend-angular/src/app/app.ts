@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
-import { isLive } from './core/match-status';
+import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
 import { ForecastPanel } from './components/forecast-panel';
 import { AuthPanel } from './components/auth-panel';
@@ -161,7 +161,9 @@ export class App {
     this.onlyPicked() ? this.filtered().filter(m => this.analyzed().has(m.id)) : this.filtered());
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
+   * kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç
+   * sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   private readonly listed = computed(() => this.matches().find(m => m.id === this.selectedId()));
   private readonly source = computed(() => {
@@ -181,7 +183,8 @@ export class App {
   // Canlı skor/dakika yalnızca güncel kaynaktan (liste ya da tek maç sorgusu) gelen maç için gösterilir.
   protected readonly selectedFresh = computed(() => this.source()?.fresh ?? false);
   protected readonly selectedFetchedAt = computed(() => this.source()?.at ?? this.fetchedAt());
-  // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç: analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
+  // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç:
+  // analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
   private readonly unlistedStarted = computed(() => {
     const id = this.selectedId();
     if (id == null || this.listed()) return null;
@@ -253,7 +256,8 @@ export class App {
       });
     });
 
-    // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
+    // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur,
+    // bitince / ertelenince durur.
     effect(onCleanup => {
       const id = this.unlistedStarted();
       if (!this.loggedIn() || id == null) return;
@@ -377,10 +381,34 @@ export class App {
       .catch(() => this.favorites.update(prev => (wasFavorite ? [...prev, key] : prev.filter(l => l !== key))));
   }
 
+  /*
+   * Analizi kapalı maç (bitti, ertelendi, 60. dakika geçti; analysisClosed) için analiz istenmez: "analiz ediliyor" yazısı
+   * çıkmaz, Gemini / arama çalışmaz; panel yalnızca olayları ve notu gösterir. Maç listede yoksa (bağlantıyla açılan) durumu
+   * önce tek maç sorgusuyla öğrenilir (önbellekli, hızlı); sorgu başarısız olursa analiz istenir, backend yine 409 döner.
+   */
   protected async analyze(id: number, refresh = false) {
     const seq = ++this.requestSeq;
     this.selectedId.set(id);
     this.forecast.set(null);
+    this.forecastState.set({ loading: false });
+
+    const cur = this.current();
+    let known = this.matches().find(m => m.id === id) ?? (cur?.match.id === id ? cur.match : undefined);
+    if (!known) {
+      try {
+        known = await getMatch(id);
+        if (seq !== this.requestSeq) return;
+        this.current.set({ match: known, at: Date.now() });
+      } catch {
+        // Durum öğrenilemedi: analiz istenir.
+      }
+    }
+    if (known && analysisClosed(known, Date.now())) {
+      const day = istanbulDate(new Date(known.kickoff));
+      if (!refresh && isSelectableDate(day, this.anyDate()) && this.date() !== day) this.date.set(day);
+      return;
+    }
+
     this.forecastState.set({ loading: true });
     try {
       const result = await getForecast(id, refresh);

@@ -306,45 +306,77 @@ public class ForecastServiceTests
     private static ForecastResult Result(MatchSummary match, DateTimeOffset generatedAt) =>
         new(match, LocalizedText.Of("x", "x"), new OutcomeProbabilities(50, 25, 25, 55, null, null, null), [], [], generatedAt);
 
-    // Bitmiş maç: Gemini ve Google araması çalışmaz; eski analizler de gösterilmez (409).
+    // Bitmiş maç (bağlantıyla ya da yenileyle açılsa da): yeni analiz yok; kayıtlı tahmin varsa o, yoksa 409.
     [Fact]
     public async Task GetForecastAsync_DoesNotAnalyseFinishedMatch_WhenNothingSaved()
     {
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("tr");
         _mockOdds.Setup(o => o.GetMatchAsync(5, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MatchSummary(5, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "FT", HomeGoals: 2, AwayGoals: 0));
 
         var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(5, false, CancellationToken.None, "ali"));
 
         Assert.Equal(409, ex.StatusCode);
-        Assert.Equal("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.", ex.Message);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Eski analizler de gösterilmez: veritabanında kayıtlı tahmin olsa da 409; Gemini / arama çağrılmaz.
+    [Fact]
+    public async Task GetForecastAsync_DoesNotShowSavedForecast_ForFinishedMatch()
+    {
+        var finished = new MatchSummary(6, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "FT", HomeGoals: 2, AwayGoals: 0);
+        _mockOdds.Setup(o => o.GetMatchAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        _mockStore.Setup(s => s.GetSavedAsync(6, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result(finished with { Status = "NS" }, DateTimeOffset.Now.AddHours(-6)));
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(6, true, CancellationToken.None, "ali"));
+
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains("eski analizler gösterilmez", ex.Message);
         _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockAbsences.Verify(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task GetForecastAsync_RefusesFinishedMatch_EvenWhenCachedOrSaved(bool refresh)
+    [InlineData("NS", null, 10, null)]          // başlamadı
+    [InlineData("1H", 30, 30, null)]
+    [InlineData("HT", 45, 60, null)]            // devre arası: açık (ikinci yarı analizi bu sırada üretilir)
+    [InlineData("2H", 60, 75, null)]            // tam 60: henüz geçmedi
+    [InlineData("2H", 61, 76, "late")]
+    [InlineData("2H", null, 80, "late")]        // dakika yok: 80 - 15 = 65
+    [InlineData("ET", 95, 110, "late")]
+    [InlineData("FT", null, 120, "finished")]
+    [InlineData("NS", null, 200, "finished")]   // 3 saat sonra hâlâ NS
+    [InlineData("PST", null, -60, "cancelled")]
+    [InlineData("CANC", null, 30, "cancelled")]
+    public void ClosedReason_FollowsStatusAndMinute(string status, int? elapsed, int minutesSinceKickoff, string? expected)
     {
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("tr");
-        var finished = new MatchSummary(6, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "FT", HomeGoals: 2, AwayGoals: 0);
-        _mockOdds.Setup(o => o.GetMatchAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
-        var saved = Result(finished with { Status = "NS", HomeGoals = null, AwayGoals = null }, DateTimeOffset.Now.AddHours(-6));
-        await _cache.SetAsync(ForecastService.CacheKey(6), saved, TimeSpan.FromMinutes(30));
-        _mockStore.Setup(s => s.GetSavedAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(saved);
+        var now = DateTimeOffset.Now;
+        var match = new MatchSummary(1, now.AddMinutes(-minutesSinceKickoff), "Süper Lig", "Turkey", "A", "B", status, Elapsed: elapsed);
 
-        var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(6, refresh, CancellationToken.None, "ali"));
-
-        Assert.Equal(409, ex.StatusCode);
-        Assert.Equal("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.", ex.Message);
-        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-        _mockAbsences.Verify(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()), Times.Never);
-        _mockStore.Verify(s => s.GetSavedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        _mockStore.Verify(s => s.SaveViewAsync(It.IsAny<ForecastView>(), It.IsAny<ForecastRequestInfo>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(expected, ForecastService.ClosedReason(match, now));
     }
 
-    // Okumada form API-Football'dan yeniden hesaplanır: önbellekteki (Gemini'nin) yanlış formu ezer, bitmiş maçın sonucu girer.
+    // Önbellekte hazır tahmin olsa da maç 60. dakikayı geçtiyse dönmez.
+    [Fact]
+    public async Task GetForecastAsync_HidesCachedForecast_AfterMinute60()
+    {
+        SetupMatch(12);
+        SetupAi(ValidAiJson);
+        var service = CreateService();
+        await service.GetForecastAsync(12, false, CancellationToken.None, "azat");
+        _mockOdds.Setup(o => o.GetMatchAsync(12, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(12, DateTimeOffset.Now.AddMinutes(-80), "Serie A", "Italy", "Inter", "Milan", "2H", Elapsed: 64));
+
+        // Kayıttaki maç bilgisinin başlama saati ileride olduğu için ek kontrol yapılmaz; burada başlama saatini geçmişe alıyoruz.
+        var cached = await _cache.GetAsync<ForecastResult>(ForecastService.CacheKey(12));
+        await _cache.SetAsync(ForecastService.CacheKey(12), cached! with { Match = cached.Match with { Kickoff = DateTimeOffset.Now.AddMinutes(-80) } }, TimeSpan.FromHours(1));
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() => service.GetForecastAsync(12, false, CancellationToken.None, "ali"));
+
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains("60. dakikayı geçti", ex.Message);
+    }
+
     [Fact]
     public async Task WithLiveDetails_ReplacesFormWithApiResults()
     {
@@ -406,10 +438,9 @@ public class ForecastServiceTests
     [Theory]
     [InlineData("1H", "devre arasında açılır")]
     [InlineData("2H", "yalnızca devre arasında üretilir")]
-    [InlineData("FT", "Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.")]
+    [InlineData("FT", "yalnızca devre arasında üretilir")]
     public async Task GetSecondHalfAsync_RefusesOutsideHalfTime(string status, string message)
     {
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("tr");
         SetupMatch(9);
         SetupAi(ValidAiJson);
         var service = CreateService();

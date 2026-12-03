@@ -9,7 +9,7 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { finalScore, finishedLabel, halftimeScore, isOver, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
+import { analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 
 interface Props {
@@ -630,8 +630,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
   const summary = forecast ? loc(forecast.summary) : ''
   const score = live ? liveScore(match) : null
-  // Bitmiş maçta yeni analiz yapılmaz (backend 409 döner); yeniden dene / yeniden analiz et düğmeleri gizlenir.
-  const retryable = canRetry && !isOver(match)
+  // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
+  const closed = analysisClosed(match, now ?? Date.now())
+  const retryable = canRetry && !closed
   // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
   const final = finalScore(match)
   const weather = forecast?.weather ?? null
@@ -690,18 +691,20 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
 
-      {forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
+      {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
 
-      {loading && <p className="note pulse">{t('forecast.loading')}</p>}
+      {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 
-      {error && (
+      {!closed && loading && <p className="note pulse">{t('forecast.loading')}</p>}
+
+      {!closed && error && (
         <div className="note note-error">
           <p>{error}</p>
           {retryable && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.retry')}</button>}
         </div>
       )}
 
-      {forecast && (
+      {!closed && forecast && (
         <>
           {forecast.preMatchRefreshAt
             ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(forecast.preMatchRefreshAt) })}</p>

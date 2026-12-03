@@ -9,7 +9,7 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { finalScore, finishedLabel, halftimeScore, isOver, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
@@ -129,7 +129,8 @@ export class ForecastPanel {
   protected readonly refereeStats = refereeStats;
 
   /*
-   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
+   * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
    */
   protected readonly formLabel = FORM_LABEL;
   protected readonly formName = FORM_NAME;
@@ -185,10 +186,19 @@ export class ForecastPanel {
   readonly error = input<string>();
   /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
   readonly canRetry = input(true);
-  // Bitmiş maçta yeni analiz yapılmaz (backend 409 döner); yeniden dene / yeniden analiz et düğmeleri gizlenir.
-  protected readonly retryable = computed(() => this.canRetry() && !(this.match() && isOver(this.match()!)));
+  // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
+  protected readonly closed = computed(() => {
+    const m = this.match();
+    return m ? analysisClosed(m, this.now() ?? Date.now()) : null;
+  });
+  protected readonly retryable = computed(() => this.canRetry() && !this.closed());
+
+  protected closedNote(c: AnalysisClosed): string {
+    return this.i18n.t(`forecast.closed.${c}`);
+  }
   /**
-   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
+   * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
   readonly live = input(false);
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */

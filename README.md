@@ -340,10 +340,12 @@ bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumad
 Gemini'nin formu yalnızca API verisi yoksa kalır; sıra, iç saha / deplasman ortalamaları, xG ve PPDA Gemini'den gelmeye devam
 eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
-**Bitmiş maçta analiz:** Bitmiş, iptal / ertelenmiş ya da başlama saatinden 3 saat sonra hâlâ "NS" görünen maç için yeni
-analiz yapılmaz (bağlantıyla ya da yenile isteğiyle gelinse de). Önbellekte ya da veritabanında maç öncesi tahmin varsa o
-gösterilir (görüntüleme olarak kaydedilir); yoksa 409. Ekranda "Tekrar dene / Yeniden analiz et" gizlenir; başlık tek maç
-sorgusuyla çizilir.
+**Analizi kapalı maçlar:** Bitmiş (ya da başlama saatinden 3 saat sonra hâlâ "NS"), ertelenmiş / iptal edilmiş ve ikinci
+yarıda 60. dakikayı geçmiş maçlarda (uzatma ve penaltılar dahil) Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin
+kullanılmaz (`ForecastService.ClosedReason`, frontend `analysisClosed`). Ekran analiz istemez ("analiz ediliyor" yazısı çıkmaz),
+yalnızca başlık, maç olayları ve altında bir not gösterir. Listede olmayan maçta durum önce `GET /api/matches/{id}` ile öğrenilir.
+API doğrudan çağrılırsa 409 döner; önbellekte hazır tahmin olsa da maçın başlamasından 60 dk sonra güncel durum kontrol edilir.
+Maç izlenirken 60. dakika geçerse ekrandaki analiz gizlenir.
 
 **İkinci yarı analizi (`ForecastResult.SecondHalf`):** Devre arasında (durum `HT`) maç başına **bir kez** üretilir, sonra
 değişmez; tahmin yeniden üretilse de korunur. Gemini ilk yarı verisine (devre arası skoru, olaylar, `fixtures/statistics`

@@ -95,15 +95,20 @@
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
     <app-match-events [match]="m" />
 
-    @if (forecast(); as fc) {
+    <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve bu not -->
+    @if (closed(); as c) {
+      <p class="note">{{ closedNote(c) }}</p>
+    }
+
+    @if (closed() ? null : forecast(); as fc) {
       <app-second-half-panel [match]="m" [forecast]="fc" (updated)="forecastUpdate.emit($event)" />
     }
 
-    @if (loading()) {
+    @if (loading() && !closed()) {
       <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
     }
 
-    @if (error()) {
+    @if (error() && !closed()) {
       <div class="note note-error">
         <p>{{ error() }}</p>
         @if (retryable()) {
@@ -112,7 +117,7 @@
       </div>
     }
 
-    @if (f) {
+    @if (f && !closed()) {
       @if (f.preMatchRefreshAt) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
       } @else if (updatedBeforeMatch(f)) {

@@ -48,6 +48,26 @@ export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
 const OVER = new Set([...FINISHED, 'AWD', 'WO', 'CANC', 'ABD', 'PST'])
 export const isOver = (m: MatchSummary) => OVER.has(m.status)
 
+/*
+ * Analizin kapalı olduğu maç (backend ForecastService.ClosedReason ile aynı kurallar): analiz istenmez, Gemini / arama
+ * çalışmaz, ekranda yalnızca maç olayları ve bir not görünür.
+ * - finished: bitti ya da başlama saatinden 3 saat sonra hâlâ "NS" (canlı takibi yok)
+ * - cancelled: ertelendi / iptal / yarıda kaldı
+ * - late: ikinci yarıda 60. dakika geçti (uzatma, devre arası, penaltılar dahil); dakika yoksa başlamadan bu yana geçen
+ *   süreden 15 dk devre arası düşülerek
+ */
+export type AnalysisClosed = 'finished' | 'cancelled' | 'late'
+
+export function analysisClosed(m: MatchSummary, nowMs: number): AnalysisClosed | null {
+  if (['PST', 'CANC', 'ABD'].includes(m.status)) return 'cancelled'
+  if (isOver(m)) return 'finished'
+  const sinceKickoff = (nowMs - Date.parse(m.kickoff)) / 60_000
+  if (m.status === 'NS' && sinceKickoff > 180) return 'finished'
+  if (['ET', 'BT', 'P'].includes(m.status)) return 'late'
+  if (m.status === '2H' && (m.elapsed ?? Math.floor(sinceKickoff) - 15) > 60) return 'late'
+  return null
+}
+
 // Bitmiş maçın skoru [ev, deplasman]; skor yoksa null. Başlıkta saat yerine gösterilir (altında "MS" ve İY skoru).
 export const finalScore = (m: MatchSummary): [number, number] | null =>
   isFinished(m) && m.homeGoals != null && m.awayGoals != null ? [m.homeGoals, m.awayGoals] : null

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
 import { hasPermission, type MeResponse } from './types'
 import type { ForecastResult, MatchSummary } from './types'
-import { isLive } from './components/MatchStatus'
+import { analysisClosed, isLive } from './components/MatchStatus'
 import MatchList from './components/MatchList'
 import ForecastPanel from './components/ForecastPanel'
 import AuthPanel from './components/AuthPanel'
@@ -244,10 +244,31 @@ export default function App() {
     setForecastState({ loading: false })
   }
 
+  /*
+   * Analizi kapalı maç (bitti, ertelendi, 60. dakika geçti; analysisClosed) için analiz istenmez: "analiz ediliyor" yazısı çıkmaz, Gemini / arama çalışmaz; panel yalnızca olayları ve notu gösterir. Maç listede yoksa (bağlantıyla açılan) durumu önce tek maç sorgusuyla öğrenilir (önbellekli, hızlı); sorgu başarısız olursa analiz istenir, backend yine 409 döner.
+   */
   const analyze = async (id: number, refresh = false) => {
     const seq = ++requestSeq.current
     setSelectedId(id)
     setForecast(null)
+    setForecastState({ loading: false })
+
+    let known = matches.find(m => m.id === id) ?? (current?.match.id === id ? current.match : undefined)
+    if (!known) {
+      try {
+        known = await getMatch(id)
+        if (seq !== requestSeq.current) return
+        setCurrent({ match: known, at: Date.now() })
+      } catch {
+        // Durum öğrenilemedi: analiz istenir.
+      }
+    }
+    if (known && analysisClosed(known, Date.now())) {
+      const day = istanbulDate(new Date(known.kickoff))
+      if (!refresh && isSelectableDate(day, anyDate)) setDate(prev => (prev === day ? prev : day))
+      return
+    }
+
     setForecastState({ loading: true })
     try {
       const result = await getForecast(id, refresh)
