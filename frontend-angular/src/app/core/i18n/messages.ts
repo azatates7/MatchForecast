@@ -421,7 +421,7 @@ export const tr = {
   'forecast.matchLoading': 'Maç yükleniyor…',
   'forecast.emptyTitle': 'Bir maç seçin',
   'forecast.emptyText': 'Yapay zeka seçtiğiniz maçın gol, korner ve kart beklentilerini çıkarır; bunlardan hesaplanan ve olasılığı %50\'nin üzerinde olan en fazla 10 tahmin listelenir.',
-  'forecast.loading': 'Maç analiz ediliyor, bu 10-30 saniye sürebilir…',
+  'forecast.loading': 'Maç analiz ediliyor, bu işlem 10-30 saniye sürebilir…',
   'forecast.retry': 'Tekrar analiz et',
   'forecast.reanalyze': 'Yeniden analiz et',
   'forecast.top': 'En olası {n} tahmin',
