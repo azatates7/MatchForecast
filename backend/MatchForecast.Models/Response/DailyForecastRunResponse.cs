@@ -14,7 +14,8 @@ public sealed record DailyForecastRunResponse(
     int Total,
     int Generated,
     int AlreadyCached,
-    IReadOnlyList<string> Failed);
+    IReadOnlyList<string> Failed,
+    IReadOnlyList<int>? FixtureIds = null);
 
 /// <summary>Çalışmakta olan işin durumu (her maçtan sonra güncellenir).</summary>
 /// <param name="TriggeredBy">Elle başlatanın kullanıcı adı; zamanlanmış çalışmada null</param>

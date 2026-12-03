@@ -340,6 +340,12 @@ bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumad
 Gemini'nin formu yalnızca API verisi yoksa kalır; sıra, iç saha / deplasman ortalamaları, xG ve PPDA Gemini'den gelmeye devam
 eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
+**Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
+gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
+diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
+popüler liglerden `DailyForecast:PopularCount` (20) maçı alır. Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
+değer elle güncellenmelidir. Migration: `AddJobRunFixtureIds` (`job_runs.fixture_ids integer[]`).
+
 **Analizi kapalı maçlar:** Bitmiş (ya da başlama saatinden 3 saat sonra hâlâ "NS"), ertelenmiş / iptal edilmiş ve ikinci
 yarıda 60. dakikayı geçmiş maçlarda (uzatma ve penaltılar dahil) Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin
 kullanılmaz (`ForecastService.ClosedReason`, frontend `analysisClosed`). Ekran analiz istemez ("analiz ediliyor" yazısı çıkmaz),

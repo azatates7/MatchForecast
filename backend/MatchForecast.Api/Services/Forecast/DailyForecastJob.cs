@@ -13,7 +13,8 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Gece maç analizi (Hangfire recurring job, DailyForecast:Cron; varsayılan her gün 00:15, İstanbul saati).
- * - Kapsam: günün tüm Türkiye Süper Lig maçları + Süper Lig dışındaki popüler liglerden DailyForecast:PopularCount (10) maç.
+ * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden
+ *   DailyForecast:PopularCount (20) maç.
  *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
  *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç
  *   yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
@@ -28,6 +29,9 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
+ * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
+ *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer
+ *   tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
  * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore)
  *   yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
@@ -66,6 +70,7 @@ public sealed class DailyForecastJob(
 
             int generated = 0, cached = 0, done = 0;
             var failed = new List<string>();
+            var picked = new List<int>();
             foreach (var match in targets)
             {
                 var name = $"{match.HomeTeam} – {match.AwayTeam}";
@@ -80,6 +85,7 @@ public sealed class DailyForecastJob(
                             ForecastInitiators.SchedulerRun(triggeredBy));
                         generated++;
                     }
+                    picked.Add(match.Id);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -89,7 +95,7 @@ public sealed class DailyForecastJob(
                 done++;
             }
 
-            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed);
+            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed, picked);
             await runs.AddAsync(JobRunNames.DailyForecasts, run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);
@@ -100,18 +106,19 @@ public sealed class DailyForecastJob(
         }
     }
 
-    // Süper Lig maçlarının hepsi + popüler liglerden (Süper Lig hariç) ilk popularCount maç. Yalnızca başlama saati
-    // İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig (başlama saatine göre), sonra popüler
-    // ligler (lig sırası, sonra başlama saati).
+    // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca
+    // başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine
+    // göre), sonra popüler ligler (lig sırası, sonra başlama saati).
     public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount)
     {
         var upcoming = all
             .Where(m => IstanbulTime.LocalDate(m.Kickoff) == day)
             .Where(m => !MatchStatus.IsLive(m.Status) && !MatchStatus.IsFinished(m.Status))
             .ToList();
-        var superLig = upcoming.Where(GuestAccess.IsAllowed).OrderBy(m => m.Kickoff);
+        bool Domestic(MatchSummary m) => GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m);
+        var superLig = upcoming.Where(Domestic).OrderBy(m => m.Kickoff);
         var popular = upcoming
-            .Where(m => !GuestAccess.IsAllowed(m) && PopularLeagues.Rank(m) is not null)
+            .Where(m => !Domestic(m) && PopularLeagues.Rank(m) is not null)
             .OrderBy(m => PopularLeagues.Rank(m))
             .ThenBy(m => m.Kickoff)
             .Take(popularCount);

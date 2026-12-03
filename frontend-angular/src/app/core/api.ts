@@ -177,6 +177,10 @@ export const getMatches = (date: string) =>
 export const getAnalyzed = (date: string) =>
   request<number[]>(`/api/matches/analyzed?date=${date}`)
 
+// "Günün popüler maçları": o günün son gece analizi çalışmasının hazırladığı maçlar (✓ olan diğer maçlar dahil değil).
+export const getPicked = (date: string) =>
+  request<number[]>(`/api/matches/picked?date=${date}`)
+
 export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)
 

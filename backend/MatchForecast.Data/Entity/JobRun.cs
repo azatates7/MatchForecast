@@ -6,6 +6,7 @@ namespace MatchForecast.Data.Entity;
  * - Job: JobRunNames.DailyForecasts (gece analizi) veya JobRunNames.PreMatch (maç öncesi tekil yenileme).
  * - TriggeredBy: elle başlatanın kullanıcı adı; zamanlayıcıda null.
  * - Failed: başarısız maçların "Ev – Deplasman" adları (Postgres text[]).
+ * - FixtureIds: başarıyla hazırlanan maçların numaraları (Postgres integer[]); gece işinin son çalışmasındakiler maç listesinde "Günün popüler maçları" olarak gösterilir.
  * Zamanlar diğer tablolar gibi DB'de UTC, entity'de İstanbul saatidir (AppDbContext dönüştürücüsü).
  */
 public sealed class JobRun
@@ -20,6 +21,7 @@ public sealed class JobRun
     public int Generated { get; set; }
     public int AlreadyCached { get; set; }
     public List<string> Failed { get; set; } = [];
+    public List<int> FixtureIds { get; set; } = [];
 }
 
 public static class JobRunNames

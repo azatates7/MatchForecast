@@ -208,4 +208,24 @@ public class MatchDetailsTests
         Assert.Equal(new[] { "A – B" }, recent[1].Failed);
         Assert.Single(await store.RecentAsync(JobRunNames.PreMatch, 5, CancellationToken.None));
     }
+
+    // "Günün popüler maçları": o günün SON gece analizi çalışmasındaki maçlar; önceki çalışmalar ve maç öncesi işi sayılmaz.
+    [Fact]
+    public async Task JobRunStore_LatestPicked_UsesLastDailyRunOfThatDay()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        var store = new JobRunStore(db, NullLogger<JobRunStore>.Instance);
+        var tr = TimeSpan.FromHours(3);
+        DailyForecastRunResponse Run(DateTimeOffset at, params int[] ids) => new(at, at.AddMinutes(5), false, null, ids.Length, ids.Length, 0, [], ids);
+
+        await store.AddAsync(JobRunNames.DailyForecasts, Run(new DateTimeOffset(2026, 12, 2, 0, 15, 0, tr), 1, 2));
+        await store.AddAsync(JobRunNames.DailyForecasts, Run(new DateTimeOffset(2026, 12, 3, 0, 15, 0, tr), 3, 4, 5));
+        await store.AddAsync(JobRunNames.DailyForecasts, Run(new DateTimeOffset(2026, 12, 3, 12, 0, 0, tr), 6, 7));
+        await store.AddAsync(JobRunNames.PreMatch, Run(new DateTimeOffset(2026, 12, 3, 18, 0, 0, tr), 8));
+
+        Assert.Equal(new[] { 6, 7 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 3), CancellationToken.None));
+        Assert.Equal(new[] { 1, 2 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 2), CancellationToken.None));
+        Assert.Empty(await store.LatestPickedAsync(new DateOnly(2026, 12, 4), CancellationToken.None));
+    }
 }

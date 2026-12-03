@@ -1,7 +1,5 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
- * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
- * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
+ * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir. {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
 export const tr = {
   brand: 'Maç Analiz',
@@ -59,7 +57,7 @@ export const tr = {
   'security.done': 'Kaydettim',
   'security.codeRequired': 'Kodu girin.',
   'admin.tab.jobs': 'Zamanlanmış işler',
-  'jobs.intro': 'Her gün belirlenen saatlerde günün tüm Türkiye Süper Lig maçları ve popüler liglerden (Şampiyonlar Ligi, Premier League, La Liga, Serie A, Bundesliga, ...) en fazla 10 maç analiz edilir; maç listesinde ✓ ile görünür. Yalnızca o gün (00:00 ve sonrası) başlayan, henüz başlamamış maçlar alınır. Zamanlanmış çalışma önbellekte hazır olan maçları atlar. "Şimdi çalıştır" ise bu maçların ✓ işaretini kaldırır, tahminlerini yeniden üretir ve mevcut tahminlerin üzerine yazar.',
+  'jobs.intro': 'Her gün belirlenen saatlerde günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları ve popüler liglerden (Şampiyonlar Ligi, Premier League, La Liga, Serie A, Bundesliga, ...) en fazla 20 maç analiz edilir; maç listesinde ✓ ile görünür ve "Günün popüler maçları" bu işin son çalışmasındaki maçları gösterir. Yalnızca o gün (00:00 ve sonrası) başlayan, henüz başlamamış maçlar alınır. Zamanlanmış çalışma önbellekte hazır olan maçları atlar. "Şimdi çalıştır" ise bu maçların ✓ işaretini kaldırır, tahminlerini yeniden üretir ve mevcut tahminlerin üzerine yazar.',
   'jobs.times': 'Çalışma saatleri',
   'jobs.hour': 'Saat',
   'jobs.minute': 'Dakika',
@@ -81,7 +79,7 @@ export const tr = {
   'jobs.current': 'Şu an: {match}',
   'jobs.runningBy': 'Başlatan: {who}',
   'jobs.run': 'Şimdi çalıştır',
-  'jobs.confirmRun': 'Günün Süper Lig ve popüler maçlarının ✓ işareti kalkacak, tahminleri yeniden üretilecek ve mevcut tahminlerin üzerine yazılacak. Her maç için AI ve web araması maliyeti oluşur. Devam edilsin mi?',
+  'jobs.confirmRun': 'Günün Süper Lig, Türkiye Kupası ve popüler maçlarının ✓ işareti kalkacak, tahminleri yeniden üretilecek ve mevcut tahminlerin üzerine yazılacak. Her maç için AI ve web araması maliyeti oluşur. Devam edilsin mi?',
   'jobs.started': 'İş başlatıldı; ilerleme bu sayfada birkaç saniyede bir güncellenir.',
   'jobs.disabled': 'Gece maç analizi kapalı (DailyForecast:Enabled=false).',
   'jobs.recentRuns': 'Son çalışmalar',
@@ -335,8 +333,8 @@ export const tr = {
   'matches.empty': 'Gösterilecek maç yok. Başka bir gün veya lig seçin.',
   'matches.analyzed': 'Analiz hazır: tahmin anında açılır',
   'matches.picked': 'Günün popüler maçları',
-  'matches.pickedHint': 'Yalnızca analizi hazır (✓) maçları göster',
-  'matches.pickedEmpty': 'Bu gün için henüz analiz edilmiş maç yok.',
+  'matches.pickedHint': 'Yalnızca son gece analizi işinin hazırladığı maçları göster',
+  'matches.pickedEmpty': 'Bu gün için gece analizi işi henüz maç hazırlamadı.',
   'matches.score': 'Skor: {home} – {away}',
   'forecast.liveNote': 'canlı · skor ve dakika birkaç dakikada bir yenilenir',
   'forecast.preMatchPlanned': 'Maç öncesi otomatik güncelleme: {time}. Eksikler, ilk 11 ve tahmin yeniden hazırlanacak.',
@@ -650,7 +648,7 @@ export const en: Dict = {
   'security.done': 'I saved them',
   'security.codeRequired': 'Enter the code.',
   'admin.tab.jobs': 'Scheduled jobs',
-  'jobs.intro': 'At the scheduled times every day, all of the day\'s Turkish Süper Lig matches plus up to 10 matches from popular leagues (Champions League, Premier League, La Liga, Serie A, Bundesliga, ...) are analysed; they show a ✓ in the match list. Only matches kicking off that day (00:00 or later) and not yet started are included. The scheduled run skips matches already cached. "Run now" removes their ✓, regenerates the forecasts and overwrites the existing ones.',
+  'jobs.intro': 'At the scheduled times every day, all of the day\'s Turkish Süper Lig and Turkish Cup matches plus up to 20 matches from popular leagues (Champions League, Premier League, La Liga, Serie A, Bundesliga, ...) are analysed; they show a ✓ in the match list and "Today\'s popular matches" shows the matches of the job\'s latest run. Only matches kicking off that day (00:00 or later) and not yet started are included. The scheduled run skips matches already cached. "Run now" removes their ✓, regenerates the forecasts and overwrites the existing ones.',
   'jobs.times': 'Run times',
   'jobs.hour': 'Hour',
   'jobs.minute': 'Minute',
@@ -672,7 +670,7 @@ export const en: Dict = {
   'jobs.current': 'Now: {match}',
   'jobs.runningBy': 'Started by: {who}',
   'jobs.run': 'Run now',
-  'jobs.confirmRun': 'The ✓ on today\'s Süper Lig and popular matches will be removed and their forecasts regenerated, overwriting the existing ones. Each match incurs AI and web search cost. Continue?',
+  'jobs.confirmRun': 'The ✓ on today\'s Süper Lig, Turkish Cup and popular matches will be removed and their forecasts regenerated, overwriting the existing ones. Each match incurs AI and web search cost. Continue?',
   'jobs.started': 'Job started; progress on this page refreshes every few seconds.',
   'jobs.disabled': 'The nightly match analysis is disabled (DailyForecast:Enabled=false).',
   'jobs.recentRuns': 'Recent runs',
@@ -926,8 +924,8 @@ export const en: Dict = {
   'matches.empty': 'No matches to show. Pick another day or league.',
   'matches.analyzed': 'Analysis ready: the forecast opens instantly',
   'matches.picked': "Today's popular matches",
-  'matches.pickedHint': 'Show only matches with a ready analysis (✓)',
-  'matches.pickedEmpty': 'No analysed matches for this day yet.',
+  'matches.pickedHint': 'Show only the matches prepared by the latest nightly analysis job',
+  'matches.pickedEmpty': 'The nightly analysis job has not prepared any matches for this day yet.',
   'matches.score': 'Score: {home} – {away}',
   'forecast.liveNote': 'live · score and minute refresh every few minutes',
   'forecast.preMatchPlanned': 'Automatic pre-match update at {time}: absences, line-ups and the forecast will be refreshed.',

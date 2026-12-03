@@ -14,6 +14,11 @@ public static class PopularLeagues
     [
         ("Turkey", "Süper Lig", 0),
         ("Turkey", "Super Lig", 0),
+        // Türkiye Kupası: API-Football'daki adı kesin değil; olası adların hepsi (ülke Turkey ile birlikte).
+        ("Turkey", "Türkiye Kupası", 0),
+        ("Turkey", "Turkiye Kupasi", 0),
+        ("Turkey", "Turkish Cup", 0),
+        ("Turkey", "Cup", 0),
         ("World", "UEFA Champions League", 1),
         ("England", "Premier League", 2),
         ("Spain", "La Liga", 3),
@@ -28,6 +33,13 @@ public static class PopularLeagues
         ("England", "Championship", 11),
     ];
 
+    // Gece işinde Süper Lig gibi her maçı alınan yerli kupa (sayı sınırına girmez).
+    public static bool IsTurkishCup(MatchSummary match) =>
+        string.Equals(match.Country, "Turkey", StringComparison.OrdinalIgnoreCase)
+        && match.League is { } league
+        && (league.Equals("Türkiye Kupası", StringComparison.OrdinalIgnoreCase) || league.Equals("Turkiye Kupasi", StringComparison.OrdinalIgnoreCase)
+            || league.Equals("Turkish Cup", StringComparison.OrdinalIgnoreCase) || league.Equals("Cup", StringComparison.OrdinalIgnoreCase));
+
     public static int? Rank(MatchSummary match)
     {
         foreach (var (country, league, rank) in Ranked)
@@ -36,7 +48,6 @@ public static class PopularLeagues
                 && string.Equals(match.League, league, StringComparison.OrdinalIgnoreCase))
                 return rank;
         }
-        
         return null;
     }
 }

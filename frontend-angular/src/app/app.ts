@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
+import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
@@ -88,6 +88,8 @@ export class App {
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
   // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
   protected readonly onlyPicked = signal(false);
+  // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
+  private readonly picked = signal<ReadonlySet<number>>(new Set());
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   private readonly clampDateToRange = effect(() => {
     const anyDate = this.anyDate();
@@ -156,9 +158,9 @@ export class App {
     return leagues.length > 0 ? this.searched().filter(m => leagues.includes(leagueKey(m))) : this.searched();
   });
 
-  protected readonly pickedCount = computed(() => this.filtered().filter(m => this.analyzed().has(m.id)).length);
+  protected readonly pickedCount = computed(() => this.filtered().filter(m => this.picked().has(m.id)).length);
   protected readonly shown = computed(() =>
-    this.onlyPicked() ? this.filtered().filter(m => this.analyzed().has(m.id)) : this.filtered());
+    this.onlyPicked() ? this.filtered().filter(m => this.picked().has(m.id)) : this.filtered());
 
   /*
    * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
@@ -322,6 +324,7 @@ export class App {
         this.matchesState.set({ loading: false });
         // İşaret yalnızca görünüm içindir; alınamazsa liste işaretsiz kalır.
         getAnalyzed(date).then(ids => { if (!isCancelled()) this.analyzed.set(new Set(ids)); }).catch(() => {});
+        getPicked(date).then(ids => { if (!isCancelled()) this.picked.set(new Set(ids)); }).catch(() => {});
       })
       .catch((e: Error) => {
         if (isCancelled() || silent) return;

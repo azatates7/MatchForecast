@@ -26,7 +26,8 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
                 Total = run.Total,
                 Generated = run.Generated,
                 AlreadyCached = run.AlreadyCached,
-                Failed = run.Failed.ToList()
+                Failed = run.Failed.ToList(),
+                FixtureIds = run.FixtureIds?.ToList() ?? []
             });
             await db.SaveChangesAsync(CancellationToken.None);
         }
@@ -45,7 +46,30 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
             .ToListAsync(ct);
         return rows.Select(x => new DailyForecastRunResponse(
             FromIstanbul(x.StartedAt), FromIstanbul(x.FinishedAt), x.Force, x.TriggeredBy,
-            x.Total, x.Generated, x.AlreadyCached, x.Failed)).ToList();
+            x.Total, x.Generated, x.AlreadyCached, x.Failed, x.FixtureIds)).ToList();
+    }
+
+    /*
+     * "Günün popüler maçları": day gününde (İstanbul saati) başlayan SON gece analizi çalışmasının hazırladığı maçlar.
+     * O gün çalışma yoksa boş. Fail-open: okunamazsa boş liste (liste filtresi boş görünür, uygulama çalışmaya devam eder).
+     */
+    public async Task<IReadOnlyList<int>> LatestPickedAsync(DateOnly day, CancellationToken ct)
+    {
+        try
+        {
+            var from = day.ToDateTime(TimeOnly.MinValue);
+            var to = from.AddDays(1);
+            return await db.JobRuns.AsNoTracking()
+                .Where(x => x.Job == JobRunNames.DailyForecasts && x.StartedAt >= from && x.StartedAt < to)
+                .OrderByDescending(x => x.StartedAt)
+                .Select(x => x.FixtureIds)
+                .FirstOrDefaultAsync(ct) ?? [];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Picked matches for {Day} could not be read.", day);
+            return [];
+        }
     }
 
     // Entity zamanları İstanbul yerel saatidir (Kind = Unspecified); dönüştürücü DB'ye UTC yazar.

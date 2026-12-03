@@ -17,6 +17,13 @@ namespace MatchForecast.Tests;
 
 public class ForecastServiceTests
 {
+    public ForecastServiceTests()
+    {
+        // Lang.T mesajlarının makine dilinden bağımsız Türkçe dönmesi için
+        System.Globalization.CultureInfo.CurrentUICulture = 
+            System.Globalization.CultureInfo.GetCultureInfo("tr");
+    }
+    
     private const string ValidAiJson = """
         {
           "summary": "Ev sahibi önde.",

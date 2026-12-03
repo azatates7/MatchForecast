@@ -36,6 +36,24 @@ public class DailyForecastJobTests
         Assert.Equal(new[] { 2, 1, 11, 12, 13 }, targets.Select(m => m.Id));
     }
 
+    // Türkiye Kupası maçlarının hepsi alınır ve popüler sayı sınırına girmez.
+    [Fact]
+    public void SelectTargets_IncludesAllTurkishCupMatches_OutsidePopularCount()
+    {
+        var all = new[]
+        {
+            Match(30, "Türkiye Kupası", "Turkey", hour: 15),
+            Match(31, "Türkiye Kupası", "Turkey", hour: 18),
+            SuperLig(32, hour: 20),
+            Match(33, "Premier League", "England", hour: 17),
+            Match(34, "La Liga", "Spain", hour: 22),
+        };
+
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 1);
+
+        Assert.Equal(new[] { 30, 31, 32, 33 }, targets.Select(m => m.Id));
+    }
+
     [Fact]
     public void SelectTargets_IgnoresSameNamedLeaguesInOtherCountries()
     {
@@ -126,6 +144,9 @@ public class DailyForecastJobTests
     [InlineData("Armenia", "Premier League", null)]
     [InlineData("World", "UEFA Champions League", 1)]
     [InlineData("Turkey", "Süper Lig", 0)]
+    [InlineData("Turkey", "Türkiye Kupası", 0)]
+    [InlineData("Turkey", "Cup", 0)]
+    [InlineData("England", "Cup", null)]
     [InlineData("Kosovo", "Superliga", null)]
     public void PopularLeagues_UsesCountryAndLeague(string country, string league, int? expected)
     {

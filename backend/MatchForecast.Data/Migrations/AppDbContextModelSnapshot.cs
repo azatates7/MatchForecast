@@ -436,6 +436,11 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
 
+                    b.PrimitiveCollection<List<int>>("FixtureIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("fixture_ids");
+
                     b.Property<bool>("Force")
                         .HasColumnType("boolean")
                         .HasColumnName("force");

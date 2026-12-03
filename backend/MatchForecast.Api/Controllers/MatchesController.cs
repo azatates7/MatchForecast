@@ -36,7 +36,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
+     * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten
+     * okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
      */
     [HttpGet("analyzed")]
     public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, CancellationToken ct)
@@ -54,6 +55,26 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var checks = await Task.WhenAll(matches.Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
         return Ok(checks.Where(x => x.Exists).Select(x => x.Id).ToList());
+    }
+
+    /*
+     * "Günün popüler maçları": o günün son gece analizi çalışmasının hazırladığı maçların ID'leri (job_runs.fixture_ids).
+     * Kullanıcıların açtığı, önbellekte hazır diğer maçlar burada yok (onlar "analyzed" ile ✓ olarak işaretlenir).
+     * Misafir yalnızca bugünün kendi maçlarını görür.
+     */
+    [HttpGet("picked")]
+    public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct)
+    {
+        if (GuestAccess.IsGuest(User))
+        {
+            var allowed = GuestAccess.Filter(await odds.GetMatchesAsync(GuestAccess.Today, ct)).Select(m => m.Id).ToHashSet();
+            return Ok((await runs.LatestPickedAsync(GuestAccess.Today, ct)).Where(allowed.Contains).ToList());
+        }
+
+        var day = ParseDate(date);
+        if (!MatchDateAccess.IsAllowed(User, day))
+            return DateNotAllowed();
+        return Ok(await runs.LatestPickedAsync(day, ct));
     }
 
     /// <summary>Günün popüler maçlarını döner (varsayılan 10).</summary>
@@ -92,7 +113,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
     // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
     /*
-     * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına dakikada en fazla bir API-Football isteği olur.
+     * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da
+     * başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına
+     * dakikada en fazla bir API-Football isteği olur.
      */
     [HttpGet("{id:int}")]
     public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken ct)
@@ -140,7 +163,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * İkinci yarı analizi: devre arasında maç başına bir kez üretilir (yalnızca HT; sonra değişmez). Üretilmişse aynısı döner.
-     * Günlük analiz sınırına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast:SecondHalfOpenToAll açıkken herkes; kapalıyken forecast.second-half yetkisi (ör. Pro grubu). Misafir yalnızca kendi maçlarında.
+     * Günlük analiz sınırına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast:SecondHalfOpenToAll
+     * açıkken herkes; kapalıyken forecast.second-half yetkisi (ör. Pro grubu). Misafir yalnızca kendi maçlarında.
      */
     [HttpPost("{id:int}/second-half")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
@@ -186,7 +210,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Önbelleği atlayıp AI'ı yeniden çağırmak forecast.refresh yetkisi (Admin dahil) ister; diğerleri için refresh yok sayılır.
-     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
+     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından
+     * normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
      */
     // İşlem kaydındaki başlatan: giriş yapmış kullanıcının adı, yoksa "guest".
     private string Initiator => User.Identity?.Name is { Length: > 0 } name ? name : "guest";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
+import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
 import { hasPermission, type MeResponse } from './types'
 import type { ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
@@ -80,6 +80,8 @@ export default function App() {
   const [analyzed, setAnalyzed] = useState<ReadonlySet<number>>(() => new Set())
   // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
   const [onlyPicked, setOnlyPicked] = useState(false)
+  // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
+  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
   const range = selectableRange()
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   useEffect(() => { setDate(d => clampMatchDate(d, anyDate)) }, [anyDate])
@@ -124,6 +126,7 @@ export default function App() {
         setMatchesState({ loading: false })
         // İşaret yalnızca görünüm içindir; alınamazsa liste işaretsiz kalır.
         getAnalyzed(date).then(ids => { if (!isCancelled()) setAnalyzed(new Set(ids)) }).catch(() => {})
+        getPicked(date).then(ids => { if (!isCancelled()) setPicked(new Set(ids)) }).catch(() => {})
       })
       .catch((e: Error) => {
         if (isCancelled() || silent) return
@@ -203,10 +206,10 @@ export default function App() {
     () => (leagues.length > 0 ? searched.filter(m => leagues.includes(leagueKey(m))) : searched),
     [searched, leagues])
 
-  const pickedCount = useMemo(() => filtered.filter(m => analyzed.has(m.id)).length, [filtered, analyzed])
+  const pickedCount = useMemo(() => filtered.filter(m => picked.has(m.id)).length, [filtered, picked])
   const shown = useMemo(
-    () => (onlyPicked ? filtered.filter(m => analyzed.has(m.id)) : filtered),
-    [filtered, analyzed, onlyPicked])
+    () => (onlyPicked ? filtered.filter(m => picked.has(m.id)) : filtered),
+    [filtered, picked, onlyPicked])
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
