@@ -414,7 +414,7 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("group_roles", "matchforecast");
                 });
 
-            modelBuilder.Entity("MatchForecast.Data.Entity.JobRun", b =>
+            modelBuilder.Entity("MatchForecast.Data.Entity.JobRunDetails", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -429,8 +429,10 @@ namespace MatchForecast.Data.Migrations
 
                     b.PrimitiveCollection<List<string>>("Failed")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("text[]")
-                        .HasColumnName("failed");
+                        .HasColumnName("failed")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<DateTime>("FinishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -474,7 +476,7 @@ namespace MatchForecast.Data.Migrations
 
                     b.HasIndex("Job", "StartedAt");
 
-                    b.ToTable("job_runs", "matchforecast");
+                    b.ToTable("job_run_details", "matchforecast");
                 });
 
             modelBuilder.Entity("MatchForecast.Data.Entity.MatchResult", b =>

@@ -39,7 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ForecastRecord> Forecasts => Set<ForecastRecord>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
-    public DbSet<JobRun> JobRuns => Set<JobRun>();
+    public DbSet<JobRunDetails> JobRuns => Set<JobRunDetails>();
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
 
@@ -245,16 +245,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(x => new { x.Kind, x.NameKey });
         });
 
-        modelBuilder.Entity<JobRun>(e =>
+        modelBuilder.Entity<JobRunDetails>(e =>
         {
-            e.ToTable("job_runs");
+            e.ToTable("job_run_details");
             e.Property(x => x.Job).HasMaxLength(50);
             e.Property(x => x.TriggeredBy).HasMaxLength(50);
             // Panel her işin son çalışmalarını ister: (iş, başlangıç) sırasıyla okunur.
             e.HasIndex(x => new { x.Job, x.StartedAt });
 
-            e.Property(e => e.FixtureIds)
-          .HasDefaultValueSql("'{}'::integer[]"); // veya .HasDefaultValue(Array.Empty<int>())
+            e.Property(x => x.Failed).HasDefaultValueSql("'{}'::text[]");
+            e.Property(x => x.FixtureIds).HasDefaultValueSql("'{}'::integer[]");
         });
 
         modelBuilder.Entity<AiUsage>(e =>

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * İş çalışmalarının kalıcı kaydı (job_runs). Gece analizi ve maç öncesi yenileme bitince bir satır yazar; admin paneli her işin son çalışmalarını buradan okur. Redis'teki eski geçmiş (DailyForecastJob.HistoryKey) yalnızca tablo boşken geçiş için okunur (JobsController).
+ * İş çalışmalarının kalıcı kaydı (job_run_details). Gece analizi ve maç öncesi yenileme bitince bir satır yazar; admin paneli her işin son çalışmalarını buradan okur. Redis'teki eski geçmiş (DailyForecastJob.HistoryKey) yalnızca tablo boşken geçiş için okunur (JobsController).
  * Fail-open: kayıt yazılamazsa iş başarısız sayılmaz, log'a düşer.
  */
 public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
@@ -16,7 +16,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
     {
         try
         {
-            db.JobRuns.Add(new JobRun
+            db.JobRuns.Add(new JobRunDetails
             {
                 Job = job,
                 StartedAt = ToIstanbul(run.StartedAt),

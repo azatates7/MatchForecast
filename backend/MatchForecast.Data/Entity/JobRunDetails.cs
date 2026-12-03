@@ -9,7 +9,7 @@ namespace MatchForecast.Data.Entity;
  * - FixtureIds: başarıyla hazırlanan maçların numaraları (Postgres integer[]); gece işinin son çalışmasındakiler maç listesinde "Günün popüler maçları" olarak gösterilir.
  * Zamanlar diğer tablolar gibi DB'de UTC, entity'de İstanbul saatidir (AppDbContext dönüştürücüsü).
  */
-public sealed class JobRun
+public sealed class JobRunDetails
 {
     public long Id { get; set; }
     public string Job { get; set; } = JobRunNames.DailyForecasts;
