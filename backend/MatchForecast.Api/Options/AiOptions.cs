@@ -4,7 +4,7 @@ public sealed class AiOptions
 {
     public const string Section = "Ai";
 
-    // Kullanılacak sağlayıcı: "Gemini", "Claude" veya "Ollama"; değiştirince API yeniden başlatılmalı.
+    // Kullanılacak sağlayıcı: "Gemini", "Groq", "Claude" veya "Ollama"; değiştirince API yeniden başlatılmalı.
     public string Provider { get; set; } = string.Empty;
     public int MaxTokens { get; set; } = 8000;
     public int CacheMinutes { get; set; } = 1440; // 1440 == 24 saat
@@ -25,6 +25,12 @@ public sealed class AiOptions
     // Yerel (veya uzak) Ollama sunucusu; bulut sağlayıcılarından farklı ayarları olduğu için ayrı sınıf.
     public OllamaOptions Ollama { get; set; } = new();
 
+    public AiProviderOptions Groq { get; set; } = new()
+    {
+        BaseUrl = "https://api.groq.com/openai/v1/",
+        Model = "llama-3.3-70b-versatile"
+    };
+
     // Program.cs ile aynı kural: Ai:Provider boşsa Gemini. Tahmin kaydı ve AI kullanım kaydı bu adları yazar.
     public (string Provider, string Model) CurrentModel()
     {
@@ -34,6 +40,7 @@ public sealed class AiOptions
             "gemini" => Gemini.Model,
             "claude" => Claude.Model,
             "ollama" => Ollama.Model,
+            "groq" => Groq.Model,
             _ => string.Empty
         };
         return (provider, model);
@@ -46,6 +53,7 @@ public sealed class AiOptions
             "gemini" => (Gemini.InputPricePer1M, Gemini.OutputPricePer1M),
             "claude" => (Claude.InputPricePer1M, Claude.OutputPricePer1M),
             "ollama" => (Ollama.InputPricePer1M, Ollama.OutputPricePer1M),
+            "groq" => (Groq.InputPricePer1M, Groq.OutputPricePer1M),
             _ => (0m, 0m)
         };
 }
