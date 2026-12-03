@@ -1,535 +1,278 @@
-@let m = match();
-@let f = forecast();
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { I18nService } from '../core/i18n/i18n.service';
+import type { ForecastResult, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
+import {
+  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
+  hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
+  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl,
+} from '../core/absences';
+import { matchUrl } from '../core/match-route';
+import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
+import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { MatchEvents } from '../core/match-events';
+import { SecondHalfPanel } from './second-half-panel';
+import { StatsTable } from './stats-table';
 
-@if (!m && (loading() || error())) {
-  <!-- Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir. -->
-  <div class="empty">
-    @if (loading()) {
-      <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
+interface ResultBar {
+  title: string;
+  prefix: string;
+  label: string;
+  parts: { key: string; name: string; value: number; className: string }[];
+}
+
+@Component({
+  selector: 'app-forecast-panel',
+  imports: [StatsTable, MatchEvents, SecondHalfPanel],
+  templateUrl: './forecast-panel.html',
+})
+export class ForecastPanel {
+  // Eksik oyuncular (React: ForecastPanel içindeki Absences); maç günü resmi açıklamalardan, öncesinde "maç günü netleşir".
+  protected readonly absenceLabel = ABSENCE_LABEL;
+  protected readonly positionLabel = POSITION_LABEL;
+  protected readonly positionName = POSITION_NAME;
+  protected readonly matchLineups = matchLineups;
+  protected readonly expectedGoals = expectedGoals;
+  protected readonly updatedBeforeMatch = updatedBeforeMatch;
+  protected readonly periodSummaries = periodSummaries;
+  protected readonly pitchRows = pitchRows;
+  protected readonly shortName = shortName;
+  protected readonly teamLogo = teamLogo;
+  protected readonly playerInitials = playerInitials;
+
+  /*
+   * Başlıktaki takım sütunları: logo (yoksa baş harfler), lig sırası, teknik direktör ve son 5 maç.
+   * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
+   */
+  protected sides(m: MatchSummary, f: ForecastResult | null) {
+    const contexts = f?.absences ? teamContexts(f.absences, f.match) : [];
+    const side = (name: string, teamId: number | null | undefined, home: boolean, coach: string | null) => {
+      const c = contexts.find(x => x.home === home);
+      return {
+        name,
+        teamId: teamId ?? null,
+        logo: teamLogo(teamId),
+        initials: playerInitials(name),
+        rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
+        form: c?.form ?? [],
+        coach,
+      };
+    };
+    return [
+      side(m.homeTeam, m.homeTeamId, true, f?.coaches?.home ?? null),
+      side(m.awayTeam, m.awayTeamId, false, f?.coaches?.away ?? null),
+    ];
+  }
+
+  // Transfermarkt bağlantısı (oyuncu fotoğrafı / kulüp logosu); numara yoksa doğrudan arama.
+  protected tmUrl(kind: 'player' | 'team', apiId: number | null, name: string): string {
+    return transfermarktUrl(kind, apiId, name, this.i18n.locale());
+  }
+
+  // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.
+  protected kickoffDayLabel(m: MatchSummary): string {
+    const d = kickoffDay(m.kickoff, this.now() ?? Date.now(), this.i18n.locale());
+    return 'key' in d ? this.i18n.t(d.key) : d.text;
+  }
+  protected hasProbable(lineups: LineupView[]): boolean {
+    return lineups.some(l => l.kind === 'Probable');
+  }
+
+  protected noLineups(lineups: LineupView[]): boolean {
+    return lineups.every(l => l.kind === null);
+  }
+
+  // Muhtemel skor satırları: önce ilk yarı (varsa), sonra maç sonu.
+  protected likelyRows(f: ForecastResult): { title: string; scores: ScoreChance[] }[] {
+    const rows: { title: string; scores: ScoreChance[] }[] = [];
+    if (f.outcomes.likelyFirstHalfScores?.length) rows.push({ title: this.i18n.t('outcome.firstHalf'), scores: f.outcomes.likelyFirstHalfScores });
+    if (f.outcomes.likelyScores?.length) rows.push({ title: this.i18n.t('outcome.fullTime'), scores: f.outcomes.likelyScores });
+    return rows;
+  }
+
+  protected xgNum(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Form satırı ipucu: xG ve/veya PPDA açıklaması.
+  protected contextHint(c: TeamContext): string | null {
+    const hints = [
+      c.xgFor !== null || c.xgAgainst !== null ? this.i18n.t('context.xgHint') : '',
+      c.ppda !== null ? this.i18n.t('context.ppdaHint') : '',
+    ].filter(Boolean);
+    return hints.length ? hints.join(' ') : null;
+  }
+  protected readonly absenceFootnote = absenceFootnote;
+  protected readonly hasAbsenceList = hasAbsenceList;
+  protected readonly sourceLabel = sourceLabel;
+
+  // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
+  protected readonly linkCopied = signal(false);
+  protected copyLink(id: number) {
+    navigator.clipboard?.writeText(matchUrl(id)).then(() => {
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 1500);
+    }, () => undefined);
+  }
+
+  // Piyasa karşılaştırması (React: ForecastPanel içindeki Market); deneme aşaması, yalnızca Admin'e gelir.
+  protected readonly marketLabel = MARKET_LABEL;
+  protected readonly marketDivergence = MARKET_DIVERGENCE;
+  protected readonly isDivergent = isDivergent;
+  protected odd(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Hakem ve kart eğilimi (React: ForecastPanel içindeki Referee). Yalnızca bulunan bilgiler gösterilir.
+  protected readonly strictnessLabel = STRICTNESS_LABEL;
+  protected readonly strictnessClass = STRICTNESS_CLASS;
+  protected readonly refereeStats = refereeStats;
+
+  /*
+   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
+   * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+   */
+  protected readonly formLabel = FORM_LABEL;
+  protected readonly formName = FORM_NAME;
+
+  protected context(f: ForecastResult) {
+    const teams = teamContexts(f.absences, f.match);
+    return { any: teams.length > 0, form: teams.filter(hasFormLine), rest: teams.filter(c => c.restDays !== null) };
+  }
+
+  protected contextDetails(c: TeamContext): string {
+    const t = this.i18n.t.bind(this.i18n);
+    const num = (n: number) => n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 2 });
+    const parts: string[] = [];
+    if (c.position !== null) parts.push(t('context.position', { n: c.position }));
+    if (c.goalsFor !== null || c.goalsAgainst !== null) {
+      const goals = [
+        c.goalsFor !== null ? t('context.scored', { n: num(c.goalsFor) }) : null,
+        c.goalsAgainst !== null ? t('context.conceded', { n: num(c.goalsAgainst) }) : null,
+      ].filter(Boolean).join(' / ');
+      const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : '';
+      parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`);
     }
-    @if (error()) {
-      <p class="note note-error">{{ error() }}</p>
-    }
-  </div>
-} @else if (!m && pending()) {
-  <!-- Bağlantıyla açılış / sayfa yenileme: maç bilgisi gelene kadar "Bir maç seçin" yerine bu görünür -->
-  <div class="empty">
-    <p class="note pulse">{{ i18n.t('forecast.matchLoading') }}</p>
-  </div>
-} @else if (!m) {
-  <div class="empty">
-    <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
-    <p>{{ i18n.t('forecast.emptyText') }}</p>
-  </div>
-} @else {
-  <article class="forecast">
-    <header class="fixture-head">
-      <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
-      <p class="fixture-league">{{ m.league }}</p>
-      <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
-      @let teams = sides(m, f);
-      <h2 class="fixture-board" [attr.aria-label]="m.homeTeam + ' – ' + m.awayTeam">
-        @for (t of teams; track $index; let first = $first) {
-          <span class="fixture-side">
-            <!-- Logo tıklanınca kulübün Transfermarkt sayfası (yeni sekme) -->
-            <a class="fixture-logo tm-link" [href]="tmUrl('team', t.teamId, t.name)" target="_blank" rel="noopener noreferrer"
-               [title]="i18n.t('links.transfermarkt', { name: t.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: t.name })">
-              <span class="fixture-logo-initials" aria-hidden="true">{{ t.initials }}</span>
-              @if (t.logo) {
-                <img [src]="t.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-              }
-              @if (t.rank) {
-                <span class="fixture-rank" aria-hidden="true">{{ t.rank }}</span>
-              }
-            </a>
-            <span class="fixture-team-name">{{ t.name }}</span>
-            @if (f) {
-              <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
-                @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
-              </span>
-            }
-            @if (t.form.length) {
-              <span class="form-results" [title]="i18n.t('fixture.formTitle')">
-                @for (r of t.form; track $index) {
-                  <span [class]="'form-result is-' + r" [title]="i18n.t(formName[r])">{{ i18n.t(formLabel[r]) }}</span>
-                }
-              </span>
-            }
-          </span>
-          <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
-          @if (first) {
-            <span class="fixture-center">
-              @if (finalScore(m); as f) {
-                <!-- Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru -->
-                <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: f[0], away: f[1] })">{{ f[0] }} – {{ f[1] }}</span>
-                <span class="fixture-day fixture-final">{{ finished(m) }}</span>
-                @if (halftime(m); as ht) {
-                  <span class="fixture-ht">{{ ht }}</span>
-                }
-              } @else if (score(m); as s) {
-                <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
-                <!-- Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir) -->
-                <span class="fixture-day match-live" [title]="i18n.t('forecast.liveNote')">{{ minute(m) }}</span>
-                @if (halftime(m); as ht) {
-                  <span class="fixture-ht">{{ ht }}</span>
-                }
-              } @else {
-                <span class="fixture-time">{{ checkedAt(m.kickoff) }}</span>
-                <span class="fixture-day">{{ kickoffDayLabel(m) }}</span>
-              }
-            </span>
-          }
-        }
-      </h2>
-      <!-- Stat ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
-      @if (m.venueName || forecast()?.weather) {
-        <p class="fixture-meta">
-          @if (m.venueName) {
-            <span class="fixture-venue" [title]="i18n.t('fixture.venueTitle')">🏟️ {{ m.venueName }}{{ m.venueCity ? ', ' + m.venueCity : '' }}</span>
-          }
-          @if (forecast()?.weather; as w) {
-            <span class="fixture-weather" [title]="i18n.t('weather.title')">{{ weatherLine(w) }}</span>
-            @if (w.severe) {
-              <span class="weather-severe" [title]="i18n.t('weather.severeNote', { conditions: severe(w) })">⚠️ {{ i18n.t('weather.severe') }}: {{ severe(w) }}</span>
-            }
-          }
-        </p>
-      }
-    </header>
+    if (c.xgFor !== null || c.xgAgainst !== null)
+      parts.push(t('context.xg', { for: c.xgFor !== null ? num(c.xgFor) : '–', against: c.xgAgainst !== null ? num(c.xgAgainst) : '–' }));
+    if (c.ppda !== null)
+      parts.push(t('context.ppda', { n: num(c.ppda) }));
+    return parts.join(' · ');
+  }
 
-    <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
-    <app-match-events [match]="m" />
+  protected refereeNum(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 2 });
+  }
 
-    <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve bu not -->
-    @if (closed(); as c) {
-      <p class="note">{{ closedNote(c) }}</p>
-    }
+  protected absences(f: ForecastResult) {
+    return f.absences ? groupAbsences(f.match, f.absences.players) : [];
+  }
 
-    @if (closed() ? null : forecast(); as fc) {
-      <app-second-half-panel [match]="m" [forecast]="fc" (updated)="forecastUpdate.emit($event)" />
-    }
+  // Mevki rozetinin ipucu: tam mevki adı ve (varsa) forma numarası.
+  protected positionTitle(a: Absence): string {
+    const t = this.i18n.t.bind(this.i18n);
+    const parts = a.position ? [t(POSITION_NAME[a.position])] : [];
+    if (a.number !== null) parts.push(t('absences.number', { n: a.number }));
+    return parts.join(' · ');
+  }
 
-    @if (loading() && !closed()) {
-      <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
-    }
+  protected checkedAt(iso: string): string {
+    return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
 
-    @if (error() && !closed()) {
-      <div class="note note-error">
-        <p>{{ error() }}</p>
-        @if (retryable()) {
-          <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.retry') }}</button>
-        }
-      </div>
-    }
+  readonly match = input<MatchSummary | null>(null);
+  readonly forecast = input<ForecastResult | null>(null);
+  readonly loading = input(false);
+  readonly error = input<string>();
+  /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
+  readonly canRetry = input(true);
+  // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
+  readonly pending = input(false);
+  // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
+  protected readonly closed = computed(() => {
+    const m = this.match();
+    return m ? analysisClosed(m, this.now() ?? Date.now()) : null;
+  });
+  protected readonly retryable = computed(() => this.canRetry() && !this.closed());
 
-    @if (f && !closed()) {
-      @if (f.preMatchRefreshAt) {
-        <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
-      } @else if (updatedBeforeMatch(f)) {
-        <p class="prematch-note">{{ i18n.t('forecast.preMatchUpdated', { time: checkedAt(f.generatedAt) }) }}</p>
-      }
-      @if (i18n.loc(f.summary); as summary) {
-        <p class="summary">{{ summary }}</p>
-      }
-      <!-- Dönem özetleri: en olası sonuç ve skor -->
-      <p class="summary-periods">
-        @for (p of periodSummaries(f); track p.period) {
-          <span class="summary-period">
-            <span class="summary-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime') }}</span>
-            <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
-            @if (p.score) {
-              <span class="summary-period-score"> · {{ i18n.t('summary.likely', { score: p.score }) }}</span>
-            }
-          </span>
-        }
-      </p>
+  protected closedNote(c: AnalysisClosed): string {
+    return this.i18n.t(`forecast.closed.${c}`);
+  }
+  /**
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
+   * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   */
+  readonly live = input(false);
+  /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
+  readonly fetchedAt = input<number>();
+  readonly now = input<number>();
 
-      @let ctx = context(f);
-      @if (ctx.any) {
-        <section class="match-context">
-          <h3 class="section-title">{{ i18n.t('context.title') }}</h3>
-          <div class="context-card">
-            @if (ctx.form.length > 0) {
-              <div class="context-row">
-                <span class="context-key">{{ i18n.t('context.form') }}</span>
-                <div>
-                  @for (c of ctx.form; track c.team) {
-                    <p class="context-team">
-                      <span class="context-team-name">{{ c.team }}</span>
-                      @if (c.form.length > 0) {
-                        <span class="form-results" [title]="i18n.t('context.formHint')">
-                          @for (r of c.form; track $index) {
-                            <span [class]="'form-result is-' + r" [title]="i18n.t(formName[r])" [attr.aria-label]="i18n.t(formName[r])">{{ i18n.t(formLabel[r]) }}</span>
-                          }
-                        </span>
-                      }
-                      @if (contextDetails(c); as details) {
-                        <span class="context-muted" [attr.title]="contextHint(c)">{{ details }}</span>
-                      }
-                    </p>
-                  }
-                </div>
-              </div>
-            }
-            @if (ctx.rest.length > 0) {
-              <div class="context-row">
-                <span class="context-key">{{ i18n.t('context.rest') }}</span>
-                <div>
-                  @for (c of ctx.rest; track c.team; let i = $index) {
-                    @if (i > 0) {
-                      <span class="context-muted"> · </span>
-                    }
-                    {{ c.team }} <strong>{{ i18n.t('context.days', { n: c.restDays ?? 0 }) }}</strong>
-                    @if (c.previousCompetition) {
-                      <span class="context-muted"> {{ i18n.t('context.previous', { name: c.previousCompetition }) }}</span>
-                    }
-                    @if (c.congested) {
-                      <span class="absence-tag referee-strict" [title]="i18n.t('context.congestedHint')">{{ i18n.t('context.congested') }}</span>
-                    }
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        </section>
-      }
+  protected score(m: MatchSummary) {
+    return this.live() ? liveScore(m) : null;
+  }
 
-      @if (f.absences?.referee; as referee) {
-        <section class="referee">
-          <h3 class="section-title">{{ i18n.t('referee.title') }}</h3>
-          <div class="referee-card">
-            <div class="referee-head">
-              <span class="referee-name">{{ referee.name }}</span>
-              @if (referee.strictness) {
-                <span class="absence-tag" [class]="'absence-tag ' + strictnessClass[referee.strictness]" [title]="i18n.t('referee.strictnessHint')">
-                  {{ i18n.t(strictnessLabel[referee.strictness]) }}
-                </span>
-              }
-            </div>
-            @let stats = refereeStats(referee);
-            @if (stats.length > 0) {
-              <p class="referee-stats">
-                {{ i18n.t('referee.perMatch') }}:
-                @for (s of stats; track s.label; let i = $index) {
-                  @if (i > 0) {
-                    <span class="referee-sep" aria-hidden="true">·</span>
-                  }
-                  {{ i18n.t(s.label, { n: refereeNum(s.value) }) }}
-                }
-                @if (referee.matches !== null) {
-                  <span class="referee-matches">{{ i18n.t('referee.matches', { n: referee.matches }) }}</span>
-                }
-              </p>
-            }
-            @if (referee.style && i18n.loc(referee.style)) {
-              <p class="referee-style">{{ i18n.loc(referee.style) }}</p>
-            }
-            @if (referee.var || referee.avar) {
-              <p class="referee-var">
-                @if (referee.var) {
-                  <span class="referee-var-key">{{ i18n.t('referee.var') }}</span><strong>{{ referee.var }}</strong>
-                }
-                @if (referee.var && referee.avar) {
-                  <span class="referee-sep" aria-hidden="true"> · </span>
-                }
-                @if (referee.avar) {
-                  <span class="referee-matches"><span class="referee-var-key">{{ i18n.t('referee.avar') }}</span>{{ referee.avar }}</span>
-                }
-              </p>
-            }
-          </div>
-        </section>
-      }
-      @if (f.absences; as report) {
-        <section class="absences">
-          <h3 class="section-title">{{ i18n.t('absences.title') }}</h3>
-          @if (report.state === 'Preliminary') {
-            <p class="absences-note">{{ i18n.t('absences.preliminary') }}</p>
-          }
-          @if (report.state === 'Pending') {
-            <p class="absences-none">{{ i18n.t('absences.pending') }}</p>
-          } @else if (!hasAbsenceList(report)) {
-            <p class="absences-none">{{ i18n.t('absences.unavailable') }}</p>
-          } @else if (report.players.length === 0) {
-            <p class="absences-none">{{ i18n.t('absences.none') }}</p>
-          } @else {
-            <div class="absences-grid">
-              @for (g of absences(f); track g.team) {
-                <div class="absences-team">
-                  <h4>{{ g.team }}</h4>
-                  @if (g.absences.length === 0) {
-                    <p class="absences-none">{{ i18n.t('absences.teamNone') }}</p>
-                  } @else {
-                    <ul>
-                      @for (a of g.absences; track a.player) {
-                        <li>
-                          <a class="tm-link" [href]="tmUrl('player', a.playerId, a.player)" target="_blank" rel="noopener noreferrer"
-                             [title]="i18n.t('links.transfermarkt', { name: a.player })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: a.player })">
-                            <span class="absence-photo" aria-hidden="true">
-                              {{ a.initials }}
-                              @if (a.photo) {
-                                <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                              }
-                            </span>
-                          </a>
-                          <span>{{ a.player }}</span>
-                          @if (a.position) {
-                            <span class="absence-pos" [title]="positionTitle(a)">{{ i18n.t(positionLabel[a.position]) }}</span>
-                          }
-                          <span [class]="'absence-tag absence-' + a.kind">{{ i18n.t(absenceLabel[a.kind]) }}</span>
-                          @if (i18n.loc(a.reason); as reason) {
-                            <span class="absence-reason">{{ reason }}</span>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  }
-                </div>
-              }
-            </div>
-          }
-          @if (hasAbsenceList(report)) {
-            <p class="absences-meta">
-              @if (report.checkedAt) {
-                {{ i18n.t('absences.checkedAt', { time: checkedAt(report.checkedAt) }) }}
-              }
-              @if (report.sources.length > 0) {
-                @if (report.checkedAt) {
-                  ·
-                }
-                {{ i18n.t('absences.sources') }}:
-                @for (src of report.sources; track src.url; let i = $index) {
-                  @if (i > 0) {
-                    ,
-                  }
-                  <a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ sourceLabel(src) }}</a>
-                }
-              }
-            </p>
-          }
-        </section>
-      }
+  // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
+  protected readonly finalScore = finalScore;
 
-      @let lineups = matchLineups(f);
-      @if (lineups.length > 0) {
-        <!-- İlk 11: takım başına resmi 11, yoksa basının muhtemel 11'i; ikisi de yoksa "bulunamadı". -->
-        <section class="absences lineups">
-          <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
-          @if (noLineups(lineups)) {
-            <p class="absences-note">{{ i18n.t('lineups.none') }}</p>
-          } @else if (hasProbable(lineups)) {
-            <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
-          }
-          <div class="absences-grid">
-            @for (l of lineups; track l.team) {
-              <div class="absences-team">
-                <div class="lineup-head">
-                  <h4>{{ l.team }}</h4>
-                  @if (l.formation) {
-                    <span class="lineup-formation">{{ l.formation }}</span>
-                  }
-                  @if (l.kind) {
-                    <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
-                      {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
-                    </span>
-                  }
-                </div>
-                @if (l.kind === null) {
-                  <p class="absences-none">{{ i18n.t('lineups.teamNone') }}</p>
-                }
-                @if (pitchRows(l.formation, l.players); as rows) {
-                  <!-- Saha görünümü: kaleci üstte, hatlar dizilişe göre (Maçkolik tarzı) -->
-                  <div class="pitch">
-                    @for (row of rows; track $index) {
-                      <div class="pitch-row">
-                        @for (p of row; track p.name) {
-                          <div class="pitch-player" [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name">
-                            <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
-                               [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
-                              <span class="absence-photo" aria-hidden="true">
-                                {{ p.initials }}
-                                @if (p.photo) {
-                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                                }
-                              </span>
-                            </a>
-                            <span class="pitch-label">
-                              @if (p.number !== null) {
-                                <span class="pitch-number">{{ p.number }}</span>
-                              }
-                              <span>{{ shortName(p.name) }}</span>
-                            </span>
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                } @else if (l.players.length > 0) {
-                <ol class="lineup-list">
-                  @for (p of l.players; track p.name) {
-                    <li>
-                      <span class="lineup-number">{{ p.number ?? '' }}</span>
-                      <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
-                         [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
-                        <span class="absence-photo" aria-hidden="true">
-                          {{ p.initials }}
-                          @if (p.photo) {
-                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                          }
-                        </span>
-                      </a>
-                      <span>{{ p.name }}</span>
-                      @if (p.position) {
-                        <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
-                      }
-                    </li>
-                  }
-                </ol>
-                }
-              </div>
-            }
-          </div>
-        </section>
-      }
+  protected finished(m: MatchSummary): string {
+    this.i18n.lang();
+    return finishedLabel(m);
+  }
 
-      <section class="outcomes">
-        @for (b of resultBars(f); track b.title) {
-          <div class="result">
-            <p class="result-title">{{ b.title }}</p>
-            <div class="result-bar" role="img" [attr.aria-label]="b.label">
-              @for (p of b.parts; track p.key) {
-                <span class="result-seg" [class]="p.className" [style.flex-grow]="p.value">
-                  @if (p.value >= 12) {
-                    {{ b.prefix }} {{ p.key }} {{ i18n.pct(p.value) }}
-                  }
-                </span>
-              }
-            </div>
-            <p class="result-legend" aria-hidden="true">
-              @for (p of b.parts; track p.key) {
-                <span class="legend-item">
-                  <i class="legend-dot" [class]="p.className"></i>
-                  {{ p.name }} <strong>{{ i18n.pct(p.value) }}</strong>
-                </span>
-              }
-            </p>
-          </div>
-        }
-        <!-- Muhtemel skor: zaman sırasıyla önce ilk yarı, sonra maç sonu; altında maçın xG'si -->
-        @let xg = expectedGoals(f.stats);
-        @if (f.outcomes.likelyScores?.length || xg) {
-          <div class="likely-block">
-            <p class="result-title">{{ i18n.t('outcome.likely') }}</p>
-            @for (row of likelyRows(f); track row.title) {
-              <p class="likely" [title]="i18n.t('outcome.likelyHint')">
-                <span class="likely-key">{{ row.title }}</span>
-                @for (s of row.scores; track s.home + '-' + s.away) {
-                  <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
-                }
-              </p>
-            }
-            @if (xg) {
-              <p class="likely" [title]="i18n.t('outcome.xgHint')">
-                <span class="likely-key">{{ i18n.t('outcome.xg') }}</span>
-                <span>{{ f.match.homeTeam }} <strong>{{ xgNum(xg.home) }}</strong> – <strong>{{ xgNum(xg.away) }}</strong> {{ f.match.awayTeam }}</span>
-              </p>
-            }
-          </div>
-        }
-        <p class="btts">
-          {{ i18n.t('outcome.btts') }} <strong>{{ i18n.t('outcome.yes') }} {{ i18n.pct(f.outcomes.bttsYes) }}</strong>
-          · {{ i18n.t('outcome.no') }} {{ i18n.pct(100 - f.outcomes.bttsYes) }}
-        </p>
-        @if (f.outcomes.penaltyYes != null) {
-          <p class="btts">
-            {{ i18n.t('outcome.penalty') }} <strong>{{ i18n.t('outcome.penaltyYes') }} {{ i18n.pct(f.outcomes.penaltyYes) }}</strong>
-            · {{ i18n.t('outcome.penaltyNo') }} {{ i18n.pct(100 - f.outcomes.penaltyYes) }}
-          </p>
-        }
-      </section>
+  // Başlama saatindeki hava (tahminle gelir): simge + metin, rüzgâr, yağış; zorlu koşullar ayrı etiket.
+  protected weatherLine(w: MatchWeather): string {
+    const info = weatherInfo(w.weatherCode);
+    const parts = [`${info.icon} ${Math.round(w.temperature)}°C`, this.i18n.t(info.key), this.i18n.t('weather.wind', { speed: Math.round(w.windSpeed) })];
+    if (w.precipitation > 0) parts.push(this.i18n.t('weather.rain', { mm: w.precipitation.toLocaleString(this.i18n.locale()) }));
+    return parts.join(' · ');
+  }
 
-      <!-- Piyasa karşılaştırması (deneme): API yalnızca forecast.market yetkisi olanlara (Admin) gönderir. -->
-      @if (f.market; as m) {
-        <section class="market">
-          <h3 class="section-title">
-            {{ i18n.t('market.title') }}
-            <span class="absence-tag market-admin-tag">{{ i18n.t('market.adminOnly') }}</span>
-          </h3>
-          <p class="absences-note">{{ i18n.t('market.adminNote') }}</p>
-          <div class="stats-scroll">
-            <table class="stats-table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ i18n.t('market.option') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.model') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.market') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.odd') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.blended') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (l of m.lines; track l.key) {
-                  <tr>
-                    <th scope="row">
-                      {{ i18n.t(marketLabel[l.key]) }}
-                      @if (isDivergent(l)) {
-                        <span class="absence-tag market-divergent" [title]="i18n.t('market.divergentHint', { n: marketDivergence })">
-                          {{ i18n.t('market.divergent') }}
-                        </span>
-                      }
-                    </th>
-                    <td class="num">{{ i18n.pct(l.model) }}</td>
-                    <td class="num">{{ i18n.pct(l.market) }}</td>
-                    <td class="num">{{ odd(l.averageOdd) }}</td>
-                    <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p class="stats-note">{{ i18n.t('market.source', { n: m.bookmakers, w: m.marketWeightPercent }) }}</p>
-        </section>
-      }
+  protected severe(w: MatchWeather): string {
+    this.i18n.lang();
+    return severeConditions(w);
+  }
 
-      <h3 class="section-title">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
-      <ol class="picks">
-        @for (p of f.predictions; track p.market + '-' + p.selection) {
-          <li class="pick">
-            <span class="pick-rank">{{ p.rank }}</span>
-            <div class="pick-body">
-              <div class="pick-line">
-                <h3 class="pick-label">{{ i18n.loc(p.label) }}</h3>
-              </div>
-              <p class="pick-market">{{ p.market }}: {{ p.selection }}</p>
+  // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
+  // İkinci yarıdan itibaren skorun altında "(İY 3-1)".
+  protected halftime(m: MatchSummary): string | null {
+    const score = halftimeScore(m);
+    return score ? this.i18n.t('fixture.halftime', { score }) : null;
+  }
 
-              <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
-                <span class="meter-fill" [style.width.%]="p.confidence"></span>
-              </div>
-              <p class="meter-legend">
-                <span>{{ i18n.t('forecast.probability', { p: i18n.pct(p.confidence) }) }}</span>
-              </p>
+  protected minute(m: MatchSummary): string {
+    this.i18n.lang();
+    return minuteLabel(m, this.fetchedAt() ?? Date.now(), this.now() ?? Date.now());
+  }
 
-              @if (i18n.loc(p.reasoning); as reason) {
-                <p class="pick-reason">{{ reason }}</p>
-              }
-            </div>
-          </li>
-        }
-      </ol>
+  readonly retry = output<void>();
+  // İkinci yarı analizi üretilince güncel tahmin üst bileşene verilir (ekrandaki tahmin yenilenir).
+  readonly forecastUpdate = output<ForecastResult>();
 
-      <app-stats-table [stats]="f.stats" />
+  protected readonly i18n = inject(I18nService);
 
-      <footer class="forecast-foot">
-        <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>
-        <span class="forecast-actions">
-          <button type="button" class="link-btn share-link" (click)="copyLink(f.match.id)" [title]="i18n.t('share.title')">
-            {{ i18n.t(linkCopied() ? 'share.copied' : 'share.copy') }}
-          </button>
-          @if (retryable()) {
-            <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.reanalyze') }}</button>
-          }
-        </span>
-      </footer>
-    }
-  </article>
+  /*
+   * 1 / X / 2 olasılıkları tek çubukta; parçalar toplamı 100 olduğu için yan yana dizilir.
+   * Dar parçaya yazı sığmadığı için (%12 altı) çubuğun altında üç değeri de gösteren bir satır her zaman bulunur.
+   */
+  protected resultBars(f: ForecastResult): ResultBar[] {
+    const o = f.outcomes;
+    const i18n = this.i18n;
+    const bar = (title: string, prefix: string, home: number, draw: number, away: number): ResultBar => ({
+      title,
+      prefix,
+      label: `${title}: ${prefix} 1 ${i18n.pct(home)}, ${prefix} X ${i18n.pct(draw)}, ${prefix} 2 ${i18n.pct(away)}`,
+      parts: [
+        { key: '1', name: i18n.t('outcome.home'), value: home, className: 'seg-home' },
+        { key: 'X', name: i18n.t('outcome.draw'), value: draw, className: 'seg-draw' },
+        { key: '2', name: i18n.t('outcome.away'), value: away, className: 'seg-away' },
+      ],
+    });
+
+    // Zaman sırasıyla: önce ilk yarı, sonra maç sonucu.
+    const bars: ResultBar[] = [];
+    if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
+      bars.push(bar(i18n.t('outcome.firstHalf'), i18n.t('outcome.firstHalfShort'), o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway));
+    bars.push(bar(i18n.t('outcome.fullTime'), i18n.t('outcome.fullTimeShort'), o.home, o.draw, o.away));
+    return bars;
+  }
 }

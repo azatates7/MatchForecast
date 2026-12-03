@@ -11,6 +11,11 @@
       <p class="note note-error">{{ error() }}</p>
     }
   </div>
+} @else if (!m && pending()) {
+  <!-- Bağlantıyla açılış / sayfa yenileme: maç bilgisi gelene kadar "Bir maç seçin" yerine bu görünür -->
+  <div class="empty">
+    <p class="note pulse">{{ i18n.t('forecast.matchLoading') }}</p>
+  </div>
 } @else if (!m) {
   <div class="empty">
     <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
