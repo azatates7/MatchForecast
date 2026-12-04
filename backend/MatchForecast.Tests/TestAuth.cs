@@ -1,8 +1,8 @@
 using System.Net.Http.Headers;
 using System.Collections.Concurrent;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Email;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 
@@ -40,7 +41,9 @@ internal static class TestAuth
             .UseEnvironment("Testing")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Smtp:Enabled"] = "false"
+                ["Smtp:Enabled"] = "false",
+                // Hangfire sunucusu testlerde başlamasın; DailyForecastJobTests işi doğrudan çağırır.
+                ["DailyForecast:Enabled"] = "false"
             }))
             .ConfigureTestServices(services =>
         {
@@ -95,7 +98,6 @@ internal static class TestAuth
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(userId, $"user{userId}", roles, permissions);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
-        
         return client;
     }
 
@@ -106,7 +108,6 @@ internal static class TestAuth
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", roles);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
-        
         return client;
     }
 }
@@ -120,7 +121,6 @@ internal sealed class FakeEmailSender : IEmailSender
     {
         foreach (var address in to)
             Sent.Enqueue((address, subject, body));
-        
         return Task.CompletedTask;
     }
 
@@ -132,7 +132,6 @@ internal sealed class FakeEmailSender : IEmailSender
             var mail = Sent.FirstOrDefault(m => m.To == to);
             if (mail.Body is not null)
                 return mail.Body;
-            
             await Task.Delay(100);
         }
         throw new TimeoutException($"{to} adresine e-posta gönderilmedi.");

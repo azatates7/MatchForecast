@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
@@ -12,16 +12,20 @@ namespace MatchForecast.Api.Services.Kafka;
 /*
  * Yönetim paneli için DLQ okuma ve yeniden işleme (replay).
  *
- * Okuma: DLQ topic'i, uygulamanın consumer grubundan bağımsız, commit yapmayan geçici bir consumer'la partition'lara doğrudan atanarak (Assign) okunur. Hiçbir offset değişmez; okuma DLQ'daki mesajları silmez veya tüketmez.
+ * Okuma: DLQ topic'i, uygulamanın consumer grubundan bağımsız, commit yapmayan geçici bir consumer'la partition'lara
+ * doğrudan atanarak (Assign) okunur. Hiçbir offset değişmez; okuma DLQ'daki mesajları silmez veya tüketmez.
  *
  * Yeniden işleme: mesaj olduğu gibi (key, gövde, event-type / schema-version başlıkları) ana topic'e geri yazılır;
  * ForecastPersistenceConsumer onu normal akışta tekrar kaydeder. Eski "error" başlığı atılır, "replayed-from" eklenir.
- * Kayıt idempotent olduğu için (fixture başına tek satır) aynı mesajın iki kez işlenmesi zarar vermez; yine de panelde çift tıklamayı önlemek için yeniden işlenen mesaj Redis'te işaretlenir (DLQ saklama süresinden biraz uzun).
+ * Kayıt idempotent olduğu için (fixture başına tek satır) aynı mesajın iki kez işlenmesi zarar vermez; yine de panelde
+ * çift tıklamayı önlemek için yeniden işlenen mesaj Redis'te işaretlenir (DLQ saklama süresinden biraz uzun).
  * Redis önbelleği temizlenirse bu işaretler de silinir; mesajlar tekrar "bekliyor" görünür, işlenmeleri yine güvenlidir.
  * Mesaj tekrar başarısız olursa consumer onu yeni bir DLQ kaydı olarak ekler (hata nedeniyle birlikte).
  *
- * Silme: Kafka tek bir mesajı silmeye izin vermez (bir partition'da yalnızca belirli bir offset'ten öncekilerin hepsi silinebilir). Bu yüzden iki ayrı işlem vardır:
- * - Tek kayıt "sil": kayıt Redis'te gizlendi olarak işaretlenir, listeden ve sayılardan çıkar; Kafka'dan saklama süresi dolunca kalıcı olarak silinir. Önbellek temizlenirse gizlenen kayıtlar listede yeniden görünür.
+ * Silme: Kafka tek bir mesajı silmeye izin vermez (bir partition'da yalnızca belirli bir offset'ten öncekilerin hepsi
+ * silinebilir). Bu yüzden iki ayrı işlem vardır:
+ * - Tek kayıt "sil": kayıt Redis'te gizlendi olarak işaretlenir, listeden ve sayılardan çıkar; Kafka'dan saklama süresi
+ *   dolunca kalıcı olarak silinir. Önbellek temizlenirse gizlenen kayıtlar listede yeniden görünür.
  * - "Tümünü sil": DeleteRecords ile DLQ'daki bütün kayıtlar (her partition'da son offset'e kadar) Kafka'dan kalıcı silinir.
  */
 public sealed class KafkaDlqService(
@@ -191,7 +195,6 @@ public sealed class KafkaDlqService(
             var r = consumer.Consume(TimeSpan.FromMilliseconds(500));
             if (r is null)
                 continue;
-                
             if (!r.IsPartitionEOF && r.Message is not null)
                 records.Add(r);
             if (r.IsPartitionEOF || r.Offset.Value + 1 >= ends.GetValueOrDefault(r.Partition.Value))

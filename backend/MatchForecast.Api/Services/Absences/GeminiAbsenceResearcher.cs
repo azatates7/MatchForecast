@@ -7,10 +7,12 @@ using System.Text.Json.Serialization;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Api.Services.Absences;
 
@@ -47,7 +49,8 @@ public interface IAbsenceResearcher
  *   (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata)
  *   liste eskisi gibi yalnızca adla döner (fail-open).
  * - PPDA: aynı aramada form ile birlikte takımın sezon PPDA değeri istenir (3-30 aralığı dışı atılır).
- * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır; oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
+ * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır;
+ *   oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  */
 public sealed class GeminiAbsenceResearcher(
     HttpClient http,
@@ -332,7 +335,7 @@ public sealed class GeminiAbsenceResearcher(
             systemInstruction = new { parts = new[] { new { text = system } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = user } } } },
             tools = new[] { new { google_search = new { } } },
-            generationConfig = MatchForecast.Api.Services.AI.Gemini.GeminiThinking.GenerationConfig(aiOptions.Value.MaxTokens, absenceOptions.Value.ThinkingLevel)
+            generationConfig = MatchForecast.Infrastructure.AI.Gemini.GeminiThinking.GenerationConfig(aiOptions.Value.MaxTokens, absenceOptions.Value.ThinkingLevel)
         };
 
         using var res = await http.PostAsJsonAsync($"models/{model}:generateContent", body, ct);
@@ -359,7 +362,8 @@ public sealed class GeminiAbsenceResearcher(
     /*
      * VAR/AVAR için ikinci, dar kapsamlı arama. Ana arama tek seferde eksik oyuncu, hakem, form ve dinlenmeyi aradığı için
      * VAR atamasını çoğu zaman bulamıyor (atama tablosu arama özetlerinde öne çıkmıyor). Yalnızca şu durumda yapılır:
-     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
+     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var
+     * (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
      * Hata olursa rapor VAR'sız döner (fail-open).
      */
     public static bool ShouldLookUpVar(AbsenceReport report, int daysAhead, AbsencesOptions opt) =>
@@ -454,7 +458,8 @@ public sealed class GeminiAbsenceResearcher(
 
     /*
      * Model cevabındaki muhtemel 11'ler (ev sahibi önce). Oyuncu adı metin ya da { "name": ... } olabilir.
-     * Tam 11 farklı ad yoksa takım atılır (eksik/uydurma liste göstermektense hiç göstermemek). Kesin eksik (cezalı, sakat, kadroda yok) olarak listelenen oyuncuyu içeren 11 de atılır: model kendi çıktısıyla çelişiyor demektir.
+     * Tam 11 farklı ad yoksa takım atılır (eksik/uydurma liste göstermektense hiç göstermemek). Kesin eksik (cezalı,
+     * sakat, kadroda yok) olarak listelenen oyuncuyu içeren 11 de atılır: model kendi çıktısıyla çelişiyor demektir.
      * Diziliş "4-2-3-1" biçiminde ve toplamı 10 değilse null.
      */
     public static IReadOnlyList<TeamLineup> ParseLineups(JsonElement? raw, MatchSummary match,
@@ -524,7 +529,8 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Model cevabındaki form dizisi → TeamForm listesi (ev sahibi önce). Tanınmayan takım ve hiç geçerli verisi olmayan takım atılır. last5 yalnızca W/D/L (Türkçe G/B/M de kabul edilir, çevrilir) ve en fazla 5 harf; aralık dışı sayı null.
+     * Model cevabındaki form dizisi → TeamForm listesi (ev sahibi önce). Tanınmayan takım ve hiç geçerli verisi olmayan
+     * takım atılır. last5 yalnızca W/D/L (Türkçe G/B/M de kabul edilir, çevrilir) ve en fazla 5 harf; aralık dışı sayı null.
      */
     public static IReadOnlyList<TeamForm> ParseForm(JsonElement? raw, MatchSummary match)
     {
@@ -682,7 +688,8 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /*
-     * Token sayıları (usageMetadata): arama sonuçları modele girdi olarak verildiği için toolUsePromptTokenCount girdiye, düşünme (thoughtsTokenCount) çıktıya eklenir; ikisi de böyle faturalanır.
+     * Token sayıları (usageMetadata): arama sonuçları modele girdi olarak verildiği için toolUsePromptTokenCount girdiye,
+     * düşünme (thoughtsTokenCount) çıktıya eklenir; ikisi de böyle faturalanır.
      */
     private static AiCompletion ReadCompletion(JsonElement root)
     {

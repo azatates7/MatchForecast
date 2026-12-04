@@ -30,6 +30,7 @@
     <ProjectReference Include="..\MatchForecast.Models\MatchForecast.Models.csproj" />
     <ProjectReference Include="..\MatchForecast.Logger\MatchForecast.Logger.csproj" />
     <ProjectReference Include="..\MatchForecast.Data\MatchForecast.Data.csproj" />
+    <ProjectReference Include="..\MatchForecast.Infrastructure\MatchForecast.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

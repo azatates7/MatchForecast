@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 using MatchForecast.Common.Enums;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

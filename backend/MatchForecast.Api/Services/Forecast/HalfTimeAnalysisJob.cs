@@ -1,7 +1,7 @@
 using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Common;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;

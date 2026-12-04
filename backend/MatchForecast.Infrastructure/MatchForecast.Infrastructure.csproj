@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dış servis istemcileri (AI sağlayıcıları, SMTP, hava durumu, Transfermarkt, Redis) ve ayarları.
+    Api bu projeye bağlıdır; bu proje Api'ye bağlanmaz (iş mantığı Api'de kalır). Adım adım taşınıyor:
+    1. adım AI, Email, Weather, Links, Redis; sırada ApiFootball ve Kafka yayıncısı var.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MatchForecast.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <!-- IOptions, typed HttpClient, BackgroundService, StatusCodes, IServer (açılış bildirimi) için -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Dosyalar Api'den (Web SDK) taşındı; Web SDK'nın örtük using'leri burada da açık, dosyalara using eklemek gerekmesin -->
+  <ItemGroup>
+    <Using Include="System.Net.Http.Json" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Transfermarkt içe aktarma işi Hangfire özniteliklerini kullanır; sürüm Api'deki Hangfire.AspNetCore ile aynı -->
+    <PackageReference Include="Hangfire.Core" Version="1.8.17" />
+    <PackageReference Include="StackExchange.Redis" Version="3.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MatchForecast.Common\MatchForecast.Common.csproj" />
+    <ProjectReference Include="..\MatchForecast.Models\MatchForecast.Models.csproj" />
+    <ProjectReference Include="..\MatchForecast.Logger\MatchForecast.Logger.csproj" />
+    <ProjectReference Include="..\MatchForecast.Data\MatchForecast.Data.csproj" />
+  </ItemGroup>
+
+</Project>

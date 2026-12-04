@@ -10,6 +10,7 @@ using Moq;
 using Xunit;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Tests;
 
@@ -49,6 +50,24 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Single(matches);
         Assert.Equal("Arsenal", matches[0].HomeTeam);
         Assert.Equal("Chelsea", matches[0].AwayTeam);
+    }
+
+    // Maç istatistikleri şimdilik yalnızca Admin'e: diğer roller 403, Admin istatistiği alır.
+    [Fact]
+    public async Task GetStatistics_IsAdminOnly()
+    {
+        var match = new MatchSummary(7, DateTimeOffset.Now, "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "2H");
+        var stats = new MatchStatistics(new TeamMatchStats(14, 6, 58, 5, 1, 0, 9, 1.74), new TeamMatchStats(6, 2, 42, 3, 2, 0, 11, 0.68));
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(match);
+        mockOdds.Setup(o => o.GetStatisticsAsync(match, It.IsAny<CancellationToken>())).ReturnsAsync(stats);
+        var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateAuthorizedClient("User").GetAsync("/api/matches/7/statistics")).StatusCode);
+
+        var response = await factory.CreateAuthorizedClient("Admin").GetAsync("/api/matches/7/statistics");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(58, (await response.Content.ReadFromJsonAsync<MatchStatistics>())!.Home.Possession);
     }
 
     [Fact]

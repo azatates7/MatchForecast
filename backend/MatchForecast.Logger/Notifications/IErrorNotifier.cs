@@ -2,7 +2,7 @@ namespace MatchForecast.Logger.Notifications;
 
 /*
  * Hata bildirimi sözleşmesi. Logger projesi yalnızca "bir hata oldu, haber ver" der; nasıl haber verileceğini
- * (SMTP, Slack, Teams...) bilmez. Uygulaması Api projesindedir (EmailErrorNotifier). Böylece Logger projesine
+ * (SMTP, Slack, Teams...) bilmez. Uygulaması Infrastructure projesindedir (EmailErrorNotifier). Böylece Logger projesine
  * SMTP ayarları/bağımlılıkları sızmaz ve ileride başka kanal eklemek için middleware'e dokunmak gerekmez.
  */
 public interface IErrorNotifier

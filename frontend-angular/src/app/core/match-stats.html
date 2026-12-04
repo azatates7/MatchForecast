@@ -1,0 +1,23 @@
+@if (rows().length > 0) {
+  <section class="match-stats">
+    <h3 class="section-title">
+      {{ i18n.t('liveStats.title') }} <span class="admin-only-tag">{{ i18n.t('liveStats.adminOnly') }}</span>
+    </h3>
+    <div class="match-stats-head">
+      <span>{{ match().homeTeam }}</span>
+      <span>{{ match().awayTeam }}</span>
+    </div>
+    @for (r of rows(); track r.key) {
+      <div class="match-stat-row">
+        <span class="match-stat-value">{{ r.home }}</span>
+        <span class="match-stat-bar is-home"><span [style.width.%]="r.homePct"></span></span>
+        <span class="match-stat-label">{{ i18n.t(r.key) }}</span>
+        <span class="match-stat-bar is-away"><span [style.width.%]="r.awayPct"></span></span>
+        <span class="match-stat-value is-away">{{ r.away }}</span>
+      </div>
+    }
+    @if (live()) {
+      <p class="match-stats-note">{{ i18n.t('liveStats.live') }}</p>
+    }
+  </section>
+}

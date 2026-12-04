@@ -3,7 +3,7 @@ using MatchForecast.Api.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Seed;
 

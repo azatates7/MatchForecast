@@ -1,11 +1,12 @@
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Email;
+using MatchForecast.Infrastructure.Email;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

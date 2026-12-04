@@ -201,6 +201,11 @@
           <div class="referee-card">
             <div class="referee-head">
               <span class="referee-name">{{ referee.name }}</span>
+              @if (f.match.refereeCountry ?? match()?.refereeCountry; as country) {
+                <span class="referee-country" [title]="countryLabel(country)">
+                  <img class="referee-flag" [src]="flagUrl(country)" alt="" loading="lazy" />({{ countryLabel(country) }})
+                </span>
+              }
               @if (referee.strictness) {
                 <span class="absence-tag" [class]="'absence-tag ' + strictnessClass[referee.strictness]" [title]="i18n.t('referee.strictnessHint')">
                   {{ i18n.t(strictnessLabel[referee.strictness]) }}
@@ -391,6 +396,10 @@
             }
           </div>
         </section>
+      }
+
+      @if (canStats() && match(); as m) {
+        <app-match-stats [match]="m" />
       }
 
       <section class="outcomes">

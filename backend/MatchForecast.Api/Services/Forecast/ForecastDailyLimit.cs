@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Security.Claims;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Seed;
 using MatchForecast.Common.Enums;
 using MatchForecast.Data.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Api.Services.Forecast;
 

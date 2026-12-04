@@ -2,10 +2,11 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.AI.Ollama;
+using MatchForecast.Infrastructure.AI.Ollama;
 using MatchForecast.Models.Common;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

@@ -1,5 +1,5 @@
 using System.Net;
-using MatchForecast.Api.Services.Links;
+using MatchForecast.Infrastructure.Links;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using Microsoft.AspNetCore.Mvc.Testing;

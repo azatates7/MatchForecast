@@ -73,6 +73,17 @@ public class MatchDetailsTests
     public void CoachName_ExpandsOnlyTheInitial(string? name, string? firstName, string? expected) =>
         Assert.Equal(expected, ApiFootballOddsProvider.CoachName(name, firstName));
 
+    [Theory]
+    [InlineData("Halil Umut Meler, Turkey", "tr")]
+    [InlineData("Anthony Taylor, England", "gb-eng")]
+    [InlineData("Halil Umut Meler", null)]          // ülke eki yok
+    [InlineData("X Y, Atlantis", null)]             // tanınmayan ülke
+    public void ParseRefereeCountry_MapsCountrySuffixToFlagCode(string referee, string? expected)
+    {
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(new { referee }));
+        Assert.Equal(expected, ApiFootballOddsProvider.ParseRefereeCountry(doc.RootElement));
+    }
+
     // Önbellekteki eski tahminde kısaltılmış ad kaldıysa gösterilirken yeniden okunur (ForecastService.WithFullCoachNamesAsync).
     [Theory]
     [InlineData("O. Buruk", true)]

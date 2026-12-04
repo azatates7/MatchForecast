@@ -5,15 +5,18 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Tests;
 
-// Maç günü kuralı, Google araması isteği, cevabın ayrıştırılması (takım eşleme, durum normalizasyonu, kaynaklar), kullanım kaydı (token ve arama sayısı) ve fail-open.
+// Maç günü kuralı, Google araması isteği, cevabın ayrıştırılması (takım eşleme, durum normalizasyonu, kaynaklar),
+// kullanım kaydı (token ve arama sayısı) ve fail-open.
 public class GeminiAbsenceResearcherTests
 {
     private static MatchSummary Match(DateTimeOffset kickoff) =>

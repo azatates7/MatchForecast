@@ -4,7 +4,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  MatchEvent, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  MatchEvent, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -201,6 +201,10 @@ export const getMatch = (id: number) =>
 
 export const getMatchEvents = (id: number) =>
   request<MatchEvent[]>(`/api/matches/${id}/events`)
+
+// Canlı / bitmiş maçın takım istatistikleri; yalnızca Admin (diğerlerine 403). Başlamamış maçta 204 → undefined.
+export const getMatchStatistics = (id: number) =>
+  request<MatchStatistics | undefined>(`/api/matches/${id}/statistics`)
 
 export const getMe = () =>
   request<MeResponse>('/api/me')

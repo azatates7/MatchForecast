@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MatchForecast.Api.Services.AI.Gemini;
+using MatchForecast.Infrastructure.AI.Gemini;
 
 namespace MatchForecast.Tests;
 

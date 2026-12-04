@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
-using MatchForecast.Api.Services.Email;
+using MatchForecast.Infrastructure.Email;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Entity;
 using MatchForecast.Data.Configuration;
@@ -178,7 +178,8 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
         // Saldırgan, kurbanın e-postasıyla (doğrulanmadan) şifreli hesap açar ve bir oturumu açık kalır.
         var testFactory = factory.WithTestJwt();
         var client = testFactory.CreateClient();
-        // Kayıt artık e-posta koduyla doğrulandığı için bu durum yalnızca doğrulama öncesinden kalan hesaplarda olabilir: hesap doğrudan veritabanına (EmailConfirmed=false) eklenir.
+        // Kayıt artık e-posta koduyla doğrulandığı için bu durum yalnızca doğrulama öncesinden kalan hesaplarda olabilir:
+        // hesap doğrudan veritabanına (EmailConfirmed=false) eklenir.
         using (var seedScope = testFactory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<AppDbContext>();

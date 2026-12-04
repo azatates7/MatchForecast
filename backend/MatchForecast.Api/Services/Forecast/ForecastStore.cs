@@ -6,6 +6,7 @@ using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MatchForecast.Common.Enums;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Api.Services.Forecast;
 

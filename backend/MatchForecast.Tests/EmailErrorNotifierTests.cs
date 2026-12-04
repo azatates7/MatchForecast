@@ -1,10 +1,11 @@
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Email;
+using MatchForecast.Infrastructure.Email;
 using MatchForecast.Logger.Notifications;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 
@@ -27,7 +28,6 @@ public class EmailErrorNotifierTests
     {
         for (var i = 0; i < 50 && _sender.Invocations.Count < expected; i++)
             await Task.Delay(20);
-        
         await Task.Delay(100);
     }
 

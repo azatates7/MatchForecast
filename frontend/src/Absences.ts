@@ -115,6 +115,10 @@ const STAT_LABEL = {
 } as const
 
 // Bulunan maç başı ortalamalar, gösterim sırasıyla (sarı, kırmızı, penaltı, faul); bulunmayanlar atlanır.
+// Bayrak kodu (backend CountryCodes: "tr", "gb-eng") → API-Football bayrak görseli ve kısa etiket ("TR", "ENG").
+export const flagUrl = (code: string) => `https://media.api-sports.io/flags/${code}.svg`
+export const countryLabel = (code: string) => (code.startsWith('gb-') ? code.slice(3) : code).toUpperCase()
+
 export function refereeStats(r: RefereeInfo): { label: (typeof STAT_LABEL)[keyof typeof STAT_LABEL]; value: number }[] {
   return (Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[])
     .filter(k => r[k] !== null && r[k] !== undefined)

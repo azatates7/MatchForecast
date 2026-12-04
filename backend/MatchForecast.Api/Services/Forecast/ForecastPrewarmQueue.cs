@@ -2,9 +2,9 @@ using System.Threading.Channels;
 using MatchForecast.Data.Entity;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
-using MatchForecast.Api.Services.Redis;
-using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Guest;
+using Microsoft.Extensions.Options;
 
 namespace MatchForecast.Api.Services.Forecast;
 

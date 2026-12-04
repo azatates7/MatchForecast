@@ -1,8 +1,9 @@
 using System.Text;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Email;
+using MatchForecast.Infrastructure.Email;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Api.Services.Health;
 

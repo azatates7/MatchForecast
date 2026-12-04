@@ -1,5 +1,5 @@
 using Hangfire;
-using MatchForecast.Api.Services.Links;
+using MatchForecast.Infrastructure.Links;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -13,8 +13,10 @@ namespace MatchForecast.Api.Controllers;
 /*
  * Dış bağlantılar.
  * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla
- *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam); o da yoksa Transfermarkt aramasına (name ile) yönlendirir.
- *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok), tek indeksli okuma yapar.
+ *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam);
+ *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir.
+ *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir
+ *   (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
  */
 [ApiController]

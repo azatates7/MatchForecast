@@ -8,22 +8,17 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Tests;
 
 public class ForecastServiceTests
 {
-    public ForecastServiceTests()
-    {
-        // Lang.T mesajlarının makine dilinden bağımsız Türkçe dönmesi için
-        System.Globalization.CultureInfo.CurrentUICulture = 
-            System.Globalization.CultureInfo.GetCultureInfo("tr");
-    }
-    
     private const string ValidAiJson = """
         {
           "summary": "Ev sahibi önde.",

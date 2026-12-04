@@ -3,9 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Guest;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -35,7 +35,6 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", roles);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
-        
         return (client, testFactory.Services);
     }
 

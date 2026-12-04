@@ -3,6 +3,8 @@ using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Api.Services.Forecast;
 

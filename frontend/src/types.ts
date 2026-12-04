@@ -26,6 +26,8 @@ export interface MatchSummary {
   // Stat (fixture.venue); hava durumu stat şehri için alınır. Eski önbellekte yok.
   venueName?: string | null
   venueCity?: string | null
+  /** Hakemin ülkesinin bayrak kodu ("tr", "gb-eng"); bilinmiyorsa null */
+  refereeCountry?: string | null
 }
 
 /**

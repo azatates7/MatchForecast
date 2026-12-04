@@ -4,7 +4,7 @@ using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
 using Microsoft.Extensions.Options;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 
 namespace MatchForecast.Api.Services.ApiFootball;
 
@@ -88,7 +88,9 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
+     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa
+     * 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm
+     * durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
      */
     public TimeSpan MatchCacheTtl(MatchSummary match, DateTimeOffset now)
     {
@@ -144,7 +146,9 @@ public sealed class ApiFootballOddsProvider(
     private sealed record CachedCoach(string? Name);
 
     /*
-     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o. * Ad: "name" baş harfli kısaltmadır ("O. Buruk"); baş harf "firstname"in ilk kelimesiyle açılır ("Okan Buruk", CoachName).
+     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş
+     * tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
+     * Ad: "name" baş harfli kısaltmadır ("O. Buruk"); baş harf "firstname"in ilk kelimesiyle açılır ("Okan Buruk", CoachName).
      */
     public static string? ParseCoach(JsonElement root, int teamId)
     {
@@ -210,7 +214,8 @@ public sealed class ApiFootballOddsProvider(
         return lineups;
     }
 
-    // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } } }. 11 oyuncusu olmayan (eksik/bozuk) kadro atlanır. Fotoğraf API'nin oyuncu görseli adresinden kurulur.
+    // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } } }.
+    // 11 oyuncusu olmayan (eksik/bozuk) kadro atlanır. Fotoğraf API'nin oyuncu görseli adresinden kurulur.
     public static List<TeamLineup> ParseLineups(JsonElement root)
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
@@ -252,7 +257,8 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
-     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek normal süre (OddsProvider:CacheMinutes): maç bitince form en geç bu süre sonra güncellenir; takım başına bu sürede tek istek.
+     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek normal süre (OddsProvider:CacheMinutes): maç
+     * bitince form en geç bu süre sonra güncellenir; takım başına bu sürede tek istek.
      */
     public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
     {
@@ -337,7 +343,8 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * response: [{ team: { id }, statistics: [{ type, value }] }, ...]. Takım, numarası biliniyorsa ona göre; bilinmiyorsa sıraya göre (ilk ev sahibi) eşlenir. Değerler sayı ya da "55%" / "1.21" metni olabilir; null değer null kalır.
+     * response: [{ team: { id }, statistics: [{ type, value }] }, ...]. Takım, numarası biliniyorsa ona göre; bilinmiyorsa
+     * sıraya göre (ilk ev sahibi) eşlenir. Değerler sayı ya da "55%" / "1.21" metni olabilir; null değer null kalır.
      * İki takımın verisi yoksa null.
      */
     public static MatchStatistics? ParseStatistics(JsonElement root, MatchSummary match)
@@ -634,7 +641,8 @@ public sealed class ApiFootballOddsProvider(
             halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "home") : null,
             halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "away") : null,
             VenueText(fixture, "name"),
-            VenueText(fixture, "city"));
+            VenueText(fixture, "city"),
+            ParseRefereeCountry(fixture));
     }
 
     // fixture.venue.name / city; boş ya da yoksa null. Şehir bazen "Istanbul, Turkey" gibi ülke ekli gelir, ek atılır.
@@ -656,6 +664,15 @@ public sealed class ApiFootballOddsProvider(
             return null;
         var name = r.GetString()!.Split(',', 2)[0].Trim();
         return name.Length == 0 ? null : name;
+    }
+
+    // "Halil Umut Meler, Turkey" → "tr" (bayrak kodu, CountryCodes). Ülke eki yoksa ya da tanınmıyorsa null.
+    public static string? ParseRefereeCountry(JsonElement fixture)
+    {
+        if (!fixture.TryGetProperty("referee", out var r) || r.ValueKind != JsonValueKind.String)
+            return null;
+        var parts = r.GetString()!.Split(',', 2);
+        return parts.Length == 2 ? CountryCodes.FromName(parts[1]) : null;
     }
 
     private static int? OptionalInt(JsonElement parent, string name) =>

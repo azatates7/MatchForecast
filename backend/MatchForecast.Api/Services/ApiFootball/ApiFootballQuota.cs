@@ -1,9 +1,10 @@
 using System.Globalization;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Email;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Api.Services.ApiFootball;
 

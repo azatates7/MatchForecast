@@ -2,14 +2,14 @@ using Hangfire;
 using MatchForecast.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Api.Services.Forecast;
 

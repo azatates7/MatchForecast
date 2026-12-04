@@ -129,35 +129,40 @@ MatchForecast/
 ├── azure-pipelines.yml              CI/CD: main'e push → test → VPS'te deploy (self-hosted agent)
 ├── docker-compose.yml               yerel: redis + api + web
 ├── docker-compose.prod.yml          canlı: aynı servisler + cloudflared, açık port yok; web = frontend-angular
-├── MatchForecast.slnx               çözüm: Api, Common, Models, Data, Logger, Tests
+├── MatchForecast.slnx               çözüm: Api, Infrastructure, Common, Models, Data, Logger, Tests
 ├── README.md
 ├── backend/
 │   ├── Dockerfile                   (curl kurulu: compose healthcheck için)
 │   ├── MatchForecast.Api/
 │   │   ├── Controllers/             Auth, Me, FavoriteLeagues, Password, Matches, Cache, Users, Roles, Groups,
 │   │   │                            Permissions, AppSettings, AiUsage, Accuracy, KafkaDlq, Jobs
-│   │   ├── Options/                 Absences, Accuracy, Ai, Auth, DailyForecast, Forecast, HealthMonitor, Jwt,
-│   │   │                            Kafka, OddsProvider, RateLimit, Redis, Smtp
+│   │   ├── Options/                 Absences, Accuracy, Auth, DailyForecast, Forecast, HealthMonitor, Jwt,
+│   │   │                            Kafka, OddsProvider, RateLimit
 │   │   ├── Services/
-│   │   │   ├── AI/                  Claude/, Gemini/, Ollama/ istemcileri, PoissonMath, CountModels (Dixon-Coles, NB)
+│   │   │   ├── AI/                  PoissonMath, CountModels (Dixon-Coles, NB); istemciler Infrastructure'da
 │   │   │   ├── Absences/            GeminiAbsenceResearcher (eksik, hakem + VAR, form, dinlenme), SourceLinkChecker
 │   │   │   ├── Accuracy/            ResultSettlementWorker, ApiFootballResultProvider, AccuracyReportBuilder
 │   │   │   ├── ApiFootball/         IOddsProvider, ApiFootballOddsProvider, ApiFootballQuota, MarketOdds,
 │   │   │   │                        PopularLeagues
 │   │   │   ├── AppSetting/          DatabaseSettings (veritabanı yapılandırma kaynağı)
-│   │   │   ├── Email/               SMTP, EmailErrorNotifier, StartupNotificationService
 │   │   │   ├── Forecast/            ForecastService, ForecastStore, ForecastPrompt, ForecastCatalog, ProjectionBuilder,
 │   │   │   │                        PredictionSelector, MarketBlender, ForecastDailyLimit, DailyForecastJob,
 │   │   │   │                        ForecastPrewarmQueue (+ Worker), AiUsageStore
 │   │   │   ├── Guest/               GuestAccess, GuestUserBootstrapper, MatchDateAccess
 │   │   │   ├── Health/              Database/Redis/Kafka health check'leri, HealthResponseWriter, HealthMonitorService
 │   │   │   ├── Kafka/               KafkaClientFactory, KafkaForecastPublisher, ForecastPersistenceConsumer, KafkaDlqService
-│   │   │   ├── Redis/               RedisCacheService, InMemoryRedisCacheService (testler)
 │   │   │   └── Security/            AuthService, JwtTokenService, GoogleIdTokenValidator, PasswordGenerator,
 │   │   │                            AdminUserBootstrapper, TokenCleanUpWorker, PermissionPolicyProvider,
 │   │   │                            PermissionResolver, AdminGuard
 │   │   ├── Program.cs
 │   │   └── appsettings.json
+│   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok; adım adım taşınıyor)
+│   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Ollama/
+│   │   ├── Email/                   IEmailSender, SMTP, EmailErrorNotifier, StartupNotificationService
+│   │   ├── Links/                   TransfermarktLinks, TransfermarktImportJob
+│   │   ├── Redis/                   RedisCacheService, InMemoryRedisCacheService (testler)
+│   │   ├── Weather/                 IWeatherProvider, OpenMeteoWeatherProvider
+│   │   └── Options/                 Ai, Redis, Smtp, Transfermarkt, Weather
 │   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate)
 │   ├── MatchForecast.Models/        Common/ (Lang, StatMetric, MatchStatus, ...), Request/, Response/ (record DTO'lar)
 │   ├── MatchForecast.Data/          Configuration/AppDbContext, Entity/, Migrations/, Seed/ (RoleSeed, PermissionSeed)
@@ -638,9 +643,12 @@ e-posta bildirimi, dış izleme (UptimeRobot), ayarların veritabanına taşınm
 yetki modeli ve yönetim paneli, isabet takibi, Kafka + DLQ yönetimi, Dixon-Coles / negatif binom, web araması (eksik,
 hakem, VAR, form, dinlenme), canlı skor, API-Football kota takibi, günlük maç limiti, piyasa karşılaştırması (deneme),
 gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı, "Günün popüler maçları" filtresi, popüler
-takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü.
+takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü, Infrastructure projesi
+(1. adım), hakem ülke bayrağı, maç istatistikleri (yalnızca Admin).
 
 Sıradaki işler (öneri):
+- [ ] Infrastructure 2. adım: ApiFootball istemcisi ve Kafka yayıncısı (okuyan servis Api'de kalır).
+- [ ] Maç yayıncısı (TV kanalı) ve hakem fotoğrafı: API-Football vermiyor; kaynak seçimi gerekiyor.
 - [ ] Piyasa karşılaştırmasının isabetini ölçmek (model / piyasa / harman Brier skoru); iyi çıkarsa harmanı tahmine
       uygulamak.
 - [ ] Premium üyelik: `forecast.unlimited` veya rol bazında farklı günlük limit.

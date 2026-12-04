@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Xunit;
 using MatchForecast.Common.Enums;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

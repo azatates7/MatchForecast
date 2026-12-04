@@ -1,14 +1,16 @@
 using MatchForecast.Common.Enums;
-using MatchForecast.Api.Services.Weather;
+using MatchForecast.Infrastructure.Weather;
 using System.Text.Json;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
 using Microsoft.Extensions.Options;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Absences;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Api.Services.Forecast;
 
@@ -21,7 +23,8 @@ namespace MatchForecast.Api.Services.Forecast;
  * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
  *    (forecast.market yetkisi); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
- * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
+ * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına
+ * haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
  * Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
  */
 public sealed class ForecastService(
@@ -163,7 +166,9 @@ public sealed class ForecastService(
     }, StatusCodes.Status409Conflict);
 
     /*
-     * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
+     * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının
+     * kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden
+     * alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
      */
     private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken ct)
     {
@@ -202,7 +207,9 @@ public sealed class ForecastService(
     }
 
     /*
-     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
+     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız
+     * olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
+     * "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
      */
     private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
     {

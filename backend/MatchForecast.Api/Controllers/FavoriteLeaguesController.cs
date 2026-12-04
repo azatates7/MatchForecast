@@ -55,7 +55,7 @@ public sealed class FavoriteLeaguesController(AppDbContext db) : ControllerBase
     {
         if (CurrentUserId() is not { } userId)
             return Unauthorized();
-            
+        
         if (Validate(league) is { } problem)
             return problem;
 

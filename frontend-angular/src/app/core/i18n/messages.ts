@@ -1,5 +1,5 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
+ * Arayüz metinleri (TR / EN). Bu dosya frontend/src/i18n/messages.ts ile AYNIDIR (React); birini değiştirince
  * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
  * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
@@ -551,6 +551,17 @@ export const tr = {
   'outcome.yes': 'Var',
   'outcome.no': 'Yok',
 
+  'liveStats.title': 'Maç istatistikleri',
+  'liveStats.adminOnly': 'Yalnızca yöneticilere görünür',
+  'liveStats.live': 'Canlı · her dakika güncellenir',
+  'liveStats.possession': 'Topa sahip olma',
+  'liveStats.shots': 'Şut',
+  'liveStats.shotsOnTarget': 'İsabetli şut',
+  'liveStats.xg': 'Gol beklentisi (xG)',
+  'liveStats.corners': 'Korner',
+  'liveStats.fouls': 'Faul',
+  'liveStats.yellow': 'Sarı kart',
+  'liveStats.red': 'Kırmızı kart',
   'stats.title': 'Maç istatistikleri tahmini',
   'stats.stat': 'İstatistik',
   'stats.expected': 'Beklenen',
@@ -1162,6 +1173,17 @@ export const en: Dict = {
   'outcome.yes': 'Yes',
   'outcome.no': 'No',
 
+  'liveStats.title': 'Match statistics',
+  'liveStats.adminOnly': 'Visible to admins only',
+  'liveStats.live': 'Live · updated every minute',
+  'liveStats.possession': 'Possession',
+  'liveStats.shots': 'Shots',
+  'liveStats.shotsOnTarget': 'Shots on target',
+  'liveStats.xg': 'Expected goals (xG)',
+  'liveStats.corners': 'Corners',
+  'liveStats.fouls': 'Fouls',
+  'liveStats.yellow': 'Yellow cards',
+  'liveStats.red': 'Red cards',
   'stats.title': 'Match statistics forecast',
   'stats.stat': 'Statistic',
   'stats.expected': 'Expected',

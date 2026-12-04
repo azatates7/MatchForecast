@@ -3,7 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import type { ForecastResult, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
+  countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl,
 } from '../core/absences';
@@ -11,6 +11,7 @@ import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
+import { MatchStats } from '../core/match-stats';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
 
@@ -23,7 +24,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents, SecondHalfPanel],
+  imports: [StatsTable, MatchEvents, MatchStats, SecondHalfPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -127,6 +128,8 @@ export class ForecastPanel {
   protected readonly strictnessLabel = STRICTNESS_LABEL;
   protected readonly strictnessClass = STRICTNESS_CLASS;
   protected readonly refereeStats = refereeStats;
+  protected readonly flagUrl = flagUrl;
+  protected readonly countryLabel = countryLabel;
 
   /*
    * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
@@ -188,6 +191,8 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
+  /** true: kadroların altında maç istatistikleri (canlı / bitmiş maç; şimdilik yalnızca Admin) */
+  readonly canStats = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.

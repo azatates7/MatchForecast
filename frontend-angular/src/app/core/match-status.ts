@@ -1,4 +1,4 @@
-import type { MatchEvent, MatchSummary, MatchWeather } from './types'
+import type { MatchEvent, MatchStatistics, MatchSummary, MatchWeather } from './types'
 import { t } from './i18n/i18n'
 import type { MessageKey } from './i18n/messages'
 
@@ -175,6 +175,35 @@ const SUPER_LIG_KEY = 'Turkey / Süper Lig'
  * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur;
  * listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
  */
+/*
+ * Maç istatistikleri tablosunun satırları (kadroların altında, yalnızca Admin). İki takımda da değeri olmayan satır
+ * atlanır. homePct / awayPct: çubuk doluluğu (takımın toplamdaki payı, %); ikisi de 0 ise ikisi de boş. Yüzde ve xG
+ * biçimi burada verilir.
+ */
+export type StatRow = { key: MessageKey; home: string; away: string; homePct: number; awayPct: number }
+
+export function statisticsRows(s: MatchStatistics): StatRow[] {
+  const rows: [MessageKey, number | null, number | null, (n: number) => string][] = [
+    ['liveStats.possession', s.home.possession, s.away.possession, n => `${n}%`],
+    ['liveStats.shots', s.home.shots, s.away.shots, String],
+    ['liveStats.shotsOnTarget', s.home.shotsOnTarget, s.away.shotsOnTarget, String],
+    ['liveStats.xg', s.home.expectedGoals, s.away.expectedGoals, n => n.toFixed(2)],
+    ['liveStats.corners', s.home.corners, s.away.corners, String],
+    ['liveStats.fouls', s.home.fouls, s.away.fouls, String],
+    ['liveStats.yellow', s.home.yellowCards, s.away.yellowCards, String],
+    ['liveStats.red', s.home.redCards, s.away.redCards, String],
+  ]
+  return rows
+    .filter(([, h, a]) => h !== null || a !== null)
+    .map(([key, h, a, fmt]) => {
+      const home = h ?? 0
+      const away = a ?? 0
+      const total = home + away
+      const homePct = total > 0 ? Math.round((home / total) * 100) : 0
+      return { key, home: fmt(home), away: fmt(away), homePct, awayPct: total > 0 ? 100 - homePct : 0 }
+    })
+}
+
 export function groupByLeague(matches: MatchSummary[]): [string, MatchSummary[]][] {
   const groups = new Map<string, MatchSummary[]>()
   for (const m of matches) {

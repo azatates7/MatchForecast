@@ -2,12 +2,13 @@ using System.Net;
 using System.Text;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

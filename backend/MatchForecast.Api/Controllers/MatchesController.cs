@@ -2,13 +2,13 @@ using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -133,6 +133,23 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         return Ok(await odds.GetEventsAsync(match, ct));
+    }
+
+    /*
+     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Şimdilik yalnızca Admin:
+     * arayüzde kadroların altında gösterilir. Başlamamış maçta 204 (içerik yok). Önbellek canlıda kısa, bitende uzun
+     * (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt, ek istek yok).
+     */
+    [HttpGet("{id:int}/statistics")]
+    public async Task<ActionResult<MatchStatistics>> GetStatistics(int id, CancellationToken ct)
+    {
+        if (!User.HasClaim(JwtTokenService.RoleClaimType, RoleNames.Admin))
+            return Forbid();
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null)
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        var stats = await odds.GetStatisticsAsync(match, ct);
+        return stats is null ? NoContent() : Ok(stats);
     }
 
     [HttpGet("{id:int}/forecast")]

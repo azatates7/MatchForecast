@@ -5,12 +5,13 @@ import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, shortName, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
+  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
 import { analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
+import MatchStats from './MatchStats'
 
 interface Props {
   match: MatchSummary | null
@@ -22,6 +23,8 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
+  /** true: kadroların altında maç istatistikleri (canlı / bitmiş maç; şimdilik yalnızca Admin) */
+  canStats?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -233,7 +236,8 @@ function Outcomes({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
+ * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -282,7 +286,8 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+ * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
+ * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale } = useI18n()
@@ -360,7 +365,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
 }
 
 // Hakem ve kart eğilimi (maç günü aramasından). Yalnızca bulunan bilgiler gösterilir; hakem bulunamadıysa bölüm hiç çıkmaz.
-function Referee({ referee }: { referee: RefereeInfo }) {
+function Referee({ referee, country }: { referee: RefereeInfo; country?: string | null }) {
   const { t, loc, locale } = useI18n()
   const stats = refereeStats(referee)
   const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
@@ -371,6 +376,11 @@ function Referee({ referee }: { referee: RefereeInfo }) {
       <div className="referee-card">
         <div className="referee-head">
           <span className="referee-name">{referee.name}</span>
+          {country && (
+            <span className="referee-country" title={countryLabel(country)}>
+              <img className="referee-flag" src={flagUrl(country)} alt="" loading="lazy" />({countryLabel(country)})
+            </span>
+          )}
           {referee.strictness && (
             <span className={`absence-tag ${STRICTNESS_CLASS[referee.strictness]}`} title={t('referee.strictnessHint')}>
               {t(STRICTNESS_LABEL[referee.strictness])}
@@ -607,7 +617,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canStats = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
@@ -725,9 +735,10 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <PeriodSummaries f={forecast} />
 
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
-            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} />}
+            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />
+            {canStats && match && <MatchStats match={match} />}
 
           <Outcomes f={forecast} />
           {forecast.market && <Market m={forecast.market} />}

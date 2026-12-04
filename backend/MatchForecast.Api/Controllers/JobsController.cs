@@ -5,7 +5,7 @@ using MatchForecast.Api.Options;
 using MatchForecast.Common;
 using MatchForecast.Api.Services.Settings;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Redis;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;

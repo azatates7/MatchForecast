@@ -4,8 +4,8 @@ using System.Net.Http.Json;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
@@ -19,6 +19,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
+using MatchForecast.Infrastructure.AI;
 
 namespace MatchForecast.Tests;
 
