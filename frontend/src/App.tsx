@@ -81,7 +81,8 @@ export default function App() {
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   const [analyzed, setAnalyzed] = useState<ReadonlySet<number>>(() => new Set())
   // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
-  const [onlyPicked, setOnlyPicked] = useState(false)
+  // "Günün popüler maçları" filtresi açık başlar (ana sayfa önce popüler maçları gösterir); düğmeyle tüm maçlara geçilir.
+  const [onlyPicked, setOnlyPicked] = useState(true)
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
   const range = selectableRange()
@@ -119,16 +120,17 @@ export default function App() {
   // silent=true: arka plan yenilemesi; listeyi "yükleniyor" durumuna sokmaz, hata olursa eski listeyi korur.
   const loadMatches = useCallback((silent: boolean, isCancelled: () => boolean = () => false) => {
     if (!silent) setMatchesState({ loading: true })
-    getMatches(date)
-      .then(data => {
+    // Popüler maç listesi maçlarla birlikte beklenir: filtre varsayılan açık olduğu için ayrı gelirse liste bir an "bu gün için maç yok" görünürdü. Alınamazsa (null) önceki liste korunur.
+    Promise.all([getMatches(date), getPicked(date).catch(() => null)])
+      .then(([data, pickedIds]) => {
         if (isCancelled()) return
         setMatches(data)
+        if (pickedIds) setPicked(new Set(pickedIds))
         setFetchedAt(Date.now())
         setNow(Date.now())
         setMatchesState({ loading: false })
         // İşaret yalnızca görünüm içindir; alınamazsa liste işaretsiz kalır.
         getAnalyzed(date).then(ids => { if (!isCancelled()) setAnalyzed(new Set(ids)) }).catch(() => {})
-        getPicked(date).then(ids => { if (!isCancelled()) setPicked(new Set(ids)) }).catch(() => {})
       })
       .catch((e: Error) => {
         if (isCancelled() || silent) return

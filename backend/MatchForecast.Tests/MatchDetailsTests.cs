@@ -73,6 +73,16 @@ public class MatchDetailsTests
     public void CoachName_ExpandsOnlyTheInitial(string? name, string? firstName, string? expected) =>
         Assert.Equal(expected, ApiFootballOddsProvider.CoachName(name, firstName));
 
+    // Önbellekteki eski tahminde kısaltılmış ad kaldıysa gösterilirken yeniden okunur (ForecastService.WithFullCoachNamesAsync).
+    [Theory]
+    [InlineData("O. Buruk", true)]
+    [InlineData("İ. Palut", true)]
+    [InlineData("Okan Buruk", false)]
+    [InlineData("Recep Uçar", false)]
+    [InlineData(null, false)]
+    public void IsAbbreviated_DetectsInitialPlusSurname(string? name, bool expected) =>
+        Assert.Equal(expected, MatchForecast.Api.Services.Forecast.ForecastService.IsAbbreviated(name));
+
     // ---- Resmi 11 (/fixtures/lineups) ----
 
     [Fact]

@@ -88,8 +88,8 @@ export class App {
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
-  // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
-  protected readonly onlyPicked = signal(false);
+  // "Günün popüler maçları" filtresi açık başlar (ana sayfa önce popüler maçları gösterir); düğmeyle tüm maçlara geçilir.
+  protected readonly onlyPicked = signal(true);
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   private readonly picked = signal<ReadonlySet<number>>(new Set());
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
@@ -317,16 +317,17 @@ export class App {
   // silent=true: arka plan yenilemesi; listeyi "yükleniyor" durumuna sokmaz, hata olursa eski listeyi korur.
   private loadMatches(date: string, silent: boolean, isCancelled: () => boolean = () => false) {
     if (!silent) this.matchesState.set({ loading: true });
-    getMatches(date)
-      .then(data => {
+    // Popüler maç listesi maçlarla birlikte beklenir: filtre varsayılan açık olduğu için ayrı gelirse liste bir an "bu gün için maç yok" görünürdü. Alınamazsa (null) önceki liste korunur.
+    Promise.all([getMatches(date), getPicked(date).catch(() => null)])
+      .then(([data, pickedIds]) => {
         if (isCancelled()) return;
         this.matches.set(data);
+        if (pickedIds) this.picked.set(new Set(pickedIds));
         this.fetchedAt.set(Date.now());
         this.now.set(Date.now());
         this.matchesState.set({ loading: false });
         // İşaret yalnızca görünüm içindir; alınamazsa liste işaretsiz kalır.
         getAnalyzed(date).then(ids => { if (!isCancelled()) this.analyzed.set(new Set(ids)); }).catch(() => {});
-        getPicked(date).then(ids => { if (!isCancelled()) this.picked.set(new Set(ids)); }).catch(() => {});
       })
       .catch((e: Error) => {
         if (isCancelled() || silent) return;

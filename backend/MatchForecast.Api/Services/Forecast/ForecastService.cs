@@ -94,7 +94,7 @@ public sealed class ForecastService(
             if (cached is not null)
             {
                 await EnsureOpenAsync(cached.Match, ct);
-                return await ViewedAsync(cached, initiatedBy);
+                return await ViewedAsync(await WithFullCoachNamesAsync(cached, ct), initiatedBy);
             }
         }
 
@@ -109,7 +109,7 @@ public sealed class ForecastService(
                 if (cached is not null)
                 {
                     await EnsureOpenAsync(cached.Match, ct);
-                    return await ViewedAsync(cached, initiatedBy);
+                    return await ViewedAsync(await WithFullCoachNamesAsync(cached, ct), initiatedBy);
                 }
             }
 
@@ -461,6 +461,25 @@ public sealed class ForecastService(
             return [];
         }
     }
+
+    /*
+     * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" → "Okan Buruk") önce üretilmiş olabilir.
+     * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v2
+     * önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi
+     * dolup tahmin yeniden üretilince tam ad zaten içinde olur.
+     */
+    private async Task<ForecastResult> WithFullCoachNamesAsync(ForecastResult cached, CancellationToken ct)
+    {
+        if (cached.Coaches is not { } coaches || !(IsAbbreviated(coaches.Home) || IsAbbreviated(coaches.Away)))
+            return cached;
+
+        var fresh = await GetCoachesAsync(cached.Match, ct);
+        return fresh is null ? cached : cached with { Coaches = new MatchCoaches(fresh.Home ?? coaches.Home, fresh.Away ?? coaches.Away) };
+    }
+
+    // "O. Buruk" biçimi: harf + nokta + boşluk ile başlayan ad.
+    public static bool IsAbbreviated(string? name) =>
+        name is { Length: > 3 } && char.IsLetter(name[0]) && name[1] == '.' && name[2] == ' ';
 
     // Takım id'si yoksa (eski önbellek, başka sağlayıcı) veya ikisi de bulunamazsa null.
     private async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, CancellationToken ct)
