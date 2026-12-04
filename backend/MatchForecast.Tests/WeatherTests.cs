@@ -1,10 +1,10 @@
 using System.Text.Json;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Models.Response;
 using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 

@@ -7,6 +7,9 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.Persistence;
 
 namespace MatchForecast.Api.Services.Kafka;
 

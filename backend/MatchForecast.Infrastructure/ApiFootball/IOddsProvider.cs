@@ -1,6 +1,6 @@
 using MatchForecast.Models.Response;
 
-namespace MatchForecast.Api.Services.ApiFootball;
+namespace MatchForecast.Infrastructure.ApiFootball;
 
 public interface IOddsProvider
 {

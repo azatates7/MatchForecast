@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 

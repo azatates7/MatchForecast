@@ -1,12 +1,12 @@
 using System.Globalization;
-using MatchForecast.Api.Options;
+using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Options;
 
-namespace MatchForecast.Api.Services.ApiFootball;
+namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
  * API-Football günlük istek kotası takibi.

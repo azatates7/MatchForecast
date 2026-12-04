@@ -1,10 +1,11 @@
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Tests;
 

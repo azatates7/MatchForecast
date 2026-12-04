@@ -7,10 +7,12 @@ using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Redis;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Persistence;
+using MatchForecast.Infrastructure.Referees;
 
 namespace MatchForecast.Api.Services.Forecast;
 
@@ -38,7 +40,8 @@ public sealed class ForecastService(
     IOptions<AbsencesOptions> absenceOptions,
     IOptions<ForecastOptions> forecastOptions,
     ILogger<ForecastService> logger,
-    IWeatherProvider? weather = null)
+    IWeatherProvider? weather = null,
+    IRefereePhotoProvider? refereePhotos = null)
 {
     /*
      * Aynı maç için eşzamanlı cache miss'lerde AI bir kez çağrılsın (ör. ön ısıtma çalışırken kullanıcı aynı maça tıklarsa).
@@ -82,7 +85,24 @@ public sealed class ForecastService(
     /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators). Yalnızca tahmin
     /// üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
     /// </param>
-    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null)
+    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null) =>
+        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy), ct);
+
+    /*
+     * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve
+     * Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
+     */
+    private async Task<ForecastResult> WithRefereePhotoAsync(ForecastResult result, CancellationToken ct)
+    {
+        if (refereePhotos is null || result.Absences?.Referee is not { Photo: null } referee)
+            return result;
+        var photo = await refereePhotos.GetAsync(referee.Name, ct);
+        return photo is null
+            ? result
+            : result with { Absences = result.Absences with { Referee = referee with { Photo = photo.Url, PhotoSource = photo.SourcePage } } };
+    }
+
+    private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -127,12 +147,15 @@ public sealed class ForecastService(
     public const string ClosedFinished = "finished";
     public const string ClosedCancelled = "cancelled";
     public const string ClosedLate = "late";
+    public const string ClosedSuspended = "suspended";
 
     /*
      * Analizin kapalı olduğu maçlar (Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin kullanılmaz; ekranda yalnızca
      * maç olayları ve bir not görünür):
      * - finished: bitti (FT / AET / PEN / hükmen) ya da başlama saatinden 3 saat sonra hâlâ "NS" görünüyor (canlı takibi yok).
      * - cancelled: ertelendi, iptal edildi ya da yarıda kaldı (PST / CANC / ABD).
+ * - suspended: maç kesildi / askıya alındı (INT / SUSP; hava, saha olayı vb.). Maç yeniden başlarsa durum 1H / 2H'ye döner
+ *   ve kurallar yeniden uygulanır (ör. 60. dakika geçtiyse "late").
      * - late: ikinci yarıda 60. dakika geçti; uzatma, devre arası ve penaltılar dahil. Dakika bilinmiyorsa başlamadan bu yana
      *   geçen süreden (15 dk devre arası düşülerek) tahmin edilir.
      * Açıksa null. Frontend'deki karşılığı: MatchStatus analysisClosed.
@@ -142,6 +165,8 @@ public sealed class ForecastService(
         var status = match.Status?.ToUpperInvariant();
         if (status is "PST" or "CANC" or "ABD")
             return ClosedCancelled;
+        if (status is "INT" or "SUSP")
+            return ClosedSuspended;
         if (MatchStatus.IsFinished(status) || MatchStatus.IsStaleNotStarted(status, match.Kickoff, now))
             return ClosedFinished;
         if (status is "ET" or "BT" or "P")
@@ -159,6 +184,8 @@ public sealed class ForecastService(
     {
         ClosedCancelled => Lang.T("Bu maç ertelendi ya da iptal edildi; analiz yapılmaz.",
             "This match was postponed or cancelled; it is not analysed."),
+        ClosedSuspended => Lang.T("Maç kesildi ya da askıya alındı; bu sırada analiz yapılmaz, eski analizler gösterilmez.",
+            "The match is interrupted or suspended; it is not analysed meanwhile and earlier analyses are not shown."),
         ClosedLate => Lang.T("Maç 60. dakikayı geçti; analiz yapılmaz, eski analizler gösterilmez.",
             "The match is past the 60th minute; it is not analysed and earlier analyses are not shown."),
         _ => Lang.T("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",

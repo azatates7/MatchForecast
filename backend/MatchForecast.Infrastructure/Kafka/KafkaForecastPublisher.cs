@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
-using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Persistence;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 
-namespace MatchForecast.Api.Services.Kafka;
+namespace MatchForecast.Infrastructure.Kafka;
 
 /*
  * Kafka açıkken IForecastStore bu sınıftır. ForecastService değişmez: hâlâ store.SaveAsync çağırır, ama tahmin artık
@@ -20,15 +20,19 @@ namespace MatchForecast.Api.Services.Kafka;
  * - Görüntüleme (önbellekten verilen tahmin) aynı topic'e event-type = ForecastViewed ile, yalnızca maç numarası ve başlama
  *   zamanı taşıyan küçük gövdeyle yazılır. Aynı anahtar (maç) olduğu için o maçın mesajlarıyla aynı partition'dadır;
  *   tüketici, DLQ ve yeniden gönderme ortak kullanılır.
- * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır.
+ * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır
+ *   (DatabaseStoreKey ile kayıtlı IForecastStore = Api'deki ForecastStore).
  *   O da başarısız olursa exception ForecastService'e çıkar; orada zaten loglanıp yutuluyor (fail-open).
  */
 public sealed class KafkaForecastPublisher(
     IProducer<int, string> producer,
-    ForecastStore databaseStore,
+    [FromKeyedServices(KafkaForecastPublisher.DatabaseStoreKey)] IForecastStore databaseStore,
     IOptions<KafkaOptions> options,
     ILogger<KafkaForecastPublisher> logger) : IForecastStore
 {
+    // Fallback olarak kullanılan veritabanı uygulaması (Api'deki ForecastStore) bu anahtarla kayıtlıdır.
+    public const string DatabaseStoreKey = "database";
+
     private readonly KafkaOptions _opt = options.Value;
 
     public async Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct)

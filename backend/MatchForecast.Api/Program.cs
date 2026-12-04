@@ -19,7 +19,6 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using StackExchange.Redis;
 using MatchForecast.Api.Services.Security;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
@@ -40,6 +39,10 @@ using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Kafka;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.Persistence;
+using MatchForecast.Infrastructure.Referees;
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 logger.Debug("Initializing MatchForecast API host...");
@@ -306,6 +309,8 @@ try
             "Kafka:TopicPartitions, TopicReplicationFactor, MessageTimeoutMs ve MaxPersistAttempts pozitif olmalı.")
         .ValidateOnStart();
     builder.Services.AddScoped<ForecastStore>();
+    // Kafka yayıncısının fallback'i (Kafka'ya ulaşılamazsa doğrudan veritabanı); yayıncı Infrastructure'da, ForecastStore'u tanımaz.
+    builder.Services.AddKeyedScoped<IForecastStore>(KafkaForecastPublisher.DatabaseStoreKey, (sp, _) => sp.GetRequiredService<ForecastStore>());
 
     // DLQ yönetimi (panel): Kafka kapalıyken de kayıtlı; rapor Enabled=false döner.
     builder.Services.AddSingleton<KafkaDlqService>();
@@ -397,6 +402,13 @@ try
     // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
     builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.Section));
     builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+
+    // Hakem fotoğrafı (Wikidata / Wikimedia Commons). Wikimedia, istemcinin kendini tanıtan bir User-Agent göndermesini ister.
+    builder.Services.AddHttpClient<IRefereePhotoProvider, WikidataRefereePhotoProvider>(c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(8);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
+    });
 
     // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
     builder.Services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>

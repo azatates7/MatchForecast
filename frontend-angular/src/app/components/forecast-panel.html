@@ -85,9 +85,12 @@
           }
         }
       </h2>
-      <!-- Başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
-      @if (forecast()?.weather) {
+      <!-- Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
+      @if (forecast()?.weather || forecast()?.absences?.broadcast) {
         <p class="fixture-meta">
+          @if (forecast()?.absences?.broadcast; as channel) {
+            <span class="fixture-broadcast" [title]="i18n.t('fixture.broadcastTitle')">📺 {{ channel }}</span>
+          }
           @if (forecast()?.weather; as w) {
             <span class="fixture-weather" [title]="i18n.t('weather.title')">{{ weatherLine(w) }}</span>
             @if (w.severe) {
@@ -200,6 +203,13 @@
           <h3 class="section-title">{{ i18n.t('referee.title') }}</h3>
           <div class="referee-card">
             <div class="referee-head">
+              @if (referee.photo) {
+                <a class="referee-photo" [href]="referee.photoSource ?? referee.photo" target="_blank" rel="noopener noreferrer"
+                  [title]="i18n.t('referee.photoCredit')">
+                  <img [src]="referee.photo" [alt]="referee.name" loading="lazy"
+                    (error)="$any($event.target).parentElement.style.display = 'none'" />
+                </a>
+              }
               <span class="referee-name">{{ referee.name }}</span>
               @if (f.match.refereeCountry ?? match()?.refereeCountry; as country) {
                 <span class="referee-country" [title]="countryLabel(country)">

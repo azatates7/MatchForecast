@@ -1,6 +1,5 @@
 using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
@@ -9,6 +8,7 @@ using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Api.Controllers;
 

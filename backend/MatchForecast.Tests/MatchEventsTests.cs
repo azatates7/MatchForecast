@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Models.Response;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 

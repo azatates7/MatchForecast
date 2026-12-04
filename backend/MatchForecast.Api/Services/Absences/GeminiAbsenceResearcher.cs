@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
@@ -13,6 +12,7 @@ using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Api.Services.Absences;
 
@@ -114,6 +114,11 @@ public sealed class GeminiAbsenceResearcher(
           veya emin değilsen null yaz; tahmin etme.
         - Hakem bilgisinin kaynaklarını da sources listesine ekle.
 
+        Yayın:
+        - broadcast: bu maçı Türkiye'de canlı yayınlayan TV kanalı veya platform, kanal numarasıyla (ör. "beIN SPORTS 1",
+          "TRT Spor", "Exxen", "S Sport Plus"). Yalnızca yayın programında, kulüp / lig duyurusunda veya spor basınında bu maç
+          için açıkça geçiyorsa yaz; ligin genel yayıncısından tahmin etme. Emin değilsen null.
+
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
         - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
         - leaguePosition: lig tablosundaki güncel sırası (lig dışı turnuvadaysa kendi ligindeki sırası).
@@ -143,8 +148,9 @@ public sealed class GeminiAbsenceResearcher(
                       "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "ppda": 9.8, "lastMatchDate": "2026-01-15",
                       "lastMatchCompetition": "..." } ],
           "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
+          "broadcast": "beIN SPORTS 1",
           "sources": [ { "title": "...", "url": "https://..." } ] }
-        Hakem bulunamazsa: "referee": null
+        Hakem bulunamazsa: "referee": null. Yayıncı bulunamazsa: "broadcast": null
         """;
 
     public async Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken ct)
@@ -288,7 +294,7 @@ public sealed class GeminiAbsenceResearcher(
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players));
+            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players), Broadcaster(parsed.Broadcast));
     }
 
     // İki takımın kadrosu (takım adı → kadro). Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
@@ -807,7 +813,18 @@ public sealed class GeminiAbsenceResearcher(
 
     // Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
-        JsonElement? Lineups = null);
+        JsonElement? Lineups = null, string? Broadcast = null);
+
+    // Yayıncı adı: 2-40 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun
+    // açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
+    public static string? Broadcaster(string? raw)
+    {
+        var s = raw?.Trim();
+        if (string.IsNullOrEmpty(s) || s.Length is < 2 or > 40 || s.Contains('\n') || !s.Any(char.IsLetter))
+            return null;
+        string[] unknown = ["null", "none", "unknown", "bilinmiyor", "belli değil", "yok", "n/a"];
+        return unknown.Contains(s, StringComparer.OrdinalIgnoreCase) ? null : s;
+    }
     private sealed record RawForm(string? Team, string? Last5, double? LeaguePosition, double? VenueMatches,
         double? VenueGoalsFor, double? VenueGoalsAgainst, double? XgFor, double? XgAgainst,
         string? LastMatchDate = null, string? LastMatchCompetition = null, double? Ppda = null);

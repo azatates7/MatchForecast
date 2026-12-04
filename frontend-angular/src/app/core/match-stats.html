@@ -1,8 +1,6 @@
 @if (rows().length > 0) {
   <section class="match-stats">
-    <h3 class="section-title">
-      {{ i18n.t('liveStats.title') }} <span class="admin-only-tag">{{ i18n.t('liveStats.adminOnly') }}</span>
-    </h3>
+    <ng-container *ngTemplateOutlet="title" />
     <div class="match-stats-head">
       <span>{{ match().homeTeam }}</span>
       <span>{{ match().awayTeam }}</span>
@@ -20,4 +18,16 @@
       <p class="match-stats-note">{{ i18n.t('liveStats.live') }}</p>
     }
   </section>
+} @else if (!active() || loaded()) {
+  <!-- Başlamamış maçta "başlayınca görünecek", veri gelmediyse "henüz yok" -->
+  <section class="match-stats">
+    <ng-container *ngTemplateOutlet="title" />
+    <p class="match-stats-note">{{ i18n.t(active() ? 'liveStats.noData' : 'liveStats.notStarted') }}</p>
+  </section>
 }
+
+<ng-template #title>
+  <h3 class="section-title">
+    {{ i18n.t('liveStats.title') }} <span class="admin-only-tag">{{ i18n.t('liveStats.adminOnly') }}</span>
+  </h3>
+</ng-template>

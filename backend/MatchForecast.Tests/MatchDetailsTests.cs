@@ -1,7 +1,6 @@
 using System.Text.Json;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Absences;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -9,6 +8,7 @@ using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 

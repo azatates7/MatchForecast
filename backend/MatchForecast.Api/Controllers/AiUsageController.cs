@@ -1,5 +1,4 @@
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
@@ -7,6 +6,7 @@ using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Api.Controllers;
 

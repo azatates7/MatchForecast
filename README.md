@@ -137,32 +137,35 @@ MatchForecast/
 │   │   ├── Controllers/             Auth, Me, FavoriteLeagues, Password, Matches, Cache, Users, Roles, Groups,
 │   │   │                            Permissions, AppSettings, AiUsage, Accuracy, KafkaDlq, Jobs
 │   │   ├── Options/                 Absences, Accuracy, Auth, DailyForecast, Forecast, HealthMonitor, Jwt,
-│   │   │                            Kafka, OddsProvider, RateLimit
+│   │   │                            RateLimit
 │   │   ├── Services/
 │   │   │   ├── AI/                  PoissonMath, CountModels (Dixon-Coles, NB); istemciler Infrastructure'da
 │   │   │   ├── Absences/            GeminiAbsenceResearcher (eksik, hakem + VAR, form, dinlenme), SourceLinkChecker
 │   │   │   ├── Accuracy/            ResultSettlementWorker, ApiFootballResultProvider, AccuracyReportBuilder
-│   │   │   ├── ApiFootball/         IOddsProvider, ApiFootballOddsProvider, ApiFootballQuota, MarketOdds,
-│   │   │   │                        PopularLeagues
 │   │   │   ├── AppSetting/          DatabaseSettings (veritabanı yapılandırma kaynağı)
 │   │   │   ├── Forecast/            ForecastService, ForecastStore, ForecastPrompt, ForecastCatalog, ProjectionBuilder,
 │   │   │   │                        PredictionSelector, MarketBlender, ForecastDailyLimit, DailyForecastJob,
 │   │   │   │                        ForecastPrewarmQueue (+ Worker), AiUsageStore
 │   │   │   ├── Guest/               GuestAccess, GuestUserBootstrapper, MatchDateAccess
 │   │   │   ├── Health/              Database/Redis/Kafka health check'leri, HealthResponseWriter, HealthMonitorService
-│   │   │   ├── Kafka/               KafkaClientFactory, KafkaForecastPublisher, ForecastPersistenceConsumer, KafkaDlqService
+│   │   │   ├── Kafka/               ForecastPersistenceConsumer, KafkaDlqService (yayıncı Infrastructure'da)
 │   │   │   └── Security/            AuthService, JwtTokenService, GoogleIdTokenValidator, PasswordGenerator,
 │   │   │                            AdminUserBootstrapper, TokenCleanUpWorker, PermissionPolicyProvider,
 │   │   │                            PermissionResolver, AdminGuard
 │   │   ├── Program.cs
 │   │   └── appsettings.json
-│   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok; adım adım taşınıyor)
+│   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok)
 │   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Ollama/
 │   │   ├── Email/                   IEmailSender, SMTP, EmailErrorNotifier, StartupNotificationService
 │   │   ├── Links/                   TransfermarktLinks, TransfermarktImportJob
 │   │   ├── Redis/                   RedisCacheService, InMemoryRedisCacheService (testler)
 │   │   ├── Weather/                 IWeatherProvider, OpenMeteoWeatherProvider
-│   │   └── Options/                 Ai, Redis, Smtp, Transfermarkt, Weather
+│   │   ├── ApiFootball/             IOddsProvider, ApiFootballOddsProvider, ApiFootballQuota, MarketOdds, PopularLeagues,
+│   │   │                            CountryCodes (hakem ülkesi → bayrak kodu)
+│   │   ├── Kafka/                   KafkaClientFactory, KafkaForecastPublisher (DB fallback: anahtarlı IForecastStore)
+│   │   ├── Persistence/             IForecastStore, ForecastRequestInfo, ForecastView (uygulaması Api'de ForecastStore)
+│   │   ├── Referees/                WikidataRefereePhotoProvider (hakem fotoğrafı, Wikimedia Commons)
+│   │   └── Options/                 Ai, Kafka, OddsProvider, Redis, Smtp, Transfermarkt, Weather
 │   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate)
 │   ├── MatchForecast.Models/        Common/ (Lang, StatMetric, MatchStatus, ...), Request/, Response/ (record DTO'lar)
 │   ├── MatchForecast.Data/          Configuration/AppDbContext, Entity/, Migrations/, Seed/ (RoleSeed, PermissionSeed)
@@ -614,7 +617,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 - **Yeni tablo / kolon:** entity ekleyip `dotnet ef migrations add <Ad> --project MatchForecast.Data --startup-project MatchForecast.Api`.
 - **Yeni market:** `ForecastCatalog.cs`'e bir satır + isabet için `PredictionSettler`'a bir satır.
 - **Yeni metrik:** `StatMetric`, `AiStatsResponse`, `ProjectionBuilder.Defs`, `ForecastPrompt` (+ frontend `StatMetric` tipi).
-- **Yeni popüler lig:** `Services/ApiFootball/PopularLeagues.cs` (ülke + lig adı + sıra).
+- **Yeni popüler lig:** `MatchForecast.Infrastructure/ApiFootball/PopularLeagues.cs` (ülke + lig adı + sıra).
 - **Yeni arayüz metni:** iki `messages.ts`'e de (TR ve EN).
 
 ---
@@ -644,11 +647,11 @@ yetki modeli ve yönetim paneli, isabet takibi, Kafka + DLQ yönetimi, Dixon-Col
 hakem, VAR, form, dinlenme), canlı skor, API-Football kota takibi, günlük maç limiti, piyasa karşılaştırması (deneme),
 gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı, "Günün popüler maçları" filtresi, popüler
 takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü, Infrastructure projesi
-(1. adım), hakem ülke bayrağı, maç istatistikleri (yalnızca Admin).
+(AI, e-posta, hava, bağlantılar, Redis, API-Football, Kafka yayıncısı), hakem ülke bayrağı ve fotoğrafı (Wikidata), maç
+istatistikleri (yalnızca Admin).
 
 Sıradaki işler (öneri):
-- [ ] Infrastructure 2. adım: ApiFootball istemcisi ve Kafka yayıncısı (okuyan servis Api'de kalır).
-- [ ] Maç yayıncısı (TV kanalı) ve hakem fotoğrafı: API-Football vermiyor; kaynak seçimi gerekiyor.
+- [ ] Maç yayıncısı (TV kanalı): API-Football vermiyor; kaynak seçimi gerekiyor.
 - [ ] Piyasa karşılaştırmasının isabetini ölçmek (model / piyasa / harman Brier skoru); iyi çıkarsa harmanı tahmine
       uygulamak.
 - [ ] Premium üyelik: `forecast.unlimited` veya rol bazında farklı günlük limit.

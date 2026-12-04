@@ -54,13 +54,15 @@ export const isOver = (m: MatchSummary) => OVER.has(m.status)
  * çalışmaz, ekranda yalnızca maç olayları ve bir not görünür.
  * - finished: bitti ya da başlama saatinden 3 saat sonra hâlâ "NS" (canlı takibi yok)
  * - cancelled: ertelendi / iptal / yarıda kaldı
+ * - suspended: kesildi / askıya alındı (INT / SUSP); maç yeniden başlarsa kurallar yeniden uygulanır
  * - late: ikinci yarıda 60. dakika geçti (uzatma, devre arası, penaltılar dahil); dakika yoksa başlamadan bu yana geçen
  *   süreden 15 dk devre arası düşülerek
  */
-export type AnalysisClosed = 'finished' | 'cancelled' | 'late'
+export type AnalysisClosed = 'finished' | 'cancelled' | 'late' | 'suspended'
 
 export function analysisClosed(m: MatchSummary, nowMs: number): AnalysisClosed | null {
   if (['PST', 'CANC', 'ABD'].includes(m.status)) return 'cancelled'
+  if (['INT', 'SUSP'].includes(m.status)) return 'suspended'
   if (isOver(m)) return 'finished'
   const sinceKickoff = (nowMs - Date.parse(m.kickoff)) / 60_000
   if (m.status === 'NS' && sinceKickoff > 180) return 'finished'

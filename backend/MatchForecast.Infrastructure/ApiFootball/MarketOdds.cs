@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace MatchForecast.Api.Services.ApiFootball;
+namespace MatchForecast.Infrastructure.ApiFootball;
 
 /// <param name="Probability">Marjı çıkarılmış olasılık (0-1), bahis şirketlerinin ortalaması</param>
 /// <param name="AverageOdd">Ortalama oran</param>
@@ -17,7 +17,8 @@ public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? 
  * API-Football /odds?fixture={id} cevabını ayrıştırır. Her bahis şirketi için:
  * 1. Oranlar ima edilen olasılığa çevrilir (1 / oran). Toplamları 1'den büyüktür; fark şirketin marjıdır.
  * 2. Aynı pazarın seçenekleri toplamı 1 olacak şekilde orantılı ölçeklenir (marj çıkarılır).
- * Sonra şirketlerin olasılıkları ve oranları ortalanır. Bir pazarın seçeneklerinden biri eksik veya geçersizse o şirketin o pazarı atlanır.
+ * Sonra şirketlerin olasılıkları ve oranları ortalanır. Bir pazarın seçeneklerinden biri eksik veya geçersizse
+ * o şirketin o pazarı atlanır.
  * Pazarlar: Match Winner (id 1: Home/Draw/Away), Goals Over/Under (id 5: Over 2.5/Under 2.5), Both Teams Score (id 8: Yes/No).
  */
 public static class MarketOddsParser

@@ -1,4 +1,4 @@
-namespace MatchForecast.Api.Options;
+namespace MatchForecast.Infrastructure.Options;
 
 // Kafka ayarları. Enabled=false (varsayılan) iken Kafka hiç kullanılmaz: tahminler eskisi gibi doğrudan veritabanına yazılır, producer/consumer kaydedilmez. Böylece testler ve Kafka'sız yerel geliştirme değişmeden çalışır.
 public sealed class KafkaOptions

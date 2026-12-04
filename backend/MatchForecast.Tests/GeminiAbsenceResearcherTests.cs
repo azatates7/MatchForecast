@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using System.Text;
 using MatchForecast.Api.Options;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
@@ -12,6 +11,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 
@@ -563,4 +563,15 @@ public class GeminiAbsenceResearcherTests
         Assert.Equal((5, SquadPlayer.Midfielder), (squad[0].Number, squad[0].Position));
         Assert.Equal(((int?)null, (string?)null, (string?)null), (squad[1].Number, squad[1].Position, squad[1].Photo));
     }
+
+    // Yayıncı: kısa kanal adı kabul edilir; "bilinmiyor" / boş / uzun açıklama atılır.
+    [Theory]
+    [InlineData("beIN SPORTS 1", "beIN SPORTS 1")]
+    [InlineData("  TRT Spor ", "TRT Spor")]
+    [InlineData("null", null)]
+    [InlineData("Bilinmiyor", null)]
+    [InlineData("", null)]
+    [InlineData("Bu maçın yayıncısı henüz açıklanmadı ancak beIN Sports olması bekleniyor", null)]
+    public void Broadcaster_KeepsOnlyShortChannelNames(string? raw, string? expected) =>
+        Assert.Equal(expected, GeminiAbsenceResearcher.Broadcaster(raw));
 }

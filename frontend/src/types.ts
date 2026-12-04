@@ -515,6 +515,8 @@ export interface AbsenceReport {
   form?: TeamForm[] | null
   /** Aynı aramada bulunan muhtemel 11'ler */
   lineups?: TeamLineup[] | null
+  /** Maçı Türkiye'de yayınlayan kanal ("beIN SPORTS 1"); bulunamazsa null (başlıkta gösterilmez). */
+  broadcast?: string | null
 }
 
 /**
@@ -553,6 +555,9 @@ export interface RefereeInfo {
   /** Maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null (gösterilmez). */
   var?: string | null
   avar?: string | null
+  /** Hakem fotoğrafı (Wikimedia Commons) ve atıf / lisans sayfası; bulunamazsa null (gösterilmez). */
+  photo?: string | null
+  photoSource?: string | null
 }
 
 // status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli

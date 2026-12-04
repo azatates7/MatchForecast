@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
@@ -10,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
+using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 

@@ -3,14 +3,20 @@ using MatchForecast.Models.Common;
 namespace MatchForecast.Models.Response;
 
 /*
- * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı) web araması ile taranarak oluşturulur; elle girilmez.
+ * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı)
+ * web araması ile taranarak oluşturulur; elle girilmez.
  * State:
  *   - "Pending": maç gününe Absences:PreliminaryDaysAhead günden fazla var (veya ön bilgi kapalı); arama yapılmaz.
- *   - "Preliminary": maç günü değil; şu ana kadar açıklanan eksikler tarandı (ön bilgi). Günde bir yenilenir (Absences:PreliminaryCacheHours), maç günü ayrıca taranır ("Ready" olur); ekranda "maç günü yeniden kontrol edilecek" notu çıkar.
+ *   - "Preliminary": maç günü değil; şu ana kadar açıklanan eksikler tarandı (ön bilgi). Günde bir yenilenir
+ *     (Absences:PreliminaryCacheHours), maç günü ayrıca taranır ("Ready" olur); ekranda "maç günü yeniden kontrol
+ *     edilecek" notu çıkar.
  *   - "Ready": maç günü tarandı; Players boş olabilir (resmi açıklamada eksik bulunamadı).
  *   - "Unavailable": özellik kapalı ya da arama başarısız; model ve ekran bu konuda varsayım yapmaz.
- * Referee: aynı aramada (ön bilgi veya maç günü) bulunan hakem bilgisi (ek arama yapılmaz). Bulunamadıysa null; o durumda ekranda hakem bölümü ve prompt'ta hakem satırı olmaz. Sources her ikisinin kaynaklarını içerir.
- * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz; liste boşsa prompt'ta form satırı olmaz.
+ * Broadcast: maçı Türkiye'de yayınlayan kanal ("beIN SPORTS 1"); aynı aramada bulunur, emin olunmazsa null. Başlıkta gösterilir.
+ * Referee: aynı aramada (ön bilgi veya maç günü) bulunan hakem bilgisi (ek arama yapılmaz). Bulunamadıysa null; o durumda ekranda
+ * hakem bölümü ve prompt'ta hakem satırı olmaz. Sources her ikisinin kaynaklarını içerir.
+ * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz;
+ * liste boşsa prompt'ta form satırı olmaz.
  * Lineups: aynı aramada bulunan basının muhtemel 11'leri (Kind = "Probable"); bulunamayan takım listede yer almaz.
  */
 public sealed record AbsenceReport(
@@ -20,7 +26,8 @@ public sealed record AbsenceReport(
     DateTimeOffset? CheckedAt,
     RefereeInfo? Referee = null,
     IReadOnlyList<TeamForm>? Form = null,
-    IReadOnlyList<TeamLineup>? Lineups = null)
+    IReadOnlyList<TeamLineup>? Lineups = null,
+    string? Broadcast = null)
 {
     public const string Pending = "Pending";
     public const string Preliminary = "Preliminary";
@@ -56,7 +63,10 @@ public sealed record TeamAbsence(string Team, string Player, string Status, Loca
  * Ortalamalar maç başınadır; Matches bunların dayandığı maç sayısı (tercihen bu sezon, tüm organizasyonlar).
  * Strictness kodda sarı kart ortalamasından hesaplanır (modelin yorumuna bırakılmaz):
  *   "Strict" (>= 5.0 sarı), "Lenient" (< 3.5 sarı), arası "Balanced"; ortalama yoksa null.
- * Var / Avar: maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null. Yalnızca ekranda gösterilir, tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
+ * Var / Avar: maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null. Yalnızca ekranda gösterilir,
+ * tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
+ * Photo / PhotoSource: hakem fotoğrafı ve Wikimedia Commons atıf sayfası; önbellekte saklanmaz, tahmin gösterilirken
+ * eklenir (ForecastService.WithRefereePhotoAsync). Bulunamazsa null.
  */
 public sealed record RefereeInfo(
     string Name,
@@ -68,7 +78,9 @@ public sealed record RefereeInfo(
     LocalizedText? Style,
     string? Strictness,
     string? Var = null,
-    string? Avar = null)
+    string? Avar = null,
+    string? Photo = null,
+    string? PhotoSource = null)
 {
     public const string Strict = "Strict";
     public const string Balanced = "Balanced";
@@ -88,8 +100,10 @@ public sealed record RefereeInfo(
  * - Last5: son 5 resmi maç, en yeni önce, W/D/L harfleriyle (ör. "WWDLW").
  * - Venue*: bu maçtaki sahaya göre; ev sahibi için iç saha, deplasman takımı için deplasman maçları.
  *   VenueMatches bu ortalamaların dayandığı maç sayısı. Xg* aynı maçların beklenen gol (xG) ortalamaları.
- * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar); dinlenme süresi bundan kodda hesaplanır. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
- * - Ppda: bu sezon rakibin kendi yarı sahasındaki pas sayısının, takımın savunma aksiyonuna (müdahale, top kapma, faul) oranı. Düşük değer yoğun pres demektir (ör. 8 yoğun, 15+ pasif). Bulunamadıysa null.
+ * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
+ *   dinlenme süresi bundan kodda hesaplanır. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
+ * - Ppda: bu sezon rakibin kendi yarı sahasındaki pas sayısının, takımın savunma aksiyonuna (müdahale, top kapma,
+ *   faul) oranı. Düşük değer yoğun pres demektir (ör. 8 yoğun, 15+ pasif). Bulunamadıysa null.
  */
 public sealed record TeamForm(
     string Team,

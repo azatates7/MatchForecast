@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Dış servis istemcileri (AI sağlayıcıları, SMTP, hava durumu, Transfermarkt, Redis) ve ayarları.
-    Api bu projeye bağlıdır; bu proje Api'ye bağlanmaz (iş mantığı Api'de kalır). Adım adım taşınıyor:
-    1. adım AI, Email, Weather, Links, Redis; sırada ApiFootball ve Kafka yayıncısı var.
+    Dış servis istemcileri ve ayarları: AI sağlayıcıları, SMTP, hava durumu, Transfermarkt, Redis (1. adım);
+    API-Football ve Kafka yayıncısı (2. adım). Api bu projeye bağlıdır; bu proje Api'ye bağlanmaz (iş mantığı,
+    Kafka okuyucusu, DLQ ve işler Api'de kalır). Tahmin kaydı sözleşmesi (IForecastStore) Persistence altındadır.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
     <!-- Transfermarkt içe aktarma işi Hangfire özniteliklerini kullanır; sürüm Api'deki Hangfire.AspNetCore ile aynı -->
     <PackageReference Include="Hangfire.Core" Version="1.8.17" />
     <PackageReference Include="StackExchange.Redis" Version="3.3.1" />

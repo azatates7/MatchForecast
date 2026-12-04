@@ -9,11 +9,12 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 using MatchForecast.Infrastructure.Redis;
-using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Persistence;
 
 namespace MatchForecast.Tests;
 
@@ -350,6 +351,8 @@ public class ForecastServiceTests
     [InlineData("NS", null, 200, "finished")]   // 3 saat sonra hâlâ NS
     [InlineData("PST", null, -60, "cancelled")]
     [InlineData("CANC", null, 30, "cancelled")]
+    [InlineData("INT", 69, 85, "suspended")]    // kesinti (hava, saha olayı)
+    [InlineData("SUSP", 20, 25, "suspended")]   // askıya alındı: ilk yarıda bile kapalı
     public void ClosedReason_FollowsStatusAndMinute(string status, int? elapsed, int minutesSinceKickoff, string? expected)
     {
         var now = DateTimeOffset.Now;

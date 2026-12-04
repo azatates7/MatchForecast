@@ -2,11 +2,11 @@ using System.Globalization;
 using System.Text.Json;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
-using MatchForecast.Api.Options;
+using MatchForecast.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Redis;
 
-namespace MatchForecast.Api.Services.ApiFootball;
+namespace MatchForecast.Infrastructure.ApiFootball;
 
 // API-Football (api-sports.io v3) üzerinden fikstürleri ve maç öncesi oranları çeker; kota için sonuçlar Redis'te önbelleğe alınır.
 public sealed class ApiFootballOddsProvider(

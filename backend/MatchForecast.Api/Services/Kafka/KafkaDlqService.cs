@@ -6,6 +6,8 @@ using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Kafka;
 
 namespace MatchForecast.Api.Services.Kafka;
 

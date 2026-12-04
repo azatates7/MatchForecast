@@ -1,4 +1,4 @@
-namespace MatchForecast.Api.Services.ApiFootball;
+namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
  * API-Football ülke adı (İngilizce, ör. hakem alanındaki "Halil Umut Meler, Turkey") → bayrak kodu.

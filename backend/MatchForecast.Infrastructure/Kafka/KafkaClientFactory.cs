@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Confluent.Kafka;
-using MatchForecast.Api.Options;
+using MatchForecast.Infrastructure.Options;
 
-namespace MatchForecast.Api.Services.Kafka;
+namespace MatchForecast.Infrastructure.Kafka;
 
 // Producer / consumer / admin client ayarları tek yerde; publisher, consumer ve health check aynı ayarları kullanır.
 public static class KafkaClientFactory

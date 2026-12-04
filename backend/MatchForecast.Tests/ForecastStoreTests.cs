@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Xunit;
 using MatchForecast.Common.Enums;
 using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Persistence;
 
 namespace MatchForecast.Tests;
 

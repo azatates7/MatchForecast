@@ -1,7 +1,8 @@
-namespace MatchForecast.Api.Options;
+namespace MatchForecast.Infrastructure.Options;
 
 /*
- * - QuotaWarnPercent: API-Football günlük kotasından kalan istek bu yüzdeye (veya altına) inince yöneticiye günde bir kez uyarı maili gider; kota tamamen bitince ayrıca bir mail daha. 0 = uyarı yok. Varsayılan 20 (ücretsiz planda 20 istek).
+ * - QuotaWarnPercent: API-Football günlük kotasından kalan istek bu yüzdeye (veya altına) inince yöneticiye günde bir kez
+ *   uyarı maili gider; kota tamamen bitince ayrıca bir mail daha. 0 = uyarı yok. Varsayılan 20 (ücretsiz planda 20 istek).
  */
 public sealed class OddsProviderOptions
 {

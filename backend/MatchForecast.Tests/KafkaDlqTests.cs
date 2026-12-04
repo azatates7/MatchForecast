@@ -6,6 +6,7 @@ using MatchForecast.Data.Seed;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc.Testing;
+using MatchForecast.Infrastructure.Kafka;
 
 namespace MatchForecast.Tests;
 

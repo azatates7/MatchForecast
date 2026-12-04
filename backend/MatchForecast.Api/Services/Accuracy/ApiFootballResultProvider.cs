@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MatchForecast.Api.Options;
 using Microsoft.Extensions.Options;
+using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Api.Services.Accuracy;
 

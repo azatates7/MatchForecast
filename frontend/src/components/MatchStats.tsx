@@ -10,34 +10,50 @@ const STATS_REFRESH_MS = 60_000
 /*
  * Maç istatistikleri (kadroların altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul,
  * kart). Şimdilik yalnızca Admin (App canStats verir; API de diğerlerine 403 döner). Canlı ya da bitmiş maçta
- * gösterilir, canlıda dakikada bir yenilenir. Hata olursa veya veri yoksa bölüm gizli kalır.
+ * gösterilir, canlıda dakikada bir yenilenir. Başlamamış maçta "maç başlayınca görünecek", veri gelmezse "henüz yok"
+ * notu çıkar (bölümün yeri ve yetkisi maç öncesinde de görülebilsin).
  * Angular karşılığı: frontend-angular/src/app/components/match-stats.ts
  */
 export default function MatchStats({ match }: { match: MatchSummary }) {
   const { t } = useI18n()
   const [stats, setStats] = useState<MatchStatistics | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const active = isLive(match) || isFinished(match)
   const live = isLive(match)
 
   useEffect(() => {
     setStats(null)
+    setLoaded(false)
     if (!active) return
     let cancelled = false
-    const load = () => getMatchStatistics(match.id).then(s => { if (!cancelled) setStats(s ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+    const load = () => getMatchStatistics(match.id)
+      .then(s => { if (!cancelled) setStats(s ?? null) })
+      .catch(() => { /* "henüz yok" notu gösterilir */ })
+      .finally(() => { if (!cancelled) setLoaded(true) })
     load()
     const timer = live ? setInterval(load, STATS_REFRESH_MS) : undefined
     return () => { cancelled = true; clearInterval(timer) }
   }, [match.id, active, live])
 
-  if (!active || stats === null) return null
-  const rows = statisticsRows(stats)
-  if (rows.length === 0) return null
+  const rows = stats ? statisticsRows(stats) : []
+  const title = (
+    <h3 className="section-title">
+      {t('liveStats.title')} <span className="admin-only-tag">{t('liveStats.adminOnly')}</span>
+    </h3>
+  )
+  if (!active || rows.length === 0) {
+    if (active && !loaded) return null
+    return (
+      <section className="match-stats">
+        {title}
+        <p className="match-stats-note">{t(active ? 'liveStats.noData' : 'liveStats.notStarted')}</p>
+      </section>
+    )
+  }
 
   return (
     <section className="match-stats">
-      <h3 className="section-title">
-        {t('liveStats.title')} <span className="admin-only-tag">{t('liveStats.adminOnly')}</span>
-      </h3>
+      {title}
       <div className="match-stats-head">
         <span>{match.homeTeam}</span>
         <span>{match.awayTeam}</span>

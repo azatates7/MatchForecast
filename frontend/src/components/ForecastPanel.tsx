@@ -375,6 +375,13 @@ function Referee({ referee, country }: { referee: RefereeInfo; country?: string 
       <h3 className="section-title">{t('referee.title')}</h3>
       <div className="referee-card">
         <div className="referee-head">
+          {referee.photo && (
+            <a className="referee-photo" href={referee.photoSource ?? referee.photo} target="_blank" rel="noopener noreferrer"
+              title={t('referee.photoCredit')}>
+              <img src={referee.photo} alt={referee.name} loading="lazy"
+                onError={e => { e.currentTarget.parentElement!.style.display = 'none' }} />
+            </a>
+          )}
           <span className="referee-name">{referee.name}</span>
           {country && (
             <span className="referee-country" title={countryLabel(country)}>
@@ -691,9 +698,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
         </h2>
-        {/* Başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
-        {weather && (
+        {/* Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
+        {(weather || forecast?.absences?.broadcast) && (
           <p className="fixture-meta">
+            {forecast?.absences?.broadcast && (
+              <span className="fixture-broadcast" title={t('fixture.broadcastTitle')}>📺 {forecast.absences.broadcast}</span>
+            )}
             {weather && (
               <span className="fixture-weather" title={t('weather.title')}>
                 {weatherInfo(weather.weatherCode).icon} {Math.round(weather.temperature)}°C · {t(weatherInfo(weather.weatherCode).key)}

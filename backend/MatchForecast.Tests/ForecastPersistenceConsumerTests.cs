@@ -13,6 +13,8 @@ using Moq;
 using Xunit;
 using MatchForecast.Common.Enums;
 using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.Persistence;
 
 namespace MatchForecast.Tests;
 
