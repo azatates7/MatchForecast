@@ -605,7 +605,13 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-center .fixture-final { margin-top: 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
 
 /* Stat ve başlama saatindeki hava: başlığın altında tek satır, dar ekranda alt alta */
-.fixture-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1rem; margin: 0.75rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.fixture-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1rem; max-width: 46rem; margin: 0 0 2rem; font-size: 0.85rem; color: var(--muted); }
+/* Hava satırı varken başlıkla arası kısalır; altındaki maç öncesi notu (negatif üst boşluklu) satırın üzerine binmez. */
+.fixture-board:has(+ .fixture-meta) { margin-bottom: 0.6rem; }
+.fixture-center:has(.fixture-venue) { padding-top: 0; }
+/* Stat: saatin / skorun üstünde, küçük; uzun adlar alt satıra iner, orta sütunu genişletmez. Kopyalamaya girmez. */
+.fixture-center .fixture-venue { max-width: 13rem; margin-bottom: 0.4rem; font-family: var(--font-body, inherit); font-size: 0.75rem; font-weight: 400; line-height: 1.3; color: var(--muted); text-align: center; white-space: normal; user-select: none; }
+@media (max-width: 560px) { .fixture-center .fixture-venue { max-width: 6.5rem; font-size: 0.7rem; } }
 .fixture-meta > span { white-space: nowrap; }
 .weather-severe { padding: 0.1rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-weight: 600; }
 @media (max-width: 560px) { .fixture-meta > span { white-space: normal; text-align: center; } }

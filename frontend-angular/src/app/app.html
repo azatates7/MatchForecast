@@ -68,8 +68,8 @@
             [value]="query()"
             (input)="query.set($any($event.target).value)"
           />
-          <!-- Misafir: API yalnızca Süper Lig döndürdüğü için lig seçimi gösterilmez. -->
-          @if (!restricted()) {
+          <!-- Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). -->
+          @if (!restricted() && isAdmin()) {
             <app-league-filter
               [options]="leagueOptions()"
               [selected]="leagues()"

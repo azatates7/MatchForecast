@@ -5,8 +5,11 @@ namespace MatchForecast.Api.Services.ApiFootball;
 /*
  * Popüler ligler, ülke + lig adı çiftiyle ve öncelik sırasıyla. Yalnızca ad yetmez: API-Football'da "Premier League"
  * Ermenistan, Etiyopya, Ukrayna gibi pek çok ülkede, "Ligue 1" Cezayir'de, "Serie A" Brezilya'da da vardır.
- * Avrupa kupalarının ülkesi "World"dür. Rank küçük olan daha popülerdir; listede olmayan lig popüler sayılmaz (null).
- * Süper Lig gece analizinde ayrıca (tamamı) alındığı için listede en üstte durur; popüler 10 kontenjanından düşülür.
+ * Avrupa ve dünya kupalarının (milli takım turnuvaları dahil) ülkesi "World"dür. Rank küçük olan daha popülerdir; listede olmayan lig popüler sayılmaz (null).
+ * Süper Lig ve Türkiye Kupası gece analizinde ayrıca (tamamı) alındığı için listede en üstte durur; popüler
+ * DailyForecast:PopularCount (20) kontenjanından düşülmez.
+ * Sıralama: büyük turnuvalar ve UEFA ülke sıralamasındaki ilk 5 lig, sonra Avrupa kupaları ve diğer büyük ligler, sonra ulusal kupalar ve Avrupa dışı büyük ligler.
+ * Adlar API-Football'daki adlardır; emin olunmayanlar GET /leagues?country=... ile doğrulanmalıdır.
  */
 public static class PopularLeagues
 {
@@ -19,6 +22,11 @@ public static class PopularLeagues
         ("Turkey", "Turkiye Kupasi", 0),
         ("Turkey", "Turkish Cup", 0),
         ("Turkey", "Cup", 0),
+
+        // Milli takım büyük turnuvaları (dönemleri geldiğinde)
+        ("World", "World Cup", 1),
+        ("World", "Euro Championship", 1),
+
         ("World", "UEFA Champions League", 1),
         ("England", "Premier League", 2),
         ("Spain", "La Liga", 3),
@@ -28,9 +36,35 @@ public static class PopularLeagues
         ("France", "Ligue 1", 7),
         ("World", "UEFA Europa Conference League", 8),
         ("World", "UEFA Conference League", 8),
+        ("World", "UEFA Nations League", 8),
+        ("World", "UEFA Super Cup", 8),
+        ("World", "FIFA Club World Cup", 8),
         ("Netherlands", "Eredivisie", 9),
         ("Portugal", "Primeira Liga", 10),
+        ("Belgium", "Jupiler Pro League", 11),
         ("England", "Championship", 11),
+
+        // Büyük ulusal kupalar
+        ("England", "FA Cup", 12),
+        ("Spain", "Copa del Rey", 12),
+        ("Italy", "Coppa Italia", 12),
+        ("Germany", "DFB Pokal", 12),
+        ("France", "Coupe de France", 13),
+        ("England", "League Cup", 13),
+        ("Netherlands", "KNVB Beker", 14),
+        ("Portugal", "Taça de Portugal", 14),
+
+        // Avrupa dışı büyük ligler ve kupalar
+        ("Saudi-Arabia", "Pro League", 14),
+        ("Brazil", "Serie A", 15),
+        ("World", "CONMEBOL Libertadores", 15),
+        ("Argentina", "Liga Profesional Argentina", 16),
+        ("USA", "Major League Soccer", 16),
+        ("Mexico", "Liga MX", 17),
+        ("Brazil", "Copa Do Brasil", 17),
+        ("Scotland", "Premiership", 17),
+
+        ("Turkey", "1. Lig", 18),
     ];
 
     // Gece işinde Süper Lig gibi her maçı alınan yerli kupa (sayı sınırına girmez).

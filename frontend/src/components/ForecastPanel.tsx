@@ -657,6 +657,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
             coach={forecast?.coaches?.home ?? null} showCoach={!!forecast} />
           <span className="fixture-center">
+            {/* Stat saatin / skorun üstünde; başlık kopyalanınca karışmasın diye seçilemez (aria-hidden: başlık adı takımlar). */}
+            {match.venueName && (
+              <span className="fixture-venue" aria-hidden="true" title={t('fixture.venueTitle')}>
+                🏟️ {match.venueName}{match.venueCity ? `, ${match.venueCity}` : ''}
+              </span>
+            )}
             {final
               ? <span className="fixture-score" aria-label={t('matches.score', { home: final[0], away: final[1] })}>{final[0]} – {final[1]}</span>
               : score
@@ -673,14 +679,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
         </h2>
-        {/* Stat ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
-        {(match.venueName || weather) && (
+        {/* Başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
+        {weather && (
           <p className="fixture-meta">
-            {match.venueName && (
-              <span className="fixture-venue" title={t('fixture.venueTitle')}>
-                🏟️ {match.venueName}{match.venueCity ? `, ${match.venueCity}` : ''}
-              </span>
-            )}
             {weather && (
               <span className="fixture-weather" title={t('weather.title')}>
                 {weatherInfo(weather.weatherCode).icon} {Math.round(weather.temperature)}°C · {t(weatherInfo(weather.weatherCode).key)}

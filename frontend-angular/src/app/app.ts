@@ -77,6 +77,8 @@ export class App {
 
   // Misafir: yalnızca bugünün Süper Lig maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
   protected readonly isGuest = computed(() => this.me()?.roles.includes('Guest') ?? false);
+  // "Tüm ligler" seçimi yalnızca Admin'e görünür; diğer kullanıcılarda liste hep tüm ligleri gösterir.
+  protected readonly isAdmin = computed(() => this.me()?.roles.includes('Admin') ?? false);
   // Rol bilgisi gelene kadar misafire kapalı alanlar (tarih okları, cache, lig filtresi) gösterilmez; misafir onları bir an bile görmesin.
   protected readonly restricted = computed(() => this.isGuest() || (this.me() === null && !this.meFailed()));
   // Önbelleği Sil yalnızca cache.clear yetkisi olana görünür (Admin dahil; API de aynı yetkiyi ister).

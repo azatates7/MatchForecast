@@ -69,6 +69,8 @@ export default function App() {
 
   // Misafir: yalnızca bugünün Süper Lig maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
   const isGuest = me?.roles.includes('Guest') ?? false
+  // "Tüm ligler" seçimi yalnızca Admin'e görünür; diğer kullanıcılarda liste hep tüm ligleri gösterir.
+  const isAdmin = me?.roles.includes('Admin') ?? false
   // Rol bilgisi gelene kadar misafire kapalı alanlar (tarih okları, cache, lig filtresi) gösterilmez; misafir onları bir an bile görmesin.
   const restricted = isGuest || (me === null && !meFailed)
   // Önbelleği Sil yalnızca cache.clear yetkisi olana görünür (Admin dahil; API de aynı yetkiyi ister).
@@ -450,8 +452,8 @@ export default function App() {
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
-            {/* Misafir: API yalnızca Süper Lig döndürdüğü için lig seçimi gösterilmez. */}
-            {!restricted && (
+            {/* Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). */}
+            {!restricted && isAdmin && (
               <LeagueFilter
                 options={leagueOptions}
                 selected={leagues}
