@@ -702,7 +702,11 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         {(weather || forecast?.absences?.broadcast) && (
           <p className="fixture-meta">
             {forecast?.absences?.broadcast && (
-              <span className="fixture-broadcast" title={t('fixture.broadcastTitle')}>📺 {forecast.absences.broadcast}</span>
+              <span className="fixture-broadcast" title={t('fixture.broadcastTitle')}>
+                <svg className="tv-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"
+                  strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="18" height="12" rx="2.5" /><path d="m8.5 3 3.5 4 3.5-4" /></svg>
+                {forecast.absences.broadcast}
+              </span>
             )}
             {weather && (
               <span className="fixture-weather" title={t('weather.title')}>
@@ -745,7 +749,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <PeriodSummaries f={forecast} />
 
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
-            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry} />}
+            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />
             {canStats && match && <MatchStats match={match} />}

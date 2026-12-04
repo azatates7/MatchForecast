@@ -67,6 +67,8 @@ public sealed record TeamAbsence(string Team, string Player, string Status, Loca
  * tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
  * Photo / PhotoSource: hakem fotoğrafı ve Wikimedia Commons atıf sayfası; önbellekte saklanmaz, tahmin gösterilirken
  * eklenir (ForecastService.WithRefereePhotoAsync). Bulunamazsa null.
+ * Country: hakemin ülkesinin bayrak kodu ("tr", "gb-eng"), web aramasından. Ekranda önce API-Football'daki ülke
+ * (MatchSummary.RefereeCountry) kullanılır; API ülke vermezse bu.
  */
 public sealed record RefereeInfo(
     string Name,
@@ -80,7 +82,8 @@ public sealed record RefereeInfo(
     string? Var = null,
     string? Avar = null,
     string? Photo = null,
-    string? PhotoSource = null)
+    string? PhotoSource = null,
+    string? Country = null)
 {
     public const string Strict = "Strict";
     public const string Balanced = "Balanced";

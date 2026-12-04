@@ -558,6 +558,8 @@ export interface RefereeInfo {
   /** Hakem fotoğrafı (Wikimedia Commons) ve atıf / lisans sayfası; bulunamazsa null (gösterilmez). */
   photo?: string | null
   photoSource?: string | null
+  /** Hakemin ülkesinin bayrak kodu (web aramasından); API-Football ülke vermezse kullanılır. */
+  country?: string | null
 }
 
 // status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli

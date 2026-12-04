@@ -377,6 +377,18 @@ public class GeminiAbsenceResearcherTests
         Assert.Null(other.YellowPerMatch);
     }
 
+    // Hakemin ülkesi web aramasından: tanınan ülke adı bayrak koduna çevrilir, tanınmayan / boş null.
+    [Theory]
+    [InlineData("Turkey", "tr")]
+    [InlineData("Netherlands", "nl")]
+    [InlineData("Atlantis", null)]
+    [InlineData(null, null)]
+    public void ParseReferee_MapsCountryToFlagCode(string? country, string? expected)
+    {
+        var json = country is null ? """{ "name": "Ozan Ergün" }""" : $$"""{ "name": "Ozan Ergün", "country": "{{country}}" }""";
+        Assert.Equal(expected, GeminiAbsenceResearcher.ParseReferee(Referee(json), "Ozan Ergun")!.Country);
+    }
+
     [Fact]
     public void ParseReferee_ReadsVarOfficials_AndDropsInvalidOnes()
     {
@@ -574,4 +586,17 @@ public class GeminiAbsenceResearcherTests
     [InlineData("Bu maçın yayıncısı henüz açıklanmadı ancak beIN Sports olması bekleniyor", null)]
     public void Broadcaster_KeepsOnlyShortChannelNames(string? raw, string? expected) =>
         Assert.Equal(expected, GeminiAbsenceResearcher.Broadcaster(raw));
+
+    // Model broadcast'ı dizi ya da nesne olarak yazsa da ilk metin alınır; cevabın geri kalanı bozulmaz.
+    [Theory]
+    [InlineData("\"beIN SPORTS 1\"", "beIN SPORTS 1")]
+    [InlineData("[\"beIN SPORTS 1\", \"beIN SPORTS 1 HD\"]", "beIN SPORTS 1")]
+    [InlineData("{ \"tr\": \"TRT Spor\" }", "TRT Spor")]
+    [InlineData("null", null)]
+    [InlineData("42", null)]
+    public void Broadcaster_AcceptsStringArrayOrObject(string json, string? expected)
+    {
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(expected, GeminiAbsenceResearcher.Broadcaster((JsonElement?)doc.RootElement));
+    }
 }

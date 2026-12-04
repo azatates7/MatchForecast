@@ -1020,7 +1020,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .referee-name { font-weight: 600; }
 /* Başlık altı: yayıncı kanalı (hava durumunun önünde). */
-.fixture-broadcast { font-weight: 600; color: var(--ink); }
+.fixture-broadcast { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; color: var(--ink); }
+.tv-icon { width: 1.05rem; height: 1.05rem; flex-shrink: 0; color: var(--pitch); }
 /* Hakem fotoğrafı (Wikimedia Commons): yuvarlak küçük görsel; tıklayınca atıf / lisans sayfası açılır. */
 .referee-photo { display: inline-flex; flex-shrink: 0; }
 .referee-photo img { width: 2.6rem; height: 2.6rem; border-radius: 50%; object-fit: cover; object-position: top; box-shadow: 0 0 0 1px var(--line); }

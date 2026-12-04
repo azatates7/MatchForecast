@@ -112,12 +112,16 @@ public sealed class GeminiAbsenceResearcher(
         - var / avar: bu maça atanan VAR ve AVAR (yardımcı VAR) hakemlerinin adı. Orta hakemle aynı atama duyurusunda yer
           alır (Türkiye: TFF'nin haftalık hakem atamaları; spor basını "VAR'da ... görev yapacak" diye yazar). Açıklanmadıysa
           veya emin değilsen null yaz; tahmin etme.
+        - country: hakemin bağlı olduğu ülke / federasyon, İngilizce ülke adıyla (ör. "Turkey", "Netherlands", "England").
+          Bilmiyorsan null yaz; ligin ülkesinden tahmin etme (yabancı hakem atanmış olabilir).
         - Hakem bilgisinin kaynaklarını da sources listesine ekle.
 
         Yayın:
         - broadcast: bu maçı Türkiye'de canlı yayınlayan TV kanalı veya platform, kanal numarasıyla (ör. "beIN SPORTS 1",
           "TRT Spor", "Exxen", "S Sport Plus"). Yalnızca yayın programında, kulüp / lig duyurusunda veya spor basınında bu maç
           için açıkça geçiyorsa yaz; ligin genel yayıncısından tahmin etme. Emin değilsen null.
+          Yalnızca Türkiye'deki yayıncı: maçın kendi ülkesindeki kanal (ör. Hollanda'da ESPN, İngiltere'de Sky Sports)
+          Türkiye yayıncısı değildir; Türkiye'deki yayıncıyı bulamadıysan null yaz. Tek bir metin yaz (liste değil).
 
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
         - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
@@ -143,7 +147,7 @@ public sealed class GeminiAbsenceResearcher(
         JSON şeması:
         { "players": [ { "team": "...", "player": "...", "playerId": 123, "status": "Suspended|NotInSquad|Injured|Doubtful", "reason": "...", "reasonEn": "..." } ],
           "referee": { "name": "...", "matches": 12, "yellowPerMatch": 4.8, "redPerMatch": 0.2, "penaltiesPerMatch": 0.3,
-                       "foulsPerMatch": 27.5, "style": "...", "styleEn": "...", "var": "...", "avar": "..." },
+                       "foulsPerMatch": 27.5, "style": "...", "styleEn": "...", "var": "...", "avar": "...", "country": "Turkey" },
           "form": [ { "team": "...", "last5": "WWDLW", "leaguePosition": 3, "venueMatches": 8, "venueGoalsFor": 2.1,
                       "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "ppda": 9.8, "lastMatchDate": "2026-01-15",
                       "lastMatchCompetition": "..." } ],
@@ -656,7 +660,8 @@ public sealed class GeminiAbsenceResearcher(
             style.Tr.Length == 0 ? null : style,
             RefereeInfo.StrictnessFor(yellow),
             varName,
-            avarName);
+            avarName,
+            Country: CountryCodes.FromName(obj.Country));
     }
 
     // VAR/AVAR adı: makul uzunlukta, harf içeren ve orta hakemle aynı kişi olmayan bir ad; değilse null.
@@ -813,7 +818,22 @@ public sealed class GeminiAbsenceResearcher(
 
     // Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
-        JsonElement? Lineups = null, string? Broadcast = null);
+        JsonElement? Lineups = null, JsonElement? Broadcast = null);
+
+    /*
+     * broadcast alanı model cevabında metin beklenir ama dizi (["beIN SPORTS 1"]) ya da nesne de gelebilir. Alan
+     * JsonElement okunur: tür beklenmedik olsa da cevabın geri kalanı (eksikler, hakem, form) kaybolmaz. Metin ya da
+     * dizinin / nesnenin ilk metni alınır.
+     */
+    public static string? Broadcaster(JsonElement? raw) => raw switch
+    {
+        { ValueKind: JsonValueKind.String } s => Broadcaster(s.GetString()),
+        { ValueKind: JsonValueKind.Array } a => Broadcaster(a.EnumerateArray().FirstOrDefault(x => x.ValueKind == JsonValueKind.String) is
+            { ValueKind: JsonValueKind.String } first ? first.GetString() : null),
+        { ValueKind: JsonValueKind.Object } o => Broadcaster(o.EnumerateObject().Select(p => p.Value)
+            .FirstOrDefault(x => x.ValueKind == JsonValueKind.String) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null),
+        _ => null
+    };
 
     // Yayıncı adı: 2-40 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun
     // açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
@@ -829,7 +849,8 @@ public sealed class GeminiAbsenceResearcher(
         double? VenueGoalsFor, double? VenueGoalsAgainst, double? XgFor, double? XgAgainst,
         string? LastMatchDate = null, string? LastMatchCompetition = null, double? Ppda = null);
     private sealed record RawReferee(string? Name, double? Matches, double? YellowPerMatch, double? RedPerMatch,
-        double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn, string? Var = null, string? Avar = null);
+        double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn, string? Var = null, string? Avar = null,
+        string? Country = null);
     private sealed record RawSource(string? Title, string? Url);
     private sealed record RawPlayer(string? Team, string? Player, string? Status, string? Reason, string? ReasonEn, double? PlayerId = null);
 }
