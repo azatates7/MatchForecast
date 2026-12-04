@@ -62,7 +62,7 @@ public class DailyForecastJobTests
             Match(20, "Premier League", "Armenia"),
             Match(21, "Premier League", "Ethiopia"),
             Match(22, "Ligue 1", "Algeria"),
-            Match(23, "Serie A", "Brazil"),
+            Match(23, "Serie A", "Ecuador"),   // Brezilya Serie A artık popüler; aynı adlı başka ülke ligi
             Match(24, "Premier League", "England"),
         };
 

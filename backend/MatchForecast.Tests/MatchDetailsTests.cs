@@ -53,14 +53,25 @@ public class MatchDetailsTests
         using var doc = JsonDocument.Parse("""
             { "response": [
               { "name": "Eski Hoca", "career": [ { "team": { "id": 645 }, "start": "2020-07-01", "end": "2022-06-30" } ] },
-              { "name": "O. Buruk", "career": [ { "team": { "id": 645 }, "start": "2022-06-10", "end": null },
+              { "name": "O. Buruk", "firstname": "Okan", "lastname": "Buruk", "career": [ { "team": { "id": 645 }, "start": "2022-06-10", "end": null },
                                                  { "team": { "id": 1 }, "start": "2018-01-01", "end": "2022-06-01" } ] },
               { "name": "Başka Takımda", "career": [ { "team": { "id": 7 }, "start": "2024-01-01", "end": null } ] } ] }
             """);
 
-        Assert.Equal("O. Buruk", ApiFootballOddsProvider.ParseCoach(doc.RootElement, 645));
+        Assert.Equal("Okan Buruk", ApiFootballOddsProvider.ParseCoach(doc.RootElement, 645));
         Assert.Null(ApiFootballOddsProvider.ParseCoach(doc.RootElement, 999));
     }
+
+    [Theory]
+    [InlineData("O. Buruk", "Okan", "Okan Buruk")]
+    [InlineData("J. Mourinho", "José Mário", "José Mourinho")]          // uzun resmi ad yerine yalnızca ilk ad
+    [InlineData("İ. Palut", "İlhan", "İlhan Palut")]
+    [InlineData("Pep Guardiola", "Josep", "Pep Guardiola")]             // kısaltma değil: olduğu gibi
+    [InlineData("O. Buruk", "Ahmet", "O. Buruk")]                       // baş harf uyuşmuyor: dokunma
+    [InlineData("O. Buruk", null, "O. Buruk")]                          // firstname yok
+    [InlineData("  ", "Okan", null)]
+    public void CoachName_ExpandsOnlyTheInitial(string? name, string? firstName, string? expected) =>
+        Assert.Equal(expected, ApiFootballOddsProvider.CoachName(name, firstName));
 
     // ---- Resmi 11 (/fixtures/lineups) ----
 

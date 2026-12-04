@@ -129,7 +129,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<string?> GetCoachAsync(int teamId, CancellationToken ct)
     {
-        var key = $"coach:v1:{teamId}";
+        var key = $"coach:v2:{teamId}"; // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk")
         var cached = await cache.GetAsync<CachedCoach>(key);
         if (cached is not null)
             return cached.Name;
@@ -144,7 +144,7 @@ public sealed class ApiFootballOddsProvider(
     private sealed record CachedCoach(string? Name);
 
     /*
-     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
+     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o. * Ad: "name" baş harfli kısaltmadır ("O. Buruk"); baş harf "firstname"in ilk kelimesiyle açılır ("Okan Buruk", CoachName).
      */
     public static string? ParseCoach(JsonElement root, int teamId)
     {
@@ -157,7 +157,7 @@ public sealed class ApiFootballOddsProvider(
         (string? Name, string Start) best = (null, "");
         foreach (var c in response.EnumerateArray())
         {
-            var name = OptionalString(c, "name")?.Trim();
+            var name = CoachName(OptionalString(c, "name"), OptionalString(c, "firstname"));
             if (string.IsNullOrEmpty(name))
                 continue;
 
@@ -175,6 +175,26 @@ public sealed class ApiFootballOddsProvider(
                 best = (name, start);
         }
         return best.Name;
+    }
+
+    /*
+     * "O. Buruk" + firstname "Okan" → "Okan Buruk". firstname / lastname birleştirilmez: resmi tam adlar çok uzun olabilir
+     * ("José Mário" + "dos Santos Mourinho Félix"); burada yalnızca kısaltılmış ilk ad açılır → "José Mourinho".
+     * Baş harf firstname'in ilk harfiyle uyuşmazsa ya da name kısaltma değilse (ör. "Pep Guardiola") name olduğu gibi kalır.
+     */
+    public static string? CoachName(string? name, string? firstName)
+    {
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name))
+            return null;
+
+        var dot = name.IndexOf(". ", StringComparison.Ordinal);
+        var first = firstName?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        if (dot != 1 || first is null || first.Length < 2 || char.ToUpperInvariant(first[0]) != char.ToUpperInvariant(name[0]))
+            return name;
+
+        var surname = name[(dot + 2)..].Trim();
+        return surname.Length == 0 ? name : $"{first} {surname}";
     }
 
     public async Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct)

@@ -15,6 +15,20 @@ stages:
     - script: dotnet test backend/MatchForecast.Tests/MatchForecast.Tests.csproj -c Release
       displayName: Backend testleri
 
+  # Frontend: derleme hatası, tip hatası, bozuk Angular testi ya da React / Angular arasında farklılaşmış paylaşılan dosya varsa Deploy başlamaz. Backend işiyle paralel çalışır (ajanda iki iş için yer varsa). Yerelde aynısı: scripts/check.sh
+  - job: Frontend
+    steps:
+    - task: UseNode@1
+      inputs: { version: 22.x }   # Dockerfile'larla aynı sürüm (node:22-alpine)
+    - script: bash scripts/check-shared.sh
+      displayName: Paylaşılan dosyalar (React <-> Angular)
+    - script: npm ci --no-audit --no-fund && npm run build
+      workingDirectory: frontend
+      displayName: React derleme (tsc + vite)
+    - script: npm ci --no-audit --no-fund && npx ng build && npx ng test --watch=false
+      workingDirectory: frontend-angular
+      displayName: Angular derleme + birim testleri
+
 - stage: Deploy
   dependsOn: Test
   jobs:

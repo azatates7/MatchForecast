@@ -61,7 +61,7 @@ public class MatchEventsTests
 
         var events = ApiFootballOddsProvider.ParseEvents(root, Match, [Lineup("Hertha", 41, 42, 45)]);
 
-        Assert.Equal(new[] { ("G. Nilsson", "S. Gronning"), ("F. Alfa", "J. Thorsteinsson"), ("Yedek", "G. Nilsson") },
+        Assert.Equal(new (string?, string?)[] { ("G. Nilsson", "S. Gronning"), ("F. Alfa", "J. Thorsteinsson"), ("Yedek", "G. Nilsson") },
             events.Select(e => (e.Player, e.Related)));
         Assert.All(events, e => Assert.Equal(MatchEventTypes.Substitution, e.Type));
     }

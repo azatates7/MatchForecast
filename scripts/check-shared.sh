@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# React (frontend) ve Angular (frontend-angular) arasında aynı tutulması gereken dosyaları karşılaştırır.
+# Fark varsa farkı yazdırır ve 1 ile çıkar (pipeline ve check.sh bunu hata sayar).
+# Biçim: "react_dosyası angular_dosyası [atlanacak_baş_satır_sayısı]"; baştaki satırlar import / başlık farkı içindir.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+R=frontend/src
+A=frontend-angular/src
+PAIRS=(
+  "$R/types.ts $A/app/core/types.ts 0"
+  "$R/api.ts $A/app/core/api.ts 0"
+  "$R/Absences.ts $A/app/core/absences.ts 0"
+  "$R/Market.ts $A/app/core/market.ts 0"
+  "$R/AdminView.ts $A/app/core/admin-view.ts 0"
+  "$R/styles.css $A/styles.css 0"
+  "$R/i18n/messages.ts $A/app/core/i18n/messages.ts 2"
+  "$R/components/MatchStatus.tsx $A/app/core/match-status.ts 3"
+)
+
+failed=0
+for pair in "${PAIRS[@]}"; do
+  read -r react angular skip <<<"$pair"
+  if ! diff -u --label "$react" --label "$angular" <(tail -n +"$((skip + 1))" "$react") <(tail -n +"$((skip + 1))" "$angular"); then
+    echo "FARKLI: $react <-> $angular" >&2
+    failed=1
+  fi
+done
+
+if [ "$failed" -eq 0 ]; then echo "Paylaşılan dosyalar aynı (${#PAIRS[@]} çift)."; fi
+exit "$failed"

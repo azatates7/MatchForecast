@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Push öncesi kontroller (scripts/check.sh). Etkinleştirmek için bir kez: git config core.hooksPath .githooks
+# Acil durumda atlamak için: git push --no-verify
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
