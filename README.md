@@ -254,6 +254,9 @@ saati) zamanında çalışır.
   `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Şampiyonlar Ligi, Premier League, La Liga, Serie A,
   Bundesliga, Avrupa Ligi, Ligue 1, Konferans Ligi, Eredivisie, Primeira Liga, Championship). Böylece ör. Ermenistan
   "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
+- API planlı saatte kapalıysa (deploy, yeniden başlatma) kaçan çalışma açılışta telafi edilir
+  (`DailyForecastCatchUpService`): açılıştan 1 dk sonra bugünün geçmiş son planlı saatinden sonra başlamış çalışma yoksa
+  (`job_runs` ve Hangfire'ın son tetiklemesi) iş bir kez kuyruğa eklenir. Gece yarısından sonra ilk saate kadar telafi yapılmaz.
 - Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** önce bu maçların
   önbellekteki tahminlerini siler (✓ hemen kalkar), sonra sırayla **yeniden üretir** (✓ maç maç geri gelir).
 - **Çalışma saatleri** yönetim panelinden saat + dakika seçilerek eklenir/kaldırılır; günde 1-6 kez çalışabilir. Her saat
@@ -613,9 +616,19 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## Bilinen sorunlar
 
-- `Services/Guest/*` dosyalarının namespace'i `MatchForecast.Api.Services.Security.Guest` (klasörle uyumsuz).
-- Gece analizi bellek içi Hangfire kullandığı için API tam çalışma saatinde kapalıysa o çalışma kaçar.
-- Penaltı isabeti ölçülmüyor (maç sonucunda penaltı bilgisi için ek API isteği gerekir).
+- Redis'e ulaşılamazsa tahmin önbelleği ve günlük maç sınırı devre dışı kalır (fail-open): aynı maçı her açış yeni
+  bir AI çağrısı yapar ve sınır uygulanmaz; kesinti uzarsa AI maliyeti artar. Kayıt doğrulaması da (bekleyen kayıt
+  Redis'te) bu sürede tamamlanamaz.
+- Tek örnek varsayımı: Hangfire bellek içi, rate limiting ve maç başına üretim kilidi (FixtureLocks) süreç içinde
+  tutulur. API birden fazla örnekle çalıştırılırsa işler ve AI çağrıları çift yapılabilir.
+- Migration'lar deploy'da otomatik uygulanmaz; yeni migration içeren sürümde `dotnet ef database update` elle çalıştırılmalı.
+- Canlı / biten maçta `fixtures?id=` cevabı olay ve istatistikleri de içerdiği halde `fixtures/events` ve
+  `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
+- Kayıt doğrulama e-postası istek içinde gönderilir; SMTP yavaşsa "Doğrulama kodu gönder" o kadar bekler.
+- Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
+  tahmininin isabeti bilinçli olarak ölçülmez.
+- React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.
+- `SampleItems` (örnek CRUD, `sample_items` tablosu) başlangıç şablonundan kalma; arayüzde kullanılmıyor.
 
 ---
 
@@ -625,12 +638,12 @@ Tamamlananlar: Redis, rate limiting, Docker, Supabase, kimlik doğrulama, misafi
 e-posta bildirimi, dış izleme (UptimeRobot), ayarların veritabanına taşınması, çoklu dil, favori ligler, tahmin kaydı,
 yetki modeli ve yönetim paneli, isabet takibi, Kafka + DLQ yönetimi, Dixon-Coles / negatif binom, web araması (eksik,
 hakem, VAR, form, dinlenme), canlı skor, API-Football kota takibi, günlük maç limiti, piyasa karşılaştırması (deneme),
-gece maç analizi (Hangfire), ikinci yarı gol ve penaltı, "Günün seçilen maçları" filtresi.
+gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı, "Günün popüler maçları" filtresi, popüler
+takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü.
 
 Sıradaki işler (öneri):
 - [ ] Piyasa karşılaştırmasının isabetini ölçmek (model / piyasa / harman Brier skoru); iyi çıkarsa harmanı tahmine
       uygulamak.
 - [ ] Premium üyelik: `forecast.unlimited` veya rol bazında farklı günlük limit.
-- [ ] Pipeline'a Angular build adımı ve ortak frontend dosyaları için `diff` kontrolü (bozuk kod sunucuya ulaşmasın).
 - [ ] Migration'ları deploy adımında otomatik uygulamak.
 - [ ] Lig ortalamaları ve kalibrasyon (isabet verisi biriktikçe).

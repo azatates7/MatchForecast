@@ -1,5 +1,5 @@
 using System.Globalization;
-using MatchForecast.Api.Services.Security.Guest;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;

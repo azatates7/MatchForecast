@@ -176,3 +176,35 @@ public class DailyForecastJobTests
         Assert.Equal(expected, PopularLeagues.Rank(Match(1, league, country)));
     }
 }
+
+// Açılışta kaçan gece analizinin telafisi (DailyForecastCatchUpService.MissedRun). Saatler İstanbul (+03:00).
+public class DailyForecastCatchUpTests
+{
+    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+    private static readonly IReadOnlyList<TimeOnly> Times = [new(0, 15), new(12, 15)];
+    private static DateTimeOffset At(int day, int hour, int minute) => new(2026, 12, day, hour, minute, 0, TimeSpan.FromHours(3));
+
+    [Fact]
+    public void MissedRun_ReturnsLatestPassedSlot_WhenNoRunSinceThen()
+    {
+        // 13:00'te açıldı; son çalışma dün 12:15 → bugünün 12:15'i kaçmış (00:15 de kaçmış ama tek telafi yeter).
+        Assert.Equal(At(4, 12, 15), DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 13, 0), At(3, 12, 16)));
+        // Hiç çalışma kaydı yok.
+        Assert.Equal(At(4, 0, 15), DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 9, 0), null));
+    }
+
+    [Fact]
+    public void MissedRun_ReturnsNull_WhenRunAfterSlotExists()
+    {
+        Assert.Null(DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 13, 0), At(4, 12, 15)));
+        // Elle çalıştırma da sayılır (planlı saatten sonra başladıysa).
+        Assert.Null(DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 9, 0), At(4, 8, 30)));
+    }
+
+    [Fact]
+    public void MissedRun_ReturnsNull_BeforeFirstSlotOfTheDay()
+    {
+        // 00:10: bugünün ilk saati (00:15) gelmedi; dünün 12:15'i kaçmış olsa da bugünün maçlarını kapsamaz.
+        Assert.Null(DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 0, 10), At(3, 0, 15)));
+    }
+}

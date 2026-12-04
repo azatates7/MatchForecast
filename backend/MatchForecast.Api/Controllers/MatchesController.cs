@@ -4,11 +4,11 @@ using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Redis;
 using MatchForecast.Api.Services.Security;
-using MatchForecast.Api.Services.Security.Guest;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Api.Controllers;
 

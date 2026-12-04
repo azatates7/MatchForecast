@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Security.Claims;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Redis;
 using MatchForecast.Api.Services.Security;
-using MatchForecast.Api.Services.Security.Guest;
 using MatchForecast.Data.Seed;
 using Microsoft.Extensions.Options;
 

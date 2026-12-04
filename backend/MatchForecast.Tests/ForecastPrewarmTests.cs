@@ -3,7 +3,6 @@ using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Redis;
-using MatchForecast.Api.Services.Security.Guest;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -11,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
+using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Tests;
 

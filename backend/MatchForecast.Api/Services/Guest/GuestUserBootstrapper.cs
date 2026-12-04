@@ -4,7 +4,7 @@ using MatchForecast.Data.Seed;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace MatchForecast.Api.Services.Security.Guest;
+namespace MatchForecast.Api.Services.Guest;
 
 /*
  * Misafir kullanıcısı. Guest:UserName / Guest:Email ayarları (.env / user-secrets) doluysa ve bu kullanıcı adıyla bir kullanıcı yoksa açılışta bir kez oluşturulur ve yalnızca Guest rolü verilir. Kullanıcı varsa hiçbir şey yapmaz.

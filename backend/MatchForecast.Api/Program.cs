@@ -36,8 +36,8 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MatchForecast.Data.Entity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using MatchForecast.Api.Services.Security.Guest;
 using MatchForecast.Api.Services.Kafka;
+using MatchForecast.Api.Services.Guest;
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 logger.Debug("Initializing MatchForecast API host...");
@@ -51,7 +51,8 @@ try
     builder.Host.UseNLog();
 
     /*
-     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
+     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün
+     * builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
      * Ortamdan yalnızca ConnectionStrings:Supabase ve AppSettings:EncryptionKey okunur (bkz. DatabaseSettings).
      */
     var settingsCrypto = await DatabaseSettings.LoadAsync(builder, logger);
@@ -147,7 +148,8 @@ try
 
     /*
      * i18n: Accept-Language başlığına göre CurrentUICulture ayarlanır (tr veya en; desteklenmeyen/eksikse tr).
-     * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
+     * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri
+     * (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
      */
     // İstek dışındaki işler (ön ısıtma, arka plan servisleri) makinenin diline göre değil, varsayılan dilde (tr) çalışsın.
     CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr");
@@ -231,7 +233,9 @@ try
     }
 
     /*
-     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
+     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece
+     * testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz
+     * (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
      */
     builder.Services.AddOptions<SmtpOptions>()
         .Bind(builder.Configuration.GetSection(SmtpOptions.Section))
@@ -332,7 +336,8 @@ try
             c.DefaultRequestHeaders.Add("x-goog-api-key", g.ApiKey);
     });
 
-    // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz, yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
+    // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz,
+    // yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
     builder.Services.AddHttpClient<ISourceLinkChecker, SourceLinkChecker>(c =>
         {
             c.Timeout = TimeSpan.FromSeconds(5);
@@ -355,7 +360,9 @@ try
     builder.Services.AddHostedService<ForecastPrewarmWorker>();
 
     /*
-     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API tam çalışma saatinde kapalıysa o geceki çalışma kaçar (admin paneli → Zamanlanmış işler → Şimdi çalıştır).
+     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir
+     * recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API
+     * tam çalışma saatinde kapalıysa o geceki çalışma kaçar (admin paneli → Zamanlanmış işler → Şimdi çalıştır).
      * Hangfire dashboard açılmaz; durum admin panelindeki sekmeden (GET /api/admin/jobs/daily-forecasts) ve loglardan izlenir.
      */
     builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
@@ -381,6 +388,8 @@ try
         builder.Services.AddScoped<DailyForecastJob>();
         builder.Services.AddScoped<PreMatchRefreshJob>();
         builder.Services.AddScoped<HalfTimeAnalysisJob>();
+        // API planlı saatte kapalıysa kaçan gece analizini açılışta bir kez telafi eder (bellek içi Hangfire bunu yapamaz).
+        builder.Services.AddHostedService<DailyForecastCatchUpService>();
     }
 
     // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
@@ -410,7 +419,8 @@ try
     var rateLimit = builder.Configuration.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
 
     /*
-     * İstemci IP'si. Cloudflare -> cloudflared -> nginx -> API zincirinde bağlantı adresi (ve X-Forwarded-For'un son değeri) cloudflared container'ıdır; herkes aynı IP'yi paylaşır ve limit tüm site için ortak olurdu. Cloudflare gerçek IP'yi
+     * İstemci IP'si. Cloudflare -> cloudflared -> nginx -> API zincirinde bağlantı adresi (ve X-Forwarded-For'un son değeri)
+     * cloudflared container'ıdır; herkes aynı IP'yi paylaşır ve limit tüm site için ortak olurdu. Cloudflare gerçek IP'yi
      * CF-Connecting-IP ile gönderir; nginx bu header'ı olduğu gibi iletir.
      */
     string ClientIp(HttpContext http) =>
@@ -532,7 +542,8 @@ try
         HalfTimeAnalysisJob.Register(recurring,
             app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
 
-        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).
+        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa
+        // alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).
         if (app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TransfermarktOptions>>().Value.ImportOnStartup)
         {
             try

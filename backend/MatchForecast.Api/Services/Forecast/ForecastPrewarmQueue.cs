@@ -3,8 +3,8 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Redis;
-using MatchForecast.Api.Services.Security.Guest;
 using Microsoft.Extensions.Options;
+using MatchForecast.Api.Services.Guest;
 
 namespace MatchForecast.Api.Services.Forecast;
 

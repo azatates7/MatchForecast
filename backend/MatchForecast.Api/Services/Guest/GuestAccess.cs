@@ -3,7 +3,7 @@ using MatchForecast.Common;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 
-namespace MatchForecast.Api.Services.Security.Guest;
+namespace MatchForecast.Api.Services.Guest;
 
 /*
  * Misafir (Guest rolü) kısıtları. Frontend'deki gizleme yalnızca görünüm içindir; asıl kontrol burada, API tarafında yapılır.
