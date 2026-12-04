@@ -1,6 +1,7 @@
 using System.Globalization;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,11 +21,17 @@ public sealed class MeController(AppDbContext db) : ControllerBase
         var roles = User.FindAll(JwtTokenService.RoleClaimType).Select(x => x.Value).ToList();
         var permissions = User.FindAll(JwtTokenService.PermissionClaimType).Select(x => x.Value).ToList();
 
-        // Görünen ad token'da yok; veritabanından okunur. Kullanıcı bulunamazsa kullanıcı adıyla devam edilir.
-        string? displayName = null;
+        // Görünen ad ve e-posta token'da yok; veritabanından okunur. Kullanıcı bulunamazsa kullanıcı adıyla devam edilir.
+        // Misafirin e-postası gösterilmez (ortak hesap).
+        string? displayName = null, email = null;
         if (int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
-            displayName = await db.Users.AsNoTracking().Where(x => x.Id == id).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
+        {
+            var row = await db.Users.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new { x.DisplayName, x.Email }).FirstOrDefaultAsync(ct);
+            displayName = row?.DisplayName;
+            email = roles.Contains(RoleNames.Guest) || string.IsNullOrWhiteSpace(row?.Email) ? null : row.Email;
+        }
 
-        return new MeResponse(userName, displayName, roles, permissions);
+        return new MeResponse(userName, displayName, roles, permissions, email);
     }
 }

@@ -88,6 +88,9 @@ export class App {
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
+  // Listedeki ✓ (analiz hazır) yalnızca Admin'e gösterilir.
+  private static readonly NoneAnalyzed: ReadonlySet<number> = new Set();
+  protected readonly visibleAnalyzed = computed(() => (this.isAdmin() ? this.analyzed() : App.NoneAnalyzed));
   // "Günün popüler maçları" filtresi açık başlar (ana sayfa önce popüler maçları gösterir); düğmeyle tüm maçlara geçilir.
   protected readonly onlyPicked = signal(true);
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.

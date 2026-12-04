@@ -31,7 +31,12 @@
           <span [class]="cacheState().error ? 'cache-msg cache-msg-error' : 'cache-msg'" role="status">{{ cacheState().message }}</span>
         }
         @if (me(); as user) {
-          <span class="user-name">{{ user.displayName || user.userName }}</span>
+          <span class="user-info">
+            <span class="user-name">{{ user.displayName || user.userName }}</span>
+            @if (user.email) {
+              <span class="user-email" [title]="user.email">{{ user.email }}</span>
+            }
+          </span>
         }
         @if (canAdmin()) {
           <button type="button" class="cache-btn" (click)="showAdmin() ? backToMatches() : openAdmin()">
@@ -107,7 +112,7 @@
             [fetchedAt]="fetchedAt()"
             [now]="now()"
             [emptyText]="onlyPicked() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
-            [analyzedIds]="analyzed()"
+            [analyzedIds]="visibleAnalyzed()"
             [showTeamIds]="isAdmin()"
             (select)="selectMatch($event)"
           />

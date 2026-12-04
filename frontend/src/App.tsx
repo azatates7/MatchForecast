@@ -420,7 +420,12 @@ export default function App() {
           {cacheState.message && (
             <span className={cacheState.error ? 'cache-msg cache-msg-error' : 'cache-msg'} role="status">{cacheState.message}</span>
           )}
-          {me && <span className="user-name">{me.displayName || me.userName}</span>}
+          {me && (
+            <span className="user-info">
+              <span className="user-name">{me.displayName || me.userName}</span>
+              {me.email && <span className="user-email" title={me.email}>{me.email}</span>}
+            </span>
+          )}
           {canAdmin && (
             <button type="button" className="cache-btn" onClick={showAdmin ? backToMatches : openAdmin}>
               {t(showAdmin ? 'admin.back' : 'admin.open')}
@@ -488,7 +493,7 @@ export default function App() {
               fetchedAt={fetchedAt}
               now={now}
               emptyText={onlyPicked ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
-              analyzedIds={analyzed}
+              analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
             />
           </section>

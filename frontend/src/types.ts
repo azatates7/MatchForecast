@@ -233,6 +233,8 @@ export interface MeResponse {
   roles: string[]
   /** Etkin yetki anahtarları (ör. "cache.clear"); token yenilenince güncellenir */
   permissions: string[]
+  /** Üst barda adın altında gösterilir; misafirde ve e-postası olmayan hesapta null */
+  email?: string | null
 }
 
 /** API ile aynı kural: Admin her yetkiye sahiptir. Yalnızca görünüm içindir; asıl kontrol API'dedir. */
