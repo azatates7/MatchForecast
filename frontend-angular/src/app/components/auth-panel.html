@@ -10,6 +10,18 @@
       @case ('forgot') { <p class="auth-intro">{{ i18n.t('auth.intro.forgot') }}</p> }
       @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
       @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
+      @case ('verifyEmail') { <p class="auth-intro">{{ i18n.t('auth.intro.verifyEmail', { email: pendingEmail() }) }}</p> }
+    }
+
+    @if (mode() === 'verifyEmail') {
+      <label class="login-field">
+        <span>{{ i18n.t('auth.code') }}</span>
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" required autofocus
+          class="code-input" [value]="code()" (input)="setCode($any($event.target).value)" />
+      </label>
+      <p class="auth-countdown" [class.is-expired]="codeExpired()" role="timer" aria-live="off">
+        {{ codeExpired() ? i18n.t('auth.codeExpired') : i18n.t('auth.codeExpiresIn', { time: countdown() }) }}
+      </p>
     }
 
     @if (mode() === 'twoFactor') {
@@ -57,7 +69,7 @@
       </label>
     }
 
-    @if (mode() !== 'forgot' && mode() !== 'twoFactor') {
+    @if (mode() !== 'forgot' && mode() !== 'twoFactor' && mode() !== 'verifyEmail') {
       <label class="login-field">
         <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
         <input
@@ -108,7 +120,7 @@
       <p class="note-error" role="alert">{{ state().error }}</p>
     }
 
-    <button type="submit" class="cache-btn login-btn" [disabled]="state().loading">{{ submitLabel() }}</button>
+    <button type="submit" class="cache-btn login-btn" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
 
     @if (mode() === 'login') {
       @if (googleClientId() || guestLoginEnabled()) {
@@ -125,6 +137,11 @@
       <div class="auth-links">
         <button type="button" class="link-btn" (click)="switchTo('forgot')">{{ i18n.t('auth.forgot') }}</button>
         <button type="button" class="link-btn" (click)="switchTo('register')">{{ i18n.t('auth.register') }}</button>
+      </div>
+    } @else if (mode() === 'verifyEmail') {
+      <div class="auth-links">
+        <button type="button" class="link-btn" (click)="resendCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
+        <button type="button" class="link-btn" (click)="editSignUp()">{{ i18n.t('auth.editSignUp') }}</button>
       </div>
     } @else {
       <div class="auth-links">

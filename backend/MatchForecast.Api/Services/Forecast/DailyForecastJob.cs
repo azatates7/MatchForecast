@@ -4,9 +4,11 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.ApiFootball;
 using MatchForecast.Api.Services.Redis;
 using MatchForecast.Api.Services.Security.Guest;
+using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace MatchForecast.Api.Services.Forecast;
@@ -15,6 +17,8 @@ namespace MatchForecast.Api.Services.Forecast;
  * Gece maç analizi (Hangfire recurring job, DailyForecast:Cron; varsayılan her gün 00:15, İstanbul saati).
  * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden
  *   DailyForecast:PopularCount (20) maç.
+ *   popular_teams tablosundaki takımların maçları da (hazırlık hariç) lig ne olursa olsun alınır, kontenjana sayılmaz.
+ *   Tablo her çalışmada okunur; panelden eklenen takım bir sonraki çalışmada geçerlidir.
  *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
  *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç
  *   yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
@@ -32,7 +36,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
  *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer
  *   tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
- * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_run_details, JobRunStore)
+ * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore)
  *   yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
 public sealed class DailyForecastJob(
@@ -40,10 +44,11 @@ public sealed class DailyForecastJob(
     ForecastService forecasts,
     IRedisCacheService cache,
     JobRunStore runs,
+    AppDbContext db,
     IOptions<DailyForecastOptions> options,
     ILogger<DailyForecastJob> logger)
 {
-    // Önceki sürümlerin Redis'teki geçmişi; job_run_details tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
+    // Önceki sürümlerin Redis'teki geçmişi; job_runs tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
     public const string HistoryKey = "jobs:daily-forecasts:history";
     public const string LegacyLastRunKey = "jobs:daily-forecasts:last";
     public const string RunningKey = "jobs:daily-forecasts:running";
@@ -61,7 +66,9 @@ public sealed class DailyForecastJob(
         try
         {
             var today = GuestAccess.Today;
-            var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount));
+            var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
+            var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
+                popularTeams);
 
             // Elle yeniden çalıştırma: eski tahminlerin ✓ işareti yeniden üretim başlamadan kalksın.
             if (force)
@@ -109,13 +116,18 @@ public sealed class DailyForecastJob(
     // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca
     // başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine
     // göre), sonra popüler ligler (lig sırası, sonra başlama saati).
-    public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount)
+    public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount,
+        IReadOnlySet<int>? popularTeams = null)
     {
         var upcoming = all
             .Where(m => IstanbulTime.LocalDate(m.Kickoff) == day)
             .Where(m => !MatchStatus.IsLive(m.Status) && !MatchStatus.IsFinished(m.Status))
             .ToList();
-        bool Domestic(MatchSummary m) => GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m);
+        // Popüler takım: lig popüler olmasa da alınır (hazırlık maçı hariç); kontenjana sayılmaz, Süper Lig gibi saat sırasıyla.
+        bool PopularTeam(MatchSummary m) => popularTeams is { Count: > 0 }
+            && (m.HomeTeamId is { } h && popularTeams.Contains(h) || m.AwayTeamId is { } a && popularTeams.Contains(a))
+            && !m.League.Contains("Friendlies", StringComparison.OrdinalIgnoreCase);
+        bool Domestic(MatchSummary m) => GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m) || PopularTeam(m);
         var superLig = upcoming.Where(Domestic).OrderBy(m => m.Kickoff);
         var popular = upcoming
             .Where(m => !Domestic(m) && PopularLeagues.Rank(m) is not null)

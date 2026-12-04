@@ -28,7 +28,8 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     }
 
     /// <summary>
-    /// Kullanıcı adı ve şifre ile access token + refresh token üretir. Hesapta iki adımlı doğrulama açıksa token yerine TwoFactorChallengeResponse döner (kod POST /api/auth/2fa ile gönderilir). Hesap kilitliyse 423.
+    /// Kullanıcı adı ve şifre ile access token + refresh token üretir. Hesapta iki adımlı doğrulama açıksa token yerine
+    /// TwoFactorChallengeResponse döner (kod POST /api/auth/2fa ile gönderilir). Hesap kilitliyse 423.
     /// </summary>
     [HttpPost("token")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)] // IP başına dakikada en fazla TokenPermitLimit deneme; şifre denemeye karşı da koruma.
@@ -72,14 +73,30 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return token;
     }
 
-    /// <summary>Yeni hesap açar ("User" rolüyle) ve doğrudan giriş yapar.</summary>
+    /// <summary>
+    /// Kaydın 1. adımı: bilgileri kontrol eder ve e-postaya 6 haneli kod gönderir (Auth:RegistrationCodeMinutes, 3 dk).
+    /// Kullanıcı henüz oluşturulmaz. 202 + kodun son geçerlilik anı; ad / e-posta alınmışsa 409, geçici e-posta ya da
+    /// gönderim hatasında 400.
+    /// </summary>
     [HttpPost("register")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> Register(RegisterRequest request, CancellationToken ct)
+    public async Task<ActionResult<RegistrationPendingResponse>> Register(RegisterRequest request, CancellationToken ct)
     {
-        var (token, error) = await auth.RegisterAsync(request, ct);
+        var (pending, error, conflict) = await auth.StartRegistrationAsync(request, ct);
+        if (pending is null)
+            return Problem(statusCode: conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest, detail: error);
+
+        return Accepted(pending);
+    }
+
+    /// <summary>Kaydın 2. adımı: kod doğruysa hesabı açar (e-postası doğrulanmış) ve giriş yapar. Hatalı / süresi dolmuş kodda 400.</summary>
+    [HttpPost("register/verify")]
+    [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
+    public async Task<ActionResult<TokenResponse>> VerifyRegistration(VerifyRegistrationRequest request, CancellationToken ct)
+    {
+        var (token, error) = await auth.CompleteRegistrationAsync(request, ct);
         if (token is null)
-            return Problem(statusCode: StatusCodes.Status409Conflict, detail: error);
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
 
         return token;
     }

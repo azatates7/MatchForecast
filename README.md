@@ -352,7 +352,10 @@ eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 **Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
 gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
 diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
-popüler liglerden `DailyForecast:PopularCount` (20) maçı alır. Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
+popüler liglerden `DailyForecast:PopularCount` (20) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
+Zamanlanmış işler → Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
+alınır ve kontenjana sayılmaz. Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında
+görünür. Migration: `AddPopularTeams` (ilk 15 büyük Avrupa kulübüyle). Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
 değer elle güncellenmelidir. Migration: `AddJobRunFixtureIds` (`job_runs.fixture_ids integer[]`).
 
 **Analizi kapalı maçlar:** Bitmiş (ya da başlama saatinden 3 saat sonra hâlâ "NS"), ertelenmiş / iptal edilmiş ve ikinci
@@ -511,7 +514,8 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | Yöntem | Yol | Açıklama |
 |---|---|---|
 | GET | `/api/auth/config` | Giriş ekranı ayarları — anonim |
-| POST | `/api/auth/token`, `/refresh`, `/register`, `/google`, `/guest` | Giriş ve token — anonim |
+| POST | `/api/auth/token`, `/refresh`, `/google`, `/guest` | Giriş ve token — anonim |
+| POST | `/api/auth/register`, `/register/verify` | Kayıt: önce e-postaya 6 haneli kod (202, `Auth:RegistrationCodeMinutes` = 3 dk), kod doğrulanınca hesap açılır ve token döner — anonim |
 | POST | `/api/auth/2fa` | Giriş ikinci adımı (twoFactorToken + kod) — anonim |
 | POST | `/api/auth/forgot-password`, `/reset-password` | Şifre sıfırlama — anonim |
 | POST | `/api/auth/revoke` | Çıkış |
@@ -530,6 +534,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | GET | `/api/accuracy` | İsabet raporu — `accuracy.view` |
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |
 | GET | `/api/admin/jobs/daily-forecasts` | Gece analizi durumu — `jobs.manage` |
+| GET, POST, DELETE | `/api/admin/jobs/popular-teams[/{teamId}]` | Gece analizine her zaman alınan takımlar — `jobs.manage` |
 | POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (✓'i kaldırır, tahminleri yeniden üretir) — `jobs.manage` |
 | PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saatleri `{ "times": ["00:15", "12:15"] }` (1-6) — `jobs.manage` |
 | * | `/api/users`, `/api/roles`, `/api/groups`, `/api/permissions` | Yönetim uçları |
@@ -598,8 +603,6 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 - **Dosya adlarında büyük/küçük harf (Windows):** Docker/Linux harf farkını önemser; diskteki ad, git'teki ad
   (`git ls-files`) ve import aynı olmalı. Harfi değiştirmek için iki adımlı `git mv` kullanın.
-- **Silinen/eski dosyalar:** Angular derleyicisi `src` altındaki tüm `.ts` dosyalarını derler; eski kopya bir bileşen
-  (ör. aynı sınıf adıyla `panel.ts`) build'i bozar. Kullanılmayan dosyalar `git rm` ile silinmeli.
 - **Yeni tablo / kolon:** entity ekleyip `dotnet ef migrations add <Ad> --project MatchForecast.Data --startup-project MatchForecast.Api`.
 - **Yeni market:** `ForecastCatalog.cs`'e bir satır + isabet için `PredictionSettler`'a bir satır.
 - **Yeni metrik:** `StatMetric`, `AiStatsResponse`, `ProjectionBuilder.Defs`, `ForecastPrompt` (+ frontend `StatMetric` tipi).
@@ -610,9 +613,6 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## Bilinen sorunlar
 
-- Gerçek gizli değerler (`Smtp:Password`, `Jwt:SecretKey`) **git geçmişinde** duruyor; değiştirilmeli.
-- `OddsProvider:UseMock` okunmuyor; `MockOddsProvider` ve `PublicOddsProvider` kayıtlı değil.
-- Dosya adında boşluk: `Services/Redis/InMemoryRedisCacheService .cs`.
 - `Services/Guest/*` dosyalarının namespace'i `MatchForecast.Api.Services.Security.Guest` (klasörle uyumsuz).
 - Gece analizi bellek içi Hangfire kullandığı için API tam çalışma saatinde kapalıysa o çalışma kaçar.
 - Penaltı isabeti ölçülmüyor (maç sonucunda penaltı bilgisi için ek API isteği gerekir).

@@ -4,6 +4,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../core/api';
 import type { DailyForecastJobStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
+import { PopularTeamsSection } from './admin-popular-teams';
 
 // İş sürerken ilerleme bu aralıkla yeniden okunur.
 const POLL_MS = 5000;
@@ -13,15 +14,17 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /*
  * Zamanlanmış işler sekmesi (jobs.manage; Admin örtük olarak sahip): gece maç analizi (DailyForecastJob, Hangfire).
- * - Çalışma saatleri: saat + dakika seçilip eklenir, × ile kaldırılır; her değişiklik hemen kaydedilir. Cron'a backend çevirir, her saat ayrı bir job olur (aynı iş günde birden fazla kez çalışabilir).
+ * - Çalışma saatleri: saat + dakika seçilip eklenir, × ile kaldırılır; her değişiklik hemen kaydedilir. Cron'a backend
+ *   çevirir, her saat ayrı bir job olur (aynı iş günde birden fazla kez çalışabilir).
  * - Durum: süren çalışmanın ilerlemesi ve başlatan. Son çalışma: başlangıç, süre, başlatan, maç sayıları.
  * - "Şimdi çalıştır": günün Süper Lig + popüler maçlarının ✓'ini kaldırır ve tahminlerini yeniden üretir.
+ * - Popüler takımlar: her zaman alınacak takımlar (admin-popular-teams).
  * Asıl yetki kontrolü API'dedir (/api/admin/jobs/daily-forecasts). React karşılığı: frontend/src/components/admin/JobsTab.tsx
  */
 @Component({
   selector: 'app-jobs-tab',
   templateUrl: './admin-jobs-tab.html',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, PopularTeamsSection],
 })
 export class JobsTab {
   protected readonly i18n = inject(I18nService);

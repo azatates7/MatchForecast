@@ -4,7 +4,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  MatchEvent, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  MatchEvent, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -85,10 +85,15 @@ export async function completeTwoFactor(twoFactorToken: string, code: string): P
 export const getAuthConfig = async (): Promise<AuthConfigResponse> =>
   readJson<AuthConfigResponse>(await apiFetch('/api/auth/config'))
 
-// Kayıt başarılı olursa doğrudan giriş yapılmış olur.
-export async function register(userName: string, email: string, password: string, displayName: string): Promise<void> {
+// Kayıt iki adımlı: register e-postaya 6 haneli kod gönderir (hesap henüz açılmaz); verifyRegistration kod doğruysa
+// hesabı açar ve doğrudan giriş yapılmış olur. Kod 3 dakika geçerlidir; aynı bilgilerle register yeniden çağrılırsa yeni kod gider.
+export async function register(userName: string, email: string, password: string, displayName: string): Promise<RegistrationPending> {
   const body = { userName, email, password, displayName: displayName || null }
-  saveSession(await readJson<TokenResponse>(await postJson('/api/auth/register', body)))
+  return readJson<RegistrationPending>(await postJson('/api/auth/register', body))
+}
+
+export async function verifyRegistration(email: string, code: string): Promise<void> {
+  saveSession(await readJson<TokenResponse>(await postJson('/api/auth/register/verify', { email, code })))
 }
 
 export async function loginWithGoogle(idToken: string): Promise<TwoFactorChallenge | null> {
@@ -273,6 +278,11 @@ export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/a
 export const runDailyForecastJob = () => request<{ jobId: string }>('/api/admin/jobs/daily-forecasts/run', 'POST')
 export const updateDailyForecastSchedule = (times: string[]) =>
   request<void>('/api/admin/jobs/daily-forecasts/schedule', 'PUT', { times })
+// Gece analizine her zaman alınan takımlar (API-Football takım numarası + ad).
+export const getPopularTeams = () => request<PopularTeam[]>('/api/admin/jobs/popular-teams')
+export const addPopularTeam = (teamId: number, name: string) =>
+  request<PopularTeam>('/api/admin/jobs/popular-teams', 'POST', { teamId, name })
+export const removePopularTeam = (teamId: number) => request<void>(`/api/admin/jobs/popular-teams/${teamId}`, 'DELETE')
 
 // Kendi hesabının iki adımlı doğrulaması (yönetim paneli → Güvenlik).
 export const getTwoFactor = () => request<TwoFactorStatus>('/api/me/2fa')

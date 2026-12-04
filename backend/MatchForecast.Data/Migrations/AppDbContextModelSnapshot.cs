@@ -652,6 +652,124 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("permissions", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.PopularTeam", b =>
+                {
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("TeamId");
+
+                    b.ToTable("popular_teams", "matchforecast");
+
+                    b.HasData(
+                        new
+                        {
+                            TeamId = 541,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Real Madrid"
+                        },
+                        new
+                        {
+                            TeamId = 529,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Barcelona"
+                        },
+                        new
+                        {
+                            TeamId = 530,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Atletico Madrid"
+                        },
+                        new
+                        {
+                            TeamId = 50,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Manchester City"
+                        },
+                        new
+                        {
+                            TeamId = 40,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Liverpool"
+                        },
+                        new
+                        {
+                            TeamId = 42,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Arsenal"
+                        },
+                        new
+                        {
+                            TeamId = 33,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Manchester United"
+                        },
+                        new
+                        {
+                            TeamId = 49,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Chelsea"
+                        },
+                        new
+                        {
+                            TeamId = 157,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Bayern München"
+                        },
+                        new
+                        {
+                            TeamId = 165,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Borussia Dortmund"
+                        },
+                        new
+                        {
+                            TeamId = 85,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Paris Saint Germain"
+                        },
+                        new
+                        {
+                            TeamId = 505,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Inter"
+                        },
+                        new
+                        {
+                            TeamId = 496,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Juventus"
+                        },
+                        new
+                        {
+                            TeamId = 489,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "AC Milan"
+                        },
+                        new
+                        {
+                            TeamId = 492,
+                            CreatedAt = new DateTime(2026, 12, 4, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Napoli"
+                        });
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")

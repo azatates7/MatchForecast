@@ -44,7 +44,8 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
 const FINISHED = new Set(['FT', 'AET', 'PEN'])
 export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
 
-// Oynanması bitmiş ya da oynanmayacak maç (backend MatchStatus.IsFinished ile aynı küme: hükmen, iptal, yarıda kalan, ertelenen dahil). Bu maçlar için yeni analiz yapılmaz; "Yeniden analiz et" gösterilmez.
+// Oynanması bitmiş ya da oynanmayacak maç (backend MatchStatus.IsFinished ile aynı küme: hükmen, iptal, yarıda kalan,
+// ertelenen dahil). Bu maçlar için yeni analiz yapılmaz; "Yeniden analiz et" gösterilmez.
 const OVER = new Set([...FINISHED, 'AWD', 'WO', 'CANC', 'ABD', 'PST'])
 export const isOver = (m: MatchSummary) => OVER.has(m.status)
 

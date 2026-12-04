@@ -487,6 +487,7 @@ export default function App() {
               now={now}
               emptyText={onlyPicked ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
               analyzedIds={analyzed}
+              showTeamIds={isAdmin}
             />
           </section>
   

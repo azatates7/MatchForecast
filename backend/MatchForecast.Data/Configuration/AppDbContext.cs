@@ -42,6 +42,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<JobRunDetails> JobRunDetails => Set<JobRunDetails>();
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
+    public DbSet<PopularTeam> PopularTeams => Set<PopularTeam>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -243,6 +244,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             // Numarası bilinmeyen kulüpler 0 ile tutulduğu için ilk indeks tekil değildir (tekillik içe aktarmada sağlanır).
             e.HasIndex(x => new { x.Kind, x.ApiFootballId });
             e.HasIndex(x => new { x.Kind, x.NameKey });
+        });
+
+        modelBuilder.Entity<PopularTeam>(e =>
+        {
+            e.ToTable("popular_teams");
+            e.HasKey(x => x.TeamId);
+            e.Property(x => x.TeamId).ValueGeneratedNever(); // API-Football numarası
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.CreatedBy).HasMaxLength(50);
+            // İlk liste (migration ile eklenir). Sonrası admin panelinden yönetilir; silinen satırı migration geri eklemez.
+            var seeded = new DateTime(2026, 12, 4, 12, 0, 0);
+            e.HasData(
+                new PopularTeam { TeamId = 541, Name = "Real Madrid", CreatedAt = seeded },
+                new PopularTeam { TeamId = 529, Name = "Barcelona", CreatedAt = seeded },
+                new PopularTeam { TeamId = 530, Name = "Atletico Madrid", CreatedAt = seeded },
+                new PopularTeam { TeamId = 50, Name = "Manchester City", CreatedAt = seeded },
+                new PopularTeam { TeamId = 40, Name = "Liverpool", CreatedAt = seeded },
+                new PopularTeam { TeamId = 42, Name = "Arsenal", CreatedAt = seeded },
+                new PopularTeam { TeamId = 33, Name = "Manchester United", CreatedAt = seeded },
+                new PopularTeam { TeamId = 49, Name = "Chelsea", CreatedAt = seeded },
+                new PopularTeam { TeamId = 157, Name = "Bayern München", CreatedAt = seeded },
+                new PopularTeam { TeamId = 165, Name = "Borussia Dortmund", CreatedAt = seeded },
+                new PopularTeam { TeamId = 85, Name = "Paris Saint Germain", CreatedAt = seeded },
+                new PopularTeam { TeamId = 505, Name = "Inter", CreatedAt = seeded },
+                new PopularTeam { TeamId = 496, Name = "Juventus", CreatedAt = seeded },
+                new PopularTeam { TeamId = 489, Name = "AC Milan", CreatedAt = seeded },
+                new PopularTeam { TeamId = 492, Name = "Napoli", CreatedAt = seeded });
         });
 
         modelBuilder.Entity<JobRunDetails>(e =>

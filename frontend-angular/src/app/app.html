@@ -103,6 +103,7 @@
             [now]="now()"
             [emptyText]="onlyPicked() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
             [analyzedIds]="analyzed()"
+            [showTeamIds]="isAdmin()"
             (select)="selectMatch($event)"
           />
         </section>

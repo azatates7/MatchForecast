@@ -29,7 +29,8 @@ export interface MatchSummary {
 }
 
 /**
- * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan / değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
+ * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan /
+ * değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
  */
 export interface MatchEvent {
   minute: number
@@ -462,6 +463,14 @@ export interface DailyForecastProgress {
   current: string | null
 }
 
+/** Gece analizine her zaman alınan takım (GET /api/admin/jobs/popular-teams). createdBy: ekleyen; ilk listede null. */
+export interface PopularTeam {
+  teamId: number
+  name: string
+  createdAt: string
+  createdBy: string | null
+}
+
 export interface DailyForecastJobStatus {
   enabled: boolean
   /** Her gün çalışma saatleri, sıralı ("00:15", "12:15") */
@@ -488,7 +497,9 @@ export interface KafkaDlqReplayResult {
   failed: number
 }
 
-// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport). state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
+// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
+// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -503,7 +514,9 @@ export interface AbsenceReport {
 }
 
 /**
- * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L. venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması. lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
+ * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L.
+ * venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması.
+ * lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
  */
 export interface TeamForm {
   team: string
@@ -521,7 +534,8 @@ export interface TeamForm {
 }
 
 /**
- * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı. strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
+ * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.
+ * strictness backend'de sarı kart ortalamasından hesaplanır: Strict >= 5, Lenient < 3.5, arası Balanced.
  */
 export interface RefereeInfo {
   name: string
@@ -537,7 +551,8 @@ export interface RefereeInfo {
   avar?: string | null
 }
 
-// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
+// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli
+// playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
 export interface TeamAbsence {
   team: string
   player: string
@@ -635,6 +650,13 @@ export interface AccuracyReport {
 // ---- İki adımlı doğrulama (/api/auth/2fa, /api/me/2fa) ----
 
 /** Şifre (veya Google) doğru ama 2FA açık: token yerine bu döner; kod completeTwoFactor ile gönderilir. */
+/** POST /api/auth/register (202): kod e-postaya gönderildi; expiresAt'e kadar /register/verify ile girilmeli. */
+export interface RegistrationPending {
+  email: string
+  expiresAt: string
+  codeLength: number
+}
+
 export interface TwoFactorChallenge {
   twoFactorRequired: true
   twoFactorToken: string

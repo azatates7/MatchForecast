@@ -16,11 +16,11 @@ public interface IMatchResultProvider
 }
 
 /*
- * API-Football fixtures?ids=1-2-3 (en fazla 20 id). Fikstür listesindeki (IOddsProvider) sağlayıcıdan ayrıdır:
- * o arayüzün sahte/ESPN uygulamaları da var, sonuç toplama yalnızca API-Football ile yapılır.
+ * API-Football fixtures?ids=1-2-3 (en fazla 20 id). Fikstür listesini sağlayan IOddsProvider'dan ayrı bir arayüzdür.
  * Skor kaynağı score.fulltime / score.halftime: uzatmalı (AET) ve penaltılı (PEN) maçlarda da 90 dakikanın skorudur;
  * "goals" alanı uzatma gollerini de içerdiği için kullanılmaz.
- * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" dizisi de gelir (ek istek yok). İstatistik tüm maçı kapsar; uzatmalı maçlarda 90 dakikaya ayrılamadığı için kullanılmaz (null).
+ * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" dizisi de gelir (ek istek yok). İstatistik tüm maçı kapsar;
+ * uzatmalı maçlarda 90 dakikaya ayrılamadığı için kullanılmaz (null).
  */
 public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProviderOptions> options, ILogger<ApiFootballResultProvider> logger)
     : IMatchResultProvider

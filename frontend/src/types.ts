@@ -463,6 +463,14 @@ export interface DailyForecastProgress {
   current: string | null
 }
 
+/** Gece analizine her zaman alınan takım (GET /api/admin/jobs/popular-teams). createdBy: ekleyen; ilk listede null. */
+export interface PopularTeam {
+  teamId: number
+  name: string
+  createdAt: string
+  createdBy: string | null
+}
+
 export interface DailyForecastJobStatus {
   enabled: boolean
   /** Her gün çalışma saatleri, sıralı ("00:15", "12:15") */
@@ -642,6 +650,13 @@ export interface AccuracyReport {
 // ---- İki adımlı doğrulama (/api/auth/2fa, /api/me/2fa) ----
 
 /** Şifre (veya Google) doğru ama 2FA açık: token yerine bu döner; kod completeTwoFactor ile gönderilir. */
+/** POST /api/auth/register (202): kod e-postaya gönderildi; expiresAt'e kadar /register/verify ile girilmeli. */
+export interface RegistrationPending {
+  email: string
+  expiresAt: string
+  codeLength: number
+}
+
 export interface TwoFactorChallenge {
   twoFactorRequired: true
   twoFactorToken: string

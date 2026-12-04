@@ -16,12 +16,14 @@ interface Props {
   emptyText?: string
   /** Tahmini önbellekte hazır (anında açılan) maçlar; sağda küçük bir işaretle gösterilir */
   analyzedIds?: ReadonlySet<number>
+  /** Admin: takım adının yanında API-Football takım numarası (Popüler takımlar listesine eklemek için) */
+  showTeamIds?: boolean
 }
 
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds }: Props) {
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds }: Props) {
   const { t, locale } = useI18n()
   if (loading) return <p className="note">{t('matches.loading')}</p>
   if (error) return <p className="note note-error">{error}</p>
@@ -29,6 +31,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
 
   // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
   const groups = groupByLeague(matches)
+  const teamId = (id?: number | null) => showTeamIds && id != null
+    && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
 
   return (
     <div className="match-groups">
@@ -55,8 +59,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span className="match-time">{time(m.kickoff, locale)}</span>
                     )}
                     <span className="match-teams">
-                      <span>{m.homeTeam}</span>
-                      <span>{m.awayTeam}</span>
+                      <span>{m.homeTeam}{teamId(m.homeTeamId)}</span>
+                      <span>{m.awayTeam}{teamId(m.awayTeamId)}</span>
                     </span>
                     {score && (
                       <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>

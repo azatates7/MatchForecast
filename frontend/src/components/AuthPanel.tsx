@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../api'
+import {
+  completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
+  verifyRegistration
+} from '../api'
 import type { TwoFactorChallenge } from '../types'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
@@ -7,7 +10,7 @@ import LanguageToggle from './LanguageToggle'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'twoFactor'
+type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor'
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000
@@ -22,9 +25,17 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   forgot: ['auth.submit.forgot', 'auth.busy.forgot'],
   reset: ['auth.submit.reset', 'auth.busy.reset'],
   twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
+  verifyEmail: ['auth.submit.verifyEmail', 'auth.busy.verifyEmail'],
 }
 
-// Giriş, kayıt, şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
+// Kalan süre "2:41" biçiminde.
+const mmss = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+// Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
+// Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
 export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { t, lang } = useI18n()
   const [resetToken] = useState(readResetToken)
@@ -45,6 +56,16 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
   // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
   const [twoFactorToken, setTwoFactorToken] = useState('')
   const [code, setCode] = useState('')
+  // Kayıt doğrulaması: kodun gittiği adres ve son geçerlilik anı (ms). Geri sayım saniyede bir güncellenir.
+  const [pendingEmail, setPendingEmail] = useState('')
+  const [codeExpiresAt, setCodeExpiresAt] = useState(0)
+  const [clock, setClock] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (mode !== 'verifyEmail') return
+    const id = setInterval(() => setClock(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [mode])
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -100,6 +121,18 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
     return false
   }
 
+  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
+  // oturum açılana kadar bellekte kalır.
+  const sendCode = async (info?: string) => {
+    const pending = await register(userName.trim(), email.trim(), password, displayName.trim())
+    setPendingEmail(pending.email)
+    setCodeExpiresAt(Date.parse(pending.expiresAt))
+    setClock(Date.now())
+    setCode('')
+    setMode('verifyEmail')
+    setState({ loading: false, info })
+  }
+
   const switchTo = (next: Mode, info?: string) => {
     setMode(next)
     setPassword('')
@@ -144,7 +177,10 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
         void run(() => completeTwoFactor(twoFactorToken, code.trim()), true)
         break
       case 'register':
-        void run(() => register(userName.trim(), email.trim(), password, displayName.trim()), true)
+        void run(() => sendCode())
+        break
+      case 'verifyEmail':
+        void run(() => verifyRegistration(pendingEmail, code.trim()), true)
         break
       case 'forgot':
         void run(async () => {
@@ -177,6 +213,20 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
         {mode === 'forgot' && <p className="auth-intro">{t('auth.intro.forgot')}</p>}
         {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
         {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
+        {mode === 'verifyEmail' && <p className="auth-intro">{t('auth.intro.verifyEmail', { email: pendingEmail })}</p>}
+
+        {mode === 'verifyEmail' && (
+          <>
+            <label className="login-field">
+              <span>{t('auth.code')}</span>
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus
+                className="code-input" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
+            </label>
+            <p className={`auth-countdown${clock >= codeExpiresAt ? ' is-expired' : ''}`} role="timer" aria-live="off">
+              {clock >= codeExpiresAt ? t('auth.codeExpired') : t('auth.codeExpiresIn', { time: mmss(codeExpiresAt - clock) })}
+            </p>
+          </>
+        )}
 
         {mode === 'twoFactor' && (
           <label className="login-field">
@@ -206,7 +256,7 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
           </label>
         )}
 
-        {mode !== 'forgot' && mode !== 'twoFactor' && (
+        {mode !== 'forgot' && mode !== 'twoFactor' && mode !== 'verifyEmail' && (
           <label className="login-field">
             <span>{t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')}</span>
             <input
@@ -253,7 +303,7 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
         {state.info && <p className="auth-info" role="status">{state.info}</p>}
         {state.error && <p className="note-error" role="alert">{state.error}</p>}
 
-        <button type="submit" className="cache-btn login-btn" disabled={state.loading}>
+        <button type="submit" className="cache-btn login-btn" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
           {t(SUBMIT_LABELS[mode][state.loading ? 1 : 0])}
         </button>
 
@@ -276,6 +326,13 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
               <button type="button" className="link-btn" onClick={() => switchTo('register')}>{t('auth.register')}</button>
             </div>
           </>
+        ) : mode === 'verifyEmail' ? (
+          <div className="auth-links">
+            <button type="button" className="link-btn" onClick={() => void run(() => sendCode(t('auth.codeResent')))} disabled={state.loading}>
+              {t('auth.resendCode')}
+            </button>
+            <button type="button" className="link-btn" onClick={() => { setMode('register'); setState({ loading: false }) }}>{t('auth.editSignUp')}</button>
+          </div>
         ) : (
           <div className="auth-links">
             <button type="button" className="link-btn" onClick={() => switchTo('login')}>{t('auth.back')}</button>

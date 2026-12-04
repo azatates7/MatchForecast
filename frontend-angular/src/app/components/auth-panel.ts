@@ -1,5 +1,8 @@
-import { Component, ElementRef, computed, effect, inject, output, signal, viewChild } from '@angular/core';
-import { completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword } from '../core/api';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, output, signal, viewChild } from '@angular/core';
+import {
+  completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
+  verifyRegistration,
+} from '../core/api';
 import type { TwoFactorChallenge } from '../core/types';
 import { renderGoogleButton } from '../core/google';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -7,7 +10,7 @@ import type { MessageKey } from '../core/i18n/messages';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
 
-type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'twoFactor';
+type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor';
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000;
@@ -31,9 +34,18 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   forgot: ['auth.submit.forgot', 'auth.busy.forgot'],
   reset: ['auth.submit.reset', 'auth.busy.reset'],
   twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
+  verifyEmail: ['auth.submit.verifyEmail', 'auth.busy.verifyEmail'],
 };
 
-// Giriş, kayıt, şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
+// Kalan süre "2:41" biçiminde.
+const mmss = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
+// Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
+// Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
+// React karşılığı: frontend/src/components/AuthPanel.tsx
 @Component({
   selector: 'app-auth-panel',
   imports: [LanguageToggle, BrandLogo],
@@ -58,6 +70,12 @@ export class AuthPanel {
   // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
   private readonly twoFactorToken = signal('');
   protected readonly code = signal('');
+  // Kayıt doğrulaması: kodun gittiği adres ve son geçerlilik anı (ms). Geri sayım saniyede bir güncellenir.
+  protected readonly pendingEmail = signal('');
+  private readonly codeExpiresAt = signal(0);
+  private readonly clock = signal(Date.now());
+  protected readonly codeExpired = computed(() => this.clock() >= this.codeExpiresAt());
+  protected readonly countdown = computed(() => mmss(this.codeExpiresAt() - this.clock()));
 
   // Kayıt ekranındaki şifre oluşturucu: oluşturulan şifre alana yazılır ve görünür yapılır ki kullanıcı kaydedebilsin.
   protected readonly showPassword = signal(false);
@@ -69,6 +87,9 @@ export class AuthPanel {
   private readonly googleButton = viewChild<ElementRef<HTMLDivElement>>('googleButton');
 
   constructor() {
+    const timer = setInterval(() => { if (this.mode() === 'verifyEmail') this.clock.set(Date.now()); }, 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
     // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
     getAuthConfig()
       .then(c => {
@@ -102,6 +123,31 @@ export class AuthPanel {
     return false;
   }
 
+  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
+  // oturum açılana kadar bellekte kalır.
+  private async sendCode(info?: string) {
+    const pending = await register(this.userName().trim(), this.email().trim(), this.password(), this.displayName().trim());
+    this.pendingEmail.set(pending.email);
+    this.codeExpiresAt.set(Date.parse(pending.expiresAt));
+    this.clock.set(Date.now());
+    this.code.set('');
+    this.mode.set('verifyEmail');
+    this.state.set({ loading: false, info });
+  }
+
+  protected resendCode() {
+    void this.run(() => this.sendCode(this.i18n.t('auth.codeResent')));
+  }
+
+  protected editSignUp() {
+    this.mode.set('register');
+    this.state.set({ loading: false });
+  }
+
+  protected setCode(value: string) {
+    this.code.set(value.replace(/\D/g, ''));
+  }
+
   protected switchTo(mode: Mode, info?: string) {
     this.mode.set(mode);
     this.password.set('');
@@ -121,7 +167,10 @@ export class AuthPanel {
         void this.run(() => completeTwoFactor(this.twoFactorToken(), this.code().trim()), true);
         break;
       case 'register':
-        void this.run(() => register(this.userName().trim(), this.email().trim(), this.password(), this.displayName().trim()), true);
+        void this.run(() => this.sendCode());
+        break;
+      case 'verifyEmail':
+        void this.run(() => verifyRegistration(this.pendingEmail(), this.code().trim()), true);
         break;
       case 'forgot':
         void this.run(async () => {

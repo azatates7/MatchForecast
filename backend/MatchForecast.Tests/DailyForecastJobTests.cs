@@ -15,6 +15,29 @@ public class DailyForecastJobTests
     private static MatchSummary Match(int id, string league, string country, double hour = 20, string status = "NS") =>
         new(id, Day.AddHours(hour), league, country, $"Ev {id}", $"Dep {id}", status);
 
+    private static MatchSummary TeamMatch(int id, string league, int homeId, int awayId, double hour = 20) =>
+        Match(id, league, "Spain", hour) with { HomeTeamId = homeId, AwayTeamId = awayId };
+
+    // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.
+    [Fact]
+    public void SelectTargets_IncludesPopularTeamMatches_OutsidePopularCount()
+    {
+        var all = new[]
+        {
+            TeamMatch(40, "Copa Federación", homeId: 900, awayId: 541, hour: 21),       // Real Madrid deplasmanda
+            TeamMatch(41, "Friendlies Clubs", homeId: 541, awayId: 901, hour: 15),   // hazırlık: alınmaz
+            TeamMatch(42, "Copa Federación", homeId: 902, awayId: 903, hour: 19),       // popüler takım yok: alınmaz
+            Match(43, "Premier League", "England", hour: 17),
+            Match(44, "La Liga", "Spain", hour: 22),
+        };
+
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 1, popularTeams: new HashSet<int> { 541 });
+
+        Assert.Equal(new[] { 40, 43 }, targets.Select(m => m.Id));
+        Assert.Equal(new[] { 40 }, DailyForecastJob.SelectTargets(all, Today, popularCount: 0, new HashSet<int> { 541 }).Select(m => m.Id));
+        Assert.Empty(DailyForecastJob.SelectTargets(all, Today, popularCount: 0));
+    }
+
     private static MatchSummary SuperLig(int id, double hour = 20, string status = "NS") => Match(id, "Süper Lig", "Turkey", hour, status);
 
     [Fact]

@@ -1,0 +1,33 @@
+<section class="jobs-section">
+  <h3 class="section-title">{{ i18n.t('jobs.popularTeams') }}</h3>
+  <p class="admin-hint">{{ i18n.t('jobs.popularTeamsHint') }}</p>
+  @if (loadError()) {
+    <p class="note-error" role="alert">{{ loadError() }}</p>
+  } @else if (teams() === null) {
+    <p class="jobs-meta pulse">{{ i18n.t('admin.loading') }}</p>
+  } @else if (teams()!.length === 0) {
+    <p class="jobs-meta">{{ i18n.t('jobs.noTeams') }}</p>
+  } @else {
+    <div class="jobs-times">
+      @for (x of teams(); track x.teamId) {
+        <span class="jobs-time-chip" [attr.title]="x.createdBy ? i18n.t('jobs.byUser', { user: x.createdBy }) : null">
+          {{ x.name }} <span class="team-id">#{{ x.teamId }}</span>
+          <button type="button" [attr.aria-label]="i18n.t('jobs.removeTeam', { name: x.name })" [title]="i18n.t('jobs.removeTeam', { name: x.name })"
+            (click)="remove(x)" [disabled]="action().busy">×</button>
+        </span>
+      }
+    </div>
+  }
+  <form class="jobs-add" (submit)="add($event)">
+    <input class="search jobs-team-id" type="number" min="1" inputmode="numeric" [placeholder]="i18n.t('jobs.teamId')"
+      [attr.aria-label]="i18n.t('jobs.teamId')" [value]="teamId()" (input)="teamId.set($any($event.target).value)" />
+    <input class="search" maxlength="100" [placeholder]="i18n.t('jobs.teamName')" [attr.aria-label]="i18n.t('jobs.teamName')"
+      [value]="name()" (input)="name.set($any($event.target).value)" />
+    <button type="submit" class="cache-btn" [disabled]="action().busy">{{ i18n.t('jobs.addTeam') }}</button>
+  </form>
+  @if (action().error) {
+    <p class="note-error admin-status" role="alert">{{ action().error }}</p>
+  } @else if (action().info) {
+    <p class="auth-info admin-status" role="status">{{ action().info }}</p>
+  }
+</section>

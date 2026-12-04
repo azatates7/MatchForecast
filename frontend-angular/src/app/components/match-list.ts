@@ -21,6 +21,8 @@ export class MatchList {
   readonly emptyText = input<string>();
   /** Tahmini önbellekte hazır (anında açılan) maçlar; sağda küçük bir işaretle gösterilir */
   readonly analyzedIds = input<ReadonlySet<number>>(new Set());
+  /** Admin: takım adının yanında API-Football takım numarası (Popüler takımlar listesine eklemek için) */
+  readonly showTeamIds = input(false);
   readonly select = output<number>();
 
   protected readonly i18n = inject(I18nService);

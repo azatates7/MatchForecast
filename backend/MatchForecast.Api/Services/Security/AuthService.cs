@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Email;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Api.Services.Redis;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
@@ -24,12 +25,14 @@ namespace MatchForecast.Api.Services.Security;
  * - Her yenilemede eski token iptal edilir, yenisi verilir (rotation). İptal edilmiş bir token tekrar gelirse token çalınmış
  *   olabilir: kullanıcının tüm aktif refresh token'ları iptal edilir ve yeniden giriş gerekir (reuse detection).
  * - Başarısız durumlarda null döner; çağıran tek tip 401 verir, sebebi (kullanıcı yok / şifre yanlış / pasif) dışarı sızmaz.
- * - Kayıt, Google ile giriş ve şifre sıfırlama da burada; hepsi sonunda aynı token çiftini üretir.
+ * - Kayıt (e-posta koduyla iki adımlı), Google ile giriş ve şifre sıfırlama da burada; hepsi sonunda aynı token çiftini üretir.
  * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu →
  *   Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
- *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
+ *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı
+ *   deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
  * - İki adımlı doğrulama açıksa şifre (veya Google) doğru olduğunda token yerine kısa ömürlü challenge döner; token
- *   CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde sayacı sıfırlayıp kod denemeye devam edebilirdi.
+ *   CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde
+ *   sayacı sıfırlayıp kod denemeye devam edebilirdi.
  */
 public sealed partial class AuthService(
     AppDbContext db,
@@ -41,6 +44,7 @@ public sealed partial class AuthService(
     IEmailSender emailSender,
     ForecastPrewarmQueue prewarm,
     TwoFactorService twoFactor,
+    IRedisCacheService cache,
     ILogger<AuthService> logger)
 {
     public const string GoogleProvider = "Google";
@@ -80,7 +84,8 @@ public sealed partial class AuthService(
     }
 
     /*
-     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
+     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına
+     * eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
      */
     public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct)
     {
@@ -217,22 +222,114 @@ public sealed partial class AuthService(
         await db.SaveChangesAsync(ct);
     }
 
-    // Yeni kullanıcı "User" rolüyle açılır ve doğrudan giriş yapmış olur. Hata mesajı döner veya token.
-    public async Task<(TokenResponse? Token, string? Error)> RegisterAsync(RegisterRequest request, CancellationToken ct)
+    /*
+     * Kayıt iki adımlıdır; e-posta doğrulanmadan kullanıcı oluşmaz.
+     * 1) StartRegistrationAsync: bilgiler kontrol edilir (kullanıcı adı / e-posta boşta mı, geçici e-posta servisi mi),
+     *    şifre hash'lenir ve 6 haneli kodun hash'iyle birlikte Redis'e Auth:RegistrationCodeMinutes (3) dakikalığına yazılır;
+     *    kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir, eskisi geçersiz olur.
+     * 2) CompleteRegistrationAsync: kod doğruysa kullanıcı "User" rolüyle ve EmailConfirmed=true açılır, giriş yapılır.
+     *    Süre dolmuşsa ya da RegistrationMaxAttempts yanlış denemeden sonra bekleyen kayıt silinir; kayıt baştan yapılır.
+     * Bekleyen kayıt yalnızca Redis'tedir: Redis'e ulaşılamıyorsa kayıt tamamlanamaz (giriş etkilenmez).
+     */
+    public const int RegistrationMaxAttempts = 5;
+
+    public async Task<(RegistrationPendingResponse? Pending, string? Error, bool Conflict)> StartRegistrationAsync(RegisterRequest request, CancellationToken ct)
     {
         var userName = request.UserName.Trim().ToLowerInvariant();
         var email = request.Email.Trim().ToLowerInvariant();
 
-        if (await db.Users.AnyAsync(x => x.UserName == userName, ct))
-            return (null, Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken."));
+        if (DisposableEmailDomains.IsDisposable(email))
+            return (null, Lang.T("Geçici e-posta adresleriyle kayıt olunamaz; kalıcı bir adres kullanın.",
+                "Disposable e-mail addresses cannot be used; please use a permanent address."), false);
 
-        if (await db.Users.AnyAsync(x => x.Email == email, ct))
-            return (null, Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password."));
+        if (await TakenErrorAsync(userName, email, ct) is { } taken)
+            return (null, taken, true);
 
-        var user = new User { UserName = userName, Email = email, DisplayName = request.DisplayName };
-        user.PasswordHash = hasher.HashPassword(user, request.Password);
+        var minutes = Math.Max(1, authOptions.Value.RegistrationCodeMinutes);
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(minutes);
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
+        var pending = new PendingRegistration(userName, email, displayName,
+            hasher.HashPassword(new User { UserName = userName }, request.Password), Hash(code), 0, expiresAt);
+        await cache.SetAsync(RegistrationKey(email), pending, TimeSpan.FromMinutes(minutes));
+        // Önbellek servisi Redis hatasını yutar; yazılamadıysa kod gönderilmez (doğrulama zaten başarısız olurdu).
+        if (!await cache.ExistsAsync(RegistrationKey(email)))
+            return (null, Lang.T("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.", "Sign-up is unavailable right now; please try again later."), false);
+
+        // Kod e-postası beklenerek gönderilir: gönderilemezse kullanıcı hemen hata görür (kodsuz bekleyip süresini doldurmaz).
+        var english = Lang.IsEnglish;
+        var name = WebUtility.HtmlEncode(displayName ?? userName);
+        var subject = english ? $"Match Forecast verification code: {code}" : $"Maç Analiz doğrulama kodu: {code}";
+        var body = english
+            ? $"""
+                <p>Hello {name},</p>
+                <p>Your Match Forecast verification code is:</p>
+                <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
+                <p>The code is valid for {minutes} minutes. If you did not try to sign up, you can ignore this e-mail; no account will be created.</p>
+                """
+            : $"""
+                <p>Merhaba {name},</p>
+                <p>Maç Analiz doğrulama kodun:</p>
+                <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
+                <p>Kod {minutes} dakika geçerlidir. Kayıt olmaya çalışan sen değilsen bu e-postayı yok sayabilirsin; hesap açılmaz.</p>
+                """;
+        try
+        {
+            await emailSender.SendAsync([email], subject, body, isHtml: true, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Kayıt doğrulama e-postası gönderilemedi. UserName: {UserName}", userName);
+            await cache.RemoveAsync(RegistrationKey(email));
+            return (null, Lang.T("Doğrulama e-postası gönderilemedi; e-posta adresini kontrol edip tekrar deneyin.",
+                "The verification e-mail could not be sent; check the address and try again."), false);
+        }
+
+        return (new RegistrationPendingResponse(email, expiresAt, CodeLength: 6), null, false);
+    }
+
+    public async Task<(TokenResponse? Token, string? Error)> CompleteRegistrationAsync(VerifyRegistrationRequest request, CancellationToken ct)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var key = RegistrationKey(email);
+        var pending = await cache.GetAsync<PendingRegistration>(key);
+        var remaining = pending is null ? TimeSpan.Zero : pending.ExpiresAt - DateTimeOffset.UtcNow;
+        if (pending is null || remaining <= TimeSpan.Zero)
+            return (null, Lang.T("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
+                "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
+
+        var code = new string(request.Code.Where(char.IsDigit).ToArray());
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(code)), Encoding.ASCII.GetBytes(pending.CodeHash)))
+        {
+            var attempts = pending.Attempts + 1;
+            if (attempts >= RegistrationMaxAttempts)
+            {
+                await cache.RemoveAsync(key);
+                return (null, Lang.T("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
+                    "Too many wrong attempts. Please submit the sign-up form again."));
+            }
+            await cache.SetAsync(key, pending with { Attempts = attempts }, remaining);
+            return (null, Lang.T($"Kod hatalı. Kalan deneme: {RegistrationMaxAttempts - attempts}.",
+                $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}."));
+        }
+
+        // Kod bir kez kullanılır; aynı kodla ikinci istek (çift tıklama) kayıt bulunamadı hatası alır.
+        await cache.RemoveAsync(key);
+
+        // Kod gönderildikten sonra aynı ad / e-postayla başka biri kaydolmuş olabilir.
+        if (await TakenErrorAsync(pending.UserName, pending.Email, ct) is { } taken)
+            return (null, taken);
+
+        var user = new User
+        {
+            UserName = pending.UserName,
+            Email = pending.Email,
+            DisplayName = pending.DisplayName,
+            PasswordHash = pending.PasswordHash,
+            EmailConfirmed = true,
+            LastLoginAt = DateTime.Now
+        };
         await AddDefaultRoleAsync(user, ct);
-        user.LastLoginAt = DateTime.Now;
         db.Users.Add(user);
         try
         {
@@ -241,23 +338,38 @@ public sealed partial class AuthService(
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             /*
-             * Aynı ad/e-postayla eşzamanlı iki kayıt: ikisi de yukarıdaki kontrolü geçer, ikincisini unique index reddeder. 500 yerine diğer çakışmalarla aynı 409 mesajı döner. Başarısız ekleme scope'ta kalmasın diye temizlenir.
+             * Aynı ad/e-postayla eşzamanlı iki kayıt: ikisi de yukarıdaki kontrolü geçer, ikincisini unique index reddeder.
+             * 500 yerine diğer çakışmalarla aynı 409 mesajı döner. Başarısız ekleme scope'ta kalmasın diye temizlenir.
              */
             db.ChangeTracker.Clear();
-            return (null, await db.Users.AnyAsync(x => x.UserName == userName, ct)
-                ? Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.")
-                : Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password."));
+            return (null, await TakenErrorAsync(pending.UserName, pending.Email, ct) ?? UserNameTaken);
         }
 
         return (await IssueTokensAsync(user, ct), null);
     }
+
+    private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
+
+    private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken ct) =>
+        await db.Users.AnyAsync(x => x.UserName == userName, ct) ? UserNameTaken
+        : await db.Users.AnyAsync(x => x.Email == email, ct)
+            ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.")
+            : null;
+
+    private static string RegistrationKey(string email) => $"auth:register:{Hash(email)}";
+
+    // Redis'te bekleyen kayıt: şifre ve kod yalnızca hash olarak tutulur.
+    private sealed record PendingRegistration(
+        string UserName, string Email, string? DisplayName, string PasswordHash, string CodeHash, int Attempts, DateTimeOffset ExpiresAt);
 
     // PostgreSQL unique_violation (23505); Users tablosunda UserName ve Email unique index'li.
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
 
     /*
-     * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
+     * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen
+     * mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde
+     * başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
      */
     public async Task<LoginOutcome> GoogleLoginAsync(GoogleUser google, CancellationToken ct)
     {
@@ -378,9 +490,11 @@ public sealed partial class AuthService(
      * Kayıtta e-posta doğrulanmadığı için başkası, kurbanın e-postasıyla şifresini kendi belirlediği bir hesap açabilir.
      * Kurban sonra Google ile girince hesap ona bağlanır ama saldırgan şifreyle girmeye devam ederdi (pre-account hijacking).
      * Google e-postanın sahibini doğruladığı için bu noktada doğrulanmamış şifre ve eski oturumlar geçersiz sayılır.
-     * Refresh token'lar iptal edilmez, SİLİNİR: iptal edilmiş bir token tekrar gelince reuse detection kullanıcının tüm oturumlarını kapatır; saldırgan elindeki eski token'la gerçek sahibin yeni oturumunu tekrar tekrar düşürebilirdi.
+     * Refresh token'lar iptal edilmez, SİLİNİR: iptal edilmiş bir token tekrar gelince reuse detection kullanıcının tüm
+     * oturumlarını kapatır; saldırgan elindeki eski token'la gerçek sahibin yeni oturumunu tekrar tekrar düşürebilirdi.
      * Silinen token ise bilinmeyen token gibi yalnızca 401 alır. Hesabın sahibi şifreyle de girmek isterse
-     * "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
+     * "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı
+     * transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
      */
     private async Task DetachUnverifiedCredentialsAsync(User user, CancellationToken ct)
     {
@@ -459,7 +573,8 @@ public sealed partial class AuthService(
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
 /// <summary>
-/// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız; sebebi dışarı sızdırılmaz).
+/// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız;
+/// sebebi dışarı sızdırılmaz).
 /// </summary>
 public sealed record LoginOutcome(TokenResponse? Token = null, TwoFactorChallengeResponse? Challenge = null, DateTime? LockedUntil = null)
 {
