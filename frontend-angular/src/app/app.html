@@ -50,7 +50,12 @@
     </header>
 
     @if (showAdmin() && me(); as user) {
-      <app-admin-panel [me]="user" [tab]="adminRoute().tab" />
+      <!-- Yönetim paneli ayrı bir parçada (lazy chunk): yalnızca açılınca indirilir, ilk yükleme küçük kalır. -->
+      @defer {
+        <app-admin-panel [me]="user" [tab]="adminRoute().tab" />
+      } @loading (minimum 200ms) {
+        <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
+      }
     } @else {
       <main class="layout">
         <section class="fixtures" [attr.aria-label]="i18n.t('matches.aria')">

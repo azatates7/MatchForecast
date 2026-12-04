@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdminPanel } from './admin-panel';
-import { canOpenAdmin, parseAdminHash, visibleAdminTabs } from '../core/admin-view';
+import { ADMIN_TABS, canOpenAdmin, parseAdminHash, visibleAdminTabs } from '../core/admin-view';
 import type { MeResponse, PermissionResponse, RoleResponse } from '../core/types';
 
 const admin: MeResponse = { userName: 'azat', displayName: null, roles: ['Admin'], permissions: [] };
@@ -64,7 +64,7 @@ describe('AdminPanel', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     await eventually(() => el.querySelectorAll('.admin-table tbody tr').length === 2);
-    expect(el.querySelectorAll('[role="tab"]').length).toBe(4);
+    expect(el.querySelectorAll('[role="tab"]').length).toBe(ADMIN_TABS.length); // Admin tüm sekmeleri görür
     expect(el.querySelector('[aria-selected="true"]')?.id).toBe('admin-tab-permissions');
     // Anahtara göre sıralı; özel yetkinin rolü ada çevrilmiş
     const rows = [...el.querySelectorAll('.admin-table tbody tr')];
@@ -72,13 +72,14 @@ describe('AdminPanel', () => {
     expect(rows[0].querySelector('.chip')?.textContent).toBe('Editor');
   });
 
-  it('shows only the permissions tab to a permissions.manage user', async () => {
+  it('shows the permissions tab and the security tab to a permissions.manage user', async () => {
     const fixture = TestBed.createComponent(AdminPanel);
     fixture.componentRef.setInput('me', permissionManager);
     fixture.componentRef.setInput('tab', 'users'); // göremediği sekme istenirse ilk görünen açılır
     const el = fixture.nativeElement as HTMLElement;
 
     await eventually(() => el.querySelectorAll('.admin-table tbody tr').length === 2);
-    expect([...el.querySelectorAll('[role="tab"]')].map(x => x.id)).toEqual(['admin-tab-permissions']);
+    // Güvenlik sekmesi yetki istemez: paneli açabilen herkese görünür (kendi hesabının güvenliği)
+    expect([...el.querySelectorAll('[role="tab"]')].map(x => x.id)).toEqual(['admin-tab-permissions', 'admin-tab-security']);
   });
 });
