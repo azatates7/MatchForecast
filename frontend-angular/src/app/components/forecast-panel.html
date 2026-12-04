@@ -526,7 +526,7 @@
           <button type="button" class="link-btn share-link" (click)="copyLink(f.match.id)" [title]="i18n.t('share.title')">
             {{ i18n.t(linkCopied() ? 'share.copied' : 'share.copy') }}
           </button>
-          @if (retryable()) {
+          @if (canReanalyze() && !closed()) {
             <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.reanalyze') }}</button>
           }
         </span>

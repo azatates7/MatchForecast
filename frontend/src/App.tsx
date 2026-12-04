@@ -502,6 +502,7 @@ export default function App() {
               error={forecastState.error}
               onRetry={() => selectedId && analyze(selectedId, true)}
               canRetry={!isGuest}
+              canReanalyze={isAdmin}
               live={selectedFresh}
               onForecastUpdate={setForecast}
               fetchedAt={selectedFetchedAt}

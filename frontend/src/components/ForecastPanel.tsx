@@ -18,8 +18,10 @@ interface Props {
   loading: boolean
   error?: string
   onRetry: () => void
-  /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
+  /** false: hata sonrası "Tekrar dene" gizlenir (misafir) */
   canRetry?: boolean
+  /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
+  canReanalyze?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -605,7 +607,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
@@ -760,7 +762,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             <span>{t(absenceFootnote(forecast.absences))}</span>
             <span className="forecast-actions">
               <ShareLink id={forecast.match.id} />
-              {retryable && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
+              {canReanalyze && !closed && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
             </span>
           </footer>
         </>

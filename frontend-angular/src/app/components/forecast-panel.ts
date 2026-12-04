@@ -184,8 +184,10 @@ export class ForecastPanel {
   readonly forecast = input<ForecastResult | null>(null);
   readonly loading = input(false);
   readonly error = input<string>();
-  /** false: "Tekrar / Yeniden analiz et" butonları gizlenir (misafir; API refresh'i yalnızca Admin'e uygular) */
+  /** false: hata sonrası "Tekrar dene" gizlenir (misafir) */
   readonly canRetry = input(true);
+  /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
+  readonly canReanalyze = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.

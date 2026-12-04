@@ -135,7 +135,7 @@ MatchForecast/
 │   ├── Dockerfile                   (curl kurulu: compose healthcheck için)
 │   ├── MatchForecast.Api/
 │   │   ├── Controllers/             Auth, Me, FavoriteLeagues, Password, Matches, Cache, Users, Roles, Groups,
-│   │   │                            Permissions, AppSettings, AiUsage, Accuracy, KafkaDlq, Jobs, SampleItems
+│   │   │                            Permissions, AppSettings, AiUsage, Accuracy, KafkaDlq, Jobs
 │   │   ├── Options/                 Absences, Accuracy, Ai, Auth, DailyForecast, Forecast, HealthMonitor, Jwt,
 │   │   │                            Kafka, OddsProvider, RateLimit, Redis, Smtp
 │   │   ├── Services/
@@ -628,7 +628,6 @@ docker compose -f docker-compose.prod.yml up -d --build
 - Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
   tahmininin isabeti bilinçli olarak ölçülmez.
 - React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.
-- `SampleItems` (örnek CRUD, `sample_items` tablosu) başlangıç şablonundan kalma; arayüzde kullanılmıyor.
 
 ---
 

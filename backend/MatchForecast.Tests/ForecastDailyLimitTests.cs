@@ -1,104 +1,46 @@
-using System.Security.Claims;
-using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Api.Services.Redis;
-using MatchForecast.Api.Services.Security;
-using MatchForecast.Data.Seed;
-using Microsoft.Extensions.Options;
+using MatchForecast.Common.Enums;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace MatchForecast.Tests;
 
+// Redis kesintisinde günlük maç sınırı işlem kaydından (forecast_requests) sayılır.
 public class ForecastDailyLimitTests
 {
-    private static ForecastDailyLimit Create(int limit = 5) =>
-        new(new InMemoryRedisCacheService(), Options.Create(new ForecastOptions { DailyMatchLimit = limit }));
+    private static readonly DateOnly Today = new(2026, 12, 4);
 
-    private static ClaimsPrincipal User(string role, string sub = "42", params string[] permissions)
+    private static AppDbContext Db()
     {
-        var claims = new List<Claim> { new("sub", sub), new(ClaimTypes.Role, role) };
-        claims.AddRange(permissions.Select(p => new Claim(JwtTokenService.PermissionClaimType, p)));
-        
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test", "sub", ClaimTypes.Role));
-    }
-
-    private static async Task OpenAsync(ForecastDailyLimit limit, ClaimsPrincipal user, int fixtureId)
-    {
-        Assert.True(await limit.CanOpenAsync(user, fixtureId));
-        await limit.RecordAsync(user, fixtureId);
-    }
-
-    [Fact]
-    public async Task User_CanOpenFiveDistinctMatches_ThenBlocked()
-    {
-        var limit = Create();
-        var user = User(RoleNames.User);
-        for (var id = 1; id <= 5; id++) 
-            await OpenAsync(limit, user, id);
-
-        Assert.False(await limit.CanOpenAsync(user, 6));
+        var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        void Add(string user, int fixture, DateTime at, ForecastRequestKind kind) => db.ForecastRequests.Add(new ForecastRequest
+        {
+            UniqueId = Guid.NewGuid(), InitiatedBy = user, FixtureId = fixture, RequestedAt = at, MatchStartDate = at, Kind = kind
+        });
+        var today = Today.ToDateTime(new TimeOnly(10, 0));
+        Add("ali", 1, today, ForecastRequestKind.View);        // popüler maç, önbellekten görüntülendi: sayılır
+        Add("ali", 1, today.AddHours(1), ForecastRequestKind.View); // aynı maç ikinci kez: tek sayılır
+        Add("ali", 2, today, ForecastRequestKind.Generated);
+        Add("ali", 3, today.AddDays(-1), ForecastRequestKind.View); // dün: sayılmaz
+        Add("scheduler", 4, today, ForecastRequestKind.Generated);  // gece işi: kullanıcıya sayılmaz
+        Add("veli", 5, today, ForecastRequestKind.View);
+        db.SaveChanges();
+        return db;
     }
 
     [Fact]
-    public async Task ReopeningSameMatch_DoesNotUseQuota()
+    public async Task CanOpenFromLog_CountsDistinctMatchesOfTheUserToday()
     {
-        var limit = Create();
-        var user = User(RoleNames.User);
-        for (var i = 0; i < 10; i++) await OpenAsync(limit, user, 1);
-        for (var id = 2; id <= 5; id++) await OpenAsync(limit, user, id);
+        await using var db = Db();
 
-        Assert.True(await limit.CanOpenAsync(user, 3)); // Bugün açılmış maç, sınır dolsa da açılır.
-        Assert.False(await limit.CanOpenAsync(user, 6));
-    }
-
-    [Fact]
-    public async Task CheckWithoutRecord_DoesNotUseQuota()
-    {
-        // AI hatası gibi başarısız analizlerde RecordAsync çağrılmaz; hak düşmemeli.
-        var limit = Create(limit: 1);
-        var user = User(RoleNames.User);
-
-        Assert.True(await limit.CanOpenAsync(user, 1));
-        Assert.True(await limit.CanOpenAsync(user, 2));
-    }
-
-    [Fact]
-    public async Task UsersHaveSeparateCounters()
-    {
-        var limit = Create(limit: 1);
-        await OpenAsync(limit, User(RoleNames.User, sub: "1"), 1);
-
-        Assert.True(await limit.CanOpenAsync(User(RoleNames.User, sub: "2"), 2));
-    }
-
-    [Theory]
-    [InlineData(RoleNames.Admin)]
-    [InlineData(RoleNames.Guest)]
-    public async Task AdminAndGuest_AreExempt(string role)
-    {
-        var limit = Create(limit: 1);
-        var user = User(role);
-        for (var id = 1; id <= 10; id++) 
-            await OpenAsync(limit, user, id);
-
-        Assert.True(limit.IsExempt(user));
-    }
-
-    [Fact]
-    public async Task UnlimitedPermission_IsExempt()
-    {
-        var limit = Create(limit: 1);
-        var user = User(RoleNames.User, "42", PermissionKeys.ForecastUnlimited);
-        for (var id = 1; id <= 10; id++) 
-            await OpenAsync(limit, user, id);
-    }
-
-    [Fact]
-    public async Task ZeroLimit_MeansUnlimited()
-    {
-        var limit = Create(limit: 0);
-        var user = User(RoleNames.User);
-        for (var id = 1; id <= 10; id++) 
-            await OpenAsync(limit, user, id);
+        // ali bugün 2 farklı maç açtı (1, 2). Sınır 2: yeni maç açılamaz, açtıkları tekrar açılır.
+        Assert.False(await ForecastDailyLimit.CanOpenFromLogAsync(db, "ali", 9, limit: 2, Today, CancellationToken.None));
+        Assert.True(await ForecastDailyLimit.CanOpenFromLogAsync(db, "ali", 1, limit: 2, Today, CancellationToken.None));
+        // Sınır 3: bir hak daha var.
+        Assert.True(await ForecastDailyLimit.CanOpenFromLogAsync(db, "ali", 9, limit: 3, Today, CancellationToken.None));
+        // Başka kullanıcının kayıtları ve iş kayıtları sayılmaz.
+        Assert.True(await ForecastDailyLimit.CanOpenFromLogAsync(db, "veli", 9, limit: 2, Today, CancellationToken.None));
     }
 }

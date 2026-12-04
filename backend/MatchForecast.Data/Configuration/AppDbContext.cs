@@ -21,8 +21,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         v => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(v, DateTimeKind.Unspecified), Istanbul),
         v => TimeZoneInfo.ConvertTimeFromUtc(v, Istanbul));
 
-    public DbSet<SampleItem> SampleItems => Set<SampleItem>();
-
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Group> Groups => Set<Group>();
@@ -54,13 +52,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         optionsBuilder
             .UseSeeding((context, performed) =>
             {
-                SampleItemSeed.Seed(context, performed);
                 RoleSeed.Seed(context, performed);
                 PermissionSeed.Seed(context, performed);
             })
             .UseAsyncSeeding(async (context, performed, ct) =>
             {
-                await SampleItemSeed.SeedAsync(context, performed, ct);
                 await RoleSeed.SeedAsync(context, performed, ct);
                 await PermissionSeed.SeedAsync(context, performed, ct);
             });
@@ -69,14 +65,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
-
-        modelBuilder.Entity<SampleItem>(e =>
-        {
-            e.ToTable("sample_items");
-            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
-            e.Property(x => x.Description).HasMaxLength(500);
-            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
-        });
 
         modelBuilder.Entity<User>(e =>
         {

@@ -121,6 +121,7 @@
             [loading]="forecastState().loading"
             [error]="forecastState().error"
             [canRetry]="!isGuest()"
+            [canReanalyze]="isAdmin()"
             [live]="selectedFresh()"
             [fetchedAt]="selectedFetchedAt()"
             [now]="now()"
