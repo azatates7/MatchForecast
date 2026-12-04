@@ -4,7 +4,6 @@ using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
-using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Infrastructure.ApiFootball;
 

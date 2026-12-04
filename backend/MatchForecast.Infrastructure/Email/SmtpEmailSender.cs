@@ -40,6 +40,20 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
             Timeout = _opt.TimeoutSeconds * 1000
         };
 
-        await client.SendMailAsync(message, ct);
+        /*
+         * SmtpClient.Timeout yalnızca senkron Send'e uygulanır; SendMailAsync onu yok sayar. Süre burada token ile uygulanır,
+         * yoksa SMTP sunucusu cevap vermediğinde gönderim (ve kayıttaki "Doğrulama kodu gönder" isteği) TCP zaman aşımına
+         * kadar asılı kalır. Süre dolunca TimeoutException: çağıran onu "gönderilemedi" olarak işler, istek iptali sanmaz.
+         */
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_opt.TimeoutSeconds));
+        try
+        {
+            await client.SendMailAsync(message, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"SMTP gönderimi {_opt.TimeoutSeconds} sn içinde tamamlanmadı ({_opt.Host}:{_opt.Port}).");
+        }
     }
 }

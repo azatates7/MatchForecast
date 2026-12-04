@@ -363,7 +363,7 @@ eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 **Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
 gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
 diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
-popüler liglerden `DailyForecast:PopularCount` (20) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
+popüler liglerden `DailyForecast:PopularCount` (30) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
 Zamanlanmış işler → Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
 alınır ve kontenjana sayılmaz. Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında
 görünür. Migration: `AddPopularTeams` (ilk 15 büyük Avrupa kulübüyle). Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
@@ -629,10 +629,10 @@ docker compose -f docker-compose.prod.yml up -d --build
   Redis'te) bu sürede tamamlanamaz.
 - Tek örnek varsayımı: Hangfire bellek içi, rate limiting ve maç başına üretim kilidi (FixtureLocks) süreç içinde
   tutulur. API birden fazla örnekle çalıştırılırsa işler ve AI çağrıları çift yapılabilir.
-- Migration'lar deploy'da otomatik uygulanmaz; yeni migration içeren sürümde `dotnet ef database update` elle çalıştırılmalı.
 - Canlı / biten maçta `fixtures?id=` cevabı olay ve istatistikleri de içerdiği halde `fixtures/events` ve
   `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
-- Kayıt doğrulama e-postası istek içinde gönderilir; SMTP yavaşsa "Doğrulama kodu gönder" o kadar bekler.
+- Kayıt doğrulama e-postası istek içinde gönderilir; SMTP yavaşsa "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds`
+  kadar bekler (varsayılan 60 sn).
 - Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
   tahmininin isabeti bilinçli olarak ölçülmez.
 - React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.

@@ -31,6 +31,8 @@
     <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
     <!-- Transfermarkt içe aktarma işi Hangfire özniteliklerini kullanır; sürüm Api'deki Hangfire.AspNetCore ile aynı -->
     <PackageReference Include="Hangfire.Core" Version="1.8.17" />
+    <!-- Hangfire.Core en düşük Newtonsoft.Json 11.0.1 ister (güvenlik açığı: GHSA-5crp-9r3c-p9vr, NU1903); güncel sürüme sabitlenir -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="StackExchange.Redis" Version="3.3.1" />
   </ItemGroup>
 

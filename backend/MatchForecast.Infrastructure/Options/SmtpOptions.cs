@@ -27,6 +27,6 @@ public sealed class SmtpOptions
     public string FromName { get; set; } = "MatchForecast API";
     public string[] AdminEmails { get; set; } = [];
     public int ThrottleMinutes { get; set; } = 10;
-    public int TimeoutSeconds { get; set; } = 30;
+    public int TimeoutSeconds { get; set; } = 60;
     public bool SendStartupNotification { get; set; } = true;
 }

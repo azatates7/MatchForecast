@@ -54,7 +54,13 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
         var matches = await response.Content.ReadFromJsonAsync<List<MatchSummary>>();
         Assert.NotNull(matches);
         Assert.Equal("Galatasaray", Assert.Single(matches).HomeTeam);
-        odds.Verify(o => o.GetMatchesAsync(GuestAccess.Today, It.IsAny<CancellationToken>()), Times.Once);
+        /*
+         * Asıl kural: istenen tarih (2026-09-25) hiç sorulmaz, yalnızca bugün sorulur. "Tam bir kez" denetlenmez: test
+         * host'undaki arka plan işleri (ör. Hangfire'daki maç işleri) aynı mock'tan bugünün maçlarını isteyebilir ve test
+         * zamanlamaya göre ara sıra kırılır.
+         */
+        odds.Verify(o => o.GetMatchesAsync(It.Is<DateOnly>(d => d != GuestAccess.Today), It.IsAny<CancellationToken>()), Times.Never);
+        odds.Verify(o => o.GetMatchesAsync(GuestAccess.Today, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]

@@ -95,14 +95,23 @@ public class DailyForecastJobTests
         Assert.Equal(new[] { 24 }, targets.Select(m => m.Id));
     }
 
+    // Devam eden maç analiz açık olduğu sürece (60. dakikaya kadar) alınır; biten ya da 60'ı geçen maç alınmaz.
     [Fact]
-    public void SelectTargets_SkipsStartedMatches()
+    public void SelectTargets_IncludesLiveMatches_UntilAnalysisCloses()
     {
-        var all = new[] { SuperLig(1, status: "1H"), SuperLig(2), Match(10, "Bundesliga", "Germany", status: "HT"), Match(11, "Bundesliga", "Germany") };
+        var all = new[]
+        {
+            SuperLig(1, status: "1H"),
+            SuperLig(2),
+            SuperLig(3, status: "FT"),
+            Match(10, "Bundesliga", "Germany", status: "HT"),
+            Match(11, "Bundesliga", "Germany"),
+            Match(12, "Bundesliga", "Germany", status: "2H") with { Elapsed = 70 },
+        };
 
-        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10);
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10, now: Day.AddHours(21));
 
-        Assert.Equal(new[] { 2, 11 }, targets.Select(m => m.Id));
+        Assert.Equal(new[] { 1, 2, 10, 11 }, targets.Select(m => m.Id));
     }
 
     [Fact]

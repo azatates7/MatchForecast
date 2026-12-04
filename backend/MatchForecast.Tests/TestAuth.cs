@@ -39,6 +39,12 @@ internal static class TestAuth
              * DB'den yüklenmez (testler gerçek veritabanına bağlanmaz). SMTP de kapatılır (şifre yok, ValidateOnStart).
              */
             .UseEnvironment("Testing")
+            /*
+             * Program.cs DailyForecast:Enabled'ı builder.Build()'den ÖNCE okur (Hangfire + DailyForecastCatchUpService
+             * kaydı). Aşağıdaki ConfigureAppConfiguration minimal hosting'de bu okumaya her zaman yetişmez; UseSetting
+             * host ayarı olarak en başta uygulanır. Böylece açılıştaki "kaçan gece analizi" telafisi testlerde çalışmaz.
+             */
+            .UseSetting("DailyForecast:Enabled", "false")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Smtp:Enabled"] = "false",

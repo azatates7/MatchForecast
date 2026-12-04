@@ -68,7 +68,7 @@ public sealed class DailyForecastJob(
             var today = GuestAccess.Today;
             var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
             var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
-                popularTeams);
+                popularTeams, DateTimeOffset.Now);
 
             // Elle yeniden çalıştırma: eski tahminlerin ✓ işareti yeniden üretim başlamadan kalksın.
             if (force)
@@ -117,11 +117,16 @@ public sealed class DailyForecastJob(
     // başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine
     // göre), sonra popüler ligler (lig sırası, sonra başlama saati).
     public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount,
-        IReadOnlySet<int>? popularTeams = null)
+        IReadOnlySet<int>? popularTeams = null, DateTimeOffset? now = null)
     {
+        /*
+         * Analizi hâlâ açık maçlar alınır: başlamamış maçlar ve devam eden maçlar (60. dakikaya kadar, devre arası dahil).
+         * Biten, iptal edilen, kesilen ya da 60. dakikayı geçen maç alınmaz (ForecastService.ClosedReason, ekrandaki kuralla
+         * aynı). now verilmezse yalnızca duruma bakılır (başlama anındaki gibi değerlendirilir).
+         */
         var upcoming = all
             .Where(m => IstanbulTime.LocalDate(m.Kickoff) == day)
-            .Where(m => !MatchStatus.IsLive(m.Status) && !MatchStatus.IsFinished(m.Status))
+            .Where(m => ForecastService.ClosedReason(m, now ?? m.Kickoff) is null)
             .ToList();
         // Popüler takım: lig popüler olmasa da alınır (hazırlık maçı hariç); kontenjana sayılmaz, Süper Lig gibi saat sırasıyla.
         bool PopularTeam(MatchSummary m) => popularTeams is { Count: > 0 }
