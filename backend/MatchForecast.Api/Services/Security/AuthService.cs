@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 using MatchForecast.Api.Options;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Api.Services.Forecast;
-using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
@@ -44,7 +43,6 @@ public sealed partial class AuthService(
     IEmailSender emailSender,
     ForecastPrewarmQueue prewarm,
     TwoFactorService twoFactor,
-    IRedisCacheService cache,
     ILogger<AuthService> logger)
 {
     public const string GoogleProvider = "Google";
@@ -225,11 +223,12 @@ public sealed partial class AuthService(
     /*
      * Kayıt iki adımlıdır; e-posta doğrulanmadan kullanıcı oluşmaz.
      * 1) StartRegistrationAsync: bilgiler kontrol edilir (kullanıcı adı / e-posta boşta mı, geçici e-posta servisi mi),
-     *    şifre hash'lenir ve 6 haneli kodun hash'iyle birlikte Redis'e Auth:RegistrationCodeMinutes (3) dakikalığına yazılır;
-     *    kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir, eskisi geçersiz olur.
+     *    şifre hash'lenir ve 6 haneli kodun hash'iyle birlikte Auth:RegistrationCodeMinutes (3) dakikalığına veritabanına
+     *    (pending_registrations) yazılır; kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir,
+     *    eskisi geçersiz olur.
      * 2) CompleteRegistrationAsync: kod doğruysa kullanıcı "User" rolüyle ve EmailConfirmed=true açılır, giriş yapılır.
      *    Süre dolmuşsa ya da RegistrationMaxAttempts yanlış denemeden sonra bekleyen kayıt silinir; kayıt baştan yapılır.
-     * Bekleyen kayıt yalnızca Redis'tedir: Redis'e ulaşılamıyorsa kayıt tamamlanamaz (giriş etkilenmez).
+     * Bekleyen kayıt veritabanındadır: Redis kesintisinden etkilenmez ve API'nin hangi örneğine gelindiği önemli değildir.
      */
     public const int RegistrationMaxAttempts = 5;
 
@@ -249,12 +248,29 @@ public sealed partial class AuthService(
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(minutes);
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
-        var pending = new PendingRegistration(userName, email, displayName,
-            hasher.HashPassword(new User { UserName = userName }, request.Password), Hash(code), 0, expiresAt);
-        await cache.SetAsync(RegistrationKey(email), pending, TimeSpan.FromMinutes(minutes));
-        // Önbellek servisi Redis hatasını yutar; yazılamadıysa kod gönderilmez (doğrulama zaten başarısız olurdu).
-        if (!await cache.ExistsAsync(RegistrationKey(email)))
+
+        // Aynı e-postayla bekleyen kayıt varsa yeni kodla güncellenir (eski kod geçersiz olur).
+        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
+        if (pending is null)
+            db.PendingRegistrations.Add(pending = new PendingRegistration { Email = email });
+        pending.UserName = userName;
+        pending.DisplayName = displayName;
+        pending.PasswordHash = hasher.HashPassword(new User { UserName = userName }, request.Password);
+        pending.CodeHash = Hash(code);
+        pending.Attempts = 0;
+        pending.CreatedAt = DateTime.Now;
+        pending.ExpiresAt = DateTime.Now.AddMinutes(minutes);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Aynı e-postayla eşzamanlı iki başlatma; kod gönderilmez (doğrulama zaten başarısız olurdu).
+            logger.LogWarning(ex, "Bekleyen kayıt yazılamadı. UserName: {UserName}", userName);
+            db.ChangeTracker.Clear();
             return (null, Lang.T("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.", "Sign-up is unavailable right now; please try again later."), false);
+        }
 
         // Kod e-postası beklenerek gönderilir: gönderilemezse kullanıcı hemen hata görür (kodsuz bekleyip süresini doldurmaz).
         var english = Lang.IsEnglish;
@@ -280,7 +296,8 @@ public sealed partial class AuthService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Kayıt doğrulama e-postası gönderilemedi. UserName: {UserName}", userName);
-            await cache.RemoveAsync(RegistrationKey(email));
+            db.PendingRegistrations.Remove(pending);
+            await db.SaveChangesAsync(CancellationToken.None);
             return (null, Lang.T("Doğrulama e-postası gönderilemedi; e-posta adresini kontrol edip tekrar deneyin.",
                 "The verification e-mail could not be sent; check the address and try again."), false);
         }
@@ -291,10 +308,8 @@ public sealed partial class AuthService(
     public async Task<(TokenResponse? Token, string? Error)> CompleteRegistrationAsync(VerifyRegistrationRequest request, CancellationToken ct)
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        var key = RegistrationKey(email);
-        var pending = await cache.GetAsync<PendingRegistration>(key);
-        var remaining = pending is null ? TimeSpan.Zero : pending.ExpiresAt - DateTimeOffset.UtcNow;
-        if (pending is null || remaining <= TimeSpan.Zero)
+        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
+        if (pending is null || pending.ExpiresAt <= DateTime.Now)
             return (null, Lang.T("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
                 "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
 
@@ -304,17 +319,20 @@ public sealed partial class AuthService(
             var attempts = pending.Attempts + 1;
             if (attempts >= RegistrationMaxAttempts)
             {
-                await cache.RemoveAsync(key);
+                db.PendingRegistrations.Remove(pending);
+                await db.SaveChangesAsync(ct);
                 return (null, Lang.T("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
                     "Too many wrong attempts. Please submit the sign-up form again."));
             }
-            await cache.SetAsync(key, pending with { Attempts = attempts }, remaining);
+            pending.Attempts = attempts;
+            await db.SaveChangesAsync(ct);
             return (null, Lang.T($"Kod hatalı. Kalan deneme: {RegistrationMaxAttempts - attempts}.",
                 $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}."));
         }
 
         // Kod bir kez kullanılır; aynı kodla ikinci istek (çift tıklama) kayıt bulunamadı hatası alır.
-        await cache.RemoveAsync(key);
+        db.PendingRegistrations.Remove(pending);
+        await db.SaveChangesAsync(ct);
 
         // Kod gönderildikten sonra aynı ad / e-postayla başka biri kaydolmuş olabilir.
         if (await TakenErrorAsync(pending.UserName, pending.Email, ct) is { } taken)
@@ -355,12 +373,6 @@ public sealed partial class AuthService(
         : await db.Users.AnyAsync(x => x.Email == email, ct)
             ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.")
             : null;
-
-    private static string RegistrationKey(string email) => $"auth:register:{Hash(email)}";
-
-    // Redis'te bekleyen kayıt: şifre ve kod yalnızca hash olarak tutulur.
-    private sealed record PendingRegistration(
-        string UserName, string Email, string? DisplayName, string PasswordHash, string CodeHash, int Attempts, DateTimeOffset ExpiresAt);
 
     // PostgreSQL unique_violation (23505); Users tablosunda UserName ve Email unique index'li.
     private static bool IsUniqueViolation(DbUpdateException ex) =>

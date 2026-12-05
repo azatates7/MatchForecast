@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Absences;
+using MatchForecast.Api.Services.Locks;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Common;
 using MatchForecast.Data.Configuration;
@@ -20,8 +21,9 @@ namespace MatchForecast.Api.Services.Forecast;
  *   değil veritabanı kaydı esas alınır: maç günü tahmin önbelleği birkaç saatte dolar, ✓ kalksa da maç analiz edilmiştir.
  * - Zaman: maça Forecast:PreMatchMinutes (60) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle
  *   yenileme en geç 60-55 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
- * - Her maç bir kez: Redis'te DoneKey (SET NX, 6 saat). Başarısız maç tekrar denenmez (aramaya ve AI'a tekrar ödeme
- *   yapılmasın). Redis'e ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
+ * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar
+ *   denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her
+ *   taramada tekrar üretilmesin).
  * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını
  *   beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
  * - Yenileme: maç günü eksik oyuncu önbelleği silinir (eksikler, hakem, form, muhtemel 11 yeniden aranır), tahmin
@@ -35,6 +37,7 @@ public sealed class PreMatchRefreshJob(
     AppDbContext db,
     IOddsProvider odds,
     IRedisCacheService cache,
+    DistributedLock locks,
     IServiceScopeFactory scopes,
     JobRunStore runs,
     IOptions<ForecastOptions> options,
@@ -71,7 +74,10 @@ public sealed class PreMatchRefreshJob(
     public async Task RunAsync(CancellationToken ct)
     {
         var opt = options.Value;
-        if (!opt.PreMatchRefresh || !await cache.TryLockAsync(RunningKey, RunningTtl))
+        if (!opt.PreMatchRefresh)
+            return;
+        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
+        if (!running.Acquired)
             return;
         try
         {
@@ -79,7 +85,7 @@ public sealed class PreMatchRefreshJob(
         }
         finally
         {
-            await cache.RemoveAsync(RunningKey);
+            await locks.ReleaseAsync(RunningKey, running);
         }
     }
 
@@ -100,7 +106,7 @@ public sealed class PreMatchRefreshJob(
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await cache.RemoveAsync(GeminiAbsenceResearcher.MatchDayCacheKey(match.Id));
+                    await RemoveAbsencesCacheAsync(match.Id);
                     await scope.ServiceProvider.GetRequiredService<ForecastService>().GetForecastAsync(match.Id, refresh: true, token, ForecastInitiators.PreMatch);
                     Interlocked.Increment(ref generated);
                 }
@@ -137,7 +143,7 @@ public sealed class PreMatchRefreshJob(
             try
             {
                 if (await odds.GetMatchAsync(id, ct) is { } match && IsDue(match, now, preMatchMinutes)
-                    && await cache.TryLockAsync(DoneKey(id), DoneTtl))
+                    && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                     due.Add(match);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -146,5 +152,18 @@ public sealed class PreMatchRefreshJob(
             }
         }
         return due;
+    }
+
+    // Redis'e ulaşılamazsa silinecek bir önbellek de okunamaz (araştırma zaten yeniden yapılır); hata yenilemeyi durdurmaz.
+    private async Task RemoveAbsencesCacheAsync(int fixtureId)
+    {
+        try
+        {
+            await cache.RemoveAsync(GeminiAbsenceResearcher.MatchDayCacheKey(fixtureId));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Pre-match refresh: absences cache of fixture {Id} could not be removed.", fixtureId);
+        }
     }
 }

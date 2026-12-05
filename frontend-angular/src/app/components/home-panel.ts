@@ -1,0 +1,57 @@
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { I18nService } from '../core/i18n/i18n.service';
+import { getAccuracySummary, getFeatured } from '../core/api';
+import { accuracyRate, featuredCards, teamInitials } from '../core/home';
+import type { MessageKey } from '../core/i18n/messages';
+import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../core/types';
+
+/*
+ * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları,
+ * tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * React karşılığı: frontend/src/components/HomePanel.tsx (seçim mantığı ortak: core/home.ts).
+ */
+@Component({
+  selector: 'app-home-panel',
+  templateUrl: './home-panel.html',
+})
+export class HomePanel {
+  protected readonly i18n = inject(I18nService);
+  readonly date = input.required<string>();
+  readonly matches = input.required<MatchSummary[]>();
+  readonly now = input.required<number>();
+  readonly select = output<number>();
+
+  protected readonly steps: [MessageKey, MessageKey][] = [
+    ['home.step1Title', 'home.step1Text'],
+    ['home.step2Title', 'home.step2Text'],
+    ['home.step3Title', 'home.step3Text'],
+  ];
+
+  private readonly outcomes = signal<FeaturedOutcome[]>([]);
+  protected readonly summary = signal<AccuracySummary | null>(null);
+
+  protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes(), this.now()));
+  protected readonly rate = computed(() => accuracyRate(this.summary()));
+  protected readonly markets = computed(() => {
+    this.i18n.lang();
+    return (this.summary()?.markets ?? [])
+      .map(m => `${this.i18n.loc(m.label)} ${this.i18n.pct(Math.round(m.hitRate ?? 0))}`)
+      .join(' · ');
+  });
+
+  protected readonly initials = teamInitials;
+
+  constructor() {
+    effect(onCleanup => {
+      const date = this.date();
+      let cancelled = false;
+      getFeatured(date).then(data => { if (!cancelled) this.outcomes.set(data); }).catch(() => { if (!cancelled) this.outcomes.set([]); });
+      onCleanup(() => { cancelled = true; });
+    });
+    getAccuracySummary().then(data => this.summary.set(data)).catch(() => {});
+  }
+
+  protected time(iso: string): string {
+    return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+}

@@ -4,7 +4,6 @@ using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -21,24 +20,6 @@ public sealed class AccuracyController(AppDbContext db) : ControllerBase
 
     /// <summary>Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların isabet raporu. days 1–180, varsayılan 30.</summary>
     [HttpGet]
-    public async Task<ActionResult<AccuracyReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default)
-    {
-        days = Math.Clamp(days, 1, MaxDays);
-        var now = DateTime.Now;
-        var to = DateOnly.FromDateTime(now);
-        var from = to.AddDays(1 - days);
-        var fromTime = from.ToDateTime(TimeOnly.MinValue);
-
-        var forecasts = await db.Forecasts.AsNoTracking()
-            .Where(f => f.Kickoff >= fromTime && f.Kickoff <= now)
-            .Select(f => new AccuracyForecast(f.FixtureId, f.Kickoff, f.League, f.HomeTeam, f.AwayTeam, f.GeneratedAt, f.ResultJson))
-            .ToListAsync(ct);
-
-        var ids = forecasts.Select(f => f.FixtureId).ToList();
-        var results = await db.MatchResults.AsNoTracking()
-            .Where(r => ids.Contains(r.FixtureId))
-            .ToDictionaryAsync(r => r.FixtureId, ct);
-
-        return AccuracyReportBuilder.Build(forecasts, results, from, to);
-    }
+    public async Task<ActionResult<AccuracyReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default) =>
+        await AccuracyReportBuilder.LoadAsync(db, Math.Clamp(days, 1, MaxDays), ct);
 }

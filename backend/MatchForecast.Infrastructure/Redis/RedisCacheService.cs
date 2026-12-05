@@ -36,6 +36,13 @@ public interface IRedisCacheService
 
     // Uygulamanın önekiyle (Redis:InstanceName) başlayan tüm key'leri siler, silinen key sayısını döner.
     Task<long> ClearAsync();
+
+    /*
+     * Sabit pencereli sayaç (rate limiting): sayacı 1 artırır, ilk artışta pencere süresini koyar (INCR + PEXPIRE tek
+     * script, atomik). Yeni sayaç ve pencerenin kalan süresi döner; Redis'e ulaşılamazsa null. Sayaç anahtarları ayrı
+     * önektedir ("ratelimit:"): önbellek temizleme (ClearAsync) limitleri sıfırlamaz.
+     */
+    Task<(long Count, TimeSpan Remaining)?> IncrementWindowAsync(string key, TimeSpan window);
 }
 
 // Sahipli kilit sonucu (IRedisCacheService.AcquireLockAsync).
@@ -204,6 +211,28 @@ public sealed class RedisCacheService(
 
         logger.LogInformation("Cache cleared: {Count} keys deleted with pattern {Pattern}.", deleted, pattern);
         return deleted;
+    }
+
+    private const string IncrementWindowScript = """
+        local c = redis.call('INCR', KEYS[1])
+        if c == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+        return { c, redis.call('PTTL', KEYS[1]) }
+        """;
+
+    public async Task<(long Count, TimeSpan Remaining)?> IncrementWindowAsync(string key, TimeSpan window)
+    {
+        try
+        {
+            var result = (RedisResult[])(await Database.ScriptEvaluateAsync(IncrementWindowScript,
+                [(RedisKey)("ratelimit:" + _opt.InstanceName + key)], [(long)window.TotalMilliseconds]))!;
+            var ttl = (long)result[1];
+            return ((long)result[0], ttl > 0 ? TimeSpan.FromMilliseconds(ttl) : window);
+        }
+        catch (Exception ex) when (IsCacheFailure(ex))
+        {
+            logger.LogWarning(ex, "Redis rate limit counter failed for key {Key}; falling back to in-process limiter.", key);
+            return null;
+        }
     }
 
     private string Prefixed(string key) => _opt.InstanceName + key;

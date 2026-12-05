@@ -8,6 +8,7 @@ using MatchForecast.Api.Options;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Absences;
+using MatchForecast.Api.Services.Locks;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -41,8 +42,12 @@ public sealed class ForecastService(
     IOptions<ForecastOptions> forecastOptions,
     ILogger<ForecastService> logger,
     IWeatherProvider? weather = null,
-    IRefereePhotoProvider? refereePhotos = null)
+    IRefereePhotoProvider? refereePhotos = null,
+    DistributedLock? locks = null)
 {
+    // DI'da kayıtlı kilit (Redis + veritabanı yedeği); testlerde doğrudan oluşturulursa yalnızca Redis.
+    private readonly DistributedLock _locks = locks ?? new DistributedLock(cache, null);
+
     /*
      * Aynı maç için eşzamanlı cache miss'lerde AI bir kez çağrılsın (ör. ön ısıtma çalışırken kullanıcı aynı maça tıklarsa).
      * İki katman (LockFixtureAsync):
@@ -50,8 +55,8 @@ public sealed class ForecastService(
      *   burada sıraya girer.
      * - Süreçler arası: Redis kilidi (forecast:lock:{id}); API birden fazla örnekle çalışırsa da maç bir kez üretilir. Kilit
      *   FixtureLockTtl sonra kendiliğinden düşer (sahibi çökerse kalıcı kalmaz). Başkasındaysa FixtureLockPoll aralıkla
-     *   denenir; en fazla FixtureLockTtl beklenir, sonra kilitsiz devam edilir. Redis'e ulaşılamazsa yalnızca süreç içi
-     *   kilit uygulanır (fail-open).
+     *   denenir; en fazla FixtureLockTtl beklenir, sonra kilitsiz devam edilir. Redis'e ulaşılamazsa veritabanı kilidi
+     *   (DistributedLock), ona da ulaşılamazsa yalnızca süreç içi kilit uygulanır (fail-open).
      */
     private static readonly SemaphoreSlim[] FixtureLocks =
         Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -72,14 +77,14 @@ public sealed class ForecastService(
             var waitUntil = DateTimeOffset.UtcNow + FixtureLockTtl;
             while (true)
             {
-                var handle = await cache.AcquireLockAsync(key, FixtureLockTtl);
-                if (handle.Acquired)
-                    return new FixtureLock(cache, key, handle.Token, gate);
+                var lease = await _locks.AcquireAsync(key, FixtureLockTtl, failOpen: true, ct);
+                if (lease.Acquired)
+                    return new FixtureLock(_locks, key, lease, gate);
                 if (DateTimeOffset.UtcNow >= waitUntil)
                 {
                     logger.LogWarning("Fixture {FixtureId} lock is still held after {Wait}; continuing without the distributed lock.",
                         fixtureId, FixtureLockTtl);
-                    return new FixtureLock(cache, key, null, gate);
+                    return new FixtureLock(_locks, key, LockLease.Unlocked, gate);
                 }
                 await Task.Delay(FixtureLockPoll, ct);
             }
@@ -91,15 +96,14 @@ public sealed class ForecastService(
         }
     }
 
-    // Önce Redis kilidi (yalnızca kendi token'ıysa), sonra süreç içi kilit bırakılır.
-    private sealed class FixtureLock(IRedisCacheService cache, string key, string? token, SemaphoreSlim gate) : IAsyncDisposable
+    // Önce dağıtık kilit (yalnızca kendi kiralamasıysa), sonra süreç içi kilit bırakılır.
+    private sealed class FixtureLock(DistributedLock locks, string key, LockLease lease, SemaphoreSlim gate) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
             try
             {
-                if (token is not null)
-                    await cache.ReleaseLockAsync(key, token);
+                await locks.ReleaseAsync(key, lease);
             }
             finally
             {
@@ -288,6 +292,10 @@ public sealed class ForecastService(
         if (current is not null && ClosedReason(current, now) is { } reason)
             throw Closed(current, reason);
     }
+
+    // Ana sayfa (öne çıkan maçlar): önbellekteki ya da kayıtlı tahminin maç sonucu olasılıkları. AI çağrılmaz; tahmin yoksa null.
+    public async Task<OutcomeProbabilities?> GetStoredOutcomesAsync(int fixtureId, CancellationToken ct) =>
+        (await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, ct))?.Outcomes;
 
     // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
     private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken ct)

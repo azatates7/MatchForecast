@@ -5,6 +5,7 @@ import type { ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
 import MatchList from './components/MatchList'
 import ForecastPanel from './components/ForecastPanel'
+import HomePanel from './components/HomePanel'
 import AuthPanel from './components/AuthPanel'
 import SiteFooter from './components/SiteFooter'
 import LeagueFilter from './components/LeagueFilter'
@@ -409,12 +410,12 @@ export default function App() {
             <input type="date" value={date} disabled aria-label={t('date.guest')} />
           </div>
         ) : (
-          <div className="date-nav">
-            {/* Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. */}
-            <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} disabled={!anyDate && date <= range.min} aria-label={t('date.prev')}>‹</button>
-            <input type="date" value={date} min={anyDate ? undefined : range.min} max={anyDate ? undefined : range.max} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
-            <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} disabled={!anyDate && date >= range.max} aria-label={t('date.next')}>›</button>
-          </div>
+            <div className="date-nav">
+              {/* Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. */}
+              <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} disabled={!anyDate && date <= range.min} aria-label={t('date.prev')}>‹</button>
+              <input type="date" value={date} min={anyDate ? undefined : range.min} max={anyDate ? undefined : range.max} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
+              <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} disabled={!anyDate && date >= range.max} aria-label={t('date.next')}>›</button>
+            </div>
         )}
         <div className="cache-actions">
           {cacheState.message && (
@@ -499,21 +500,26 @@ export default function App() {
           </section>
   
           <section className="analysis" aria-live="polite">
-            <ForecastPanel
-              match={selected}
-              pending={routeMatchId !== null}
-              forecast={forecast}
-              loading={forecastState.loading}
-              error={forecastState.error}
-              onRetry={() => selectedId && analyze(selectedId, true)}
-              canRetry={!isGuest}
-              canReanalyze={isAdmin}
-              canStats={isAdmin}
-              live={selectedFresh}
-              onForecastUpdate={setForecast}
-              fetchedAt={selectedFetchedAt}
-              now={now}
-            />
+            {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
+            {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
+              <HomePanel date={date} matches={matches} now={now} onSelect={selectMatch} />
+            ) : (
+              <ForecastPanel
+                match={selected}
+                pending={routeMatchId !== null}
+                forecast={forecast}
+                loading={forecastState.loading}
+                error={forecastState.error}
+                onRetry={() => selectedId && analyze(selectedId, true)}
+                canRetry={!isGuest}
+                canReanalyze={isAdmin}
+                canStats={isAdmin}
+                live={selectedFresh}
+                onForecastUpdate={setForecast}
+                fetchedAt={selectedFetchedAt}
+                now={now}
+              />
+            )}
           </section>
         </main>
       )}

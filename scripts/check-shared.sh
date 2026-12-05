@@ -15,6 +15,7 @@ PAIRS=(
   "$R/AdminView.ts $A/app/core/admin-view.ts 0"
   "$R/styles.css $A/styles.css 0"
   "$R/i18n/messages.ts $A/app/core/i18n/messages.ts 2"
+  "$R/Home.ts $A/app/core/home.ts 2"
   ## şimdilik elendi #"$R/components/MatchStatus.tsx $A/app/core/match-status.ts 3"
 )
 

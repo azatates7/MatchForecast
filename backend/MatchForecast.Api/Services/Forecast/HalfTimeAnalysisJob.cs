@@ -1,6 +1,6 @@
 using Hangfire;
 using MatchForecast.Api.Options;
-using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Api.Services.Locks;
 using MatchForecast.Common;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -23,7 +23,7 @@ namespace MatchForecast.Api.Services.Forecast;
 public sealed class HalfTimeAnalysisJob(
     AppDbContext db,
     IOddsProvider odds,
-    IRedisCacheService cache,
+    DistributedLock locks,
     IServiceScopeFactory scopes,
     IOptions<ForecastOptions> options,
     ILogger<HalfTimeAnalysisJob> logger)
@@ -39,13 +39,17 @@ public sealed class HalfTimeAnalysisJob(
     public async Task RunAsync(CancellationToken ct)
     {
         var opt = options.Value;
-        if (!opt.SecondHalf || !await cache.TryLockAsync(RunningKey, RunningTtl))
+        if (!opt.SecondHalf)
+            return;
+        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
+        if (!running.Acquired)
             return;
         try
         {
             foreach (var id in await HalfTimeMatchesAsync(ct))
             {
-                if (!await cache.TryLockAsync(DoneKey(id), DoneTtl))
+                // Redis yoksa veritabanı kilidi (DistributedLock); ikisi de yoksa maç atlanır.
+                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                     continue;
                 try
                 {
@@ -61,7 +65,7 @@ public sealed class HalfTimeAnalysisJob(
         }
         finally
         {
-            await cache.RemoveAsync(RunningKey);
+            await locks.ReleaseAsync(RunningKey, running);
         }
     }
 

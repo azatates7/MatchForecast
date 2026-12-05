@@ -380,10 +380,9 @@ public class GeminiAbsenceResearcherTests
 
         await researcher.GetAsync(Match(DateTimeOffset.Now) with { Referee = "Halil Umut Meler" }, CancellationToken.None);
 
-        // Ana arama VAR bulamadığı için (cevapta hakem nesnesi yok) ikinci, VAR araması da yapılır; ikisi de resmi hakemi taşır.
-        Assert.Equal(2, bodies.Count);
+        // VAR bulunamasa da ikinci arama yapılmaz; tek istek resmi hakemi taşır.
+        Assert.Single(bodies);
         Assert.Contains("Hakem (resmi atama): Halil Umut Meler", bodies[0]);
-        Assert.Contains("Orta hakem: Halil Umut Meler", bodies[1]);
     }
 
     [Fact]

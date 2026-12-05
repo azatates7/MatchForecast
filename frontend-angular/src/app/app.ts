@@ -4,6 +4,7 @@ import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse 
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
 import { ForecastPanel } from './components/forecast-panel';
+import { HomePanel } from './components/home-panel';
 import { AuthPanel } from './components/auth-panel';
 import { LeagueFilter } from './components/league-filter';
 import { ThemeToggle } from './components/theme-toggle';
@@ -46,7 +47,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
-  imports: [MatchList, ForecastPanel, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter],
+  imports: [MatchList, ForecastPanel, HomePanel, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()' },
 })

@@ -1,0 +1,46 @@
+import { teamLogo } from './absences'
+import { analysisClosed, isLive } from './match-status'
+import type { AccuracySummary, FeaturedOutcome, MatchSummary } from './types'
+
+/*
+ * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve
+ * Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
+ */
+export const FEATURED_COUNT = 3
+
+export interface FeaturedCard {
+  match: MatchSummary
+  outcome: FeaturedOutcome
+  live: boolean
+  homeLogo: string | null
+  awayLogo: string | null
+}
+
+const isSuperLig = (m: MatchSummary) => m.country === 'Turkey' && m.league === 'Süper Lig'
+
+/*
+ * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar: önce Süper Lig, sonra başlama
+ * saati; en fazla FEATURED_COUNT. Biten / 60. dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
+ */
+export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
+  const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
+  return matches
+    .filter(m => byId.has(m.id) && analysisClosed(m, nowMs) === null)
+    .sort((a, b) => Number(isSuperLig(b)) - Number(isSuperLig(a)) || Date.parse(a.kickoff) - Date.parse(b.kickoff))
+    .slice(0, FEATURED_COUNT)
+    .map(m => ({
+      match: m,
+      outcome: byId.get(m.id)!,
+      live: isLive(m),
+      homeLogo: teamLogo(m.homeTeamId),
+      awayLogo: teamLogo(m.awayTeamId),
+    }))
+}
+
+// Logo yoksa (eski kayıt) ya da yüklenemezse gösterilen baş harfler ("Real Madrid" → "RM").
+export const teamInitials = (name: string): string =>
+  name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR')
+
+// İsabet şeridindeki oran (tam sayı); örnek azsa (backend null döner) şerit gösterilmez.
+export const accuracyRate = (s: AccuracySummary | null): number | null =>
+  s?.pickHitRate == null ? null : Math.round(s.pickHitRate)

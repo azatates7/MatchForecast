@@ -63,18 +63,40 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Misafir yalnızca bugünün kendi maçlarını görür.
      */
     [HttpGet("picked")]
-    public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct) =>
+        await PickedAsync(date, runs, ct) is { } ids ? Ok(ids) : DateNotAllowed();
+
+    /*
+     * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
+     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Kartlarda hangi maçların gösterileceğini
+     * (başlamamış, sıralama, en fazla 3) frontend maç listesine göre seçer.
+     */
+    [HttpGet("featured")]
+    public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct)
+    {
+        if (await PickedAsync(date, runs, ct) is not { } ids)
+            return DateNotAllowed();
+
+        var outcomes = new List<FeaturedOutcome>();
+        foreach (var id in ids.Take(MaxFeatured))
+            if (await forecastService.GetStoredOutcomesAsync(id, ct) is { } o)
+                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away));
+        return Ok(outcomes);
+    }
+
+    private const int MaxFeatured = 40;
+
+    // Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
+    private async Task<IReadOnlyList<int>?> PickedAsync(string? date, JobRunStore runs, CancellationToken ct)
     {
         if (GuestAccess.IsGuest(User))
         {
             var allowed = GuestAccess.Filter(await odds.GetMatchesAsync(GuestAccess.Today, ct)).Select(m => m.Id).ToHashSet();
-            return Ok((await runs.LatestPickedAsync(GuestAccess.Today, ct)).Where(allowed.Contains).ToList());
+            return (await runs.LatestPickedAsync(GuestAccess.Today, ct)).Where(allowed.Contains).ToList();
         }
 
         var day = ParseDate(date);
-        if (!MatchDateAccess.IsAllowed(User, day))
-            return DateNotAllowed();
-        return Ok(await runs.LatestPickedAsync(day, ct));
+        return MatchDateAccess.IsAllowed(User, day) ? await runs.LatestPickedAsync(day, ct) : null;
     }
 
     /// <summary>Günün popüler maçlarını döner (varsayılan 10).</summary>

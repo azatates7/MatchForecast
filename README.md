@@ -14,7 +14,7 @@ dinlenme). Hiçbir şey girişsiz görünmez (kullanıcı adı/şifre, Google ve
 | Veritabanı | Supabase (PostgreSQL), EF Core + Npgsql, tablolar `matchforecast` şemasında |
 | Önbellek | Redis (`StackExchange.Redis`); kapalıyken API çalışmaya devam eder, yalnızca önbellek devre dışı kalır |
 | Mesajlaşma | Kafka (`Confluent.Kafka`, isteğe bağlı, `Kafka:Enabled`); tahmin kayıtları `forecast.generated` topic'i üzerinden DB'ye yazılır, DLQ yönetim panelinden izlenir |
-| Zamanlanmış işler | Hangfire (`Hangfire.AspNetCore` + `Hangfire.InMemory`, 2 worker): gece maç analizi ve maç öncesi tekil yenileme; çalışma geçmişi `job_runs` tablosunda |
+| Zamanlanmış işler | Hangfire (`Hangfire.AspNetCore` + `Hangfire.PostgreSql`, Supabase `hangfire` şeması; testlerde `Hangfire.InMemory`; 2 worker): gece maç analizi ve maç öncesi tekil yenileme; çalışma geçmişi `job_runs` tablosunda |
 | Veri | API-Football (api-sports.io v3, Pro plan): `/fixtures` (maçlar, canlı skor, sonuçlar), `/odds` (piyasa karşılaştırması) |
 | Yapay zeka | `Ai:Provider` ile seçilir: Gemini, Claude, Groq veya Ollama (canlıda Groq, `openai/gpt-oss-120b`). Eksik oyuncu / hakem / form araması Gemini + Google Search ile |
 | Kimlik / yetki | JWT + dönen refresh token; veritabanındaki roller, gruplar ve yetkiler; yönetim paneli |
@@ -261,8 +261,8 @@ saati) zamanında çalışır.
   `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Şampiyonlar Ligi, Premier League, La Liga, Serie A,
   Bundesliga, Avrupa Ligi, Ligue 1, Konferans Ligi, Eredivisie, Primeira Liga, Championship). Böylece ör. Ermenistan
   "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
-- API planlı saatte kapalıysa (deploy, yeniden başlatma) kaçan çalışma açılışta telafi edilir
-  (`DailyForecastCatchUpService`): açılıştan 1 dk sonra bugünün geçmiş son planlı saatinden sonra başlamış çalışma yoksa
+- API planlı saatte kapalıysa (deploy, yeniden başlatma) kaçan çalışmayı PostgreSQL depolamalı Hangfire açılışta bir kez
+  tetikler. Bellek içi depolamada (connection string yok / testler) telafi `DailyForecastCatchUpService` ile yapılır: açılıştan 1 dk sonra bugünün geçmiş son planlı saatinden sonra başlamış çalışma yoksa
   (`job_runs` ve Hangfire'ın son tetiklemesi) iş bir kez kuyruğa eklenir. Gece yarısından sonra ilk saate kadar telafi yapılmaz.
 - Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** önce bu maçların
   önbellekteki tahminlerini siler (✓ hemen kalkar), sonra sırayla **yeniden üretir** (✓ maç maç geri gelir).
@@ -271,8 +271,9 @@ saati) zamanında çalışır.
   hemen geçerli olur ve `app_settings`'teki `DailyForecast:Times`'a ("00:15,12:15") yazılır; yeniden başlatınca da
   korunur. `Times` boşsa eski `DailyForecast:Cron` kullanılır. Panel kimin ne zaman değiştirdiğini ve her çalışmayı
   kimin başlattığını gösterir.
-- Depolama bellek içidir: tek recurring job her açılışta yeniden kaydedilir; API tam o saatte kapalıysa o çalışma
-  kaçar (panelden elle başlatılır). Hangfire dashboard açılmaz; durum yönetim panelindeki sekmededir.
+- Depolama PostgreSQL'dir (Supabase, `hangfire` şeması; tablolar açılışta Hangfire.PostgreSql tarafından oluşturulur,
+  EF migration'ı yoktur). API birden fazla örnekle çalışsa da her planlı çalışma bir kez yapılır; deploy'da kuyruk ve
+  geçmiş kaybolmaz. Hangfire dashboard açılmaz; durum yönetim panelindeki sekmededir.
 - Not: maç günü tahminlerin önbellek süresi 4 saat olduğu için 00:15'te üretilenler sabaha düşer. Gün boyu ✓ kalsın
   isteniyorsa ör. `"15 0,10,14,18 * * *"` kullanılabilir (her çalışma yalnızca süresi dolanları yeniden üretir).
 
@@ -553,10 +554,24 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 
 Swagger UI (yalnızca Development): `/swagger`.
 
-**Rate limiting** (örnek başına bellekte; aşılırsa `429`):
+**Rate limiting** (sayaçlar Redis'te, sabit pencere — `RedisFixedWindowRateLimiter`; API'nin tüm örneklerinde ortak.
+Redis'e ulaşılamazsa kesinti boyunca örnek başına bellek içi sayaç kullanılır. Önbellek temizleme sayaçları silmez.
+Aşılırsa `429`):
 - Giriş/kayıt/şifre uçları: **IP başına** dakikada 10.
 - AI tahmin uçları: **kullanıcı başına** 10 dakikada 30 (ayrıca günlük maç limiti).
 - Önbellek temizleme: **tüm istemciler için** 60 dakikada 2.
+
+---
+
+## Ana sayfa paneli (maç seçilmemişken)
+
+Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ortak `Home.ts` / `core/home.ts`):
+- **Nasıl çalışır:** 3 adım (mobilde gizli; panel listenin altına iner).
+- **Günün öne çıkan maçları:** popüler maçlardan tahmini hazır ve analizi açık olan en fazla 3 maç (önce Süper Lig, sonra
+  başlama saati); 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
+  kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez.
+- **İsabet şeridi:** son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
+  (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa şerit gösterilmez.
 
 ---
 
@@ -623,16 +638,18 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## Bilinen sorunlar
 
-- Redis'e ulaşılamazsa tahmin önbelleği ve günlük maç sınırı devre dışı kalır (fail-open): aynı maçı her açış yeni
-  bir AI çağrısı yapar ve sınır uygulanmaz; kesinti uzarsa AI maliyeti artar. Kayıt doğrulaması da (bekleyen kayıt
-  Redis'te) bu sürede tamamlanamaz.
-- Tek örnek varsayımı: Hangfire bellek içi ve rate limiting sayaçları süreç içinde tutulur. API birden fazla örnekle
-  çalıştırılırsa gece / maç öncesi işleri her örnekte ayrı çalışır ve limitler örnek başına sayılır. Maç başına üretim
-  kilidi Redis'tedir (`forecast:lock:{id}`); aynı maç örnekler arasında da bir kez üretilir (Redis yoksa yalnızca süreç içi).
+- Redis'e ulaşılamazsa uygulama çalışmaya devam eder: maça tıklama veritabanındaki kayıtlı tahmini döner (AI yalnızca
+  hiç tahmini olmayan maç için çağrılır); günlük maç sınırı `forecast_requests`'ten sayılır; kayıt doğrulaması
+  veritabanındadır (`pending_registrations`); işlerin ve maç üretiminin kilitleri veritabanına düşer (`distributed_locks`,
+  `DistributedLock`); rate limit örnek başına bellek içi sayaca düşer. Kesintide yalnızca önbellek yoktur (tahmin
+  sonuçları ve API-Football cevapları her istekte kaynaktan okunur, daha yavaş).
+- Birden fazla API örneği: Hangfire (PostgreSQL), rate limit (Redis) ve kilitler (Redis / DB) örnekler arasında ortaktır.
+  Örnek başına kalanlar: hata e-postası kısıtlaması (`Smtp:ThrottleMinutes`) ve sağlık izleme e-postaları (her örnek
+  kendi durumunu bildirir, aynı olay birden fazla mail üretebilir).
 - Canlı / biten maçta `fixtures?id=` cevabı olay ve istatistikleri de içerdiği halde `fixtures/events` ve
   `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
-- Kayıt doğrulama e-postası istek içinde gönderilir; SMTP yavaşsa "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds`
-  kadar bekler (varsayılan 60 sn).
+- Kayıt doğrulama e-postası bilerek istek içinde gönderilir (gönderilemezse kullanıcı hatayı hemen görür); SMTP yavaşsa
+  "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds` kadar bekler (varsayılan 20 sn).
 - Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
   tahmininin isabeti bilinçli olarak ölçülmez.
 - React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.

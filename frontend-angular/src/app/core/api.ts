@@ -1,8 +1,9 @@
 import type {
   AccuracyReport,
+  AccuracySummary,
   AiUsageReport,
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
-  KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus,
+  KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
   MatchEvent, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
@@ -186,6 +187,11 @@ export const getAnalyzed = (date: string) =>
 // "Günün popüler maçları": o günün son gece analizi çalışmasının hazırladığı maçlar (✓ olan diğer maçlar dahil değil).
 export const getPicked = (date: string) =>
   request<number[]>(`/api/matches/picked?date=${date}`)
+
+// Ana sayfa (maç seçilmemişken): popüler maçların hazır 1/X/2 olasılıkları (AI çağrılmaz) ve son 30 günün isabet özeti.
+export const getFeatured = (date: string) =>
+  request<FeaturedOutcome[]>(`/api/matches/featured?date=${date}`)
+export const getAccuracySummary = () => request<AccuracySummary>('/api/accuracy/summary')
 
 export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 
@@ -96,6 +98,27 @@ public static class AccuracyReportBuilder
     private sealed record Evaluated(
         AccuracyForecast Forecast, MatchResult Result, string Predicted, int PredictedProbability, bool ResultHit,
         double Brier, IReadOnlyList<Pick> Picks, int Unsettled, bool HadAbsences);
+
+    // Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların raporu: tahminler ve sonuçlar okunup Build'e verilir.
+    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, CancellationToken ct)
+    {
+        var now = DateTime.Now;
+        var to = DateOnly.FromDateTime(now);
+        var from = to.AddDays(1 - days);
+        var fromTime = from.ToDateTime(TimeOnly.MinValue);
+
+        var forecasts = await db.Forecasts.AsNoTracking()
+            .Where(f => f.Kickoff >= fromTime && f.Kickoff <= now)
+            .Select(f => new AccuracyForecast(f.FixtureId, f.Kickoff, f.League, f.HomeTeam, f.AwayTeam, f.GeneratedAt, f.ResultJson))
+            .ToListAsync(ct);
+
+        var ids = forecasts.Select(f => f.FixtureId).ToList();
+        var results = await db.MatchResults.AsNoTracking()
+            .Where(r => ids.Contains(r.FixtureId))
+            .ToDictionaryAsync(r => r.FixtureId, ct);
+
+        return Build(forecasts, results, from, to);
+    }
 
     public static AccuracyReportResponse Build(
         IReadOnlyList<AccuracyForecast> forecasts, IReadOnlyDictionary<int, MatchResult> results, DateOnly from, DateOnly to)

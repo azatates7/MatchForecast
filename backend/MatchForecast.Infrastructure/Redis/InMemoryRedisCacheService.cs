@@ -8,6 +8,8 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
 {
     private readonly ConcurrentDictionary<string, string> _store = new();
     private readonly Dictionary<string, HashSet<string>> _sets = new();
+    // Rate limit sayaçları (pencere süresi uygulanır); ClearAsync silmez, gerçek Redis'teki ayrı önek gibi.
+    private readonly Dictionary<string, (long Count, DateTimeOffset ResetAt)> _windows = new();
 
     public Task<T?> GetAsync<T>(string key) =>
         Task.FromResult(_store.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
@@ -59,6 +61,17 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
             set.Add(member);
         }
         return Task.CompletedTask;
+    }
+
+    public Task<(long Count, TimeSpan Remaining)?> IncrementWindowAsync(string key, TimeSpan window)
+    {
+        lock (_windows)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var entry = _windows.TryGetValue(key, out var e) && e.ResetAt > now ? e : (0, now + window);
+            _windows[key] = entry = (entry.Count + 1, entry.ResetAt);
+            return Task.FromResult<(long Count, TimeSpan Remaining)?>((entry.Count, entry.ResetAt - now));
+        }
     }
 
     public Task<long> ClearAsync()

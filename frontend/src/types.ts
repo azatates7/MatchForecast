@@ -704,3 +704,26 @@ export interface MatchWeather {
   conditions: WeatherCondition[]
   severe: boolean
 }
+
+/** Ana sayfa "Günün öne çıkan maçları" kartı: hazır tahminin maç sonucu olasılıkları (%). Backend: FeaturedOutcome */
+export interface FeaturedOutcome {
+  fixtureId: number
+  home: number
+  draw: number
+  away: number
+}
+
+export interface AccuracySummaryMarket {
+  market: string
+  label: LocalizedText
+  picks: number
+  hitRate: number | null
+}
+
+/** Ana sayfa isabet şeridi (son {days} gün, seçilmiş tahminler); örnek azsa pickHitRate null ve şerit gizlenir. */
+export interface AccuracySummary {
+  days: number
+  picks: number
+  pickHitRate: number | null
+  markets: AccuracySummaryMarket[]
+}

@@ -3,6 +3,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Api.Options;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Guest;
+using MatchForecast.Api.Services.Locks;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.ApiFootball;
 
@@ -13,8 +14,10 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Tahmin cache'i (forecast:v6:{id}) kullanıcıdan bağımsızdır; bir kez üretilen tahmin tüm kullanıcılara cache'ten döner.
  * - AuthService her token üretiminde (giriş, kayıt, Google, misafir, refresh) Request() çağırır. Kuyruk kapasitesi 1 olduğundan
  *   aynı anda gelen çok sayıda giriş tek işe indirgenir; giriş isteği hiç beklemez.
- * - Redis kilidi (prewarm:superlig:{tarih}) LockDuration boyunca tekrar çalışmayı engeller; birden fazla API instance'ında da geçerlidir.
- *   Redis'e ulaşılamazsa kilit alınamaz ve ısıtma atlanır: cache yokken üretilen tahmin saklanamaz, AI çağrısı boşa gider.
+ * - Kilit (prewarm:superlig:{tarih}; Redis, Redis yoksa veritabanı — DistributedLock) LockDuration boyunca tekrar
+ *   çalışmayı engeller; birden fazla API instance'ında da geçerlidir. Kilit bırakılmaz, süresi dolunca düşer.
+ *   Redis kesintisinde üretilen tahmin önbelleğe yazılamaz ama veritabanına kaydedilir; kullanıcı tıklaması onu okur
+ *   (useSaved), AI çağrısı boşa gitmez. Kilit hiçbir yerde alınamazsa ısıtma atlanır.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Cache'te olan tahmin için AI çağrılmaz; kullanıcı kotasından (AiPolicy) düşmez.
  * - Forecast:PrewarmOnLogin=false ile kapatılır.
  */
@@ -37,8 +40,12 @@ public sealed class ForecastPrewarmWorker(
     ForecastPrewarmQueue queue,
     IServiceScopeFactory scopeFactory,
     IRedisCacheService cache,
-    ILogger<ForecastPrewarmWorker> logger) : BackgroundService
+    ILogger<ForecastPrewarmWorker> logger,
+    DistributedLock? locks = null) : BackgroundService
 {
+    // DI'da kayıtlı kilit (Redis + veritabanı yedeği); testlerde doğrudan oluşturulursa yalnızca Redis.
+    private readonly DistributedLock _locks = locks ?? new DistributedLock(cache, null);
+
     // Bu süre içinde gelen girişler ısıtmayı yeniden başlatmaz. Süresi dolan tahminler sonraki ısıtmada yenilenir.
     private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(10);
 
@@ -65,7 +72,7 @@ public sealed class ForecastPrewarmWorker(
     public async Task PrewarmTodayAsync(CancellationToken ct)
     {
         var today = GuestAccess.Today;
-        if (!await cache.TryLockAsync($"prewarm:superlig:{today:yyyy-MM-dd}", LockDuration))
+        if (!(await _locks.AcquireAsync($"prewarm:superlig:{today:yyyy-MM-dd}", LockDuration, failOpen: false, ct)).Acquired)
             return;
 
         // ForecastService ve typed HttpClient'lar scoped; singleton worker her çalışmada kendi scope'unu açar.

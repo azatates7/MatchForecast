@@ -1,0 +1,65 @@
+<div class="home">
+  <div class="empty">
+    <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
+  </div>
+
+  <ol class="home-steps">
+    @for (s of steps; track s[0]; let i = $index) {
+      <li class="home-step">
+        <span class="home-step-n" aria-hidden="true">{{ i + 1 }}</span>
+        <h3>{{ i18n.t(s[0]) }}</h3>
+        <p>{{ i18n.t(s[1]) }}</p>
+      </li>
+    }
+  </ol>
+
+  @if (cards().length > 0) {
+    <section>
+      <div class="home-head">
+        <h2 class="home-title">{{ i18n.t('home.featuredTitle') }}</h2>
+        <p class="home-hint">{{ i18n.t('home.featuredHint') }}</p>
+      </div>
+      <div class="home-cards">
+        @for (c of cards(); track c.match.id) {
+          <button type="button" class="home-card" (click)="select.emit(c.match.id)">
+            <span class="home-card-top">
+              <span>{{ c.match.league }}</span>
+              <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + i18n.t('home.live') : time(c.match.kickoff) }}</span>
+            </span>
+            @for (side of [{ name: c.match.homeTeam, logo: c.homeLogo }, { name: c.match.awayTeam, logo: c.awayLogo }]; track $index) {
+              <span class="home-team">
+                @if (side.logo) {
+                  <img class="home-logo" [src]="side.logo" alt="" loading="lazy" />
+                } @else {
+                  <span class="home-initials" aria-hidden="true">{{ initials(side.name) }}</span>
+                }
+                {{ side.name }}
+              </span>
+            }
+            <span class="home-bar" aria-hidden="true">
+              <span class="home-bar-home" [style.width.%]="c.outcome.home"></span>
+              <span class="home-bar-draw" [style.width.%]="c.outcome.draw"></span>
+              <span class="home-bar-away" [style.width.%]="c.outcome.away"></span>
+            </span>
+            <span class="home-bar-legend">
+              <span>1 <b>{{ i18n.pct(c.outcome.home) }}</b></span>
+              <span>X <b>{{ i18n.pct(c.outcome.draw) }}</b></span>
+              <span>2 <b>{{ i18n.pct(c.outcome.away) }}</b></span>
+            </span>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (summary(); as s) {
+    @if (rate() !== null) {
+      <p class="home-accuracy" [attr.aria-label]="i18n.t('home.accuracyAria', { days: s.days, picks: s.picks })">
+        <span><span class="home-accuracy-rate">{{ i18n.pct(rate()!) }}</span>{{ i18n.t('home.accuracy', { days: s.days }) }}</span>
+        @if (markets()) {
+          <span class="home-hint">{{ markets() }}</span>
+        }
+      </p>
+    }
+  }
+</div>

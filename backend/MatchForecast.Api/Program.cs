@@ -1,6 +1,7 @@
 using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Infrastructure.Links;
 using Hangfire;
+using Hangfire.PostgreSql;
 using MatchForecast.Models.Common;
 using System.Globalization;
 using System.Text;
@@ -38,6 +39,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Kafka;
+using MatchForecast.Api.Services.Locks;
+using MatchForecast.Api.Services.RateLimiting;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -292,6 +295,8 @@ try
         return ConnectionMultiplexer.Connect(config);
     });
     builder.Services.AddSingleton<IRedisCacheService, RedisCacheService>();
+    // Örnekler arası kilit: Redis, Redis'e ulaşılamazsa veritabanı (distributed_locks). İşler ve maç üretim kilidi kullanır.
+    builder.Services.AddSingleton<DistributedLock>();
 
     // Tahmin seçimi ayarları; bant ters girilirse (Min > Max) hiçbir seçenek banda girmez, bu yüzden startup'ta doğrulanır.
     builder.Services.AddOptions<ForecastOptions>()
@@ -380,11 +385,17 @@ try
     builder.Services.AddHostedService<ForecastPrewarmWorker>();
 
     /*
-     * Gece maç analizi (DailyForecastJob) Hangfire ile zamanlanır. Depolama bellek içidir (Hangfire.InMemory): tek bir
-     * recurring job var ve her açılışta yeniden kaydediliyor; Supabase'de ayrı tablo/sürekli sorgu gerekmez. Bedeli: API
-     * tam çalışma saatinde kapalıysa o geceki çalışma kaçar (admin paneli → Zamanlanmış işler → Şimdi çalıştır).
+     * Zamanlanmış işler (gece analizi, maç öncesi yenileme, elle başlatılan işler) Hangfire ile çalışır.
+     * - Depolama PostgreSQL'dir (Supabase, ayrı "hangfire" şeması; tablolar açılışta Hangfire.PostgreSql tarafından
+     *   oluşturulur, EF migration'ı yoktur). API birden fazla örnekle çalışsa da her planlı çalışma tek bir örnekte, bir kez
+     *   yapılır; deploy / yeniden başlatmada iş geçmişi ve kuyruk kaybolmaz, kaçan planlı çalışmayı Hangfire açılışta bir
+     *   kez tetikler. Bedeli: kuyruk HangfireQueuePollInterval aralıkla sorgulanır.
+     * - Connection string yoksa (testler) ya da ortam "Testing" ise bellek içi depolama kullanılır; o durumda kaçan gece
+     *   analizini DailyForecastCatchUpService telafi eder.
      * Hangfire dashboard açılmaz; durum admin panelindeki sekmeden (GET /api/admin/jobs/daily-forecasts) ve loglardan izlenir.
      */
+    var hangfireConnection = builder.Environment.IsEnvironment("Testing") ? null : builder.Configuration.GetConnectionString("Supabase");
+    var hangfireInMemory = string.IsNullOrWhiteSpace(hangfireConnection);
     builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
     // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
     // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
@@ -397,19 +408,32 @@ try
     var dailyForecast = builder.Configuration.GetSection(DailyForecastOptions.Section).Get<DailyForecastOptions>() ?? new DailyForecastOptions();
     if (dailyForecast.Enabled)
     {
-        builder.Services.AddHangfire(c => c
-            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-            .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
-            .UseInMemoryStorage());
+        builder.Services.AddHangfire(c =>
+        {
+            c.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings();
+            if (hangfireInMemory)
+                c.UseInMemoryStorage();
+            else
+                c.UsePostgreSqlStorage(o => o.UseNpgsqlConnection(hangfireConnection!), new PostgreSqlStorageOptions
+                {
+                    SchemaName = "hangfire",
+                    PrepareSchemaIfNecessary = true,
+                    // Varsayılan 15 sn; işler dakikalık planlı olduğundan sık sorgu gerekmez (Supabase yükü).
+                    QueuePollInterval = TimeSpan.FromSeconds(15)
+                });
+        });
         // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı:
         // gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
         builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
         builder.Services.AddScoped<DailyForecastJob>();
         builder.Services.AddScoped<PreMatchRefreshJob>();
         builder.Services.AddScoped<HalfTimeAnalysisJob>();
-        // API planlı saatte kapalıysa kaçan gece analizini açılışta bir kez telafi eder (bellek içi Hangfire bunu yapamaz).
-        builder.Services.AddHostedService<DailyForecastCatchUpService>();
+        // Bellek içi depolamada API planlı saatte kapalıysa kaçan gece analizini açılışta bir kez telafi eder.
+        // PostgreSQL depolamada bunu Hangfire kendisi yapar (kaçan planlı çalışma açılışta bir kez tetiklenir).
+        if (hangfireInMemory)
+            builder.Services.AddHostedService<DailyForecastCatchUpService>();
     }
 
     // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
@@ -457,38 +481,31 @@ try
             ? cfIp.ToString()
             : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
+    /*
+     * Sayaçlar Redis'te (RedisFixedWindowRateLimiter, sabit pencere): API birden fazla örnekle çalışsa da limit ortak
+     * sayılır. Redis'e ulaşılamazsa o sırada örnek başına bellek içi sayaca düşülür (istekler engellenmez).
+     * Limit aşılınca beklemeden 429 (kuyruk yok).
+     */
+    static RateLimitPartition<string> RedisWindow(HttpContext http, string policy, string partition, int permitLimit, TimeSpan window) =>
+        RateLimitPartition.Get($"{policy}:{partition}", key => new RedisFixedWindowRateLimiter(
+            http.RequestServices.GetRequiredService<IRedisCacheService>(), key, permitLimit, window));
+
     builder.Services.AddRateLimiter(o =>
     {
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-        o.AddPolicy(RateLimitOptions.TokenPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-            ClientIp(http),
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = rateLimit.TokenPermitLimit,
-                Window = TimeSpan.FromSeconds(rateLimit.TokenWindowSeconds),
-                QueueLimit = 0 // Limit aşılınca beklemeden 429.
-            }));
+        o.AddPolicy(RateLimitOptions.TokenPolicy, http => RedisWindow(http, RateLimitOptions.TokenPolicy,
+            ClientIp(http), rateLimit.TokenPermitLimit, TimeSpan.FromSeconds(rateLimit.TokenWindowSeconds)));
 
         // Giriş yapmış kullanıcı başına; token'sız istek zaten 401 alır (limiter yetkilendirmeden sonra çalışır).
-        o.AddPolicy(RateLimitOptions.AiPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+        o.AddPolicy(RateLimitOptions.AiPolicy, http => RedisWindow(http, RateLimitOptions.AiPolicy,
             // Misafirlerin hepsi aynı hesabı (aynı sub) kullanır; tek sayacı paylaşmasınlar diye misafir IP'ye göre sayılır.
             http.User.FindFirst("sub")?.Value is { } userId && !GuestAccess.IsGuest(http.User) ? $"user:{userId}" : $"ip:{ClientIp(http)}",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = rateLimit.AiPermitLimit,
-                Window = TimeSpan.FromMinutes(rateLimit.AiWindowMinutes),
-                QueueLimit = 0
-            }));
+            rateLimit.AiPermitLimit, TimeSpan.FromMinutes(rateLimit.AiWindowMinutes)));
 
-        // Tek (global) sayaç; pencere dakikalık dilimlere bölünür, her dilimdeki hak tam 60 dk sonra geri gelir.
-        o.AddSlidingWindowLimiter(RateLimitOptions.CacheClearPolicy, l =>
-        {
-            l.PermitLimit = rateLimit.CacheClearPermitLimit;
-            l.Window = TimeSpan.FromMinutes(rateLimit.CacheClearWindowMinutes);
-            l.SegmentsPerWindow = Math.Max(1, rateLimit.CacheClearWindowMinutes);
-            l.QueueLimit = 0;
-        });
+        // Tek (global) sayaç: pencere (60 dk) ilk temizlemeyle başlar, dolunca hak yenilenir.
+        o.AddPolicy(RateLimitOptions.CacheClearPolicy, http => RedisWindow(http, RateLimitOptions.CacheClearPolicy,
+            "global", rateLimit.CacheClearPermitLimit, TimeSpan.FromMinutes(rateLimit.CacheClearWindowMinutes)));
 
         // Frontend (api.ts) hata mesajını ProblemDetails "detail" alanından okuduğu için 429 da aynı formatta döner.
         o.OnRejected = (ctx, ct) =>
@@ -499,7 +516,7 @@ try
             string detail;
             if (policy == RateLimitOptions.CacheClearPolicy)
             {
-                // Kayan pencerede limiter'ın verdiği RetryAfter yalnızca bir dilim (1 dk) uzunluğundadır, gerçek bekleme süresi değildir; yanlış yönlendirmemek için Retry-After header'ı gönderilmez.
+                // Saat cinsinden bekleme mesajda verilmez; pencere uzun olduğu için genel mesaj gösterilir.
                 detail = Lang.T(
                     $"Cache temizleme {rateLimit.CacheClearWindowMinutes} dakika içinde en fazla {rateLimit.CacheClearPermitLimit} kez yapılabilir. Daha sonra tekrar deneyin.",
                     $"The cache can be cleared at most {rateLimit.CacheClearPermitLimit} times in {rateLimit.CacheClearWindowMinutes} minutes. Please try again later.");

@@ -28,7 +28,7 @@ binom ile olasılık, 10 seçilmiş tahmin, ikinci yarı analizi, isabet takibi.
 | Backend | .NET 10, ASP.NET Core, EF Core (Npgsql), Supabase Postgres |
 | Önbellek / kilit | Redis (StackExchange.Redis 3.x) |
 | Kuyruk | Kafka (tahmin kaydı, DLQ) — `Kafka:Enabled` |
-| Zamanlanmış işler | Hangfire (InMemory), `DailyForecast:Enabled` |
+| Zamanlanmış işler | Hangfire (PostgreSQL `hangfire` şeması; testlerde InMemory), `DailyForecast:Enabled` |
 | Frontend (canlı) | Angular (`frontend-angular/`) |
 | Frontend (eş) | React + Vite (`frontend/`) — Angular ile aynı davranış |
 | Altyapı | AWS VPS `/opt/matchforecast`, Docker Compose, Cloudflare Tunnel, Azure Pipelines (self-hosted agent `matchforecast-vps`) |
@@ -102,6 +102,7 @@ docker-compose.yml / .prod.yml  Yerel / canlı
 | `frontend/src/styles.css` | `frontend-angular/src/styles.css` |
 | `frontend/src/i18n/messages.ts` | `.../core/i18n/messages.ts` |
 | `frontend/src/components/MatchStatus.tsx` | `.../core/match-status.ts` |
+| `frontend/src/Home.ts` | `.../core/home.ts` (ana sayfa paneli: öne çıkan kartlar, isabet) |
 
 Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ `forecast-panel.ts/.html`,
 `MatchStats.tsx` ↔ `match-stats.ts/.html`). Angular yönetim paneli `@defer` ile yüklenir (bundle bütçesi).
@@ -191,8 +192,10 @@ popüler maçlar dahil; Redis yoksa `forecast_requests`'ten sayılır). Rate lim
 - Sunucu komutları `/opt/matchforecast` içinde: `docker compose -f docker-compose.prod.yml ps|logs api|restart api`.
 - `.env` (repoda yok): `CLOUDFLARE_TUNNEL_TOKEN`, `ConnectionStrings__Supabase`, `AppSettings__EncryptionKey`;
   yeni gizli anahtar (ör. `Ai__Groq__ApiKey`) bir kez eklenir, ilk açılışta DB'ye şifreli kopyalanır, sonra silinebilir.
-- Hangfire bellek içi: deploy'da iş geçmişi sıfırlanır (kayıtlar `job_runs` tablosunda kalır; telafi servisi var).
-- Tek API örneği varsayımı: Hangfire ve rate limit sayaçları örnek başına. Maç üretim kilidi Redis'te.
+- Hangfire PostgreSQL'de (Supabase `hangfire` şeması, tabloları kendisi oluşturur): deploy'da kuyruk/geçmiş korunur, birden
+  fazla örnekte planlı iş bir kez çalışır. Connection string yoksa (testler) InMemory + `DailyForecastCatchUpService`.
+- Çok örnek: rate limit sayaçları Redis'te (`RedisFixedWindowRateLimiter`, Redis yoksa örnek başına bellek içi); kilitler
+  `DistributedLock` (Redis, yoksa DB `distributed_locks`); bekleyen kayıtlar DB'de (`pending_registrations`).
 
 ---
 
@@ -219,12 +222,17 @@ Tamamlananlar:
 - Hakem ülke bayrağı + Wikidata fotoğrafı, yayıncı (TV) bilgisi (Gemini araması, yalnız Türkiye yayıncısı), maç
   istatistikleri (Admin; canlı ve **analizi kapanmış/biten** maçlarda da), `suspended` kapanma nedeni.
 - Popüler takımlar tablosu + admin UI; e-posta kodlu kayıt (geçici e-posta engeli); SMTP gönderimine gerçek zaman aşımı
-  (`Smtp:TimeoutSeconds`, varsayılan 60; `SendMailAsync` `Timeout`'u yok saydığı için token ile).
+  (`Smtp:TimeoutSeconds`, varsayılan 20; `SendMailAsync` `Timeout`'u yok saydığı için token ile).
 - Gece işi canlı maçları da alıyor (60. dk'ya kadar); `PopularCount` 30.
 - Maç üretim kilidi Redis'e taşındı (`AcquireLockAsync`/`ReleaseLockAsync`, StackExchange `LockTake`/`LockRelease`).
 - Groq istemcisi (OpenAI uyumlu, JSON modu); DeepSeek denendi ve **kaldırıldı**.
 - `GuestAccessIntegrationTests` kararsızlığı (açılış telafisi mock'u ikinci kez çağırıyordu) → `UseSetting` + gevşek doğrulama.
 - Uyarılar: CS0105 (yinelenen using), NU1903 (Newtonsoft.Json 13.0.3 doğrudan referans).
+
+Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
+- Hangfire PostgreSQL depolaması, rate limit Redis'te, `DistributedLock` (Redis → DB), bekleyen kayıt DB'de.
+- Ana sayfa paneli (adımlar, öne çıkan maçlar, isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`.
+- Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 
 Açık / öneri (onay bekleyen):
 - `Absences:ThinkingLevel=low` ve sonuçların ölçülmesi.
@@ -232,5 +240,5 @@ Açık / öneri (onay bekleyen):
 - Admin yönetimli `referees` tablosu (Wikidata'da olmayan hakem fotoğrafları için).
 - React'e Vitest + ortak saf fonksiyon testleri; Playwright ile iki frontend'e ortak uçtan uca test.
 - Redis `docker-compose.prod.yml`'de isimli volume (`redis-data:/data`) ile kalıcılaştırma.
-- Ölçeklenirse: Hangfire'ı Redis/Postgres depolamasına, rate limit'i Redis'e taşımak.
+- `AddDistributedLocksAndPendingRegistrations` migration'ı oluşturulmalı (geliştirici): `distributed_locks`, `pending_registrations`.
 - Oluşturulması gereken migration'lar varsa (`AddPopularTeams`, `RemoveSampleItems` vb.) `MigrationTests` uyarır.

@@ -10,6 +10,7 @@ namespace MatchForecast.Api.Services.Security;
  *   kullanılırlarsa çalınma tespiti (reuse detection, bkz. AuthService.RefreshAsync) bu kayda dayanır. Süresi dolunca zaten
  *   reddedilirler, o zaman silinirler.
  * - Şifre sıfırlama: kullanılmış veya süresi dolmuş olanlar (ikisi de tekrar kullanılamaz).
+ * - Süresi dolmuş bekleyen kayıtlar (pending_registrations) ve yedek kilitler (distributed_locks): CleanupTransientAsync.
  * İlk temizlik açılıştan kısa süre sonra yapılır (açılışı yavaşlatmasın). Hata olursa loglanır, bir sonraki turda tekrar denenir.
  */
 public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogger<TokenCleanUpWorker> logger) : BackgroundService
@@ -43,8 +44,9 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var (refreshTokens, resetTokens) = await CleanupAsync(db, DateTime.Now, ct);
-            logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama kaydı silindi.",
-                refreshTokens, resetTokens);
+            var (registrations, locks) = await CleanupTransientAsync(db, DateTime.Now, ct);
+            logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı silindi.",
+                refreshTokens, resetTokens, registrations, locks);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -69,5 +71,22 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
         db.PasswordResetTokens.RemoveRange(reset);
         await db.SaveChangesAsync(ct);
         return (refresh.Count, reset.Count);
+    }
+
+    // Süresi dolmuş bekleyen kayıtlar ve yedek kilitler (ikisi de artık geçersiz; tablolar büyümesin).
+    public static async Task<(int Registrations, int Locks)> CleanupTransientAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    {
+        var registrations = db.PendingRegistrations.Where(x => x.ExpiresAt <= now);
+        var locks = db.Locks.Where(x => x.ExpiresAt <= now);
+
+        if (db.Database.IsRelational())
+            return (await registrations.ExecuteDeleteAsync(ct), await locks.ExecuteDeleteAsync(ct));
+
+        var r = await registrations.ToListAsync(ct);
+        var l = await locks.ToListAsync(ct);
+        db.PendingRegistrations.RemoveRange(r);
+        db.Locks.RemoveRange(l);
+        await db.SaveChangesAsync(ct);
+        return (r.Count, l.Count);
     }
 }

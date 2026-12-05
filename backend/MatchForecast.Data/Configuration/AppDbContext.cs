@@ -41,6 +41,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
     public DbSet<PopularTeam> PopularTeams => Set<PopularTeam>();
+    public DbSet<LockEntry> Locks => Set<LockEntry>();
+    public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -259,6 +261,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 new PopularTeam { TeamId = 496, Name = "Juventus", CreatedAt = seeded },
                 new PopularTeam { TeamId = 489, Name = "AC Milan", CreatedAt = seeded },
                 new PopularTeam { TeamId = 492, Name = "Napoli", CreatedAt = seeded });
+        });
+
+        // Redis yokken kullanılan yedek kilit (DistributedLock).
+        modelBuilder.Entity<LockEntry>(e =>
+        {
+            e.ToTable("distributed_locks");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(200);
+            e.Property(x => x.Token).HasMaxLength(64).IsConcurrencyToken();
+            e.HasIndex(x => x.ExpiresAt);
+        });
+
+        // E-posta doğrulaması bekleyen kayıtlar (AuthService).
+        modelBuilder.Entity<PendingRegistration>(e =>
+        {
+            e.ToTable("pending_registrations");
+            e.HasKey(x => x.Email);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.UserName).HasMaxLength(50);
+            e.Property(x => x.DisplayName).HasMaxLength(100);
+            e.Property(x => x.CodeHash).HasMaxLength(128);
+            e.HasIndex(x => x.ExpiresAt);
         });
 
         modelBuilder.Entity<JobRunDetails>(e =>

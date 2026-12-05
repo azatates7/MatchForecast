@@ -369,6 +369,21 @@ public class ForecastServiceTests
         _mockAbsences.Verify(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    // Ana sayfa öne çıkan maçlar: önbellek yoksa kayıttan okunur, AI çağrılmaz; tahmin yoksa null.
+    [Fact]
+    public async Task GetStoredOutcomesAsync_ReadsSavedForecast_WithoutAi()
+    {
+        var match = new MatchSummary(15, DateTimeOffset.Now.AddHours(5), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "NS");
+        _mockStore.Setup(s => s.GetSavedAsync(15, It.IsAny<CancellationToken>())).ReturnsAsync(Result(match, DateTimeOffset.Now));
+        var service = CreateService();
+
+        var outcomes = await service.GetStoredOutcomesAsync(15, CancellationToken.None);
+
+        Assert.Equal((50, 25, 25), (outcomes!.Home, outcomes.Draw, outcomes.Away));
+        Assert.Null(await service.GetStoredOutcomesAsync(16, CancellationToken.None));
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     // İşler (useSaved yok): önbellek düştüyse kayıtlı tahmin olsa da yeniden üretilir.
     [Fact]
     public async Task GetForecastAsync_RegeneratesForJobs_EvenWhenSaved()
