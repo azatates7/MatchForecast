@@ -6,13 +6,15 @@ namespace MatchForecast.Models.Response;
 /// Ana sayfa "Günün öne çıkan maçları" kartı: hazır tahminin maç sonucu olasılıkları (%). Önbellekten / kayıttan okunur;
 /// AI çağrılmaz. Maç bilgisi (takımlar, saat, skor, dakika, lig) frontend'deki maç listesinden alınır.
 /// <paramref name="Broadcast"/>: Türkiye'deki yayıncı kanal (tahmin araştırmasından; bulunamadıysa null).
+/// <paramref name="Importance"/>: maç büyüklüğü puanı (FeaturedImportance; büyük olan önce gösterilir).
 /// </summary>
-public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null);
+public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null, int Importance = 0);
 
 /// <summary>
 /// Ana sayfa isabet şeridi: son <paramref name="Days"/> günde sonuçlanan seçilmiş tahminlerin isabeti (%).
-/// Örnek azsa (<c>PickHitRate</c> null) şerit gösterilmez.
+/// Örnek azsa (<c>PickHitRate</c> null) şerit gösterilmez. <paramref name="Recent"/>: son değerlendirilen maçlar (en yeni önce, en fazla 10; ayrıntılı rapordaki tabloyla aynı satırlar).
 /// </summary>
-public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHitRate, IReadOnlyList<AccuracySummaryMarket> Markets);
+public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHitRate, IReadOnlyList<AccuracySummaryMarket> Markets,
+    IReadOnlyList<AccuracyMatchResponse> Recent);
 
 public sealed record AccuracySummaryMarket(string Market, LocalizedText Label, int Picks, double? HitRate);

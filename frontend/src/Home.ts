@@ -6,7 +6,7 @@ import type { AccuracySummary, FeaturedOutcome, MatchSummary } from './types'
  * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve
  * Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
  */
-export const FEATURED_COUNT = 3
+export const FEATURED_COUNT = 6
 
 export interface FeaturedCard {
   match: MatchSummary
@@ -18,17 +18,16 @@ export interface FeaturedCard {
   awayLogo: string | null
 }
 
-const isSuperLig = (m: MatchSummary) => m.country === 'Turkey' && m.league === 'Süper Lig'
-
 /*
- * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar: önce Süper Lig, sonra başlama
- * saati; en fazla FEATURED_COUNT. Biten / 60. dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
+ * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar: önce büyük maçlar (backend'in
+ * verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig), eşitse başlama saati; en fazla FEATURED_COUNT. Biten / 60.
+ * dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
  */
 export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
   return matches
     .filter(m => byId.has(m.id) && analysisClosed(m, nowMs) === null)
-    .sort((a, b) => Number(isSuperLig(b)) - Number(isSuperLig(a)) || Date.parse(a.kickoff) - Date.parse(b.kickoff))
+    .sort((a, b) => byId.get(b.id)!.importance - byId.get(a.id)!.importance || Date.parse(a.kickoff) - Date.parse(b.kickoff))
     .slice(0, FEATURED_COUNT)
     .map(m => ({
       match: m,

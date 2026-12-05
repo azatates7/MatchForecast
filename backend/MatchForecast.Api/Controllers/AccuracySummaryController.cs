@@ -12,6 +12,7 @@ namespace MatchForecast.Api.Controllers;
  * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30
  *   günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
  * - Seçilmiş tahmin sayısı MinPicks'ten azsa oran null döner; frontend şeridi göstermez (az örnekle yanıltıcı oran).
+ * - Recent: son değerlendirilen RecentCount maç (ana sayfadaki tablo); örnek az olsa da döner.
  */
 [ApiController]
 [Route("api/accuracy/summary")]
@@ -20,7 +21,8 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int Days = 30;
     public const int MinPicks = 30;
     private const int MarketCount = 4;
-    private const string CacheKey = "home:accuracy:v1";
+    public const int RecentCount = 10;
+    private const string CacheKey = "home:accuracy:v2";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
     [HttpGet]
@@ -37,8 +39,9 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public static AccuracySummaryResponse Summarize(AccuracyReportResponse report)
     {
         var totals = report.Totals;
+        var recent = report.Recent.Take(RecentCount).ToList();
         if (totals.Picks < MinPicks)
-            return new AccuracySummaryResponse(Days, totals.Picks, null, []);
+            return new AccuracySummaryResponse(Days, totals.Picks, null, [], recent);
 
         var markets = report.Markets
             .Where(m => m.HitRate is not null)
@@ -46,6 +49,6 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
             .Take(MarketCount)
             .Select(m => new AccuracySummaryMarket(m.Market, m.Label, m.Picks, m.HitRate))
             .ToList();
-        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets);
+        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent);
     }
 }

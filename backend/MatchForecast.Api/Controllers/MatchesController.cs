@@ -68,11 +68,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
-     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Kartlarda hangi maçların gösterileceğini
-     * (başlamamış, sıralama, en fazla 3) frontend maç listesine göre seçer.
+     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Her maça büyüklük puanı verilir
+     * (FeaturedImportance: araştırmadaki küresel ilgi puanı, yoksa lig); kartlarda hangi maçların gösterileceğini (analizi açık,
+     * büyükten küçüğe, en fazla 6) frontend maç listesine göre seçer.
      */
     [HttpGet("featured")]
-    public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
+        CancellationToken ct)
     {
         if (await PickedAsync(date, runs, ct) is not { } ids)
             return DateNotAllowed();
@@ -80,11 +82,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var outcomes = new List<FeaturedOutcome>();
         foreach (var id in ids.Take(MaxFeatured))
             if (await forecastService.GetStoredForecastAsync(id, ct) is { Outcomes: var o } f)
-                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away, f.Absences?.Broadcast));
+                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away, f.Absences?.Broadcast,
+                    FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest)));
         return Ok(outcomes);
     }
 
-    private const int MaxFeatured = 40;
+    private const int MaxFeatured = 60;
 
     // Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
     private async Task<IReadOnlyList<int>?> PickedAsync(string? date, JobRunStore runs, CancellationToken ct)

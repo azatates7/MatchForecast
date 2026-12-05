@@ -63,6 +63,41 @@
   }
 
   @if (summary(); as s) {
+    @if (s.recent.length > 0) {
+      <section class="home-recent">
+        <h2 class="home-title">{{ i18n.t('accuracy.recent') }}</h2>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('accuracy.col.date') }}</th>
+                <th>{{ i18n.t('accuracy.col.match') }}</th>
+                <th>{{ i18n.t('accuracy.col.score') }}</th>
+                <th>{{ i18n.t('accuracy.col.predicted') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.picksHit') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of s.recent; track m.fixtureId) {
+                <tr>
+                  <td class="admin-nowrap">{{ dayMonth(m.kickoff) }}</td>
+                  <td>
+                    {{ m.homeTeam }} – {{ m.awayTeam }}
+                    <div class="admin-sub">{{ m.league }}</div>
+                  </td>
+                  <td class="admin-nowrap">{{ m.score }}@if (m.halfTimeScore) {<span class="admin-sub"> ({{ m.halfTimeScore }})</span>}</td>
+                  <td class="admin-nowrap">
+                    <span [class]="m.resultHit ? 'acc-hit' : 'acc-miss'" aria-hidden="true">{{ m.resultHit ? '✓' : '✗' }}</span>
+                    {{ outcome(m.predictedResult) }} {{ i18n.pct(m.predictedProbability) }}
+                  </td>
+                  <td class="usage-num">{{ m.pickHits }} / {{ m.picks }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
     @if (rate() !== null) {
       <p class="home-accuracy" [attr.aria-label]="i18n.t('home.accuracyAria', { days: s.days, picks: s.picks })">
         <span><span class="home-accuracy-rate">{{ i18n.pct(rate()!) }}</span>{{ i18n.t('home.accuracy', { days: s.days }) }}</span>

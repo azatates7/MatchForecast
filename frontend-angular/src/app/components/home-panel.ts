@@ -4,7 +4,7 @@ import { getAccuracySummary, getFeatured } from '../core/api';
 import { accuracyRate, featuredCards, teamInitials } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import type { MessageKey } from '../core/i18n/messages';
-import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../core/types';
+import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
 /*
  * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları,
@@ -63,6 +63,14 @@ export class HomePanel {
   protected minute(m: MatchSummary): string {
     this.i18n.lang();
     return minuteLabel(m, this.fetchedAt(), this.now());
+  }
+
+  protected dayMonth(iso: string): string {
+    return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
+  }
+
+  protected outcome(o: ResultOutcome): string {
+    return this.i18n.t(`accuracy.outcome.${o}`);
   }
 
   protected time(iso: string): string {

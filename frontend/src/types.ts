@@ -713,6 +713,8 @@ export interface FeaturedOutcome {
   away: number
   /** Türkiye'deki yayıncı kanal (tahmin araştırmasından); bulunamadıysa null. */
   broadcast: string | null
+  /** Maç büyüklüğü puanı (backend FeaturedImportance: Gemini'nin küresel ilgi puanı 0-100, yoksa lig); büyük olan önce. */
+  importance: number
 }
 
 export interface AccuracySummaryMarket {
@@ -728,4 +730,6 @@ export interface AccuracySummary {
   picks: number
   pickHitRate: number | null
   markets: AccuracySummaryMarket[]
+  /** Son değerlendirilen maçlar (en yeni önce, en fazla 10). */
+  recent: AccuracyMatch[]
 }

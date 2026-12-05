@@ -18,6 +18,8 @@ namespace MatchForecast.Models.Response;
  * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz;
  * liste boşsa prompt'ta form satırı olmaz.
  * Lineups: aynı aramada bulunan basının muhtemel 11'leri (Kind = "Probable"); bulunamayan takım listede yer almaz.
+ * GlobalInterest: maçın dünya genelindeki ilgisi 0-100 (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi);
+ * aynı aramada modelin verdiği puan, okunamazsa null. Ana sayfadaki "Günün öne çıkan maçları" sırası için kullanılır.
  */
 public sealed record AbsenceReport(
     string State,
@@ -27,7 +29,8 @@ public sealed record AbsenceReport(
     RefereeInfo? Referee = null,
     IReadOnlyList<TeamForm>? Form = null,
     IReadOnlyList<TeamLineup>? Lineups = null,
-    string? Broadcast = null)
+    string? Broadcast = null,
+    int? GlobalInterest = null)
 {
     public const string Pending = "Pending";
     public const string Preliminary = "Preliminary";

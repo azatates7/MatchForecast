@@ -123,6 +123,17 @@ public sealed class GeminiAbsenceResearcher(
           Yalnızca Türkiye'deki yayıncı: maçın kendi ülkesindeki kanal (ör. Hollanda'da ESPN, İngiltere'de Sky Sports)
           Türkiye yayıncısı değildir; Türkiye'deki yayıncıyı bulamadıysan null yaz. Tek bir metin yaz (liste değil).
 
+        İlgi:
+        - globalInterest: bu maçın DÜNYA GENELİNDEKİ ilgisi, 0-100 arası tam sayı. Takımların küresel taraftar kitlesini,
+          derbi / rekabet geçmişini, maçın önemini (final, eleme, zirve veya küme düşme yarışı) ve ligin / turnuvanın
+          izlenirliğini birlikte değerlendir. Büyük bir kulübün zayıf rakiple sıradan maçı orta puan alır; küçük kulüplerin
+          derbisi veya finali yüksek puan alabilir. Ölçek:
+          90-100 dünya çapında olay (Dünya Kupası / Şampiyonlar Ligi finali, El Clásico);
+          75-89 büyük derbi, kupa finali, büyük liglerde zirve maçı (ör. Kuzey Londra derbisi, Copa do Brasil finali);
+          55-74 büyük liglerde büyük kulüplerin maçları ve bilinen derbiler;
+          35-54 büyük liglerde sıradan maçlar, diğer liglerin önemli maçları;
+          0-34 alt ligler ve yerel ilgi gören maçlar.
+
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
         - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
         - leaguePosition: lig tablosundaki güncel sırası (lig dışı turnuvadaysa kendi ligindeki sırası).
@@ -153,6 +164,7 @@ public sealed class GeminiAbsenceResearcher(
                       "lastMatchCompetition": "..." } ],
           "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
           "broadcast": "beIN SPORTS 1",
+          "globalInterest": 80,
           "sources": [ { "title": "...", "url": "https://..." } ] }
         Hakem bulunamazsa: "referee": null. Yayıncı bulunamazsa: "broadcast": null
         """;
@@ -297,7 +309,8 @@ public sealed class GeminiAbsenceResearcher(
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players), Broadcaster(parsed.Broadcast));
+            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players), Broadcaster(parsed.Broadcast),
+            Interest(parsed.GlobalInterest));
     }
 
     // İki takımın kadrosu (takım adı → kadro). Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
@@ -734,7 +747,19 @@ public sealed class GeminiAbsenceResearcher(
 
     // Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
-        JsonElement? Lineups = null, JsonElement? Broadcast = null);
+        JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null);
+
+    // globalInterest: sayı ya da sayı metni ("80"); 0-100 aralığına sıkıştırılır, okunamazsa null (sıralamada lig puanı kullanılır).
+    public static int? Interest(JsonElement? raw)
+    {
+        double? value = raw switch
+        {
+            { ValueKind: JsonValueKind.Number } n => n.GetDouble(),
+            { ValueKind: JsonValueKind.String } s when double.TryParse(s.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
+            _ => null
+        };
+        return value is { } v && double.IsFinite(v) ? (int)Math.Round(Math.Clamp(v, 0, 100)) : null;
+    }
 
     /*
      * broadcast alanı model cevabında metin beklenir ama dizi (["beIN SPORTS 1"]) ya da nesne de gelebilir. Alan

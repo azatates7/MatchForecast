@@ -569,8 +569,11 @@ Aşılırsa `429`):
 
 Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ortak `Home.ts` / `core/home.ts`):
 - **Nasıl çalışır:** 3 adım (mobilde gizli; panel listenin altına iner).
-- **Günün öne çıkan maçları:** popüler maçlardan tahmini hazır ve analizi açık olan en fazla 3 maç (önce Süper Lig, sonra
-  başlama saati); 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
+- **Günün öne çıkan maçları:** popüler maçlardan tahmini hazır ve analizi açık olan en fazla 6 maç; sıra maçın **küresel
+  ilgisine** göre (`FeaturedImportance`): tahmin araştırması (aynı Gemini çağrısı, ek maliyet yok) maça 0-100
+  `globalInterest` verir (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi; büyük kulübün zayıf rakiple
+  maçı orta puan). Puanı olmayan maç (araştırma kapalı / başarısız) puanlıların arkasında, lige göre; eşitse başlama
+  saati. Canlı maçta skor + dakika, başlamamışta saat; ikisinde de varsa Türkiye yayıncısı. 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
   kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez.
 - **İsabet şeridi:** son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa şerit gösterilmez.

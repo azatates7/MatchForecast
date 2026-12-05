@@ -52,6 +52,7 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
   const cards = useMemo(() => featuredCards(matches, outcomes, now), [matches, outcomes, now])
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
 
   const team = (name: string, logo: string | null, goals: number | null) => (
     <div className="home-team">
@@ -113,6 +114,42 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
                 )}
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {summary && summary.recent.length > 0 && (
+        <section className="home-recent">
+          <h2 className="home-title">{t('accuracy.recent')}</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t('accuracy.col.date')}</th>
+                  <th>{t('accuracy.col.match')}</th>
+                  <th>{t('accuracy.col.score')}</th>
+                  <th>{t('accuracy.col.predicted')}</th>
+                  <th className="usage-num">{t('accuracy.col.picksHit')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.recent.map(m => (
+                  <tr key={m.fixtureId}>
+                    <td className="admin-nowrap">{dayMonth(m.kickoff)}</td>
+                    <td>
+                      {m.homeTeam} – {m.awayTeam}
+                      <div className="admin-sub">{m.league}</div>
+                    </td>
+                    <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
+                    <td className="admin-nowrap">
+                      <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
+                      {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
+                    </td>
+                    <td className="usage-num">{m.pickHits} / {m.picks}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}

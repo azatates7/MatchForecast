@@ -1189,6 +1189,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-bar-legend { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
 .home-bar-legend b { color: var(--ink); }
 
+/* Grid öğesi tablonun genişliğine uzamasın: dar ekranda tablo kendi kutusunda yatay kayar (admin-table-wrap). */
+.home > * { min-width: 0; }
+.home-recent h2 { margin: 0 0 0.75rem; }
+.home-recent .admin-table td { vertical-align: middle; }
+
 .home-accuracy {
   margin: 0;
   display: flex;
