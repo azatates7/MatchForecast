@@ -48,7 +48,7 @@ services:
       Kafka__Enabled: "true"
       Kafka__BootstrapServers: kafka:9092
       RateLimiting__TrustCloudflareHeader: "true" # API'ye yalnızca tunnel üzerinden ulaşılıyor; CF-Connecting-IP güvenilir.
-      Ai__Provider: Groq                           # Tahmin Groq; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.
+      Ai__Provider: Gemini                           # Tahmin Gemini; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.
     volumes: ["./logs:/app/logs"]
     depends_on: [redis, kafka]
     # Liveness: süreç ayakta ve istek alıyor mu (bağımlılıklara bakmaz). "docker ps" durumu healthy/unhealthy gösterir.
