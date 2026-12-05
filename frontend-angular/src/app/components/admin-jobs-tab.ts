@@ -1,7 +1,7 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { I18nService } from '../core/i18n/i18n.service';
-import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../core/api';
+import { getDailyForecastJob, runDailyForecastJob, runHalfTimeJob, updateDailyForecastSchedule } from '../core/api';
 import type { DailyForecastJobStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 import { PopularTeamsSection } from './admin-popular-teams';
@@ -70,6 +70,12 @@ export class JobsTab {
       await new Promise(r => setTimeout(r, 1500));
       await this.reload(true);
     }, this.i18n.t('jobs.started'));
+  }
+
+  // İkinci yarı analizi zamanlanmaz; devre arasındaki maçlar için buradan elle başlatılır.
+  protected runHalfTime() {
+    if (!window.confirm(this.i18n.t('jobs.confirmHalfTime'))) return;
+    runAction(this.action, () => runHalfTimeJob(), this.i18n.t('jobs.halfTimeStarted'));
   }
 
   // Saat listesini kaydeder; doğrulama hatası API'ye gitmeden gösterilir.

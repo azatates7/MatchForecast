@@ -95,6 +95,28 @@ public sealed class JobsController(
         return Accepted(new { jobId });
     }
 
+    /*
+     * İkinci yarı analizi işi (HalfTimeAnalysisJob) zamanlanmaz; buradan elle kuyruğa eklenir. O an devre arasında olan,
+     * analizi bulunan maçlar için ikinci yarı analizini üretir. Zaten çalışıyorsa 409.
+     */
+    [HttpPost("half-time/run")]
+    public async Task<IActionResult> RunHalfTime()
+    {
+        var jobs = services.GetService<IBackgroundJobClient>();
+        if (jobs is null)
+            return Disabled();
+        if (!forecastOptions.Value.SecondHalf)
+            return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
+                "İkinci yarı analizi kapalı (Forecast:SecondHalf=false).", "The second-half analysis is disabled (Forecast:SecondHalf=false)."));
+        if (await cache.ExistsAsync(HalfTimeAnalysisJob.RunningKey))
+            return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
+                "İş zaten çalışıyor; bitince tekrar deneyin.", "The job is already running; try again when it finishes."));
+
+        var jobId = jobs.Enqueue<HalfTimeAnalysisJob>(j => j.RunAsync(CancellationToken.None));
+        logger.LogInformation("Half-time analysis job {JobId} started manually by {User}", jobId, User.Identity?.Name);
+        return Accepted(new { jobId });
+    }
+
     [HttpPut("daily-forecasts/schedule")]
     public async Task<IActionResult> UpdateSchedule(UpdateJobScheduleRequest request, CancellationToken ct)
     {

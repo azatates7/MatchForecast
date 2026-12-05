@@ -80,7 +80,8 @@ public sealed class ForecastPrewarmWorker(
         {
             try
             {
-                await forecasts.GetForecastAsync(match.Id, refresh: false, ct, ForecastInitiators.Prewarm);
+                // Kayıtlı tahmini olan maç yeniden üretilmez; yalnızca hiç tahmini olmayan maç için AI çağrılır.
+                await forecasts.GetForecastAsync(match.Id, refresh: false, ct, ForecastInitiators.Prewarm, useSaved: true);
                 warmed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

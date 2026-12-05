@@ -3,6 +3,7 @@
   <button type="button" class="cache-btn" (click)="reload()" [disabled]="state().loading || action().busy">{{ i18n.t('admin.usage.refresh') }}</button>
   @if (status()?.enabled) {
     <button type="button" class="cache-btn" (click)="run()" [disabled]="state().loading || action().busy || status()?.running != null">{{ i18n.t('jobs.run') }}</button>
+    <button type="button" class="cache-btn" (click)="runHalfTime()" [disabled]="state().loading || action().busy">{{ i18n.t('jobs.runHalfTime') }}</button>
   }
 </div>
 @if (action().error) {

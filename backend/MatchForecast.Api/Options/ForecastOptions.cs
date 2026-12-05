@@ -61,12 +61,10 @@ public sealed class ForecastOptions
     /*
      * İkinci yarı analizi: devre arasında maç başına BİR KEZ üretilir, sonra değiştirilmez.
      * - SecondHalf: özellik açık/kapalı.
-     * - SecondHalfAuto: analizi olan maçlar devre arasına girince kendiliğinden üretilir (HalfTimeAnalysisJob, 3 dk'da bir;
-     *   Hangfire gerekir). Kapalıysa yalnızca kullanıcı devre arasında istediğinde üretilir.
+     * - Otomatik üretim yok: kullanıcı devre arasında ister ya da admin HalfTimeAnalysisJob'ı panelden elle başlatır.
      * - SecondHalfOpenToAll: true iken herkes görür ve üretebilir; false iken forecast.second-half yetkisi gerekir
      *   (ör. Pro üyelik grubuna verilir).
      */
     public bool SecondHalf { get; set; } = true;
-    public bool SecondHalfAuto { get; set; } = true;
     public bool SecondHalfOpenToAll { get; set; } = true;
 }

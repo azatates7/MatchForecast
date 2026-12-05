@@ -565,9 +565,8 @@ try
         // Maç öncesi yenileme (Forecast:PreMatchRefresh); 5 dakikada bir tarar.
         PreMatchRefreshJob.Register(recurring,
             app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
-        // Devre arasında ikinci yarı analizi (Forecast:SecondHalf + SecondHalfAuto); 3 dakikada bir tarar.
-        HalfTimeAnalysisJob.Register(recurring,
-            app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForecastOptions>>().Value);
+        // İkinci yarı analizi zamanlanmaz; admin panelinden elle başlatılır (JobsController). Eski kayıt varsa silinir.
+        recurring.RemoveIfExists(HalfTimeAnalysisJob.JobId);
 
         // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa
         // alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).

@@ -111,7 +111,9 @@ Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ 
 ## 6. Temel akışlar
 
 **Tahmin (`ForecastService.GetForecastAsync`)**
-1. Önbellek (`CacheKey(id)`) varsa → analiz kapalı mı kontrol (`EnsureOpenAsync`) → döner.
+1. Önbellek (`CacheKey(id)`) varsa → analiz kapalı mı kontrol (`EnsureOpenAsync`) → döner. Kullanıcı istekleri
+   (`useSaved: true`: maça tıklama, popüler maçlar, girişte ısıtma) önbellek yoksa DB'deki son tahmini döner; Gemini yalnızca
+   hiç tahmin yoksa (ve analiz açıksa) ya da "Yeniden analiz et" ile çağrılır. İşler `useSaved: false` (önbellek düştüyse üretir).
 2. Yoksa maç kilidi (`LockFixtureAsync`): süreç içi `SemaphoreSlim[64]` + Redis `forecast:lock:{id}` (5 dk TTL, sahipli,
    Redis yoksa fail-open). Kilit sonrası önbellek tekrar kontrol edilir.
 3. Paralel: eksik oyuncu araştırması (Gemini + Google), form, hava, koçlar, kadrolar → `ForecastPrompt` → AI →
@@ -128,12 +130,13 @@ Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ 
   `PopularCount` (30) maç. `SelectTargets` analizi açık maçları alır (başlamamış + 60. dk'ya kadar canlı).
   "Günün popüler maçları" = son çalışmanın seçtiği maçlar (`job_runs.fixture_ids`).
 - `DailyForecastCatchUpService`: API planlı saatte kapalıysa açılışta bir kez telafi (`MissedRun`).
-- `PreMatchRefreshJob` (maça 60 dk kala yenileme), `HalfTimeAnalysisJob` (devre arasında ikinci yarı analizi).
+- `PreMatchRefreshJob` (maça 60 dk kala yenileme). `HalfTimeAnalysisJob` zamanlanmaz: admin paneli → Zamanlanmış işler →
+  "İkinci yarı analizini çalıştır" (`POST api/admin/jobs/half-time/run`).
 - `ForecastPrewarmWorker`: girişte bugünün Süper Lig maçlarını ısıtır (`Forecast:PrewarmOnLogin`).
 
 **AI sağlayıcısı:** `Ai:Provider` = Gemini | Claude | Groq | Ollama (boş/tanımsız → Gemini; açılışta okunur, değişince
 API yeniden başlatılır). Yalnızca tahmin + ikinci yarıyı üretir; **eksik oyuncu araştırması her zaman `Ai:Gemini`**.
-Groq istemcisi hazır (`openai/gpt-oss-120b`, `Ai:Groq:MaxTokens`, `ThinkingLevel` → reasoning_effort). Şu an canlıda Gemini.
+VAR/AVAR yalnızca ana aramada aranır (ikinci VAR araması kaldırıldı). Groq istemcisi hazır (`openai/gpt-oss-120b`, `Ai:Groq:MaxTokens`, `ThinkingLevel` → reasoning_effort). Şu an canlıda Gemini.
 
 **Ayarlar:** `app_settings` tablosu (ortam + proje başına). Açılışta tabloda olmayan, boş olmayan değerler
 appsettings/env'den kopyalanır; gizliler (`DatabaseSettings.SecretKeys`) şifreli. **DB değeri env/compose'u ezer.**

@@ -114,6 +114,7 @@ public sealed class ForecastService(
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
 
+    // Yalnızca kullanıcı isteği (MatchesController) çağırır: kayıtlı tahmin varsa o döner (useSaved), AI çağrılmaz.
     public async Task<IReadOnlyList<ForecastResult>> GetPopularForecastsAsync(DateOnly date, int count, bool refresh, CancellationToken ct,
         string? initiatedBy = null)
     {
@@ -124,7 +125,7 @@ public sealed class ForecastService(
         {
             try
             {
-                var forecast = await GetForecastAsync(match.Id, refresh, ct, initiatedBy);
+                var forecast = await GetForecastAsync(match.Id, refresh, ct, initiatedBy, useSaved: true);
                 results.Add(forecast);
             }
             catch (Exception ex)
@@ -143,8 +144,14 @@ public sealed class ForecastService(
     /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators). Yalnızca tahmin
     /// üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
     /// </param>
-    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null) =>
-        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy), ct);
+    /// <param name="useSaved">
+    /// Kullanıcı istekleri (maça tıklama, popüler maçlar, girişte ısıtma) için true: önbellekte yoksa veritabanındaki son
+    /// tahmin döner; araştırma ve tahmin (Gemini) yalnızca maçın hiç tahmini yoksa çalışır. İşler (gece analizi, maç öncesi
+    /// yenileme) false bırakır: önbellek düştüyse tahmin yeniden üretilir.
+    /// </param>
+    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null,
+        bool useSaved = false) =>
+        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved), ct);
 
     /*
      * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve
@@ -160,7 +167,8 @@ public sealed class ForecastService(
             : result with { Absences = result.Absences with { Referee = referee with { Photo = photo.Url, PhotoSource = photo.SourcePage } } };
     }
 
-    private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy)
+    private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy,
+        bool useSaved)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -171,7 +179,12 @@ public sealed class ForecastService(
         var key = CacheKey(fixtureId);
         if (!refresh)
         {
-            var cached = await cache.GetAsync<ForecastResult>(key);
+            /*
+             * Kayıtlı tahmin önbelleğe geri yazılmaz: gece işi önbelleğe bakarak (force=false) maç günü yeniden üretir;
+             * yazılsaydı o maçı atlardı. Kapanmış maçta (bitti, 60. dk geçti) önbellekteki gibi gösterilmez.
+             */
+            var cached = await cache.GetAsync<ForecastResult>(key)
+                         ?? (useSaved ? await LoadSavedAsync(fixtureId, ct) : null);
             if (cached is not null)
             {
                 await EnsureOpenAsync(cached.Match, ct);

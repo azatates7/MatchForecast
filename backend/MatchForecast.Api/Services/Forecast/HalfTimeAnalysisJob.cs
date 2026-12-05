@@ -11,7 +11,8 @@ using MatchForecast.Infrastructure.ApiFootball;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Devre arasında ikinci yarı analizini kendiliğinden üretir (Forecast:SecondHalf ve SecondHalfAuto; Hangfire, 3 dk'da bir).
+ * Devre arasındaki maçların ikinci yarı analizini üretir. Zamanlanmış değildir: yalnızca admin panelinden elle başlatılır
+ * (POST api/admin/jobs/half-time/run, Hangfire kuyruğu; Forecast:SecondHalf açık olmalı). Her çalışma tek tarama yapar.
  * - Kapsam: analizi olan (forecasts tablosunda kaydı bulunan) ve şu an devre arasında (HT) olan maçlar. Durum, günün maç
  *   listesinden okunur (canlıyken 1 dk önbellekli tek istek); maç başına ayrı API-Football isteği yapılmaz. Gece yarısını
  *   geçen maçlar için saat 03:00'e kadar önceki günün listesine de bakılır.
@@ -28,27 +29,17 @@ public sealed class HalfTimeAnalysisJob(
     ILogger<HalfTimeAnalysisJob> logger)
 {
     public const string JobId = "half-time-analysis";
-    public const string Cron = "*/3 * * * *";
     public const string RunningKey = "jobs:half-time:running";
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan DoneTtl = TimeSpan.FromHours(6);
 
     public static string DoneKey(int fixtureId) => $"jobs:half-time:done:{fixtureId}";
 
-    public static void Register(IRecurringJobManager jobs, ForecastOptions options)
-    {
-        if (options.SecondHalf && options.SecondHalfAuto)
-            jobs.AddOrUpdate<HalfTimeAnalysisJob>(JobId, job => job.RunAsync(CancellationToken.None), Cron,
-                new RecurringJobOptions { TimeZone = IstanbulTime.Zone });
-        else
-            jobs.RemoveIfExists(JobId);
-    }
-
     [AutomaticRetry(Attempts = 0)]
     public async Task RunAsync(CancellationToken ct)
     {
         var opt = options.Value;
-        if (!opt.SecondHalf || !opt.SecondHalfAuto || !await cache.TryLockAsync(RunningKey, RunningTtl))
+        if (!opt.SecondHalf || !await cache.TryLockAsync(RunningKey, RunningTtl))
             return;
         try
         {

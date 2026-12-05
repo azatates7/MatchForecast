@@ -211,9 +211,8 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
    (maç başı kart/penaltı, VAR/AVAR), iki takımın formunu (son 5 maç, sıra, iç saha/deplasman gol ve xG) ve son resmi
-   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ve maça en fazla `Absences:VarLookupDaysAhead`
-   (3) gün varsa yalnızca VAR atamasını arayan ikinci, dar bir arama yapılır (`Absences:VarLookup`; maliyeti AI
-   kullanımına yazılır, hata olursa rapor VAR'sız döner). Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
+   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenilemede (maça
+   60 dk kala, resmi 11 ile) yeniden taranır. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
    (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
    Aramadan önce iki takımın kadrosu API-Football `/players/squads` ile alınır (Redis `squad:v1:{teamId}`, 7 gün; boş kadro
    1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
@@ -382,12 +381,12 @@ ile şut / isabet / topa sahip olma / korner / kart / xG) ve maç öncesi tahmin
 beklentisini verir; olasılıklar skor modelinde hesaplanır: 2Y gol var / 1.5 üst, ilk yarı skoru eklenmiş maç sonucu (1/X/2,
 muhtemel skorlar, KG), sonraki gol (ev / dep / gol yok), korner ve sarı kart x.5 çizgileri. Ekranda "son güncelleme" zamanı
 yazar.
-- Üretim: kullanıcı devre arasında `POST /api/matches/{id}/second-half` ile ya da `HalfTimeAnalysisJob` (3 dk'da bir;
-  analizi olan maçlar devre arasına girince) kendiliğinden. Eşzamanlı istekler maç kilidiyle tek üretime iner. Maç öncesi
+- Üretim: kullanıcı devre arasında `POST /api/matches/{id}/second-half` ile ya da admin panelinden elle başlatılan
+  `HalfTimeAnalysisJob` ile (`POST /api/admin/jobs/half-time/run`; o an devre arasındaki, analizi olan maçlar). Zamanlanmış değildir. Eşzamanlı istekler maç kilidiyle tek üretime iner. Maç öncesi
   tahmin yoksa üretilmez (409). İlk yarıda "devre arasında açılır", sonrasında üretilmediyse "yalnızca devre arasında üretilir".
 - AI kullanımı `SecondHalf` amacıyla, işlem kaydı `kind = 'SecondHalf'` ile yazılır. Günlük analiz sınırına sayılmaz.
 - Erişim: `Forecast:SecondHalfOpenToAll` (varsayılan açık) herkese gösterir; kapatılınca `forecast.second-half` yetkisi
-  gerekir (ör. Pro grubu). Ayarlar: `Forecast:SecondHalf`, `Forecast:SecondHalfAuto`, `Forecast:SecondHalfOpenToAll`.
+  gerekir (ör. Pro grubu). Ayarlar: `Forecast:SecondHalf`, `Forecast:SecondHalfOpenToAll`.
 - Şema değişikliği yoktur (sonuç tahminin JSON'unda; tür ve amaç metin sütunlarında); migration gerekmez.
 
 **Listede olmayan seçili maç:** Liste bitmiş maçları göstermez; izlenen maç bitince listeden düşer. Ekran o zaman (ya da başka

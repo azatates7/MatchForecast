@@ -192,9 +192,8 @@ public sealed class GeminiAbsenceResearcher(
         TimeSpan ttl;
         try
         {
+            // VAR/AVAR yalnızca bu aramada aranır; bulunamazsa ayrıca aranmaz (maç öncesi yenilemede tekrar taranır).
             report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, ct);
-            if (ShouldLookUpVar(report, daysAhead, opt))
-                report = await AddVarAsync(match, report, model, ct);
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
             ttl = preliminary
@@ -368,89 +367,6 @@ public sealed class GeminiAbsenceResearcher(
             : "";
         return (candidate, text);
     }
-
-    /*
-     * VAR/AVAR için ikinci, dar kapsamlı arama. Ana arama tek seferde eksik oyuncu, hakem, form ve dinlenmeyi aradığı için
-     * VAR atamasını çoğu zaman bulamıyor (atama tablosu arama özetlerinde öne çıkmıyor). Yalnızca şu durumda yapılır:
-     * Absences:VarLookup açık, orta hakem bulunmuş, VAR bulunamamış ve maça en fazla VarLookupDaysAhead gün var
-     * (atamalar genelde 2-3 gün önce açıklanır). Maliyeti: bir Gemini çağrısı + birkaç Google araması (AI kullanımına yazılır).
-     * Hata olursa rapor VAR'sız döner (fail-open).
-     */
-    public static bool ShouldLookUpVar(AbsenceReport report, int daysAhead, AbsencesOptions opt) =>
-        opt.VarLookup && report.Referee is { Var: null } && daysAhead <= opt.VarLookupDaysAhead;
-
-    private const string VarSystemPrompt = """
-        Futbol maçlarının hakem atamalarını araştıran bir asistansın. Google'da ara.
-        Yalnızca verilen maç için resmi atama duyurusunda veya haberlerde açıkça VAR ve AVAR (yardımcı VAR) olarak geçen
-        hakemlerin adını yaz. Başka bir maçın ataması, geçmiş sezon veya tahmin kabul edilmez; emin değilsen null yaz.
-        Cevabın yalnızca şu JSON olsun: { "var": "Ad Soyad" veya null, "avar": "Ad Soyad" veya null }
-        """;
-
-    private async Task<AbsenceReport> AddVarAsync(MatchSummary match, AbsenceReport report, string model, CancellationToken ct)
-    {
-        var referee = report.Referee!;
-        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
-        var user = $"""
-            Maç: {match.HomeTeam} - {match.AwayTeam}
-            Turnuva: {match.League} ({match.Country})
-            Tarih: {match.Kickoff.ToLocalTime().ToString("dd MMMM yyyy HH:mm", tr)}
-            Orta hakem: {referee.Name}
-            Bu maçın VAR ve AVAR hakemleri kim? Türkiye maçlarında TFF'nin hakem atama duyurusu ve spor haberleri
-            ("VAR'da ... görev yapacak") kaynaktır; diğer liglerde federasyonun veya UEFA'nın atama duyurusu.
-            """;
-
-        var usage = new SearchUsage();
-        var started = Stopwatch.GetTimestamp();
-        try
-        {
-            var (candidate, text) = await GenerateWithSearchAsync(model, VarSystemPrompt, user, usage, ct);
-            var (varName, avarName) = ParseVar(text, referee.Name);
-            if (varName is null && avarName is null)
-                return report;
-
-            // VAR kaynağı (en fazla 2) listede yer bulsun diye ana aramanın kaynaklarından o kadar yer açılır.
-            var varSources = ParseSources(candidate).Take(2).ToList();
-            var sources = report.Sources.Take(MaxSources - varSources.Count)
-                .Concat(varSources)
-                .DistinctBy(s => s.Url, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            return report with { Referee = referee with { Var = varName, Avar = avarName }, Sources = sources };
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            logger.LogWarning(ex, "VAR lookup for fixture {FixtureId} failed; report kept without VAR.", match.Id);
-            return report;
-        }
-        finally
-        {
-            await RecordUsageAsync(match.Id, model, usage, Stopwatch.GetElapsedTime(started));
-        }
-    }
-
-    // VAR araması cevabı → (VAR, AVAR). Ana aramadaki kurallar geçerli: makul bir ad, orta hakemle aynı kişi değil,
-    // AVAR VAR ile aynıysa atılır. JSON yoksa veya bozuksa (null, null).
-    public static (string? Var, string? Avar) ParseVar(string text, string referee)
-    {
-        var start = text.IndexOf('{');
-        var end = text.LastIndexOf('}');
-        if (start < 0 || end <= start)
-            return (null, null);
-        try
-        {
-            var raw = JsonSerializer.Deserialize<RawVar>(text[start..(end + 1)], JsonOpts);
-            var varName = OfficialName(raw?.Var, referee);
-            var avarName = OfficialName(raw?.Avar, referee);
-            if (avarName is not null && varName is not null && SamePerson(varName, avarName))
-                avarName = null;
-            return (varName, avarName);
-        }
-        catch (JsonException)
-        {
-            return (null, null);
-        }
-    }
-
-    private sealed record RawVar(string? Var, string? Avar);
 
     private IReadOnlyList<TeamLineup> ParseLineupsSafe(RawResponse parsed, MatchSummary match,
         IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads, IReadOnlyList<TeamAbsence> absences)

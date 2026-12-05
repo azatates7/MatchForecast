@@ -35,9 +35,4 @@ public sealed class AbsencesOptions
     public decimal SearchPricePer1K { get; set; } = 14m;
     public int FreeSearchesPerMonth { get; set; } = 5000;
     public int MonthlySearchLimit { get; set; } = 5000;
-
-    // Ana arama VAR/AVAR bulamazsa ayrı, dar kapsamlı bir arama yapılır (GeminiAbsenceResearcher.AddVarAsync).
-    // Yalnızca orta hakem bulunmuşsa ve maça en fazla VarLookupDaysAhead gün varsa (atamalar genelde 2-3 gün önce açıklanır).
-    public bool VarLookup { get; set; } = true;
-    public int VarLookupDaysAhead { get; set; } = 3;
 }

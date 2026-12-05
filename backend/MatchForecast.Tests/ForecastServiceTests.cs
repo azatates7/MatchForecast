@@ -352,6 +352,37 @@ public class ForecastServiceTests
     private static ForecastResult Result(MatchSummary match, DateTimeOffset generatedAt) =>
         new(match, LocalizedText.Of("x", "x"), new OutcomeProbabilities(50, 25, 25, 55, null, null, null), [], [], generatedAt);
 
+    // Kullanıcı isteği (useSaved): önbellek boşsa veritabanındaki tahmin döner; Gemini (tahmin + araştırma) çağrılmaz.
+    [Fact]
+    public async Task GetForecastAsync_ReturnsSavedForecast_WithoutAi_WhenUseSaved()
+    {
+        var match = new MatchSummary(13, DateTimeOffset.Now.AddHours(5), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "NS");
+        _mockOdds.Setup(o => o.GetMatchAsync(13, It.IsAny<CancellationToken>())).ReturnsAsync(match);
+        var generatedAt = DateTimeOffset.Now.AddHours(-6);
+        _mockStore.Setup(s => s.GetSavedAsync(13, It.IsAny<CancellationToken>())).ReturnsAsync(Result(match, generatedAt));
+        SetupAi(ValidAiJson);
+
+        var result = await CreateService().GetForecastAsync(13, false, CancellationToken.None, "ali", useSaved: true);
+
+        Assert.Equal(generatedAt, result.GeneratedAt);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockAbsences.Verify(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // İşler (useSaved yok): önbellek düştüyse kayıtlı tahmin olsa da yeniden üretilir.
+    [Fact]
+    public async Task GetForecastAsync_RegeneratesForJobs_EvenWhenSaved()
+    {
+        var match = new MatchSummary(14, DateTimeOffset.Now.AddHours(5), "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "NS");
+        _mockOdds.Setup(o => o.GetMatchAsync(14, It.IsAny<CancellationToken>())).ReturnsAsync(match);
+        _mockStore.Setup(s => s.GetSavedAsync(14, It.IsAny<CancellationToken>())).ReturnsAsync(Result(match, DateTimeOffset.Now.AddHours(-6)));
+        SetupAi(ValidAiJson);
+
+        await CreateService().GetForecastAsync(14, false, CancellationToken.None, ForecastInitiators.PreMatch);
+
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     // Bitmiş maç (bağlantıyla ya da yenileyle açılsa da): yeni analiz yok; kayıtlı tahmin varsa o, yoksa 409.
     [Fact]
     public async Task GetForecastAsync_DoesNotAnalyseFinishedMatch_WhenNothingSaved()

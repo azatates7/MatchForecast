@@ -170,7 +170,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
 
-        var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator);
+        // Önbellek ya da kayıtlı tahmin varsa o döner; Gemini yalnızca hiç tahmin yoksa veya "Yeniden analiz et" ile çağrılır.
+        var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true);
         await dailyLimit.RecordAsync(User, id);
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
         result = await forecastService.WithLiveDetailsAsync(result,

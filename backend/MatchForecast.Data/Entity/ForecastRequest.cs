@@ -34,7 +34,7 @@ public static class ForecastInitiators
     public const string PreMatch = "pre-match";
     public const string Prewarm = "prewarm";
     public const string System = "system";
-    // Devre arasında ikinci yarı analizini kendiliğinden üreten iş (HalfTimeAnalysisJob).
+    // Devre arasında ikinci yarı analizini üreten, admin panelinden elle başlatılan iş (HalfTimeAnalysisJob).
     public const string HalfTime = "half-time";
 
     // Gece işi: zamanlayıcıyla "scheduler", elle çalıştırıldıysa "scheduler:kullanıcı" (kim başlattığı görünür, iş olduğu da).

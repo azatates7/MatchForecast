@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
-import { getDailyForecastJob, runDailyForecastJob, updateDailyForecastSchedule } from '../../api'
+import { getDailyForecastJob, runDailyForecastJob, runHalfTimeJob, updateDailyForecastSchedule } from '../../api'
 import type { DailyForecastJobStatus, DailyForecastRun } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 import PopularTeamsSection from './PopularTeamsSection'
@@ -64,6 +64,12 @@ export default function JobsTab() {
       await new Promise(r => setTimeout(r, 1500))
       await reload(true)
     }, t('jobs.started'))
+  }
+
+  // İkinci yarı analizi zamanlanmaz; devre arasındaki maçlar için buradan elle başlatılır.
+  const runHalfTime = () => {
+    if (!window.confirm(t('jobs.confirmHalfTime'))) return
+    action.run(() => runHalfTimeJob(), t('jobs.halfTimeStarted'))
   }
 
   // Saat listesini kaydeder; doğrulama hatası API'ye gitmeden gösterilir.
@@ -132,6 +138,9 @@ export default function JobsTab() {
         <button type="button" className="cache-btn" onClick={() => reload()} disabled={state.loading || action.busy}>{t('admin.usage.refresh')}</button>
         {status?.enabled && (
           <button type="button" className="cache-btn" onClick={run} disabled={state.loading || action.busy || running}>{t('jobs.run')}</button>
+        )}
+        {status?.enabled && (
+          <button type="button" className="cache-btn" onClick={runHalfTime} disabled={state.loading || action.busy}>{t('jobs.runHalfTime')}</button>
         )}
       </div>
       <ActionStatus state={action} />
