@@ -479,6 +479,31 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("job_run_details", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.LockEntry", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Token")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("distributed_locks", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.MatchResult", b =>
                 {
                     b.Property<int>("Id")
@@ -596,6 +621,54 @@ namespace MatchForecast.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("password_reset_tokens", "matchforecast");
+                });
+
+            modelBuilder.Entity("MatchForecast.Data.Entity.PendingRegistration", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("display_name");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("user_name");
+
+                    b.HasKey("Email");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("pending_registrations", "matchforecast");
                 });
 
             modelBuilder.Entity("MatchForecast.Data.Entity.Permission", b =>
