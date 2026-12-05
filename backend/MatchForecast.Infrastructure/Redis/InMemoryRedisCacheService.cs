@@ -29,6 +29,18 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
     // TTL uygulanmaz: kilit ancak RemoveAsync / ClearAsync ile kalkar.
     public Task<bool> TryLockAsync(string key, TimeSpan ttl) => Task.FromResult(_store.TryAdd(key, "\"1\""));
 
+    public Task<LockHandle> AcquireLockAsync(string key, TimeSpan ttl)
+    {
+        var token = Guid.NewGuid().ToString("N");
+        return Task.FromResult(_store.TryAdd(key, JsonSerializer.Serialize(token)) ? new LockHandle(true, token) : LockHandle.Busy);
+    }
+
+    public Task ReleaseLockAsync(string key, string token)
+    {
+        _store.TryRemove(new KeyValuePair<string, string>(key, JsonSerializer.Serialize(token)));
+        return Task.CompletedTask;
+    }
+
     public Task<(bool Contains, long Count)?> SetInfoAsync(string key, string member)
     {
         lock (_sets)

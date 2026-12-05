@@ -45,10 +45,68 @@ public sealed class ForecastService(
 {
     /*
      * Aynı maç için eşzamanlı cache miss'lerde AI bir kez çağrılsın (ör. ön ısıtma çalışırken kullanıcı aynı maça tıklarsa).
-     * Sabit sayıda kilit (maç id'sine göre) kullanılır, maç başına nesne birikmez. Tek instance içinde geçerlidir.
+     * İki katman (LockFixtureAsync):
+     * - Süreç içi: sabit sayıda kilit (maç id'sine göre), maç başına nesne birikmez. Aynı süreçteki istekler Redis'e gitmeden
+     *   burada sıraya girer.
+     * - Süreçler arası: Redis kilidi (forecast:lock:{id}); API birden fazla örnekle çalışırsa da maç bir kez üretilir. Kilit
+     *   FixtureLockTtl sonra kendiliğinden düşer (sahibi çökerse kalıcı kalmaz). Başkasındaysa FixtureLockPoll aralıkla
+     *   denenir; en fazla FixtureLockTtl beklenir, sonra kilitsiz devam edilir. Redis'e ulaşılamazsa yalnızca süreç içi
+     *   kilit uygulanır (fail-open).
      */
     private static readonly SemaphoreSlim[] FixtureLocks =
         Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    // Üretim (eksik oyuncu araması + AI + API-Football) bu süreyi aşmamalı; Ollama'nın 300 sn zaman aşımı dahil.
+    private static readonly TimeSpan FixtureLockTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan FixtureLockPoll = TimeSpan.FromSeconds(1);
+
+    public static string FixtureLockKey(int fixtureId) => $"forecast:lock:{fixtureId}";
+
+    private async Task<FixtureLock> LockFixtureAsync(int fixtureId, CancellationToken ct)
+    {
+        var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
+        await gate.WaitAsync(ct);
+        try
+        {
+            var key = FixtureLockKey(fixtureId);
+            var waitUntil = DateTimeOffset.UtcNow + FixtureLockTtl;
+            while (true)
+            {
+                var handle = await cache.AcquireLockAsync(key, FixtureLockTtl);
+                if (handle.Acquired)
+                    return new FixtureLock(cache, key, handle.Token, gate);
+                if (DateTimeOffset.UtcNow >= waitUntil)
+                {
+                    logger.LogWarning("Fixture {FixtureId} lock is still held after {Wait}; continuing without the distributed lock.",
+                        fixtureId, FixtureLockTtl);
+                    return new FixtureLock(cache, key, null, gate);
+                }
+                await Task.Delay(FixtureLockPoll, ct);
+            }
+        }
+        catch
+        {
+            gate.Release();
+            throw;
+        }
+    }
+
+    // Önce Redis kilidi (yalnızca kendi token'ıysa), sonra süreç içi kilit bırakılır.
+    private sealed class FixtureLock(IRedisCacheService cache, string key, string? token, SemaphoreSlim gate) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (token is not null)
+                    await cache.ReleaseLockAsync(key, token);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+    }
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -121,8 +179,7 @@ public sealed class ForecastService(
             }
         }
 
-        var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
-        await gate.WaitAsync(ct);
+        var fixtureLock = await LockFixtureAsync(fixtureId, ct);
         try
         {
             // Kilit beklenirken başka bir istek (ör. ön ısıtma) aynı tahmini üretip cache'e yazmış olabilir.
@@ -140,7 +197,7 @@ public sealed class ForecastService(
         }
         finally
         {
-            gate.Release();
+            await fixtureLock.DisposeAsync();
         }
     }
 
@@ -295,8 +352,7 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("İkinci yarı analizi kapalı.", "Second-half analysis is disabled."), StatusCodes.Status404NotFound);
 
         var key = CacheKey(fixtureId);
-        var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
-        await gate.WaitAsync(ct);
+        var fixtureLock = await LockFixtureAsync(fixtureId, ct);
         try
         {
             var baseline = await cache.GetAsync<ForecastResult>(key) ?? await LoadSavedAsync(fixtureId, ct);
@@ -342,7 +398,7 @@ public sealed class ForecastService(
         }
         finally
         {
-            gate.Release();
+            await fixtureLock.DisposeAsync();
         }
     }
 

@@ -111,6 +111,10 @@
     <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve bu not -->
     @if (closed(); as c) {
       <p class="note">{{ closedNote(c) }}</p>
+      <!-- Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. İptal/ertelemede veri olmaz. -->
+      @if (c !== 'cancelled' && canStats()) {
+        <app-match-stats [match]="m" />
+      }
     }
 
     @if (closed() ? null : forecast(); as fc) {

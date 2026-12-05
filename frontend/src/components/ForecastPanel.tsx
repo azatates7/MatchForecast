@@ -729,6 +729,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
 
+      {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. İptal/ertelemede veri olmaz. */}
+      {closed && closed !== 'cancelled' && canStats && <MatchStats match={match} />}
+
       {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 
       {!closed && loading && <p className="note pulse">{t('forecast.loading')}</p>}

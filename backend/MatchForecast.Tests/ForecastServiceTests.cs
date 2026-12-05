@@ -59,6 +59,49 @@ public class ForecastServiceTests
         _mockAi.Setup(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AiCompletion(response));
 
+    // Maç kilidi başka bir API örneğindeyse (Redis kilidi) üretim beklenir; o örnek tahmini yazınca AI çağrılmadan okunur.
+    [Fact]
+    public async Task GetForecastAsync_WaitsForLockHeldByAnotherInstance_ThenReadsItsResult()
+    {
+        const int id = 9101;
+        SetupMatch(id);
+        SetupAi(ValidAiJson);
+        // Diğer örneğin üreteceği sonuç: ayrı önbellekli bir servisle hazırlanır.
+        var otherCache = new InMemoryRedisCacheService();
+        var other = new ForecastService(_mockOdds.Object, _mockAi.Object, otherCache, _mockStore.Object, _mockUsage.Object,
+            _mockAbsences.Object, Options.Create(new AiOptions { CacheMinutes = 30 }), Options.Create(new AbsencesOptions { CacheMinutes = 240 }),
+            Options.Create(new ForecastOptions { PredictionCount = 5 }), NullLogger<ForecastService>.Instance);
+        var produced = await other.GetForecastAsync(id, false, CancellationToken.None);
+        _mockAi.Invocations.Clear();
+
+        var held = await _cache.AcquireLockAsync(ForecastService.FixtureLockKey(id), TimeSpan.FromMinutes(5));
+        Assert.True(held.Acquired);
+
+        var pending = CreateService().GetForecastAsync(id, false, CancellationToken.None);
+        await Task.Delay(300);
+        Assert.False(pending.IsCompleted); // kilit diğer örnekte: bekliyor
+
+        await _cache.SetAsync(ForecastService.CacheKey(id), produced);
+        await _cache.ReleaseLockAsync(ForecastService.FixtureLockKey(id), held.Token!);
+
+        var result = await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(produced.Summary.Tr, result.Summary.Tr);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Üretim hata verse de Redis kilidi bırakılır; sonraki istek beklemeden dener.
+    [Fact]
+    public async Task GetForecastAsync_ReleasesFixtureLock_WhenGenerationFails()
+    {
+        const int id = 9102;
+        SetupMatch(id);
+        SetupAi("not json");
+
+        await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(id, false, CancellationToken.None));
+
+        Assert.False(await _cache.ExistsAsync(ForecastService.FixtureLockKey(id)));
+    }
+
     [Fact]
     public async Task GetForecastAsync_ReturnsStatsOutcomesAndPredictions()
     {

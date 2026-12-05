@@ -1,14 +1,13 @@
 namespace MatchForecast.Infrastructure.Options;
 
-
 public sealed class AiOptions
 {
     public const string Section = "Ai";
 
-    // Kullanılacak sağlayıcı: "Gemini", "Claude", "Ollama", "Groq"; değiştirince API yeniden başlatılmalı.
+    // Kullanılacak sağlayıcı: "Gemini", "Claude", "Groq" veya "Ollama"; değiştirince API yeniden başlatılmalı.
     public string Provider { get; set; } = string.Empty;
     public int MaxTokens { get; set; } = 8000;
-    public int CacheMinutes { get; set; } = 1440; // 1440 == 24 saat
+    public int CacheMinutes { get; set; } = 1440;
 
     // Sondaki "/" zorunlu: HttpClient göreli yolu bu adrese ekler.
     public AiProviderOptions Gemini { get; set; } = new()
@@ -23,14 +22,22 @@ public sealed class AiOptions
         Model = "claude-sonnet-5-5"
     };
 
-    // Yerel (veya uzak) Ollama sunucusu; bulut sağlayıcılarından farklı ayarları olduğu için ayrı sınıf.
-    public OllamaOptions Ollama { get; set; } = new();
-
+    /*
+     * Groq (OpenAI uyumlu uç nokta). Model: https://console.groq.com/docs/models
+     * - Varsayılan openai/gpt-oss-120b: llama-3.3-70b'den ucuz ($0.15 / $0.60) ve ücretsiz katmanda günlük token sınırı iki katı.
+     * - ThinkingLevel: gpt-oss için reasoning_effort (low / medium / high); diğer modellere gönderilmez.
+     * - MaxTokens: Groq dakikalık token sınırına istenen en yüksek çıktıyı da sayar; Ai:MaxTokens (8000) ücretsiz katmanda
+     *   isteği tek başına sınır dışına itebilir. 0 ise Ai:MaxTokens kullanılır.
+     */
     public AiProviderOptions Groq { get; set; } = new()
     {
         BaseUrl = "https://api.groq.com/openai/v1/",
-        Model = "llama-3.3-70b-versatile"
+        Model = "openai/gpt-oss-120b",
+        MaxTokens = 4000
     };
+
+    // Yerel (veya uzak) Ollama sunucusu; bulut sağlayıcılarından farklı ayarları olduğu için ayrı sınıf.
+    public OllamaOptions Ollama { get; set; } = new();
 
     // Program.cs ile aynı kural: Ai:Provider boşsa Gemini. Tahmin kaydı ve AI kullanım kaydı bu adları yazar.
     public (string Provider, string Model) CurrentModel()
@@ -40,8 +47,8 @@ public sealed class AiOptions
         {
             "gemini" => Gemini.Model,
             "claude" => Claude.Model,
-            "ollama" => Ollama.Model,
             "groq" => Groq.Model,
+            "ollama" => Ollama.Model,
             _ => string.Empty
         };
         return (provider, model);
@@ -53,8 +60,8 @@ public sealed class AiOptions
         {
             "gemini" => (Gemini.InputPricePer1M, Gemini.OutputPricePer1M),
             "claude" => (Claude.InputPricePer1M, Claude.OutputPricePer1M),
-            "ollama" => (Ollama.InputPricePer1M, Ollama.OutputPricePer1M),
             "groq" => (Groq.InputPricePer1M, Groq.OutputPricePer1M),
+            "ollama" => (Ollama.InputPricePer1M, Ollama.OutputPricePer1M),
             _ => (0m, 0m)
         };
 }
@@ -64,6 +71,9 @@ public sealed class AiProviderOptions
     public string BaseUrl { get; set; } = "";
     public string ApiKey { get; set; } = "";
     public string Model { get; set; } = "";
+
+    // Yalnızca Groq: bu sağlayıcıya gönderilen en yüksek çıktı token'ı; 0 ise Ai:MaxTokens.
+    public int MaxTokens { get; set; }
 
     // 1M token başına USD fiyatı; yalnızca AI kullanım raporundaki tahmini maliyet için. Ücretsiz katmanda 0 bırakılır.
     public decimal InputPricePer1M { get; set; }

@@ -32,6 +32,7 @@ public static class DatabaseSettings
         "OddsProvider:ApiKey",
         "Ai:Gemini:ApiKey",
         "Ai:Claude:ApiKey",
+        "Ai:Groq:ApiKey",
         "Ai:Ollama:ApiKey",
         "Smtp:Password",
         "Jwt:SecretKey",

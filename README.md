@@ -16,7 +16,7 @@ dinlenme). Hiçbir şey girişsiz görünmez (kullanıcı adı/şifre, Google ve
 | Mesajlaşma | Kafka (`Confluent.Kafka`, isteğe bağlı, `Kafka:Enabled`); tahmin kayıtları `forecast.generated` topic'i üzerinden DB'ye yazılır, DLQ yönetim panelinden izlenir |
 | Zamanlanmış işler | Hangfire (`Hangfire.AspNetCore` + `Hangfire.InMemory`, 2 worker): gece maç analizi ve maç öncesi tekil yenileme; çalışma geçmişi `job_runs` tablosunda |
 | Veri | API-Football (api-sports.io v3, Pro plan): `/fixtures` (maçlar, canlı skor, sonuçlar), `/odds` (piyasa karşılaştırması) |
-| Yapay zeka | `Ai:Provider` ile seçilir: Gemini, Claude veya Ollama. Eksik oyuncu / hakem / form araması Gemini + Google Search ile |
+| Yapay zeka | `Ai:Provider` ile seçilir: Gemini, Claude, Groq veya Ollama (canlıda Groq, `openai/gpt-oss-120b`). Eksik oyuncu / hakem / form araması Gemini + Google Search ile |
 | Kimlik / yetki | JWT + dönen refresh token; veritabanındaki roller, gruplar ve yetkiler; yönetim paneli |
 | İzleme | `/healthz`, `/healthz/ready`; durum değişince e-posta (`HealthMonitorService`); dışarıdan UptimeRobot |
 | Altyapı | Docker (çok aşamalı imajlar), `docker-compose.yml` / `docker-compose.prod.yml` (Cloudflare Tunnel), Azure Pipelines |
@@ -81,8 +81,8 @@ cd backend/MatchForecast.Api
 dotnet user-secrets set "ConnectionStrings:Supabase" "Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require"
 dotnet user-secrets set "AppSettings:EncryptionKey" "$(openssl rand -base64 32)"   # kaybetmeyin
 dotnet user-secrets set "OddsProvider:ApiKey" "<api-sports anahtarı>"
-dotnet user-secrets set "Ai:Provider" "Gemini"                                    # Gemini | Claude | Ollama
-dotnet user-secrets set "Ai:Gemini:ApiKey" "<anahtar>"                            # veya Ai:Claude:ApiKey / Ai:Ollama:*
+dotnet user-secrets set "Ai:Provider" "Gemini"                                    # Gemini | Claude | Groq | Ollama
+dotnet user-secrets set "Ai:Gemini:ApiKey" "<anahtar>"                            # veya Ai:Claude:ApiKey / Ai:Groq:ApiKey / Ai:Ollama:*
 dotnet user-secrets set "Jwt:SecretKey" "<en az 32 rastgele karakter>"
 dotnet user-secrets set "Smtp:Password" "<Gmail uygulama şifresi>"                 # gerekmiyorsa Smtp:Enabled=false
 dotnet user-secrets set "Admin:UserName" "admin"                                  # ilk Admin, bir kez oluşturulur
@@ -155,7 +155,7 @@ MatchForecast/
 │   │   ├── Program.cs
 │   │   └── appsettings.json
 │   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok)
-│   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Ollama/
+│   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Groq/, Ollama/
 │   │   ├── Email/                   IEmailSender, SMTP, EmailErrorNotifier, StartupNotificationService
 │   │   ├── Links/                   TransfermarktLinks, TransfermarktImportJob
 │   │   ├── Redis/                   RedisCacheService, InMemoryRedisCacheService (testler)
@@ -627,8 +627,9 @@ docker compose -f docker-compose.prod.yml up -d --build
 - Redis'e ulaşılamazsa tahmin önbelleği ve günlük maç sınırı devre dışı kalır (fail-open): aynı maçı her açış yeni
   bir AI çağrısı yapar ve sınır uygulanmaz; kesinti uzarsa AI maliyeti artar. Kayıt doğrulaması da (bekleyen kayıt
   Redis'te) bu sürede tamamlanamaz.
-- Tek örnek varsayımı: Hangfire bellek içi, rate limiting ve maç başına üretim kilidi (FixtureLocks) süreç içinde
-  tutulur. API birden fazla örnekle çalıştırılırsa işler ve AI çağrıları çift yapılabilir.
+- Tek örnek varsayımı: Hangfire bellek içi ve rate limiting sayaçları süreç içinde tutulur. API birden fazla örnekle
+  çalıştırılırsa gece / maç öncesi işleri her örnekte ayrı çalışır ve limitler örnek başına sayılır. Maç başına üretim
+  kilidi Redis'tedir (`forecast:lock:{id}`); aynı maç örnekler arasında da bir kez üretilir (Redis yoksa yalnızca süreç içi).
 - Canlı / biten maçta `fixtures?id=` cevabı olay ve istatistikleri de içerdiği halde `fixtures/events` ve
   `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
 - Kayıt doğrulama e-postası istek içinde gönderilir; SMTP yavaşsa "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds`

@@ -19,6 +19,15 @@ public interface IRedisCacheService
     // Anahtar yoksa oluşturur ve true döner (SET NX + süre); varsa veya Redis'e ulaşılamazsa false. Basit dağıtık kilit için.
     Task<bool> TryLockAsync(string key, TimeSpan ttl);
 
+    /*
+     * Sahipli dağıtık kilit (bırakılması gereken kilitler için). Alınırsa Acquired=true ve rastgele Token; başkasındaysa
+     * Acquired=false. Redis'e ulaşılamazsa Acquired=true, Token=null döner (fail-open: kilitsiz devam, bırakılacak bir şey yok).
+     */
+    Task<LockHandle> AcquireLockAsync(string key, TimeSpan ttl);
+
+    // Kilidi yalnızca değer hâlâ bu token ise siler; süresi dolup başkasının aldığı kilit silinmez. Hata yutulur (loglanır).
+    Task ReleaseLockAsync(string key, string token);
+
     // Kümede üye var mı ve kümede kaç üye var (SISMEMBER + SCARD). Redis'e ulaşılamazsa null.
     Task<(bool Contains, long Count)?> SetInfoAsync(string key, string member);
 
@@ -27,6 +36,13 @@ public interface IRedisCacheService
 
     // Uygulamanın önekiyle (Redis:InstanceName) başlayan tüm key'leri siler, silinen key sayısını döner.
     Task<long> ClearAsync();
+}
+
+// Sahipli kilit sonucu (IRedisCacheService.AcquireLockAsync).
+public readonly record struct LockHandle(bool Acquired, string? Token)
+{
+    public static readonly LockHandle Busy = new(false, null);
+    public static readonly LockHandle Unavailable = new(true, null);
 }
 
 // Okuma/yazma hataları (Redis kapalı, timeout, bozuk JSON) cache miss sayılır; böylece Redis düşse de API kaynaktan cevap vermeye devam eder.
@@ -94,6 +110,33 @@ public sealed class RedisCacheService(
         {
             logger.LogWarning(ex, "Redis lock failed for key {Key}.", key);
             return false;
+        }
+    }
+
+    // StackExchange.Redis LockTake/LockRelease: SET NX PX ve "değer token ise sil" işlemini tek adımda yapar.
+    public async Task<LockHandle> AcquireLockAsync(string key, TimeSpan ttl)
+    {
+        var token = Guid.NewGuid().ToString("N");
+        try
+        {
+            return await Database.LockTakeAsync(Prefixed(key), token, ttl) ? new LockHandle(true, token) : LockHandle.Busy;
+        }
+        catch (Exception ex) when (IsCacheFailure(ex))
+        {
+            logger.LogWarning(ex, "Redis lock acquire failed for key {Key}; continuing without it.", key);
+            return LockHandle.Unavailable;
+        }
+    }
+
+    public async Task ReleaseLockAsync(string key, string token)
+    {
+        try
+        {
+            await Database.LockReleaseAsync(Prefixed(key), token);
+        }
+        catch (Exception ex) when (IsCacheFailure(ex))
+        {
+            logger.LogWarning(ex, "Redis lock release failed for key {Key}; it expires by itself.", key);
         }
     }
 

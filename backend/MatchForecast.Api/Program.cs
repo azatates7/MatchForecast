@@ -24,6 +24,7 @@ using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Infrastructure.AI.Gemini;
 using MatchForecast.Infrastructure.AI.Claude;
+using MatchForecast.Infrastructure.AI.Groq;
 using MatchForecast.Infrastructure.AI.Ollama;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Redis;
@@ -220,6 +221,16 @@ try
             c.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
         });
     }
+    else if (aiProvider.Equals("Groq", StringComparison.OrdinalIgnoreCase))
+    {
+        builder.Services.AddHttpClient<IForecastAiClient, GroqForecastClient>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Groq;
+            c.BaseAddress = new Uri(o.BaseUrl);
+            c.Timeout = TimeSpan.FromSeconds(90);
+            c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
+        });
+    }
     else if (aiProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
     {
         builder.Services.AddHttpClient<IForecastAiClient, OllamaForecastClient>((sp, c) =>
@@ -234,7 +245,7 @@ try
     }
     else
     {
-        throw new InvalidOperationException($"Ai:Provider geçersiz: '{aiProvider}'. 'Gemini', 'Claude' veya 'Ollama' olmalı.");
+        throw new InvalidOperationException($"Ai:Provider geçersiz: '{aiProvider}'. 'Gemini', 'Claude', 'Groq' veya 'Ollama' olmalı.");
     }
 
     /*
