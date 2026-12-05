@@ -199,7 +199,9 @@ try
     .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
 
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
-    var aiProvider = builder.Configuration[$"{AiOptions.Section}:{nameof(AiOptions.Provider)}"] ?? "Gemini";
+    // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
+    var aiProvider = builder.Configuration[$"{AiOptions.Section}:{nameof(AiOptions.Provider)}"] is { } configured
+                     && !string.IsNullOrWhiteSpace(configured) ? configured.Trim() : "Gemini";
     if (aiProvider.Equals("Gemini", StringComparison.OrdinalIgnoreCase))
     {
         builder.Services.AddHttpClient<IForecastAiClient, GeminiForecastClient>((sp, c) =>
