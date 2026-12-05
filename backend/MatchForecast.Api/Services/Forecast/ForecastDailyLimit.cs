@@ -15,15 +15,16 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * Günlük maç analizi sınırı (Forecast:DailyMatchLimit, varsayılan 5).
  * - Sayılan şey farklı maçlardır, istek sayısı değil: aynı gün daha önce açılan bir maç tekrar açılabilir, hak düşmez.
- *   Tahmin önbellekte hazır olsa da (başka bir kullanıcı üretmiş olsa da) yeni bir maç hak düşürür; sınır kullanıcının
- *   gördüğü analiz sayısıdır (ileride premium üyelikte bu sayı rol bazında artırılabilir).
+ *   Hangi açılışın sayılacağına MatchesController karar verir (CountsTowardsDailyLimitAsync): tahmini önbellekte olan açık
+ *   maç (başlamamış, devre arası, 60. dakikaya gelmemiş) sayılmaz; önbellekte yoksa sayılır; kapalı maç (bitmiş,
+ *   ertelenmiş, durdurulmuş, 60. dakikayı geçmiş) sayılmaz. İleride premium üyelikte sınır rol bazında artırılabilir.
  * - Hak yalnızca analiz başarıyla dönünce düşer (Record); AI hatası veya bulunamayan maç kullanıcının hakkını yemez.
  *   Kontrol ile kayıt ayrı adımlar olduğu için aynı anda gönderilen istekler sınırı en fazla birkaç maç aşabilir; kullanıcı
  *   bazında önemsiz olduğundan atomik bir script yerine bu basit yol seçildi.
  * - Gün İstanbul saatine göredir; anahtar tarihi içerdiği için gece yarısı kendiliğinden sıfırlanır (eski anahtar 2 günde silinir).
  * - Muaf: Admin (her yetkiye örtük sahip), forecast.unlimited yetkisi olan roller ve misafir. Misafir zaten yalnızca bugünün
  *   Süper Lig maçlarını açabilir ve hesabı paylaşımlı olduğu için kullanıcı bazlı sayaç anlamsızdır.
- * - Popüler (gece analiziyle hazırlanmış) maçlar da sayılır: önbellekte hazır olmaları hak düşürmemelerini gerektirmez.
+ * - Popüler (gece analiziyle hazırlanmış) maçlar önbellekte olduğu sürece sayılmaz.
  * - Redis'e ulaşılamazsa sayaç veritabanındaki işlem kaydından (forecast_requests: kullanıcının bugün ürettiği ya da
  *   görüntülediği farklı maçlar) okunur; sınır kesintide de uygulanır. Kesinti sırasında açılan maçlar da oraya yazıldığı
  *   için sayılır (Kafka açıksa kayıt birkaç saniye gecikebilir). Veritabanına da ulaşılamazsa yeni maç açılmaz (AI maliyeti

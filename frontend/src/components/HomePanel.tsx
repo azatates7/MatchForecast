@@ -20,19 +20,25 @@ interface Props {
   date: string
   matches: MatchSummary[]
   now: number
+  // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
+  showFeatured: boolean
   onSelect: (id: number) => void
 }
 
-export default function HomePanel({ date, matches, now, onSelect }: Props) {
+export default function HomePanel({ date, matches, now, showFeatured, onSelect }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const [outcomes, setOutcomes] = useState<FeaturedOutcome[]>([])
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
 
   useEffect(() => {
+    if (!showFeatured) {
+      setOutcomes([])
+      return
+    }
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setOutcomes(data) }).catch(() => { if (!cancelled) setOutcomes([]) })
     return () => { cancelled = true }
-  }, [date])
+  }, [date, showFeatured])
 
   useEffect(() => {
     let cancelled = false

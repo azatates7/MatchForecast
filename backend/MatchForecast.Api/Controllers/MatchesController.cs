@@ -187,18 +187,41 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         }
 
         // Günlük maç sınırı (ForecastDailyLimit): bugün açılmış maçlar sınırdan bağımsız tekrar açılır.
-        if (!await dailyLimit.CanOpenAsync(User, id))
+        // Tahmini önbellekte olan açık maç ve kapalı maç (bitmiş / ertelenmiş / durdurulmuş / 60. dk geçmiş) sayılmaz.
+        var counted = await CountsTowardsDailyLimitAsync(id, CanRefresh(refresh), ct);
+        if (counted && !await dailyLimit.CanOpenAsync(User, id))
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: Lang.T(
                 $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
 
         // Önbellek ya da kayıtlı tahmin varsa o döner; Gemini yalnızca hiç tahmin yoksa veya "Yeniden analiz et" ile çağrılır.
         var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true);
-        await dailyLimit.RecordAsync(User, id);
+        if (counted)
+            await dailyLimit.RecordAsync(User, id);
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
         result = await forecastService.WithLiveDetailsAsync(result,
             HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
         return Ok(ForViewer(result));
+    }
+
+    /*
+     * Günlük hakka sayılır mı:
+     * - Yenileme (yeni analiz üretir) her zaman sayılır.
+     * - Tahmin önbellekteyse sayılmaz (başlamamış, devre arası ya da 60. dakikaya gelmemiş maç; gece analizi önbelleği
+     *   doldurur). Önbellekte yoksa her yeni maç sayılır (kayıttan gösterilse de).
+     * - Kapalı maç (bitmiş, ertelenmiş, durdurulmuş, 60. dakikayı geçmiş) sayılmaz: analiz üretilmez, kapalı mesajı döner.
+     * Muaf kullanıcıda (Admin, misafir, forecast.unlimited) maç sorgusu yapılmaz.
+     */
+    private async Task<bool> CountsTowardsDailyLimitAsync(int id, bool refresh, CancellationToken ct)
+    {
+        if (dailyLimit.IsExempt(User))
+            return false;
+        if (refresh)
+            return true;
+        if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
+            return false;
+        var match = await odds.GetMatchAsync(id, ct);
+        return match is not null && ForecastService.ClosedReason(match, DateTimeOffset.Now) is null;
     }
 
     /*

@@ -19,6 +19,8 @@ export class HomePanel {
   readonly date = input.required<string>();
   readonly matches = input.required<MatchSummary[]>();
   readonly now = input.required<number>();
+  // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
+  readonly showFeatured = input(true);
   readonly select = output<number>();
 
   protected readonly steps: [MessageKey, MessageKey][] = [
@@ -44,6 +46,10 @@ export class HomePanel {
   constructor() {
     effect(onCleanup => {
       const date = this.date();
+      if (!this.showFeatured()) {
+        this.outcomes.set([]);
+        return;
+      }
       let cancelled = false;
       getFeatured(date).then(data => { if (!cancelled) this.outcomes.set(data); }).catch(() => { if (!cancelled) this.outcomes.set([]); });
       onCleanup(() => { cancelled = true; });

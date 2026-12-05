@@ -249,7 +249,9 @@ Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede 
 
 **Tarih ve limit kuralları:**
 - Admin dışındaki kullanıcılar yalnızca **bugün ve yarın**ı seçebilir (`matches.any-date` ile her gün).
-- **Günlük maç limiti:** kullanıcı başına günde `Forecast:DailyMatchLimit` (5) **farklı** maç. Aynı maç tekrar açılabilir,
+- **Günlük maç limiti:** kullanıcı başına günde `Forecast:DailyMatchLimit` (5) **farklı** maç. Başlamamış, devre
+  arasındaki ya da 60. dakikaya gelmemiş maçın tahmini önbellekteyse hak düşmez; önbellekte yoksa her yeni maç bir hak
+  düşürür. Bitmiş, ertelenmiş, durdurulmuş ya da 60. dakikayı geçmiş maç (analiz üretilmez) sayılmaz. Aynı maç tekrar açılabilir,
   başarısız analiz hak düşürmez, gün İstanbul saatine göre gece yarısı sıfırlanır. Admin, misafir ve
   `forecast.unlimited` yetkisi olanlar muaftır (ileride premium üyelik = bu yetkiyi alan bir rol). Limit dolunca 429.
 - Misafir: yalnızca **bugünün Türkiye / Süper Lig** maçları.

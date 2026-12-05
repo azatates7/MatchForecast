@@ -212,9 +212,12 @@ export default function App() {
     [searched, leagues])
 
   const pickedCount = useMemo(() => filtered.filter(m => picked.has(m.id)).length, [filtered, picked])
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
+  // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
+  const pickedFilter = onlyPicked && !isGuest
   const shown = useMemo(
-    () => (onlyPicked ? filtered.filter(m => picked.has(m.id)) : filtered),
-    [filtered, picked, onlyPicked])
+    () => (pickedFilter ? filtered.filter(m => picked.has(m.id)) : filtered),
+    [filtered, picked, pickedFilter])
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -474,17 +477,19 @@ export default function App() {
                 onToggleFavorite={toggleFavorite}
               />
             )}
-            <button
-              type="button"
-              className={`picked-toggle${onlyPicked ? ' is-active' : ''}`}
-              aria-pressed={onlyPicked}
-              title={t('matches.pickedHint')}
-              onClick={() => setOnlyPicked(v => !v)}
-            >
-              <span className="match-analyzed" aria-hidden="true">✓</span>
-              {t('matches.picked')}
-              <span className="picked-count">{pickedCount}</span>
-            </button>
+            {!isGuest && (
+              <button
+                type="button"
+                className={`picked-toggle${onlyPicked ? ' is-active' : ''}`}
+                aria-pressed={onlyPicked}
+                title={t('matches.pickedHint')}
+                onClick={() => setOnlyPicked(v => !v)}
+              >
+                <span className="match-analyzed" aria-hidden="true">✓</span>
+                {t('matches.picked')}
+                <span className="picked-count">{pickedCount}</span>
+              </button>
+            )}
             <MatchList
               matches={shown}
               loading={matchesState.loading}
@@ -493,7 +498,7 @@ export default function App() {
               onSelect={selectMatch}
               fetchedAt={fetchedAt}
               now={now}
-              emptyText={onlyPicked ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
+              emptyText={pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
             />
@@ -502,7 +507,7 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
             {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
-              <HomePanel date={date} matches={matches} now={now} onSelect={selectMatch} />
+              <HomePanel date={date} matches={matches} now={now} showFeatured={!isGuest} onSelect={selectMatch} />
             ) : (
               <ForecastPanel
                 match={selected}

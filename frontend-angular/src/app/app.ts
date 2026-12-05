@@ -165,8 +165,11 @@ export class App {
   });
 
   protected readonly pickedCount = computed(() => this.filtered().filter(m => this.picked().has(m.id)).length);
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
+  // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
+  protected readonly pickedFilter = computed(() => this.onlyPicked() && !this.isGuest());
   protected readonly shown = computed(() =>
-    this.onlyPicked() ? this.filtered().filter(m => this.picked().has(m.id)) : this.filtered());
+    this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id)) : this.filtered());
 
   /*
    * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen

@@ -92,18 +92,20 @@
               (toggleFavorite)="toggleFavorite($event)"
             />
           }
-          <button
-            type="button"
-            class="picked-toggle"
-            [class.is-active]="onlyPicked()"
-            [attr.aria-pressed]="onlyPicked()"
-            [title]="i18n.t('matches.pickedHint')"
-            (click)="onlyPicked.update(v => !v)"
-          >
-            <span class="match-analyzed" aria-hidden="true">✓</span>
-            {{ i18n.t('matches.picked') }}
-            <span class="picked-count">{{ pickedCount() }}</span>
-          </button>
+          @if (!isGuest()) {
+            <button
+              type="button"
+              class="picked-toggle"
+              [class.is-active]="onlyPicked()"
+              [attr.aria-pressed]="onlyPicked()"
+              [title]="i18n.t('matches.pickedHint')"
+              (click)="onlyPicked.update(v => !v)"
+            >
+              <span class="match-analyzed" aria-hidden="true">✓</span>
+              {{ i18n.t('matches.picked') }}
+              <span class="picked-count">{{ pickedCount() }}</span>
+            </button>
+          }
           <app-match-list
             [matches]="shown()"
             [loading]="matchesState().loading"
@@ -111,7 +113,7 @@
             [selectedId]="selectedId()"
             [fetchedAt]="fetchedAt()"
             [now]="now()"
-            [emptyText]="onlyPicked() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
+            [emptyText]="pickedFilter() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
             [analyzedIds]="visibleAnalyzed()"
             [showTeamIds]="isAdmin()"
             (select)="selectMatch($event)"
@@ -121,7 +123,7 @@
         <section class="analysis" aria-live="polite">
           <!-- Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. -->
           @if (!selected() && routeMatchId() === null && !forecastState().loading && !forecastState().error) {
-            <app-home-panel [date]="date()" [matches]="matches()" [now]="now()" (select)="selectMatch($event)" />
+            <app-home-panel [date]="date()" [matches]="matches()" [now]="now()" [showFeatured]="!isGuest()" (select)="selectMatch($event)" />
           } @else {
             <app-forecast-panel
               [match]="selected()"

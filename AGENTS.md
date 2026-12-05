@@ -145,9 +145,10 @@ Canlıda ayar değiştirmek = panel ya da `app_settings` satırı (+ açılışt
 
 **Yetki:** Roller Admin / User / Guest (`RoleSeed`); yetkiler `PermissionSeed` (`forecast.refresh`,
 `forecast.unlimited`, `matches.any-date`, `jobs.manage`, `ai-usage.view`, ...). Yalnız-Admin UI: ✓ işareti,
-"Yeniden analiz et", maç istatistikleri, piyasa karşılaştırması. Günlük maç limiti `Forecast:DailyMatchLimit` (5,
-popüler maçlar dahil; Redis yoksa `forecast_requests`'ten sayılır). Rate limiting: `token` (IP, dk'da 10),
-`ai` (kullanıcı/misafir IP, 10 dk'da 30), `cache-clear` (global, saatte 2) — sayaçlar bellekte.
+"Yeniden analiz et", maç istatistikleri, piyasa karşılaştırması. Günlük maç limiti `Forecast:DailyMatchLimit` (5;
+açık maçta tahmin önbellekteyse sayılmaz, önbellekte yoksa sayılır; kapalı maç — bitmiş/ertelenmiş/60'+ — sayılmaz;
+Redis yoksa `forecast_requests`'ten sayılır). Rate limiting: `token` (IP, dk'da 10),
+`ai` (kullanıcı/misafir IP, 10 dk'da 30), `cache-clear` (global, saatte 2) — sayaçlar Redis'te.
 
 ---
 
