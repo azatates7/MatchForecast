@@ -24,9 +24,9 @@
           <button type="button" class="home-card" (click)="select.emit(c.match.id)">
             <span class="home-card-top">
               <span>{{ c.match.league }}</span>
-              <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + i18n.t('home.live') : time(c.match.kickoff) }}</span>
+              <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + minute(c.match) : time(c.match.kickoff) }}</span>
             </span>
-            @for (side of [{ name: c.match.homeTeam, logo: c.homeLogo }, { name: c.match.awayTeam, logo: c.awayLogo }]; track $index) {
+            @for (side of [{ name: c.match.homeTeam, logo: c.homeLogo, goals: c.score?.[0] ?? null }, { name: c.match.awayTeam, logo: c.awayLogo, goals: c.score?.[1] ?? null }]; track $index) {
               <span class="home-team">
                 @if (side.logo) {
                   <img class="home-logo" [src]="side.logo" alt="" loading="lazy" />
@@ -34,6 +34,9 @@
                   <span class="home-initials" aria-hidden="true">{{ initials(side.name) }}</span>
                 }
                 {{ side.name }}
+                @if (side.goals !== null) {
+                  <span class="home-team-score">{{ side.goals }}</span>
+                }
               </span>
             }
             <span class="home-bar" aria-hidden="true">
@@ -46,6 +49,13 @@
               <span>X <b>{{ i18n.pct(c.outcome.draw) }}</b></span>
               <span>2 <b>{{ i18n.pct(c.outcome.away) }}</b></span>
             </span>
+            @if (c.outcome.broadcast) {
+              <span class="home-card-broadcast" [title]="i18n.t('fixture.broadcastTitle')">
+                <svg class="tv-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2.5" /><path d="m8.5 3 3.5 4 3.5-4" /></svg>
+                {{ c.outcome.broadcast }}
+              </span>
+            }
           </button>
         }
       </div>

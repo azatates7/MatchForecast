@@ -507,7 +507,7 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
             {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
-              <HomePanel date={date} matches={matches} now={now} showFeatured={!isGuest} onSelect={selectMatch} />
+              <HomePanel date={date} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} onSelect={selectMatch} />
             ) : (
               <ForecastPanel
                 match={selected}

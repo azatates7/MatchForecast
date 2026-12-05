@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getAccuracySummary, getFeatured } from '../api'
 import { accuracyRate, featuredCards, teamInitials } from '../Home'
+import { minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
@@ -20,12 +21,14 @@ interface Props {
   date: string
   matches: MatchSummary[]
   now: number
+  // Listenin son çekilme zamanı: canlı dakika yenilemeler arasında da ilerlesin (minuteLabel).
+  fetchedAt: number
   // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
   showFeatured: boolean
   onSelect: (id: number) => void
 }
 
-export default function HomePanel({ date, matches, now, showFeatured, onSelect }: Props) {
+export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, onSelect }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const [outcomes, setOutcomes] = useState<FeaturedOutcome[]>([])
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
@@ -50,12 +53,13 @@ export default function HomePanel({ date, matches, now, showFeatured, onSelect }
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-  const team = (name: string, logo: string | null) => (
+  const team = (name: string, logo: string | null, goals: number | null) => (
     <div className="home-team">
       {logo
         ? <img className="home-logo" src={logo} alt="" loading="lazy" />
         : <span className="home-initials" aria-hidden="true">{teamInitials(name)}</span>}
       {name}
+      {goals !== null && <span className="home-team-score">{goals}</span>}
     </div>
   )
 
@@ -82,14 +86,14 @@ export default function HomePanel({ date, matches, now, showFeatured, onSelect }
             <p className="home-hint">{t('home.featuredHint')}</p>
           </div>
           <div className="home-cards">
-            {cards.map(({ match: m, outcome: o, live, homeLogo, awayLogo }) => (
+            {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => (
               <button type="button" className="home-card" key={m.id} onClick={() => onSelect(m.id)}>
                 <span className="home-card-top">
                   <span>{m.league}</span>
-                  <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${t('home.live')}` : time(m.kickoff)}</span>
+                  <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>
                 </span>
-                {team(m.homeTeam, homeLogo)}
-                {team(m.awayTeam, awayLogo)}
+                {team(m.homeTeam, homeLogo, score?.[0] ?? null)}
+                {team(m.awayTeam, awayLogo, score?.[1] ?? null)}
                 <span className="home-bar" aria-hidden="true">
                   <span className="home-bar-home" style={{ width: `${o.home}%` }} />
                   <span className="home-bar-draw" style={{ width: `${o.draw}%` }} />
@@ -100,6 +104,13 @@ export default function HomePanel({ date, matches, now, showFeatured, onSelect }
                   <span>X <b>{pct(o.draw)}</b></span>
                   <span>2 <b>{pct(o.away)}</b></span>
                 </span>
+                {o.broadcast && (
+                  <span className="home-card-broadcast" title={t('fixture.broadcastTitle')}>
+                    <svg className="tv-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"
+                      strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="18" height="12" rx="2.5" /><path d="m8.5 3 3.5 4 3.5-4" /></svg>
+                    {o.broadcast}
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary, getFeatured } from '../core/api';
 import { accuracyRate, featuredCards, teamInitials } from '../core/home';
+import { minuteLabel } from '../core/match-status';
 import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../core/types';
 
@@ -19,6 +20,8 @@ export class HomePanel {
   readonly date = input.required<string>();
   readonly matches = input.required<MatchSummary[]>();
   readonly now = input.required<number>();
+  // Listenin son çekilme zamanı: canlı dakika yenilemeler arasında da ilerlesin (minuteLabel).
+  readonly fetchedAt = input.required<number>();
   // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
   readonly showFeatured = input(true);
   readonly select = output<number>();
@@ -55,6 +58,11 @@ export class HomePanel {
       onCleanup(() => { cancelled = true; });
     });
     getAccuracySummary().then(data => this.summary.set(data)).catch(() => {});
+  }
+
+  protected minute(m: MatchSummary): string {
+    this.i18n.lang();
+    return minuteLabel(m, this.fetchedAt(), this.now());
   }
 
   protected time(iso: string): string {

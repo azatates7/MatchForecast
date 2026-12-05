@@ -711,6 +711,8 @@ export interface FeaturedOutcome {
   home: number
   draw: number
   away: number
+  /** Türkiye'deki yayıncı kanal (tahmin araştırmasından); bulunamadıysa null. */
+  broadcast: string | null
 }
 
 export interface AccuracySummaryMarket {

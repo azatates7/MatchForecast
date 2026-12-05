@@ -1,5 +1,5 @@
 import { teamLogo } from './Absences'
-import { analysisClosed, isLive } from './components/MatchStatus'
+import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from './types'
 
 /*
@@ -12,6 +12,8 @@ export interface FeaturedCard {
   match: MatchSummary
   outcome: FeaturedOutcome
   live: boolean
+  // Canlı maçın skoru [ev, deplasman]; başlamamış maçta null (kartta saat gösterilir).
+  score: [number, number] | null
   homeLogo: string | null
   awayLogo: string | null
 }
@@ -32,6 +34,7 @@ export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome
       match: m,
       outcome: byId.get(m.id)!,
       live: isLive(m),
+      score: liveScore(m),
       homeLogo: teamLogo(m.homeTeamId),
       awayLogo: teamLogo(m.awayTeamId),
     }))

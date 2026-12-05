@@ -293,9 +293,9 @@ public sealed class ForecastService(
             throw Closed(current, reason);
     }
 
-    // Ana sayfa (öne çıkan maçlar): önbellekteki ya da kayıtlı tahminin maç sonucu olasılıkları. AI çağrılmaz; tahmin yoksa null.
-    public async Task<OutcomeProbabilities?> GetStoredOutcomesAsync(int fixtureId, CancellationToken ct) =>
-        (await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, ct))?.Outcomes;
+    // Ana sayfa (öne çıkan maçlar): önbellekteki ya da kayıtlı tahmin (olasılıklar, yayıncı). AI çağrılmaz; tahmin yoksa null.
+    public async Task<ForecastResult?> GetStoredForecastAsync(int fixtureId, CancellationToken ct) =>
+        await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, ct);
 
     // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
     private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken ct)

@@ -123,7 +123,7 @@
         <section class="analysis" aria-live="polite">
           <!-- Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. -->
           @if (!selected() && routeMatchId() === null && !forecastState().loading && !forecastState().error) {
-            <app-home-panel [date]="date()" [matches]="matches()" [now]="now()" [showFeatured]="!isGuest()" (select)="selectMatch($event)" />
+            <app-home-panel [date]="date()" [matches]="matches()" [now]="now()" [fetchedAt]="fetchedAt()" [showFeatured]="!isGuest()" (select)="selectMatch($event)" />
           } @else {
             <app-forecast-panel
               [match]="selected()"

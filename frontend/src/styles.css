@@ -1167,6 +1167,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-card-time { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; color: var(--ink); }
 .home-card-live { color: var(--pitch); }
 .home-team { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.home-team-score { margin-left: auto; font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--pitch); }
+.home-card-broadcast { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.8rem; }
 .home-logo { width: 1.6rem; height: 1.6rem; object-fit: contain; flex: none; }
 .home-initials {
   width: 1.6rem;

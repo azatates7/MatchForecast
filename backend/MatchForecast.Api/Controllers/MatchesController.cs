@@ -79,8 +79,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var outcomes = new List<FeaturedOutcome>();
         foreach (var id in ids.Take(MaxFeatured))
-            if (await forecastService.GetStoredOutcomesAsync(id, ct) is { } o)
-                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away));
+            if (await forecastService.GetStoredForecastAsync(id, ct) is { Outcomes: var o } f)
+                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away, f.Absences?.Broadcast));
         return Ok(outcomes);
     }
 
