@@ -37,6 +37,8 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan FinishedEventsCacheTtl = TimeSpan.FromHours(12);
     // Puanlar maç bittikten birkaç dakika sonra gelebilir: boş cevap kısa süre tutulur, sonra yeniden sorulur.
     private static readonly TimeSpan EmptyRatingsCacheTtl = TimeSpan.FromMinutes(15);
+    // Puan durumu maçlar bittikçe değişir; lig başına tek kayıt olduğu için kısa tutmak maliyetsizdir.
+    private static readonly TimeSpan StandingsCacheTtl = TimeSpan.FromMinutes(15);
 
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
@@ -388,21 +390,28 @@ public sealed class ApiFootballOddsProvider(
     };
 
     /*
-     * Bitmiş maçta oyuncu puanları (fixtures/players). Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan
-     * henüz yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
+     * Bitmiş maçta oyuncu puanları (fixtures/players). Sıra ve diziliş resmi ilk 11'den (lineups, ayrı önbellekli) gelir;
+     * kadro alınamazsa mevkiye göre sıralanır. Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan henüz
+     * yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
      */
     public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct)
     {
         if (!MatchStatus.IsFinished(match.Status))
             return null;
 
-        var key = $"player-ratings:v1:{match.Id}";
+        var key = $"player-ratings:v2:{match.Id}"; // v2: ilk 11 sırası (kaleciden) + oyuna girenler, diziliş
         var cached = await cache.GetAsync<CachedRatings>(key);
         if (cached is not null)
             return cached.Ratings;
 
         using var doc = await GetAsync($"fixtures/players?fixture={match.Id}", ct);
-        var ratings = ParsePlayerRatings(doc.RootElement, match);
+        IReadOnlyList<TeamLineup> lineups = [];
+        try { lineups = await GetLineupsAsync(match.Id, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; ratings are ordered by position.", match.Id);
+        }
+        var ratings = ParsePlayerRatings(doc.RootElement, match, lineups);
         await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
         return ratings;
     }
@@ -413,8 +422,10 @@ public sealed class ApiFootballOddsProvider(
      * response: [{ team: { id }, players: [{ player: { id, name, photo }, statistics: [{ games: { minutes, number, position,
      * rating: "7.3", captain, substitute }, goals: { total, assists } }] }] }]. Takım eşlemesi ParseStatistics ile aynı
      * (numara, yoksa sıra). Puanı olmayan (oynamayan) oyuncu atlanır; iki takımda da puan yoksa null.
+     * Sıra: ilk 11 resmi kadrodaki sırayla (kaleciden hücuma; diziliş de verilir), kadro eksikse mevkiye göre (kaleci,
+     * defans, orta saha, forvet; diziliş verilmez); ardından oyuna girenler giriş sırasıyla (en çok oynayan önce).
      */
-    public static MatchPlayerRatings? ParsePlayerRatings(JsonElement root, MatchSummary match)
+    public static MatchPlayerRatings? ParsePlayerRatings(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup>? lineups = null)
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
             return null;
@@ -424,9 +435,38 @@ public sealed class ApiFootballOddsProvider(
         var away = match.AwayTeamId is { } a ? teams.FirstOrDefault(t => TeamId(t) == a) : default;
         if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
             (home, away) = (teams[0], teams[1]);
-        var ratings = new MatchPlayerRatings(TeamRatings(home), TeamRatings(away));
-        return ratings.Home.Count == 0 && ratings.Away.Count == 0 ? null : ratings;
+        var (homePlayers, homeFormation) = Ordered(TeamRatings(home), lineups?.FirstOrDefault(l => l.Team == match.HomeTeam));
+        var (awayPlayers, awayFormation) = Ordered(TeamRatings(away), lineups?.FirstOrDefault(l => l.Team == match.AwayTeam));
+        return homePlayers.Count == 0 && awayPlayers.Count == 0
+            ? null
+            : new MatchPlayerRatings(homePlayers, awayPlayers, homeFormation, awayFormation);
     }
+
+    private static (List<PlayerRating> Players, string? Formation) Ordered(List<PlayerRating> players, TeamLineup? lineup)
+    {
+        var order = new Dictionary<int, int>();
+        if (lineup is not null)
+            for (var i = 0; i < lineup.Players.Count; i++)
+                if (lineup.Players[i].PlayerId is { } id)
+                    order.TryAdd(id, i);
+
+        var starters = players.Where(p => !p.Substitute).ToList();
+        var fromLineup = starters.Count > 0 && starters.All(p => p.PlayerId is { } id && order.ContainsKey(id));
+        starters = fromLineup
+            ? starters.OrderBy(p => order[p.PlayerId!.Value]).ToList()
+            : starters.OrderBy(p => PositionRank(p.Position)).ToList();
+        var subs = players.Where(p => p.Substitute).OrderByDescending(p => p.Minutes ?? 0).ThenBy(p => PositionRank(p.Position));
+        return (starters.Concat(subs).ToList(), fromLineup ? lineup!.Formation : null);
+    }
+
+    private static int PositionRank(string? position) => position switch
+    {
+        "Goalkeeper" => 0,
+        "Defender" => 1,
+        "Midfielder" => 2,
+        "Attacker" => 3,
+        _ => 4
+    };
 
     private static List<PlayerRating> TeamRatings(JsonElement team)
     {
@@ -451,7 +491,77 @@ public sealed class ApiFootballOddsProvider(
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "total") ?? 0 : 0,
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "assists") ?? 0 : 0));
         }
-        return list.OrderByDescending(x => x.Rating).ThenBy(x => x.Substitute).ToList();
+        return list;
+    }
+
+    /*
+     * Puan durumu (standings?league=&season=). Lig ve sezon başına bir kez alınır, aynı ligin bütün maçları paylaşır;
+     * 15 dk önbellek (lig usulü olmayan turnuvada boş cevap da tutulur). Maçın takımlarını içeren grup döner.
+     */
+    public async Task<LeagueStandings?> GetStandingsAsync(MatchSummary match, CancellationToken ct)
+    {
+        if (match.LeagueId is not { } league || match.Season is not { } season)
+            return null;
+
+        var key = $"standings:v1:{league}:{season}";
+        var cached = await cache.GetAsync<CachedStandings>(key);
+        if (cached is null)
+        {
+            using var doc = await GetAsync($"standings?league={league}&season={season}", ct);
+            cached = ParseStandingGroups(doc.RootElement);
+            await cache.SetAsync(key, cached, StandingsCacheTtl);
+        }
+        return PickGroup(cached, match);
+    }
+
+    public sealed record StandingGroup(string? Name, List<StandingRow> Rows);
+    public sealed record CachedStandings(string League, List<StandingGroup> Groups);
+
+    /*
+     * response: [{ league: { name, standings: [[{ rank, team: { id, name, logo }, points, goalsDiff, group, form,
+     * description, all: { played, win, draw, lose, goals: { for, against } } }]] } }]. Her iç dizi bir gruptur.
+     */
+    public static CachedStandings ParseStandingGroups(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() == 0
+            || !response[0].TryGetProperty("league", out var league) || league.ValueKind != JsonValueKind.Object)
+            return new CachedStandings("", []);
+        var groups = new List<StandingGroup>();
+        if (league.TryGetProperty("standings", out var standings) && standings.ValueKind == JsonValueKind.Array)
+            foreach (var group in standings.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.Array))
+            {
+                var rows = group.EnumerateArray().Select(StandingRowOf).OfType<StandingRow>().OrderBy(r => r.Rank).ToList();
+                if (rows.Count > 0)
+                    groups.Add(new StandingGroup(group.EnumerateArray().Select(e => OptionalString(e, "group")).FirstOrDefault(x => x is not null), rows));
+            }
+        return new CachedStandings(OptionalString(league, "name") ?? "", groups);
+    }
+
+    private static StandingRow? StandingRowOf(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object || OptionalInt(e, "rank") is not { } rank
+            || !e.TryGetProperty("team", out var team) || team.ValueKind != JsonValueKind.Object || OptionalString(team, "name") is not { } name)
+            return null;
+        var all = e.TryGetProperty("all", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
+        var goals = all.ValueKind == JsonValueKind.Object && all.TryGetProperty("goals", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
+        int Num(JsonElement parent, string field) => parent.ValueKind == JsonValueKind.Object ? OptionalInt(parent, field) ?? 0 : 0;
+        return new StandingRow(rank, OptionalInt(team, "id"), name, OptionalString(team, "logo"),
+            Num(all, "played"), Num(all, "win"), Num(all, "draw"), Num(all, "lose"), Num(goals, "for"), Num(goals, "against"),
+            OptionalInt(e, "goalsDiff") ?? 0, OptionalInt(e, "points") ?? 0,
+            string.IsNullOrWhiteSpace(OptionalString(e, "form")) ? null : OptionalString(e, "form"),
+            string.IsNullOrWhiteSpace(OptionalString(e, "description")) ? null : OptionalString(e, "description"));
+    }
+
+    // Maçın takımlarını (numara, yoksa ad) içeren grup; yoksa ilk grup. Grup adı lig adıyla aynıysa gösterilmez (null).
+    public static LeagueStandings? PickGroup(CachedStandings standings, MatchSummary match)
+    {
+        bool Has(StandingGroup g) => g.Rows.Any(r =>
+            (r.TeamId is not null && (r.TeamId == match.HomeTeamId || r.TeamId == match.AwayTeamId)) || r.Team == match.HomeTeam || r.Team == match.AwayTeam);
+        var group = standings.Groups.FirstOrDefault(Has) ?? standings.Groups.FirstOrDefault();
+        if (group is null || group.Rows.Count < 2)
+            return null;
+        var name = group.Name is { } n && !string.Equals(n, standings.League, StringComparison.OrdinalIgnoreCase) ? n : null;
+        return new LeagueStandings(standings.League, name, group.Rows);
     }
 
     // API kısaltması (G / D / M / F) → kadrodaki mevki adı (ekran aynı çevirileri kullanır); bilinmiyorsa null.
@@ -724,7 +834,9 @@ public sealed class ApiFootballOddsProvider(
             halftime.ValueKind == JsonValueKind.Object ? OptionalInt(halftime, "away") : null,
             VenueText(fixture, "name"),
             VenueText(fixture, "city"),
-            ParseRefereeCountry(fixture));
+            ParseRefereeCountry(fixture),
+            OptionalInt(league, "id"),
+            OptionalInt(league, "season"));
     }
 
     // fixture.venue.name / city; boş ya da yoksa null. Şehir bazen "Istanbul, Turkey" gibi ülke ekli gelir, ek atılır.

@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
@@ -63,8 +65,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Misafir yalnızca bugünün kendi maçlarını görür.
      */
     [HttpGet("picked")]
-    public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs, CancellationToken ct) =>
-        await PickedAsync(date, runs, ct) is { } ids ? Ok(ids) : DateNotAllowed();
+    public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs,
+        [FromServices] AppDbContext db, CancellationToken ct) =>
+        await PickedAsync(date, runs, db, ct) is { } ids ? Ok(ids) : DateNotAllowed();
 
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
@@ -74,9 +77,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
-        CancellationToken ct)
+        [FromServices] AppDbContext db, CancellationToken ct)
     {
-        if (await PickedAsync(date, runs, ct) is not { } ids)
+        if (await PickedAsync(date, runs, db, ct) is not { } ids)
             return DateNotAllowed();
 
         var outcomes = new List<FeaturedOutcome>();
@@ -89,17 +92,39 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     private const int MaxFeatured = 60;
 
-    // Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
-    private async Task<IReadOnlyList<int>?> PickedAsync(string? date, JobRunStore runs, CancellationToken ct)
+    /*
+     * Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
+     * Kayıtlı seçim bugünkü kurallarla süzülür (DailyForecastJob.IsEligible): PopularLeagues'ten çıkarılan lig ya da
+     * listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip
+     * listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
+     */
+    private async Task<IReadOnlyList<int>?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken ct)
     {
-        if (GuestAccess.IsGuest(User))
+        var guest = GuestAccess.IsGuest(User);
+        var day = guest ? GuestAccess.Today : ParseDate(date);
+        if (!guest && !MatchDateAccess.IsAllowed(User, day))
+            return null;
+
+        var ids = await runs.LatestPickedAsync(day, ct);
+        if (ids.Count == 0)
+            return ids;
+        IReadOnlyList<MatchSummary> matches;
+        IReadOnlySet<int> popularTeams;
+        try
         {
-            var allowed = GuestAccess.Filter(await odds.GetMatchesAsync(GuestAccess.Today, ct)).Select(m => m.Id).ToHashSet();
-            return (await runs.LatestPickedAsync(GuestAccess.Today, ct)).Where(allowed.Contains).ToList();
+            matches = await odds.GetMatchesAsync(day, ct);
+            popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && !guest)
+        {
+            return ids; // süzülemedi: kayıtlı seçim olduğu gibi (misafirde hata yukarı gider, önceki davranış)
         }
 
-        var day = ParseDate(date);
-        return MatchDateAccess.IsAllowed(User, day) ? await runs.LatestPickedAsync(day, ct) : null;
+        var byId = matches.ToDictionary(m => m.Id);
+        return ids.Where(id => byId.TryGetValue(id, out var m)
+                ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m))
+                : !guest)
+            .ToList();
     }
 
     /// <summary>Günün popüler maçlarını döner (varsayılan 10).</summary>
@@ -191,6 +216,20 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return ratings is null ? NoContent() : Ok(ratings);
     }
 
+    /*
+     * Maçın liginin puan durumu (maçın grubu; herkese açık, misafir yalnızca bugünün izinli maçlarında). Lig usulü olmayan
+     * turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
+     */
+    [HttpGet("{id:int}/standings")]
+    public async Task<ActionResult<LeagueStandings>> GetStandings(int id, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        var standings = await odds.GetStandingsAsync(match, ct);
+        return standings is null ? NoContent() : Ok(standings);
+    }
+
     [HttpGet("{id:int}/forecast")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
     public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken ct)
@@ -212,7 +251,20 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
 
         // Önbellek ya da kayıtlı tahmin varsa o döner; Gemini yalnızca hiç tahmin yoksa veya "Yeniden analiz et" ile çağrılır.
-        var result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true);
+        ForecastResult result;
+        try
+        {
+            result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true);
+        }
+        catch (OperationCanceledException) when (counted)
+        {
+            // İstemci ayrıldı ama tahmin üretilip önbelleğe yazıldıysa (iptal son adımlara denk geldi) hak yine düşer;
+            // yoksa sonraki açılış "önbellekte" sayılıp hak düşmeden tahmin alınabilirdi. Üretim yarıda kaldıysa (Gemini
+            // çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
+            if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
+                await dailyLimit.RecordAsync(User, id);
+            throw;
+        }
         if (counted)
             await dailyLimit.RecordAsync(User, id);
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.

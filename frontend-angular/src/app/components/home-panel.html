@@ -82,7 +82,13 @@
                 <tr>
                   <td class="admin-nowrap">{{ dayMonth(m.kickoff) }}</td>
                   <td>
-                    {{ m.homeTeam }} – {{ m.awayTeam }}
+                    <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
+                    @if (linkRecent()) {
+                      <a class="home-recent-link" [href]="matchHash(m.fixtureId)" target="_blank" rel="noopener"
+                        [title]="i18n.t('accuracy.openMatch', { match: m.homeTeam + ' – ' + m.awayTeam })">{{ m.homeTeam }} – {{ m.awayTeam }}</a>
+                    } @else {
+                      {{ m.homeTeam }} – {{ m.awayTeam }}
+                    }
                     <div class="admin-sub">{{ m.league }}</div>
                   </td>
                   <td class="admin-nowrap">{{ m.score }}@if (m.halfTimeScore) {<span class="admin-sub"> ({{ m.halfTimeScore }})</span>}</td>

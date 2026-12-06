@@ -1027,20 +1027,62 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-photo img { width: 2.6rem; height: 2.6rem; border-radius: 50%; object-fit: cover; object-position: top; box-shadow: 0 0 0 1px var(--line); }
 /* Maç istatistikleri (kadroların altında, yalnızca Admin): değer · ev çubuğu · ad · deplasman çubuğu · değer. */
 .match-stats { margin: 1.5rem 0; max-width: 46rem; }
-/* Oyuncu puanları (bitmiş maç): takım başına liste; rozet rengi puana göre (ratingTone), maçın oyuncusu yıldızlı. */
+/* Oyuncu puanları (bitmiş maç): takım başına saha (ilk 11, dizilişe göre; puan rozeti adın altında) ve oyuna girenler
+   listesi. Diziliş yoksa ilk 11 de liste. Rozet rengi puana göre (ratingTone), maçın oyuncusu yıldızlı. */
 .ratings { margin: 1.5rem 0; }
-.ratings .absences-team ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.ratings .absences-team { display: flex; flex-direction: column; gap: 0.6rem; }
+.ratings h5 { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+/* Hattaki oyuncular alanı eşit paylaşır; ad kısaltılmaz (üç nokta yok), sığmazsa numaranın altına iner. */
+.rating-pitch .pitch-row { gap: 0.15rem; padding: 0 0.15rem; }
+.rating-pitch .pitch-player { flex: 1 1 0; }
+.rating-pitch .pitch-label { display: block; white-space: normal; text-align: center; line-height: 1.25; overflow: visible; font-size: 0.7rem; }
+.rating-pitch .pitch-label span:last-child { overflow: visible; }
+.rating-pitch .pitch-number { margin-right: 0.2rem; }
+.rating-photo { position: relative; color: inherit; text-decoration: none; }
+.rating-goal { position: absolute; right: -0.55rem; bottom: -0.2rem; padding: 0 0.15rem; border-radius: 6px; background: rgba(6, 28, 15, 0.85); color: #fff; font-size: 0.62rem; line-height: 1.25; white-space: nowrap; }
+.rating-captain { position: absolute; left: -0.45rem; bottom: -0.2rem; min-width: 0.95rem; border-radius: 3px; background: #1f6fd1; color: #fff; font-size: 0.6rem; font-weight: 700; line-height: 0.95rem; text-align: center; }
+.rating-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .rating-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; min-width: 0; }
-.rating-badge { flex: none; min-width: 2.4rem; padding: 0.1rem 0.35rem; border-radius: 5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; color: #fff; }
+.rating-badge { flex: none; min-width: 2.4rem; padding: 0.1rem 0.35rem; border-radius: 5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; color: #fff; font-size: 0.85rem; }
+.rating-pitch .rating-badge { min-width: 2.2rem; font-size: 0.78rem; }
 .rating-badge.is-great { background: #1f6fd1; }
 .rating-badge.is-good { background: #1e8a55; }
 .rating-badge.is-ok { background: #c99a12; }
 .rating-badge.is-poor { background: #d0552b; }
-.rating-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; font-weight: 600; }
+.rating-name { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; font-weight: 600; }
 .rating-name:hover, .rating-name:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .rating-meta { margin-left: auto; flex: none; display: inline-flex; gap: 0.35rem; align-items: center; color: var(--muted); font-size: 0.78rem; }
-.rating-best { color: var(--card); }
-.rating-row.is-best .rating-name { color: var(--pitch); }
+
+/* Puan durumu: geniş ekranda maç ayrıntısının sağında (yapışkan), dar ekranda altında. Maçın takımları vurgulu; sol
+   şerit bölgeyi (Şampiyonlar Ligi, Avrupa, küme düşme...) gösterir. */
+.home-recent-link { color: inherit; font-weight: 600; text-decoration: none; }
+.home-recent-link:hover, .home-recent-link:focus-visible { color: var(--pitch); text-decoration: underline; text-underline-offset: 2px; }
+
+.match-view { display: grid; gap: 2rem; }
+.match-view > * { min-width: 0; }
+@media (min-width: 1500px) {
+  .match-view { grid-template-columns: minmax(0, 1fr) 25rem; align-items: start; }
+  .match-aside { position: sticky; top: 1rem; }
+}
+.standings { max-width: 46rem; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.standings .section-title { margin-top: 0; }
+.standings-sub { margin: -0.4rem 0 0.6rem; color: var(--muted); font-size: 0.82rem; }
+.standings-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.standings-table th { padding: 0.3rem 0.3rem; color: var(--muted); font-weight: 600; font-size: 0.76rem; text-align: center; border-bottom: 1px solid var(--line); }
+.standings-table td { padding: 0.32rem 0.3rem; text-align: center; border-bottom: 1px solid var(--line); }
+.standings-table tr:last-child td { border-bottom: none; }
+.standings-table .standings-team { text-align: left; }
+.standings-team > span { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.standings-team img { width: 1.1rem; height: 1.1rem; object-fit: contain; flex: none; }
+.standings-rank { border-left: 3px solid transparent; font-weight: 600; }
+.standings-rank.zone-cl { border-left-color: #1f6fd1; }
+.standings-rank.zone-el { border-left-color: #e0891a; }
+.standings-rank.zone-ecl { border-left-color: #1e9e6a; }
+.standings-rank.zone-promotion { border-left-color: #6b8cff; }
+.standings-rank.zone-relegation { border-left-color: var(--danger); }
+.standings-table tr.is-match td { background: var(--pitch-soft); font-weight: 700; }
+.standings-points { font-weight: 700; }
+.standings-meta { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.75rem; }
 .admin-only-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
 .match-stats-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
 .match-stat-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.4rem 0; }

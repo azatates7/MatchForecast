@@ -43,9 +43,6 @@ public sealed class ForecastOptions
     public double MaxRedCards { get; set; } = 1.5;
     public double MaxPenalties { get; set; } = 1.5;
 
-    // Girişte günün Süper Lig tahminlerini arka planda önceden üret (ForecastPrewarmWorker). false = kapalı.
-    public bool PrewarmOnLogin { get; set; } = true;
-
     // Kullanıcı başına günde analiz edilebilecek farklı maç sayısı (İstanbul gününe göre). Admin, misafir ve forecast.unlimited yetkisi olanlar muaftır. 0 = sınır yok. Ayrıntılar ForecastDailyLimit'te.
     public int DailyMatchLimit { get; set; } = 5;
 

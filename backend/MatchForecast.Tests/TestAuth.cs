@@ -70,8 +70,6 @@ internal static class TestAuth
             services.PostConfigure<ForecastOptions>(o =>
             {
                 o.PredictionCount = 5;
-                // Girişte arka plan ısıtması mock'lardaki AI çağrı sayılarını bozmasın; ForecastPrewarmTests ayrıca test eder.
-                o.PrewarmOnLogin = false;
             });
 
             // Testler gerçek e-posta göndermez ve Google'a gitmez.

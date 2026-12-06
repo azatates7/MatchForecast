@@ -1,0 +1,42 @@
+@if (standings(); as s) {
+  <section class="standings" [attr.aria-label]="i18n.t('standings.title')">
+    <h3 class="section-title">{{ i18n.t('standings.title') }}</h3>
+    <p class="standings-sub">{{ s.league }}@if (s.group) { · {{ s.group }}}</p>
+    <table class="standings-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('standings.rank') }}</th>
+          <th class="standings-team">{{ i18n.t('standings.team') }}</th>
+          <th [title]="i18n.t('standings.playedTitle')">{{ i18n.t('standings.played') }}</th>
+          <th [title]="i18n.t('standings.winTitle')">{{ i18n.t('standings.win') }}</th>
+          <th [title]="i18n.t('standings.drawTitle')">{{ i18n.t('standings.draw') }}</th>
+          <th [title]="i18n.t('standings.loseTitle')">{{ i18n.t('standings.lose') }}</th>
+          <th [title]="i18n.t('standings.goalsTitle')">{{ i18n.t('standings.goals') }}</th>
+          <th [title]="i18n.t('standings.diffTitle')">{{ i18n.t('standings.diff') }}</th>
+          <th [title]="i18n.t('standings.pointsTitle')">{{ i18n.t('standings.points') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of s.rows; track r.rank + '-' + r.team) {
+          <tr [class.is-match]="isMatchTeam(r)">
+            <td [class]="rankClass(r)" [title]="r.description ?? ''">{{ r.rank }}</td>
+            <td class="standings-team">
+              <span>
+                @if (r.logo) { <img [src]="r.logo" alt="" loading="lazy" referrerpolicy="no-referrer" /> }
+                {{ r.team }}
+              </span>
+            </td>
+            <td>{{ r.played }}</td>
+            <td>{{ r.win }}</td>
+            <td>{{ r.draw }}</td>
+            <td>{{ r.lose }}</td>
+            <td>{{ r.goalsFor }}:{{ r.goalsAgainst }}</td>
+            <td>{{ r.goalsDiff > 0 ? '+' + r.goalsDiff : r.goalsDiff }}</td>
+            <td class="standings-points">{{ r.points }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="standings-meta">{{ i18n.t('standings.source') }}</p>
+  </section>
+}

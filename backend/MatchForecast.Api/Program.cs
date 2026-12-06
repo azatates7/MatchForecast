@@ -380,10 +380,6 @@ try
     builder.Services.AddScoped<JobRunStore>();
     builder.Services.AddSingleton<ForecastDailyLimit>();
 
-    // Girişte günün Süper Lig tahminlerini arka planda önceden üretir (Forecast:PrewarmOnLogin).
-    builder.Services.AddSingleton<ForecastPrewarmQueue>();
-    builder.Services.AddHostedService<ForecastPrewarmWorker>();
-
     /*
      * Zamanlanmış işler (gece analizi, maç öncesi yenileme, elle başlatılan işler) Hangfire ile çalışır.
      * - Depolama PostgreSQL'dir (Supabase, ayrı "hangfire" şeması; tablolar açılışta Hangfire.PostgreSql tarafından

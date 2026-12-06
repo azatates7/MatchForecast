@@ -47,6 +47,42 @@ export function bestRated(r: MatchPlayerRatings): PlayerRating | null {
   return [...r.home, ...r.away].reduce<PlayerRating | null>((best, p) => (best === null || p.rating > best.rating ? p : best), null)
 }
 
+/*
+ * Oyuncu puanlarının takım görünümü: ilk 11 (kaleciden hücuma; diziliş varsa saha satırları) ve oyuna girenler.
+ * Liste backend'de sıralı gelir (ilk 11, sonra oyuna girenler giriş sırasıyla); burada yalnızca ayrılır.
+ */
+export interface RatingsTeamView {
+  team: string
+  formation: string | null
+  pitch: PlayerRating[][] | null
+  starters: PlayerRating[]
+  subs: PlayerRating[]
+}
+
+export function ratingsTeams(m: MatchSummary, r: MatchPlayerRatings): RatingsTeamView[] {
+  const view = (team: string, players: PlayerRating[], formation: string | null | undefined): RatingsTeamView => {
+    const starters = players.filter(p => !p.substitute)
+    return { team, formation: formation ?? null, pitch: pitchRows(formation ?? null, starters), starters, subs: players.filter(p => p.substitute) }
+  }
+  return [view(m.homeTeam, r.home, r.homeFormation), view(m.awayTeam, r.away, r.awayFormation)]
+}
+
+/*
+ * Puan durumunda satırın bölgesi (sol şerit rengi), API'nin açıklamasından: Şampiyonlar Ligi, Avrupa Ligi, Konferans
+ * Ligi, üst lig / play-off, küme düşme. Bilinmiyorsa null.
+ */
+export type StandingZone = 'cl' | 'el' | 'ecl' | 'promotion' | 'relegation'
+
+export function standingZone(description: string | null): StandingZone | null {
+  const d = description?.toLowerCase() ?? ''
+  if (d.includes('relegation')) return 'relegation'
+  if (d.includes('champions league')) return 'cl'
+  if (d.includes('europa league')) return 'el'
+  if (d.includes('conference league')) return 'ecl'
+  if (d.includes('promotion') || d.includes('play-off') || d.includes('playoff')) return 'promotion'
+  return null
+}
+
 // "Mauro Icardi" → "MI", "Talisca" → "TA"; nokta ve tire ayırıcıdır.
 export function playerInitials(name: string): string {
   const parts = name.split(/[\s.\-]+/).filter(Boolean)

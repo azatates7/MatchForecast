@@ -6,6 +6,7 @@ import { analysisClosed, isLive } from './components/MatchStatus'
 import MatchList from './components/MatchList'
 import ForecastPanel from './components/ForecastPanel'
 import HomePanel from './components/HomePanel'
+import LeagueTable from './components/LeagueTable'
 import AuthPanel from './components/AuthPanel'
 import SiteFooter from './components/SiteFooter'
 import LeagueFilter from './components/LeagueFilter'
@@ -525,8 +526,10 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
             {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
-              <HomePanel date={date} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} onSelect={selectMatch} />
+              <HomePanel date={date} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} linkRecent={!isGuest} onSelect={selectMatch} />
             ) : (
+              // Maç ayrıntısı + liginin puan durumu (geniş ekranda sağda, dar ekranda altta; lig usulü değilse görünmez)
+              <div className="match-view">
               <ForecastPanel
                 match={selected}
                 pending={routeMatchId !== null}
@@ -542,6 +545,8 @@ export default function App() {
                 fetchedAt={selectedFetchedAt}
                 now={now}
               />
+              {selected && <aside className="match-aside"><LeagueTable match={selected} /></aside>}
+              </div>
             )}
           </section>
         </main>

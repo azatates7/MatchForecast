@@ -18,6 +18,19 @@ public class DailyForecastJobTests
     private static MatchSummary TeamMatch(int id, string league, int homeId, int awayId, double hour = 20) =>
         Match(id, league, "Spain", hour) with { HomeTeamId = homeId, AwayTeamId = awayId };
 
+    // Kayıtlı seçim okunurken: PopularLeagues'te olmayan lig ve listeden çıkarılan popüler takımın maçı düşer.
+    [Fact]
+    public void IsEligible_FollowsCurrentLeaguesAndPopularTeams()
+    {
+        var teams = new HashSet<int> { 541 };
+        Assert.True(DailyForecastJob.IsEligible(Match(1, "Süper Lig", "Turkey"), null));
+        Assert.True(DailyForecastJob.IsEligible(Match(2, "Premier League", "England"), null));
+        Assert.False(DailyForecastJob.IsEligible(Match(3, "Premier League", "Armenia"), null));
+        Assert.True(DailyForecastJob.IsEligible(TeamMatch(4, "Copa Federación", 900, 541), teams));
+        Assert.False(DailyForecastJob.IsEligible(TeamMatch(4, "Copa Federación", 900, 541), new HashSet<int>()));
+        Assert.False(DailyForecastJob.IsEligible(TeamMatch(5, "Friendlies Clubs", 541, 901), teams));
+    }
+
     // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.
     [Fact]
     public void SelectTargets_IncludesPopularTeamMatches_OutsidePopularCount()

@@ -3,6 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary, getFeatured } from '../core/api';
 import { accuracyRate, featuredCards, teamInitials } from '../core/home';
 import { minuteLabel } from '../core/match-status';
+import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
@@ -24,6 +25,9 @@ export class HomePanel {
   readonly fetchedAt = input.required<number>();
   // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
   readonly showFeatured = input(true);
+  // Son değerlendirilen maçlar yeni sekmede açılabilir mi (misafir başka günün maçını açamaz)
+  readonly linkRecent = input(true);
+  protected readonly matchHash = matchHash;
   readonly select = output<number>();
 
   protected readonly steps: [MessageKey, MessageKey][] = [

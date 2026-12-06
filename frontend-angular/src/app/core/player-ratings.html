@@ -1,33 +1,79 @@
 @if (teams(); as teams) {
-  <section class="ratings">
+  <section class="ratings lineups">
     <h3 class="section-title">{{ i18n.t('ratings.title') }}</h3>
     <div class="absences-grid">
-      @for (g of teams; track g.team) {
+      @for (team of teams; track team.team) {
         <div class="absences-team">
-          <h4>{{ g.team }}</h4>
-          <ol>
-            @for (p of g.players; track p.playerId ?? p.name) {
-              <li class="rating-row" [class.is-best]="p === best()">
-                <span [class]="'rating-badge is-' + tone(p.rating)">{{ p.rating.toFixed(1) }}</span>
-                <a class="rating-name" [href]="tmUrl(p)" target="_blank" rel="noopener noreferrer"
-                  [title]="i18n.t('links.transfermarkt', { name: p.name })">{{ p.name }}</a>
-                @if (p === best()) {
-                  <span class="rating-best" [title]="i18n.t('ratings.best')" [attr.aria-label]="i18n.t('ratings.best')">★</span>
-                }
-                <span class="rating-meta">
-                  @if (p.goals > 0) { <span [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? '×' + p.goals : '' }}</span> }
-                  @if (p.assists > 0) { <span [title]="i18n.t('ratings.assists')">🅰{{ p.assists > 1 ? '×' + p.assists : '' }}</span> }
-                  @if (p.captain) { <span [title]="i18n.t('ratings.captain')">(C)</span> }
-                  @if (p.substitute) { <span>{{ i18n.t('ratings.sub') }}</span> }
-                  @if (p.position) { <span [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span> }
-                  @if (p.minutes != null) { <span>{{ i18n.t('ratings.minutes', { n: p.minutes }) }}</span> }
-                </span>
-              </li>
-            }
-          </ol>
+          <div class="lineup-head">
+            <h4>{{ team.team }}</h4>
+            @if (team.formation) { <span class="lineup-formation">{{ team.formation }}</span> }
+          </div>
+          @if (team.pitch; as pitch) {
+            <div class="pitch rating-pitch">
+              @for (row of pitch; track $index) {
+                <div class="pitch-row">
+                  @for (p of row; track p.playerId ?? p.name) {
+                    <!-- Sahadaki oyuncu: fotoğraf (gol ve kaptan işaretiyle), forma numarası + kısa ad, altında puan -->
+                    <div class="pitch-player" [title]="pitchTitle(p)">
+                      <a class="tm-link rating-photo" [href]="tmUrl(p)" target="_blank" rel="noopener noreferrer"
+                        [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
+                        <span class="absence-photo" aria-hidden="true">
+                          {{ initials(p.name) }}
+                          @if (p.photo) {
+                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                          }
+                        </span>
+                        @if (p.goals > 0) { <span class="rating-goal" [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? p.goals : '' }}</span> }
+                        @if (p.captain) { <span class="rating-captain" [title]="i18n.t('ratings.captain')">{{ i18n.t('ratings.captainShort') }}</span> }
+                      </a>
+                      <span class="pitch-label">
+                        @if (p.number !== null) { <span class="pitch-number">{{ p.number }}</span> }
+                        <span>{{ shortName(p.name) }}</span>
+                      </span>
+                      <ng-container *ngTemplateOutlet="badge; context: { $implicit: p }" />
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <ol class="rating-list">
+              @for (p of team.starters; track p.playerId ?? p.name) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: p }" />
+              }
+            </ol>
+          }
+          @if (team.subs.length > 0) {
+            <h5>{{ i18n.t('ratings.subs') }}</h5>
+            <ol class="rating-list">
+              @for (p of team.subs; track p.playerId ?? p.name) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: p }" />
+              }
+            </ol>
+          }
         </div>
       }
     </div>
     <p class="absences-meta">{{ i18n.t('ratings.source') }}</p>
   </section>
 }
+
+<ng-template #badge let-p>
+  <span [class]="'rating-badge is-' + tone(p.rating)" [title]="p === best() ? i18n.t('ratings.best') : ''">{{ p === best() ? '★ ' : '' }}{{ p.rating.toFixed(1) }}</span>
+</ng-template>
+
+<!-- Liste satırı (oyuna girenler; dizilişsiz ilk 11): puan, tam ad, gol / asist / kaptan, mevki, süre -->
+<ng-template #row let-p>
+  <li class="rating-row">
+    <ng-container *ngTemplateOutlet="badge; context: { $implicit: p }" />
+    <a class="rating-name" [href]="tmUrl(p)" target="_blank" rel="noopener noreferrer"
+      [title]="i18n.t('links.transfermarkt', { name: p.name })">{{ p.name }}</a>
+    <span class="rating-meta">
+      @if (p.goals > 0) { <span [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? '×' + p.goals : '' }}</span> }
+      @if (p.assists > 0) { <span [title]="i18n.t('ratings.assists')">🅰{{ p.assists > 1 ? '×' + p.assists : '' }}</span> }
+      @if (p.captain) { <span [title]="i18n.t('ratings.captain')">({{ i18n.t('ratings.captainShort') }})</span> }
+      @if (p.position) { <span [title]="posName(p)">{{ posLabel(p) }}</span> }
+      @if (p.minutes != null) { <span>{{ i18n.t('ratings.minutes', { n: p.minutes }) }}</span> }
+    </span>
+  </li>
+</ng-template>

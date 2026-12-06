@@ -43,7 +43,7 @@ backend/
   MatchForecast.Api/            Controllers, Program.cs (tüm DI + middleware), Options/, Services/
     Services/Forecast/          ForecastService (ana akış), ForecastPrompt, SecondHalf*, DailyForecastJob,
                                 PreMatchRefreshJob, HalfTimeAnalysisJob, DailyForecastCatchUpService,
-                                ForecastPrewarmQueue, ForecastDailyLimit, ForecastCatalog, PredictionSelector,
+                                ForecastDailyLimit, ForecastCatalog, PredictionSelector,
                                 ProjectionBuilder, MarketBlender, JobRunStore, AiUsageStore, ForecastStore
     Services/Absences/          GeminiAbsenceResearcher (Google araması), SquadMatcher, SourceLinkChecker
     Services/Accuracy/          ResultSettlementWorker, AccuracyReportBuilder, ApiFootballResultProvider
@@ -113,7 +113,7 @@ Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ 
 
 **Tahmin (`ForecastService.GetForecastAsync`)**
 1. Önbellek (`CacheKey(id)`) varsa → analiz kapalı mı kontrol (`EnsureOpenAsync`) → döner. Kullanıcı istekleri
-   (`useSaved: true`: maça tıklama, popüler maçlar, girişte ısıtma) önbellek yoksa DB'deki son tahmini döner; Gemini yalnızca
+   (`useSaved: true`: maça tıklama, popüler maçlar) önbellek yoksa DB'deki son tahmini döner; Gemini yalnızca
    hiç tahmin yoksa (ve analiz açıksa) ya da "Yeniden analiz et" ile çağrılır. İşler `useSaved: false` (önbellek düştüyse üretir).
 2. Yoksa maç kilidi (`LockFixtureAsync`): süreç içi `SemaphoreSlim[64]` + Redis `forecast:lock:{id}` (5 dk TTL, sahipli,
    Redis yoksa fail-open). Kilit sonrası önbellek tekrar kontrol edilir.
@@ -133,7 +133,7 @@ Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ 
 - `DailyForecastCatchUpService`: API planlı saatte kapalıysa açılışta bir kez telafi (`MissedRun`).
 - `PreMatchRefreshJob` (maça 60 dk kala yenileme). `HalfTimeAnalysisJob` zamanlanmaz: admin paneli → Zamanlanmış işler →
   "İkinci yarı analizini çalıştır" (`POST api/admin/jobs/half-time/run`).
-- `ForecastPrewarmWorker`: girişte bugünün Süper Lig maçlarını ısıtır (`Forecast:PrewarmOnLogin`).
+- Girişte ısıtma yok (kaldırıldı): Süper Lig maçlarını gece işi doldurur.
 
 **AI sağlayıcısı:** `Ai:Provider` = Gemini | Claude | Groq | Ollama (boş/tanımsız → Gemini; açılışta okunur, değişince
 API yeniden başlatılır). Yalnızca tahmin + ikinci yarıyı üretir; **eksik oyuncu araştırması her zaman `Ai:Gemini`**.
@@ -171,14 +171,15 @@ Redis yoksa `forecast_requests`'ten sayılır). Rate limiting: `token` (IP, dk'd
 | Arayüz metni | iki `messages.ts` (TR + EN) |
 | Admin paneli sekmesi | React `components/admin/*`, Angular `admin-*-tab.*`; `AdminView.ts` (ortak) |
 | Maç istatistikleri | backend `MatchesController.GetStatistics` (bitmiş maçta herkes, canlıyken Admin; başlamamışsa 204); `MatchStats.tsx` / `match-stats.*`; satırlar `statisticsRows` (ortak) |
-| Oyuncu puanları | backend `MatchesController.GetPlayerRatings` + `ApiFootballOddsProvider.GetPlayerRatingsAsync` (`fixtures/players`, yalnızca bitmiş maç; önbellek 12 sa, boşsa 15 dk); `PlayerRatings.tsx` / `player-ratings.*`; renk `ratingTone`, maçın oyuncusu `bestRated` (Absences.ts, ortak) |
+| Oyuncu puanları | backend `MatchesController.GetPlayerRatings` + `ApiFootballOddsProvider.GetPlayerRatingsAsync` (`fixtures/players` + resmi 11 sırası/diziliş, yalnızca bitmiş maç; `player-ratings:v2`, 12 sa, boşsa 15 dk); `PlayerRatings.tsx` / `player-ratings.*` (saha + oyuna girenler); `ratingsTeams`, `ratingTone`, `bestRated` (Absences.ts, ortak) |
+| Puan durumu | backend `MatchesController.GetStandings` + `GetStandingsAsync` (`standings?league=&season=`, lig+sezon başına 15 dk; `MatchSummary.LeagueId/Season`); `LeagueTable.tsx` / `league-table.*` (≥1500px sağda, altında aşağıda); bölge `standingZone` |
 
 ---
 
 ## 8. Testlerle ilgili tuzaklar
 
 - `TestAuth.WithTestJwt`: ortam "Testing" (user-secrets ve DB ayarları yüklenmez), InMemory Redis + InMemory EF,
-  sahte e-posta / Google, `PrewarmOnLogin=false`.
+  sahte e-posta / Google.
 - `Program.cs` bazı ayarları `builder.Build()`'den **önce** okur (`DailyForecast:Enabled`, `Ai:Provider`).
   `ConfigureAppConfiguration` bunlara yetişmeyebilir; testte kapatılması gerekenler için `UseSetting(...)` kullan.
 - Mock'lar host'a singleton verildiğinde arka plan işleri de aynı mock'u çağırabilir; çağrı sayısında `Times.Once`

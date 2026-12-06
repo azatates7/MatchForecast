@@ -128,11 +128,7 @@ public sealed class DailyForecastJob(
             .Where(m => IstanbulTime.LocalDate(m.Kickoff) == day)
             .Where(m => ForecastService.ClosedReason(m, now ?? m.Kickoff) is null)
             .ToList();
-        // Popüler takım: lig popüler olmasa da alınır (hazırlık maçı hariç); kontenjana sayılmaz, Süper Lig gibi saat sırasıyla.
-        bool PopularTeam(MatchSummary m) => popularTeams is { Count: > 0 }
-            && (m.HomeTeamId is { } h && popularTeams.Contains(h) || m.AwayTeamId is { } a && popularTeams.Contains(a))
-            && !m.League.Contains("Friendlies", StringComparison.OrdinalIgnoreCase);
-        bool Domestic(MatchSummary m) => GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m) || PopularTeam(m);
+        bool Domestic(MatchSummary m) => IsDomestic(m, popularTeams);
         var superLig = upcoming.Where(Domestic).OrderBy(m => m.Kickoff);
         var popular = upcoming
             .Where(m => !Domestic(m) && PopularLeagues.Rank(m) is not null)
@@ -141,4 +137,22 @@ public sealed class DailyForecastJob(
             .Take(popularCount);
         return superLig.Concat(popular).DistinctBy(m => m.Id).ToList();
     }
+
+    /*
+     * Kontenjansız alınan maç: Süper Lig, Türkiye Kupası ya da popüler takımın maçı (lig popüler olmasa da; hazırlık maçı
+     * hariç). Popüler takımlar kontenjana sayılmaz, Süper Lig gibi saat sırasıyla alınır.
+     */
+    public static bool IsDomestic(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
+        GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m)
+        || popularTeams is { Count: > 0 }
+           && (m.HomeTeamId is { } h && popularTeams.Contains(h) || m.AwayTeamId is { } a && popularTeams.Contains(a))
+           && !m.League.Contains("Friendlies", StringComparison.OrdinalIgnoreCase);
+
+    /*
+     * Maç bugünkü kurallarla gece işine girebilir mi (kontenjan hariç): kontenjansız maç ya da PopularLeagues'te olan lig.
+     * Kayıtlı seçim okunurken kullanılır: PopularLeagues'ten çıkarılan lig ya da listeden silinen popüler takımın maçı,
+     * iş yeniden çalışmadan "Günün popüler maçları" ve öne çıkan maçlardan düşer.
+     */
+    public static bool IsEligible(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
+        IsDomestic(m, popularTeams) || PopularLeagues.Rank(m) is not null;
 }

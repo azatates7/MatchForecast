@@ -28,6 +28,9 @@ export interface MatchSummary {
   venueCity?: string | null
   /** Hakemin ülkesinin bayrak kodu ("tr", "gb-eng"); bilinmiyorsa null */
   refereeCountry?: string | null
+  /** API-Football lig numarası ve sezon (puan durumu için); eski önbellekte yok */
+  leagueId?: number | null
+  season?: number | null
 }
 
 /**
@@ -185,9 +188,40 @@ export interface PlayerRating {
   assists: number
 }
 
+/*
+ * Takım içinde sıra: ilk 11 kaleciden hücuma, ardından oyuna girenler (giriş sırasıyla). homeFormation / awayFormation:
+ * ilk 11 resmi kadro sırasıyla dizildiyse diziliş (saha görünümü için), yoksa null (liste görünümü).
+ */
 export interface MatchPlayerRatings {
   home: PlayerRating[]
   away: PlayerRating[]
+  homeFormation?: string | null
+  awayFormation?: string | null
+}
+
+// Puan durumu satırı (API-Football /standings). form: son maçlar en eskiden en yeniye ("WWDLW").
+export interface StandingRow {
+  rank: number
+  teamId: number | null
+  team: string
+  logo: string | null
+  played: number
+  win: number
+  draw: number
+  lose: number
+  goalsFor: number
+  goalsAgainst: number
+  goalsDiff: number
+  points: number
+  form: string | null
+  description: string | null
+}
+
+// Maçın liginin puan durumu (maçın grubu; group yalnızca lig adından farklıysa)
+export interface LeagueStandings {
+  league: string
+  group: string | null
+  rows: StandingRow[]
 }
 
 /** İkinci yarı analizi (backend SecondHalfForecast). Yüzdeler 0-100. */

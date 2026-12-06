@@ -32,6 +32,7 @@ public static class ForecastInitiators
 {
     public const string Scheduler = "scheduler";
     public const string PreMatch = "pre-match";
+    // Kaldırılan girişte ısıtmanın eski kayıtları için (artık yeni kayıt yazılmaz; gece işi Süper Lig maçlarını doldurur).
     public const string Prewarm = "prewarm";
     public const string System = "system";
     // Devre arasında ikinci yarı analizini üreten, admin panelinden elle başlatılan iş (HalfTimeAnalysisJob).

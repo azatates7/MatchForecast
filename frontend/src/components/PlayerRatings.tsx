@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../types'
 import { getMatchRatings } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { POSITION_LABEL, POSITION_NAME, bestRated, ratingTone, transfermarktUrl } from '../Absences'
+import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
 import { isFinished } from './MatchStatus'
 
 /*
- * Bitmiş maçta oyuncu puanları (herkese açık): iki takım yan yana, puana göre sıralı; maçın oyuncusu yıldızlı. Oyuncu
- * adı Transfermarkt'a gider. Maç bitmediyse istenmez; puan yoksa ya da istek başarısızsa bölüm gizlenir.
- * Angular karşılığı: frontend-angular/src/app/core/player-ratings.ts
+ * Bitmiş maçta oyuncu puanları (herkese açık, Maçkolik kadro görünümü gibi): takım başına saha (ilk 11 dizilişe göre,
+ * kaleci üstte; puan rozeti adın altında) ve altında oyuna girenler (giriş sırasıyla). Diziliş yoksa ilk 11 de liste
+ * (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç bitmediyse istenmez; puan
+ * yoksa ya da istek başarısızsa bölüm gizlenir. Angular karşılığı: frontend-angular/src/app/core/player-ratings.ts
  */
 export default function PlayerRatings({ match }: { match: MatchSummary }) {
   const { t } = useI18n()
@@ -27,13 +28,32 @@ export default function PlayerRatings({ match }: { match: MatchSummary }) {
   const best = bestRated(ratings)
 
   return (
-    <section className="ratings">
+    <section className="ratings lineups">
       <h3 className="section-title">{t('ratings.title')}</h3>
       <div className="absences-grid">
-        {([[match.homeTeam, ratings.home], [match.awayTeam, ratings.away]] as const).map(([team, players]) => (
-          <div key={team} className="absences-team">
-            <h4>{team}</h4>
-            <ol>{players.map(p => <RatingRow key={`${p.playerId ?? p.name}`} p={p} best={p === best} />)}</ol>
+        {ratingsTeams(match, ratings).map(team => (
+          <div key={team.team} className="absences-team">
+            <div className="lineup-head">
+              <h4>{team.team}</h4>
+              {team.formation && <span className="lineup-formation">{team.formation}</span>}
+            </div>
+            {team.pitch ? (
+              <div className="pitch rating-pitch">
+                {team.pitch.map((row, i) => (
+                  <div key={i} className="pitch-row">
+                    {row.map(p => <PitchPlayer key={p.playerId ?? p.name} p={p} best={p === best} />)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ol className="rating-list">{team.starters.map(p => <RatingRow key={p.playerId ?? p.name} p={p} best={p === best} />)}</ol>
+            )}
+            {team.subs.length > 0 && (
+              <>
+                <h5>{t('ratings.subs')}</h5>
+                <ol className="rating-list">{team.subs.map(p => <RatingRow key={p.playerId ?? p.name} p={p} best={p === best} />)}</ol>
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -42,19 +62,51 @@ export default function PlayerRatings({ match }: { match: MatchSummary }) {
   )
 }
 
+function Badge({ p, best }: { p: PlayerRating; best: boolean }) {
+  const { t } = useI18n()
+  return (
+    <span className={`rating-badge is-${ratingTone(p.rating)}`} title={best ? t('ratings.best') : undefined}>
+      {best && '★ '}{p.rating.toFixed(1)}
+    </span>
+  )
+}
+
+// Sahadaki oyuncu: fotoğraf (gol ve kaptan işaretiyle), forma numarası + kısa ad, altında puan.
+function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
+  const { t, locale } = useI18n()
+  const label = t('links.transfermarkt', { name: p.name })
+  return (
+    <div className="pitch-player" title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name}>
+      <a className="tm-link rating-photo" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
+        title={label} aria-label={label}>
+        <span className="absence-photo" aria-hidden="true">
+          {playerInitials(p.name)}
+          {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+        </span>
+        {p.goals > 0 && <span className="rating-goal" title={t('ratings.goals')}>⚽{p.goals > 1 ? p.goals : ''}</span>}
+        {p.captain && <span className="rating-captain" title={t('ratings.captain')}>{t('ratings.captainShort')}</span>}
+      </a>
+      <span className="pitch-label">
+        {p.number !== null && <span className="pitch-number">{p.number}</span>}
+        <span>{shortName(p.name)}</span>
+      </span>
+      <Badge p={p} best={best} />
+    </div>
+  )
+}
+
+// Liste satırı (oyuna girenler; dizilişsiz ilk 11): puan, tam ad, gol / asist / kaptan, mevki, süre.
 function RatingRow({ p, best }: { p: PlayerRating; best: boolean }) {
   const { t, locale } = useI18n()
   return (
-    <li className={`rating-row${best ? ' is-best' : ''}`}>
-      <span className={`rating-badge is-${ratingTone(p.rating)}`}>{p.rating.toFixed(1)}</span>
+    <li className="rating-row">
+      <Badge p={p} best={best} />
       <a className="rating-name" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
         title={t('links.transfermarkt', { name: p.name })}>{p.name}</a>
-      {best && <span className="rating-best" title={t('ratings.best')} aria-label={t('ratings.best')}>★</span>}
       <span className="rating-meta">
         {p.goals > 0 && <span title={t('ratings.goals')}>⚽{p.goals > 1 ? `×${p.goals}` : ''}</span>}
         {p.assists > 0 && <span title={t('ratings.assists')}>🅰{p.assists > 1 ? `×${p.assists}` : ''}</span>}
-        {p.captain && <span title={t('ratings.captain')}>(C)</span>}
-        {p.substitute && <span>{t('ratings.sub')}</span>}
+        {p.captain && <span title={t('ratings.captain')}>({t('ratings.captainShort')})</span>}
         {p.position && <span title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>}
         {p.minutes != null && <span>{t('ratings.minutes', { n: p.minutes })}</span>}
       </span>

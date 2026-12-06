@@ -1,8 +1,9 @@
 namespace MatchForecast.Models.Response;
 
 /*
- * Bitmiş maçta oyuncu puanları (API-Football /fixtures/players, games.rating). Yalnızca puanı olan (oynamış) oyuncular;
- * takım içinde puana göre büyükten küçüğe. Herkese açık (misafir yalnızca bugünün izinli maçlarında).
+ * Bitmiş maçta oyuncu puanları (API-Football /fixtures/players, games.rating). Yalnızca puanı olan (oynamış) oyuncular.
+ * Takım içinde sıra: ilk 11 kaleciden hücuma (resmi kadro sırası; yoksa mevkiye göre), ardından oyuna girenler giriş
+ * sırasıyla. Herkese açık (misafir yalnızca bugünün izinli maçlarında).
  */
 /// <param name="PlayerId">API-Football oyuncu numarası (Transfermarkt bağlantısı için); yoksa null.</param>
 /// <param name="Position">Goalkeeper / Defender / Midfielder / Attacker (API kısaltmasından; kadrodaki mevkiyle aynı); bilinmiyorsa null.</param>
@@ -20,4 +21,10 @@ public sealed record PlayerRating(
     int Goals,
     int Assists);
 
-public sealed record MatchPlayerRatings(IReadOnlyList<PlayerRating> Home, IReadOnlyList<PlayerRating> Away);
+// HomeFormation / AwayFormation: resmi kadronun dizilişi (ör. "4-2-3-1"); ilk 11 kadro sırasıyla dizildiyse verilir, yoksa
+// null (ekran saha yerine liste gösterir).
+public sealed record MatchPlayerRatings(
+    IReadOnlyList<PlayerRating> Home,
+    IReadOnlyList<PlayerRating> Away,
+    string? HomeFormation = null,
+    string? AwayFormation = null);

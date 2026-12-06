@@ -41,7 +41,6 @@ public sealed partial class AuthService(
     IOptions<JwtOptions> options,
     IOptions<AuthOptions> authOptions,
     IEmailSender emailSender,
-    ForecastPrewarmQueue prewarm,
     TwoFactorService twoFactor,
     ILogger<AuthService> logger)
 {
@@ -572,9 +571,6 @@ public sealed partial class AuthService(
 
         // Kullanıcı güncellemesi (LastLoginAt), eski token'ın iptali ve yeni token tek SaveChanges'ta (tek transaction).
         await db.SaveChangesAsync(ct);
-
-        // Giriş, kayıt, Google, misafir ve refresh buradan geçer: günün Süper Lig tahminleri arka planda ısıtılır (beklenmez).
-        prewarm.Request();
 
         return new TokenResponse(access.Token, "Bearer", access.ExpiresAt, rawRefreshToken, new DateTimeOffset(refresh.ExpiresAt));
     }

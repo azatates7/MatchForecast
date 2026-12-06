@@ -145,7 +145,7 @@ MatchForecast/
 │   │   │   ├── AppSetting/          DatabaseSettings (veritabanı yapılandırma kaynağı)
 │   │   │   ├── Forecast/            ForecastService, ForecastStore, ForecastPrompt, ForecastCatalog, ProjectionBuilder,
 │   │   │   │                        PredictionSelector, MarketBlender, ForecastDailyLimit, DailyForecastJob,
-│   │   │   │                        ForecastPrewarmQueue (+ Worker), AiUsageStore
+│   │   │   │                        AiUsageStore
 │   │   │   ├── Guest/               GuestAccess, GuestUserBootstrapper, MatchDateAccess
 │   │   │   ├── Health/              Database/Redis/Kafka health check'leri, HealthResponseWriter, HealthMonitorService
 │   │   │   ├── Kafka/               ForecastPersistenceConsumer, KafkaDlqService (yayıncı Infrastructure'da)
@@ -279,8 +279,8 @@ saati) zamanında çalışır.
 - Not: maç günü tahminlerin önbellek süresi 4 saat olduğu için 00:15'te üretilenler sabaha düşer. Gün boyu ✓ kalsın
   isteniyorsa ör. `"15 0,10,14,18 * * *"` kullanılabilir (her çalışma yalnızca süresi dolanları yeniden üretir).
 
-**Ön ısıtma:** Her token verilişinde arka planda o günün Süper Lig tahminleri sırayla üretilir (Redis kilidiyle).
-`Forecast:PrewarmOnLogin=false` ile kapanır.
+**Ön ısıtma yok:** Girişte tahmin üretilmez; günün Süper Lig ve Türkiye Kupası maçlarını gece işi doldurur
+(önceki `ForecastPrewarmWorker` / `Forecast:PrewarmOnLogin` kaldırıldı; eski kayıtlarda `prewarm` başlatanı görülebilir).
 
 **Tahminlerin kaydı:** Üretilen her tahmin `forecasts` tablosuna da yazılır (maç başına tek satır, `result_json` jsonb).
 Okuma Redis'ten yapılır; tablo isabet takibi ve analiz içindir.
@@ -364,7 +364,9 @@ eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
 **Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
 gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
-diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
+diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Kayıtlı seçim okunurken bugünkü kurallarla süzülür
+(`DailyForecastJob.IsEligible`): `PopularLeagues`'ten çıkarılan ligin ya da listeden silinen popüler takımın maçı, iş yeniden
+çalışmadan bu filtreden ve öne çıkan maçlardan düşer (eklenen lig / takım ise ancak sonraki çalışmada girer). Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
 popüler liglerden `DailyForecast:PopularCount` (30) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
 Zamanlanmış işler → Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
 alınır ve kontenjana sayılmaz. Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında
@@ -671,7 +673,8 @@ gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı,
 takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü, Infrastructure projesi
 (AI, e-posta, hava, bağlantılar, Redis, API-Football, Kafka yayıncısı), hakem ülke bayrağı ve fotoğrafı (Wikidata), maç
 istatistikleri (bitmiş maçta herkese, canlıyken yalnızca Admin), bitmiş maçta oyuncu puanları (`/api/matches/{id}/ratings`,
-herkese açık), maç olaylarında oyuncu adından Transfermarkt bağlantısı.
+herkese açık; Maçkolik tarzı saha + oyuna girenler), maç olaylarında oyuncu adından Transfermarkt bağlantısı, seçili maçın
+ligi için puan durumu (`/api/matches/{id}/standings`), ana sayfadaki son değerlendirilen maçlardan yeni sekmede maç ayrıntısı.
 
 Sıradaki işler (öneri):
 - [ ] Maç yayıncısı (TV kanalı): API-Football vermiyor; kaynak seçimi gerekiyor.

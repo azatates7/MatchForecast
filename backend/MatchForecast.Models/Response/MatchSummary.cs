@@ -11,6 +11,8 @@ namespace MatchForecast.Models.Response;
 /// <param name="HalftimeAway">İlk yarı skoru (score.halftime.away); ilk yarı bitmediyse null.</param>
 /// <param name="VenueName">Stat adı (fixture.venue.name); açıklanmadıysa null.</param>
 /// <param name="RefereeCountry">Hakemin ülkesinin bayrak kodu (fixture.referee'deki ülke ekinden, ör. "tr", "gb-eng"); bilinmiyorsa null.</param>
+/// <param name="LeagueId">API-Football lig numarası (league.id); puan durumu için. Eski önbellekte null.</param>
+/// <param name="Season">Sezon (league.season, ör. 2026); puan durumu için. Eski önbellekte null.</param>
 /// <param name="VenueCity">Statın şehri (fixture.venue.city); hava durumu bu şehir için alınır. Yoksa null.</param>
 public sealed record MatchSummary(
     int Id,
@@ -31,4 +33,6 @@ public sealed record MatchSummary(
     int? HalftimeAway = null,
     string? VenueName = null,
     string? VenueCity = null,
-    string? RefereeCountry = null);
+    string? RefereeCountry = null,
+    int? LeagueId = null,
+    int? Season = null);

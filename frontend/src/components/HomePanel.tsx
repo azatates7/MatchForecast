@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getAccuracySummary, getFeatured } from '../api'
 import { accuracyRate, featuredCards, teamInitials } from '../Home'
 import { minuteLabel } from './MatchStatus'
+import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
@@ -25,10 +26,12 @@ interface Props {
   fetchedAt: number
   // Misafirde false: öne çıkan maçlar popüler maçlardan seçilir, misafir popüler maçları görmez.
   showFeatured: boolean
+  // Son değerlendirilen maçlar yeni sekmede açılabilir mi (misafir başka günün maçını açamaz)
+  linkRecent: boolean
   onSelect: (id: number) => void
 }
 
-export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, onSelect }: Props) {
+export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const [outcomes, setOutcomes] = useState<FeaturedOutcome[]>([])
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
@@ -137,7 +140,11 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
                   <tr key={m.fixtureId}>
                     <td className="admin-nowrap">{dayMonth(m.kickoff)}</td>
                     <td>
-                      {m.homeTeam} – {m.awayTeam}
+                      {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
+                      {linkRecent
+                        ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
+                            title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
+                        : <>{m.homeTeam} – {m.awayTeam}</>}
                       <div className="admin-sub">{m.league}</div>
                     </td>
                     <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
