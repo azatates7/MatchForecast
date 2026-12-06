@@ -27,6 +27,9 @@ public interface IOddsProvider
     // Başlamamışsa, sağlayıcı desteklemiyorsa veya veri yoksa null.
     Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken ct);
 
+    // Bitmiş maçta oyuncu puanları (iki takım); maç bitmediyse, sağlayıcı desteklemiyorsa ya da puan yoksa null.
+    Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct);
+
     // Takımın son oynanmış resmi maçları (en yeni önce; hazırlık maçları hariç), form için. Desteklenmiyorsa boş liste.
     Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct);
 }

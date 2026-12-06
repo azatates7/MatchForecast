@@ -1,7 +1,9 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { transfermarktUrl } from '../core/absences';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchEvents } from '../core/api';
-import { isFinished, isLive, timelineRows } from '../core/match-status';
+import { isFinished, isLive, timelineRows, type TimelinePlayer } from '../core/match-status';
 import type { MatchEvent, MatchSummary } from '../core/types';
 
 // Canlı maçta olaylar bu aralıkla yeniden sorulur (backend 60 sn önbellekler; maç başına dakikada en fazla 1 API isteği).
@@ -15,6 +17,7 @@ const EVENTS_REFRESH_MS = 60_000;
 @Component({
   selector: 'app-match-events',
   templateUrl: './match-events.html',
+  imports: [NgTemplateOutlet],
 })
 export class MatchEvents {
   protected readonly i18n = inject(I18nService);
@@ -36,6 +39,10 @@ export class MatchEvents {
     return events && this.state().active ? timelineRows(this.match(), events) : null;
   });
   protected readonly empty = computed(() => this.events()?.length === 0);
+
+  protected tmUrl(player: TimelinePlayer): string {
+    return transfermarktUrl('player', player.id, player.name, this.i18n.locale());
+  }
 
   constructor() {
     effect(onCleanup => {

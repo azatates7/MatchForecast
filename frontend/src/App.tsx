@@ -179,9 +179,27 @@ export default function App() {
   // Listeden en son görülen kopya: maç bitip listeden düştüğünde güncel durum gelene kadar saat yerine skor kalsın.
   const lastListed = useRef<MatchSummary | null>(null)
 
-  const hasLive = useMemo(() => matches.some(isLive) || (current !== null && isLive(current.match)), [matches, current])
+  /*
+   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç
+   * aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa
+   * yenilenene kadar saat, skor ve dakika eski kalıyordu).
+   */
+  const hasLive = useMemo(
+    () => matches.some(m => isLive(m) || (m.status === 'NS' && Date.parse(m.kickoff) <= now)) || (current !== null && isLive(current.match)),
+    [matches, current, now])
 
-  // Canlı maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
+  // Sıradaki başlama saatinde liste bir kez yenilenir; maç hâlâ "NS" görünüyorsa yukarıdaki yenileme devralır.
+  useEffect(() => {
+    if (!loggedIn) return
+    const nowMs = Date.now()
+    const next = Math.min(...matches.filter(m => m.status === 'NS').map(m => Date.parse(m.kickoff)).filter(t => t > nowMs))
+    if (!Number.isFinite(next)) return
+    let cancelled = false
+    const timer = setTimeout(() => { setNow(Date.now()); loadMatches(true, () => cancelled) }, Math.min(next - nowMs + 5_000, 2 ** 31 - 1))
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [matches, loadMatches, loggedIn])
+
+  // Canlı (ya da başlaması gereken) maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
   useEffect(() => {
     if (!loggedIn || !hasLive) return
     let cancelled = false

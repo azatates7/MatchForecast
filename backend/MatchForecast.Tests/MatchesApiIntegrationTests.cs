@@ -52,22 +52,47 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal("Chelsea", matches[0].AwayTeam);
     }
 
-    // Maç istatistikleri şimdilik yalnızca Admin'e: diğer roller 403, Admin istatistiği alır.
+    // Canlı maçın istatistikleri yalnızca Admin'e (diğer roller 403); bitmiş maçınkiler herkese.
     [Fact]
-    public async Task GetStatistics_IsAdminOnly()
+    public async Task GetStatistics_LiveIsAdminOnly_FinishedIsOpenToAll()
     {
-        var match = new MatchSummary(7, DateTimeOffset.Now, "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "2H");
+        var live = new MatchSummary(7, DateTimeOffset.Now, "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "2H");
+        var finished = live with { Id = 8, Status = "FT" };
         var stats = new MatchStatistics(new TeamMatchStats(14, 6, 58, 5, 1, 0, 9, 1.74), new TeamMatchStats(6, 2, 42, 3, 2, 0, 11, 0.68));
         var mockOdds = new Mock<IOddsProvider>();
-        mockOdds.Setup(o => o.GetMatchAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(match);
-        mockOdds.Setup(o => o.GetStatisticsAsync(match, It.IsAny<CancellationToken>())).ReturnsAsync(stats);
+        mockOdds.Setup(o => o.GetMatchAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(live);
+        mockOdds.Setup(o => o.GetMatchAsync(8, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        mockOdds.Setup(o => o.GetStatisticsAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>())).ReturnsAsync(stats);
         var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)));
+        var user = factory.CreateAuthorizedClient("User");
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateAuthorizedClient("User").GetAsync("/api/matches/7/statistics")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/matches/7/statistics")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/api/matches/8/statistics")).StatusCode);
 
         var response = await factory.CreateAuthorizedClient("Admin").GetAsync("/api/matches/7/statistics");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(58, (await response.Content.ReadFromJsonAsync<MatchStatistics>())!.Home.Possession);
+    }
+
+    // Oyuncu puanları herkese açık; puan yoksa (maç bitmedi / henüz gelmedi) 204.
+    [Fact]
+    public async Task GetPlayerRatings_IsOpenToAll_NoContentWhenMissing()
+    {
+        var finished = new MatchSummary(9, DateTimeOffset.Now, "Süper Lig", "Turkey", "Beşiktaş", "Samsunspor", "FT");
+        var live = finished with { Id = 10, Status = "2H" };
+        var ratings = new MatchPlayerRatings([new PlayerRating(1, "Rafa Silva", null, "M", 27, 90, 8.1, false, false, 1, 1)], []);
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(9, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        mockOdds.Setup(o => o.GetMatchAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(live);
+        mockOdds.Setup(o => o.GetPlayerRatingsAsync(finished, It.IsAny<CancellationToken>())).ReturnsAsync(ratings);
+        mockOdds.Setup(o => o.GetPlayerRatingsAsync(live, It.IsAny<CancellationToken>())).ReturnsAsync((MatchPlayerRatings?)null);
+        var user = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)))
+            .CreateAuthorizedClient("User");
+
+        var response = await user.GetAsync("/api/matches/9/ratings");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(8.1, (await response.Content.ReadFromJsonAsync<MatchPlayerRatings>())!.Home[0].Rating);
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/10/ratings")).StatusCode);
     }
 
     [Fact]

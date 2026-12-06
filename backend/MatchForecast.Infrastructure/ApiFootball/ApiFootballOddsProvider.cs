@@ -35,6 +35,8 @@ public sealed class ApiFootballOddsProvider(
     // Maç olayları: canlıda 60 sn (ekran dakikada bir sorar; maç başına dakikada en fazla 1 API isteği), bitmişte 12 saat.
     private static readonly TimeSpan LiveEventsCacheTtl = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan FinishedEventsCacheTtl = TimeSpan.FromHours(12);
+    // Puanlar maç bittikten birkaç dakika sonra gelebilir: boş cevap kısa süre tutulur, sonra yeniden sorulur.
+    private static readonly TimeSpan EmptyRatingsCacheTtl = TimeSpan.FromMinutes(15);
 
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
@@ -53,8 +55,11 @@ public sealed class ApiFootballOddsProvider(
             .OrderBy(m => m.Kickoff)
             .ToList();
 
-        // Canlı maç varsa dakika bilgisi eskimesin diye kısa önbellek; yoksa normal süre.
-        await cache.SetAsync(key, list, list.Any(m => MatchStatus.IsLive(m.Status)) ? LiveCacheTtl : CacheTtl);
+        // Süre maç maç hesaplanır (MatchCacheTtl), en kısası kullanılır: canlı ya da başlama saati gelmiş maç varsa 1 dk,
+        // yoksa en yakın başlama saatine kadar (en çok normal süre). Önceden canlı maç yoksa normal süre (30 dk) kullanılıyordu;
+        // bu sürede başlayan maçlar listede "NS" kalıyordu.
+        var now = DateTimeOffset.Now;
+        await cache.SetAsync(key, list, list.Count == 0 ? CacheTtl : list.Min(m => MatchCacheTtl(m, now)));
         return list;
     }
 
@@ -379,6 +384,83 @@ public sealed class ApiFootballOddsProvider(
         JsonValueKind.Number => v.GetDouble(),
         JsonValueKind.String when double.TryParse(v.GetString()!.TrimEnd('%').Trim(), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var d) => d,
+        _ => null
+    };
+
+    /*
+     * Bitmiş maçta oyuncu puanları (fixtures/players). Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan
+     * henüz yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
+     */
+    public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct)
+    {
+        if (!MatchStatus.IsFinished(match.Status))
+            return null;
+
+        var key = $"player-ratings:v1:{match.Id}";
+        var cached = await cache.GetAsync<CachedRatings>(key);
+        if (cached is not null)
+            return cached.Ratings;
+
+        using var doc = await GetAsync($"fixtures/players?fixture={match.Id}", ct);
+        var ratings = ParsePlayerRatings(doc.RootElement, match);
+        await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
+        return ratings;
+    }
+
+    private sealed record CachedRatings(MatchPlayerRatings? Ratings);
+
+    /*
+     * response: [{ team: { id }, players: [{ player: { id, name, photo }, statistics: [{ games: { minutes, number, position,
+     * rating: "7.3", captain, substitute }, goals: { total, assists } }] }] }]. Takım eşlemesi ParseStatistics ile aynı
+     * (numara, yoksa sıra). Puanı olmayan (oynamayan) oyuncu atlanır; iki takımda da puan yoksa null.
+     */
+    public static MatchPlayerRatings? ParsePlayerRatings(JsonElement root, MatchSummary match)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
+            return null;
+        var teams = response.EnumerateArray().ToList();
+        int? TeamId(JsonElement t) => t.TryGetProperty("team", out var team) && team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
+        var home = match.HomeTeamId is { } h ? teams.FirstOrDefault(t => TeamId(t) == h) : default;
+        var away = match.AwayTeamId is { } a ? teams.FirstOrDefault(t => TeamId(t) == a) : default;
+        if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
+            (home, away) = (teams[0], teams[1]);
+        var ratings = new MatchPlayerRatings(TeamRatings(home), TeamRatings(away));
+        return ratings.Home.Count == 0 && ratings.Away.Count == 0 ? null : ratings;
+    }
+
+    private static List<PlayerRating> TeamRatings(JsonElement team)
+    {
+        var list = new List<PlayerRating>();
+        if (!team.TryGetProperty("players", out var players) || players.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var p in players.EnumerateArray())
+        {
+            var player = p.TryGetProperty("player", out var pl) && pl.ValueKind == JsonValueKind.Object ? pl : default;
+            var stats = p.TryGetProperty("statistics", out var st) && st.ValueKind == JsonValueKind.Array && st.GetArrayLength() > 0 ? st[0] : default;
+            if (player.ValueKind != JsonValueKind.Object || stats.ValueKind != JsonValueKind.Object)
+                continue;
+            var games = stats.TryGetProperty("games", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
+            var goals = stats.TryGetProperty("goals", out var gl) && gl.ValueKind == JsonValueKind.Object ? gl : default;
+            var name = OptionalString(player, "name");
+            var rating = games.ValueKind == JsonValueKind.Object && games.TryGetProperty("rating", out var r) ? StatNumber(r) : null;
+            if (string.IsNullOrWhiteSpace(name) || rating is not { } value || value <= 0)
+                continue;
+            bool Flag(string field) => games.TryGetProperty(field, out var f) && f.ValueKind == JsonValueKind.True;
+            list.Add(new PlayerRating(OptionalInt(player, "id"), name, OptionalString(player, "photo"), RatingPosition(OptionalString(games, "position")),
+                OptionalInt(games, "number"), OptionalInt(games, "minutes"), Math.Round(value, 1), Flag("substitute"), Flag("captain"),
+                goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "total") ?? 0 : 0,
+                goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "assists") ?? 0 : 0));
+        }
+        return list.OrderByDescending(x => x.Rating).ThenBy(x => x.Substitute).ToList();
+    }
+
+    // API kısaltması (G / D / M / F) → kadrodaki mevki adı (ekran aynı çevirileri kullanır); bilinmiyorsa null.
+    private static string? RatingPosition(string? pos) => pos?.Trim().ToUpperInvariant() switch
+    {
+        "G" => "Goalkeeper",
+        "D" => "Defender",
+        "M" => "Midfielder",
+        "F" => "Attacker",
         _ => null
     };
 

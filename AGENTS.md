@@ -170,7 +170,8 @@ Redis yoksa `forecast_requests`'ten sayılır). Rate limiting: `token` (IP, dk'd
 | Yeni tablo / kolon | Entity + `AppDbContext` + migration (geliştirici oluşturur) |
 | Arayüz metni | iki `messages.ts` (TR + EN) |
 | Admin paneli sekmesi | React `components/admin/*`, Angular `admin-*-tab.*`; `AdminView.ts` (ortak) |
-| Maç istatistikleri | backend `MatchesController.GetStatistics` (Admin, başlamamışsa 204); `MatchStats.tsx` / `match-stats.*`; satırlar `statisticsRows` (ortak) |
+| Maç istatistikleri | backend `MatchesController.GetStatistics` (bitmiş maçta herkes, canlıyken Admin; başlamamışsa 204); `MatchStats.tsx` / `match-stats.*`; satırlar `statisticsRows` (ortak) |
+| Oyuncu puanları | backend `MatchesController.GetPlayerRatings` + `ApiFootballOddsProvider.GetPlayerRatingsAsync` (`fixtures/players`, yalnızca bitmiş maç; önbellek 12 sa, boşsa 15 dk); `PlayerRatings.tsx` / `player-ratings.*`; renk `ratingTone`, maçın oyuncusu `bestRated` (Absences.ts, ortak) |
 
 ---
 

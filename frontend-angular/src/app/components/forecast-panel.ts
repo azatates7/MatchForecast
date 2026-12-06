@@ -9,9 +9,10 @@ import {
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
+import { PlayerRatings } from '../core/player-ratings';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
 
@@ -24,7 +25,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents, MatchStats, SecondHalfPanel],
+  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, SecondHalfPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -196,6 +197,8 @@ export class ForecastPanel {
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
+  protected readonly isFinished = isFinished;
+
   protected readonly closed = computed(() => {
     const m = this.match();
     return m ? analysisClosed(m, this.now() ?? Date.now()) : null;

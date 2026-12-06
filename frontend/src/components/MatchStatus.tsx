@@ -111,13 +111,16 @@ export function eventDetailKey(detail: string | null): MessageKey | null {
 /*
  * Zaman çizelgesi satırı: ya ayraç (Başlama / İY / MS) ya da olay. Olayda metinler hazırdır:
  * main = golü atan / kartı gören / değişiklikte giren / VAR kararı; sub = asist, gerekçe, çıkan oyuncu vb.
+ * mainPlayer / subPlayer: metin bir oyuncu adıysa adı ve API-Football numarası (Transfermarkt bağlantısı için); değilse null.
  */
 export type TimelineIcon = 'goal' | 'missedPenalty' | 'yellow' | 'red' | 'secondYellow' | 'sub' | 'var'
+
+export type TimelinePlayer = { name: string; id: number | null }
 
 export type TimelineRow =
   | { kind: 'divider'; key: string; label: string }
   | { kind: 'event'; key: string; side: 'home' | 'away'; minute: string; icon: TimelineIcon; goal: boolean;
-      score: string | null; main: string; sub: string | null }
+      score: string | null; main: string; sub: string | null; mainPlayer: TimelinePlayer | null; subPlayer: TimelinePlayer | null }
 
 // Bölüm ayraçları: en üstte Başlama; ilk yarı bittiyse ikinci yarı olaylarından önce İY; maç bittiyse en altta MS.
 const PAST_FIRST_HALF = new Set(['HT', '2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'])
@@ -144,7 +147,12 @@ export function timelineRows(m: MatchSummary, events: MatchEvent[]): TimelineRow
 
 function eventRow(e: MatchEvent, i: number): TimelineRow {
   const detail = e.detail ? (eventDetailKey(e.detail) ? t(eventDetailKey(e.detail)!) : e.detail) : null
-  const base = { kind: 'event' as const, key: `${i}-${e.minute}-${e.type}`, side: e.side, minute: eventMinute(e.minute, e.extra), score: null }
+  const player = e.player ? { name: e.player, id: e.playerId } : null
+  const related = e.related ? { name: e.related, id: e.relatedId } : null
+  const base = {
+    kind: 'event' as const, key: `${i}-${e.minute}-${e.type}`, side: e.side, minute: eventMinute(e.minute, e.extra), score: null,
+    mainPlayer: player, subPlayer: null
+  }
   const name = e.player ?? '?'
   switch (e.type) {
     case 'Goal':
@@ -153,7 +161,8 @@ function eventRow(e: MatchEvent, i: number): TimelineRow {
       return {
         ...base, icon: 'goal', goal: true, main: name,
         score: e.score ? `(${e.score.replace('-', ' - ')})` : null,
-        sub: e.type === 'PenaltyGoal' ? t('events.penaltyGoal') : e.type === 'OwnGoal' ? t('events.ownGoal') : e.related
+        sub: e.type === 'PenaltyGoal' ? t('events.penaltyGoal') : e.type === 'OwnGoal' ? t('events.ownGoal') : e.related,
+        subPlayer: e.type === 'Goal' ? related : null
       }
     case 'MissedPenalty':
       return { ...base, icon: 'missedPenalty', goal: false, main: name, sub: t('events.missedPenalty') }
@@ -164,9 +173,9 @@ function eventRow(e: MatchEvent, i: number): TimelineRow {
     case 'SecondYellow':
       return { ...base, icon: 'secondYellow', goal: false, main: name, sub: [t('events.secondYellow'), detail].filter(Boolean).join(' · ') }
     case 'Substitution':
-      return { ...base, icon: 'sub', goal: false, main: name, sub: e.related }
+      return { ...base, icon: 'sub', goal: false, main: name, sub: e.related, subPlayer: related }
     default:
-      return { ...base, icon: 'var', goal: false, main: detail ?? t('events.var'), sub: e.player }
+      return { ...base, icon: 'var', goal: false, main: detail ?? t('events.var'), sub: e.player, mainPlayer: null, subPlayer: player }
   }
 }
 

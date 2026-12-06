@@ -27,9 +27,9 @@
                 @if (r.score) {
                   <span class="event-score">{{ r.score }}</span>
                 }
-                <span class="event-main">@if (r.icon === 'sub') {<span class="ev-in" [attr.aria-label]="i18n.t('events.subIn')">▲ </span>}{{ r.main }}</span>
+                <span class="event-main">@if (r.icon === 'sub') {<span class="ev-in" [attr.aria-label]="i18n.t('events.subIn')">▲ </span>}<ng-container *ngTemplateOutlet="name; context: { text: r.main, player: r.mainPlayer }" /></span>
                 @if (r.sub) {
-                  <span class="event-sub">@if (r.icon === 'sub') {<span class="ev-out" [attr.aria-label]="i18n.t('events.subOut')">▼ </span>}{{ r.sub }}</span>
+                  <span class="event-sub">@if (r.icon === 'sub') {<span class="ev-out" [attr.aria-label]="i18n.t('events.subOut')">▼ </span>}<ng-container *ngTemplateOutlet="name; context: { text: r.sub, player: r.subPlayer }" /></span>
                 }
               </span>
             </span>
@@ -39,3 +39,11 @@
     </ol>
   </section>
 }
+
+<!-- Oyuncu adı tıklanınca Transfermarkt sayfası yeni sekmede açılır (kadrodaki fotoğraflarla aynı yönlendirme); oyuncu değilse düz metin. -->
+<ng-template #name let-text="text" let-player="player">
+  @if (player) {
+    <a class="event-player" [href]="tmUrl(player)" target="_blank" rel="noopener noreferrer"
+      [title]="i18n.t('links.transfermarkt', { name: player.name })">{{ text }}</a>
+  } @else {<ng-container>{{ text }}</ng-container>}
+</ng-template>

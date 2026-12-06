@@ -670,7 +670,8 @@ hakem, VAR, form, dinlenme), canlı skor, API-Football kota takibi, günlük ma�
 gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı, "Günün popüler maçları" filtresi, popüler
 takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü, Infrastructure projesi
 (AI, e-posta, hava, bağlantılar, Redis, API-Football, Kafka yayıncısı), hakem ülke bayrağı ve fotoğrafı (Wikidata), maç
-istatistikleri (yalnızca Admin).
+istatistikleri (bitmiş maçta herkese, canlıyken yalnızca Admin), bitmiş maçta oyuncu puanları (`/api/matches/{id}/ratings`,
+herkese açık), maç olaylarında oyuncu adından Transfermarkt bağlantısı.
 
 Sıradaki işler (öneri):
 - [ ] Maç yayıncısı (TV kanalı): API-Football vermiyor; kaynak seçimi gerekiyor.

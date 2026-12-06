@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { MatchEvent, MatchSummary } from '../types'
 import { getMatchEvents } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { isFinished, isLive, timelineRows, type TimelineIcon } from './MatchStatus'
+import { isFinished, isLive, timelineRows, type TimelineIcon, type TimelinePlayer } from './MatchStatus'
+import { transfermarktUrl } from '../Absences'
 
 // Canlı maçta olaylar bu aralıkla yeniden sorulur (backend 60 sn önbellekler; maç başına dakikada en fazla 1 API isteği).
 const EVENTS_REFRESH_MS = 60_000
@@ -44,14 +45,24 @@ export default function MatchEvents({ match }: { match: MatchSummary }) {
                 <EventIcon icon={r.icon} />
                 <span className="event-text">
                   {r.score && <span className="event-score">{r.score}</span>}
-                  <span className="event-main">{r.icon === 'sub' && <span className="ev-in" aria-label={t('events.subIn')}>▲ </span>}{r.main}</span>
-                  {r.sub && <span className="event-sub">{r.icon === 'sub' && <span className="ev-out" aria-label={t('events.subOut')}>▼ </span>}{r.sub}</span>}
+                  <span className="event-main">{r.icon === 'sub' && <span className="ev-in" aria-label={t('events.subIn')}>▲ </span>}<EventName text={r.main} player={r.mainPlayer} /></span>
+                  {r.sub && <span className="event-sub">{r.icon === 'sub' && <span className="ev-out" aria-label={t('events.subOut')}>▼ </span>}<EventName text={r.sub} player={r.subPlayer} /></span>}
                 </span>
               </span>
             </li>
           ))}
       </ol>
     </section>
+  )
+}
+
+// Oyuncu adı tıklanınca Transfermarkt sayfası yeni sekmede açılır (kadrodaki fotoğraflarla aynı yönlendirme); oyuncu değilse düz metin.
+function EventName({ text, player }: { text: string; player: TimelinePlayer | null }) {
+  const { t, locale } = useI18n()
+  if (!player) return <>{text}</>
+  return (
+    <a className="event-player" href={transfermarktUrl('player', player.id, player.name, locale)} target="_blank" rel="noopener noreferrer"
+      title={t('links.transfermarkt', { name: player.name })}>{text}</a>
   )
 }
 

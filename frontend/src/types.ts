@@ -170,6 +170,26 @@ export interface MatchStatistics {
   away: TeamMatchStats
 }
 
+// Bitmiş maçta oyuncu puanı (API-Football); takım içinde puana göre büyükten küçüğe. position: kadrodaki mevki adı.
+export interface PlayerRating {
+  playerId: number | null
+  name: string
+  photo: string | null
+  position: PlayerPosition | null
+  number: number | null
+  minutes: number | null
+  rating: number
+  substitute: boolean
+  captain: boolean
+  goals: number
+  assists: number
+}
+
+export interface MatchPlayerRatings {
+  home: PlayerRating[]
+  away: PlayerRating[]
+}
+
 /** İkinci yarı analizi (backend SecondHalfForecast). Yüzdeler 0-100. */
 export interface SecondHalfForecast {
   generatedAt: string

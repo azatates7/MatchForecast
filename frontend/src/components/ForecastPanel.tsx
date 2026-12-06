@@ -9,9 +9,10 @@ import {
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { analysisClosed, finalScore, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
+import { analysisClosed, finalScore, isFinished, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
+import PlayerRatings from './PlayerRatings'
 
 interface Props {
   match: MatchSummary | null
@@ -729,8 +730,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
 
-      {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. İptal/ertelemede veri olmaz. */}
-      {closed && closed !== 'cancelled' && canStats && <MatchStats match={match} />}
+      {/* Bitmiş maçta oyuncu puanları (herkese açık); puan yoksa bölüm görünmez. */}
+      {closed === 'finished' && <PlayerRatings match={match} />}
+
+      {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
+          herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. */}
+      {closed && closed !== 'cancelled' && (canStats || isFinished(match)) && <MatchStats match={match} />}
 
       {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 

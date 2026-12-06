@@ -161,20 +161,34 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Şimdilik yalnızca Admin:
-     * arayüzde kadroların altında gösterilir. Başlamamış maçta 204 (içerik yok). Önbellek canlıda kısa, bitende uzun
-     * (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt, ek istek yok).
+     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Bitmiş maçta herkese açık
+     * (misafir yalnızca bugünün izinli maçlarında); canlıyken yalnızca Admin (diğerlerine 403). Başlamamış maçta 204.
+     * Önbellek canlıda kısa, bitende uzun (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt).
      */
     [HttpGet("{id:int}/statistics")]
     public async Task<ActionResult<MatchStatistics>> GetStatistics(int id, CancellationToken ct)
     {
-        if (!User.HasClaim(JwtTokenService.RoleClaimType, RoleNames.Admin))
-            return Forbid();
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null)
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        if (!MatchStatus.IsFinished(match.Status) && !User.HasClaim(JwtTokenService.RoleClaimType, RoleNames.Admin))
+            return Forbid();
         var stats = await odds.GetStatisticsAsync(match, ct);
         return stats is null ? NoContent() : Ok(stats);
+    }
+
+    /*
+     * Bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç bitmediyse ya da puan
+     * henüz yoksa 204. Önbellek 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
+     */
+    [HttpGet("{id:int}/ratings")]
+    public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        var ratings = await odds.GetPlayerRatingsAsync(match, ct);
+        return ratings is null ? NoContent() : Ok(ratings);
     }
 
     [HttpGet("{id:int}/forecast")]

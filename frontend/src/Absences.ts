@@ -1,5 +1,5 @@
 import type {
-  AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchSummary, PlayerPosition, RefereeInfo, StatProjection, TeamAbsence,
+  AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeInfo, StatProjection, TeamAbsence,
   TeamForm, TeamLineup
 } from './types'
 
@@ -36,6 +36,16 @@ export const POSITION_NAME = {
   Midfielder: 'position.name.Midfielder',
   Attacker: 'position.name.Attacker'
 } as const
+
+// Oyuncu puanının rengi (Sofascore benzeri ölçek): 8+ çok iyi, 7+ iyi, 6.5+ orta, altı zayıf.
+export function ratingTone(rating: number): 'great' | 'good' | 'ok' | 'poor' {
+  return rating >= 8 ? 'great' : rating >= 7 ? 'good' : rating >= 6.5 ? 'ok' : 'poor'
+}
+
+// Maçın oyuncusu: iki takımdaki en yüksek puan (eşitse ev sahibindeki ilk oyuncu); puan yoksa null.
+export function bestRated(r: MatchPlayerRatings): PlayerRating | null {
+  return [...r.home, ...r.away].reduce<PlayerRating | null>((best, p) => (best === null || p.rating > best.rating ? p : best), null)
+}
 
 // "Mauro Icardi" → "MI", "Talisca" → "TA"; nokta ve tire ayırıcıdır.
 export function playerInitials(name: string): string {

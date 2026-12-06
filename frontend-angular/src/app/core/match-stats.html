@@ -28,6 +28,6 @@
 
 <ng-template #title>
   <h3 class="section-title">
-    {{ i18n.t('liveStats.title') }} <span class="admin-only-tag">{{ i18n.t('liveStats.adminOnly') }}</span>
+    {{ i18n.t('liveStats.title') }} @if (!finished()) {<span class="admin-only-tag">{{ i18n.t('liveStats.adminOnly') }}</span>}
   </h3>
 </ng-template>

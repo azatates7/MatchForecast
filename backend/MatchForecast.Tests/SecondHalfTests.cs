@@ -90,4 +90,33 @@ public class SecondHalfTests
         Assert.Null(s.Away.RedCards);
         Assert.Null(ApiFootballOddsProvider.ParseStatistics(JsonDocument.Parse("""{ "response": [] }""").RootElement, match));
     }
+
+    [Fact]
+    public void ParsePlayerRatings_MatchesTeams_SkipsUnrated_SortsByRating()
+    {
+        var match = new MatchSummary(1, Now, "Süper Lig", "Turkey", "Beşiktaş", "Samsunspor", "FT", HomeTeamId: 549, AwayTeamId: 3603);
+        var root = JsonDocument.Parse("""
+            { "response": [
+              { "team": { "id": 3603 }, "players": [
+                { "player": { "id": 11, "name": "Away Keeper", "photo": "p11.png" },
+                  "statistics": [ { "games": { "minutes": 90, "number": 1, "position": "G", "rating": "6.9", "captain": true, "substitute": false },
+                                    "goals": { "total": null, "assists": null } } ] } ] },
+              { "team": { "id": 549 }, "players": [
+                { "player": { "id": 21, "name": "Home Mid" },
+                  "statistics": [ { "games": { "minutes": 90, "number": 8, "position": "M", "rating": "7.2", "captain": false, "substitute": false },
+                                    "goals": { "total": 0, "assists": 1 } } ] },
+                { "player": { "id": 22, "name": "Home Striker" },
+                  "statistics": [ { "games": { "minutes": 30, "number": 9, "position": "F", "rating": "8.1", "captain": false, "substitute": true },
+                                    "goals": { "total": 2, "assists": 0 } } ] },
+                { "player": { "id": 23, "name": "Unused Sub" },
+                  "statistics": [ { "games": { "minutes": null, "number": 30, "position": "D", "rating": null, "substitute": true } } ] } ] } ] }
+            """).RootElement;
+
+        var r = ApiFootballOddsProvider.ParsePlayerRatings(root, match)!;
+
+        Assert.Equal(new[] { "Home Striker", "Home Mid" }, r.Home.Select(p => p.Name));
+        Assert.Equal((8.1, true, 2, 30), (r.Home[0].Rating, r.Home[0].Substitute, r.Home[0].Goals, r.Home[0].Minutes!.Value));
+        Assert.Equal((11, "Goalkeeper", true, 0), (r.Away.Single().PlayerId!.Value, r.Away[0].Position, r.Away[0].Captain, r.Away[0].Goals));
+        Assert.Null(ApiFootballOddsProvider.ParsePlayerRatings(JsonDocument.Parse("""{ "response": [] }""").RootElement, match));
+    }
 }

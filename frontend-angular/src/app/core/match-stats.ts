@@ -10,7 +10,8 @@ const STATS_REFRESH_MS = 60_000;
 
 /*
  * Maç istatistikleri (kadroların altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul,
- * kart). Şimdilik yalnızca Admin (panel canStats verir; API de diğerlerine 403 döner). Canlı ya da bitmiş maçta
+ * kart). Bitmiş maçta herkese; canlıyken ve maç öncesinde yalnızca Admin (panel canStats verir; API diğerlerine 403
+ * döner, "yöneticilere görünür" etiketi yalnızca bu durumda çıkar). Canlı ya da bitmiş maçta
  * gösterilir, canlıda dakikada bir yenilenir. Başlamamış maçta "maç başlayınca görünecek", veri gelmezse "henüz yok"
  * notu çıkar (bölümün yeri ve yetkisi maç öncesinde de görülebilsin). Liste yenilemesi aynı
  * maçı yeni nesneyle getirse de yükleme yalnızca maç, "canlı" ya da "bitmiş" değişince yeniden başlar.
@@ -36,6 +37,7 @@ export class MatchStats {
   );
   protected readonly live = computed(() => this.state().live);
   protected readonly active = computed(() => this.state().active);
+  protected readonly finished = computed(() => isFinished(this.match()));
   protected readonly rows = computed(() => {
     const s = this.stats();
     return s && this.state().active ? statisticsRows(s) : [];

@@ -1027,6 +1027,20 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-photo img { width: 2.6rem; height: 2.6rem; border-radius: 50%; object-fit: cover; object-position: top; box-shadow: 0 0 0 1px var(--line); }
 /* Maç istatistikleri (kadroların altında, yalnızca Admin): değer · ev çubuğu · ad · deplasman çubuğu · değer. */
 .match-stats { margin: 1.5rem 0; max-width: 46rem; }
+/* Oyuncu puanları (bitmiş maç): takım başına liste; rozet rengi puana göre (ratingTone), maçın oyuncusu yıldızlı. */
+.ratings { margin: 1.5rem 0; }
+.ratings .absences-team ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.rating-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; min-width: 0; }
+.rating-badge { flex: none; min-width: 2.4rem; padding: 0.1rem 0.35rem; border-radius: 5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; color: #fff; }
+.rating-badge.is-great { background: #1f6fd1; }
+.rating-badge.is-good { background: #1e8a55; }
+.rating-badge.is-ok { background: #c99a12; }
+.rating-badge.is-poor { background: #d0552b; }
+.rating-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; font-weight: 600; }
+.rating-name:hover, .rating-name:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.rating-meta { margin-left: auto; flex: none; display: inline-flex; gap: 0.35rem; align-items: center; color: var(--muted); font-size: 0.78rem; }
+.rating-best { color: var(--card); }
+.rating-row.is-best .rating-name { color: var(--pitch); }
 .admin-only-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
 .match-stats-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
 .match-stat-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.4rem 0; }
@@ -1098,6 +1112,9 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .event-row.side-away .event-card { grid-column: 3; justify-self: start; }
 .event-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .event-main { font-weight: 700; overflow-wrap: anywhere; }
+/* Olaydaki oyuncu adı → Transfermarkt (yeni sekme); metin rengini korur, üzerine gelince altı çizilir. */
+.event-player { color: inherit; text-decoration: none; }
+.event-player:hover, .event-player:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .event-score { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .event-sub { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 .event-icon { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 1.05rem; line-height: 1; }

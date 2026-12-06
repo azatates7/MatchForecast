@@ -9,7 +9,8 @@ const STATS_REFRESH_MS = 60_000
 
 /*
  * Maç istatistikleri (kadroların altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul,
- * kart). Şimdilik yalnızca Admin (App canStats verir; API de diğerlerine 403 döner). Canlı ya da bitmiş maçta
+ * kart). Bitmiş maçta herkese; canlıyken ve maç öncesinde yalnızca Admin (App canStats verir; API diğerlerine 403
+ * döner, "yöneticilere görünür" etiketi yalnızca bu durumda çıkar). Canlı ya da bitmiş maçta
  * gösterilir, canlıda dakikada bir yenilenir. Başlamamış maçta "maç başlayınca görünecek", veri gelmezse "henüz yok"
  * notu çıkar (bölümün yeri ve yetkisi maç öncesinde de görülebilsin).
  * Angular karşılığı: frontend-angular/src/app/components/match-stats.ts
@@ -38,7 +39,7 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
   const rows = stats ? statisticsRows(stats) : []
   const title = (
     <h3 className="section-title">
-      {t('liveStats.title')} <span className="admin-only-tag">{t('liveStats.adminOnly')}</span>
+      {t('liveStats.title')} {!isFinished(match) && <span className="admin-only-tag">{t('liveStats.adminOnly')}</span>}
     </h3>
   )
   if (!active || rows.length === 0) {

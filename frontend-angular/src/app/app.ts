@@ -139,7 +139,16 @@ export class App {
   // Listeden en son görülen kopya: maç bitip listeden düştüğünde güncel durum gelene kadar saat yerine skor kalsın.
   private lastListed: MatchSummary | null = null;
 
-  protected readonly hasLive = computed(() => this.matches().some(isLive) || (this.current() !== null && isLive(this.current()!.match)));
+  /*
+   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç
+   * aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa
+   * yenilenene kadar saat, skor ve dakika eski kalıyordu).
+   */
+  protected readonly hasLive = computed(() => {
+    const now = this.now();
+    return this.matches().some(m => isLive(m) || (m.status === 'NS' && Date.parse(m.kickoff) <= now))
+      || (this.current() !== null && isLive(this.current()!.match));
+  });
 
   // Arama metnine uyan maçlar. Lig filtresindeki sayılar da bunlardan hesaplanır ki aramayla tutarlı olsun.
   protected readonly searched = computed(() => {
@@ -286,7 +295,21 @@ export class App {
       onCleanup(() => { cancelled = true; clearTimeout(timer); });
     });
 
-    // Canlı maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
+    // Sıradaki başlama saatinde liste bir kez yenilenir; maç hâlâ "NS" görünüyorsa aşağıdaki yenileme devralır.
+    effect(onCleanup => {
+      if (!this.loggedIn()) return;
+      const nowMs = Date.now();
+      const next = Math.min(...this.matches().filter(m => m.status === 'NS').map(m => Date.parse(m.kickoff)).filter(t => t > nowMs));
+      if (!Number.isFinite(next)) return;
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        this.now.set(Date.now());
+        this.loadMatches(untracked(this.date), true, () => cancelled);
+      }, Math.min(next - nowMs + 5_000, 2 ** 31 - 1));
+      onCleanup(() => { cancelled = true; clearTimeout(timer); });
+    });
+
+    // Canlı (ya da başlaması gereken) maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
     effect(onCleanup => {
       if (!this.loggedIn() || !this.hasLive()) return;
       let cancelled = false;
