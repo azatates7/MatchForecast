@@ -169,7 +169,8 @@ public sealed class GeminiAbsenceResearcher(
 
         // Konteyner saati İstanbul (TZ); maç günü yerel takvim gününe göre belirlenir.
         var matchDay = match.Kickoff.ToLocalTime().Date;
-        var daysAhead = (matchDay - DateTime.Now.Date).Days;
+        // Maç günü bir saat önce başlar (MatchDay.Lead): 23:45 gece işi ertesi günün maçları için maç günü araması yapar.
+        var daysAhead = (matchDay - DateTime.Now.Add(MatchDay.Lead).Date).Days;
         if (daysAhead > 0 && daysAhead > opt.PreliminaryDaysAhead)
             return AbsenceReport.PendingReport();
 

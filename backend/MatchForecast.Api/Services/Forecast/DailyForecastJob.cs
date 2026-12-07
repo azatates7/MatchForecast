@@ -14,7 +14,12 @@ using MatchForecast.Infrastructure.ApiFootball;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Gece maç analizi (Hangfire recurring job, DailyForecast:Cron; varsayılan her gün 00:15, İstanbul saati).
+ * Gece maç analizi (Hangfire recurring job; çalışma saatleri panelden, varsayılan her gün 23:45, İstanbul saati).
+ * - Hedef gün (MatchDay.Target): 23:00'ten sonraki çalışma ERTESİ günün maçlarını hazırlar (23:45 → yarın), önceki
+ *   çalışmalar (elle dahil) bugünü. Bugünün seçimi ve önbelleği 00:00'a kadar dokunulmadan kalır; yeni seçim ertesi günün
+ *   listesidir (JobRunStore.LatestPickedAsync penceresi).
+ * - Ortak maç: hedef maçın önbellekte daha önceki bir tahmini varsa (ör. kullanıcı açtığı için maçtan önceki günün ön
+ *   bilgisiyle üretilmiş) ve maç günü araması (Ready) ile üretilmemişse silinip maç günü verisiyle yeniden üretilir.
  * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden
  *   DailyForecast:PopularCount (20) maç.
  *   popular_teams tablosundaki takımların maçları da (hazırlık hariç) lig ne olursa olsun alınır, kontenjana sayılmaz.
@@ -65,7 +70,7 @@ public sealed class DailyForecastJob(
         await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, 0, 0, null), RunningTtl);
         try
         {
-            var today = GuestAccess.Today;
+            var today = MatchDay.Target();
             var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
             var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
                 popularTeams, DateTimeOffset.Now);
@@ -84,7 +89,7 @@ public sealed class DailyForecastJob(
                 await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, targets.Count, done, name), RunningTtl);
                 try
                 {
-                    if (!force && await cache.ExistsAsync(ForecastService.CacheKey(match.Id)))
+                    if (!force && await IsMatchDayForecastCachedAsync(match.Id))
                         cached++;
                     else
                     {
@@ -119,6 +124,25 @@ public sealed class DailyForecastJob(
         {
             await cache.RemoveAsync(RunningKey);
         }
+    }
+
+    /*
+     * Önbellekte maç günü verisiyle (eksik oyuncu raporu Ready) üretilmiş tahmin var mı. Yoksa ve eski bir tahmin
+     * (ön bilgi / eksiksiz) duruyorsa silinir: maç günü araması ve resmi kadro bilgisiyle yeniden üretilir (ortak maç).
+     * Önbellek okunamazsa (Redis hatası) yok sayılır, tahmin üretilir.
+     */
+    private async Task<bool> IsMatchDayForecastCachedAsync(int fixtureId)
+    {
+        var key = ForecastService.CacheKey(fixtureId);
+        var existing = await cache.GetAsync<ForecastResult>(key);
+        if (existing is null)
+            return false;
+        if (existing.Absences?.State == AbsenceReport.Ready)
+            return true;
+        await cache.RemoveAsync(key);
+        logger.LogInformation("Daily forecast: earlier forecast of fixture {Id} (absences: {State}) replaced with match-day data.",
+            fixtureId, existing.Absences?.State ?? "none");
+        return false;
     }
 
     // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca

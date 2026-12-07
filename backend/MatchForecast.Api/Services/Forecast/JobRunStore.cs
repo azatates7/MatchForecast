@@ -57,8 +57,8 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
     {
         try
         {
-            var from = day.ToDateTime(TimeOnly.MinValue);
-            var to = from.AddDays(1);
+            // 23:45 çalışması ertesi günün seçimidir (MatchDay): pencere günün 00:00'ından Lead önce başlar.
+            var (from, to) = MatchDay.RunWindow(day);
             return await db.JobRunDetails.AsNoTracking()
                 .Where(x => x.Job == JobRunNames.DailyForecasts && x.StartedAt >= from && x.StartedAt < to)
                 .OrderByDescending(x => x.StartedAt)

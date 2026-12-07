@@ -259,5 +259,23 @@ public class MatchDetailsTests
         Assert.Equal(new[] { 6, 7 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 3), CancellationToken.None));
         Assert.Equal(new[] { 1, 2 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 2), CancellationToken.None));
         Assert.Empty(await store.LatestPickedAsync(new DateOnly(2026, 12, 4), CancellationToken.None));
+
+        // 23:45 çalışması ertesi günün seçimidir (MatchDay): 3 Aralık'ın listesi 00:00'a kadar değişmez.
+        await store.AddAsync(JobRunNames.DailyForecasts, Run(new DateTimeOffset(2026, 12, 3, 23, 45, 0, tr), 9, 10));
+        Assert.Equal(new[] { 6, 7 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 3), CancellationToken.None));
+        Assert.Equal(new[] { 9, 10 }, await store.LatestPickedAsync(new DateOnly(2026, 12, 4), CancellationToken.None));
+    }
+
+    // Hedef gün: 23:00'ten sonra ertesi gün, öncesinde bugün.
+    [Theory]
+    [InlineData(23, 45, 9)]
+    [InlineData(23, 0, 9)]
+    [InlineData(22, 59, 8)]
+    [InlineData(0, 45, 8)]
+    [InlineData(15, 0, 8)]
+    public void MatchDay_Target_SwitchesToNextDayOneHourBeforeMidnight(int hour, int minute, int expectedDay)
+    {
+        var now = new DateTimeOffset(2026, 12, 8, hour, minute, 0, TimeSpan.FromHours(3));
+        Assert.Equal(new DateOnly(2026, 12, expectedDay), MatchDay.Target(now));
     }
 }

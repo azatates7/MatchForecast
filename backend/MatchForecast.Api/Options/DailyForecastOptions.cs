@@ -16,7 +16,7 @@ public sealed class DailyForecastOptions
 
     public bool Enabled { get; set; } = true;
     public string Times { get; set; } = "";
-    public string Cron { get; set; } = "15 0 * * *";
+    public string Cron { get; set; } = "45 23 * * *";
     public string TimeZone { get; set; } = "Europe/Istanbul";
     public int PopularCount { get; set; } = 30;
 }
