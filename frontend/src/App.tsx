@@ -545,7 +545,7 @@ export default function App() {
                 fetchedAt={selectedFetchedAt}
                 now={now}
               />
-              {selected && <aside className="match-aside"><LeagueTable match={selected} /></aside>}
+              {selected && <aside className="match-aside"><LeagueTable match={selected} showSource={isAdmin} /></aside>}
               </div>
             )}
           </section>

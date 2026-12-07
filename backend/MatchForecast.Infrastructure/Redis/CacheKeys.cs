@@ -48,6 +48,8 @@ public static class CacheKeys
 
     // v6: piyasa karşılaştırması, maç bağlamı (ForecastResult)
     public static string Forecast(int fixtureId) => $"forecast:v6:{fixtureId}";
+    // Ana sayfa öne çıkan maç özeti (1/X/2, yayıncı, önem); tahmin kaydedilince silinir (ForecastService.SaveAsync).
+    public static string FeaturedOutcome(int fixtureId) => $"featured:v1:{fixtureId}";
     // Gemini eksik oyuncu / hakem / form / ilgi araştırması: ön araştırma (günler önce) ve maç günü
     public static string AbsencesPreliminary(int fixtureId) => $"absences:v1:pre:{fixtureId}";
     public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";

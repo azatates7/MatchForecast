@@ -83,15 +83,29 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (await PickedAsync(date, runs, db, ct) is not { } ids)
             return DateNotAllowed();
 
+        // Önce küçük özet kayıtları (Redis, paralel); yalnızca eksikler için tam tahmin okunur (önbellek, yoksa DB; DbContext
+        // paralel kullanılamadığı için sırayla) ve özeti yazılır. Tam tahmin büyük JSON'dur: her açılışta 60 tanesini okumak
+        // ana sayfayı geciktiriyordu. Özet, tahmin yeniden kaydedilince silinir.
+        var top = ids.Take(MaxFeatured).ToList();
+        var cached = await Task.WhenAll(top.Select(id => cache.GetAsync<FeaturedOutcome>(CacheKeys.FeaturedOutcome(id))));
         var outcomes = new List<FeaturedOutcome>();
-        foreach (var id in ids.Take(MaxFeatured))
-            if (await forecastService.GetStoredForecastAsync(id, ct) is { Outcomes: var o } f)
-                outcomes.Add(new FeaturedOutcome(id, o.Home, o.Draw, o.Away, f.Absences?.Broadcast,
-                    FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest)));
+        for (var i = 0; i < top.Count; i++)
+        {
+            var outcome = cached[i];
+            if (outcome is null && await forecastService.GetStoredForecastAsync(top[i], ct) is { Outcomes: var o } f)
+            {
+                outcome = new FeaturedOutcome(top[i], o.Home, o.Draw, o.Away, f.Absences?.Broadcast,
+                    FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest));
+                await cache.SetAsync(CacheKeys.FeaturedOutcome(top[i]), outcome, FeaturedCacheTtl);
+            }
+            if (outcome is not null)
+                outcomes.Add(outcome);
+        }
         return Ok(outcomes);
     }
 
     private const int MaxFeatured = 60;
+    private static readonly TimeSpan FeaturedCacheTtl = TimeSpan.FromHours(12);
 
     /*
      * Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
@@ -222,7 +236,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
      */
     [HttpGet("{id:int}/standings")]
-    public async Task<ActionResult<LeagueStandings>> GetStandings(int id, CancellationToken ct)
+    public async Task<ActionResult<LeagueStandings>> GetStandings(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
@@ -232,22 +246,23 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return NoContent();
 
         // Canlı puan durumu: bugünün (ve maçın gününün) listesinden ligin oynanan maçları işlenir; liste önbellekte
-        // (canlı maç varken 1 dk). Alınamazsa tablo canlı skorlarsız döner.
+        // (canlı maç varken 1 dk). Seçili maç ayrıca kendi kaydından (canlıyken 1 dk) eklenir: listede bulunamasa ya da lig /
+        // sezon eşleşmese de kendi skoru tabloya yansır (listedeki kopya varsa o kullanılır). Alınamazsa tablo canlı
+        // skorlarsız döner (uyarı loglanır).
         try
         {
-            var current = match.LeagueId is null ? await odds.GetMatchAsync(id, ct) ?? match : match;
+            var current = await odds.GetMatchAsync(id, ct) ?? match;
+            var league = new List<MatchSummary>();
             if (current.LeagueId is { } leagueId)
-            {
-                var league = new List<MatchSummary>();
                 foreach (var day in new[] { IstanbulTime.Today, IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
                     league.AddRange((await odds.GetMatchesAsync(day, ct)).Where(m =>
                         m.LeagueId == leagueId && (m.Season is null || current.Season is null || m.Season == current.Season)));
-                standings = ApiFootballOddsProvider.ApplyLive(standings, league);
-            }
+            league.Add(current);
+            standings = ApiFootballOddsProvider.ApplyLive(standings, league);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _ = ex; // canlı skorlar olmadan devam
+            logger.LogWarning(ex, "Live scores could not be applied to the standings of fixture {FixtureId}.", id);
         }
         return Ok(standings);
     }

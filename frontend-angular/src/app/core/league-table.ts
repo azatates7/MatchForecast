@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchStandings } from '../core/api';
 import { liveScoreTone, standingZone } from '../core/absences';
+import { isLive } from './match-status';
 import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
 
 /*
@@ -9,7 +10,9 @@ import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
  * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
  * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti,
  * sıra değişiminde ok görünür. Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor / durum değişince ya da
- * canlıyken dakikada bir yerinde yenilenir (liste yenilemesi aynı maçı yeni nesneyle getirse de istek tekrarlanmaz).
+ * tablo canlıyken ya da seçili maç oynanırken dakikada bir yerinde yenilenir (liste yenilemesi aynı maçı yeni nesneyle
+ * getirse de istek tekrarlanmaz; ilk istek canlı skorlar işlenmeden dönmüş olsa da tablo yakalar).
+ * Kaynak notu (API-Football · 15 dk) yalnızca Admin'e (showSource); canlı notu herkese.
  * React karşılığı: frontend/src/components/LeagueTable.tsx
  */
 // Canlı puan durumunun yenilenme aralığı (backend maç listesi canlıyken 1 dk önbellekli).
@@ -22,9 +25,11 @@ const LIVE_STANDINGS_MS = 60_000;
 export class LeagueTable {
   protected readonly i18n = inject(I18nService);
   readonly match = input.required<MatchSummary>();
+  readonly showSource = input(false);
 
   protected readonly standings = signal<LeagueStandings | null>(null);
   protected readonly live = computed(() => this.standings()?.live ?? false);
+  private readonly playing = computed(() => isLive(this.match()));
   private readonly key = computed(() => {
     const m = this.match();
     return `${m.id}|${m.status}|${m.homeGoals ?? ''}|${m.awayGoals ?? ''}`;
@@ -53,7 +58,7 @@ export class LeagueTable {
   constructor() {
     effect(onCleanup => {
       this.key();
-      const live = this.live();
+      const live = this.live() || this.playing();
       const id = untracked(() => this.match().id);
       if (this.shownId !== id) untracked(() => this.standings.set(null));
       this.shownId = id;

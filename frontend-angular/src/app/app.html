@@ -143,7 +143,7 @@
               (forecastUpdate)="forecast.set($event)"
             />
             @if (selected(); as sm) {
-              <aside class="match-aside"><app-league-table [match]="sm" /></aside>
+              <aside class="match-aside"><app-league-table [match]="sm" [showSource]="isAdmin()" /></aside>
             }
             </div>
           }

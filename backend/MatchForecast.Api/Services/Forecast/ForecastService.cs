@@ -735,6 +735,15 @@ public sealed class ForecastService(
         {
             logger.LogWarning(ex, "Forecast for fixture {FixtureId} could not be saved to the database.", result.Match.Id);
         }
+        // Ana sayfa özeti yeni olasılıklarla yeniden oluşsun (MatchesController.GetFeatured).
+        try
+        {
+            await cache.RemoveAsync(CacheKeys.FeaturedOutcome(result.Match.Id));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Featured outcome cache of fixture {FixtureId} could not be removed.", result.Match.Id);
+        }
     }
 
     private AiStatsResponse Parse(string raw)

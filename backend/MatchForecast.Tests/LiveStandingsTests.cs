@@ -38,6 +38,16 @@ public class LiveStandingsTests
     }
 
     [Fact]
+    public void ApplyLive_SameMatchTwice_AppliedOnce_FirstCopyWins()
+    {
+        // Seçili maç hem günün listesinden hem kendi kaydından gelir (GetStandings): bir kez işlenir, listedeki kopya esas.
+        var live = ApiFootballOddsProvider.ApplyLive(Table(), [Live(9, 3, "C", 1, "A", 1, 0), Live(9, 3, "C", 1, "A", 0, 0)]);
+
+        var c = live.Rows.Single(r => r.Team == "C");
+        Assert.Equal((11, "1-0"), (c.Played, c.LiveScore));
+    }
+
+    [Fact]
     public void ApplyLive_NoLiveMatch_ReturnsSameTable()
     {
         var table = Table();

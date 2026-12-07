@@ -583,7 +583,8 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   `globalInterest` verir (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi; büyük kulübün zayıf rakiple
   maçı orta puan). Puanı olmayan maç (araştırma kapalı / başarısız) puanlıların arkasında, lige göre; eşitse başlama
   saati. Canlı maçta skor + dakika, başlamamışta saat; ikisinde de varsa Türkiye yayıncısı. 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
-  kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez.
+  kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
+  12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
 - **İsabet şeridi:** son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa şerit gösterilmez.
 
@@ -701,7 +702,9 @@ uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballReq
 ## Canlı puan durumu ve İY piyasa harmanı
 
 - `GET /api/matches/{id}/standings`: ligde oynanan maç varsa anlık skorlar tabloya işlenir (`ApplyLive`: oynanan maç,
-  G/B/M, gol, puan; yeniden sıralama, sıra değişimi, takımın anlık skoru). Frontend canlıyken dakikada bir yeniler.
+  G/B/M, gol, puan; yeniden sıralama, sıra değişimi, takımın anlık skoru). Seçili maç ayrıca kendi kaydından eklenir (listede bulunamasa da skoru işlenir); hata loglanır.
+  Frontend tablo canlıyken ya da seçili maç oynanırken dakikada bir yeniler. Kaynak notu ("API-Football · 15 dk")
+  yalnızca Admin'e görünür.
 - İlk yarı 1/X/2: API-Football oranlarındaki "First Half Winner" (bet 13) ile `Forecast:MarketWeight` ağırlığında
   harmanlanır (`MarketBlender.BlendFirstHalf`), tahmin seçimi ve ekrandaki İY yüzdeleri harmanla yapılır.
 

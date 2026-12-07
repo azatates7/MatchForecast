@@ -48,6 +48,10 @@
         }
       </tbody>
     </table>
-    <p class="standings-meta">{{ i18n.t(live() ? 'standings.liveNote' : 'standings.source') }}</p>
+    @if (live()) {
+      <p class="standings-meta">{{ i18n.t('standings.liveNote') }}</p>
+    } @else if (showSource()) {
+      <p class="standings-meta">{{ i18n.t('standings.source') }}</p>
+    }
   </section>
 }
