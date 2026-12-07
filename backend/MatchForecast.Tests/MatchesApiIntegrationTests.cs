@@ -95,6 +95,30 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/10/ratings")).StatusCode);
     }
 
+    // Teknik direktör tahminden bağımsız: bitmiş maçta resmi 11'deki ad, yoksa API-Football kaydı; ikisi de yoksa 204.
+    [Fact]
+    public async Task GetCoaches_PrefersLineupCoach_FallsBackToRegistered()
+    {
+        var finished = new MatchSummary(11, DateTimeOffset.Now.AddHours(-3), "Süper Lig", "Turkey", "Kasımpaşa", "Göztepe", "FT",
+            HomeTeamId: 1004, AwayTeamId: 994);
+        var unknown = finished with { Id = 12, HomeTeamId = null, AwayTeamId = null };
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(11, It.IsAny<CancellationToken>())).ReturnsAsync(finished);
+        mockOdds.Setup(o => o.GetMatchAsync(12, It.IsAny<CancellationToken>())).ReturnsAsync(unknown);
+        mockOdds.Setup(o => o.GetLineupsAsync(11, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<TeamLineup>)[new TeamLineup("Kasımpaşa", "4-2-3-1", [], TeamLineup.Official, "Alfred Schreuder")]);
+        mockOdds.Setup(o => o.GetLineupsAsync(12, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamLineup>)[]);
+        mockOdds.Setup(o => o.GetCoachAsync(1004, It.IsAny<CancellationToken>())).ReturnsAsync("Emre Belozoglu");
+        mockOdds.Setup(o => o.GetCoachAsync(994, It.IsAny<CancellationToken>())).ReturnsAsync("Stanimir Stoilov");
+        var user = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)))
+            .CreateAuthorizedClient("User");
+
+        var response = await user.GetAsync("/api/matches/11/coaches");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(new MatchCoaches("Alfred Schreuder", "Stanimir Stoilov"), await response.Content.ReadFromJsonAsync<MatchCoaches>());
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/12/coaches")).StatusCode);
+    }
+
     [Fact]
     public async Task GetPopularMatches_ReturnsOkWithTopPopularMatches()
     {

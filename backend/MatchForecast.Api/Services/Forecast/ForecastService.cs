@@ -481,7 +481,9 @@ public sealed class ForecastService(
         var lineupsTask = GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
-        var coachesTask = GetCoachesAsync(match, ct);
+        // Teknik direktör resmi 11 varsa ondan (maça özel), yoksa API-Football'un teknik direktör kaydından.
+        var coachesTask = CoachesAfterLineupsAsync();
+        async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, ct);
         var marketTask = GetMarketOddsAsync(fixtureId, ct);
 
         // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
@@ -579,7 +581,7 @@ public sealed class ForecastService(
 
     /*
      * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" → "Okan Buruk") önce üretilmiş olabilir.
-     * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v2
+     * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v3
      * önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi
      * dolup tahmin yeniden üretilince tam ad zaten içinde olur.
      */
@@ -588,7 +590,7 @@ public sealed class ForecastService(
         if (cached.Coaches is not { } coaches || !(IsAbbreviated(coaches.Home) || IsAbbreviated(coaches.Away)))
             return cached;
 
-        var fresh = await GetCoachesAsync(cached.Match, ct);
+        var fresh = await GetCoachesAsync(cached.Match, cached.Lineups, ct);
         return fresh is null ? cached : cached with { Coaches = new MatchCoaches(fresh.Home ?? coaches.Home, fresh.Away ?? coaches.Away) };
     }
 
@@ -596,9 +598,15 @@ public sealed class ForecastService(
     public static bool IsAbbreviated(string? name) =>
         name is { Length: > 3 } && char.IsLetter(name[0]) && name[1] == '.' && name[2] == ' ';
 
-    // Takım id'si yoksa (eski önbellek, başka sağlayıcı) veya ikisi de bulunamazsa null.
-    private async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, CancellationToken ct)
+    /*
+     * İki takımın teknik direktörü. Önce resmi 11'deki (fixtures/lineups: maça özel, kulüp değişikliğinden etkilenmez);
+     * yoksa API-Football'un teknik direktör kaydı (coachs: kariyer listesi, hoca değişikliklerini geç işleyebilir; önbellek
+     * 1 gün). Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır.
+     * Takım id'si yoksa (eski önbellek, başka sağlayıcı) veya ikisi de bulunamazsa null. MatchesController.GetCoaches da kullanır.
+     */
+    public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken ct)
     {
+        var fromLineups = CoachLineups.FromLineups(match, lineups);
         async Task<string?> Coach(int? teamId)
         {
             if (teamId is null)
@@ -614,8 +622,13 @@ public sealed class ForecastService(
             }
         }
 
-        var homeTask = Coach(match.HomeTeamId);
-        var awayTask = Coach(match.AwayTeamId);
+        async Task<string?> Resolve(string? lineupCoach, int? teamId) =>
+            lineupCoach is not null && !IsAbbreviated(lineupCoach)
+                ? lineupCoach
+                : CoachLineups.Prefer(lineupCoach, await Coach(teamId));
+
+        var homeTask = Resolve(fromLineups.Home, match.HomeTeamId);
+        var awayTask = Resolve(fromLineups.Away, match.AwayTeamId);
         var (home, away) = (await homeTask, await awayTask);
         return home is null && away is null ? null : new MatchCoaches(home, away);
     }

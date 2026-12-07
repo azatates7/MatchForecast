@@ -28,7 +28,8 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan EmptySquadCacheTtl = TimeSpan.FromDays(1);
 
     // Teknik direktör kadro gibi seyrek değişir. Resmi 11 açıklanınca değişmez (6 saat); açıklanmadıysa 5 dk sonra yeniden sorulur.
-    private static readonly TimeSpan CoachCacheTtl = TimeSpan.FromDays(7);
+    // Kariyer listesi hoca değişikliklerini geç işleyebilir; günde bir yenilenir (maç günü resmi 11'deki ad önceliklidir).
+    private static readonly TimeSpan CoachCacheTtl = TimeSpan.FromDays(1);
     private static readonly TimeSpan LineupCacheTtl = TimeSpan.FromHours(6);
     private static readonly TimeSpan EmptyLineupCacheTtl = TimeSpan.FromMinutes(5);
 

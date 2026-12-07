@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { ForecastResult, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
+import type { ForecastResult, MatchCoaches, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
+import { getMatchCoaches } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
@@ -62,8 +63,8 @@ export class ForecastPanel {
       };
     };
     return [
-      side(m.homeTeam, m.homeTeamId, true, f?.coaches?.home ?? null),
-      side(m.awayTeam, m.awayTeamId, false, f?.coaches?.away ?? null),
+      side(m.homeTeam, m.homeTeamId, true, this.coaches()?.home ?? f?.coaches?.home ?? null),
+      side(m.awayTeam, m.awayTeamId, false, this.coaches()?.away ?? f?.coaches?.away ?? null),
     ];
   }
 
@@ -217,6 +218,23 @@ export class ForecastPanel {
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
   readonly fetchedAt = input<number>();
   readonly now = input<number>();
+
+  /*
+   * Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
+   * bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
+   */
+  protected readonly coaches = signal<MatchCoaches | null>(null);
+  private readonly coachKey = computed(() => {
+    const m = this.match();
+    return m ? `${m.id}:${m.status !== 'NS' && m.status !== 'TBD'}` : null;
+  });
+  private readonly coachLoader = effect(onCleanup => {
+    const key = this.coachKey();
+    if (key === null) return;
+    let cancelled = false;
+    getMatchCoaches(Number(key.split(':')[0])).then(c => { if (!cancelled) this.coaches.set(c ?? null); }).catch(() => { /* tahmindeki ad kalır */ });
+    onCleanup(() => { cancelled = true; this.coaches.set(null); });
+  });
 
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   private readonly goals = goalFlash(() => {

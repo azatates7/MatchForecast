@@ -43,7 +43,7 @@
               }
             </a>
             <span class="fixture-team-name">{{ t.name }}</span>
-            @if (f) {
+            @if (f || coaches()) {
               <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
                 @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
               </span>

@@ -5,7 +5,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  LeagueStandings, MatchEvent, MatchPlayerRatings, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -215,6 +215,11 @@ export const getMatchStatistics = (id: number) =>
 // Bitmiş maçta oyuncu puanları (herkese açık); maç bitmediyse ya da puan henüz yoksa 204 → undefined.
 export const getMatchRatings = (id: number) =>
   request<MatchPlayerRatings | undefined>(`/api/matches/${id}/ratings`)
+
+// İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa
+// API-Football kaydı. Bulunamazsa 204 → undefined.
+export const getMatchCoaches = (id: number) =>
+  request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
 // Maçın liginin puan durumu (herkese açık); lig usulü olmayan turnuvada ya da veri yoksa 204 → undefined.
 export const getMatchStandings = (id: number) =>

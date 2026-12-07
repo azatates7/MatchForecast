@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState } from 'react'
-import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
-import { createSecondHalf } from '../api'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import type { AbsenceReport, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
+import { createSecondHalf, getMatchCoaches } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
@@ -631,6 +631,17 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
+  // Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
+  // bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
+  const [coaches, setCoaches] = useState<MatchCoaches | null>(null)
+  const coachMatchId = match?.id
+  const started = !!match && match.status !== 'NS' && match.status !== 'TBD'
+  useEffect(() => {
+    if (coachMatchId === undefined) return
+    let cancelled = false
+    getMatchCoaches(coachMatchId).then(c => { if (!cancelled) setCoaches(c ?? null) }).catch(() => { /* tahmindeki ad kalır */ })
+    return () => { cancelled = true; setCoaches(null) }
+  }, [coachMatchId, started])
 
   // Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir.
   if (!match && (loading || error)) {
@@ -678,7 +689,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <p className="fixture-league">{match.league}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
           <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
-            coach={forecast?.coaches?.home ?? null} showCoach={!!forecast} />
+            coach={coaches?.home ?? forecast?.coaches?.home ?? null} showCoach={!!forecast || !!coaches} />
           <span className="fixture-center">
             {/* Stat saatin / skorun üstünde; başlık kopyalanınca karışmasın diye seçilemez (aria-hidden: başlık adı takımlar). */}
             {match.venueName && (
@@ -703,7 +714,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
-            coach={forecast?.coaches?.away ?? null} showCoach={!!forecast} />
+            coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />
         </h2>
         {/* Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
         {(weather || forecast?.absences?.broadcast) && (

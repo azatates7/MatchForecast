@@ -222,8 +222,10 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
    (`lineups:v1:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
-   **Teknik direktör** API-Football `/coachs?team=` (kariyerinde bu takım için bitişi boş olan; `coach:v1:{teamId}`, 7 gün)
-   ile alınır ve ekranda takım adının altında gösterilir.
+   **Teknik direktör** önce resmi 11'den (`fixtures/lineups` takım başına `coach`: maça özel, hoca değişikliğini hemen
+   yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
+   1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
+   `GET /api/matches/{id}/coaches` ile de okur (bitmiş / tahmini olmayan maçlar; maça 90 dk kala resmi 11'e bakılır).
 3. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
    Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi) prompt'a eklenir.

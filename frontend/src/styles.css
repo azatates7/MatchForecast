@@ -1119,6 +1119,14 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .standings-rank.zone-relegation { border-left-color: var(--danger); }
 .standings-table tr.is-match td { background: var(--pitch-soft); font-weight: 700; }
 .standings-points { font-weight: 700; }
+/* Dar ekran: G / B / M ve A:Y sütunları gizlenir (Sıra, Takım, O, Av, P kalır); tablo kartın dışına taşmaz. */
+@media (max-width: 560px) {
+  .standings { padding: 0.6rem 0.5rem; }
+  .standings-table { font-size: 0.8rem; }
+  .standings-table th:nth-child(n+4):nth-child(-n+7),
+  .standings-table td:nth-child(n+4):nth-child(-n+7) { display: none; }
+  .standings-table th, .standings-table td { padding-left: 0.25rem; padding-right: 0.25rem; }
+}
 .standings-meta { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.75rem; }
 /* Bölge açıklaması: tablonun sol şeridindeki renkler. */
 .standings-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.6rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.75rem; }

@@ -1,0 +1,39 @@
+using MatchForecast.Models.Response;
+
+namespace MatchForecast.Api.Services.Forecast;
+
+/*
+ * Resmi 11'deki teknik direktörler (API-Football fixtures/lineups, takım başına "coach"). Maça özeldir: hoca değişikliğini
+ * coachs ucundaki kariyer listesinden önce ve doğru yansıtır. Takım adıyla eşlenir; ad tutmazsa API'nin sırası (önce ev
+ * sahibi) kullanılır.
+ */
+public static class CoachLineups
+{
+    public static MatchCoaches FromLineups(MatchSummary match, IReadOnlyList<TeamLineup>? lineups)
+    {
+        if (lineups is not { Count: > 0 })
+            return new MatchCoaches(null, null);
+        var home = Find(lineups, match.HomeTeam) ?? (lineups.Count == 2 ? lineups[0] : null);
+        var away = Find(lineups, match.AwayTeam) ?? (lineups.Count == 2 ? lineups[1] : null);
+        return new MatchCoaches(Clean(home?.Coach), Clean(away?.Coach));
+    }
+
+    /*
+     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") kayıttaki tam ad yalnızca aynı soyadla bitiyorsa kullanılır (kayıt
+     * eski hocayı gösteriyorsa kısaltma kalır). Resmi 11'de ad yoksa kayıttaki ad.
+     */
+    public static string? Prefer(string? lineupCoach, string? registered)
+    {
+        if (lineupCoach is null)
+            return registered;
+        var surname = lineupCoach[(lineupCoach.LastIndexOf(' ') + 1)..];
+        return registered is not null && registered.EndsWith(" " + surname, StringComparison.OrdinalIgnoreCase)
+            ? registered
+            : lineupCoach;
+    }
+
+    private static TeamLineup? Find(IReadOnlyList<TeamLineup> lineups, string team) =>
+        lineups.FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase));
+
+    private static string? Clean(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+}

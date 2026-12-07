@@ -120,6 +120,7 @@ Bileşenler ayrı yazılır ama aynı davranmalı (ör. `ForecastPanel.tsx` ↔ 
 3. Paralel: eksik oyuncu araştırması (Gemini + Google), form, hava, koçlar, kadrolar → `ForecastPrompt` → AI →
    `ProjectionBuilder` / `PredictionSelector` → önbellek + DB (Kafka açıksa kuyruktan).
 4. Gösterimde: tam koç adı (`WithFullCoachNamesAsync`), hakem fotoğrafı (`WithRefereePhotoAsync`, Wikidata).
+   Teknik direktör: resmi 11'deki ad önce (`CoachLineups`), yoksa `coachs` kaydı (1 gün); başlık `GET /api/matches/{id}/coaches` ile tahminden bağımsız gösterir.
 
 **Analizin kapanması** (`ForecastService.ClosedReason` ↔ frontend `analysisClosed`, ikisi aynı kural):
 `finished` (FT/AET/PEN/hükmen ya da başlamadan 3 saat sonra hâlâ NS), `cancelled` (PST/CANC/ABD),

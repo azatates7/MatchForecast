@@ -241,6 +241,34 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
+     * İki takımın teknik direktörü (herkese açık, misafir yalnızca bugünün izinli maçlarında): maç başlığı tahminden bağımsız
+     * gösterir (bitmiş / analizi kapalı ya da tahmini olmayan maçlar). Maça 90 dk kala ve sonrasında resmi 11'deki ad
+     * (maça özel), yoksa API-Football'un teknik direktör kaydı (önbellek 1 gün). Bulunamazsa 204. AI çağrılmaz.
+     */
+    [HttpGet("{id:int}/coaches")]
+    public async Task<ActionResult<MatchCoaches>> GetCoaches(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
+        IReadOnlyList<TeamLineup>? lineups = null;
+        if (match.Kickoff - DateTimeOffset.Now <= LineupCoachLead)
+            try
+            {
+                lineups = await odds.GetLineupsAsync(id, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Lineups for the coaches of fixture {FixtureId} could not be loaded.", id);
+            }
+        return await forecastService.GetCoachesAsync(match, lineups, ct) is { } coaches ? Ok(coaches) : NoContent();
+    }
+
+    // Resmi 11 bu süreden önce açıklanmaz; daha önce sorulmaz (boş cevap da API isteği harcar).
+    private static readonly TimeSpan LineupCoachLead = TimeSpan.FromMinutes(90);
+
+    /*
      * Maçın liginin puan durumu (maçın grubu; herkese açık, misafir yalnızca bugünün izinli maçlarında). Lig usulü olmayan
      * turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
      */
