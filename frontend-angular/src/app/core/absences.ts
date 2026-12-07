@@ -235,9 +235,6 @@ export interface TeamContext {
   venueMatches: number | null
   goalsFor: number | null
   goalsAgainst: number | null
-  xgFor: number | null
-  xgAgainst: number | null
-  ppda: number | null
   restDays: number | null
   previousCompetition: string | null
   congested: boolean
@@ -273,23 +270,18 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         venueMatches: f.venueMatches,
         goalsFor: f.venueGoalsFor,
         goalsAgainst: f.venueGoalsAgainst,
-        xgFor: f.xgFor,
-        xgAgainst: f.xgAgainst,
-        ppda: f.ppda ?? null,
         restDays,
         previousCompetition: restDays !== null ? f.lastMatchCompetition ?? null : null,
         congested: restDays !== null && restDays <= CONGESTED_DAYS
       }
     })
-    .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null
-      || c.xgFor !== null || c.xgAgainst !== null || c.ppda !== null || c.restDays !== null)
+    .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.restDays !== null)
     .sort((a, b) => Number(b.home) - Number(a.home))
 }
 
 // Formu olan takımlar (form satırı) ve dinlenme bilgisi olan takımlar (dinlenme satırı) ayrı gösterilir.
 export const hasFormLine = (c: TeamContext) =>
-  c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.xgFor !== null || c.xgAgainst !== null
-  || c.ppda !== null
+  c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null
 
 /** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel; ikisi de yoksa kind null ve liste boş. */
 export interface LineupView {

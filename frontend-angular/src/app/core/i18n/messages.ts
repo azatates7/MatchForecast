@@ -1,5 +1,5 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend/src/i18n/messages.ts ile AYNIDIR (React); birini değiştirince
+ * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
  * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
  * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
@@ -246,6 +246,8 @@ export const tr = {
   'admin.usage.searches': 'Google araması',
   'admin.usage.empty': 'Bu dönemde AI çağrısı yok.',
   'admin.loading': 'Yükleniyor…',
+  'admin.loadFailed': 'Yönetim paneli yüklenemedi; uygulama güncellenmiş olabilir.',
+  'admin.reload': 'Sayfayı yenile',
   'admin.edit': 'Düzenle',
   'admin.view': 'Görüntüle',
   'admin.close': 'Kapat',
@@ -500,10 +502,6 @@ export const tr = {
   'context.scored': '{n} attı',
   'context.conceded': '{n} yedi',
   'context.venueMatches': '({n} maç)',
-  'context.xg': 'xG {for} / {against}',
-  'context.xgHint': 'Beklenen gol (xG): lehine / aleyhine, maç başı',
-  'context.ppda': 'PPDA {n}',
-  'context.ppdaHint': 'PPDA: rakibin pas sayısı / savunma aksiyonu (bu sezon); düşük değer yoğun pres demektir.',
   'context.rest': 'Dinlenme',
   'context.days': '{n} gün',
   'context.previous': '(önceki maç: {name})',
@@ -953,6 +951,8 @@ export const en: Dict = {
   'admin.usage.searches': 'Google searches',
   'admin.usage.empty': 'No AI calls in this period.',
   'admin.loading': 'Loading…',
+  'admin.loadFailed': 'The admin panel could not be loaded; the app may have been updated.',
+  'admin.reload': 'Reload page',
   'admin.edit': 'Edit',
   'admin.view': 'View',
   'admin.close': 'Close',
@@ -1207,10 +1207,6 @@ export const en: Dict = {
   'context.scored': 'scored {n}',
   'context.conceded': 'conceded {n}',
   'context.venueMatches': '({n} matches)',
-  'context.xg': 'xG {for} / {against}',
-  'context.xgHint': 'Expected goals (xG): for / against, per match',
-  'context.ppda': 'PPDA {n}',
-  'context.ppdaHint': 'PPDA: opponent passes per defensive action (this season); lower means more intense pressing.',
   'context.rest': 'Rest',
   'context.days': '{n} days',
   'context.previous': '(previous match: {name})',

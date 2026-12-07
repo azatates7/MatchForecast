@@ -642,7 +642,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * response: [{ league: { name, standings: [[{ rank, team: { id, name, logo }, points, goalsDiff, group, form,
-     * description, all: { played, win, draw, lose, goals: { for, against } } }]] } }]. Her iç dizi bir gruptur.
+     * description, all / home / away: { played, win, draw, lose, goals: { for, against } } }]] } }]. Her iç dizi bir gruptur.
      */
     public static CachedStandings ParseStandingGroups(JsonElement root)
     {
@@ -668,11 +668,19 @@ public sealed class ApiFootballOddsProvider(
         var all = e.TryGetProperty("all", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
         var goals = all.ValueKind == JsonValueKind.Object && all.TryGetProperty("goals", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
         int Num(JsonElement parent, string field) => parent.ValueKind == JsonValueKind.Object ? OptionalInt(parent, field) ?? 0 : 0;
+        VenueRecord? Venue(string field)
+        {
+            if (!e.TryGetProperty(field, out var v) || v.ValueKind != JsonValueKind.Object || OptionalInt(v, "played") is not { } played)
+                return null;
+            var vg = v.TryGetProperty("goals", out var x) && x.ValueKind == JsonValueKind.Object ? x : default;
+            return new VenueRecord(played, Num(vg, "for"), Num(vg, "against"));
+        }
         return new StandingRow(rank, OptionalInt(team, "id"), name, OptionalString(team, "logo"),
             Num(all, "played"), Num(all, "win"), Num(all, "draw"), Num(all, "lose"), Num(goals, "for"), Num(goals, "against"),
             OptionalInt(e, "goalsDiff") ?? 0, OptionalInt(e, "points") ?? 0,
             string.IsNullOrWhiteSpace(OptionalString(e, "form")) ? null : OptionalString(e, "form"),
-            string.IsNullOrWhiteSpace(OptionalString(e, "description")) ? null : OptionalString(e, "description"));
+            string.IsNullOrWhiteSpace(OptionalString(e, "description")) ? null : OptionalString(e, "description"),
+            Home: Venue("home"), Away: Venue("away"));
     }
 
     /*

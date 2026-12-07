@@ -102,14 +102,14 @@ public sealed record RefereeInfo(
 }
 
 /*
- * Takımın bu sezonki güncel formu (eksik oyuncu aramasıyla aynı arama). Team dışındaki her alan bulunamadıysa null'dır (uydurulmaz).
- * - Last5: son 5 resmi maç, en yeni önce, W/D/L harfleriyle (ör. "WWDLW").
- * - Venue*: bu maçtaki sahaya göre; ev sahibi için iç saha, deplasman takımı için deplasman maçları.
- *   VenueMatches bu ortalamaların dayandığı maç sayısı. Xg* aynı maçların beklenen gol (xG) ortalamaları.
+ * Takımın bu sezonki güncel formu. Team dışındaki her alan bulunamadıysa null'dır (uydurulmaz).
+ * - Last5: son 5 resmi maç, en yeni önce, W/D/L harfleriyle (ör. "WWDLW"). API-Football (RecentForm); yoksa Gemini.
+ * - LeaguePosition ve Venue*: API-Football puan durumundan (StandingsForm): sıra ve bu maçtaki sahaya göre (ev sahibi
+ *   için iç saha, deplasman takımı için deplasman) maç sayısı ile maç başına attığı / yediği gol. Tablo yoksa (kupa) null.
  * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
- *   dinlenme süresi bundan kodda hesaplanır. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
- * - Ppda: bu sezon rakibin kendi yarı sahasındaki pas sayısının, takımın savunma aksiyonuna (müdahale, top kapma,
- *   faul) oranı. Düşük değer yoğun pres demektir (ör. 8 yoğun, 15+ pasif). Bulunamadıysa null.
+ *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce
+ *   değilse atılır.
+ * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(
     string Team,
@@ -118,17 +118,13 @@ public sealed record TeamForm(
     int? VenueMatches,
     double? VenueGoalsFor,
     double? VenueGoalsAgainst,
-    double? XgFor,
-    double? XgAgainst,
     DateOnly? LastMatchDate = null,
-    string? LastMatchCompetition = null,
-    double? Ppda = null)
+    string? LastMatchCompetition = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasData => Last5 is not null || LeaguePosition is not null || VenueGoalsFor is not null
-                           || VenueGoalsAgainst is not null || XgFor is not null || XgAgainst is not null
-                           || LastMatchDate is not null || Ppda is not null;
+                           || VenueGoalsAgainst is not null || LastMatchDate is not null;
 }
 
 /// <summary>Aramanın dayandığı web kaynağı (Gemini grounding). Url, Google'ın yönlendirme adresi olabilir.</summary>

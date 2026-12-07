@@ -60,6 +60,12 @@
         <app-admin-panel [me]="user" [tab]="adminRoute().tab" />
       } @loading (minimum 200ms) {
         <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
+      } @error {
+        <!-- Parça indirilemedi (çoğunlukla yeni sürüm yayınlandı, eski sayfa silinen dosyayı istiyor): yenilemek yeter. -->
+        <p class="admin-placeholder" role="alert">
+          {{ i18n.t('admin.loadFailed') }}
+          <button type="button" class="link-btn" (click)="reload()">{{ i18n.t('admin.reload') }}</button>
+        </p>
       }
     } @else {
       <main class="layout">

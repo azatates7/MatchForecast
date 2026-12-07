@@ -7,7 +7,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Last5: başlama saatine kadar (dahil) oynanmış son 5 maç, en yeni önce. Bitmiş maç açılınca maçın kendi sonucu da
  *   girer; ileri tarihli maçta öncesindeki 5 maç. Sonradan oynanan maçlar sayılmaz.
  * - LastMatchDate / LastMatchCompetition: bu maçtan ÖNCEKİ son maç (dinlenme süresi için).
- * Gemini'nin bulduğu diğer alanlar (sıra, iç saha / deplasman ortalamaları, xG, PPDA) korunur. API verisi yoksa
+ * Diğer alanlar (sıra, iç saha / deplasman ortalamaları: StandingsForm) korunur. API verisi yoksa
  * (istek başarısız, takım numarası bilinmiyor) mevcut form olduğu gibi kalır.
  */
 public static class RecentForm
@@ -27,7 +27,7 @@ public static class RecentForm
         var lastCompetition = previous is null ? current?.LastMatchCompetition : previous.Competition;
 
         return current is null
-            ? new TeamForm(team, last5, null, null, null, null, null, null, lastDate, lastCompetition)
+            ? new TeamForm(team, last5, null, null, null, null, lastDate, lastCompetition)
             : current with { Last5 = last5, LastMatchDate = lastDate, LastMatchCompetition = lastCompetition };
     }
 }

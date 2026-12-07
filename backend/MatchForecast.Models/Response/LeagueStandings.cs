@@ -9,6 +9,7 @@ namespace MatchForecast.Models.Response;
 /// <param name="LiveScore">Takımın oynanan maçının anlık skoru, kendi golü önce ("2-1" = önde); canlı maçı yoksa null.</param>
 /// <param name="LiveVs">Canlı maçtaki rakip; LiveMinute: maçın dakikası (devre arasında null olabilir).</param>
 /// <param name="RankChange">Canlı skorlarla sıra değişimi (+ yükseldi, − düştü); canlı maç yoksa null.</param>
+/// <param name="Home">İç saha maçları (maç, attığı, yediği); Away: deplasman. API vermezse null. Form satırı bunlardan hesaplanır.</param>
 public sealed record StandingRow(
     int Rank,
     int? TeamId,
@@ -27,7 +28,12 @@ public sealed record StandingRow(
     string? LiveScore = null,
     string? LiveVs = null,
     int? LiveMinute = null,
-    int? RankChange = null);
+    int? RankChange = null,
+    VenueRecord? Home = null,
+    VenueRecord? Away = null);
+
+// Puan durumundaki iç saha / deplasman bölümü (API-Football standings "home" / "away").
+public sealed record VenueRecord(int Played, int GoalsFor, int GoalsAgainst);
 
 // Live: tabloya ligin oynanan maçlarının anlık skorları işlendi (canlı puan durumu).
 public sealed record LeagueStandings(string League, string? Group, IReadOnlyList<StandingRow> Rows, bool Live = false);

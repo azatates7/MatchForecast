@@ -609,8 +609,8 @@ export interface AbsenceReport {
 }
 
 /**
- * Takımın bu sezonki formu (backend: TeamForm). Bulunamayan alanlar null. last5: en yeni önce W/D/L.
- * venue*: bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman); xg*: aynı maçların xG ortalaması.
+ * Takımın bu sezonki formu (backend: TeamForm; API-Football). Bulunamayan alanlar null. last5: en yeni önce W/D/L.
+ * leaguePosition ve venue*: puan durumundan; venue* bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman).
  * lastMatchDate (YYYY-MM-DD) / lastMatchCompetition: bu maçtan önceki son resmi maç (dinlenme süresi buradan).
  */
 export interface TeamForm {
@@ -620,12 +620,8 @@ export interface TeamForm {
   venueMatches: number | null
   venueGoalsFor: number | null
   venueGoalsAgainst: number | null
-  xgFor: number | null
-  xgAgainst: number | null
   lastMatchDate?: string | null
   lastMatchCompetition?: string | null
-  /** Sezon PPDA (düşük = yoğun pres); bulunamadıysa null */
-  ppda?: number | null
 }
 
 /**

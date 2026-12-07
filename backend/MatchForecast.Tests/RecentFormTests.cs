@@ -53,21 +53,21 @@ public class RecentFormTests
     [Fact]
     public void Apply_IgnoresMatchesAfterKickoff_AndKeepsOtherFields()
     {
-        // Eski bir maç açıldığında sonradan oynanan maçlar sayılmaz; Gemini'nin sıra / xG gibi alanları korunur.
+        // Eski bir maç açıldığında sonradan oynanan maçlar sayılmaz; puan durumundan gelen sıra / saha alanları korunur.
         var recent = new[] { M(30, "L"), M(26, "W"), M(22, "W"), M(18, "D") };
-        var current = new TeamForm("Galatasaray", "LLLLL", 1, 7, 2.4, 0.6, 2.1, 0.8, null, null, 9.1);
+        var current = new TeamForm("Galatasaray", "LLLLL", 1, 7, 2.4, 0.6);
 
         var form = RecentForm.Apply(current, "Galatasaray", recent, Day(24))!;
 
         Assert.Equal("WD", form.Last5);
         Assert.Equal(new DateOnly(2026, 11, 22), form.LastMatchDate);
-        Assert.Equal((1, 2.1, 9.1), (form.LeaguePosition!.Value, form.XgFor!.Value, form.Ppda!.Value));
+        Assert.Equal((1, 7, 2.4), (form.LeaguePosition!.Value, form.VenueMatches!.Value, form.VenueGoalsFor!.Value));
     }
 
     [Fact]
     public void Apply_KeepsCurrent_WhenNoApiData()
     {
-        var current = new TeamForm("Rizespor", "WWDLW", 9, null, null, null, null, null);
+        var current = new TeamForm("Rizespor", "WWDLW", 9, null, null, null);
 
         Assert.Same(current, RecentForm.Apply(current, "Rizespor", [], Day(30)));
         Assert.Null(RecentForm.Apply(null, "Rizespor", [], Day(30)));

@@ -98,14 +98,6 @@ export class ForecastPanel {
     return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  // Form satırı ipucu: xG ve/veya PPDA açıklaması.
-  protected contextHint(c: TeamContext): string | null {
-    const hints = [
-      c.xgFor !== null || c.xgAgainst !== null ? this.i18n.t('context.xgHint') : '',
-      c.ppda !== null ? this.i18n.t('context.ppdaHint') : '',
-    ].filter(Boolean);
-    return hints.length ? hints.join(' ') : null;
-  }
   protected readonly absenceFootnote = absenceFootnote;
   protected readonly hasAbsenceList = hasAbsenceList;
   protected readonly sourceLabel = sourceLabel;
@@ -135,7 +127,7 @@ export class ForecastPanel {
   protected readonly countryLabel = countryLabel;
 
   /*
-   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
+   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları; API-Football) ve dinlenme süresi. Eksik oyuncu
    * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
    */
   protected readonly formLabel = FORM_LABEL;
@@ -159,10 +151,6 @@ export class ForecastPanel {
       const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : '';
       parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`);
     }
-    if (c.xgFor !== null || c.xgAgainst !== null)
-      parts.push(t('context.xg', { for: c.xgFor !== null ? num(c.xgFor) : '–', against: c.xgAgainst !== null ? num(c.xgAgainst) : '–' }));
-    if (c.ppda !== null)
-      parts.push(t('context.ppda', { n: num(c.ppda) }));
     return parts.join(' · ');
   }
 

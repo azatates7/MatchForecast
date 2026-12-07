@@ -125,6 +125,11 @@ export class App {
   protected readonly routeMatchId = computed(() => parseMatchHash(this.hash()));
 
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
+  // Yönetim paneli parçası indirilemediğinde: sayfa yeni sürümle yeniden yüklenir.
+  protected reload(): void {
+    location.reload();
+  }
+
   protected selectMatch(id: number) {
     this.listOpen.set(false);
     if (parseMatchHash(location.hash) === id) this.analyze(id);

@@ -249,6 +249,10 @@ Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
   DB'deki app_settings değeri JSON'u ezer: canlıda DB satırı da güncellenmeli.
 - Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 
+- Form API-Football'dan: son 5 ve dinlenme (`RecentForm`), lig sırası ve iç saha / deplasman ortalamaları puan durumundan
+  (`StandingsForm`, `StandingRow.Home/Away`, `standings:v2`). Gemini formda yalnızca yedek son 5 / son maç ister; xG ve PPDA
+  kaldırıldı. Orta hakem adı API-Football'dan (`MatchSummary.Referee`), VAR/AVAR ve hakem istatistikleri Gemini'den.
+
 Açık / öneri (onay bekleyen):
 - `Absences:ThinkingLevel=low` sonrası eksik/hakem/form kalitesinin izlenmesi.
 - API-Football `injuries` ucu ile arama azaltma; `fixtures?id=` cevabındaki events/statistics'i kullanıp ek istekleri kaldırma.

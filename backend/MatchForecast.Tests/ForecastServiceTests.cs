@@ -479,7 +479,7 @@ public class ForecastServiceTests
             HomeTeamId: 157, AwayTeamId: 159);
         var report = AbsenceReport.UnavailableReport() with
         {
-            Form = [new TeamForm("Bayern München", "WWDLD", 2, null, null, null, null, null), new TeamForm("Hertha BSC", "WWWWW", 1, null, null, null, null, null)]
+            Form = [new TeamForm("Bayern München", "WWDLD", 2, null, null, null), new TeamForm("Hertha BSC", "WWWWW", 1, null, null, null)]
         };
         _mockOdds.Setup(o => o.GetRecentMatchesAsync(157, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { new TeamRecentMatch(kickoff, "DFB Pokal", "W"), new TeamRecentMatch(kickoff.AddDays(-4), "Bundesliga", "W") });

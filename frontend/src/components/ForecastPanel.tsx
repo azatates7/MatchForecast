@@ -288,8 +288,8 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ve xG ortalamaları) ve dinlenme süresi. Eksik oyuncu
- * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+ * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları) ve dinlenme süresi. API-Football'dan
+ * (son maçlar, puan durumu) gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale } = useI18n()
@@ -310,10 +310,6 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
       const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : ''
       parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`)
     }
-    if (c.xgFor !== null || c.xgAgainst !== null)
-      parts.push(t('context.xg', { for: c.xgFor !== null ? num(c.xgFor) : '–', against: c.xgAgainst !== null ? num(c.xgAgainst) : '–' }))
-    if (c.ppda !== null)
-      parts.push(t('context.ppda', { n: num(c.ppda) }))
     return parts.join(' · ')
   }
 
@@ -336,10 +332,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
                     </span>
                   )}
                   {details(c) && (
-                    <span className="context-muted"
-                      title={[c.xgFor !== null || c.xgAgainst !== null ? t('context.xgHint') : '', c.ppda !== null ? t('context.ppdaHint') : ''].filter(Boolean).join(' ') || undefined}>
-                      {details(c)}
-                    </span>
+                    <span className="context-muted">{details(c)}</span>
                   )}
                 </p>
               ))}

@@ -163,36 +163,23 @@ public class MatchDetailsTests
     public void NormalizeFormation_AcceptsOnlyTenOutfieldPlayers(string? input, string? expected) =>
         Assert.Equal(expected, GeminiAbsenceResearcher.NormalizeFormation(input));
 
-    // ---- PPDA ----
+    // ---- İlk 11 ve eksik oyuncu mevkisi ----
 
     [Fact]
-    public void ParseForm_ReadsPpda_WithinRange()
-    {
-        var raw = Json("""
-            [ { "team": "Galatasaray", "last5": "WWDLW", "ppda": 8.7 },
-              { "team": "Fenerbahce", "last5": "WDWWL", "ppda": 95 } ]
-            """);
-
-        var form = GeminiAbsenceResearcher.ParseForm(raw, Match);
-
-        Assert.Equal(8.7, form[0].Ppda);
-        Assert.Null(form[1].Ppda);
-    }
-
-    [Fact]
-    public void Prompt_IncludesPpda_Lineups_AndAbsentPlayerPosition()
+    public void Prompt_IncludesLineups_AndAbsentPlayerPosition_WithoutPpda()
     {
         var lineup = new TeamLineup("Galatasaray", "4-2-3-1",
             Enumerable.Range(1, 11).Select(i => new LineupPlayer($"Gs {i}")).ToList(), TeamLineup.Probable);
         var report = new AbsenceReport(AbsenceReport.Ready,
             [new TeamAbsence("Fenerbahce", "E. Dzeko", TeamAbsence.Injured, LocalizedText.Of("Kas", null), Position: SquadPlayer.Attacker)],
             [], DateTimeOffset.Now,
-            Form: [new TeamForm("Galatasaray", "WWDLW", null, null, null, null, null, null, Ppda: 8.7)],
+            Form: [new TeamForm("Galatasaray", "WWDLW", null, null, null, null)],
             Lineups: [lineup]);
 
         var prompt = ForecastPrompt.BuildUser(Match, report);
 
-        Assert.Contains("PPDA 8,7 (düşük = yoğun pres)", prompt);
+        Assert.DoesNotContain("PPDA", prompt);
+        Assert.DoesNotContain("xG", prompt);
         Assert.Contains("- Galatasaray (muhtemel, 4-2-3-1): Gs 1, Gs 2", prompt);
         Assert.Contains("E. Dzeko (forvet, sakat, Kas)", prompt);
 

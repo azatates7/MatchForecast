@@ -87,13 +87,13 @@ public class ForecastPromptTests
     {
         var form = new[]
         {
-            new TeamForm("Galatasaray", "WWDLW", 2, 8, 2.3, 0.8, 2.1, 0.9),
-            new TeamForm("Fenerbahce", null, 3, null, 1.6, null, null, null)
+            new TeamForm("Galatasaray", "WWDLW", 2, 8, 2.3, 0.8),
+            new TeamForm("Fenerbahce", null, 3, null, 1.6, null)
         };
         var prompt = ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form));
 
-        Assert.Contains("Form (bu sezon, güncel web araması):", Lines(prompt));
-        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç); xG 2,1 / 0,9 (lehine / aleyhine).", Lines(prompt));
+        Assert.Contains("Form (bu sezon, API-Football):", Lines(prompt));
+        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç).", Lines(prompt));
         Assert.Contains("- Fenerbahce: ligde 3. sıra; deplasmanda maç başına 1,6 gol attı.", Lines(prompt));
     }
 
@@ -110,15 +110,15 @@ public class ForecastPromptTests
         var day = DateOnly.FromDateTime(Match.Kickoff.ToLocalTime().DateTime);
         var form = new[]
         {
-            new TeamForm("Galatasaray", null, null, null, null, null, null, null, day.AddDays(-3), "UEFA Avrupa Ligi"),
-            new TeamForm("Fenerbahce", "WWDLW", null, null, null, null, null, null, day.AddDays(-7))
+            new TeamForm("Galatasaray", null, null, null, null, null, day.AddDays(-3), "UEFA Avrupa Ligi"),
+            new TeamForm("Fenerbahce", "WWDLW", null, null, null, null, day.AddDays(-7))
         };
         var lines = Lines(ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form)));
 
         Assert.Contains("Dinlenme (son resmi maçtan bu maça): Galatasaray 3 gün (önceki maç: UEFA Avrupa Ligi); Fenerbahce 7 gün.", lines);
         // Yalnızca dinlenme bilgisi olan takım form bölümüne girmez (eksik oyuncular bölümünde adı geçmesi normal).
         var formSection = lines
-            .SkipWhile(l => l != "Form (bu sezon, güncel web araması):")
+            .SkipWhile(l => l != "Form (bu sezon, API-Football):")
             .Skip(1)
             .TakeWhile(l => l.Length > 0)
             .ToList();
@@ -128,7 +128,7 @@ public class ForecastPromptTests
     [Fact]
     public void BuildUser_OmitsRestLine_WhenNoDates()
     {
-        var form = new[] { new TeamForm("Galatasaray", "WWDLW", 2, null, null, null, null, null) };
+        var form = new[] { new TeamForm("Galatasaray", "WWDLW", 2, null, null, null) };
         var prompt = ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form));
 
         Assert.DoesNotContain("Dinlenme", prompt);

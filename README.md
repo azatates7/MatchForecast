@@ -210,15 +210,16 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    eler. Canlı maçlarda skor ve dakika listede ve tahmin başlığında görünür; frontend listeyi canlı maç varken periyodik
    yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
-   (maç başı kart/penaltı, VAR/AVAR), iki takımın formunu (son 5 maç, sıra, iç saha/deplasman gol ve xG) ve son resmi
-   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
+   (maç başı kart/penaltı, VAR/AVAR; orta hakemin adı API-Football biliyorsa ondan) ve yedek olarak son 5 maçı ve son resmi
+   maç tarihini (dinlenme günü) bulur. Sıra ve iç saha / deplasman gol ortalamaları aramadan istenmez (puan durumundan
+   gelir); xG ve PPDA kaldırıldı. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
    tekrarlamaz. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
    (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
    Aramadan önce iki takımın kadrosu API-Football `/players/squads` ile alınır (Redis `squad:v1:{teamId}`, 7 gün; boş kadro
    1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
    eşlenir (`SquadMatcher`: soyadı + baş harf, tek aday şartı). Eşleşen oyuncu mevki, forma numarası ve fotoğrafla
    gösterilir; eşleşmeyen veya fotoğrafı yüklenemeyen oyuncuda baş harfler görünür. Kadro alınamazsa liste yalnızca adla döner.
-   Aynı aramada takımların sezon **PPDA**'sı (3-30 dışı atılır) ve basının **muhtemel 11**'i istenir (ek arama yok; tam 11
+   Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
    (`lineups:v1:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
@@ -355,8 +356,9 @@ listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken
 uzatma / penaltıda kazanan sayılır), gösterilen maçın başlama saatine göre hesaplanır (`RecentForm`): bitmiş maç açılınca maçın
 kendi sonucu da girer, ileri tarihli maçta öncesindeki 5 maç; sonradan oynanan maçlar sayılmaz. Son maç tarihi (dinlenme süresi)
 bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumada yeniden hesaplanır (önbellekteki form ezilir).
-Gemini'nin formu yalnızca API verisi yoksa kalır; sıra, iç saha / deplasman ortalamaları, xG ve PPDA Gemini'den gelmeye devam
-eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
+Gemini'nin formu yalnızca API verisi yoksa kalır. **Lig sırası ve iç saha / deplasman ortalamaları** API-Football puan
+durumundan (`StandingsForm`; satırlardaki `home` / `away` bölümü, `standings:v2`, 15 dk): ev sahibi için iç saha, deplasman
+takımı için deplasman maçları; tablo yoksa (kupa) boş. xG ve PPDA kaldırıldı. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
 **Analiz süresi:**
 - Düşünme seviyesi: Gemini 3 modelleri varsayılan olarak düşünür (`gemini-3.6-flash`: medium). Tahmin çağrısı

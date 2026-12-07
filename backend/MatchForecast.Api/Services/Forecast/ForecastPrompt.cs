@@ -42,12 +42,9 @@ public static class ForecastPrompt
           hesaba kat; bu bilgiler yoksa lig ortalamasından fazla sapma.
           Hakem satırı yoksa hakem hakkında hiçbir varsayım yapma ve hakemden söz etme.
         - Kullanıcı mesajında form satırları varsa bunlar bu sezonun güncel verisidir; gol beklentisinde kendi genel
-          bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol/xG ortalamalarını
-          rakibin yediği gol/xG ile birlikte değerlendir; xG varsa gerçekleşen golden daha güvenilir say. Son 5 maç ve lig
-          sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme. Az maça (ör. 5'ten az) dayanan ortalamaları lig
-          ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma. PPDA varsa pres yoğunluğunu gösterir
-          (düşük = yoğun pres): yoğun pres yapan takım rakibin hücum kurgusunu bozar ve top kazanıp pozisyon üretir; etkisini
-          xG kadar büyük sayma.
+          bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol ortalamalarını rakibin
+          yediği gol ile birlikte değerlendir. Son 5 maç ve lig sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme.
+          Az maça (ör. 5'ten az) dayanan ortalamaları lig ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma.
         - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
           hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
         - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
@@ -130,7 +127,7 @@ public static class ForecastPrompt
 
     /*
      * Yalnızca bulunan alanlar yazılır; hiç form verisi yoksa bölüm eklenmez. Ör:
-     * "- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç); xG 2,1 / 0,9."
+     * "- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç)."
      */
     private static void AppendForm(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamForm>? form)
     {
@@ -155,10 +152,6 @@ public static class ForecastPrompt
                 if (f.VenueGoalsAgainst is { } ga) goals.Add($"{N(ga)} yedi");
                 parts.Add($"{venue} maç başına {string.Join(", ", goals)}{(f.VenueMatches is { } m ? $" ({m} maç)" : "")}");
             }
-            if (f.XgFor is not null || f.XgAgainst is not null)
-                parts.Add($"xG {(f.XgFor is { } xf ? N(xf) : "?")} / {(f.XgAgainst is { } xa ? N(xa) : "?")} (lehine / aleyhine)");
-            if (f.Ppda is { } ppda)
-                parts.Add($"PPDA {N(ppda)} (düşük = yoğun pres)");
             // Yalnızca dinlenme bilgisi olan takım form satırına girmez (o bilgi AppendRest'te).
             if (parts.Count > 0)
                 lines.Add($"- {f.Team}: {string.Join("; ", parts)}.");
@@ -166,7 +159,7 @@ public static class ForecastPrompt
         if (lines.Count == 0)
             return;
 
-        sb.AppendLine("Form (bu sezon, güncel web araması):");
+        sb.AppendLine("Form (bu sezon, API-Football):");
         lines.ForEach(l => sb.AppendLine(l));
         sb.AppendLine();
     }

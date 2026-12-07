@@ -322,8 +322,13 @@ public sealed class ForecastService(
             return report;
         var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
-        return ApplyRecentForm(match, report, await home, await away);
+        var standings = StandingsAsync(match, ct);
+        return ApplyRecentForm(match, report, await home, await away, await standings);
     }
+
+    // Maçın liginin puan durumu (sıra, iç saha / deplasman ortalamaları için); yoksa ya da istek başarısızsa null (fail-open).
+    private Task<LeagueStandings?> StandingsAsync(MatchSummary match, CancellationToken ct) =>
+        FailOpenAsync(() => odds.GetStandingsAsync(match, ct), "standings", match.Id);
 
     // Takımın oynanmış son maçları; takım numarası yoksa ya da istek başarısızsa boş (fail-open).
     private async Task<IReadOnlyList<TeamRecentMatch>> RecentMatchesAsync(int? teamId, int fixtureId, CancellationToken ct)
@@ -333,24 +338,28 @@ public sealed class ForecastService(
         return await FailOpenAsync(() => odds.GetRecentMatchesAsync(id, ct), "form", fixtureId) ?? [];
     }
 
+    /*
+     * Form API-Football'dan: son 5 maç ve dinlenme (RecentForm, takımın oynanmış maçları), sıra ve iç saha / deplasman
+     * ortalamaları (StandingsForm, puan durumu). Veri yoksa Gemini'nin bulduğu (son 5, son maç) olduğu gibi kalır.
+     */
     private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
-        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away)
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null)
     {
-        if (home.Count == 0 && away.Count == 0)
+        if (home.Count == 0 && away.Count == 0 && standings is null)
             return report;
 
         var form = (report?.Form ?? []).ToList();
-        void Set(string team, IReadOnlyList<TeamRecentMatch> recent, int order)
+        void Set(string team, int? teamId, IReadOnlyList<TeamRecentMatch> recent, bool isHome)
         {
             var i = form.FindIndex(f => f.Team == team);
-            var updated = RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff);
+            var updated = StandingsForm.Apply(RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff), team, teamId, standings, isHome);
             if (updated is null)
                 return;
             if (i >= 0) form[i] = updated;
-            else form.Insert(Math.Min(order, form.Count), updated);
+            else form.Insert(Math.Min(isHome ? 0 : 1, form.Count), updated);
         }
-        Set(match.HomeTeam, home, 0);
-        Set(match.AwayTeam, away, 1);
+        Set(match.HomeTeam, match.HomeTeamId, home, true);
+        Set(match.AwayTeam, match.AwayTeamId, away, false);
         return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
     }
 
@@ -478,6 +487,7 @@ public sealed class ForecastService(
         var absencesTask = GetAbsencesAsync(match, ct);
         var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
+        var standingsTask = StandingsAsync(match, ct);
         var lineupsTask = GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
@@ -486,8 +496,9 @@ public sealed class ForecastService(
         async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, ct);
         var marketTask = GetMarketOddsAsync(fixtureId, ct);
 
-        // Form (son 5 maç, son maç tarihi) API-Football'dan; prompt'a da bu girer.
-        var absences = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask) ?? AbsenceReport.UnavailableReport();
+        // Form (son 5 maç, son maç tarihi, sıra, iç saha / deplasman ortalamaları) API-Football'dan; prompt'a da bu girer.
+        var absences = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask, await standingsTask)
+                       ?? AbsenceReport.UnavailableReport();
         var lineups = await lineupsTask;
         var conditions = await weatherTask;
         var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions), ct)).Text;

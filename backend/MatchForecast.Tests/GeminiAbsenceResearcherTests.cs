@@ -397,22 +397,21 @@ public class GeminiAbsenceResearcherTests
     }
 
     [Fact]
-    public void ParseForm_MapsTeams_NormalizesLast5_AndDropsImplausibleNumbers()
+    public void ParseForm_MapsTeams_NormalizesLast5_AndIgnoresStandingsFields()
     {
+        // Sıra ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir: modelin yazdığı değerler alınmaz.
         var form = GeminiAbsenceResearcher.ParseForm(Referee("""
             [ { "team": "Trabzonspor A.Ş.", "last5": "G, G, B, M, G", "leaguePosition": 3, "venueMatches": "7",
-                "venueGoalsFor": 1.4, "venueGoalsAgainst": 1.1, "xgFor": 1.3, "xgAgainst": 9.0 },
-              { "team": "CSKA Sofia", "last5": "WWDLW", "leaguePosition": 2, "venueMatches": 8, "venueGoalsFor": 2.1,
-                "venueGoalsAgainst": 0.6, "xgFor": null, "xgAgainst": null },
+                "venueGoalsFor": 1.4, "venueGoalsAgainst": 1.1, "xgFor": 1.3 },
+              { "team": "CSKA Sofia", "last5": "WWDLW" },
               { "team": "Başka Takım", "last5": "WWWWW" } ]
             """), Match(DateTimeOffset.Now));
 
         // Ev sahibi önce; tanınmayan takım atılır.
         Assert.Equal(new[] { "CSKA Sofia", "Trabzonspor" }, form.Select(f => f.Team));
         var away = form[1];
-        Assert.Equal(("WWDLW", 3, 7, 1.4, 1.1, 1.3), (away.Last5, away.LeaguePosition, away.VenueMatches, away.VenueGoalsFor, away.VenueGoalsAgainst, away.XgFor));
-        Assert.Null(away.XgAgainst); // maç başı 9 xG makul değil
-        Assert.Null(form[0].XgFor);
+        Assert.Equal("WWDLW", away.Last5);
+        Assert.Equal((null, null, null, null), (away.LeaguePosition, away.VenueMatches, away.VenueGoalsFor, away.VenueGoalsAgainst));
     }
 
     [Fact]
@@ -460,7 +459,8 @@ public class GeminiAbsenceResearcherTests
 
         Assert.Single(bodies); // ek arama yok
         var f = Assert.Single(report.Form!);
-        Assert.Equal(("Trabzonspor", "WDW", 4), (f.Team, f.Last5, f.LeaguePosition));
+        // Sıra API-Football puan durumundan gelir (StandingsForm): modelin yazdığı leaguePosition alınmaz.
+        Assert.Equal(("Trabzonspor", "WDW", (int?)null), (f.Team, f.Last5, f.LeaguePosition));
     }
 
     // ---- Kadro: mevki ve fotoğraf ----

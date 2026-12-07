@@ -39,16 +39,16 @@ public interface IAbsenceResearcher
  *   ad oradan verilir ve ekranda o ad gösterilir; modelin bulduğu hakem farklı kişiyse istatistikleri kullanılmaz.
  *   Hakem bulunamazsa Referee null'dır; makul aralık dışındaki sayılar atılır. Hakem kısmı ayrıştırılamazsa eksik oyuncu
  *   listesi yine kullanılır.
- * - Form: aynı aramada (ek maliyet yok) iki takımın son 5 maçı, lig sırası, bu maçtaki sahaya göre gol ve xG ortalamaları
- *   istenir. Makul aralık dışındaki sayılar atılır; hiç verisi olmayan takım listeye girmez. Ayrıştırılamazsa form boş
- *   kalır, eksik oyuncu ve hakem bilgisi yine kullanılır.
+ * - Form: aynı aramada yalnızca son 5 maç ve önceki maç istenir (API-Football'un verisi yoksa yedek; ForecastService
+ *   API'den gelenle değiştirir). Lig sırası ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir
+ *   (StandingsForm); xG ve PPDA kaldırıldı. Hiç verisi olmayan takım listeye girmez. Ayrıştırılamazsa form boş kalır,
+ *   eksik oyuncu ve hakem bilgisi yine kullanılır.
  * - Dinlenme: aynı aramada her takımın bir önceki resmi maçının tarihi ve turnuvası istenir (ek maliyet yok). Gün farkı
  *   modele bırakılmaz, prompt hazırlanırken kodda hesaplanır; maçtan sonraki veya 30 günden eski tarih atılır.
  * - Kadro: arama öncesi iki takımın kadrosu (API-Football /players/squads, takım başına haftada bir istek) prompt'a
  *   "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir
  *   (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata)
  *   liste eskisi gibi yalnızca adla döner (fail-open).
- * - PPDA: aynı aramada form ile birlikte takımın sezon PPDA değeri istenir (3-30 aralığı dışı atılır).
  * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır;
  *   oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  */
@@ -136,13 +136,6 @@ public sealed class GeminiAbsenceResearcher(
 
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
         - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
-        - leaguePosition: lig tablosundaki güncel sırası (lig dışı turnuvadaysa kendi ligindeki sırası).
-        - venueMatches, venueGoalsFor, venueGoalsAgainst: bu maçtaki sahaya göre; ev sahibi için İÇ SAHA, deplasman takımı
-          için DEPLASMAN lig maçları. Maç sayısı ile maç başına attığı ve yediği gol ortalaması.
-        - xgFor, xgAgainst: aynı maçların maç başına beklenen gol (xG) ortalaması (FBref, Understat, Sofascore, FotMob vb.).
-          Bulamazsan null yaz.
-        - ppda: takımın bu sezonki PPDA değeri (rakibin pas sayısı / savunma aksiyonu; düşük = yoğun pres; FBref, Understat,
-          Opta, WhoScored vb.). Bulamazsan null yaz; tahmin etme.
         - lastMatchDate: takımın BU MAÇTAN HEMEN ÖNCEKİ resmi maçının tarihi, "yyyy-MM-dd" (lig, kupa, Avrupa kupaları
           dahil; hazırlık maçları hariç). Bu maçtan önce oynanacak, fikstürde planlı bir maçı varsa onun tarihini yaz. lastMatchCompetition: o maçın turnuvası (ör. "UEFA Avrupa Ligi", "Türkiye Kupası").
           Emin değilsen ikisini de null yaz.
@@ -159,9 +152,7 @@ public sealed class GeminiAbsenceResearcher(
         { "players": [ { "team": "...", "player": "...", "playerId": 123, "status": "Suspended|NotInSquad|Injured|Doubtful", "reason": "...", "reasonEn": "..." } ],
           "referee": { "name": "...", "matches": 12, "yellowPerMatch": 4.8, "redPerMatch": 0.2, "penaltiesPerMatch": 0.3,
                        "foulsPerMatch": 27.5, "style": "...", "styleEn": "...", "var": "...", "avar": "...", "country": "Turkey" },
-          "form": [ { "team": "...", "last5": "WWDLW", "leaguePosition": 3, "venueMatches": 8, "venueGoalsFor": 2.1,
-                      "venueGoalsAgainst": 0.9, "xgFor": 1.9, "xgAgainst": 1.0, "ppda": 9.8, "lastMatchDate": "2026-01-15",
-                      "lastMatchCompetition": "..." } ],
+          "form": [ { "team": "...", "last5": "WWDLW", "lastMatchDate": "2026-01-15", "lastMatchCompetition": "..." } ],
           "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
           "broadcast": "beIN SPORTS 1",
           "globalInterest": 80,
@@ -204,7 +195,7 @@ public sealed class GeminiAbsenceResearcher(
         TimeSpan ttl;
         try
         {
-            // VAR/AVAR yalnızca bu aramada aranır; bulunamazsa ayrıca aranmaz (maç öncesi yenilemede tekrar taranır).
+            // VAR/AVAR yalnızca bu aramada aranır; bulunamazsa ayrıca aranmaz (maç öncesi yenileme aramayı tekrarlamaz).
             report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, ct);
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
@@ -488,19 +479,14 @@ public sealed class GeminiAbsenceResearcher(
             {
                 var lastMatch = ParseLastMatchDate(x.f.LastMatchDate, matchDay);
                 var competition = x.f.LastMatchCompetition?.Trim();
+                // Sıra ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir (StandingsForm); burada boş.
                 return new TeamForm(
                     x.Team!,
                     NormalizeLast5(x.f.Last5),
-                    x.f.LeaguePosition is >= 1 and <= 40 ? (int)Math.Round(x.f.LeaguePosition.Value) : null,
-                    x.f.VenueMatches is >= 1 and <= 60 ? (int)Math.Round(x.f.VenueMatches.Value) : null,
-                    InRange(x.f.VenueGoalsFor, 0, 6),
-                    InRange(x.f.VenueGoalsAgainst, 0, 6),
-                    InRange(x.f.XgFor, 0, 5),
-                    InRange(x.f.XgAgainst, 0, 5),
+                    null, null, null, null,
                     lastMatch,
                     // Turnuva adı yalnızca geçerli tarihle birlikte anlamlı; aşırı uzun metin atılır.
-                    lastMatch is not null && competition is { Length: > 0 and <= 60 } ? competition : null,
-                    InRange(x.f.Ppda, 3, 30));
+                    lastMatch is not null && competition is { Length: > 0 and <= 60 } ? competition : null);
             })
             .Where(f => f.HasData)
             .DistinctBy(f => f.Team)
@@ -786,9 +772,7 @@ public sealed class GeminiAbsenceResearcher(
         string[] unknown = ["null", "none", "unknown", "bilinmiyor", "belli değil", "yok", "n/a"];
         return unknown.Contains(s, StringComparer.OrdinalIgnoreCase) ? null : s;
     }
-    private sealed record RawForm(string? Team, string? Last5, double? LeaguePosition, double? VenueMatches,
-        double? VenueGoalsFor, double? VenueGoalsAgainst, double? XgFor, double? XgAgainst,
-        string? LastMatchDate = null, string? LastMatchCompetition = null, double? Ppda = null);
+    private sealed record RawForm(string? Team, string? Last5, string? LastMatchDate = null, string? LastMatchCompetition = null);
     private sealed record RawReferee(string? Name, double? Matches, double? YellowPerMatch, double? RedPerMatch,
         double? PenaltiesPerMatch, double? FoulsPerMatch, string? Style, string? StyleEn, string? Var = null, string? Avar = null,
         string? Country = null);

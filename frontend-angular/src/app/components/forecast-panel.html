@@ -113,7 +113,10 @@
       <p class="note">{{ closedNote(c) }}</p>
       <!-- Bitmiş maçta oyuncu puanları (herkese açık); puan yoksa bölüm görünmez. -->
       @if (c === 'finished') {
-        <app-player-ratings [match]="m" />
+        <!-- Ayrı parça (lazy chunk): yalnızca bitmiş maçta indirilir, ilk yükleme küçük kalır. -->
+        @defer {
+          <app-player-ratings [match]="m" />
+        }
       }
       <!-- Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
            herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. -->
@@ -123,7 +126,10 @@
     }
 
     @if (closed() ? null : forecast(); as fc) {
-      <app-second-half-panel [match]="m" [forecast]="fc" (updated)="forecastUpdate.emit($event)" />
+      <!-- Ayrı parça (lazy chunk): tahmin açıldıktan sonra indirilir, ilk yükleme küçük kalır. -->
+      @defer {
+        <app-second-half-panel [match]="m" [forecast]="fc" (updated)="forecastUpdate.emit($event)" />
+      }
     }
 
     @if (loading() && !closed()) {
@@ -181,7 +187,7 @@
                         </span>
                       }
                       @if (contextDetails(c); as details) {
-                        <span class="context-muted" [attr.title]="contextHint(c)">{{ details }}</span>
+                        <span class="context-muted">{{ details }}</span>
                       }
                     </p>
                   }
