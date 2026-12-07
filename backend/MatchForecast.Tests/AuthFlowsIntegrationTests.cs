@@ -55,6 +55,13 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
         // Kod tek kullanımlıktır.
         Assert.Equal(HttpStatusCode.BadRequest,
             (await client.PostAsJsonAsync("/api/auth/register/verify", new VerifyRegistrationRequest(email, code))).StatusCode);
+
+        // Kayıt tamamlanınca hoş geldin e-postası gider (arka planda, kullanıcı adıyla).
+        var sent = ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent;
+        for (var i = 0; i < 50 && !sent.Any(m => m.To == email && !Regex.IsMatch(m.Subject, @"\d{6}")); i++)
+            await Task.Delay(100);
+        var welcome = sent.Single(m => m.To == email && !Regex.IsMatch(m.Subject, @"\d{6}"));
+        Assert.Contains("newuser", welcome.Body);
     }
 
     [Fact]
@@ -100,7 +107,7 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
     // Kod e-posta konusunda ve gövdesinde 6 hane olarak gider.
     private static string SentCode(WebApplicationFactory<Program> testFactory, string email)
     {
-        var mail = ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent.Last(m => m.To == email);
+        var mail = ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent.Last(m => m.To == email && Regex.IsMatch(m.Subject, @"\d{6}"));
         return Regex.Match(mail.Subject, @"\d{6}").Value;
     }
 
@@ -170,6 +177,12 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
         Assert.Equal(FakeGoogleIdTokenValidator.User.Email, user.Email);
         Assert.True(user.EmailConfirmed);
         Assert.Single(user.Logins);
+
+        // Hoş geldin e-postası yalnızca hesap ilk açıldığında gider (ikinci giriş yeni kayıt değildir).
+        var mail = await ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).WaitForBodyAsync(user.Email);
+        Assert.Contains(FakeGoogleIdTokenValidator.User.Name, mail); // Google kaydında kullanıcı adı değil, ad ve Google ile giriş yazılır
+        await Task.Delay(200);
+        Assert.Single(((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent, m => m.To == user.Email);
     }
 
     [Fact]

@@ -362,7 +362,63 @@ public sealed partial class AuthService(
             return (null, await TakenErrorAsync(pending.UserName, pending.Email, ct) ?? UserNameTaken);
         }
 
+        SendWelcomeEmail(user, viaGoogle: false);
         return (await IssueTokensAsync(user, ct), null);
+    }
+
+    /*
+     * İlk kayıttan sonra hoş geldin e-postası (e-posta kaydı kod doğrulanınca, Google kaydı hesap ilk açıldığında; mevcut
+     * hesaba Google bağlamak yeni kayıt sayılmaz). Arka planda gönderilir: SMTP yavaşlığı / hatası kaydı ve girişi bekletmez,
+     * hata yalnızca loglanır. Dil, isteği yapan sayfanın dilidir (Accept-Language).
+     */
+    private void SendWelcomeEmail(User user, bool viaGoogle)
+    {
+        if (string.IsNullOrWhiteSpace(user.Email))
+            return;
+        var english = Lang.IsEnglish;
+        var name = WebUtility.HtmlEncode(user.DisplayName ?? user.UserName);
+        var userName = WebUtility.HtmlEncode(user.UserName);
+        var baseUrl = authOptions.Value.PasswordResetUrl.TrimEnd('/');
+        var site = WebUtility.HtmlEncode($"{baseUrl}/?lang={(english ? "en" : "tr")}");
+        var siteText = WebUtility.HtmlEncode(baseUrl.Replace("https://", "").Replace("http://", ""));
+        var signIn = english
+            ? viaGoogle ? "You can sign in with your Google account." : $"You can sign in with your user name <b>{userName}</b> or your e-mail address."
+            : viaGoogle ? "Google hesabınla giriş yapabilirsin." : $"Kullanıcı adın <b>{userName}</b> ya da e-posta adresinle giriş yapabilirsin.";
+        var subject = english ? "Welcome to Match Forecast" : "Maç Analiz'e hoş geldin";
+        var body = english
+            ? $"""
+                <p>Hello {name},</p>
+                <p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>
+                <p>{signIn}</p>
+                <p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>
+                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Go to Match Forecast</a></p>
+                <p>Site address: <a href="{site}">{siteText}</a></p>
+                <p style="color:#777;font-size:12px">Forecasts are probability estimates; they do not guarantee results and are not betting advice. If you did not create this account, please reply to this e-mail.</p>
+                """
+            : $"""
+                <p>Merhaba {name},</p>
+                <p>Maç Analiz hesabın başarıyla oluşturuldu. Kayıt olduğun için teşekkürler!</p>
+                <p>{signIn}</p>
+                <p>Her gün popüler maçlar için istatistiğe dayalı tahminleri, canlı skorları, puan durumunu ve oyuncu puanlarını bulabilirsin.</p>
+                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Maç Analiz'e git</a></p>
+                <p>Site adresi: <a href="{site}">{siteText}</a></p>
+                <p style="color:#777;font-size:12px">Tahminler olasılık tahminidir; sonuç garantisi vermez ve bahis tavsiyesi değildir. Bu hesabı sen açmadıysan bu e-postayı yanıtlayarak bize bildir.</p>
+                """;
+
+        // IEmailSender singleton; istek bittikten sonra DbContext'e dokunmadan çalışır.
+        var to = user.Email;
+        var userId = user.Id;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await emailSender.SendAsync([to], subject, body, isHtml: true, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Hoş geldin e-postası gönderilemedi. UserId: {UserId}", userId);
+            }
+        }, CancellationToken.None);
     }
 
     private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
@@ -388,6 +444,7 @@ public sealed partial class AuthService(
             .FirstOrDefaultAsync(x => x.Provider == GoogleProvider && x.ProviderKey == google.Subject, ct);
 
         User user;
+        var created = false;
         if (login is not null)
         {
             user = login.User;
@@ -403,6 +460,7 @@ public sealed partial class AuthService(
             if (existing is { EmailConfirmed: false })
                 await DetachUnverifiedCredentialsAsync(existing, ct);
 
+            created = existing is null;
             user = existing ?? await CreateGoogleUserAsync(google, email, ct);
             user.EmailConfirmed = true;
             user.Logins.Add(new UserLogin
@@ -418,6 +476,8 @@ public sealed partial class AuthService(
             return LoginOutcome.Failed;
 
         await db.SaveChangesAsync(ct); // Yeni kullanıcıysa Id oluşsun.
+        if (created && user.IsActive)
+            SendWelcomeEmail(user, viaGoogle: true);
         // Google girişi şifre kilidine takılmaz (şifre denemesi değil), ama 2FA açıksa kod yine istenir.
         return await FirstFactorPassedAsync(user, ct);
     }

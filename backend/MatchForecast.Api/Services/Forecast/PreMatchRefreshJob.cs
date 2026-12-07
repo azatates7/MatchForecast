@@ -47,10 +47,10 @@ public sealed class PreMatchRefreshJob(
     public const string Cron = "*/5 * * * *";
     public static readonly TimeSpan MinLead = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DoneTtl = TimeSpan.FromHours(6);
-    public const string RunningKey = "jobs:pre-match:running";
+    public const string RunningKey = CacheKeys.PreMatchRunning;
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(30);
 
-    public static string DoneKey(int fixtureId) => $"jobs:pre-match:done:{fixtureId}";
+    public static string DoneKey(int fixtureId) => CacheKeys.PreMatchDone(fixtureId);
 
     public static void Register(IRecurringJobManager jobs, ForecastOptions options)
     {

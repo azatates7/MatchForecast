@@ -182,4 +182,32 @@ public class PredictionSelectorTests
         Assert.Equal("Ev sahibi içeride etkili.", picks.Single(p => p.Label.Tr == "Ev 0.5 Üst").Reasoning.Tr);
         Assert.Equal("Ev sahibi içeride etkili. Deplasman hücumu zayıf.", picks.Single(p => p.Label.Tr == "ÇŞ 1X").Reasoning.Tr);
     }
+
+    // "İY gol olur / olmaz" ayrı grupta: İY 1.5 alt/üst ile birlikte seçilebilir (önceden aynı gruptaydı).
+    [Fact]
+    public void Select_FirstHalfGoal_IsSeparateFromFirstHalfLines()
+    {
+        var picks = PredictionSelector.Select(Build(Sample()), new ForecastOptions { MinPickProbability = 0, MaxPickProbability = 100, PredictionCount = 30 });
+
+        var goal = picks.Single(p => p.Label.Tr == "İY gol olur");
+        Assert.Contains(picks, p => p.Label.Tr == "İY 1.5 Alt");
+        Assert.Equal(("Goals Over/Under First Half", "Over 0.5", "HT goal: Yes"), (goal.Market, goal.Selection, goal.Label.En));
+        Assert.DoesNotContain(picks, p => p.Label.Tr == "İY 0.5 Üst");
+    }
+
+    // Karşılıklı gol yalnızca %52 ve üzerindeyse listeye girer (Forecast:BttsMinProbability); diğer seçenekler %51'de kalabilir.
+    [Theory]
+    [InlineData(1.6, 1.0)]
+    [InlineData(1.5, 1.3)]
+    [InlineData(1.8, 1.4)]
+    [InlineData(1.2, 0.6)]
+    public void Select_BothTeamsScore_RequiresMinimum(double home, double away)
+    {
+        var opt = new ForecastOptions { MinPickProbability = 0, MaxPickProbability = 100, PredictionCount = 30 };
+        var picks = PredictionSelector.Select(Build(Sample(home, away, firstHalf: 1.0)), opt);
+
+        Assert.All(picks.Where(p => p.Market == "Both Teams Score"), p => Assert.True(p.Confidence >= 52, $"{p.Label.Tr} %{p.Confidence}"));
+        var loose = PredictionSelector.Select(Build(Sample(home, away, firstHalf: 1.0)), new ForecastOptions { MinPickProbability = 0, MaxPickProbability = 100, PredictionCount = 30, BttsMinProbability = 0 });
+        Assert.All(loose.Where(p => p.Market == "Both Teams Score"), p => Assert.True(p.Confidence >= opt.MinShownProbability));
+    }
 }

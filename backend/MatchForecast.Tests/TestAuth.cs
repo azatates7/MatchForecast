@@ -128,12 +128,12 @@ internal sealed class FakeEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    // Şifre sıfırlama e-postası arka planda gönderildiği için kısa bir süre beklenir.
-    public async Task<string> WaitForBodyAsync(string to)
+    // Şifre sıfırlama e-postası arka planda gönderildiği için kısa bir süre beklenir (konu süzgeci isteğe bağlı).
+    public async Task<string> WaitForBodyAsync(string to, string? subjectContains = null)
     {
         for (var i = 0; i < 50; i++)
         {
-            var mail = Sent.FirstOrDefault(m => m.To == to);
+            var mail = Sent.FirstOrDefault(m => m.To == to && (subjectContains is null || m.Subject.Contains(subjectContains)));
             if (mail.Body is not null)
                 return mail.Body;
             await Task.Delay(100);

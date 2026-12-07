@@ -42,7 +42,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
-        var key = $"fixtures:{date:yyyy-MM-dd}";
+        var key = CacheKeys.Fixtures(date);
         var cached = await cache.GetAsync<List<MatchSummary>>(key);
         if (cached is not null)
             return cached;
@@ -78,7 +78,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
     {
-        var key = $"fixture:{fixtureId}";
+        var key = CacheKeys.Fixture(fixtureId);
         var cached = await cache.GetAsync<MatchSummary>(key);
         if (cached is not null)
             return cached;
@@ -112,7 +112,7 @@ public sealed class ApiFootballOddsProvider(
     // Oran yoksa (ör. alt lig, çok uzak tarih) boş sonuç da önbelleğe alınır; aynı maç için tekrar tekrar istek yapılmaz.
     public async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
     {
-        var key = $"odds:v2:{fixtureId}"; // v2: ilk yarı sonucu (First Half Winner) oranları
+        var key = CacheKeys.Odds(fixtureId);
         var cached = await cache.GetAsync<MarketOdds>(key);
         if (cached is not null)
             return cached.Bookmakers == 0 ? null : cached;
@@ -125,7 +125,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct)
     {
-        var key = $"squad:v1:{teamId}";
+        var key = CacheKeys.Squad(teamId);
         var cached = await cache.GetAsync<List<SquadPlayer>>(key);
         if (cached is not null)
             return cached;
@@ -138,7 +138,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<string?> GetCoachAsync(int teamId, CancellationToken ct)
     {
-        var key = $"coach:v2:{teamId}"; // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk")
+        var key = CacheKeys.Coach(teamId);
         var cached = await cache.GetAsync<CachedCoach>(key);
         if (cached is not null)
             return cached.Name;
@@ -210,7 +210,7 @@ public sealed class ApiFootballOddsProvider(
 
     public async Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct)
     {
-        var key = $"lineups:v1:{fixtureId}";
+        var key = CacheKeys.Lineups(fixtureId);
         var cached = await cache.GetAsync<List<TeamLineup>>(key);
         if (cached is not null)
             return cached;
@@ -269,7 +269,7 @@ public sealed class ApiFootballOddsProvider(
      */
     public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
     {
-        var key = $"team-recent:v1:{teamId}";
+        var key = CacheKeys.TeamRecent(teamId);
         var cached = await cache.GetAsync<List<TeamRecentMatch>>(key);
         if (cached is not null)
             return cached;
@@ -337,7 +337,7 @@ public sealed class ApiFootballOddsProvider(
         if (!finished && !MatchStatus.IsLive(match.Status))
             return null;
 
-        var key = $"statistics:v1:{match.Id}";
+        var key = CacheKeys.Statistics(match.Id);
         var cached = await cache.GetAsync<MatchStatistics>(key);
         if (cached is not null)
             return cached;
@@ -399,7 +399,7 @@ public sealed class ApiFootballOddsProvider(
         if (!MatchStatus.IsFinished(match.Status))
             return null;
 
-        var key = $"player-ratings:v4:{match.Id}"; // v4: oyundan çıkma / girme dakikası ve atılma (olaylardan)
+        var key = CacheKeys.PlayerRatings(match.Id);
         var cached = await cache.GetAsync<CachedRatings>(key);
         if (cached is not null)
             return cached.Ratings;
@@ -487,7 +487,7 @@ public sealed class ApiFootballOddsProvider(
      */
     public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken ct)
     {
-        var key = $"player-names:v1:{teamId}:{season}";
+        var key = CacheKeys.PlayerNames(teamId, season);
         var cached = await cache.GetAsync<Dictionary<int, string>>(key);
         if (cached is not null)
             return cached;
@@ -619,13 +619,13 @@ public sealed class ApiFootballOddsProvider(
         // Lig / sezon bilgisi eklenmeden önce önbelleğe yazılmış maç: kayıt silinip fikstür yeniden alınır.
         if (match.LeagueId is null || match.Season is null)
         {
-            await cache.RemoveAsync($"fixture:{match.Id}");
+            await cache.RemoveAsync(CacheKeys.Fixture(match.Id));
             match = await GetMatchAsync(match.Id, ct) ?? match;
         }
         if (match.LeagueId is not { } league || match.Season is not { } season)
             return null;
 
-        var key = $"standings:v1:{league}:{season}";
+        var key = CacheKeys.Standings(league, season);
         var cached = await cache.GetAsync<CachedStandings>(key);
         if (cached is null)
         {
@@ -750,7 +750,7 @@ public sealed class ApiFootballOddsProvider(
         if (!finished && !MatchStatus.IsLive(match.Status))
             return [];
 
-        var key = $"events:v1:{match.Id}";
+        var key = CacheKeys.Events(match.Id);
         var cached = await cache.GetAsync<List<MatchEvent>>(key);
         if (cached is not null)
             return cached;

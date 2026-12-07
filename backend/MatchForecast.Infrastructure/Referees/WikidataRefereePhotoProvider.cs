@@ -36,7 +36,7 @@ public sealed class WikidataRefereePhotoProvider(
         if (name.Length < 3)
             return null;
 
-        var key = $"referee-photo:v1:{name.ToLowerInvariant()}";
+        var key = CacheKeys.RefereePhoto(name);
         var cached = await cache.GetAsync<CachedPhoto>(key);
         if (cached is not null)
             return cached.Photo;

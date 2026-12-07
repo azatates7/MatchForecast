@@ -1300,3 +1300,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .rating-on { color: #1e9e6a; font-weight: 700; }
 .rating-out { color: #e0693f; font-weight: 700; }
 .rating-red-inline { display: inline-block; width: 0.45rem; height: 0.65rem; border-radius: 1px; background: #e03b3b; }
+
+/* Maçın oyuncusu: fotoğrafın sol üstünde (sahada) ve adın yanında (listede) altın yıldız; kırmızı kart solda ortaya iner. */
+.rating-motm { position: absolute; left: -0.55rem; top: -0.45rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: #f2b705; color: #3a2a00; font-size: 0.7rem; line-height: 1.05rem; text-align: center; box-shadow: 0 0 0 2px rgba(6, 28, 15, 0.85); }
+.rating-motm ~ .rating-red { top: 0.55rem; }
+.rating-motm-inline { flex: none; color: #f2b705; font-size: 0.95rem; line-height: 1; }

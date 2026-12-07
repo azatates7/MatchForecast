@@ -184,7 +184,7 @@ public sealed class GeminiAbsenceResearcher(
 
         // Ön bilgi maç günü taramasından ayrı anahtarda tutulur: maç günü ilk istekte liste yeniden taranır.
         var preliminary = daysAhead > 0;
-        var key = preliminary ? $"absences:v1:pre:{match.Id}" : MatchDayCacheKey(match.Id);
+        var key = preliminary ? CacheKeys.AbsencesPreliminary(match.Id) : MatchDayCacheKey(match.Id);
         var cached = await cache.GetAsync<AbsenceReport>(key);
         if (cached is not null)
             return cached;
@@ -225,7 +225,7 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     // Maç günü raporunun önbellek anahtarı; maç öncesi yenileme (PreMatchRefreshJob) yeniden tarama için siler.
-    public static string MatchDayCacheKey(int fixtureId) => $"absences:v1:{fixtureId}";
+    public static string MatchDayCacheKey(int fixtureId) => CacheKeys.AbsencesMatchDay(fixtureId);
 
     // Ön bilgi: PreliminaryCacheHours, en geç maç gününün başı (00:00); en az 1 dk.
     public static TimeSpan PreliminaryTtl(TimeSpan untilMatchDay, AbsencesOptions opt)

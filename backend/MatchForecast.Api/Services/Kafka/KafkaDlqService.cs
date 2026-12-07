@@ -171,8 +171,8 @@ public sealed class KafkaDlqService(
             throw new ForecastException(Lang.T("Kafka kapalı.", "Kafka is disabled."), StatusCodes.Status409Conflict);
     }
 
-    private static string ReplayKey(int partition, long offset) => $"kafka:dlq:replayed:{partition}:{offset}";
-    private static string DismissKey(int partition, long offset) => $"kafka:dlq:dismissed:{partition}:{offset}";
+    private static string ReplayKey(int partition, long offset) => CacheKeys.KafkaDlqReplayed(partition, offset);
+    private static string DismissKey(int partition, long offset) => CacheKeys.KafkaDlqDismissed(partition, offset);
 
     // Her partition'ın son kayıtlarını okur (toplamda en yeni `max` kadar). Dönüş: kayıtlar ve DLQ'daki toplam mesaj sayısı.
     private (List<ConsumeResult<int, string>> Records, int Total) ReadLatest(int max, CancellationToken ct)

@@ -1,0 +1,72 @@
+using System.Globalization;
+
+namespace MatchForecast.Infrastructure.Redis;
+
+/*
+ * Redis anahtarlarının tek tanım yeri. Kod içinde anahtar metni yazılmaz; buradaki yöntemler kullanılır (Redis örnek
+ * öneki "MatchForecast:" RedisCacheService tarafından eklenir, burada yazılmaz).
+ *
+ * SÜRÜM KURALI (önbellekteki veri): saklanan türün biçimi ya da anlamı değişirse (alan eklendi / çıkarıldı, sıralama veya
+ * hesap değişti) ilgili sürüm burada bir artırılır. Eski kayıtlar okunmaz, süreleri dolunca kendiliğinden silinir; deploy
+ * sonrası önbelleği elle temizlemek gerekmez. Sürümün yanına neyin değiştiğini yazın. Yalnızca sona eklenen isteğe bağlı
+ * (null olabilen) alan eski kaydı bozmaz ama yeni alan o kayıtta boş kalır; dolu gelmesi gerekiyorsa yine artırın.
+ *
+ * Durum anahtarları (iş kilitleri, kota, DLQ işaretleri) veri değil, sürümlenmez; adlarını değiştirmek çalışan iş /
+ * kilit bilgisini kaybettirir.
+ */
+public static class CacheKeys
+{
+    // ---- API-Football verisi (ApiFootballOddsProvider) ----
+
+    // Günün maç listesi ve tek maç (MatchSummary). LeagueId / Season eklendi (sürümsüz; eski kayıt en çok 30 dk yaşar).
+    public static string Fixtures(DateOnly date) => $"fixtures:{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+    public static string Fixture(int fixtureId) => $"fixture:{fixtureId}";
+
+    // v2: ilk yarı sonucu (First Half Winner) oranları
+    public static string Odds(int fixtureId) => $"odds:v2:{fixtureId}";
+    public static string Squad(int teamId) => $"squad:v1:{teamId}";
+    // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk")
+    public static string Coach(int teamId) => $"coach:v2:{teamId}";
+    public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
+    public static string TeamRecent(int teamId) => $"team-recent:v1:{teamId}";
+    public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";
+    public static string Events(int fixtureId) => $"events:v1:{fixtureId}";
+    // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma
+    public static string PlayerRatings(int fixtureId) => $"player-ratings:v4:{fixtureId}";
+    public static string PlayerNames(int teamId, int season) => $"player-names:v1:{teamId}:{season}";
+    public static string Standings(int leagueId, int season) => $"standings:v1:{leagueId}:{season}";
+
+    // ---- Diğer dış kaynaklar ----
+
+    public static string Weather(int fixtureId, DateTimeOffset kickoff) =>
+        $"weather:v1:{fixtureId}:{kickoff.ToString("yyyyMMddHH", CultureInfo.InvariantCulture)}";
+    public static string WeatherGeo(string city, string country) =>
+        $"weather:geo:v1:{city.ToLowerInvariant()}|{country.ToLowerInvariant()}";
+    public static string RefereePhoto(string name) => $"referee-photo:v1:{name.ToLowerInvariant()}";
+
+    // ---- Tahmin ve araştırma ----
+
+    // v6: piyasa karşılaştırması, maç bağlamı (ForecastResult)
+    public static string Forecast(int fixtureId) => $"forecast:v6:{fixtureId}";
+    // Gemini eksik oyuncu / hakem / form / ilgi araştırması: ön araştırma (günler önce) ve maç günü
+    public static string AbsencesPreliminary(int fixtureId) => $"absences:v1:pre:{fixtureId}";
+    public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";
+    // v2: son değerlendirilen maçlar (recent) eklendi
+    public const string HomeAccuracy = "home:accuracy:v2";
+
+    // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
+
+    public static string ForecastLock(int fixtureId) => $"forecast:lock:{fixtureId}";
+    public const string DailyForecastHistory = "jobs:daily-forecasts:history";
+    public const string DailyForecastLegacyLastRun = "jobs:daily-forecasts:last";
+    public const string DailyForecastRunning = "jobs:daily-forecasts:running";
+    public const string PreMatchRunning = "jobs:pre-match:running";
+    public static string PreMatchDone(int fixtureId) => $"jobs:pre-match:done:{fixtureId}";
+    public const string HalfTimeRunning = "jobs:half-time:running";
+    public static string HalfTimeDone(int fixtureId) => $"jobs:half-time:done:{fixtureId}";
+    public const string ApiFootballQuota = "apifootball:quota";
+    public static string ApiFootballQuotaWarned(DateTimeOffset now, string level) =>
+        $"apifootball:quota:warned:{now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}:{level}";
+    public static string KafkaDlqReplayed(int partition, long offset) => $"kafka:dlq:replayed:{partition}:{offset}";
+    public static string KafkaDlqDismissed(int partition, long offset) => $"kafka:dlq:dismissed:{partition}:{offset}";
+}

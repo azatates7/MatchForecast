@@ -29,7 +29,7 @@ public sealed class ApiFootballQuotaTracker(
 {
     public const string LimitHeader = "x-ratelimit-requests-limit";
     public const string RemainingHeader = "x-ratelimit-requests-remaining";
-    private const string Key = "apifootball:quota";
+    private const string Key = CacheKeys.ApiFootballQuota;
 
     public Task<ApiFootballQuotaResponse?> GetAsync() => cache.GetAsync<ApiFootballQuotaResponse>(Key);
 
@@ -49,7 +49,7 @@ public sealed class ApiFootballQuotaTracker(
             return;
 
         // Aynı seviye için günde bir mail (kota UTC günüyle yenilendiği için anahtar UTC tarihli).
-        var lockKey = $"apifootball:quota:warned:{now.UtcDateTime:yyyy-MM-dd}:{level}";
+        var lockKey = CacheKeys.ApiFootballQuotaWarned(now, level);
         if (!await cache.TryLockAsync(lockKey, TimeSpan.FromHours(26)))
             return;
 

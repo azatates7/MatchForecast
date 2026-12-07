@@ -700,3 +700,12 @@ uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballReq
   G/B/M, gol, puan; yeniden sıralama, sıra değişimi, takımın anlık skoru). Frontend canlıyken dakikada bir yeniler.
 - İlk yarı 1/X/2: API-Football oranlarındaki "First Half Winner" (bet 13) ile `Forecast:MarketWeight` ağırlığında
   harmanlanır (`MarketBlender.BlendFirstHalf`), tahmin seçimi ve ekrandaki İY yüzdeleri harmanla yapılır.
+
+
+## Tahmin seçimi ve e-postalar (ek kurallar)
+
+- **İY gol olur / olmaz** (`Goals Over/Under First Half` · `Over/Under 0.5`): kendi grubunda (`FirstHalfGoal`), İY 1.5 alt/üst
+  ile birlikte seçilebilir; sonuçlandırma pazar ve seçim adıyla eskisi gibi yapılır.
+- **Karşılıklı gol** yalnızca `Forecast:BttsMinProbability` (varsayılan %52) ve üzerindeyse listeye girer.
+- **Hoş geldin e-postası:** e-posta kaydı kod doğrulanınca, Google kaydı hesap ilk açıldığında arka planda gönderilir
+  (mevcut hesaba Google bağlamak yeni kayıt sayılmaz; hata kaydı / girişi bozmaz).

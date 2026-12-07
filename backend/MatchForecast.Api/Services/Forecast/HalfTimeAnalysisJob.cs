@@ -1,3 +1,4 @@
+using MatchForecast.Infrastructure.Redis;
 using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
@@ -29,11 +30,11 @@ public sealed class HalfTimeAnalysisJob(
     ILogger<HalfTimeAnalysisJob> logger)
 {
     public const string JobId = "half-time-analysis";
-    public const string RunningKey = "jobs:half-time:running";
+    public const string RunningKey = CacheKeys.HalfTimeRunning;
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan DoneTtl = TimeSpan.FromHours(6);
 
-    public static string DoneKey(int fixtureId) => $"jobs:half-time:done:{fixtureId}";
+    public static string DoneKey(int fixtureId) => CacheKeys.HalfTimeDone(fixtureId);
 
     [AutomaticRetry(Attempts = 0)]
     public async Task RunAsync(CancellationToken ct)

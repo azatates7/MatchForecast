@@ -31,6 +31,9 @@ public static class ForecastCatalog
 {
     public static readonly IReadOnlyList<CatalogOption> Options = Build();
 
+    // Karşılıklı gol grubu (PredictionSelector ayrı alt sınır uygular: Forecast:BttsMinProbability).
+    public const string BothTeamsScoreGroup = "BothTeamsScore";
+
     private static LocalizedText L(string tr, string en) => new(tr, en);
 
     private static List<CatalogOption> Build()
@@ -78,7 +81,7 @@ public static class ForecastCatalog
 
         AddLines(5, "Goals Over/Under", StatMetric.TotalGoals, "", "", 1.5m, 2.5m, 3.5m);
 
-        Add(8, "Both Teams Score", "BothTeamsScore", goals,
+        Add(8, "Both Teams Score", BothTeamsScoreGroup, goals,
             ("Yes", L("KG Var", "BTTS Yes"), p => p.BothTeamsScore),
             ("No", L("KG Yok", "BTTS No"), p => 1 - p.BothTeamsScore));
 
@@ -87,7 +90,12 @@ public static class ForecastCatalog
             ("Draw", L("İY X", "HT X"), p => p.FirstHalf?.Draw),
             ("Away", L("İY 2", "HT 2"), p => p.FirstHalf?.Away));
 
-        AddLines(6, "Goals Over/Under First Half", StatMetric.FirstHalfGoals, "İY ", "HT ", 0.5m, 1.5m);
+        // İlk yarıda gol olur / olmaz (İY 0.5 Üst / Alt): ayrı grupta, İY 1.5 ile birlikte seçilebilir (önceden aynı gruptaydı,
+        // çoğu maçta "İY 1.5 Alt" seçilip bu pazar listeye girmiyordu). Pazar ve seçim adları sonuçlandırma için aynı kalır.
+        Add(106, "Goals Over/Under First Half", "FirstHalfGoal", [StatMetric.FirstHalfGoals],
+            ("Over 0.5", L("İY gol olur", "HT goal: Yes"), p => p.Over(StatMetric.FirstHalfGoals, 0.5m)),
+            ("Under 0.5", L("İY gol olmaz", "HT goal: No"), p => 1 - p.Over(StatMetric.FirstHalfGoals, 0.5m)));
+        AddLines(6, "Goals Over/Under First Half", StatMetric.FirstHalfGoals, "İY ", "HT ", 1.5m);
         AddLines(105, "Goals Over/Under Second Half", StatMetric.SecondHalfGoals, "2Y ", "2H ", 0.5m, 1.5m);
         AddLines(103, "Home Team Goals", StatMetric.HomeGoals, "Ev ", "Home ", 0.5m, 1.5m);
         AddLines(104, "Away Team Goals", StatMetric.AwayGoals, "Dep ", "Away ", 0.5m, 1.5m);

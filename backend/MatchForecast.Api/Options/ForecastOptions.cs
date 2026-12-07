@@ -8,6 +8,8 @@ namespace MatchForecast.Api.Options;
  *   seçeneklerle tamamlanır. Bandı kapatmak için 0 ve 100 verin.
  * - MinShownProbability: Kesin alt sınır; bu olasılığın altındaki seçenekler (ör. %44) tamamlama aşamasında da hiç
  *   listelenmez. Varsayılan 51: yalnızca %50'nin üzerindekiler. Yeterli seçenek yoksa liste PredictionCount'tan kısa olur.
+ * - BttsMinProbability: Karşılıklı gol (KG Var / KG Yok) için ayrı alt sınır (varsayılan 52); altındaki KG seçeneği
+ *   listeye hiç girmez (yazı-tura yakınlığındaki KG tahminleri isabeti düşürür).
  * - DixonColesRho: Skor tablosu düzeltmesi (ScoreMatrix). Negatif değer 0-0 ve 1-1'i artırır, 1-0 / 0-1'i azaltır;
  *   bağımsız Poisson'un beraberliği düşük hesaplamasını giderir. Literatürde genelde -0,05 ile -0,15 arası bulunur;
  *   0 = düzeltme yok. -0,2 ile 0 arasında olmalı.
@@ -28,6 +30,7 @@ public sealed class ForecastOptions
     public int MinPickProbability { get; set; } = 55;
     public int MaxPickProbability { get; set; } = 92;
     public int MinShownProbability { get; set; } = 51;
+    public int BttsMinProbability { get; set; } = 52;
 
     public double DixonColesRho { get; set; } = -0.10;
     public double CornersDispersion { get; set; } = 40;

@@ -49,9 +49,9 @@ public sealed class DailyForecastJob(
     ILogger<DailyForecastJob> logger)
 {
     // Önceki sürümlerin Redis'teki geçmişi; job_runs tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
-    public const string HistoryKey = "jobs:daily-forecasts:history";
-    public const string LegacyLastRunKey = "jobs:daily-forecasts:last";
-    public const string RunningKey = "jobs:daily-forecasts:running";
+    public const string HistoryKey = CacheKeys.DailyForecastHistory;
+    public const string LegacyLastRunKey = CacheKeys.DailyForecastLegacyLastRun;
+    public const string RunningKey = CacheKeys.DailyForecastRunning;
 
     // Çalışma bu süreden uzun sürmez; işlem çökerse "çalışıyor" işareti en geç bu sürede kendiliğinden kalkar.
     public static readonly TimeSpan RunningTtl = TimeSpan.FromHours(1);

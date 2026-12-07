@@ -22,7 +22,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int MinPicks = 30;
     private const int MarketCount = 4;
     public const int RecentCount = 10;
-    private const string CacheKey = "home:accuracy:v2";
+    private const string CacheKey = CacheKeys.HomeAccuracy;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
     [HttpGet]

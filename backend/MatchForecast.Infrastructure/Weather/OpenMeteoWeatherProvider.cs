@@ -39,7 +39,7 @@ public sealed class OpenMeteoWeatherProvider(
         if (kickoff > DateTimeOffset.UtcNow.AddDays(ForecastDays))
             return null;
 
-        var key = $"weather:v1:{match.Id}:{kickoff:yyyyMMddHH}";
+        var key = CacheKeys.Weather(match.Id, kickoff);
         try
         {
             if (await cache.GetAsync<MatchWeather>(key) is { } cached)
@@ -70,7 +70,7 @@ public sealed class OpenMeteoWeatherProvider(
 
     private async Task<GeoPoint?> GeocodeAsync(string city, string country, CancellationToken ct)
     {
-        var key = $"weather:geo:v1:{city.ToLowerInvariant()}|{country.ToLowerInvariant()}";
+        var key = CacheKeys.WeatherGeo(city, country);
         if (await cache.GetAsync<GeoPoint>(key) is { } cached)
             return cached;
 

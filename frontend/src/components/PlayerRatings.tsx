@@ -83,6 +83,7 @@ function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
           {playerInitials(p.name)}
           {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
         </span>
+        {best && <span className="rating-motm" title={t('ratings.best')} aria-label={t('ratings.best')}>★</span>}
         {p.goals > 0 && <span className="rating-goal" title={t('ratings.goals')}>⚽{p.goals > 1 ? p.goals : ''}</span>}
         {p.captain && <span className="rating-captain" title={t('ratings.captain')}>{t('ratings.captainShort')}</span>}
         {p.subbedOff != null && (
@@ -107,6 +108,7 @@ function RatingRow({ p, best }: { p: PlayerRating; best: boolean }) {
       <Badge p={p} best={best} />
       <a className="rating-name" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
         title={t('links.transfermarkt', { name: p.name })}>{p.name}</a>
+      {best && <span className="rating-motm-inline" title={t('ratings.best')} aria-label={t('ratings.best')}>★</span>}
       <span className="rating-meta">
         {p.subbedOn != null && <span className="rating-on" title={t('ratings.subbedOn', { min: p.subbedOn })}>▲{p.subbedOn}′</span>}
         {p.subbedOff != null && <span className="rating-out" title={t('ratings.subbedOff', { min: p.subbedOff })}>▼{p.subbedOff}′</span>}

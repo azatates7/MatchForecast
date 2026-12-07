@@ -23,6 +23,7 @@
                             <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
                           }
                         </span>
+                        @if (p === best()) { <span class="rating-motm" [title]="i18n.t('ratings.best')" [attr.aria-label]="i18n.t('ratings.best')">★</span> }
                         @if (p.goals > 0) { <span class="rating-goal" [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? p.goals : '' }}</span> }
                         @if (p.captain) { <span class="rating-captain" [title]="i18n.t('ratings.captain')">{{ i18n.t('ratings.captainShort') }}</span> }
                         @if (p.subbedOff != null) {
@@ -72,6 +73,7 @@
     <ng-container *ngTemplateOutlet="badge; context: { $implicit: p }" />
     <a class="rating-name" [href]="tmUrl(p)" target="_blank" rel="noopener noreferrer"
       [title]="i18n.t('links.transfermarkt', { name: p.name })">{{ p.name }}</a>
+    @if (p === best()) { <span class="rating-motm-inline" [title]="i18n.t('ratings.best')" [attr.aria-label]="i18n.t('ratings.best')">★</span> }
     <span class="rating-meta">
       @if (p.subbedOn != null) { <span class="rating-on" [title]="i18n.t('ratings.subbedOn', { min: p.subbedOn })">▲{{ p.subbedOn }}′</span> }
       @if (p.subbedOff != null) { <span class="rating-out" [title]="i18n.t('ratings.subbedOff', { min: p.subbedOff })">▼{{ p.subbedOff }}′</span> }

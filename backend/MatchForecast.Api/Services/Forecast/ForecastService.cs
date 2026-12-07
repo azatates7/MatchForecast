@@ -65,7 +65,7 @@ public sealed class ForecastService(
     private static readonly TimeSpan FixtureLockTtl = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan FixtureLockPoll = TimeSpan.FromSeconds(1);
 
-    public static string FixtureLockKey(int fixtureId) => $"forecast:lock:{fixtureId}";
+    public static string FixtureLockKey(int fixtureId) => CacheKeys.ForecastLock(fixtureId);
 
     private async Task<FixtureLock> LockFixtureAsync(int fixtureId, CancellationToken ct)
     {
@@ -142,7 +142,7 @@ public sealed class ForecastService(
     }
 
     // Maç listesindeki "analiz edildi" işareti de bu anahtara bakar (MatchesController.GetAnalyzed).
-    public static string CacheKey(int fixtureId) => $"forecast:v6:{fixtureId}";
+    public static string CacheKey(int fixtureId) => CacheKeys.Forecast(fixtureId);
 
     /// <param name="initiatedBy">
     /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators). Yalnızca tahmin
