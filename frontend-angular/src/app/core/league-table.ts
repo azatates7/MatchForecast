@@ -1,15 +1,20 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchStandings } from '../core/api';
-import { standingZone } from '../core/absences';
+import { liveScoreTone, standingZone } from '../core/absences';
 import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
 
 /*
  * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı
- * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez. Liste
- * yenilemesi aynı maçı yeni nesneyle getirse de yükleme yalnızca maç değişince yeniden başlar.
+ * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
+ * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti,
+ * sıra değişiminde ok görünür. Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor / durum değişince ya da
+ * canlıyken dakikada bir yerinde yenilenir (liste yenilemesi aynı maçı yeni nesneyle getirse de istek tekrarlanmaz).
  * React karşılığı: frontend/src/components/LeagueTable.tsx
  */
+// Canlı puan durumunun yenilenme aralığı (backend maç listesi canlıyken 1 dk önbellekli).
+const LIVE_STANDINGS_MS = 60_000;
+
 @Component({
   selector: 'app-league-table',
   templateUrl: './league-table.html',
@@ -19,7 +24,13 @@ export class LeagueTable {
   readonly match = input.required<MatchSummary>();
 
   protected readonly standings = signal<LeagueStandings | null>(null);
-  private readonly id = computed(() => this.match().id);
+  protected readonly live = computed(() => this.standings()?.live ?? false);
+  private readonly key = computed(() => {
+    const m = this.match();
+    return `${m.id}|${m.status}|${m.homeGoals ?? ''}|${m.awayGoals ?? ''}`;
+  });
+  private shownId: number | null = null;
+  protected readonly scoreTone = liveScoreTone;
 
   protected isMatchTeam(r: StandingRow): boolean {
     const m = this.match();
@@ -31,13 +42,26 @@ export class LeagueTable {
     return zone ? `standings-rank zone-${zone}` : 'standings-rank';
   }
 
+  protected liveTitle(r: StandingRow): string {
+    return this.i18n.t('standings.liveTitle', { team: r.team, score: r.liveScore ?? '', vs: r.liveVs ?? '', min: r.liveMinute ?? '' });
+  }
+
+  protected moveTitle(change: number): string {
+    return this.i18n.t(change > 0 ? 'standings.up' : 'standings.down', { n: Math.abs(change) });
+  }
+
   constructor() {
     effect(onCleanup => {
-      const id = this.id();
-      untracked(() => this.standings.set(null));
+      this.key();
+      const live = this.live();
+      const id = untracked(() => this.match().id);
+      if (this.shownId !== id) untracked(() => this.standings.set(null));
+      this.shownId = id;
       let cancelled = false;
-      getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); }).catch(() => { /* bölüm gizli kalır */ });
-      onCleanup(() => { cancelled = true; });
+      const load = () => getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); }).catch(() => { /* bölüm gizli kalır */ });
+      load();
+      const timer = live ? setInterval(load, LIVE_STANDINGS_MS) : undefined;
+      onCleanup(() => { cancelled = true; clearInterval(timer); });
     });
   }
 }

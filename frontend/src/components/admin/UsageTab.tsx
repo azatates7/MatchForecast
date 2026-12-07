@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { getAiUsage } from '../../api'
-import type { AiUsagePurpose, AiUsageReport, AiUsageSearchMonth, ApiFootballQuota } from '../../types'
+import type { AiUsagePurpose, AiUsageReport, AiUsageSearchMonth, ApiFootballQuota, ApiFootballRequests } from '../../types'
 import type { MessageKey } from '../../i18n/messages'
 
 const RANGES = [7, 30, 90] as const
@@ -47,6 +47,100 @@ function ApiFootballQuotaLine({ quota }: { quota: ApiFootballQuota | null }) {
       <p>{t('admin.usage.apiFootball', { remaining: num(quota.remaining), limit: num(quota.limit), time })}</p>
       {level !== 'ok' && <p>{t(level === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow')}</p>}
     </div>
+  )
+}
+
+/*
+ * API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur): toplamlar, uç noktaya ve güne göre sayılar, son
+ * istekler (hatalılar kırmızı, API'nin "errors" metniyle). Kota bilgisinin (yukarıda) ayrıntısıdır.
+ */
+function ApiFootballRequestsSection({ data }: { data: ApiFootballRequests }) {
+  const { t, locale } = useI18n()
+  const num = (n: number) => n.toLocaleString(locale)
+  const ms = (n: number) => `${num(n)} ms`
+  const date = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale)
+  const time = (iso: string) => new Date(iso).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return (
+    <section className="usage-af">
+      <h3 className="section-title">{t('admin.usage.af.title')}</h3>
+      <p className="admin-hint">{t('admin.usage.af.note')}</p>
+      <dl className="usage-stats">
+        <div><dt>{t('admin.usage.af.requests')}</dt><dd>{num(data.requests)}</dd></div>
+        <div><dt>{t('admin.usage.af.failures')}</dt><dd>{num(data.failures)}</dd></div>
+        <div><dt>{t('admin.usage.af.avg')}</dt><dd>{ms(data.averageDurationMs)}</dd></div>
+      </dl>
+      {data.requests === 0 ? <p className="admin-placeholder">{t('admin.usage.af.empty')}</p> : (
+        <>
+          <div className="usage-af-grid">
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <caption>{t('admin.usage.af.byEndpoint')}</caption>
+                <thead><tr>
+                  <th>{t('admin.usage.af.endpoint')}</th>
+                  <th className="usage-num">{t('admin.usage.af.requests')}</th>
+                  <th className="usage-num">{t('admin.usage.af.failures')}</th>
+                  <th className="usage-num">{t('admin.usage.af.avg')}</th>
+                </tr></thead>
+                <tbody>
+                  {data.endpoints.map(e => (
+                    <tr key={e.endpoint}>
+                      <td className="admin-nowrap">{e.endpoint}</td>
+                      <td className="usage-num">{num(e.requests)}</td>
+                      <td className="usage-num">{num(e.failures)}</td>
+                      <td className="usage-num">{ms(e.averageDurationMs)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <caption>{t('admin.usage.af.byDay')}</caption>
+                <thead><tr>
+                  <th>{t('admin.usage.col.date')}</th>
+                  <th className="usage-num">{t('admin.usage.af.requests')}</th>
+                  <th className="usage-num">{t('admin.usage.af.failures')}</th>
+                </tr></thead>
+                <tbody>
+                  {data.daily.map(d => (
+                    <tr key={d.date}>
+                      <td className="admin-nowrap">{date(d.date)}</td>
+                      <td className="usage-num">{num(d.requests)}</td>
+                      <td className="usage-num">{num(d.failures)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <caption>{t('admin.usage.af.recent')}</caption>
+              <thead><tr>
+                <th>{t('admin.usage.af.time')}</th>
+                <th>{t('admin.usage.af.endpoint')}</th>
+                <th>{t('admin.usage.af.query')}</th>
+                <th className="usage-num">{t('admin.usage.af.status')}</th>
+                <th className="usage-num">{t('admin.usage.af.duration')}</th>
+                <th className="usage-num">{t('admin.usage.af.remaining')}</th>
+              </tr></thead>
+              <tbody>
+                {data.recent.map((r, i) => (
+                  <tr key={`${r.at}-${i}`} className={r.success ? undefined : 'usage-af-failed'}>
+                    <td className="admin-nowrap">{time(r.at)}</td>
+                    <td className="admin-nowrap">{r.endpoint}</td>
+                    <td className="usage-af-query">{r.query}{r.error && <div className="admin-sub">{r.error}</div>}</td>
+                    <td className="usage-num">{r.statusCode || '–'}</td>
+                    <td className="usage-num">{ms(r.durationMs)}</td>
+                    <td className="usage-num">{r.remaining === null ? '–' : num(r.remaining)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -142,6 +236,8 @@ export default function UsageTab() {
               </table>
             </div>
           )}
+
+          {report.apiFootballRequests && <ApiFootballRequestsSection data={report.apiFootballRequests} />}
         </>
       )}
     </>

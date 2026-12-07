@@ -8,7 +8,34 @@ public sealed record AiUsageReportResponse(
     AiUsageTotalsResponse Totals,
     IReadOnlyList<AiUsageDailyResponse> Daily,
     AiUsageSearchMonthResponse SearchMonth,
-    ApiFootballQuotaResponse? ApiFootball = null); // Henüz API-Football isteği yapılmadıysa null
+    ApiFootballQuotaResponse? ApiFootball = null, // Henüz API-Football isteği yapılmadıysa null
+    ApiFootballRequestsResponse? ApiFootballRequests = null);
+
+/*
+ * Seçilen dönemdeki API-Football istekleri (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre
+ * (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
+ */
+public sealed record ApiFootballRequestsResponse(
+    int Requests,
+    int Failures,
+    int AverageDurationMs,
+    IReadOnlyList<ApiFootballEndpointResponse> Endpoints,
+    IReadOnlyList<ApiFootballDailyResponse> Daily,
+    IReadOnlyList<ApiFootballRequestResponse> Recent);
+
+public sealed record ApiFootballEndpointResponse(string Endpoint, int Requests, int Failures, int AverageDurationMs);
+
+public sealed record ApiFootballDailyResponse(DateOnly Date, int Requests, int Failures);
+
+public sealed record ApiFootballRequestResponse(
+    DateTimeOffset At,
+    string Endpoint,
+    string? Query,
+    int StatusCode,
+    bool Success,
+    string? Error,
+    int DurationMs,
+    int? Remaining);
 
 /// <summary>
 /// Bu ayın (seçilen dönemden bağımsız) Google araması sayacı. Limit: Absences:MonthlySearchLimit (0 = sınırsız);

@@ -1,3 +1,4 @@
+using MatchForecast.Common;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;
@@ -227,7 +228,28 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         var standings = await odds.GetStandingsAsync(match, ct);
-        return standings is null ? NoContent() : Ok(standings);
+        if (standings is null)
+            return NoContent();
+
+        // Canlı puan durumu: bugünün (ve maçın gününün) listesinden ligin oynanan maçları işlenir; liste önbellekte
+        // (canlı maç varken 1 dk). Alınamazsa tablo canlı skorlarsız döner.
+        try
+        {
+            var current = match.LeagueId is null ? await odds.GetMatchAsync(id, ct) ?? match : match;
+            if (current.LeagueId is { } leagueId)
+            {
+                var league = new List<MatchSummary>();
+                foreach (var day in new[] { IstanbulTime.Today, IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
+                    league.AddRange((await odds.GetMatchesAsync(day, ct)).Where(m =>
+                        m.LeagueId == leagueId && (m.Season is null || current.Season is null || m.Season == current.Season)));
+                standings = ApiFootballOddsProvider.ApplyLive(standings, league);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _ = ex; // canlı skorlar olmadan devam
+        }
+        return Ok(standings);
     }
 
     [HttpGet("{id:int}/forecast")]

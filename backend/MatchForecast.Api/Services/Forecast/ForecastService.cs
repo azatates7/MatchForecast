@@ -492,7 +492,10 @@ public sealed class ForecastService(
         var response = Parse(raw);
 
         var opt = forecastOptions.Value;
-        var projection = ProjectionBuilder.Build(response, opt, logger);
+        var modelProjection = ProjectionBuilder.Build(response, opt, logger);
+        // İlk yarı 1/X/2 piyasayla harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
+        var marketOdds = await marketTask;
+        var projection = MarketBlender.BlendFirstHalf(modelProjection, marketOdds, opt.MarketWeight);
         var predictions = PredictionSelector.Select(projection, opt);
 
         if (predictions.Count == 0)
@@ -501,7 +504,8 @@ public sealed class ForecastService(
             throw new ForecastException(Lang.T("Yapay zeka geçerli bir tahmin üretmedi, tekrar deneyin.", "The AI did not produce a valid forecast, please try again."));
         }
 
-        var market = MarketBlender.Compare(projection, await marketTask, opt.MarketWeight);
+        // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
+        var market = MarketBlender.Compare(modelProjection, marketOdds, opt.MarketWeight);
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
             predictions, DateTimeOffset.Now, absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
             Weather: conditions);

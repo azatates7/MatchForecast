@@ -1,3 +1,4 @@
+using MatchForecast.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
@@ -68,6 +69,42 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
 
         return new AiUsageReportResponse(from, to, totals, daily,
             new AiUsageSearchMonthResponse(monthSearches, Math.Max(0, opt.MonthlySearchLimit), Math.Max(0, opt.FreeSearchesPerMonth)),
-            await apiFootballQuota.GetAsync());
+            await apiFootballQuota.GetAsync(),
+            await ApiFootballRequestsAsync(fromTime, ct));
+    }
+
+    private const int RecentRequests = 50;
+
+    /*
+     * API-Football istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük
+     * sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
+     */
+    private async Task<ApiFootballRequestsResponse> ApiFootballRequestsAsync(DateTime fromTime, CancellationToken ct)
+    {
+        var rows = db.ApiFootballRequests.AsNoTracking().Where(x => x.CreatedAt >= fromTime);
+
+        var endpoints = (await rows
+                .GroupBy(x => x.Endpoint)
+                .Select(g => new { Endpoint = g.Key, Requests = g.Count(), Failures = g.Count(x => !x.Success), Duration = g.Average(x => (double)x.DurationMs) })
+                .ToListAsync(ct))
+            .Select(x => new ApiFootballEndpointResponse(x.Endpoint, x.Requests, x.Failures, (int)Math.Round(x.Duration)))
+            .OrderByDescending(x => x.Requests).ThenBy(x => x.Endpoint)
+            .ToList();
+
+        // Güne göre bellekte gruplanır: CreatedAt İstanbul saatine dönüştürülerek okunur (DB'de UTC), gün sınırı kaymaz.
+        var daily = (await rows.Select(x => new { x.CreatedAt, x.Success }).ToListAsync(ct))
+            .GroupBy(x => DateOnly.FromDateTime(x.CreatedAt))
+            .Select(g => new ApiFootballDailyResponse(g.Key, g.Count(), g.Count(x => !x.Success)))
+            .OrderByDescending(x => x.Date)
+            .ToList();
+
+        var recent = (await rows.OrderByDescending(x => x.Id).Take(RecentRequests).ToListAsync(ct))
+            .Select(x => new ApiFootballRequestResponse(new DateTimeOffset(DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Unspecified), IstanbulTime.Zone.GetUtcOffset(x.CreatedAt)), x.Endpoint, x.Query,
+                x.StatusCode, x.Success, x.Error, x.DurationMs, x.Remaining))
+            .ToList();
+
+        var requests = endpoints.Sum(x => x.Requests);
+        var average = requests == 0 ? 0 : (int)Math.Round(endpoints.Sum(x => (double)x.AverageDurationMs * x.Requests) / requests);
+        return new ApiFootballRequestsResponse(requests, endpoints.Sum(x => x.Failures), average, endpoints, daily, recent);
     }
 }

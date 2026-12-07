@@ -112,7 +112,7 @@ public sealed class ApiFootballOddsProvider(
     // Oran yoksa (ör. alt lig, çok uzak tarih) boş sonuç da önbelleğe alınır; aynı maç için tekrar tekrar istek yapılmaz.
     public async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
     {
-        var key = $"odds:v1:{fixtureId}";
+        var key = $"odds:v2:{fixtureId}"; // v2: ilk yarı sonucu (First Half Winner) oranları
         var cached = await cache.GetAsync<MarketOdds>(key);
         if (cached is not null)
             return cached.Bookmakers == 0 ? null : cached;
@@ -399,7 +399,7 @@ public sealed class ApiFootballOddsProvider(
         if (!MatchStatus.IsFinished(match.Status))
             return null;
 
-        var key = $"player-ratings:v3:{match.Id}"; // v3: ilk 11 kadrodan (substitute alanına güvenilmez), açılmış adlar
+        var key = $"player-ratings:v4:{match.Id}"; // v4: oyundan çıkma / girme dakikası ve atılma (olaylardan)
         var cached = await cache.GetAsync<CachedRatings>(key);
         if (cached is not null)
             return cached.Ratings;
@@ -414,8 +414,49 @@ public sealed class ApiFootballOddsProvider(
         var ratings = ParsePlayerRatings(doc.RootElement, match, lineups);
         if (ratings is not null && match.Season is { } season)
             ratings = await WithFullNamesAsync(ratings, match, season, ct);
+        if (ratings is not null)
+        {
+            try { ratings = ApplyEvents(ratings, await GetEventsAsync(match, ct)); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Events for fixture {FixtureId} could not be loaded; substitution marks are skipped.", match.Id);
+            }
+        }
         await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
         return ratings;
+    }
+
+    /*
+     * Maç olaylarından oyuncu değişikliği ve atılma işaretleri: değişiklikte RelatedId çıkan (SubbedOff = dakika), PlayerId
+     * giren (SubbedOn); kırmızı kart / ikinci sarıda SentOff. Oyuncular numarayla eşlenir; numarasız olay atlanır.
+     */
+    public static MatchPlayerRatings ApplyEvents(MatchPlayerRatings ratings, IReadOnlyList<MatchEvent> events)
+    {
+        var off = new Dictionary<int, int>();
+        var on = new Dictionary<int, int>();
+        var sentOff = new HashSet<int>();
+        foreach (var e in events)
+        {
+            if (e.Type == MatchEventTypes.Substitution)
+            {
+                if (e.RelatedId is { } outId) off.TryAdd(outId, e.Minute);
+                if (e.PlayerId is { } inId) on.TryAdd(inId, e.Minute);
+            }
+            else if (e.Type is MatchEventTypes.RedCard or MatchEventTypes.SecondYellow && e.PlayerId is { } redId)
+                sentOff.Add(redId);
+        }
+        if (off.Count == 0 && on.Count == 0 && sentOff.Count == 0)
+            return ratings;
+
+        IReadOnlyList<PlayerRating> Mark(IReadOnlyList<PlayerRating> players) => players
+            .Select(p => p.PlayerId is not { } id ? p : p with
+            {
+                SubbedOff = off.TryGetValue(id, out var o) ? o : p.SubbedOff,
+                SubbedOn = on.TryGetValue(id, out var n) ? n : p.SubbedOn,
+                SentOff = p.SentOff || sentOff.Contains(id)
+            })
+            .ToList();
+        return ratings with { Home = Mark(ratings.Home), Away = Mark(ratings.Away) };
     }
 
     // Kısaltılmış adlar ("J. Oblak") takım kadrosunun ilk adıyla açılır ("Jan Oblak"); alınamazsa kısaltma kalır.
@@ -575,6 +616,12 @@ public sealed class ApiFootballOddsProvider(
      */
     public async Task<LeagueStandings?> GetStandingsAsync(MatchSummary match, CancellationToken ct)
     {
+        // Lig / sezon bilgisi eklenmeden önce önbelleğe yazılmış maç: kayıt silinip fikstür yeniden alınır.
+        if (match.LeagueId is null || match.Season is null)
+        {
+            await cache.RemoveAsync($"fixture:{match.Id}");
+            match = await GetMatchAsync(match.Id, ct) ?? match;
+        }
         if (match.LeagueId is not { } league || match.Season is not { } season)
             return null;
 
@@ -626,6 +673,54 @@ public sealed class ApiFootballOddsProvider(
             string.IsNullOrWhiteSpace(OptionalString(e, "form")) ? null : OptionalString(e, "form"),
             string.IsNullOrWhiteSpace(OptionalString(e, "description")) ? null : OptionalString(e, "description"));
     }
+
+    /*
+     * Canlı puan durumu: ligin oynanmakta olan maçlarının anlık skoru tabloya işlenir (API'nin tablosu maç bitince
+     * güncellenir). Her takıma bir maç, attığı / yediği gol ve skora göre G/B/M ile puan eklenir; tablo puan, averaj, atılan
+     * gol ve eski sıraya göre yeniden dizilir. Bölge açıklaması sıraya aittir (yeni sıranın açıklaması alınır). Skoru
+     * bilinmeyen ya da takımı tabloda olmayan maç atlanır; işlenecek maç yoksa tablo olduğu gibi döner.
+     */
+    public static LeagueStandings ApplyLive(LeagueStandings standings, IEnumerable<MatchSummary> leagueMatches)
+    {
+        var rows = standings.Rows.ToList();
+        int Index(int? id, string name) => rows.FindIndex(r => r.TeamId is not null && r.TeamId == id || r.Team == name);
+        var applied = false;
+        foreach (var m in leagueMatches.Where(m => MatchStatus.IsLive(m.Status)).DistinctBy(m => m.Id))
+        {
+            if (m.HomeGoals is not { } hg || m.AwayGoals is not { } ag)
+                continue;
+            int home = Index(m.HomeTeamId, m.HomeTeam), away = Index(m.AwayTeamId, m.AwayTeam);
+            if (home < 0 || away < 0 || home == away)
+                continue;
+            rows[home] = WithResult(rows[home], hg, ag, m.AwayTeam, m.Elapsed);
+            rows[away] = WithResult(rows[away], ag, hg, m.HomeTeam, m.Elapsed);
+            applied = true;
+        }
+        if (!applied)
+            return standings;
+
+        var zones = standings.Rows.GroupBy(r => r.Rank).ToDictionary(g => g.Key, g => g.First().Description);
+        var ordered = rows
+            .OrderByDescending(r => r.Points).ThenByDescending(r => r.GoalsDiff).ThenByDescending(r => r.GoalsFor).ThenBy(r => r.Rank)
+            .Select((r, i) => r with { Rank = i + 1, Description = zones.GetValueOrDefault(i + 1), RankChange = r.Rank - (i + 1) })
+            .ToList();
+        return standings with { Rows = ordered, Live = true };
+    }
+
+    private static StandingRow WithResult(StandingRow r, int scored, int conceded, string opponent, int? minute) => r with
+    {
+        Played = r.Played + 1,
+        Win = r.Win + (scored > conceded ? 1 : 0),
+        Draw = r.Draw + (scored == conceded ? 1 : 0),
+        Lose = r.Lose + (scored < conceded ? 1 : 0),
+        GoalsFor = r.GoalsFor + scored,
+        GoalsAgainst = r.GoalsAgainst + conceded,
+        GoalsDiff = r.GoalsDiff + scored - conceded,
+        Points = r.Points + (scored > conceded ? 3 : scored == conceded ? 1 : 0),
+        LiveScore = $"{scored}-{conceded}",
+        LiveVs = opponent,
+        LiveMinute = minute
+    };
 
     // Maçın takımlarını (numara, yoksa ad) içeren grup; yoksa ilk grup. Grup adı lig adıyla aynıysa gösterilmez (null).
     public static LeagueStandings? PickGroup(CachedStandings standings, MatchSummary match)

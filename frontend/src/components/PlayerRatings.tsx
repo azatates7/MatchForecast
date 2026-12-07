@@ -85,6 +85,10 @@ function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
         </span>
         {p.goals > 0 && <span className="rating-goal" title={t('ratings.goals')}>⚽{p.goals > 1 ? p.goals : ''}</span>}
         {p.captain && <span className="rating-captain" title={t('ratings.captain')}>{t('ratings.captainShort')}</span>}
+        {p.subbedOff != null && (
+          <span className="rating-off" title={t('ratings.subbedOff', { min: p.subbedOff })}>▼{p.subbedOff}′</span>
+        )}
+        {p.sentOff && <span className="rating-red" title={t('ratings.sentOff')} aria-label={t('ratings.sentOff')} />}
       </a>
       <span className="pitch-label">
         {p.number !== null && <span className="pitch-number">{p.number}</span>}
@@ -104,6 +108,9 @@ function RatingRow({ p, best }: { p: PlayerRating; best: boolean }) {
       <a className="rating-name" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
         title={t('links.transfermarkt', { name: p.name })}>{p.name}</a>
       <span className="rating-meta">
+        {p.subbedOn != null && <span className="rating-on" title={t('ratings.subbedOn', { min: p.subbedOn })}>▲{p.subbedOn}′</span>}
+        {p.subbedOff != null && <span className="rating-out" title={t('ratings.subbedOff', { min: p.subbedOff })}>▼{p.subbedOff}′</span>}
+        {p.sentOff && <span className="rating-red-inline" title={t('ratings.sentOff')} aria-label={t('ratings.sentOff')} />}
         {p.goals > 0 && <span title={t('ratings.goals')}>⚽{p.goals > 1 ? `×${p.goals}` : ''}</span>}
         {p.assists > 0 && <span title={t('ratings.assists')}>🅰{p.assists > 1 ? `×${p.assists}` : ''}</span>}
         {p.captain && <span title={t('ratings.captain')}>({t('ratings.captainShort')})</span>}

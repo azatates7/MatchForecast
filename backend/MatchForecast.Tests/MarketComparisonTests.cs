@@ -104,4 +104,39 @@ public class MarketComparisonTests
         Assert.Null(MarketBlender.Compare(Projection(), null, 0.5));
         Assert.Null(MarketBlender.Compare(Projection(), MarketOdds.Empty, 0.5));
     }
+
+    [Fact]
+    public void Parse_ReadsFirstHalfWinner()
+    {
+        var bookmaker = """
+            { "id": 8, "bets": [
+              { "id": 1, "values": [ { "value": "Home", "odd": "2.00" }, { "value": "Draw", "odd": "4.00" }, { "value": "Away", "odd": "4.00" } ] },
+              { "id": 13, "values": [ { "value": "Home", "odd": "3.00" }, { "value": "Draw", "odd": "2.00" }, { "value": "Away", "odd": "6.00" } ] } ] }
+            """;
+
+        var odds = MarketOddsParser.Parse(Response(bookmaker));
+
+        // 1/3 + 1/2 + 1/6 = 1 (marjsız)
+        Assert.Equal(1.0 / 3, odds.FirstHalfHome!.Probability, 6);
+        Assert.Equal(0.5, odds.FirstHalfDraw!.Probability, 6);
+        Assert.Equal(1.0 / 6, odds.FirstHalfAway!.Probability, 6);
+    }
+
+    // İY 1/X/2 piyasayla harmanlanır; yüzdeler toplamı 100, gol dağılımı değişmez. Oran yoksa projeksiyon aynı kalır.
+    [Fact]
+    public void BlendFirstHalf_MixesWithMarket_AndUpdatesPercents()
+    {
+        var projection = Projection();
+        var model = projection.FirstHalf!.Value;
+        var odds = new MarketOdds(5, null, null, null, null, null,
+            new MarketPrice(0.30, 3.3), new MarketPrice(0.45, 2.2), new MarketPrice(0.25, 4.0));
+
+        var blended = MarketBlender.BlendFirstHalf(projection, odds, 0.5);
+
+        Assert.Equal((model.Home + 0.30) / 2, blended.FirstHalf!.Value.Home, 6);
+        Assert.Equal((model.Draw + 0.45) / 2, blended.FirstHalf!.Value.Draw, 6);
+        Assert.Equal(100, blended.Outcomes.FirstHalfHome!.Value + blended.Outcomes.FirstHalfDraw!.Value + blended.Outcomes.FirstHalfAway!.Value);
+        Assert.Same(projection.Distributions, blended.Distributions);
+        Assert.Same(projection, MarketBlender.BlendFirstHalf(projection, new MarketOdds(5, null, null, null, null, null), 0.5));
+    }
 }

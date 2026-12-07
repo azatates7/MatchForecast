@@ -19,9 +19,10 @@ export interface FeaturedCard {
 }
 
 /*
- * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar: önce büyük maçlar (backend'in
- * verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig), eşitse başlama saati; en fazla FEATURED_COUNT. Biten / 60.
- * dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
+ * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar. Seçim büyüklüğe göre (backend'in
+ * verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig; eşitse erken başlayan), en fazla FEATURED_COUNT; seçilenler
+ * başlama saatine göre gösterilir (sol üstten sağ alta artan, eşitse büyük maç önce). Biten / 60. dakikayı geçen maç kartta
+ * gösterilmez (tıklanınca analiz açılmaz).
  */
 export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
@@ -29,6 +30,7 @@ export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome
     .filter(m => byId.has(m.id) && analysisClosed(m, nowMs) === null)
     .sort((a, b) => byId.get(b.id)!.importance - byId.get(a.id)!.importance || Date.parse(a.kickoff) - Date.parse(b.kickoff))
     .slice(0, FEATURED_COUNT)
+    .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff) || byId.get(b.id)!.importance - byId.get(a.id)!.importance)
     .map(m => ({
       match: m,
       outcome: byId.get(m.id)!,

@@ -1,24 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LeagueStandings, MatchSummary } from '../types'
 import { getMatchStandings } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { standingZone } from '../Absences'
+import { liveScoreTone, standingZone } from '../Absences'
 
 /*
  * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı
  * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
+ * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti,
+ * sıra değişiminde ok görünür. Canlıyken dakikada bir, seçili maçın skoru / durumu değişince hemen yeniden okunur.
  * Angular karşılığı: frontend-angular/src/app/core/league-table.ts
  */
+// Canlı puan durumunun yenilenme aralığı (backend maç listesi canlıyken 1 dk önbellekli).
+const LIVE_STANDINGS_MS = 60_000
+
 export default function LeagueTable({ match }: { match: MatchSummary }) {
   const { t } = useI18n()
   const [standings, setStandings] = useState<LeagueStandings | null>(null)
+  const shownId = useRef<number | null>(null)
+  const scoreKey = `${match.status}|${match.homeGoals ?? ''}|${match.awayGoals ?? ''}`
+  const live = standings?.live ?? false
 
+  // Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor değişince ya da canlıyken dakikada bir yerinde yenilenir.
   useEffect(() => {
-    setStandings(null)
+    if (shownId.current !== match.id) setStandings(null)
+    shownId.current = match.id
     let cancelled = false
-    getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) }).catch(() => { /* bölüm gizli kalır */ })
-    return () => { cancelled = true }
-  }, [match.id])
+    const load = () => getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+    load()
+    const timer = live ? setInterval(load, LIVE_STANDINGS_MS) : undefined
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [match.id, scoreKey, live])
 
   if (!standings) return null
   const isMatchTeam = (team: string, id: number | null) =>
@@ -26,7 +38,10 @@ export default function LeagueTable({ match }: { match: MatchSummary }) {
 
   return (
     <section className="standings" aria-label={t('standings.title')}>
-      <h3 className="section-title">{t('standings.title')}</h3>
+      <h3 className="section-title">
+        {t('standings.title')}
+        {live && <span className="standings-live-pill"> {t('standings.live')}</span>}
+      </h3>
       <p className="standings-sub">{standings.league}{standings.group && ` · ${standings.group}`}</p>
       <table className="standings-table">
         <thead>
@@ -47,9 +62,25 @@ export default function LeagueTable({ match }: { match: MatchSummary }) {
             const zone = standingZone(r.description)
             return (
               <tr key={`${r.rank}-${r.team}`} className={isMatchTeam(r.team, r.teamId) ? 'is-match' : undefined}>
-                <td className={`standings-rank${zone ? ` zone-${zone}` : ''}`} title={r.description ?? undefined}>{r.rank}</td>
+                <td className={`standings-rank${zone ? ` zone-${zone}` : ''}`} title={r.description ?? undefined}>
+                  {r.rank}
+                  {!!r.rankChange && (
+                    <span className={`standings-move ${r.rankChange > 0 ? 'is-up' : 'is-down'}`}
+                      title={t(r.rankChange > 0 ? 'standings.up' : 'standings.down', { n: Math.abs(r.rankChange) })}>
+                      {r.rankChange > 0 ? '▲' : '▼'}
+                    </span>
+                  )}
+                </td>
                 <td className="standings-team">
-                  <span>{r.logo && <img src={r.logo} alt="" loading="lazy" referrerPolicy="no-referrer" />}{r.team}</span>
+                  <span>
+                    {r.logo && <img src={r.logo} alt="" loading="lazy" referrerPolicy="no-referrer" />}{r.team}
+                    {r.liveScore && (
+                      <span className={`standings-score is-${liveScoreTone(r.liveScore)}`}
+                        title={t('standings.liveTitle', { team: r.team, score: r.liveScore, vs: r.liveVs ?? '', min: r.liveMinute ?? '' })}>
+                        {r.liveScore}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td>{r.played}</td>
                 <td>{r.win}</td>
@@ -63,7 +94,7 @@ export default function LeagueTable({ match }: { match: MatchSummary }) {
           })}
         </tbody>
       </table>
-      <p className="standings-meta">{t('standings.source')}</p>
+      <p className="standings-meta">{live ? t('standings.liveNote') : t('standings.source')}</p>
     </section>
   )
 }

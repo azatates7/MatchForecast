@@ -8,7 +8,9 @@ namespace MatchForecast.Infrastructure.ApiFootball;
 public sealed record MarketPrice(double Probability, double AverageOdd);
 
 /// <param name="Bookmakers">Maç sonucu (1X2) oranı bulunan bahis şirketi sayısı; 0 = oran yok</param>
-public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes)
+/// <param name="FirstHalfHome">İlk yarı sonucu (First Half Winner) ev / beraberlik / deplasman; oran yoksa null.</param>
+public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes,
+    MarketPrice? FirstHalfHome = null, MarketPrice? FirstHalfDraw = null, MarketPrice? FirstHalfAway = null)
 {
     public static readonly MarketOdds Empty = new(0, null, null, null, null, null);
 }
@@ -19,13 +21,15 @@ public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? 
  * 2. Aynı pazarın seçenekleri toplamı 1 olacak şekilde orantılı ölçeklenir (marj çıkarılır).
  * Sonra şirketlerin olasılıkları ve oranları ortalanır. Bir pazarın seçeneklerinden biri eksik veya geçersizse
  * o şirketin o pazarı atlanır.
- * Pazarlar: Match Winner (id 1: Home/Draw/Away), Goals Over/Under (id 5: Over 2.5/Under 2.5), Both Teams Score (id 8: Yes/No).
+ * Pazarlar: Match Winner (id 1: Home/Draw/Away), Goals Over/Under (id 5: Over 2.5/Under 2.5), Both Teams Score (id 8: Yes/No),
+ * First Half Winner (id 13: Home/Draw/Away).
  */
 public static class MarketOddsParser
 {
     private const int MatchWinnerId = 1;
     private const int OverUnderId = 5;
     private const int BttsId = 8;
+    private const int FirstHalfWinnerId = 13;
 
     public static MarketOdds Parse(JsonElement root)
     {
@@ -37,6 +41,7 @@ public static class MarketOddsParser
         var result = new Accumulator(3);
         var over = new Accumulator(2);
         var btts = new Accumulator(2);
+        var firstHalf = new Accumulator(3);
 
         foreach (var bookmaker in bookmakers.EnumerateArray())
         {
@@ -54,11 +59,13 @@ public static class MarketOddsParser
                     case MatchWinnerId: result.Add(Odds(values, "Home", "Draw", "Away")); break;
                     case OverUnderId: over.Add(Odds(values, "Over 2.5", "Under 2.5")); break;
                     case BttsId: btts.Add(Odds(values, "Yes", "No")); break;
+                    case FirstHalfWinnerId: firstHalf.Add(Odds(values, "Home", "Draw", "Away")); break;
                 }
             }
         }
 
-        return new MarketOdds(result.Count, result.Price(0), result.Price(1), result.Price(2), over.Price(0), btts.Price(0));
+        return new MarketOdds(result.Count, result.Price(0), result.Price(1), result.Price(2), over.Price(0), btts.Price(0),
+            firstHalf.Price(0), firstHalf.Price(1), firstHalf.Price(2));
     }
 
     // İstenen seçeneklerin oranları, verilen sırayla; biri eksik veya 1'den küçük/eşitse null.

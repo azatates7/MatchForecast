@@ -84,6 +84,9 @@ try
     builder.Services.Configure<OddsProviderOptions>(builder.Configuration.GetSection(OddsProviderOptions.Section));
     // API-Football günlük kota takibi: iki API-Football HttpClient'ına handler olarak eklenir (aşağıda).
     builder.Services.AddSingleton<ApiFootballQuotaTracker>();
+    // API-Football istek kaydı: handler kuyruğa atar, writer toplu yazar (yönetim paneli → AI kullanımı).
+    builder.Services.AddSingleton<ApiFootballRequestLog>();
+    builder.Services.AddHostedService<ApiFootballRequestLogWriter>();
     builder.Services.AddTransient<ApiFootballQuotaHandler>();
     builder.Services.Configure<AiOptions>(builder.Configuration.GetSection(AiOptions.Section));
     builder.Services.Configure<AbsencesOptions>(builder.Configuration.GetSection(AbsencesOptions.Section));

@@ -5,7 +5,10 @@ namespace MatchForecast.Models.Response;
  * bulunamazsa ilk grup. Lig usulü olmayan turnuvada (kupa, eleme) yoktur.
  */
 /// <param name="Form">Son maçlar, en eskiden en yeniye ("WWDLW"); yoksa null.</param>
-/// <param name="Description">Bölge açıklaması (ör. "Promotion - Champions League"); yoksa null.</param>
+/// <param name="Description">Bölge açıklaması (ör. "Promotion - Champions League"); yoksa null. Canlı tabloda sıraya aittir.</param>
+/// <param name="LiveScore">Takımın oynanan maçının anlık skoru, kendi golü önce ("2-1" = önde); canlı maçı yoksa null.</param>
+/// <param name="LiveVs">Canlı maçtaki rakip; LiveMinute: maçın dakikası (devre arasında null olabilir).</param>
+/// <param name="RankChange">Canlı skorlarla sıra değişimi (+ yükseldi, − düştü); canlı maç yoksa null.</param>
 public sealed record StandingRow(
     int Rank,
     int? TeamId,
@@ -20,6 +23,11 @@ public sealed record StandingRow(
     int GoalsDiff,
     int Points,
     string? Form,
-    string? Description);
+    string? Description,
+    string? LiveScore = null,
+    string? LiveVs = null,
+    int? LiveMinute = null,
+    int? RankChange = null);
 
-public sealed record LeagueStandings(string League, string? Group, IReadOnlyList<StandingRow> Rows);
+// Live: tabloya ligin oynanan maçlarının anlık skorları işlendi (canlı puan durumu).
+public sealed record LeagueStandings(string League, string? Group, IReadOnlyList<StandingRow> Rows, bool Live = false);

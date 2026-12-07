@@ -88,7 +88,8 @@ public class ApiFootballQuotaTests
     public async Task Handler_ReadsQuotaHeaders_FromResponses()
     {
         var tracker = CreateTracker();
-        var handler = new ApiFootballQuotaHandler(tracker, NullLogger<ApiFootballQuotaHandler>.Instance)
+        var requestLog = new ApiFootballRequestLog();
+        var handler = new ApiFootballQuotaHandler(tracker, requestLog, NullLogger<ApiFootballQuotaHandler>.Instance)
         {
             InnerHandler = new StubHandler(() =>
             {
@@ -103,6 +104,9 @@ public class ApiFootballQuotaTests
         await http.GetAsync("fixtures?date=2026-11-28");
 
         Assert.Equal(42, (await tracker.GetAsync())!.Remaining);
+        // İstek kaydı da kuyruğa düşer (uç nokta, sorgu, durum, kalan kota).
+        Assert.True(requestLog.Reader.TryRead(out var logged));
+        Assert.Equal(("fixtures", "date=2026-11-28", 200, true, 42), (logged!.Endpoint, logged.Query, logged.StatusCode, logged.Success, logged.Remaining!.Value));
     }
 
     [Theory]

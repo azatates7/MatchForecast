@@ -77,6 +77,12 @@ export function ratingsTeams(m: MatchSummary, r: MatchPlayerRatings): RatingsTea
  */
 export type StandingZone = 'cl' | 'el' | 'ecl' | 'promotion' | 'relegation'
 
+// Canlı skor rozetinin rengi: takım önde / berabere / geride ("2-1" takımın golü önce).
+export function liveScoreTone(score: string): 'win' | 'draw' | 'lose' {
+  const [a, b] = score.split('-').map(Number)
+  return a > b ? 'win' : a === b ? 'draw' : 'lose'
+}
+
 export function standingZone(description: string | null): StandingZone | null {
   const d = description?.toLowerCase() ?? ''
   if (d.includes('relegation')) return 'relegation'

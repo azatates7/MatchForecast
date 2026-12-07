@@ -100,16 +100,34 @@ public sealed class ApiFootballQuotaTracker(
     }
 }
 
-// API-Football HttpClient'larının cevaplarından kota başlıklarını okur. Okuma hatası isteği hiçbir zaman bozmaz.
-public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, ILogger<ApiFootballQuotaHandler> logger) : DelegatingHandler
+/*
+ * API-Football HttpClient'larının cevaplarından kota başlıklarını okur ve isteği kaydeder (ApiFootballRequestLog: uç nokta,
+ * durum, süre, kalan kota, "errors" alanı). Kayıt için gövde belleğe alınır (provider zaten tamamını okur). Okuma ya da
+ * kayıt hatası isteği hiçbir zaman bozmaz.
+ */
+public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, ApiFootballRequestLog requestLog, ILogger<ApiFootballQuotaHandler> logger)
+    : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        var res = await base.SendAsync(request, ct);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        HttpResponseMessage res;
+        try
+        {
+            res = await base.SendAsync(request, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // Bağlantı hatası / zaman aşımı da kayda girer (durum 0).
+            requestLog.Record(request.RequestUri, 0, ex.Message, Elapsed(started), null, DateTime.Now);
+            throw;
+        }
+
+        int? remaining = null;
         try
         {
             var limit = ApiFootballQuotaTracker.ReadHeader(res, ApiFootballQuotaTracker.LimitHeader);
-            var remaining = ApiFootballQuotaTracker.ReadHeader(res, ApiFootballQuotaTracker.RemainingHeader);
+            remaining = ApiFootballQuotaTracker.ReadHeader(res, ApiFootballQuotaTracker.RemainingHeader);
             if (limit is not null && remaining is not null)
                 await tracker.RecordAsync(limit.Value, remaining.Value, DateTimeOffset.Now);
         }
@@ -117,6 +135,26 @@ public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, ILo
         {
             logger.LogWarning(ex, "API-Football quota headers could not be recorded.");
         }
+
+        try
+        {
+            string? error = null;
+            if (res.IsSuccessStatusCode)
+            {
+                await res.Content.LoadIntoBufferAsync(ct);
+                error = ApiFootballRequestLog.ErrorsOf(await res.Content.ReadAsByteArrayAsync(ct));
+            }
+            else
+                error = $"HTTP {(int)res.StatusCode}";
+            requestLog.Record(request.RequestUri, (int)res.StatusCode, error, Elapsed(started), remaining, DateTime.Now);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "API-Football request could not be logged.");
+        }
         return res;
     }
+
+    private static int Elapsed(long started) =>
+        (int)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 }

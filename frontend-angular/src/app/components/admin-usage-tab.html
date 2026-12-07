@@ -88,4 +88,88 @@
       </table>
     </div>
   }
+
+  <!-- API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur). React: UsageTab.tsx ApiFootballRequestsSection -->
+  @if (r.apiFootballRequests; as af) {
+    <section class="usage-af">
+      <h3 class="section-title">{{ i18n.t('admin.usage.af.title') }}</h3>
+      <p class="admin-hint">{{ i18n.t('admin.usage.af.note') }}</p>
+      <dl class="usage-stats">
+        <div><dt>{{ i18n.t('admin.usage.af.requests') }}</dt><dd>{{ num(af.requests) }}</dd></div>
+        <div><dt>{{ i18n.t('admin.usage.af.failures') }}</dt><dd>{{ num(af.failures) }}</dd></div>
+        <div><dt>{{ i18n.t('admin.usage.af.avg') }}</dt><dd>{{ ms(af.averageDurationMs) }}</dd></div>
+      </dl>
+      @if (af.requests === 0) {
+        <p class="admin-placeholder">{{ i18n.t('admin.usage.af.empty') }}</p>
+      } @else {
+        <div class="usage-af-grid">
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <caption>{{ i18n.t('admin.usage.af.byEndpoint') }}</caption>
+              <thead><tr>
+                <th>{{ i18n.t('admin.usage.af.endpoint') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.af.requests') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.af.failures') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.af.avg') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (e of af.endpoints; track e.endpoint) {
+                  <tr>
+                    <td class="admin-nowrap">{{ e.endpoint }}</td>
+                    <td class="usage-num">{{ num(e.requests) }}</td>
+                    <td class="usage-num">{{ num(e.failures) }}</td>
+                    <td class="usage-num">{{ ms(e.averageDurationMs) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <caption>{{ i18n.t('admin.usage.af.byDay') }}</caption>
+              <thead><tr>
+                <th>{{ i18n.t('admin.usage.col.date') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.af.requests') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.af.failures') }}</th>
+              </tr></thead>
+              <tbody>
+                @for (d of af.daily; track d.date) {
+                  <tr>
+                    <td class="admin-nowrap">{{ date(d.date) }}</td>
+                    <td class="usage-num">{{ num(d.requests) }}</td>
+                    <td class="usage-num">{{ num(d.failures) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <caption>{{ i18n.t('admin.usage.af.recent') }}</caption>
+            <thead><tr>
+              <th>{{ i18n.t('admin.usage.af.time') }}</th>
+              <th>{{ i18n.t('admin.usage.af.endpoint') }}</th>
+              <th>{{ i18n.t('admin.usage.af.query') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.af.status') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.af.duration') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.af.remaining') }}</th>
+            </tr></thead>
+            <tbody>
+              @for (q of af.recent; track $index) {
+                <tr [class.usage-af-failed]="!q.success">
+                  <td class="admin-nowrap">{{ requestTime(q.at) }}</td>
+                  <td class="admin-nowrap">{{ q.endpoint }}</td>
+                  <td class="usage-af-query">{{ q.query }}@if (q.error) {<div class="admin-sub">{{ q.error }}</div>}</td>
+                  <td class="usage-num">{{ q.statusCode || '–' }}</td>
+                  <td class="usage-num">{{ ms(q.durationMs) }}</td>
+                  <td class="usage-num">{{ q.remaining === null ? '–' : num(q.remaining) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
 }

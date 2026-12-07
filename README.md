@@ -686,3 +686,17 @@ Sıradaki işler (öneri):
 - [ ] Premium üyelik: `forecast.unlimited` veya rol bazında farklı günlük limit.
 - [ ] Migration'ları deploy adımında otomatik uygulamak.
 - [ ] Lig ortalamaları ve kalibrasyon (isabet verisi biriktikçe).
+
+## API-Football istek kaydı
+
+`ApiFootballQuotaHandler` her API-Football cevabını `ApiFootballRequestLog` kuyruğuna atar (uç nokta, sorgu, HTTP durumu,
+`errors` alanı, süre, kalan kota); `ApiFootballRequestLogWriter` birkaç saniyede bir toplu yazar (`api_football_requests`)
+ve 30 günden eskileri siler. İstek kaydı isteği bekletmez ve hatası isteği bozmaz. Yönetim paneli → AI kullanımı: toplam,
+uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballRequests`.
+
+## Canlı puan durumu ve İY piyasa harmanı
+
+- `GET /api/matches/{id}/standings`: ligde oynanan maç varsa anlık skorlar tabloya işlenir (`ApplyLive`: oynanan maç,
+  G/B/M, gol, puan; yeniden sıralama, sıra değişimi, takımın anlık skoru). Frontend canlıyken dakikada bir yeniler.
+- İlk yarı 1/X/2: API-Football oranlarındaki "First Half Winner" (bet 13) ile `Forecast:MarketWeight` ağırlığında
+  harmanlanır (`MarketBlender.BlendFirstHalf`), tahmin seçimi ve ekrandaki İY yüzdeleri harmanla yapılır.

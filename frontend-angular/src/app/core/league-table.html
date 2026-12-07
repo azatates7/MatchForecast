@@ -1,6 +1,9 @@
 @if (standings(); as s) {
   <section class="standings" [attr.aria-label]="i18n.t('standings.title')">
-    <h3 class="section-title">{{ i18n.t('standings.title') }}</h3>
+    <h3 class="section-title">
+      {{ i18n.t('standings.title') }}
+      @if (live()) { <span class="standings-live-pill">{{ i18n.t('standings.live') }}</span> }
+    </h3>
     <p class="standings-sub">{{ s.league }}@if (s.group) { · {{ s.group }}}</p>
     <table class="standings-table">
       <thead>
@@ -19,11 +22,19 @@
       <tbody>
         @for (r of s.rows; track r.rank + '-' + r.team) {
           <tr [class.is-match]="isMatchTeam(r)">
-            <td [class]="rankClass(r)" [title]="r.description ?? ''">{{ r.rank }}</td>
+            <td [class]="rankClass(r)" [title]="r.description ?? ''">
+              {{ r.rank }}
+              @if (r.rankChange) {
+                <span class="standings-move" [class.is-up]="r.rankChange > 0" [class.is-down]="r.rankChange < 0" [title]="moveTitle(r.rankChange)">{{ r.rankChange > 0 ? '▲' : '▼' }}</span>
+              }
+            </td>
             <td class="standings-team">
               <span>
                 @if (r.logo) { <img [src]="r.logo" alt="" loading="lazy" referrerpolicy="no-referrer" /> }
                 {{ r.team }}
+                @if (r.liveScore) {
+                  <span [class]="'standings-score is-' + scoreTone(r.liveScore)" [title]="liveTitle(r)">{{ r.liveScore }}</span>
+                }
               </span>
             </td>
             <td>{{ r.played }}</td>
@@ -37,6 +48,6 @@
         }
       </tbody>
     </table>
-    <p class="standings-meta">{{ i18n.t('standings.source') }}</p>
+    <p class="standings-meta">{{ i18n.t(live() ? 'standings.liveNote' : 'standings.source') }}</p>
   </section>
 }

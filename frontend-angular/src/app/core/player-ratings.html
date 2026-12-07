@@ -25,6 +25,10 @@
                         </span>
                         @if (p.goals > 0) { <span class="rating-goal" [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? p.goals : '' }}</span> }
                         @if (p.captain) { <span class="rating-captain" [title]="i18n.t('ratings.captain')">{{ i18n.t('ratings.captainShort') }}</span> }
+                        @if (p.subbedOff != null) {
+                          <span class="rating-off" [title]="i18n.t('ratings.subbedOff', { min: p.subbedOff })">▼{{ p.subbedOff }}′</span>
+                        }
+                        @if (p.sentOff) { <span class="rating-red" [title]="i18n.t('ratings.sentOff')" [attr.aria-label]="i18n.t('ratings.sentOff')"></span> }
                       </a>
                       <span class="pitch-label">
                         @if (p.number !== null) { <span class="pitch-number">{{ p.number }}</span> }
@@ -69,6 +73,9 @@
     <a class="rating-name" [href]="tmUrl(p)" target="_blank" rel="noopener noreferrer"
       [title]="i18n.t('links.transfermarkt', { name: p.name })">{{ p.name }}</a>
     <span class="rating-meta">
+      @if (p.subbedOn != null) { <span class="rating-on" [title]="i18n.t('ratings.subbedOn', { min: p.subbedOn })">▲{{ p.subbedOn }}′</span> }
+      @if (p.subbedOff != null) { <span class="rating-out" [title]="i18n.t('ratings.subbedOff', { min: p.subbedOff })">▼{{ p.subbedOff }}′</span> }
+      @if (p.sentOff) { <span class="rating-red-inline" [title]="i18n.t('ratings.sentOff')" [attr.aria-label]="i18n.t('ratings.sentOff')"></span> }
       @if (p.goals > 0) { <span [title]="i18n.t('ratings.goals')">⚽{{ p.goals > 1 ? '×' + p.goals : '' }}</span> }
       @if (p.assists > 0) { <span [title]="i18n.t('ratings.assists')">🅰{{ p.assists > 1 ? '×' + p.assists : '' }}</span> }
       @if (p.captain) { <span [title]="i18n.t('ratings.captain')">({{ i18n.t('ratings.captainShort') }})</span> }

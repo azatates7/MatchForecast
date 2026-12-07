@@ -80,6 +80,14 @@ export class UsageTab {
     return PURPOSE_LABEL[p] ? this.i18n.t(PURPOSE_LABEL[p]) : p;
   }
 
+  protected ms(n: number): string {
+    return `${this.num(n)} ms`;
+  }
+
+  protected requestTime(iso: string): string {
+    return new Date(iso).toLocaleString(this.i18n.locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
   protected seconds(ms: number): string {
     return this.num(Math.round(ms / 100) / 10);
   }

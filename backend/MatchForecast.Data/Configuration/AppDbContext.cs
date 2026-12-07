@@ -36,6 +36,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<UserFavoriteLeague> UserFavoriteLeagues => Set<UserFavoriteLeague>();
     public DbSet<ForecastRecord> Forecasts => Set<ForecastRecord>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<ApiFootballRequest> ApiFootballRequests => Set<ApiFootballRequest>();
     public DbSet<MatchResult> MatchResults => Set<MatchResult>();
     public DbSet<JobRunDetails> JobRunDetails => Set<JobRunDetails>();
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
@@ -295,6 +296,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
             e.Property(x => x.Failed).HasDefaultValueSql("'{}'::text[]");
             e.Property(x => x.FixtureIds).HasDefaultValueSql("'{}'::integer[]");
+        });
+
+        // API-Football istek kaydı (ApiFootballRequestLog); panel dönem ve uç noktaya göre okur.
+        modelBuilder.Entity<ApiFootballRequest>(e =>
+        {
+            e.ToTable("api_football_requests");
+            e.Property(x => x.Endpoint).HasMaxLength(50);
+            e.Property(x => x.Query).HasMaxLength(300);
+            e.Property(x => x.Error).HasMaxLength(300);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasIndex(x => x.CreatedAt);
         });
 
         modelBuilder.Entity<AiUsage>(e =>

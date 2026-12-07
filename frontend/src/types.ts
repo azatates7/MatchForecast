@@ -187,6 +187,10 @@ export interface PlayerRating {
   captain: boolean
   goals: number
   assists: number
+  /** Oyundan çıktığı / oyuna girdiği dakika; kırmızı kartla atıldıysa sentOff (maç olaylarından) */
+  subbedOff?: number | null
+  subbedOn?: number | null
+  sentOff?: boolean
 }
 
 /*
@@ -216,6 +220,12 @@ export interface StandingRow {
   points: number
   form: string | null
   description: string | null
+  /** Canlı maçın anlık skoru, takımın golü önce ("2-1" = önde); rakip ve dakika. Canlı maçı yoksa null. */
+  liveScore?: string | null
+  liveVs?: string | null
+  liveMinute?: number | null
+  /** Canlı skorlarla sıra değişimi (+ yükseldi, − düştü) */
+  rankChange?: number | null
 }
 
 // Maçın liginin puan durumu (maçın grubu; group yalnızca lig adından farklıysa)
@@ -223,6 +233,8 @@ export interface LeagueStandings {
   league: string
   group: string | null
   rows: StandingRow[]
+  /** Oynanan maçların anlık skorları tabloya işlendi (canlı puan durumu) */
+  live?: boolean
 }
 
 /** İkinci yarı analizi (backend SecondHalfForecast). Yüzdeler 0-100. */
@@ -252,7 +264,7 @@ export interface SecondHalfForecast {
   firstHalf: MatchStatistics | null
 }
 
-export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes'
+export type MarketKey = 'home' | 'draw' | 'away' | 'over25' | 'bttsYes' | 'fhHome' | 'fhDraw' | 'fhAway'
 
 /** Bir seçenek için model, piyasa (marjı çıkarılmış, bahis şirketlerinin ortalaması) ve harman olasılıkları (%) */
 export interface MarketLine {
@@ -467,6 +479,28 @@ export interface AiUsageReport {
   searchMonth: AiUsageSearchMonth
   /** Henüz API-Football isteği yapılmadıysa null */
   apiFootball: ApiFootballQuota | null
+  /** Seçilen dönemin API-Football istekleri (kayıtlar 30 gün tutulur) */
+  apiFootballRequests?: ApiFootballRequests | null
+}
+
+export interface ApiFootballRequests {
+  requests: number
+  failures: number
+  averageDurationMs: number
+  endpoints: { endpoint: string; requests: number; failures: number; averageDurationMs: number }[]
+  daily: { date: string; requests: number; failures: number }[]
+  recent: ApiFootballRequestLog[]
+}
+
+export interface ApiFootballRequestLog {
+  at: string
+  endpoint: string
+  query: string | null
+  statusCode: number
+  success: boolean
+  error: string | null
+  durationMs: number
+  remaining: number | null
 }
 
 // ---- Kafka DLQ (yönetim paneli; kafka.manage) ----

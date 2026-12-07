@@ -38,13 +38,17 @@ export const POSITION_NAME = {
 } as const
 
 // Oyuncu puanının rengi (Sofascore benzeri ölçek): 8+ çok iyi, 7+ iyi, 6.5+ orta, altı zayıf.
-export function ratingTone(rating: number): 'great' | 'good' | 'ok' | 'poor' {
-  return rating >= 8 ? 'great' : rating >= 7 ? 'good' : rating >= 6.5 ? 'ok' : 'poor'
+export function ratingTone(rating: number | null): 'great' | 'good' | 'ok' | 'poor' | 'none' {
+  return rating === null ? 'none' : rating >= 8 ? 'great' : rating >= 7 ? 'good' : rating >= 6.5 ? 'ok' : 'poor'
 }
+
+// Rozet metni: "7.4"; puanlanmamış oyuncuda "–".
+export const ratingText = (rating: number | null): string => (rating === null ? '–' : rating.toFixed(1))
 
 // Maçın oyuncusu: iki takımdaki en yüksek puan (eşitse ev sahibindeki ilk oyuncu); puan yoksa null.
 export function bestRated(r: MatchPlayerRatings): PlayerRating | null {
-  return [...r.home, ...r.away].reduce<PlayerRating | null>((best, p) => (best === null || p.rating > best.rating ? p : best), null)
+  return [...r.home, ...r.away].reduce<PlayerRating | null>(
+    (best, p) => (p.rating !== null && (best === null || p.rating > best.rating!) ? p : best), null)
 }
 
 /*
@@ -72,6 +76,12 @@ export function ratingsTeams(m: MatchSummary, r: MatchPlayerRatings): RatingsTea
  * Ligi, üst lig / play-off, küme düşme. Bilinmiyorsa null.
  */
 export type StandingZone = 'cl' | 'el' | 'ecl' | 'promotion' | 'relegation'
+
+// Canlı skor rozetinin rengi: takım önde / berabere / geride ("2-1" takımın golü önce).
+export function liveScoreTone(score: string): 'win' | 'draw' | 'lose' {
+  const [a, b] = score.split('-').map(Number)
+  return a > b ? 'win' : a === b ? 'draw' : 'lose'
+}
 
 export function standingZone(description: string | null): StandingZone | null {
   const d = description?.toLowerCase() ?? ''

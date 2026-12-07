@@ -1,5 +1,5 @@
-import { teamLogo } from './absences'
-import { analysisClosed, isLive, liveScore } from './match-status'
+import { teamLogo } from './Absences'
+import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from './types'
 
 /*
