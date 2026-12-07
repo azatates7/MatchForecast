@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../types'
 import { getMatchRatings } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
+import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingText, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
 import { isFinished } from './MatchStatus'
 
 /*
@@ -66,7 +66,7 @@ function Badge({ p, best }: { p: PlayerRating; best: boolean }) {
   const { t } = useI18n()
   return (
     <span className={`rating-badge is-${ratingTone(p.rating)}`} title={best ? t('ratings.best') : undefined}>
-      {best && '★ '}{p.rating.toFixed(1)}
+      {best && '★ '}{ratingText(p.rating)}
     </span>
   )
 }

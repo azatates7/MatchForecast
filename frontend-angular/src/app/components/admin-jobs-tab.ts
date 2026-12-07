@@ -62,10 +62,11 @@ export class JobsTab {
     }
   }
 
-  protected run() {
-    if (!window.confirm(this.i18n.t('jobs.confirmRun'))) return;
+  // force=false: "Eksikleri tamamla" (hedefleri yeniden seçer, yalnızca tahmini olmayanları üretir)
+  protected run(force = true) {
+    if (!window.confirm(this.i18n.t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing'))) return;
     runAction(this.action, async () => {
-      await runDailyForecastJob();
+      await runDailyForecastJob(force);
       // Hangfire işi bir iki saniye içinde alır; ilerleme görünsün diye kısa bir bekleme sonrası yenilenir.
       await new Promise(r => setTimeout(r, 1500));
       await this.reload(true);

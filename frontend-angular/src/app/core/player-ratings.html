@@ -59,7 +59,7 @@
 }
 
 <ng-template #badge let-p>
-  <span [class]="'rating-badge is-' + tone(p.rating)" [title]="p === best() ? i18n.t('ratings.best') : ''">{{ p === best() ? '★ ' : '' }}{{ p.rating.toFixed(1) }}</span>
+  <span [class]="'rating-badge is-' + tone(p.rating)" [title]="p === best() ? i18n.t('ratings.best') : ''">{{ p === best() ? '★ ' : '' }}{{ ratingText(p.rating) }}</span>
 </ng-template>
 
 <!-- Liste satırı (oyuna girenler; dizilişsiz ilk 11): puan, tam ad, gol / asist / kaptan, mevki, süre -->

@@ -7,7 +7,7 @@ namespace MatchForecast.Models.Response;
  */
 /// <param name="PlayerId">API-Football oyuncu numarası (Transfermarkt bağlantısı için); yoksa null.</param>
 /// <param name="Position">Goalkeeper / Defender / Midfielder / Attacker (API kısaltmasından; kadrodaki mevkiyle aynı); bilinmiyorsa null.</param>
-/// <param name="Rating">Maç puanı (ör. 7.4).</param>
+/// <param name="Rating">Maç puanı (ör. 7.4); oynadığı hâlde puanlanmamışsa (ör. erken oyundan çıkan ilk 11 oyuncusu) null.</param>
 public sealed record PlayerRating(
     int? PlayerId,
     string Name,
@@ -15,7 +15,7 @@ public sealed record PlayerRating(
     string? Position,
     int? Number,
     int? Minutes,
-    double Rating,
+    double? Rating,
     bool Substitute,
     bool Captain,
     int Goals,

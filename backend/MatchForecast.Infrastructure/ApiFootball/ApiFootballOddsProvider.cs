@@ -399,7 +399,7 @@ public sealed class ApiFootballOddsProvider(
         if (!MatchStatus.IsFinished(match.Status))
             return null;
 
-        var key = $"player-ratings:v2:{match.Id}"; // v2: ilk 11 sırası (kaleciden) + oyuna girenler, diziliş
+        var key = $"player-ratings:v3:{match.Id}"; // v3: ilk 11 kadrodan (substitute alanına güvenilmez), açılmış adlar
         var cached = await cache.GetAsync<CachedRatings>(key);
         if (cached is not null)
             return cached.Ratings;
@@ -412,8 +412,74 @@ public sealed class ApiFootballOddsProvider(
             logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; ratings are ordered by position.", match.Id);
         }
         var ratings = ParsePlayerRatings(doc.RootElement, match, lineups);
+        if (ratings is not null && match.Season is { } season)
+            ratings = await WithFullNamesAsync(ratings, match, season, ct);
         await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
         return ratings;
+    }
+
+    // Kısaltılmış adlar ("J. Oblak") takım kadrosunun ilk adıyla açılır ("Jan Oblak"); alınamazsa kısaltma kalır.
+    private async Task<MatchPlayerRatings> WithFullNamesAsync(MatchPlayerRatings ratings, MatchSummary match, int season, CancellationToken ct)
+    {
+        async Task<IReadOnlyList<PlayerRating>> Expand(IReadOnlyList<PlayerRating> players, int? teamId)
+        {
+            if (teamId is not { } id || !players.Any(p => p.PlayerId is not null))
+                return players;
+            try
+            {
+                var names = await GetPlayerNamesAsync(id, season, ct);
+                return players.Select(p => p.PlayerId is { } pid && names.TryGetValue(pid, out var full) ? p with { Name = full } : p).ToList();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Player names for team {TeamId} could not be loaded; abbreviated names are kept.", id);
+                return players;
+            }
+        }
+        return ratings with { Home = await Expand(ratings.Home, match.HomeTeamId), Away = await Expand(ratings.Away, match.AwayTeamId) };
+    }
+
+    /*
+     * Takımın sezon oyuncularının açılmış adları (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa).
+     * "J. Oblak" + firstname "Jan" → "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta
+     * içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
+     */
+    public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken ct)
+    {
+        var key = $"player-names:v1:{teamId}:{season}";
+        var cached = await cache.GetAsync<Dictionary<int, string>>(key);
+        if (cached is not null)
+            return cached;
+
+        var names = new Dictionary<int, string>();
+        for (var page = 1; page <= PlayerNamePages; page++)
+        {
+            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", ct);
+            foreach (var (id, name) in ParsePlayerNames(doc.RootElement))
+                names.TryAdd(id, name);
+            var total = doc.RootElement.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object
+                ? OptionalInt(paging, "total") ?? 1 : 1;
+            if (page >= total)
+                break;
+        }
+        await cache.SetAsync(key, names, names.Count == 0 ? TimeSpan.FromDays(1) : SquadCacheTtl);
+        return names;
+    }
+
+    private const int PlayerNamePages = 4;
+
+    // response[] { player { id, name, firstname } } → (id, açılmış ad)
+    public static IEnumerable<(int Id, string Name)> ParsePlayerNames(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            yield break;
+        foreach (var item in response.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("player", out var p) || p.ValueKind != JsonValueKind.Object)
+                continue;
+            if (OptionalInt(p, "id") is { } id && CoachName(OptionalString(p, "name"), OptionalString(p, "firstname")) is { } name)
+                yield return (id, name);
+        }
     }
 
     private sealed record CachedRatings(MatchPlayerRatings? Ratings);
@@ -450,12 +516,17 @@ public sealed class ApiFootballOddsProvider(
                 if (lineup.Players[i].PlayerId is { } id)
                     order.TryAdd(id, i);
 
-        var starters = players.Where(p => !p.Substitute).ToList();
-        var fromLineup = starters.Count > 0 && starters.All(p => p.PlayerId is { } id && order.ContainsKey(id));
-        starters = fromLineup
-            ? starters.OrderBy(p => order[p.PlayerId!.Value]).ToList()
-            : starters.OrderBy(p => PositionRank(p.Position)).ToList();
-        var subs = players.Where(p => p.Substitute).OrderByDescending(p => p.Minutes ?? 0).ThenBy(p => PositionRank(p.Position));
+        /*
+         * İlk 11 resmi kadrodan belirlenir: API'nin games.substitute alanı bazı maçlarda oyuna girenler için de false gelir
+         * (yedekler ilk 11'e karışır, saha çizilemez). Kadro varsa kadrodakiler ilk 11, diğerleri oyuna girenler (Substitute
+         * buna göre düzeltilir); kadro yoksa substitute alanına göre, mevki sırasıyla.
+         */
+        var fromLineup = order.Count > 0 && players.Any(p => p.PlayerId is { } id && order.ContainsKey(id));
+        bool IsStarter(PlayerRating p) => fromLineup ? p.PlayerId is { } id && order.ContainsKey(id) : !p.Substitute;
+        var starters = players.Where(IsStarter).Select(p => p with { Substitute = false });
+        starters = fromLineup ? starters.OrderBy(p => order[p.PlayerId!.Value]) : starters.OrderBy(p => PositionRank(p.Position));
+        var subs = players.Where(p => !IsStarter(p)).Select(p => p with { Substitute = true })
+            .OrderByDescending(p => p.Minutes ?? 0).ThenBy(p => PositionRank(p.Position));
         return (starters.Concat(subs).ToList(), fromLineup ? lineup!.Formation : null);
     }
 
@@ -482,12 +553,16 @@ public sealed class ApiFootballOddsProvider(
             var games = stats.TryGetProperty("games", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
             var goals = stats.TryGetProperty("goals", out var gl) && gl.ValueKind == JsonValueKind.Object ? gl : default;
             var name = OptionalString(player, "name");
+            // Puanı olmayan ama oynamış oyuncu (ör. erken çıkan ilk 11 oyuncusu) puansız tutulur: saha 11 kişiyle çizilsin.
+            // Hiç oynamayan (dakika yok) atlanır.
             var rating = games.ValueKind == JsonValueKind.Object && games.TryGetProperty("rating", out var r) ? StatNumber(r) : null;
-            if (string.IsNullOrWhiteSpace(name) || rating is not { } value || value <= 0)
+            if (rating is <= 0)
+                rating = null;
+            if (string.IsNullOrWhiteSpace(name) || games.ValueKind != JsonValueKind.Object || rating is null && OptionalInt(games, "minutes") is not > 0)
                 continue;
             bool Flag(string field) => games.TryGetProperty(field, out var f) && f.ValueKind == JsonValueKind.True;
             list.Add(new PlayerRating(OptionalInt(player, "id"), name, OptionalString(player, "photo"), RatingPosition(OptionalString(games, "position")),
-                OptionalInt(games, "number"), OptionalInt(games, "minutes"), Math.Round(value, 1), Flag("substitute"), Flag("captain"),
+                OptionalInt(games, "number"), OptionalInt(games, "minutes"), rating is { } value ? Math.Round(value, 1) : null, Flag("substitute"), Flag("captain"),
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "total") ?? 0 : 0,
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "assists") ?? 0 : 0));
         }
@@ -743,7 +818,30 @@ public sealed class ApiFootballOddsProvider(
     }
 
     private static string? OptionalString(JsonElement parent, string name) =>
-        parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        parent.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? RepairMojibake(v.GetString()) : null;
+
+    private static readonly char[] MojibakeMarkers = ['Ã', 'Â', 'Ä', 'Å'];
+    private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
+
+    /*
+     * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" → "Martínez",
+     * "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden
+     * çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
+     */
+    public static string? RepairMojibake(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOfAny(MojibakeMarkers) < 0 || text.Any(c => c > 0xFF))
+            return text;
+        try
+        {
+            var repaired = StrictUtf8.GetString(System.Text.Encoding.Latin1.GetBytes(text));
+            return repaired.Length < text.Length ? repaired : text;
+        }
+        catch (System.Text.DecoderFallbackException)
+        {
+            return text;
+        }
+    }
 
     private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)
     {

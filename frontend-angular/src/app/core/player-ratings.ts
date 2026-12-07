@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { NgTemplateOutlet } from '@angular/common';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchRatings } from '../core/api';
-import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../core/absences';
+import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingText, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../core/absences';
 import { isFinished } from '../core/match-status';
 import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../core/types';
 
@@ -34,6 +34,7 @@ export class PlayerRatings {
   });
 
   protected readonly tone = ratingTone;
+  protected readonly ratingText = ratingText;
   protected readonly initials = playerInitials;
   protected readonly shortName = shortName;
 

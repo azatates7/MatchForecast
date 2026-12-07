@@ -102,6 +102,14 @@ public sealed class DailyForecastJob(
                 done++;
             }
 
+            /*
+             * Gün içinde yeniden çalışmada başlamış / bitmiş maçlar hedefe girmez; günün önceki seçimindeki bu maçlar
+             * "Günün popüler maçları"ndan düşmesin diye korunur (sonra eklenir). Artık uygun olmayanları (listeden çıkarılan
+             * lig / takım) okuma tarafı süzer (MatchesController.PickedAsync).
+             */
+            var earlier = await runs.LatestPickedAsync(today, ct);
+            picked.AddRange(earlier.Where(id => !picked.Contains(id)));
+
             var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed, picked);
             await runs.AddAsync(JobRunNames.DailyForecasts, run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",

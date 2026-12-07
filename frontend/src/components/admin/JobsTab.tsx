@@ -56,10 +56,11 @@ export default function JobsTab() {
   const minutes = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60000))
   const who = (user: string | null) => (user ? t('jobs.byUser', { user }) : t('jobs.byScheduler'))
 
-  const run = () => {
-    if (!window.confirm(t('jobs.confirmRun'))) return
+  // force=false: "Eksikleri tamamla" (hedefleri yeniden seçer, yalnızca tahmini olmayanları üretir)
+  const run = (force = true) => {
+    if (!window.confirm(t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing'))) return
     action.run(async () => {
-      await runDailyForecastJob()
+      await runDailyForecastJob(force)
       // Hangfire işi bir iki saniye içinde alır; ilerleme görünsün diye kısa bir bekleme sonrası yenilenir.
       await new Promise(r => setTimeout(r, 1500))
       await reload(true)
@@ -137,7 +138,10 @@ export default function JobsTab() {
       <div className="admin-toolbar">
         <button type="button" className="cache-btn" onClick={() => reload()} disabled={state.loading || action.busy}>{t('admin.usage.refresh')}</button>
         {status?.enabled && (
-          <button type="button" className="cache-btn" onClick={run} disabled={state.loading || action.busy || running}>{t('jobs.run')}</button>
+          <>
+            <button type="button" className="cache-btn" onClick={() => run(false)} disabled={state.loading || action.busy || running}>{t('jobs.runMissing')}</button>
+            <button type="button" className="cache-btn" onClick={() => run()} disabled={state.loading || action.busy || running}>{t('jobs.run')}</button>
+          </>
         )}
         {status?.enabled && (
           <button type="button" className="cache-btn" onClick={runHalfTime} disabled={state.loading || action.busy}>{t('jobs.runHalfTime')}</button>

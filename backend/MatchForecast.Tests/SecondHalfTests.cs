@@ -115,7 +115,7 @@ public class SecondHalfTests
         var r = ApiFootballOddsProvider.ParsePlayerRatings(root, match)!;
 
         Assert.Equal(new[] { "Home Mid", "Home Striker" }, r.Home.Select(p => p.Name));
-        Assert.Equal((8.1, true, 2, 30), (r.Home[1].Rating, r.Home[1].Substitute, r.Home[1].Goals, r.Home[1].Minutes!.Value));
+        Assert.Equal((8.1, true, 2, 30), (r.Home[1].Rating!.Value, r.Home[1].Substitute, r.Home[1].Goals, r.Home[1].Minutes!.Value));
         Assert.Null(r.HomeFormation); // kadro verilmedi: mevkiye göre sıralı, saha yok
         Assert.Equal((11, "Goalkeeper", true, 0), (r.Away.Single().PlayerId!.Value, r.Away[0].Position, r.Away[0].Captain, r.Away[0].Goals));
         Assert.Null(ApiFootballOddsProvider.ParsePlayerRatings(JsonDocument.Parse("""{ "response": [] }""").RootElement, match));
@@ -162,5 +162,44 @@ public class SecondHalfTests
         Assert.Equal(new[] { "Columbus Crew", "New England" }, s.Rows.Select(x => x.Team));
         Assert.Equal((10, 6, 15, 12, 27, "WWDLW"), (s.Rows[0].Played, s.Rows[0].Win, s.Rows[0].GoalsFor, s.Rows[0].GoalsAgainst, s.Rows[0].Points, s.Rows[0].Form));
         Assert.Null(ApiFootballOddsProvider.PickGroup(ApiFootballOddsProvider.ParseStandingGroups(JsonDocument.Parse("""{ "response": [] }""").RootElement), match));
+    }
+
+    // API substitute alanı oyuna girenler için de false gelebilir: ilk 11 resmi kadrodan belirlenir.
+    [Fact]
+    public void ParsePlayerRatings_UsesLineupForStarters_WhenSubstituteFlagIsMissing()
+    {
+        var match = new MatchSummary(1, Now, "La Liga", "Spain", "Home", "Away", "FT", HomeTeamId: 1, AwayTeamId: 2);
+        static string P(int id, string name, string pos, int minutes) =>
+            $$"""{ "player": { "id": {{id}}, "name": "{{name}}" }, "statistics": [ { "games": { "minutes": {{minutes}}, "position": "{{pos}}", "rating": "7.0", "substitute": false } } ] }""";
+        var root = JsonDocument.Parse($$"""
+            { "response": [
+              { "team": { "id": 1 }, "players": [ {{P(1, "Keeper", "G", 90)}}, {{P(5, "Back", "D", 73)}}, {{P(6, "Sub Back", "D", 17)}} ] },
+              { "team": { "id": 2 }, "players": [ {{P(20, "Away Keeper", "G", 90)}} ] } ] }
+            """).RootElement;
+        TeamLineup lineup = new("Home", "1-1", [new("Keeper", PlayerId: 1), new("Back", PlayerId: 5)], TeamLineup.Official);
+
+        var r = ApiFootballOddsProvider.ParsePlayerRatings(root, match, [lineup])!;
+
+        Assert.Equal(new[] { ("Keeper", false), ("Back", false), ("Sub Back", true) }, r.Home.Select(p => (p.Name, p.Substitute)));
+        Assert.Equal("1-1", r.HomeFormation);
+    }
+
+    [Theory]
+    [InlineData("Dani Mart\u00c3\u00adnez", "Dani Martínez")]
+    [InlineData("Thomas M\u00c3\u00bcller", "Thomas Müller")]
+    [InlineData("JO\u00c3O", "JO\u00c3O")]
+    [InlineData("Jan Oblak", "Jan Oblak")]
+    public void RepairMojibake_FixesDoubleEncodedNames(string input, string expected) =>
+        Assert.Equal(expected, ApiFootballOddsProvider.RepairMojibake(input));
+
+    [Fact]
+    public void ParsePlayerNames_ExpandsAbbreviatedFirstName()
+    {
+        var root = JsonDocument.Parse("""
+            { "response": [ { "player": { "id": 1, "name": "J. Oblak", "firstname": "Jan" } },
+                            { "player": { "id": 2, "name": "Koke", "firstname": "Jorge" } } ] }
+            """).RootElement;
+
+        Assert.Equal(new[] { (1, "Jan Oblak"), (2, "Koke") }, ApiFootballOddsProvider.ParsePlayerNames(root));
     }
 }

@@ -293,7 +293,9 @@ export const purgeKafkaDlq = () => request<KafkaDlqPurgeResult>('/api/admin/kafk
 
 // Zamanlanmış işler (jobs.manage): gece maç analizinin durumu ve elle çalıştırma (tahminleri yeniden üretir).
 export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/admin/jobs/daily-forecasts')
-export const runDailyForecastJob = () => request<{ jobId: string }>('/api/admin/jobs/daily-forecasts/run', 'POST')
+// force=true: hepsini yeniden üret ("Şimdi çalıştır"); false: hedefleri yeniden seç, yalnızca tahmini olmayanları üret
+export const runDailyForecastJob = (force = true) =>
+  request<{ jobId: string }>(`/api/admin/jobs/daily-forecasts/run?force=${force}`, 'POST')
 // İkinci yarı analizi işi zamanlanmaz; devre arasındaki (analizi olan) maçlar için elle başlatılır.
 export const runHalfTimeJob = () => request<{ jobId: string }>('/api/admin/jobs/half-time/run', 'POST')
 export const updateDailyForecastSchedule = (times: string[]) =>

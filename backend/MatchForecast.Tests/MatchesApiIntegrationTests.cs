@@ -91,7 +91,7 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
 
         var response = await user.GetAsync("/api/matches/9/ratings");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(8.1, (await response.Content.ReadFromJsonAsync<MatchPlayerRatings>())!.Home[0].Rating);
+        Assert.Equal(8.1, (await response.Content.ReadFromJsonAsync<MatchPlayerRatings>())!.Home[0].Rating!.Value);
         Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/10/ratings")).StatusCode);
     }
 

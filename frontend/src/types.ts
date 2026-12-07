@@ -181,7 +181,8 @@ export interface PlayerRating {
   position: PlayerPosition | null
   number: number | null
   minutes: number | null
-  rating: number
+  // Oynadığı hâlde puanlanmamışsa null (rozet "–")
+  rating: number | null
   substitute: boolean
   captain: boolean
   goals: number

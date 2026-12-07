@@ -79,8 +79,13 @@ public sealed class JobsController(
             await runs.RecentAsync(JobRunNames.PreMatch, RecentPreMatchCount, ct)));
     }
 
+    /*
+     * Gece analizini elle başlatır. force=true (varsayılan, "Şimdi çalıştır"): hedeflerin önbelleği silinir, hepsi yeniden
+     * üretilir. force=false ("Eksikleri tamamla"): hedefler bugünkü kurallarla yeniden seçilip kaydedilir ("Günün popüler
+     * maçları" güncellenir; ör. PopularLeagues'e eklenen lig), yalnızca tahmini olmayan maçlar üretilir (gece işiyle aynı).
+     */
     [HttpPost("daily-forecasts/run")]
-    public async Task<IActionResult> Run()
+    public async Task<IActionResult> Run([FromQuery] bool force = true)
     {
         var jobs = services.GetService<IBackgroundJobClient>();
         if (jobs is null)
@@ -90,8 +95,8 @@ public sealed class JobsController(
                 "İş zaten çalışıyor; bitince tekrar deneyin.", "The job is already running; try again when it finishes."));
 
         var by = User.Identity?.Name;
-        var jobId = jobs.Enqueue<DailyForecastJob>(j => j.RunAsync(true, by, CancellationToken.None));
-        logger.LogInformation("Daily forecast job {JobId} started manually by {User}", jobId, by);
+        var jobId = jobs.Enqueue<DailyForecastJob>(j => j.RunAsync(force, by, CancellationToken.None));
+        logger.LogInformation("Daily forecast job {JobId} started manually by {User} (force: {Force})", jobId, by, force);
         return Accepted(new { jobId });
     }
 
