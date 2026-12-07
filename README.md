@@ -211,8 +211,8 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
    yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
    (maç başı kart/penaltı, VAR/AVAR), iki takımın formunu (son 5 maç, sıra, iç saha/deplasman gol ve xG) ve son resmi
-   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenilemede (maça
-   60 dk kala, resmi 11 ile) yeniden taranır. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
+   maç tarihini (dinlenme günü) bulur. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
+   tekrarlamaz. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
    (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
    Aramadan önce iki takımın kadrosu API-Football `/players/squads` ile alınır (Redis `squad:v1:{teamId}`, 7 gün; boş kadro
    1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
@@ -358,8 +358,8 @@ eder. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
 **Analiz süresi:**
 - Düşünme seviyesi: Gemini 3 modelleri varsayılan olarak düşünür (`gemini-3.6-flash`: medium). Tahmin çağrısı
-  `Ai:Gemini:ThinkingLevel` (varsayılan `low`) ile, araştırma çağrısı `Absences:ThinkingLevel` (varsayılan boş = modelin
-  varsayılanı) ile `generationConfig.thinkingConfig.thinkingLevel` olarak gönderilir; boşsa alan hiç gönderilmez. Değerler
+  `Ai:Gemini:ThinkingLevel` (varsayılan `low`) ile, araştırma çağrısı `Absences:ThinkingLevel` (varsayılan `low`; düşünme token'ları
+  çıktı fiyatıyla faturalandığı için) ile `generationConfig.thinkingConfig.thinkingLevel` olarak gönderilir; boşsa alan hiç gönderilmez. Değerler
   modele göre değişir (minimal / low / medium / high).
 - Paralel veri toplama: analiz üretilirken Gemini araştırması, iki takımın son maçları (form), resmi 11, hava, teknik
   direktörler ve piyasa oranları aynı anda istenir (hepsi fail-open). AI çağrısı yalnızca prompt'a girenleri bekler.
@@ -408,14 +408,18 @@ başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya b
 
 **Maç öncesi güncelleme (`PreMatchRefreshJob`):** Hangfire 5 dakikada bir tarar (`DailyForecast:Enabled` ve
 `Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç
-günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (60) ile 5 dk arası kala bir kez yenilenir: maç günü
-eksik oyuncu önbelleği silinir (eksikler, hakem, form, muhtemel 11 yeniden aranır), tahmin `refresh=true` ile üretilir.
+günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (60) ile 5 dk arası kala bir kez yenilenir.
+- Yalnızca resmi 11 ile: iki takımın resmi 11'i açıklanınca tahmin `refresh=true` ile resmi 11'le üretilir; eksik oyuncu
+  önbelleği silinmez, Google araması tekrarlanmaz. Resmi 11'e maç başına en fazla iki kez bakılır: ≈60 dk kala
+  ve 30 dk kala (`PreMatchRefreshJob.LastLineupCheckLead`; `jobs:pre-match:first-check:{id}` ve `done:{id}` kilitleri).
+  İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmez, mevcut tahmin kalır.
 - Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.
 - Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat); başarısız maç tekrar denenmez. Taramalar üst üste binmez
   (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
 - Ekranda: yenileme zamanı gelmediyse "Maç öncesi otomatik güncelleme: HH:mm" (`ForecastResult.PreMatchRefreshAt`, okunurken
   eklenir); tahmin maçtan en fazla 75 dk önce üretildiyse "Maç öncesi son durumla güncellendi".
-- Maliyet: yenilenen her maç için 1 arama (gerekirse +1 VAR araması) ve 1 tahmin çağrısı.
+- Maliyet: resmi 11'i açıklanan her maç için 1 tahmin çağrısı (eksik oyuncu önbelleği dolmuşsa +1 arama); resmi 11
+  olmayan maç için hiçbir çağrı.
 
 **İsabet takibi:** `ResultSettlementWorker` (`Accuracy:IntervalMinutes`) biten maçların sonucunu (skor, ilk yarı,
 sarı kart) `match_results`'a yazar; `PredictionSettler` her tahmini değerlendirir (2Y alt/üst dahil). Rapor yönetim

@@ -101,14 +101,25 @@ public class GeminiAbsenceResearcherTests
     }
 
     [Fact]
-    public async Task SeveralDaysBeforeMatch_IsAlsoPreliminary_ByDefault()
+    public async Task TwoDaysBeforeMatch_IsAlsoPreliminary_ByDefault()
+    {
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse), preliminaryDaysAhead: new AbsencesOptions().PreliminaryDaysAhead);
+
+        var report = await researcher.GetAsync(Match(DateTime.Now.Date.AddDays(2).AddHours(20)), CancellationToken.None);
+
+        Assert.Equal(AbsenceReport.Preliminary, report.State);
+        Assert.Contains("Not: Bug", Assert.Single(bodies));
+    }
+
+    [Fact]
+    public async Task ThreeDaysBeforeMatch_IsPending_ByDefault_WithoutSearch()
     {
         var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse), preliminaryDaysAhead: new AbsencesOptions().PreliminaryDaysAhead);
 
         var report = await researcher.GetAsync(Match(DateTime.Now.Date.AddDays(3).AddHours(20)), CancellationToken.None);
 
-        Assert.Equal(AbsenceReport.Preliminary, report.State);
-        Assert.Contains("Not: Bug", Assert.Single(bodies));
+        Assert.Equal(AbsenceReport.Pending, report.State);
+        Assert.Empty(bodies);
     }
 
     [Fact]

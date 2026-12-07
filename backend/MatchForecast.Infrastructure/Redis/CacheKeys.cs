@@ -62,6 +62,7 @@ public static class CacheKeys
     public const string DailyForecastRunning = "jobs:daily-forecasts:running";
     public const string PreMatchRunning = "jobs:pre-match:running";
     public static string PreMatchDone(int fixtureId) => $"jobs:pre-match:done:{fixtureId}";
+    public static string PreMatchFirstCheck(int fixtureId) => $"jobs:pre-match:first-check:{fixtureId}";
     public const string HalfTimeRunning = "jobs:half-time:running";
     public static string HalfTimeDone(int fixtureId) => $"jobs:half-time:done:{fixtureId}";
     public const string ApiFootballQuota = "apifootball:quota";

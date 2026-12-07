@@ -211,8 +211,12 @@ Redis yoksa `forecast_requests`'ten sayılır). Rate limiting: `token` (IP, dk'd
 | SecondHalf | ≈ 0,3 | ≈ 800 | ≈ 360 | 0 |
 
 - Günde 30 maçta ≈ 1.950 Google sorgusu/ay (Gemini 3: ayda 5.000 ücretsiz, sonra $14/1.000; `Absences:MonthlySearchLimit`).
-- Maliyetin çoğu Absences çıktı token'ı (düşünme). `Ai:Gemini:ThinkingLevel=low` tahmine uygulanıyor; **`Absences:ThinkingLevel`
-  tanımlı değil** → önerilen ilk tasarruf adımı `low` yapmak.
+- Maliyetin çoğu Absences çıktı token'ı (düşünme). `Ai:Gemini:ThinkingLevel=low` ve `Absences:ThinkingLevel=low`.
+- Fiyatlar `Ai:Gemini:InputPricePer1M=1.5` / `OutputPricePer1M=7.5` (gemini-3.6-flash standart; 2026 sonuna kadar
+  tanıtım fiyatı bunun yarısı) → AI kullanım raporu tahmini $ gösterir. Gerçek fatura: Cloud Billing → Reports (SKU).
+- `Absences:PreliminaryDaysAhead=2` (30 iken maç başına günde bir ön bilgi araması tekrarlanıyordu).
+- Maç öncesi yenileme yalnızca resmi 11 açıklanınca yapılır (resmi 11'e ≈60 dk ve 30 dk kala iki kez bakılır), aramayı tekrarlamaz;
+  resmi 11 yoksa (kadro vermeyen lig, hazırlık maçı) yenileme yok.
 - Groq ücretsiz katmanı günlük token ile sınırlı (gpt-oss-120b ≈ 200K/gün); 30 maç/gün için sınırda.
 - API-Football `injuries` / `sidelined` uçları kullanılmıyor; eksik oyuncu için aramayı azaltabilir (öneri).
 
@@ -238,7 +242,8 @@ Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
 - Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 
 Açık / öneri (onay bekleyen):
-- `Absences:ThinkingLevel=low` ve sonuçların ölçülmesi.
+- `Absences:ThinkingLevel=low` sonrası eksik/hakem/form kalitesinin izlenmesi.
+- `Absences:CacheMinutes` (240): maç günü kullanıcı açtıkça 4 saatte bir arama + tahmin tekrarlanıyor; artırılması öneri.
 - API-Football `injuries` ucu ile arama azaltma; `fixtures?id=` cevabındaki events/statistics'i kullanıp ek istekleri kaldırma.
 - Admin yönetimli `referees` tablosu (Wikidata'da olmayan hakem fotoğrafları için).
 - React'e Vitest + ortak saf fonksiyon testleri; Playwright ile iki frontend'e ortak uçtan uca test.
