@@ -238,6 +238,10 @@ Tamamlananlar:
 
 Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
 - Hangfire PostgreSQL depolaması, rate limit Redis'te, `DistributedLock` (Redis → DB), bekleyen kayıt DB'de.
+- Görünüm: öne çıkan kartlar ve puan durumu yüklenirken iskelet (`.skeleton`); kartta en olası sonuç vurgulu
+  (`favouriteOutcome`, Home.ts); puan durumu altında bölge açıklaması (`standingZones`); maç listesinde takım logoları;
+  skoru değişen maç satırı / başlığı 5 sn parlar ("Gol!"; `scoreChanges` Absences.ts, React `UseGoalFlash`, Angular
+  `core/goal-flash.ts`); ≤ 760 px maç listesi soldan çekmece ("Maçlar" düğmesi, Esc / arka plan / ✕ kapatır).
 - Ana sayfa paneli (adımlar, öne çıkan maçlar; sağ sütunda — maç sayfasındaki puan durumu gibi `match-view`/`match-aside`, dar ekranda altta — son değerlendirilen maçlar ve isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`. Öne çıkan sıra: araştırmadaki `AbsenceReport.GlobalInterest` (0-100, aynı Gemini çağrısı), yoksa lig (`FeaturedImportance`).
 - Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 

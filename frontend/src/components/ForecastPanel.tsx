@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { AbsenceReport, ForecastResult, MarketComparison, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
 import { createSecondHalf } from '../api'
 import StatsTable from './StatsTable'
@@ -13,6 +13,7 @@ import { analysisClosed, finalScore, isFinished, finishedLabel, halftimeScore, l
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import PlayerRatings from './PlayerRatings'
+import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
   match: MatchSummary | null
@@ -628,6 +629,8 @@ function ShareLink({ id }: { id: number }) {
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canStats = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
+  const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
 
   // Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir.
   if (!match && (loading || error)) {
@@ -686,13 +689,16 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {final
               ? <span className="fixture-score" aria-label={t('matches.score', { home: final[0], away: final[1] })}>{final[0]} – {final[1]}</span>
               : score
-                ? <span className="fixture-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
+                ? <span className={`fixture-score${goal ? ' is-goal' : ''}`} aria-label={t('matches.score', { home: score[0], away: score[1] })}>{score[0]} – {score[1]}</span>
                 : <span className="fixture-time">{time(match.kickoff)}</span>}
             {/* Bitmişte "MS"; canlıda skorun altında dakika / İY (liste yenilendikçe güncellenir); değilse gün. */}
             {final
               ? <span className="fixture-day fixture-final">{finishedLabel(match)}</span>
               : score
-                ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>{minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}</span>
+                ? <span className="fixture-day match-live" title={t('forecast.liveNote')}>
+                    {minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now())}
+                    {goal && <span className="goal-badge" role="status">{t('matches.goal')}</span>}
+                  </span>
                 : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
             {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
           </span>

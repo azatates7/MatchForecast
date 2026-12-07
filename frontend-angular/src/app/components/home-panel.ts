@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary, getFeatured } from '../core/api';
-import { accuracyRate, featuredCards, teamInitials } from '../core/home';
+import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -36,10 +36,14 @@ export class HomePanel {
     ['home.step3Title', 'home.step3Text'],
   ];
 
-  private readonly outcomes = signal<FeaturedOutcome[]>([]);
+  // null: yükleniyor (kart iskeletleri gösterilir)
+  private readonly outcomes = signal<FeaturedOutcome[] | null>(null);
+  protected readonly featuredLoading = computed(() => this.showFeatured() && this.outcomes() === null);
+  protected readonly skeletons = Array.from({ length: FEATURED_COUNT }, (_, i) => i);
+  protected readonly favourite = favouriteOutcome;
   protected readonly summary = signal<AccuracySummary | null>(null);
 
-  protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes(), this.now()));
+  protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes() ?? [], this.now()));
   protected readonly rate = computed(() => accuracyRate(this.summary()));
   protected readonly markets = computed(() => {
     this.i18n.lang();
@@ -57,6 +61,7 @@ export class HomePanel {
         this.outcomes.set([]);
         return;
       }
+      this.outcomes.set(null);
       let cancelled = false;
       getFeatured(date).then(data => { if (!cancelled) this.outcomes.set(data); }).catch(() => { if (!cancelled) this.outcomes.set([]); });
       onCleanup(() => { cancelled = true; });

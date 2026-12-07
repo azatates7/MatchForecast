@@ -14,6 +14,25 @@
     }
   </ol>
 
+  @if (featuredLoading()) {
+    <section aria-busy="true">
+      <div class="home-head">
+        <h2 class="home-title">{{ i18n.t('home.featuredTitle') }}</h2>
+      </div>
+      <div class="home-cards">
+        @for (i of skeletons; track i) {
+          <div class="home-card skeleton" aria-hidden="true">
+            <span class="skeleton-line" style="width: 45%"></span>
+            <span class="skeleton-line" style="width: 70%; height: 1rem"></span>
+            <span class="skeleton-line" style="width: 62%; height: 1rem"></span>
+            <span class="skeleton-line" style="width: 100%; height: 0.5rem"></span>
+            <span class="skeleton-line" style="width: 80%"></span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
   @if (cards().length > 0) {
     <section>
       <div class="home-head">
@@ -46,9 +65,10 @@
               <span class="home-bar-away" [style.width.%]="c.outcome.away"></span>
             </span>
             <span class="home-bar-legend">
-              <span>1 <b>{{ i18n.pct(c.outcome.home) }}</b></span>
-              <span>X <b>{{ i18n.pct(c.outcome.draw) }}</b></span>
-              <span>2 <b>{{ i18n.pct(c.outcome.away) }}</b></span>
+              @let fav = favourite(c.outcome);
+              <span [class.is-fav]="fav === 'home'">1 <b>{{ i18n.pct(c.outcome.home) }}</b></span>
+              <span [class.is-fav]="fav === 'draw'">X <b>{{ i18n.pct(c.outcome.draw) }}</b></span>
+              <span [class.is-fav]="fav === 'away'">2 <b>{{ i18n.pct(c.outcome.away) }}</b></span>
             </span>
             @if (c.outcome.broadcast) {
               <span class="home-card-broadcast" [title]="i18n.t('fixture.broadcastTitle')">

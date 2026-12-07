@@ -71,9 +71,9 @@
                   <span class="fixture-ht">{{ ht }}</span>
                 }
               } @else if (score(m); as s) {
-                <span class="fixture-score" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
+                <span class="fixture-score" [class.is-goal]="goal()" [attr.aria-label]="i18n.t('matches.score', { home: s[0], away: s[1] })">{{ s[0] }} – {{ s[1] }}</span>
                 <!-- Canlıda skorun altında dakika / İY (maç listesinden gelir, liste yenilendikçe güncellenir) -->
-                <span class="fixture-day match-live" [title]="i18n.t('forecast.liveNote')">{{ minute(m) }}</span>
+                <span class="fixture-day match-live" [title]="i18n.t('forecast.liveNote')">{{ minute(m) }}@if (goal()) {<span class="goal-badge" role="status">{{ i18n.t('matches.goal') }}</span>}</span>
                 @if (halftime(m); as ht) {
                   <span class="fixture-ht">{{ ht }}</span>
                 }

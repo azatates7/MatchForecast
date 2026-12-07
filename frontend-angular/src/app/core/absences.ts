@@ -83,6 +83,31 @@ export function liveScoreTone(score: string): 'win' | 'draw' | 'lose' {
   return a > b ? 'win' : a === b ? 'draw' : 'lose'
 }
 
+// Puan tablosu altındaki açıklama: tabloda geçen bölgeler, ilk göründükleri sırayla (üstten alta).
+export const standingZones = (descriptions: (string | null)[]): StandingZone[] =>
+  [...new Set(descriptions.map(standingZone).filter((z): z is StandingZone => z !== null))]
+
+// Gol animasyonu: skoru bilinen maçın skor anahtarı ("1-0"); skor yoksa null.
+export const goalKey = (m: MatchSummary): string | null =>
+  m.homeGoals == null || m.awayGoals == null ? null : `${m.homeGoals}-${m.awayGoals}`
+
+/*
+ * Skoru değişen maçlar (listede ya da maç başlığında kısa süre parlar). Yalnızca önceki yenilemede de skoru bilinen maç
+ * sayılır: ilk yükleme ve başlama (skorsuz → 0-0) animasyon oynatmaz. next: sonraki karşılaştırma için skorlar.
+ */
+export function scoreChanges(prev: ReadonlyMap<number, string>, matches: MatchSummary[]): { next: Map<number, string>; changed: number[] } {
+  const next = new Map<number, string>()
+  const changed: number[] = []
+  for (const m of matches) {
+    const key = goalKey(m)
+    if (key === null) continue
+    const before = prev.get(m.id)
+    if (before !== undefined && before !== key) changed.push(m.id)
+    next.set(m.id, key)
+  }
+  return { next, changed }
+}
+
 export function standingZone(description: string | null): StandingZone | null {
   const d = description?.toLowerCase() ?? ''
   if (d.includes('relegation')) return 'relegation'

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getAccuracySummary, getFeatured } from '../api'
-import { accuracyRate, featuredCards, teamInitials } from '../Home'
+import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
@@ -34,7 +34,8 @@ interface Props {
 
 export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
   const { t, pct, loc, locale } = useI18n()
-  const [outcomes, setOutcomes] = useState<FeaturedOutcome[]>([])
+  // null: yükleniyor (kart iskeletleri gösterilir)
+  const [outcomes, setOutcomes] = useState<FeaturedOutcome[] | null>(null)
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
 
   useEffect(() => {
@@ -42,6 +43,7 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
       setOutcomes([])
       return
     }
+    setOutcomes(null)
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setOutcomes(data) }).catch(() => { if (!cancelled) setOutcomes([]) })
     return () => { cancelled = true }
@@ -53,7 +55,8 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
     return () => { cancelled = true }
   }, [])
 
-  const cards = useMemo(() => featuredCards(matches, outcomes, now), [matches, outcomes, now])
+  const cards = useMemo(() => featuredCards(matches, outcomes ?? [], now), [matches, outcomes, now])
+  const featuredLoading = showFeatured && outcomes === null
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
@@ -85,6 +88,25 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
         ))}
       </ol>
 
+      {featuredLoading && (
+        <section aria-busy="true">
+          <div className="home-head">
+            <h2 className="home-title">{t('home.featuredTitle')}</h2>
+          </div>
+          <div className="home-cards">
+            {Array.from({ length: FEATURED_COUNT }, (_, i) => (
+              <div className="home-card skeleton" key={i} aria-hidden="true">
+                <span className="skeleton-line" style={{ width: '45%' }} />
+                <span className="skeleton-line" style={{ width: '70%', height: '1rem' }} />
+                <span className="skeleton-line" style={{ width: '62%', height: '1rem' }} />
+                <span className="skeleton-line" style={{ width: '100%', height: '0.5rem' }} />
+                <span className="skeleton-line" style={{ width: '80%' }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {cards.length > 0 && (
         <section>
           <div className="home-head">
@@ -92,7 +114,9 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
             <p className="home-hint">{t('home.featuredHint')}</p>
           </div>
           <div className="home-cards">
-            {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => (
+            {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => {
+              const fav = favouriteOutcome(o)
+              return (
               <button type="button" className="home-card" key={m.id} onClick={() => onSelect(m.id)}>
                 <span className="home-card-top">
                   <span>{m.league}</span>
@@ -106,9 +130,9 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
                   <span className="home-bar-away" style={{ width: `${o.away}%` }} />
                 </span>
                 <span className="home-bar-legend">
-                  <span>1 <b>{pct(o.home)}</b></span>
-                  <span>X <b>{pct(o.draw)}</b></span>
-                  <span>2 <b>{pct(o.away)}</b></span>
+                  <span className={fav === 'home' ? 'is-fav' : undefined}>1 <b>{pct(o.home)}</b></span>
+                  <span className={fav === 'draw' ? 'is-fav' : undefined}>X <b>{pct(o.draw)}</b></span>
+                  <span className={fav === 'away' ? 'is-fav' : undefined}>2 <b>{pct(o.away)}</b></span>
                 </span>
                 {o.broadcast && (
                   <span className="home-card-broadcast" title={t('fixture.broadcastTitle')}>
@@ -118,7 +142,8 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
                   </span>
                 )}
               </button>
-            ))}
+              )
+            })}
           </div>
         </section>
       )}

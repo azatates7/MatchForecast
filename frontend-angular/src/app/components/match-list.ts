@@ -2,6 +2,8 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MatchSummary } from '../core/types';
 import { groupByLeague, isLive, liveScore, minuteLabel } from '../core/match-status';
+import { teamLogo } from '../core/absences';
+import { goalFlash } from '../core/goal-flash';
 
 @Component({
   selector: 'app-match-list',
@@ -31,6 +33,14 @@ export class MatchList {
   protected readonly groups = computed(() => groupByLeague(this.matches()).map(([league, items]) => ({ league, items })));
 
   protected readonly isLive = isLive;
+  // Takım logosu (API-Football id'sinden); yüklenemezse gizlenir (hideLogo).
+  protected readonly logo = teamLogo;
+  // Skoru değişen canlı maç satırı birkaç saniye parlar.
+  protected readonly goals = goalFlash(() => this.matches());
+
+  protected hideLogo(e: Event): void {
+    (e.target as HTMLElement).style.visibility = 'hidden';
+  }
   protected readonly liveScore = liveScore;
 
   // minuteLabel i18n.ts'teki o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.

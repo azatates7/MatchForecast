@@ -15,6 +15,7 @@ import { MatchStats } from '../core/match-stats';
 import { PlayerRatings } from '../core/player-ratings';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
+import { goalFlash } from '../core/goal-flash';
 
 interface ResultBar {
   title: string;
@@ -216,6 +217,13 @@ export class ForecastPanel {
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
   readonly fetchedAt = input<number>();
   readonly now = input<number>();
+
+  // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
+  private readonly goals = goalFlash(() => {
+    const m = this.match();
+    return m && this.live() ? [m] : [];
+  });
+  protected readonly goal = computed(() => this.goals().size > 0);
 
   protected score(m: MatchSummary) {
     return this.live() ? liveScore(m) : null;

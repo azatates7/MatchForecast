@@ -41,6 +41,13 @@ export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome
     }))
 }
 
+// Kartta vurgulanan en olası sonuç; en yüksek olasılık birden fazla sonuçta eşitse vurgu yok (null).
+export function favouriteOutcome(o: { home: number; draw: number; away: number }): 'home' | 'draw' | 'away' | null {
+  const max = Math.max(o.home, o.draw, o.away)
+  const tops = (['home', 'draw', 'away'] as const).filter(k => o[k] === max)
+  return tops.length === 1 ? tops[0] : null
+}
+
 // Logo yoksa (eski kayıt) ya da yüklenemezse gösterilen baş harfler ("Real Madrid" → "RM").
 export const teamInitials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR')

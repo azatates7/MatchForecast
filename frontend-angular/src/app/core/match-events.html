@@ -2,7 +2,7 @@
   <section class="events">
     <h3 class="section-title">{{ i18n.t('events.title') }}</h3>
     @if (empty()) {
-      <p class="absences-note">{{ i18n.t('events.empty') }}</p>
+      <p class="absences-note events-empty">{{ i18n.t('events.empty') }}</p>
     }
     <ol class="events-timeline">
       @for (r of rows; track r.key) {

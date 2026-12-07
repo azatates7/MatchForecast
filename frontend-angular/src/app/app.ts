@@ -50,7 +50,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
   selector: 'app-root',
   imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter],
   templateUrl: './app.html',
-  host: { '(window:hashchange)': 'onHashChange()' },
+  host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
 export class App {
   protected readonly i18n = inject(I18nService);
@@ -68,6 +68,8 @@ export class App {
   protected readonly fetchedAt = signal(Date.now());
   protected readonly now = signal(Date.now());
   protected readonly matchesState = signal<LoadState>({ loading: true });
+  // Dar ekranda (≤ 760 px) maç listesi soldan açılan çekmecedir (Esc / arka plan / ✕ kapatır); geniş ekranda etkisiz.
+  protected readonly listOpen = signal(false);
 
   protected readonly selectedId = signal<number | null>(null);
   protected readonly forecast = signal<ForecastResult | null>(null);
@@ -124,6 +126,7 @@ export class App {
 
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
   protected selectMatch(id: number) {
+    this.listOpen.set(false);
     if (parseMatchHash(location.hash) === id) this.analyze(id);
     else location.hash = matchHash(id);
   }

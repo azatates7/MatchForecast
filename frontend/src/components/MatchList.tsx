@@ -1,6 +1,8 @@
 import type { MatchSummary } from '../types'
 import { groupByLeague, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
+import { teamLogo } from '../Absences'
+import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
   matches: MatchSummary[]
@@ -25,6 +27,8 @@ const time = (iso: string, locale: string) =>
 
 export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds }: Props) {
   const { t, locale } = useI18n()
+  // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
+  const goals = useGoalFlash(matches)
   if (loading) return <p className="note">{t('matches.loading')}</p>
   if (error) return <p className="note note-error">{error}</p>
   if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
@@ -33,6 +37,12 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   const groups = groupByLeague(matches)
   const teamId = (id?: number | null) => showTeamIds && id != null
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
+  // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yer kaplamadan gizlenir.
+  const logo = (id?: number | null) => {
+    const src = teamLogo(id)
+    return src && <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer"
+      onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+  }
 
   return (
     <div className="match-groups">
@@ -47,7 +57,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                 <li key={m.id}>
                   <button
                     type="button"
-                    className={`match${m.id === selectedId ? ' is-selected' : ''}`}
+                    className={`match${m.id === selectedId ? ' is-selected' : ''}${goals.has(m.id) ? ' is-goal' : ''}`}
                     onClick={() => onSelect(m.id)}
                     aria-pressed={m.id === selectedId}
                   >
@@ -59,8 +69,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span className="match-time">{time(m.kickoff, locale)}</span>
                     )}
                     <span className="match-teams">
-                      <span>{m.homeTeam}{teamId(m.homeTeamId)}</span>
-                      <span>{m.awayTeam}{teamId(m.awayTeamId)}</span>
+                      <span className="match-team">{logo(m.homeTeamId)}<span>{m.homeTeam}{teamId(m.homeTeamId)}</span></span>
+                      <span className="match-team">{logo(m.awayTeamId)}<span>{m.awayTeam}{teamId(m.awayTeamId)}</span></span>
                     </span>
                     {score && (
                       <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>

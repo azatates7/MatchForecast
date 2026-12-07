@@ -906,19 +906,55 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   color: var(--ink);
 }
 
+/* Mobil maç listesi: dar ekranda soldan açılan çekmece (Maçlar düğmesi, arka plan veya Esc ile kapanır). */
+.list-toggle, .list-close, .fixtures-backdrop { display: none; }
+
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
   .fixtures {
-    position: static;
-    max-height: 45vh;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(88vw, 22rem);
+    max-height: none;
+    height: 100dvh;
+    background: var(--paper);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
   }
+  .fixtures.is-open { transform: none; visibility: visible; box-shadow: 0 0 2rem rgb(0 0 0 / 0.35); }
+  .fixtures-backdrop { display: block; position: fixed; inset: 0; z-index: 39; border: 0; background: rgb(0 0 0 / 0.45); }
+  .list-close { display: flex; margin: 0 0 0.6rem auto; }
+  .list-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 30;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 99px;
+    background: var(--pitch);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3);
+    cursor: pointer;
+  }
+  .list-toggle .picked-count { margin-left: 0.1rem; padding: 0 0.45rem; border-radius: 99px; background: rgb(255 255 255 / 0.2); color: inherit; }
   .empty { padding-top: 1rem; }
+  /* Sabit "Maçlar" düğmesi son içeriğin üstüne binmesin. */
+  .analysis { padding-bottom: 5rem; }
 }
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .fixtures { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .pulse, .match-live::before { animation: none; }
+  .skeleton::after, .fixture-score.is-goal { animation: none; }
+  .match.is-goal { animation: none; background-color: color-mix(in srgb, var(--pitch) 18%, transparent); }
   .meter-fill { transition: none; }
 }
 
@@ -1084,6 +1120,43 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .standings-table tr.is-match td { background: var(--pitch-soft); font-weight: 700; }
 .standings-points { font-weight: 700; }
 .standings-meta { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.75rem; }
+/* Bölge açıklaması: tablonun sol şeridindeki renkler. */
+.standings-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.6rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.75rem; }
+.standings-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.zone-dot { width: 0.55rem; height: 0.55rem; border-radius: 2px; background: var(--line); }
+.zone-dot.zone-cl { background: #1f6fd1; }
+.zone-dot.zone-el { background: #e0891a; }
+.zone-dot.zone-ecl { background: #1e9e6a; }
+.zone-dot.zone-promotion { background: #6b8cff; }
+.zone-dot.zone-relegation { background: var(--danger); }
+
+/* Yükleniyor iskeletleri (öne çıkan kartlar, puan durumu): içerik gelince yerini alır, sayfa kaymaz. */
+.skeleton { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.skeleton-line { display: block; height: 0.7rem; margin: 0.55rem 0; border-radius: 4px; background: var(--line); opacity: 0.7; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 6%, transparent), transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+.home-card.skeleton { min-height: 11.5rem; padding: 0.9rem 1rem; cursor: default; }
+.standings.skeleton { min-height: 24rem; }
+
+/* Gol: skor değişen maç (liste satırı, maç başlığı) kısa süre parlar. */
+@keyframes goal-flash { 0%, 100% { background-color: transparent; } 20%, 60% { background-color: color-mix(in srgb, var(--pitch) 30%, transparent); } }
+@keyframes goal-pop { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.25); color: var(--pitch); } }
+.match.is-goal { animation: goal-flash 1.4s ease-in-out 3; }
+.match.is-goal .match-score { color: var(--pitch); font-weight: 700; }
+.fixture-score.is-goal { display: inline-block; animation: goal-pop 1s ease-in-out 3; }
+.goal-badge { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 99px; background: var(--pitch); color: #06210f; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
+
+/* Öne çıkan kart: en olası sonuç vurgulu. */
+.home-bar-legend .is-fav { padding: 0 0.35rem; border-radius: 99px; background: color-mix(in srgb, var(--pitch) 18%, transparent); color: var(--ink); }
+.home-bar-legend .is-fav b { color: var(--pitch); }
+
+/* Maç listesi logoları (yüklenemezse gizlenir). */
+.match-team { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.match-logo { width: 1.1rem; height: 1.1rem; object-fit: contain; flex: none; }
 .admin-only-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
 .match-stats-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
 .match-stat-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.4rem 0; }
@@ -1112,6 +1185,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .absences .section-title { margin-top: 0; }
 .absences-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }
 /* Ön bilgi notu (maç günü öncesi): liste maç günü yeniden kontrol edilecek */
+.events-empty.absences-note { border-left-color: var(--line); }
 .absences-note { margin: 0 0 0.75rem; padding: 0.45rem 0.7rem; border-left: 3px solid var(--card); border-radius: 0 6px 6px 0; background: var(--surface); color: var(--muted); font-size: 0.86rem; }
 .absences-team { padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .absences-team h4 { margin: 0 0 0.5rem; font-size: 0.95rem; }

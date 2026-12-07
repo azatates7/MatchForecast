@@ -16,6 +16,7 @@
                 type="button"
                 class="match"
                 [class.is-selected]="m.id === selectedId()"
+                [class.is-goal]="goals().has(m.id)"
                 [attr.aria-pressed]="m.id === selectedId()"
                 (click)="select.emit(m.id)"
               >
@@ -25,8 +26,8 @@
                   <span class="match-time">{{ time(m.kickoff) }}</span>
                 }
                 <span class="match-teams">
-                  <span>{{ m.homeTeam }}@if (showTeamIds() && m.homeTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.homeTeamId }}</span>}</span>
-                  <span>{{ m.awayTeam }}@if (showTeamIds() && m.awayTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.awayTeamId }}</span>}</span>
+                  <span class="match-team">@if (logo(m.homeTeamId); as src) {<img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hideLogo($event)" />}<span>{{ m.homeTeam }}@if (showTeamIds() && m.homeTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.homeTeamId }}</span>}</span></span>
+                  <span class="match-team">@if (logo(m.awayTeamId); as src) {<img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hideLogo($event)" />}<span>{{ m.awayTeam }}@if (showTeamIds() && m.awayTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.awayTeamId }}</span>}</span></span>
                 </span>
                 @if (liveScore(m); as score) {
                   <span class="match-score" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">

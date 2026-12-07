@@ -1,4 +1,10 @@
-@if (standings(); as s) {
+@if (standings() === undefined) {
+  <section class="standings skeleton" aria-busy="true" [attr.aria-label]="i18n.t('standings.title')">
+    @for (i of skeletonRows; track i) {
+      <span class="skeleton-line" [style.width]="i === 0 ? '40%' : '100%'"></span>
+    }
+  </section>
+} @else if (standings(); as s) {
   <section class="standings" [attr.aria-label]="i18n.t('standings.title')">
     <h3 class="section-title">
       {{ i18n.t('standings.title') }}
@@ -48,6 +54,13 @@
         }
       </tbody>
     </table>
+    @if (zones().length > 0) {
+      <ul class="standings-legend" [attr.aria-label]="i18n.t('standings.legend')">
+        @for (z of zones(); track z) {
+          <li><span class="zone-dot zone-{{ z }}" aria-hidden="true"></span>{{ zoneLabel(z) }}</li>
+        }
+      </ul>
+    }
     @if (live()) {
       <p class="standings-meta">{{ i18n.t('standings.liveNote') }}</p>
     } @else if (showSource()) {

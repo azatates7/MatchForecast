@@ -34,7 +34,7 @@ export default function MatchEvents({ match }: { match: MatchSummary }) {
   return (
     <section className="events">
       <h3 className="section-title">{t('events.title')}</h3>
-      {events.length === 0 && <p className="absences-note">{t('events.empty')}</p>}
+      {events.length === 0 && <p className="absences-note events-empty">{t('events.empty')}</p>}
       <ol className="events-timeline">
         {rows.map(r => r.kind === 'divider'
           ? <li key={r.key} className="event-divider"><span>{r.label}</span></li>

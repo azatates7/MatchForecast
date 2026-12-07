@@ -63,7 +63,8 @@
       }
     } @else {
       <main class="layout">
-        <section class="fixtures" [attr.aria-label]="i18n.t('matches.aria')">
+        <section id="match-list" class="fixtures" [class.is-open]="listOpen()" [attr.aria-label]="i18n.t('matches.aria')">
+          <button type="button" class="cache-btn list-close" (click)="listOpen.set(false)" [attr.aria-label]="i18n.t('matches.closeList')">✕</button>
           @if (isGuest()) {
             <div class="guest-notice" role="note">
               <svg class="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
@@ -119,6 +120,16 @@
             (select)="selectMatch($event)"
           />
         </section>
+        @if (listOpen()) {
+          <button type="button" class="fixtures-backdrop" [attr.aria-label]="i18n.t('matches.closeList')" (click)="listOpen.set(false)"></button>
+        }
+        <button type="button" class="list-toggle" aria-controls="match-list" [attr.aria-expanded]="listOpen()" (click)="listOpen.set(true)">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          {{ i18n.t('matches.openList') }}
+          @if (!matchesState().loading) {
+            <span class="picked-count">{{ shown().length }}</span>
+          }
+        </button>
 
         <section class="analysis" aria-live="polite">
           <!-- Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. -->

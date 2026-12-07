@@ -52,6 +52,8 @@ export default function App() {
 
   const [date, setDate] = useState(todayInIstanbul)
   const [query, setQuery] = useState('')
+  // Dar ekranda (≤ 760 px) maç listesi soldan açılan çekmecedir; geniş ekranda sınıf etkisizdir.
+  const [listOpen, setListOpen] = useState(false)
   // Seçili lig anahtarları ("Ülke / Lig"); boş dizi = "Tümü", yani lig filtresi yok.
   const [leagues, setLeagues] = useState<string[]>([])
   // Kullanıcının favori ligleri (API'de kullanıcıya özgü saklanır)
@@ -90,6 +92,13 @@ export default function App() {
   const range = selectableRange()
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   useEffect(() => { setDate(d => clampMatchDate(d, anyDate)) }, [anyDate])
+  // Çekmece açıkken Esc kapatır.
+  useEffect(() => {
+    if (!listOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setListOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [listOpen])
 
   // Yönetim görünümü adresteki #admin[/sekme] ile açılır; yönetim yetkisi olmayan maç ekranında kalır.
   const [hash, setHash] = useState(() => window.location.hash)
@@ -110,6 +119,7 @@ export default function App() {
   const routeMatchId = parseMatchHash(hash)
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
   const selectMatch = (id: number) => {
+    setListOpen(false)
     if (parseMatchHash(window.location.hash) === id) analyze(id)
     else window.location.hash = matchHash(id)
   }
@@ -467,7 +477,8 @@ export default function App() {
 
       {showAdmin && me ? <AdminPanel me={me} tab={adminRoute.tab} /> : (
         <main className="layout">
-          <section className="fixtures" aria-label={t('matches.aria')}>
+          <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
+            <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>
             {isGuest && (
               <div className="guest-notice" role="note">
                 <svg className="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
@@ -522,6 +533,12 @@ export default function App() {
               showTeamIds={isAdmin}
             />
           </section>
+          {listOpen && <button type="button" className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}
+          <button type="button" className="list-toggle" aria-controls="match-list" aria-expanded={listOpen} onClick={() => setListOpen(true)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            {t('matches.openList')}
+            {!matchesState.loading && <span className="picked-count">{shown.length}</span>}
+          </button>
   
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}

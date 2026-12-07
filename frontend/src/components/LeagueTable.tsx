@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { LeagueStandings, MatchSummary } from '../types'
 import { getMatchStandings } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { liveScoreTone, standingZone } from '../Absences'
+import { liveScoreTone, standingZone, standingZones } from '../Absences'
 import { isLive } from './MatchStatus'
 
 /*
@@ -19,7 +19,8 @@ const LIVE_STANDINGS_MS = 60_000
 
 export default function LeagueTable({ match, showSource = false }: { match: MatchSummary; showSource?: boolean }) {
   const { t } = useI18n()
-  const [standings, setStandings] = useState<LeagueStandings | null>(null)
+  // undefined: yükleniyor (iskelet); null: puan durumu yok (kupa / veri yok), bölüm gizli
+  const [standings, setStandings] = useState<LeagueStandings | null | undefined>(undefined)
   const shownId = useRef<number | null>(null)
   const scoreKey = `${match.status}|${match.homeGoals ?? ''}|${match.awayGoals ?? ''}`
   const live = standings?.live ?? false
@@ -27,16 +28,24 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
 
   // Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor değişince ya da canlıyken dakikada bir yerinde yenilenir.
   useEffect(() => {
-    if (shownId.current !== match.id) setStandings(null)
+    if (shownId.current !== match.id) setStandings(undefined)
     shownId.current = match.id
     let cancelled = false
-    const load = () => getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+    const load = () => getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) })
+      .catch(() => { if (!cancelled) setStandings(prev => prev ?? null) /* ilk yükleme başarısızsa bölüm gizlenir */ })
     load()
     const timer = live || playing ? setInterval(load, LIVE_STANDINGS_MS) : undefined
     return () => { cancelled = true; clearInterval(timer) }
   }, [match.id, scoreKey, live, playing])
 
+  if (standings === undefined)
+    return (
+      <section className="standings skeleton" aria-busy="true" aria-label={t('standings.title')}>
+        {Array.from({ length: 12 }, (_, i) => <span className="skeleton-line" key={i} style={{ width: i === 0 ? '40%' : '100%' }} />)}
+      </section>
+    )
   if (!standings) return null
+  const zones = standingZones(standings.rows.map(r => r.description))
   const isMatchTeam = (team: string, id: number | null) =>
     (id !== null && (id === match.homeTeamId || id === match.awayTeamId)) || team === match.homeTeam || team === match.awayTeam
 
@@ -98,6 +107,11 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
           })}
         </tbody>
       </table>
+      {zones.length > 0 && (
+        <ul className="standings-legend" aria-label={t('standings.legend')}>
+          {zones.map(z => <li key={z}><span className={`zone-dot zone-${z}`} aria-hidden="true" />{t(`standings.zone.${z}`)}</li>)}
+        </ul>
+      )}
       {live ? <p className="standings-meta">{t('standings.liveNote')}</p>
         : showSource && <p className="standings-meta">{t('standings.source')}</p>}
     </section>

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchStandings } from '../core/api';
-import { liveScoreTone, standingZone } from '../core/absences';
+import { liveScoreTone, standingZone, standingZones, type StandingZone } from '../core/absences';
 import { isLive } from './match-status';
 import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
 
@@ -27,7 +27,10 @@ export class LeagueTable {
   readonly match = input.required<MatchSummary>();
   readonly showSource = input(false);
 
-  protected readonly standings = signal<LeagueStandings | null>(null);
+  // undefined: yükleniyor (iskelet); null: puan durumu yok (kupa / veri yok), bölüm gizli
+  protected readonly standings = signal<LeagueStandings | null | undefined>(undefined);
+  protected readonly zones = computed(() => standingZones(this.standings()?.rows.map(r => r.description) ?? []));
+  protected readonly skeletonRows = Array.from({ length: 12 }, (_, i) => i);
   protected readonly live = computed(() => this.standings()?.live ?? false);
   private readonly playing = computed(() => isLive(this.match()));
   private readonly key = computed(() => {
@@ -40,6 +43,10 @@ export class LeagueTable {
   protected isMatchTeam(r: StandingRow): boolean {
     const m = this.match();
     return (r.teamId !== null && (r.teamId === m.homeTeamId || r.teamId === m.awayTeamId)) || r.team === m.homeTeam || r.team === m.awayTeam;
+  }
+
+  protected zoneLabel(z: StandingZone): string {
+    return this.i18n.t(`standings.zone.${z}`);
   }
 
   protected rankClass(r: StandingRow): string {
@@ -60,10 +67,11 @@ export class LeagueTable {
       this.key();
       const live = this.live() || this.playing();
       const id = untracked(() => this.match().id);
-      if (this.shownId !== id) untracked(() => this.standings.set(null));
+      if (this.shownId !== id) untracked(() => this.standings.set(undefined));
       this.shownId = id;
       let cancelled = false;
-      const load = () => getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); }).catch(() => { /* bölüm gizli kalır */ });
+      const load = () => getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); })
+        .catch(() => { if (!cancelled) this.standings.update(prev => prev ?? null); /* ilk yükleme başarısızsa bölüm gizlenir */ });
       load();
       const timer = live ? setInterval(load, LIVE_STANDINGS_MS) : undefined;
       onCleanup(() => { cancelled = true; clearInterval(timer); });
