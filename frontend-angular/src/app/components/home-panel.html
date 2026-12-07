@@ -1,3 +1,4 @@
+<div class="match-view">
 <div class="home">
   <div class="empty">
     <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
@@ -61,8 +62,12 @@
       </div>
     </section>
   }
+</div>
 
-  @if (summary(); as s) {
+@if (summary(); as s) {
+  @if (s.recent.length > 0 || rate() !== null) {
+  <!-- Geniş ekranda sağ sütun (maç sayfasındaki puan durumu gibi), dar ekranda altta. -->
+  <aside class="match-aside home-aside">
     @if (s.recent.length > 0) {
       <section class="home-recent">
         <h2 class="home-title">{{ i18n.t('accuracy.recent') }}</h2>
@@ -70,7 +75,6 @@
           <table class="admin-table">
             <thead>
               <tr>
-                <th>{{ i18n.t('accuracy.col.date') }}</th>
                 <th>{{ i18n.t('accuracy.col.match') }}</th>
                 <th>{{ i18n.t('accuracy.col.score') }}</th>
                 <th>{{ i18n.t('accuracy.col.predicted') }}</th>
@@ -80,7 +84,6 @@
             <tbody>
               @for (m of s.recent; track m.fixtureId) {
                 <tr>
-                  <td class="admin-nowrap">{{ dayMonth(m.kickoff) }}</td>
                   <td>
                     <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
                     @if (linkRecent()) {
@@ -89,7 +92,7 @@
                     } @else {
                       {{ m.homeTeam }} – {{ m.awayTeam }}
                     }
-                    <div class="admin-sub">{{ m.league }}</div>
+                    <div class="admin-sub">{{ dayMonth(m.kickoff) }} · {{ m.league }}</div>
                   </td>
                   <td class="admin-nowrap">{{ m.score }}@if (m.halfTimeScore) {<span class="admin-sub"> ({{ m.halfTimeScore }})</span>}</td>
                   <td class="admin-nowrap">
@@ -112,5 +115,7 @@
         }
       </p>
     }
+  </aside>
   }
+}
 </div>

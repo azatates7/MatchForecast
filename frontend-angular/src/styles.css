@@ -1253,6 +1253,15 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home > * { min-width: 0; }
 .home-recent h2 { margin: 0 0 0.75rem; }
 .home-recent .admin-table td { vertical-align: middle; }
+/* Ana sayfanın sağ sütunu (match-view / match-aside): dar sütuna sığsın diye tablo sıkıştırılır, tarih lig satırındadır. */
+.home-aside { display: grid; gap: 1rem; }
+.home-aside .home-title { font-size: 1.15rem; }
+.home-aside .admin-table { font-size: 0.84rem; }
+.home-aside .admin-table th,
+.home-aside .admin-table td { padding: 0.45rem 0.5rem; }
+.home-aside .admin-table th { white-space: normal; }
+.home-aside .admin-sub { font-size: 0.78rem; }
+.home-aside .home-accuracy { gap: 0.35rem 1rem; }
 
 .home-accuracy {
   margin: 0;

@@ -238,7 +238,7 @@ Tamamlananlar:
 
 Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
 - Hangfire PostgreSQL depolaması, rate limit Redis'te, `DistributedLock` (Redis → DB), bekleyen kayıt DB'de.
-- Ana sayfa paneli (adımlar, öne çıkan maçlar, isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`. Öne çıkan sıra: araştırmadaki `AbsenceReport.GlobalInterest` (0-100, aynı Gemini çağrısı), yoksa lig (`FeaturedImportance`).
+- Ana sayfa paneli (adımlar, öne çıkan maçlar; sağ sütunda — maç sayfasındaki puan durumu gibi `match-view`/`match-aside`, dar ekranda altta — son değerlendirilen maçlar ve isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`. Öne çıkan sıra: araştırmadaki `AbsenceReport.GlobalInterest` (0-100, aynı Gemini çağrısı), yoksa lig (`FeaturedImportance`).
 - Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 
 Açık / öneri (onay bekleyen):

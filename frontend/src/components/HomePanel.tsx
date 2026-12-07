@@ -9,7 +9,8 @@ import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
  * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları,
- * tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta)
+ * son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * Angular karşılığı: frontend-angular/src/app/components/home-panel.ts/.html (seçim mantığı ortak: Home.ts).
  */
 const STEPS: [MessageKey, MessageKey][] = [
@@ -68,6 +69,7 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
   )
 
   return (
+    <div className="match-view">
     <div className="home">
       <div className="empty">
         <p className="empty-title">{t('forecast.emptyTitle')}</p>
@@ -120,15 +122,17 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
           </div>
         </section>
       )}
+    </div>
 
-      {summary && summary.recent.length > 0 && (
+    {summary && (summary.recent.length > 0 || rate !== null) && (
+      <aside className="match-aside home-aside">
+      {summary.recent.length > 0 && (
         <section className="home-recent">
           <h2 className="home-title">{t('accuracy.recent')}</h2>
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>{t('accuracy.col.date')}</th>
                   <th>{t('accuracy.col.match')}</th>
                   <th>{t('accuracy.col.score')}</th>
                   <th>{t('accuracy.col.predicted')}</th>
@@ -138,14 +142,13 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
               <tbody>
                 {summary.recent.map(m => (
                   <tr key={m.fixtureId}>
-                    <td className="admin-nowrap">{dayMonth(m.kickoff)}</td>
                     <td>
                       {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
                       {linkRecent
                         ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
                             title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
                         : <>{m.homeTeam} – {m.awayTeam}</>}
-                      <div className="admin-sub">{m.league}</div>
+                      <div className="admin-sub">{dayMonth(m.kickoff)} · {m.league}</div>
                     </td>
                     <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
                     <td className="admin-nowrap">
@@ -161,7 +164,7 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
         </section>
       )}
 
-      {summary && rate !== null && (
+      {rate !== null && (
         <p className="home-accuracy" aria-label={t('home.accuracyAria', { days: summary.days, picks: summary.picks })}>
           <span><span className="home-accuracy-rate">{pct(rate)}</span>{t('home.accuracy', { days: summary.days })}</span>
           {summary.markets.length > 0 && (
@@ -171,6 +174,8 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
           )}
         </p>
       )}
+      </aside>
+    )}
     </div>
   )
 }
