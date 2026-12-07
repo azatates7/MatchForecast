@@ -305,7 +305,8 @@ export default function App() {
     }
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff))
-      if (!refresh && isSelectableDate(day, anyDate)) setDate(prev => (prev === day ? prev : day))
+      // Geçmiş günün listesine geçilmez: maç listesi bitmiş maçları göstermez, o gün boş görünürdü (bağlantıyla açılan eski maç).
+      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, anyDate)) setDate(prev => (prev === day ? prev : day))
       return
     }
 

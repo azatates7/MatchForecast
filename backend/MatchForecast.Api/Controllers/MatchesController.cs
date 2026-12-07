@@ -68,20 +68,24 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     [HttpGet("picked")]
     public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs,
         [FromServices] AppDbContext db, CancellationToken ct) =>
-        await PickedAsync(date, runs, db, ct) is { } ids ? Ok(ids) : DateNotAllowed();
+        await PickedAsync(date, runs, db, ct) is { } picked ? Ok(picked.Ids) : DateNotAllowed();
 
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
      * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Her maça büyüklük puanı verilir
      * (FeaturedImportance: araştırmadaki küresel ilgi puanı, yoksa lig); kartlarda hangi maçların gösterileceğini (analizi açık,
      * büyükten küçüğe, en fazla 6) frontend maç listesine göre seçer.
+     * Popular: maçta PopularTeams'teki bir takım var (okunurken işaretlenir, önbelleğe yazılmaz; liste değişince hemen
+     * geçerli). Frontend bu maçları büyüklükten önce alır: 6 kartın içinde mutlaka yer alırlar (Home.ts featuredCards).
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
         [FromServices] AppDbContext db, CancellationToken ct)
     {
-        if (await PickedAsync(date, runs, db, ct) is not { } ids)
+        if (await PickedAsync(date, runs, db, ct) is not { } picked)
             return DateNotAllowed();
+        // Popüler takımın maçları önce alınır: MaxFeatured sınırına takılmasınlar.
+        var ids = picked.Ids.OrderBy(id => picked.PopularTeamFixtures.Contains(id) ? 0 : 1).ToList();
 
         // Önce küçük özet kayıtları (Redis, paralel); yalnızca eksikler için tam tahmin okunur (önbellek, yoksa DB; DbContext
         // paralel kullanılamadığı için sırayla) ve özeti yazılır. Tam tahmin büyük JSON'dur: her açılışta 60 tanesini okumak
@@ -99,7 +103,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 await cache.SetAsync(CacheKeys.FeaturedOutcome(top[i]), outcome, FeaturedCacheTtl);
             }
             if (outcome is not null)
-                outcomes.Add(outcome);
+                outcomes.Add(outcome with { Popular = picked.PopularTeamFixtures.Contains(top[i]) });
         }
         return Ok(outcomes);
     }
@@ -112,8 +116,11 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Kayıtlı seçim bugünkü kurallarla süzülür (DailyForecastJob.IsEligible): PopularLeagues'ten çıkarılan lig ya da
      * listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip
      * listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
+     * PopularTeamFixtures: seçimdeki, PopularTeams'ten bir takımın oynadığı maçlar (öne çıkan kartlarda öncelikli).
      */
-    private async Task<IReadOnlyList<int>?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken ct)
+    private sealed record PickedMatches(IReadOnlyList<int> Ids, IReadOnlySet<int> PopularTeamFixtures);
+
+    private async Task<PickedMatches?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken ct)
     {
         var guest = GuestAccess.IsGuest(User);
         var day = guest ? GuestAccess.Today : ParseDate(date);
@@ -122,7 +129,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var ids = await runs.LatestPickedAsync(day, ct);
         if (ids.Count == 0)
-            return ids;
+            return new PickedMatches(ids, new HashSet<int>());
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
@@ -132,14 +139,16 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !guest)
         {
-            return ids; // süzülemedi: kayıtlı seçim olduğu gibi (misafirde hata yukarı gider, önceki davranış)
+            return new PickedMatches(ids, new HashSet<int>()); // süzülemedi: kayıtlı seçim olduğu gibi (misafirde hata yukarı gider, önceki davranış)
         }
 
         var byId = matches.ToDictionary(m => m.Id);
-        return ids.Where(id => byId.TryGetValue(id, out var m)
+        var eligible = ids.Where(id => byId.TryGetValue(id, out var m)
                 ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m))
                 : !guest)
             .ToList();
+        var popular = eligible.Where(id => byId.TryGetValue(id, out var m) && DailyForecastJob.HasPopularTeam(m, popularTeams)).ToHashSet();
+        return new PickedMatches(eligible, popular);
     }
 
     /// <summary>Günün popüler maçlarını döner (varsayılan 10).</summary>

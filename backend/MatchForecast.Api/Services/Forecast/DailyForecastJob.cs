@@ -151,10 +151,13 @@ public sealed class DailyForecastJob(
      * hariç). Popüler takımlar kontenjana sayılmaz, Süper Lig gibi saat sırasıyla alınır.
      */
     public static bool IsDomestic(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
-        GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m)
-        || popularTeams is { Count: > 0 }
-           && (m.HomeTeamId is { } h && popularTeams.Contains(h) || m.AwayTeamId is { } a && popularTeams.Contains(a))
-           && !m.League.Contains("Friendlies", StringComparison.OrdinalIgnoreCase);
+        GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m) || HasPopularTeam(m, popularTeams);
+
+    // Maçta PopularTeams'ten bir takım var (hazırlık maçları hariç). Öne çıkan kartlarda bu maçlar öncelikli.
+    public static bool HasPopularTeam(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
+        popularTeams is { Count: > 0 }
+        && (m.HomeTeamId is { } h && popularTeams.Contains(h) || m.AwayTeamId is { } a && popularTeams.Contains(a))
+        && !m.League.Contains("Friendlies", StringComparison.OrdinalIgnoreCase);
 
     /*
      * Maç bugünkü kurallarla gece işine girebilir mi (kontenjan hariç): kontenjansız maç ya da PopularLeagues'te olan lig.

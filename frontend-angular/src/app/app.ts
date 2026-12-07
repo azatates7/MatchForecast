@@ -445,7 +445,8 @@ export class App {
     }
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff));
-      if (!refresh && isSelectableDate(day, this.anyDate()) && this.date() !== day) this.date.set(day);
+      // Geçmiş günün listesine geçilmez: maç listesi bitmiş maçları göstermez, o gün boş görünürdü (bağlantıyla açılan eski maç).
+      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, this.anyDate()) && this.date() !== day) this.date.set(day);
       return;
     }
 

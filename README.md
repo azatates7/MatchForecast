@@ -243,7 +243,7 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
 
 **Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `forecast:v6:{id}`, `odds:v1:{id}`,
 `absences:v1:{id}` / `absences:v1:pre:{id}`. Tahmin süresi: `Ai:CacheMinutes`, ancak eksik araması varsa onunla
-sınırlı (maç günü `Absences:CacheMinutes` = 240 dk; ön bilgide maç gününe kadar). Redis hatası önbellek ıskası sayılır.
+sınırlı (maç günü `Absences:CacheMinutes` = 1440 dk: gece araması bütün günü kapsar, gün içinde tekrarlanmaz; ön bilgide maç gününe kadar). Redis hatası önbellek ıskası sayılır.
 Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede ✓ işareti tahmini önbellekte hazır olan maçlardır
 (`GET /api/matches/analyzed`).
 
@@ -583,7 +583,8 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   `globalInterest` verir (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi; büyük kulübün zayıf rakiple
   maçı orta puan). Puanı olmayan maç (araştırma kapalı / başarısız) puanlıların arkasında, lige göre; eşitse başlama
   saati. Canlı maçta skor + dakika, başlamamışta saat; ikisinde de varsa Türkiye yayıncısı. 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
-  kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
+  kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Popüler takımlar listesindeki bir takımın maçı (`popular`) büyüklükten önce seçilir, 6 kartın içinde olur; kartlar saat sırasıyla.
+  Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
 - **İsabet şeridi:** son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa şerit gösterilmez.

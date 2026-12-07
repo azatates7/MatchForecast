@@ -31,6 +31,18 @@ public class DailyForecastJobTests
         Assert.False(DailyForecastJob.IsEligible(TeamMatch(5, "Friendlies Clubs", 541, 901), teams));
     }
 
+    // Öne çıkan kartlarda öncelik: yalnızca Popüler takımlardan birinin oynadığı maç (Süper Lig'in her maçı değil; hazırlık hariç).
+    [Fact]
+    public void HasPopularTeam_OnlyPopularTeamsCompetitiveMatches()
+    {
+        var teams = new HashSet<int> { 645, 611 };
+        Assert.True(DailyForecastJob.HasPopularTeam(TeamMatch(1, "Süper Lig", 645, 611), teams));   // Galatasaray - Fenerbahçe
+        Assert.True(DailyForecastJob.HasPopularTeam(TeamMatch(2, "UEFA Champions League", 900, 645), teams));
+        Assert.False(DailyForecastJob.HasPopularTeam(TeamMatch(3, "Süper Lig", 1004, 994), teams)); // Kasımpaşa - Göztepe
+        Assert.False(DailyForecastJob.HasPopularTeam(TeamMatch(4, "Friendlies Clubs", 645, 901), teams));
+        Assert.False(DailyForecastJob.HasPopularTeam(TeamMatch(5, "Süper Lig", 645, 611), null));
+    }
+
     // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.
     [Fact]
     public void SelectTargets_IncludesPopularTeamMatches_OutsidePopularCount()

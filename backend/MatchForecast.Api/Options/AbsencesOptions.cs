@@ -11,8 +11,10 @@ namespace MatchForecast.Api.Options;
  *   bir ücretli arama tekrarlanıyordu (30 iken bir maç için 30'a kadar arama).
  * - PreliminaryCacheHours: Ön bilginin yenilenme aralığı (en geç maç gününün başında, 00:00, biter). Maç birkaç gün
  *   sonraysa liste günde bir güncellenir; bu aralıktaki her yenileme bir arama demektir. Varsayılan 24.
- * - CacheMinutes: Maç günü aynı maç için aramanın tekrarlanma aralığı. Kadro bilgisi maça yaklaştıkça netleştiği için
- *   tahmin önbelleği de maç günü bu süreyi aşmaz (tahmin yeni eksik listesiyle yeniden üretilir).
+ * - CacheMinutes: Maç günü aynı maç için aramanın tekrarlanma aralığı; tahmin önbelleği de maç günü bu süreyi aşmaz.
+ *   Varsayılan 1440 (24 saat): gece işinin (00:15) araması bütün maç gününü kapsar. Gün içinde arama tekrarlanmaz; maça
+ *   yakın son durum maç öncesi yenilemeyle (resmi 11, aramasız) gelir. 240 iken önbellek sabah düşüyor, maç öncesi
+ *   yenileme ve "Eksikleri tamamla" aramayı / tahmini yeniden yapıyordu.
  * - SearchPricePer1K / FreeSearchesPerMonth: Google araması maliyeti (AI kullanım raporu için). Gemini 3 modelleri her
  *   arama sorgusunu ayrı faturalar; ayın ilk FreeSearchesPerMonth sorgusu ücretsizdir. Token maliyeti ayrıca
  *   Ai:Gemini:InputPricePer1M / OutputPricePer1M ile hesaplanır. Fiyat değişirse yalnızca bu ayarlar güncellenir.
@@ -31,7 +33,7 @@ public sealed class AbsencesOptions
     public string ThinkingLevel { get; set; } = "low";
     public int PreliminaryDaysAhead { get; set; } = 2;
     public int PreliminaryCacheHours { get; set; } = 24;
-    public int CacheMinutes { get; set; } = 240;
+    public int CacheMinutes { get; set; } = 1440;
     public decimal SearchPricePer1K { get; set; } = 14m;
     public int FreeSearchesPerMonth { get; set; } = 5000;
     public int MonthlySearchLimit { get; set; } = 5000;

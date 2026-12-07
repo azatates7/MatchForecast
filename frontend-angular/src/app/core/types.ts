@@ -804,6 +804,8 @@ export interface FeaturedOutcome {
   broadcast: string | null
   /** Maç büyüklüğü puanı (backend FeaturedImportance: Gemini'nin küresel ilgi puanı 0-100, yoksa lig); büyük olan önce. */
   importance: number
+  /** Maçta Popüler takımlar listesindeki bir takım var: kartlarda büyüklükten önce seçilir (6 kartın içinde olur). */
+  popular: boolean
 }
 
 export interface AccuracySummaryMarket {

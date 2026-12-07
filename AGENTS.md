@@ -240,17 +240,20 @@ Son oturum (ölçeklenme + Redis kesintisi + ana sayfa):
 - Hangfire PostgreSQL depolaması, rate limit Redis'te, `DistributedLock` (Redis → DB), bekleyen kayıt DB'de.
 - Görünüm: öne çıkan kartlar ve puan durumu yüklenirken iskelet (`.skeleton`); kartta en olası sonuç vurgulu
   (`favouriteOutcome`, Home.ts); puan durumu altında bölge açıklaması (`standingZones`); maç listesinde takım logoları;
-  skoru değişen maç satırı / başlığı 5 sn parlar ("Gol!"; `scoreChanges` Absences.ts, React `UseGoalFlash`, Angular
+  skoru değişen maç satırı / başlığı 5 sn parlar ("Gol!"; `scoreChanges` Absences.ts, React `UseGoalFlash.ts`, Angular
   `core/goal-flash.ts`); ≤ 760 px maç listesi soldan çekmece ("Maçlar" düğmesi, Esc / arka plan / ✕ kapatır).
-- Ana sayfa paneli (adımlar, öne çıkan maçlar; sağ sütunda — maç sayfasındaki puan durumu gibi `match-view`/`match-aside`, dar ekranda altta — son değerlendirilen maçlar ve isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`. Öne çıkan sıra: araştırmadaki `AbsenceReport.GlobalInterest` (0-100, aynı Gemini çağrısı), yoksa lig (`FeaturedImportance`).
+- Ana sayfa paneli (adımlar, öne çıkan maçlar; sağ sütunda — maç sayfasındaki puan durumu gibi `match-view`/`match-aside`, dar ekranda altta — son değerlendirilen maçlar ve isabet şeridi); `GET /api/matches/featured`, `GET /api/accuracy/summary`. Öne çıkan sıra: önce PopularTeams'teki bir takımın maçı (`FeaturedOutcome.Popular`, okunurken işaretlenir; 6 kartın içinde olur), sonra araştırmadaki `AbsenceReport.GlobalInterest` (0-100, aynı Gemini çağrısı), yoksa lig (`FeaturedImportance`); seçilen 6 kart saat sırasıyla gösterilir.
+- `Absences:CacheMinutes=1440` (yapıldı): maç günü eksik oyuncu ve tahmin önbelleği bütün günü kapsar; maç öncesi yenileme
+  ve "Eksikleri tamamla" aramayı tekrarlamaz (240 iken önbellek 04:15'te düşüp ikisi de her şeyi yeniden üretiyordu).
+  DB'deki app_settings değeri JSON'u ezer: canlıda DB satırı da güncellenmeli.
 - Kullanıcı tıklaması önbellek yoksa DB'deki tahmini döner (`useSaved`); VAR ikinci araması kaldırıldı; `HalfTimeAnalysisJob` elle.
 
 Açık / öneri (onay bekleyen):
 - `Absences:ThinkingLevel=low` sonrası eksik/hakem/form kalitesinin izlenmesi.
-- `Absences:CacheMinutes` (240): maç günü kullanıcı açtıkça 4 saatte bir arama + tahmin tekrarlanıyor; artırılması öneri.
 - API-Football `injuries` ucu ile arama azaltma; `fixtures?id=` cevabındaki events/statistics'i kullanıp ek istekleri kaldırma.
 - Admin yönetimli `referees` tablosu (Wikidata'da olmayan hakem fotoğrafları için).
 - React'e Vitest + ortak saf fonksiyon testleri; Playwright ile iki frontend'e ortak uçtan uca test.
 - Redis `docker-compose.prod.yml`'de isimli volume (`redis-data:/data`) ile kalıcılaştırma.
-- `AddDistributedLocksAndPendingRegistrations` migration'ı oluşturulmalı (geliştirici): `distributed_locks`, `pending_registrations`.
+- Migration'lar (geliştirici, oluşturulmadıysa): `AddDistributedLocksAndPendingRegistrations` (`distributed_locks`,
+  `pending_registrations`) ve `AddApiFootballRequests` (`api_football_requests`).
 - Oluşturulması gereken migration'lar varsa (`AddPopularTeams`, `RemoveSampleItems` vb.) `MigrationTests` uyarır.
