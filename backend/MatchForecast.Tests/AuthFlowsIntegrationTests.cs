@@ -180,7 +180,7 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
 
         // Hoş geldin e-postası yalnızca hesap ilk açıldığında gider (ikinci giriş yeni kayıt değildir).
         var mail = await ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).WaitForBodyAsync(user.Email);
-        Assert.Contains(FakeGoogleIdTokenValidator.User.Name, mail); // Google kaydında kullanıcı adı değil, ad ve Google ile giriş yazılır
+        Assert.Contains(FakeGoogleIdTokenValidator.User.Name!, mail); // Google kaydında kullanıcı adı değil, ad ve Google ile giriş yazılır
         await Task.Delay(200);
         Assert.Single(((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent, m => m.To == user.Email);
     }
