@@ -1,5 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './core/api';
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './core/api';
+import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
+import { PushNote } from './components/push-note';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
@@ -48,7 +50,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
-  imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter],
+  imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter, PushNote],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -64,6 +66,12 @@ export class App {
   protected readonly leagues = signal<string[]>([]);
   // Kullanıcının favori ligleri (API'de kullanıcıya özgü saklanır)
   protected readonly favorites = signal<string[]>([]);
+  // Favori maçlar (yıldız) ve yıldıza dokununca gösterilen bildirim notu (açıldı / iPhone / izin kapalı...).
+  protected readonly favoriteMatches = signal<ReadonlySet<number>>(new Set());
+  protected readonly pushNote = signal<PushSetup | null>(null);
+  private readonly shownPushNotes = new Set<PushSetup>();
+  // Misafir yasak bir bağlantıdan ana sayfaya yönlendirildi: tek maç otomatik açılmaz.
+  private guestRedirected = false;
   protected readonly matches = signal<MatchSummary[]>([]);
   protected readonly fetchedAt = signal(Date.now());
   protected readonly now = signal(Date.now());
@@ -186,8 +194,9 @@ export class App {
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   protected readonly pickedFilter = computed(() => this.onlyPicked() && !this.isGuest());
+  // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   protected readonly shown = computed(() =>
-    this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id)) : this.filtered());
+    this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
 
   /*
    * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
@@ -241,6 +250,9 @@ export class App {
       if (!this.me() || this.isGuest()) return;
       let cancelled = false;
       getFavoriteLeagues().then(data => { if (!cancelled) this.favorites.set(data); }).catch(() => {});
+      getFavoriteMatches().then(data => { if (!cancelled) this.favoriteMatches.set(new Set(data)); }).catch(() => {});
+      // Bildirim anahtarı önceden alınır: yıldıza dokununca izin penceresi beklemeden açılsın.
+      void loadPushKey();
       onCleanup(() => { cancelled = true; });
     });
 
@@ -259,12 +271,31 @@ export class App {
       onCleanup(() => { cancelled = true; });
     });
 
+    /*
+     * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla
+     * gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
+     * Yönlendirmeden sonra ana sayfa kalır: tek maç otomatik açılmaz (guestRedirected).
+     */
+    effect(() => {
+      const state = this.matchesState();
+      if (!this.isGuest() || state.loading || state.error) return;
+      const id = this.routeMatchId();
+      const foreign = this.adminRoute().admin || (id !== null && !this.matches().some(m => m.id === id));
+      if (!foreign) return;
+      untracked(() => {
+        this.guestRedirected = true;
+        replaceHash(location.pathname + location.search);
+        this.hash.set('');
+        this.clearSelection();
+      });
+    });
+
     // Misafirin bugün tek maçı varsa beklemeden o maçın tahmini açılır (listeden seçim gerekmez).
     // Yalnızca hiç maç seçilmemişken çalışır; arama sonucu tek maça düşünce tetiklenmesin diye tüm liste (matches) kullanılır.
     effect(() => {
       const state = this.matchesState();
       const matches = this.matches();
-      if (!this.isGuest() || state.loading || state.error || this.selectedId() !== null || this.routeMatchId() !== null || matches.length !== 1) return;
+      if (!this.isGuest() || this.guestRedirected || state.loading || state.error || this.selectedId() !== null || this.routeMatchId() !== null || matches.length !== 1) return;
       // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
       replaceHash(matchHash(matches[0].id));
       this.hash.set(location.hash);
@@ -348,6 +379,11 @@ export class App {
     this.me.set(null);
     this.meFailed.set(false);
     this.favorites.set([]);
+    this.favoriteMatches.set(new Set());
+    this.pushNote.set(null);
+    this.shownPushNotes.clear();
+    this.guestRedirected = false;
+    resetPush();
     this.matches.set([]);
     this.selectedId.set(null);
     this.forecast.set(null);
@@ -424,6 +460,33 @@ export class App {
     (wasFavorite ? removeFavoriteLeague(key) : addFavoriteLeague(key))
       .then(data => this.favorites.set(data))
       .catch(() => this.favorites.update(prev => (wasFavorite ? [...prev, key] : prev.filter(l => l !== key))));
+  }
+
+  /*
+   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
+   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). Not yalnızca söylenecek bir şey varsa ve oturumda bir kez.
+   */
+  protected toggleFavoriteMatch(id: number) {
+    const wasFavorite = this.favoriteMatches().has(id);
+    const flip = (set: ReadonlySet<number>, on: boolean) => {
+      const next = new Set(set);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    };
+    this.favoriteMatches.update(prev => flip(prev, !wasFavorite));
+    (wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id))
+      .then(ids => this.favoriteMatches.set(new Set(ids)))
+      .catch(() => {
+        this.favoriteMatches.update(prev => flip(prev, wasFavorite));
+        this.pushNote.set('failed');
+      });
+    if (!wasFavorite)
+      void enablePush(this.i18n.lang()).then(result => {
+        if (!PUSH_NOTES.includes(result) || this.shownPushNotes.has(result)) return;
+        this.shownPushNotes.add(result);
+        this.pushNote.set(result);
+      });
   }
 
   /*

@@ -1,6 +1,6 @@
 import { teamLogo } from './Absences'
 import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
-import type { AccuracySummary, FeaturedOutcome, MatchSummary } from './types'
+import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSummary, SettledPick } from './types'
 
 /*
  * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve
@@ -57,3 +57,42 @@ export const teamInitials = (name: string): string =>
 // İsabet şeridindeki oran (tam sayı); örnek azsa (backend null döner) şerit gösterilmez.
 export const accuracyRate = (s: AccuracySummary | null): number | null =>
   s?.pickHitRate == null ? null : Math.round(s.pickHitRate)
+
+/*
+ * Ana sayfadaki isabet kartının çizgisi (SVG path, width × height kutusunda). Gün sırası x, günlük oran y; oranı olmayan
+ * (az tahminli) günde çizgi kesilir. Dikey ölçek verinin aralığına göre (en az 20 puanlık pencere) seçilir ki günlük
+ * dalgalanma görünsün; kesin değerler aria etiketinde. Oranlı gün 2'den azsa null (çizgi gösterilmez).
+ * Her parçanın başında "h0": tek günlük parça da yuvarlak uçla nokta olarak görünür.
+ */
+export function trendPath(daily: AccuracyDay[] | null | undefined, width: number, height: number): string | null {
+  const days = daily ?? []
+  const values = days.map(d => d.hitRate).filter((v): v is number => v != null)
+  if (values.length < 2 || days.length < 2) return null
+  const pad = Math.max(0, 20 - (Math.max(...values) - Math.min(...values))) / 2 + 2
+  const lo = Math.max(0, Math.min(...values) - pad)
+  const hi = Math.min(100, Math.max(...values) + pad)
+  const step = width / (days.length - 1)
+  let path = ''
+  let pen = false
+  days.forEach((d, i) => {
+    if (d.hitRate == null) {
+      pen = false
+      return
+    }
+    const x = Math.round(i * step * 10) / 10
+    const y = Math.round((height - ((d.hitRate - lo) / (hi - lo)) * height) * 10) / 10
+    path += pen ? `L${x} ${y}` : `M${x} ${y}h0`
+    pen = true
+  })
+  return path
+}
+
+// Bitmiş maç kartındaki halka: tutan / değerlendirilen oranı kadar dolu çevre (stroke-dasharray, r yarıçaplı daire).
+export function ringDash(hits: number, total: number, r: number): string {
+  const circumference = 2 * Math.PI * r
+  const filled = total > 0 ? (hits / total) * circumference : 0
+  return `${filled.toFixed(1)} ${circumference.toFixed(1)}`
+}
+
+// Bitmiş maç kartında sonuç rozeti: tuttu / tutmadı / karar verilemedi (ör. kart istatistiği henüz yok).
+export const pickState = (p: SettledPick): 'hit' | 'miss' | 'pending' => (p.hit == null ? 'pending' : p.hit ? 'hit' : 'miss')

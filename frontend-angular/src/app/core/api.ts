@@ -5,7 +5,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -221,6 +221,10 @@ export const getMatchRatings = (id: number) =>
 export const getMatchCoaches = (id: number) =>
   request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
+// Bitmiş maçta kayıtlı tahminin sonucu (seçenek seçenek tuttu / tutmadı); tahmin ya da skor yoksa 204 → undefined.
+export const getMatchSettlement = (id: number) =>
+  request<MatchSettlement | undefined>(`/api/matches/${id}/settlement`)
+
 // Maçın liginin puan durumu (herkese açık); lig usulü olmayan turnuvada ya da veri yoksa 204 → undefined.
 export const getMatchStandings = (id: number) =>
   request<LeagueStandings | undefined>(`/api/matches/${id}/standings`)
@@ -242,6 +246,29 @@ export const addFavoriteLeague = (league: string) =>
 
 export const removeFavoriteLeague = (league: string) =>
   request<string[]>(favoriteLeaguesUrl(league), 'DELETE')
+
+// Favori maçlar (maç listesindeki yıldız; misafire kapalı). Ekleme/silme güncel fikstür id listesini döner.
+export const getFavoriteMatches = () =>
+  request<number[]>('/api/me/favorite-matches')
+
+export const addFavoriteMatch = (id: number) =>
+  request<number[]>(`/api/me/favorite-matches/${id}`, 'PUT')
+
+export const removeFavoriteMatch = (id: number) =>
+  request<number[]>(`/api/me/favorite-matches/${id}`, 'DELETE')
+
+// Web Push: VAPID açık anahtarı (push kapalıysa 204 → undefined), tarayıcı aboneliğinin kaydı / silinmesi, deneme bildirimi.
+export const getPushPublicKey = () =>
+  request<{ publicKey: string } | undefined>('/api/push/public-key')
+
+export const savePushSubscription = (body: { endpoint: string; p256dh: string; auth: string; language: string }) =>
+  request<void>('/api/push/subscription', 'PUT', body)
+
+export const deletePushSubscription = (endpoint: string) =>
+  request<void>(`/api/push/subscription?endpoint=${encodeURIComponent(endpoint)}`, 'DELETE')
+
+export const sendTestPush = () =>
+  request<{ sent: number }>('/api/push/test', 'POST')
 
 /*
  * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage /

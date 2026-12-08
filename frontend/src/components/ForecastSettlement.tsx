@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react'
+import type { MatchSettlement, MatchSummary } from '../types'
+import { getMatchSettlement } from '../api'
+import { useI18n } from '../i18n/useI18n'
+import { pickState, ringDash } from '../Home'
+import { isFinished } from './MatchStatus'
+
+/*
+ * Bitmiş maçta "Tahmin nasıl sonuçlandı?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı
+ * kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta,
+ * skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts
+ */
+const RING_R = 26
+
+export default function ForecastSettlement({ match }: { match: MatchSummary }) {
+  const { t, pct, loc, locale } = useI18n()
+  const [s, setS] = useState<MatchSettlement | null>(null)
+  const finished = isFinished(match)
+
+  useEffect(() => {
+    setS(null)
+    if (!finished) return
+    let cancelled = false
+    getMatchSettlement(match.id).then(r => { if (!cancelled) setS(r ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+    return () => { cancelled = true }
+  }, [match.id, finished])
+
+  if (!finished || !s || s.picks.length === 0) return null
+  const time = new Date(s.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const ht = s.halfTimeHomeGoals != null && s.halfTimeAwayGoals != null ? `${s.halfTimeHomeGoals}-${s.halfTimeAwayGoals}` : null
+  const num = (v: number) => v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const hasPending = s.picks.some(p => p.hit == null)
+
+  return (
+    <section className="settlement">
+      <h3 className="section-title">{t('settlement.title')}</h3>
+      <div className="settlement-head">
+        <svg className="settlement-ring" viewBox="0 0 64 64" role="img" aria-label={t('settlement.ringAria', { hits: s.hits, total: s.settled })}>
+          <circle cx="32" cy="32" r={RING_R} className="settlement-ring-track" />
+          <circle cx="32" cy="32" r={RING_R} className="settlement-ring-fill" strokeDasharray={ringDash(s.hits, s.settled, RING_R)} />
+          <text x="32" y="32" textAnchor="middle" dominantBaseline="central">{s.hits}/{s.settled}</text>
+        </svg>
+        <div>
+          <p className="settlement-score">{match.homeTeam} {s.homeGoals} – {s.awayGoals} {match.awayTeam}</p>
+          <p className="settlement-meta">
+            {ht && <>{t('settlement.halfTime', { score: ht })} · </>}
+            {t('settlement.generated', { time })}{s.withLineups && <> ({t('settlement.withLineups')})</>}
+          </p>
+        </div>
+      </div>
+      {!s.beforeKickoff && <p className="note">{t('settlement.afterKickoff')}</p>}
+      <table className="settlement-table">
+        <thead>
+          <tr>
+            <th>{t('settlement.col.pick')}</th>
+            <th className="usage-num">{t('settlement.col.probability')}</th>
+            <th>{t('settlement.col.result')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.picks.map(p => {
+            const state = pickState(p)
+            return (
+              <tr key={`${p.market}-${p.selection}`}>
+                <td>{loc(p.label)}</td>
+                <td className="usage-num">{pct(p.confidence)}</td>
+                <td>
+                  <span className={`settlement-badge is-${state}`} title={state === 'pending' ? t('settlement.pendingHint') : undefined}>
+                    <span aria-hidden="true">{state === 'hit' ? '✓' : state === 'miss' ? '✕' : '…'}</span> {t(`settlement.${state}`)}
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {s.expectedHome != null && s.expectedAway != null && (
+        <p className="settlement-meta">
+          {t('settlement.expected', { home: num(s.expectedHome), away: num(s.expectedAway), score: `${s.homeGoals} – ${s.awayGoals}` })}
+        </p>
+      )}
+      {hasPending && <p className="settlement-meta">{t('settlement.pendingHint')}</p>}
+    </section>
+  )
+}

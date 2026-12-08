@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Push;
 using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Infrastructure.Links;
 using Hangfire;
@@ -456,6 +457,12 @@ try
     })
     .AddHttpMessageHandler<ApiFootballQuotaHandler>();
     builder.Services.AddHostedService<ResultSettlementWorker>();
+
+    // Favori maç push bildirimleri (Push:*). VAPID anahtarı yoksa kapalıdır: abonelik ucu 204 döner, tarama başlamaz.
+    builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));
+    builder.Services.AddHttpClient<IPushSender, WebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(10));
+    builder.Services.AddScoped<PushNotifier>();
+    builder.Services.AddHostedService<FavoriteNotificationWorker>();
 
     // Süresi dolmuş refresh token'ları ve kullanılmış/süresi dolmuş şifre sıfırlama kayıtlarını günde bir siler.
     builder.Services.AddHostedService<TokenCleanUpWorker>();

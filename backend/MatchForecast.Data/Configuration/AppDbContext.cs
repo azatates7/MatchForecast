@@ -34,6 +34,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<UserFavoriteLeague> UserFavoriteLeagues => Set<UserFavoriteLeague>();
+    public DbSet<MatchFavorite> MatchFavorites => Set<MatchFavorite>();
+    public DbSet<UserPushSubscription> PushSubscriptions => Set<UserPushSubscription>();
     public DbSet<ForecastRecord> Forecasts => Set<ForecastRecord>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<ApiFootballRequest> ApiFootballRequests => Set<ApiFootballRequest>();
@@ -191,6 +193,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.League).HasMaxLength(200);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.HasOne(x => x.User).WithMany(x => x.FavoriteLeagues).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Favori maç: kullanıcı başına maç bir kez; Kickoff index'i dakikalık bildirim taraması için.
+        modelBuilder.Entity<MatchFavorite>(e =>
+        {
+            e.ToTable("match_favorites");
+            e.HasKey(x => new { x.UserId, x.FixtureId });
+            e.Property(x => x.HomeTeam).HasMaxLength(200);
+            e.Property(x => x.AwayTeam).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasIndex(x => x.Kickoff);
+            e.HasOne(x => x.User).WithMany(x => x.FavoriteMatches).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Web Push aboneliği: tarayıcı başına tek satır (unique Endpoint); kullanıcı silinince abonelikleri de silinir.
+        modelBuilder.Entity<UserPushSubscription>(e =>
+        {
+            e.ToTable("push_subscriptions");
+            e.Property(x => x.Endpoint).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.P256dh).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Auth).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Language).HasMaxLength(5).IsRequired();
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasIndex(x => x.Endpoint).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.User).WithMany(x => x.PushSubscriptions).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Maç başına tek tahmin (unique FixtureId); Kickoff index'i tarih bazlı sorgular (isabet oranı) için.

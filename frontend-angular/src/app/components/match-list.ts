@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MatchSummary } from '../core/types';
-import { groupByLeague, isLive, liveScore, minuteLabel } from '../core/match-status';
+import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
 
@@ -25,7 +25,11 @@ export class MatchList {
   readonly analyzedIds = input<ReadonlySet<number>>(new Set());
   /** Admin: takım adının yanında API-Football takım numarası (Popüler takımlar listesine eklemek için) */
   readonly showTeamIds = input(false);
+  /** Favori maçlar (yıldız dolu). canFavorite false ise (misafir) yıldız gösterilmez. */
+  readonly favoriteIds = input<ReadonlySet<number>>(new Set());
+  readonly canFavorite = input(false);
   readonly select = output<number>();
+  readonly toggleFavorite = output<number>();
 
   protected readonly i18n = inject(I18nService);
 
@@ -33,6 +37,10 @@ export class MatchList {
   protected readonly groups = computed(() => groupByLeague(this.matches()).map(([league, items]) => ({ league, items })));
 
   protected readonly isLive = isLive;
+  // Favori yıldızı: bitmiş maçta yalnızca favoriyse (çıkarmak için) görünür.
+  protected showStar(m: MatchSummary): boolean {
+    return this.canFavorite() && (!isFinished(m) || this.favoriteIds().has(m.id));
+  }
   // Takım logosu (API-Football id'sinden); yüklenemezse gizlenir (hideLogo).
   protected readonly logo = teamLogo;
   // Skoru değişen canlı maç satırı birkaç saniye parlar.

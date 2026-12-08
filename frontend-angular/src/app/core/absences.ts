@@ -337,13 +337,19 @@ export function shortName(name: string): string {
 }
 
 /**
- * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve en olası skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve o sonuçla uyumlu
+ * skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ * Tek skorların en olasısı çoğu zaman sonuçla çelişir: ilk yarıda 0-0 tek başına en olası skordur (~%25-30) ama ev sahibinin
+ * kazanma olasılığı 1-0, 2-0, 2-1... skorlarına dağılır ve toplamda daha yüksektir ("Bayern %57 · en olası 0-0"). Bu yüzden
+ * en olası 3 skordan sonuçla uyumlu ilki gösterilir; en olası skorun kendisiyse scoreTop true ("en olası"), değilse false
+ * ("muhtemel skor"). İlk 3'te uyumlu skor yoksa en olası skor gösterilir.
  */
 export interface PeriodSummary {
   period: 'firstHalf' | 'fullTime'
   outcome: 'home' | 'draw' | 'away'
   percent: number
   score: string | null
+  scoreTop: boolean
 }
 
 export function periodSummaries(f: ForecastResult): PeriodSummary[] {
@@ -352,11 +358,17 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
     home >= draw && home >= away ? { outcome: 'home' as const, percent: home }
       : away > draw ? { outcome: 'away' as const, percent: away }
         : { outcome: 'draw' as const, percent: draw }
-  const score = (s?: { home: number; away: number }[] | null) => (s?.[0] ? `${s[0].home}-${s[0].away}` : null)
+  const fits = (s: { home: number; away: number }, outcome: 'home' | 'draw' | 'away') =>
+    outcome === 'home' ? s.home > s.away : outcome === 'away' ? s.home < s.away : s.home === s.away
+  const withScore = (p: { outcome: 'home' | 'draw' | 'away'; percent: number }, scores?: { home: number; away: number }[] | null) => {
+    const top = scores?.[0]
+    const match = scores?.find(s => fits(s, p.outcome)) ?? top
+    return { ...p, score: match ? `${match.home}-${match.away}` : null, scoreTop: !!match && match === top }
+  }
   const result: PeriodSummary[] = []
   if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
-    result.push({ period: 'firstHalf', ...pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), score: score(o.likelyFirstHalfScores) })
-  result.push({ period: 'fullTime', ...pick(o.home, o.draw, o.away), score: score(o.likelyScores) })
+    result.push({ period: 'firstHalf', ...withScore(pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), o.likelyFirstHalfScores) })
+  result.push({ period: 'fullTime', ...withScore(pick(o.home, o.draw, o.away), o.likelyScores) })
   return result
 }
 

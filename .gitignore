@@ -8,3 +8,6 @@ dist/
 *.log
 
 .env
+# SonarScanner for .NET çalışma klasörü ve test kapsama çıktıları (yerelde analiz çalıştırınca oluşur)
+.sonarqube/
+TestResults/

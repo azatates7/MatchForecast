@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getAccuracySummary, getFeatured } from '../api'
-import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials } from '../Home'
+import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
@@ -33,7 +33,7 @@ interface Props {
 }
 
 export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
-  const { t, pct, loc, locale } = useI18n()
+  const { t, pct, locale } = useI18n()
   // null: yükleniyor (kart iskeletleri gösterilir)
   const [outcomes, setOutcomes] = useState<FeaturedOutcome[] | null>(null)
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
@@ -189,18 +189,49 @@ export default function HomePanel({ date, matches, now, fetchedAt, showFeatured,
         </section>
       )}
 
-      {rate !== null && (
-        <p className="home-accuracy" aria-label={t('home.accuracyAria', { days: summary.days, picks: summary.picks })}>
-          <span><span className="home-accuracy-rate">{pct(rate)}</span>{t('home.accuracy', { days: summary.days })}</span>
-          {summary.markets.length > 0 && (
-            <span className="home-hint">
-              {summary.markets.map(mk => `${loc(mk.label)} ${pct(Math.round(mk.hitRate ?? 0))}`).join(' · ')}
-            </span>
-          )}
-        </p>
-      )}
+      {rate !== null && <AccuracyCard summary={summary} rate={rate} />}
       </aside>
     )}
     </div>
+  )
+}
+
+/*
+ * "Tahminlerimiz ne kadar isabetli?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, en çok tahmin
+ * yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
+ */
+const TREND_W = 160
+const TREND_H = 44
+
+function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: number }) {
+  const { t, pct, loc, locale } = useI18n()
+  const path = trendPath(summary.daily, TREND_W, TREND_H)
+  const days = summary.daily?.length ?? 0
+  const values = (summary.daily ?? []).map(d => (d.hitRate == null ? '–' : pct(Math.round(d.hitRate)))).join(', ')
+  const cal = summary.calibration
+  return (
+    <section className="home-accuracy" aria-label={t('home.accuracyAria', { days: summary.days, picks: summary.picks })}>
+      <h2 className="home-title">{t('home.accuracyTitle')}</h2>
+      <p className="home-hint">{t('home.accuracyMeta', { days: summary.days, picks: summary.picks.toLocaleString(locale) })}</p>
+      <div className="home-accuracy-main">
+        <span className="home-accuracy-rate">{pct(rate)}</span>
+        {path && (
+          <figure className="home-accuracy-trend">
+            <svg viewBox={`-3 -3 ${TREND_W + 6} ${TREND_H + 6}`} role="img" aria-label={t('home.accuracyTrendAria', { days, values })}>
+              <path d={path} />
+            </svg>
+            <figcaption>{t('home.accuracyTrend', { days })}</figcaption>
+          </figure>
+        )}
+      </div>
+      {summary.markets.length > 0 && (
+        <ul className="home-accuracy-chips">
+          {summary.markets.map(mk => <li key={mk.market}>{loc(mk.label)} <b>{pct(Math.round(mk.hitRate ?? 0))}</b></li>)}
+        </ul>
+      )}
+      {cal?.hitRate != null && (
+        <p className="home-hint">{t('home.accuracyCalibration', { from: cal.from, to: cal.to, rate: pct(Math.round(cal.hitRate)) })}</p>
+      )}
+    </section>
   )
 }

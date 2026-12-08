@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary, getFeatured } from '../core/api';
-import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials } from '../core/home';
+import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -45,14 +45,24 @@ export class HomePanel {
 
   protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes() ?? [], this.now()));
   protected readonly rate = computed(() => accuracyRate(this.summary()));
-  protected readonly markets = computed(() => {
+  // İsabet kartı (React: HomePanel içindeki AccuracyCard): 14 günlük çizgi, tür etiketleri, kalibrasyon cümlesi.
+  protected readonly trendW = 160;
+  protected readonly trendH = 44;
+  protected readonly trend = computed(() => trendPath(this.summary()?.daily, this.trendW, this.trendH));
+  protected readonly trendDays = computed(() => this.summary()?.daily?.length ?? 0);
+  protected readonly trendAria = computed(() => {
     this.i18n.lang();
-    return (this.summary()?.markets ?? [])
-      .map(m => `${this.i18n.loc(m.label)} ${this.i18n.pct(Math.round(m.hitRate ?? 0))}`)
-      .join(' · ');
+    const values = (this.summary()?.daily ?? []).map(d => (d.hitRate == null ? '–' : this.i18n.pct(Math.round(d.hitRate)))).join(', ');
+    return this.i18n.t('home.accuracyTrendAria', { days: this.trendDays(), values });
+  });
+  protected readonly calibration = computed(() => {
+    this.i18n.lang();
+    const c = this.summary()?.calibration;
+    return c?.hitRate == null ? null : this.i18n.t('home.accuracyCalibration', { from: c.from, to: c.to, rate: this.i18n.pct(Math.round(c.hitRate)) });
   });
 
   protected readonly initials = teamInitials;
+  protected readonly round = Math.round;
 
   constructor() {
     effect(onCleanup => {

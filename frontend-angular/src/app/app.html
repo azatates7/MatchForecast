@@ -113,6 +113,12 @@
               <span class="picked-count">{{ pickedCount() }}</span>
             </button>
           }
+          @if (pushNote(); as note) {
+            <!-- Ayrı parça: not yalnızca yıldıza dokununca gerekir. -->
+            @defer {
+              <app-push-note [result]="note" (closed)="pushNote.set(null)" />
+            }
+          }
           <app-match-list
             [matches]="shown()"
             [loading]="matchesState().loading"
@@ -123,7 +129,10 @@
             [emptyText]="pickedFilter() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
             [analyzedIds]="visibleAnalyzed()"
             [showTeamIds]="isAdmin()"
+            [favoriteIds]="favoriteMatches()"
+            [canFavorite]="!restricted()"
             (select)="selectMatch($event)"
+            (toggleFavorite)="toggleFavoriteMatch($event)"
           />
         </section>
         @if (listOpen()) {
@@ -160,7 +169,12 @@
               (forecastUpdate)="forecast.set($event)"
             />
             @if (selected(); as sm) {
-              <aside class="match-aside"><app-league-table [match]="sm" [showSource]="isAdmin()" /></aside>
+              <!-- Ayrı parça (lazy chunk): puan durumu yalnızca maç açılınca indirilir, ilk yükleme küçük kalır. -->
+              <aside class="match-aside">
+                @defer {
+                  <app-league-table [match]="sm" [showSource]="isAdmin()" />
+                }
+              </aside>
             }
             </div>
           }

@@ -18,7 +18,11 @@ public sealed record AccuracyReportResponse(
     IReadOnlyList<AccuracyBucketResponse> Calibration,
     IReadOnlyList<AccuracyMarketResponse> Markets,
     IReadOnlyList<AccuracyGroupResponse> ByAbsences,
-    IReadOnlyList<AccuracyMatchResponse> Recent);
+    IReadOnlyList<AccuracyMatchResponse> Recent,
+    IReadOnlyList<AccuracyDayResponse>? Daily = null);
+
+/// <summary>Bir gün (başlama saatine göre, İstanbul) sonuçlanan seçilmiş tahminler; tarihe göre artan.</summary>
+public sealed record AccuracyDayResponse(DateOnly Date, int Picks, int Hits, double? HitRate);
 
 /// <param name="Forecasts">Dönemde başlamış, tahmini olan maçlar.</param>
 /// <param name="Pending">Sonucu henüz alınmamış (devam ediyor veya toplanmadı).</param>

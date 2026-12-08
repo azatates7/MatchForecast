@@ -200,7 +200,18 @@ public static class AccuracyReportBuilder
                 e.Predicted, e.PredictedProbability, e.ResultHit, e.Picks.Count, e.Picks.Count(p => p.Hit), e.HadAbsences))
             .ToList();
 
-        return new AccuracyReportResponse(from, to, totals, calibration, markets, byAbsences, recent);
+        // Ana sayfadaki isabet şeridi için gün gün seçilmiş tahmin isabeti (yalnızca tahmini değerlendirilen günler).
+        var daily = evaluated
+            .GroupBy(e => DateOnly.FromDateTime(e.Forecast.Kickoff))
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var dayPicks = g.SelectMany(e => e.Picks).ToList();
+                return new AccuracyDayResponse(g.Key, dayPicks.Count, dayPicks.Count(p => p.Hit), Rate(dayPicks.Count(p => p.Hit), dayPicks.Count));
+            })
+            .ToList();
+
+        return new AccuracyReportResponse(from, to, totals, calibration, markets, byAbsences, recent, daily);
     }
 
     private static Evaluated Evaluate(AccuracyForecast f, MatchResult r, StoredForecast stored)

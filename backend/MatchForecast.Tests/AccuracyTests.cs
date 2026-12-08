@@ -111,6 +111,10 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal(new[] { 2, 1 }, report.Recent.Select(r => r.FixtureId)); // en yeni önce
         Assert.Equal(("2-1", "1-0", "Home", true), (report.Recent[1].Score, report.Recent[1].HalfTimeScore, report.Recent[1].PredictedResult, report.Recent[1].ResultHit));
         Assert.Equal("Maç sonucu", Assert.Single(report.Markets, m => m.Market == "Match Winner").Label.Tr);
+
+        // Değerlendirilen iki maç aynı gün (20 Kasım): günlük satır seçilmiş tahminlerin toplamı.
+        var day = Assert.Single(report.Daily!);
+        Assert.Equal((new DateOnly(2026, 11, 20), 3, 2, 66.7), (day.Date, day.Picks, day.Hits, day.HitRate));
     }
 
     // ---------- ResultSettlementWorker ----------

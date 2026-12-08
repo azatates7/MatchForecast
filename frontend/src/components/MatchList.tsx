@@ -1,5 +1,5 @@
 import type { MatchSummary } from '../types'
-import { groupByLeague, isLive, liveScore, minuteLabel } from './MatchStatus'
+import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
 import { useGoalFlash } from './UseGoalFlash'
@@ -20,12 +20,15 @@ interface Props {
   analyzedIds?: ReadonlySet<number>
   /** Admin: takım adının yanında API-Football takım numarası (Popüler takımlar listesine eklemek için) */
   showTeamIds?: boolean
+  /** Favori maçlar (yıldız dolu). onToggleFavorite yoksa (misafir) yıldız gösterilmez. */
+  favoriteIds?: ReadonlySet<number>
+  onToggleFavorite?: (id: number) => void
 }
 
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds }: Props) {
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite }: Props) {
   const { t, locale } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
@@ -82,6 +85,10 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span className="match-analyzed" title={t('matches.analyzed')} aria-label={t('matches.analyzed')}>✓</span>
                     )}
                   </button>
+                  {/* Favori: satır düğmesinin kardeşi (düğme içinde düğme olmaz). Bitmiş maçta yalnızca favoriyse (çıkarmak için). */}
+                  {onToggleFavorite && (!isFinished(m) || favoriteIds?.has(m.id)) && (
+                    <FavoriteStar on={!!favoriteIds?.has(m.id)} onToggle={() => onToggleFavorite(m.id)} />
+                  )}
                 </li>
               )
             })}
@@ -89,5 +96,18 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
         </div>
       ))}
     </div>
+  )
+}
+
+// Favori yıldızı: dolu = favori. Kadrolar açıklanınca ve maç başlayınca bildirim gider (ilk dokunuşta izin istenir).
+function FavoriteStar({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  const { t } = useI18n()
+  const label = t(on ? 'favorite.remove' : 'favorite.add')
+  return (
+    <button type="button" className={`match-fav${on ? ' is-on' : ''}`} onClick={onToggle} aria-pressed={on} title={label} aria-label={label}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+        <path d="m12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z" />
+      </svg>
+    </button>
   )
 }

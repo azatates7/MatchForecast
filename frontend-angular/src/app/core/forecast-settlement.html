@@ -1,0 +1,53 @@
+@if (s(); as s) {
+  <section class="settlement">
+    <h3 class="section-title">{{ i18n.t('settlement.title') }}</h3>
+    <div class="settlement-head">
+      <svg class="settlement-ring" viewBox="0 0 64 64" role="img" [attr.aria-label]="i18n.t('settlement.ringAria', { hits: s.hits, total: s.settled })">
+        <circle cx="32" cy="32" [attr.r]="ringR" class="settlement-ring-track" />
+        <circle cx="32" cy="32" [attr.r]="ringR" class="settlement-ring-fill" [attr.stroke-dasharray]="dash(s)" />
+        <text x="32" y="32" text-anchor="middle" dominant-baseline="central">{{ s.hits }}/{{ s.settled }}</text>
+      </svg>
+      <div>
+        <p class="settlement-score">{{ match().homeTeam }} {{ s.homeGoals }} – {{ s.awayGoals }} {{ match().awayTeam }}</p>
+        <p class="settlement-meta">
+          @if (halfTime(s); as ht) { {{ i18n.t('settlement.halfTime', { score: ht }) }} · }
+          {{ i18n.t('settlement.generated', { time: time(s.generatedAt) }) }}@if (s.withLineups) { ({{ i18n.t('settlement.withLineups') }})}
+        </p>
+      </div>
+    </div>
+    @if (!s.beforeKickoff) {
+      <p class="note">{{ i18n.t('settlement.afterKickoff') }}</p>
+    }
+    <table class="settlement-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('settlement.col.pick') }}</th>
+          <th class="usage-num">{{ i18n.t('settlement.col.probability') }}</th>
+          <th>{{ i18n.t('settlement.col.result') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of s.picks; track p.market + '-' + p.selection) {
+          @let state = pickState(p);
+          <tr>
+            <td>{{ i18n.loc(p.label) }}</td>
+            <td class="usage-num">{{ i18n.pct(p.confidence) }}</td>
+            <td>
+              <span class="settlement-badge is-{{ state }}" [attr.title]="state === 'pending' ? i18n.t('settlement.pendingHint') : null">
+                <span aria-hidden="true">{{ badge(p) }}</span> {{ stateLabel(p) }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (s.expectedHome != null && s.expectedAway != null) {
+      <p class="settlement-meta">
+        {{ i18n.t('settlement.expected', { home: num(s.expectedHome), away: num(s.expectedAway), score: s.homeGoals + ' – ' + s.awayGoals }) }}
+      </p>
+    }
+    @if (hasPending()) {
+      <p class="settlement-meta">{{ i18n.t('settlement.pendingHint') }}</p>
+    }
+  </section>
+}

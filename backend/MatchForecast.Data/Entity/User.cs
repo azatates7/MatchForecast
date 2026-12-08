@@ -38,4 +38,6 @@ public sealed class User
     public List<RefreshToken> RefreshTokens { get; set; } = [];
     public List<PasswordResetToken> PasswordResetTokens { get; set; } = [];
     public List<UserFavoriteLeague> FavoriteLeagues { get; set; } = [];
+    public List<MatchFavorite> FavoriteMatches { get; set; } = [];
+    public List<UserPushSubscription> PushSubscriptions { get; set; } = [];
 }

@@ -36,7 +36,8 @@ public static class DatabaseSettings
         "Ai:Ollama:ApiKey",
         "Smtp:Password",
         "Jwt:SecretKey",
-        "Admin:Password"
+        "Admin:Password",
+        "Push:PrivateKey"
     };
 
     /// <summary>Ayarları DB'den configuration'a ekler. Atlandıysa (bağlantı yok, testler, dotnet ef) null döner.</summary>

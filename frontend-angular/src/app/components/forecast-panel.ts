@@ -14,6 +14,7 @@ import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftim
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { PlayerRatings } from '../core/player-ratings';
+import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
 import { goalFlash } from '../core/goal-flash';
@@ -27,7 +28,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, SecondHalfPanel],
+  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {

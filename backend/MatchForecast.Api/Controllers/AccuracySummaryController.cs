@@ -22,6 +22,11 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int MinPicks = 30;
     private const int MarketCount = 4;
     public const int RecentCount = 10;
+    public const int TrendDays = 14;
+    // Günlük oran bu kadar tahminden azsa çizgide boşluk bırakılır (2-3 tahminlik gün %0 / %100 diye zıplamasın).
+    public const int MinDayPicks = 5;
+    // Kalibrasyon cümlesi için aralıkta en az bu kadar tahmin olmalı.
+    public const int MinBucketPicks = 20;
     private const string CacheKey = CacheKeys.HomeAccuracy;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
@@ -49,6 +54,24 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
             .Take(MarketCount)
             .Select(m => new AccuracySummaryMarket(m.Market, m.Label, m.Picks, m.HitRate))
             .ToList();
-        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent);
+        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent, Trend(report), Calibration(report));
     }
+
+    // Son TrendDays gün, eksik günler 0 tahminle doldurulur ki çizgi gün gün ilerlesin.
+    public static IReadOnlyList<AccuracyDayResponse> Trend(AccuracyReportResponse report)
+    {
+        var byDate = (report.Daily ?? []).ToDictionary(d => d.Date);
+        return Enumerable.Range(0, TrendDays)
+            .Select(i => report.To.AddDays(i - TrendDays + 1))
+            .Select(date => byDate.TryGetValue(date, out var d)
+                ? d with { HitRate = d.Picks >= MinDayPicks ? d.HitRate : null }
+                : new AccuracyDayResponse(date, 0, 0, null))
+            .ToList();
+    }
+
+    public static AccuracyBucketResponse? Calibration(AccuracyReportResponse report) =>
+        report.Calibration
+            .Where(b => b.From >= 60 && b.Picks >= MinBucketPicks && b.HitRate is not null)
+            .OrderByDescending(b => b.Picks)
+            .FirstOrDefault();
 }

@@ -15,8 +15,11 @@ public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away
 /// Ana sayfa isabet şeridi: son <paramref name="Days"/> günde sonuçlanan seçilmiş tahminlerin isabeti (%).
 /// Örnek azsa (<c>PickHitRate</c> null) şerit gösterilmez. <paramref name="Recent"/>: son değerlendirilen maçlar (en yeni
 /// önce, en fazla 10; ayrıntılı rapordaki tabloyla aynı satırlar).
+/// <paramref name="Daily"/>: son 14 günün günlük isabeti (eskiden yeniye, her gün bir satır); o gün az tahmin sonuçlandıysa
+/// HitRate null (çizgide boşluk). <paramref name="Calibration"/>: en çok örneği olan %60 ve üzeri güven aralığı
+/// ("%70–79 dediklerimizin %72'si tuttu"); yeterli örnek yoksa null. Oran null iken ikisi de boştur.
 /// </summary>
 public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHitRate, IReadOnlyList<AccuracySummaryMarket> Markets,
-    IReadOnlyList<AccuracyMatchResponse> Recent);
+    IReadOnlyList<AccuracyMatchResponse> Recent, IReadOnlyList<AccuracyDayResponse>? Daily = null, AccuracyBucketResponse? Calibration = null);
 
 public sealed record AccuracySummaryMarket(string Market, LocalizedText Label, int Picks, double? HitRate);

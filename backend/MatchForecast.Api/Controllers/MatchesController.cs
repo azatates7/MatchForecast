@@ -4,6 +4,7 @@ using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Guest;
@@ -245,6 +246,22 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * gösterir (bitmiş / analizi kapalı ya da tahmini olmayan maçlar). Maça 90 dk kala ve sonrasında resmi 11'deki ad
      * (maça özel), yoksa API-Football'un teknik direktör kaydı (önbellek 1 gün). Bulunamazsa 204. AI çağrılmaz.
      */
+    /*
+     * Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı?"): seçilen tahminler tek tek tuttu / tutmadı.
+     * Misafir kuralı diğer maç uçlarıyla aynı. Maç bitmediyse, tahmini yoksa ya da skor henüz yoksa 204. AI çağrılmaz.
+     */
+    [HttpGet("{id:int}/settlement")]
+    public async Task<ActionResult<MatchSettlementResponse>> GetSettlement(int id, [FromServices] AppDbContext db, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        if (!MatchStatus.IsFinished(match.Status))
+            return NoContent();
+        var settlement = await ForecastSettlement.LoadAsync(db, match, ct);
+        return settlement is null ? NoContent() : Ok(settlement);
+    }
+
     [HttpGet("{id:int}/coaches")]
     public async Task<ActionResult<MatchCoaches>> GetCoaches(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
     {

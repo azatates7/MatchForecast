@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, clearCache, getAnalyzed, getFavoriteLeagues, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague } from './api'
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './api'
+import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
+import PushNote from './components/PushNote'
 import { hasPermission, type MeResponse } from './types'
 import type { ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
@@ -58,6 +60,10 @@ export default function App() {
   const [leagues, setLeagues] = useState<string[]>([])
   // Kullanıcının favori ligleri (API'de kullanıcıya özgü saklanır)
   const [favorites, setFavorites] = useState<string[]>([])
+  // Favori maçlar (yıldız) ve yıldıza dokununca gösterilen bildirim notu (açıldı / iPhone / izin kapalı...).
+  const [favoriteMatches, setFavoriteMatches] = useState<ReadonlySet<number>>(() => new Set())
+  const [pushNote, setPushNote] = useState<PushSetup | null>(null)
+  const shownPushNotes = useRef(new Set<PushSetup>())
   const [matches, setMatches] = useState<MatchSummary[]>([])
   const [fetchedAt, setFetchedAt] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
@@ -168,6 +174,9 @@ export default function App() {
     if (!me || isGuest) return
     let cancelled = false
     getFavoriteLeagues().then(data => { if (!cancelled) setFavorites(data) }).catch(() => {})
+    getFavoriteMatches().then(data => { if (!cancelled) setFavoriteMatches(new Set(data)) }).catch(() => {})
+    // Bildirim anahtarı önceden alınır: yıldıza dokununca izin penceresi beklemeden açılsın.
+    void loadPushKey()
     return () => { cancelled = true }
   }, [me, isGuest])
 
@@ -244,9 +253,10 @@ export default function App() {
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   const pickedFilter = onlyPicked && !isGuest
+  // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   const shown = useMemo(
-    () => (pickedFilter ? filtered.filter(m => picked.has(m.id)) : filtered),
-    [filtered, picked, pickedFilter])
+    () => (pickedFilter ? filtered.filter(m => picked.has(m.id) || favoriteMatches.has(m.id)) : filtered),
+    [filtered, picked, pickedFilter, favoriteMatches])
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -261,6 +271,35 @@ export default function App() {
     const undo = () => setFavorites(prev => (wasFavorite ? [...prev, key] : prev.filter(l => l !== key)))
     setFavorites(prev => (wasFavorite ? prev.filter(l => l !== key) : [...prev, key]))
     ;(wasFavorite ? removeFavoriteLeague(key) : addFavoriteLeague(key)).then(setFavorites).catch(undo)
+  }
+
+  /*
+   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
+   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). Sonuç notu yalnızca kullanıcıya söylenecek bir şey varsa
+   * gösterilir: sunucuda push kapalıysa ya da izin penceresi kapatıldıysa not yok.
+   */
+  const toggleFavoriteMatch = (id: number) => {
+    const wasFavorite = favoriteMatches.has(id)
+    const flip = (set: ReadonlySet<number>, on: boolean) => {
+      const next = new Set(set)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    }
+    setFavoriteMatches(prev => flip(prev, !wasFavorite))
+    ;(wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id))
+      .then(ids => setFavoriteMatches(new Set(ids)))
+      .catch(() => {
+        setFavoriteMatches(prev => flip(prev, wasFavorite))
+        setPushNote('failed')
+      })
+    if (!wasFavorite)
+      void enablePush(lang).then(result => {
+        // Her not oturumda bir kez (ör. iPhone notu her yıldızda tekrar çıkmasın).
+        if (!PUSH_NOTES.includes(result) || shownPushNotes.current.has(result)) return
+        shownPushNotes.current.add(result)
+        setPushNote(result)
+      })
   }
 
   // Hızlı art arda tıklamalarda eski cevabın yenisini ezmemesi için
@@ -329,10 +368,28 @@ export default function App() {
     }
   }
 
+  /*
+   * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla
+   * gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
+   * Yönlendirmeden sonra ana sayfa kalır: tek maç otomatik açılmaz (guestRedirected).
+   */
+  const guestRedirected = useRef(false)
+  useEffect(() => {
+    if (!isGuest || matchesState.loading || matchesState.error) return
+    const foreign = adminRoute.admin || (routeMatchId !== null && !matches.some(m => m.id === routeMatchId))
+    if (!foreign) return
+    guestRedirected.current = true
+    replaceHash(window.location.pathname + window.location.search)
+    setHash('')
+    clearSelection()
+    // clearSelection her çizimde yeni; adres ve liste değişince çalışması yeterli.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGuest, matchesState, routeMatchId, adminRoute.admin, matches])
+
   // Misafirin bugün tek maçı varsa beklemeden o maçın tahmini açılır (listeden seçim gerekmez).
   // Yalnızca hiç maç seçilmemişken çalışır; arama sonucu tek maça düşünce tetiklenmesin diye tüm liste (matches) kullanılır.
   useEffect(() => {
-    if (!isGuest || matchesState.loading || matchesState.error || selectedId !== null || routeMatchId !== null || matches.length !== 1) return
+    if (!isGuest || guestRedirected.current || matchesState.loading || matchesState.error || selectedId !== null || routeMatchId !== null || matches.length !== 1) return
     // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
     replaceHash(matchHash(matches[0].id))
     setHash(window.location.hash)
@@ -378,6 +435,11 @@ export default function App() {
     setMe(null)
     setMeFailed(false)
     setFavorites([])
+    setFavoriteMatches(new Set())
+    setPushNote(null)
+    shownPushNotes.current.clear()
+    guestRedirected.current = false
+    resetPush()
     setMatches([])
     setSelectedId(null)
     setForecast(null)
@@ -521,6 +583,7 @@ export default function App() {
                 <span className="picked-count">{pickedCount}</span>
               </button>
             )}
+            {pushNote && <PushNote result={pushNote} onClose={() => setPushNote(null)} />}
             <MatchList
               matches={shown}
               loading={matchesState.loading}
@@ -532,6 +595,8 @@ export default function App() {
               emptyText={pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
+              favoriteIds={favoriteMatches}
+              onToggleFavorite={restricted ? undefined : toggleFavoriteMatch /* misafirde favori yok */}
             />
           </section>
           {listOpen && <button type="button" className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}

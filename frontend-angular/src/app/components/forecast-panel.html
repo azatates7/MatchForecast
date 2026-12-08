@@ -111,17 +111,21 @@
     <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve bu not -->
     @if (closed(); as c) {
       <p class="note">{{ closedNote(c) }}</p>
-      <!-- Bitmiş maçta oyuncu puanları (herkese açık); puan yoksa bölüm görünmez. -->
+      <!-- Bitmiş maçta tahminin sonucu (tahmini olan maçta) ve oyuncu puanları (herkese açık); veri yoksa bölüm görünmez. -->
       @if (c === 'finished') {
         <!-- Ayrı parça (lazy chunk): yalnızca bitmiş maçta indirilir, ilk yükleme küçük kalır. -->
         @defer {
+          <app-forecast-settlement [match]="m" />
           <app-player-ratings [match]="m" />
         }
       }
       <!-- Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
            herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. -->
       @if (c !== 'cancelled' && (canStats() || isFinished(m))) {
-        <app-match-stats [match]="m" />
+        <!-- Ayrı parça (lazy chunk): yalnızca canlı / bitmiş maçta indirilir. -->
+        @defer {
+          <app-match-stats [match]="m" />
+        }
       }
     }
 
@@ -161,7 +165,7 @@
             <span class="summary-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime') }}</span>
             <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
             @if (p.score) {
-              <span class="summary-period-score"> · {{ i18n.t('summary.likely', { score: p.score }) }}</span>
+              <span class="summary-period-score"> · {{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
             }
           </span>
         }
@@ -428,7 +432,9 @@
       }
 
       @if (canStats() && match(); as m) {
-        <app-match-stats [match]="m" />
+        @defer {
+          <app-match-stats [match]="m" />
+        }
       }
 
       <section class="outcomes">

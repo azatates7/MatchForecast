@@ -31,4 +31,46 @@ public class AccuracySummaryTests
         Assert.Null(summary.PickHitRate);
         Assert.Empty(summary.Markets);
     }
+
+    [Fact]
+    public void Summarize_Trend_FillsLast14Days_AndHidesThinDays()
+    {
+        var to = new DateOnly(2026, 12, 5);
+        var report = Report(400, 66.2) with
+        {
+            Daily =
+            [
+                new AccuracyDayResponse(to.AddDays(-20), 30, 20, 66.7), // 14 günün dışında
+                new AccuracyDayResponse(to.AddDays(-3), 12, 9, 75.0),
+                new AccuracyDayResponse(to, AccuracySummaryController.MinDayPicks - 1, 4, 100.0)
+            ]
+        };
+
+        var trend = AccuracySummaryController.Summarize(report).Daily!;
+
+        Assert.Equal(AccuracySummaryController.TrendDays, trend.Count);
+        Assert.Equal(to.AddDays(1 - AccuracySummaryController.TrendDays), trend[0].Date);
+        Assert.Equal(to, trend[^1].Date);
+        Assert.Equal(75.0, trend.Single(d => d.Date == to.AddDays(-3)).HitRate);
+        Assert.Null(trend[^1].HitRate); // az tahmin: çizgide boşluk
+        Assert.Equal(1, trend.Count(d => d.HitRate is not null));
+    }
+
+    [Fact]
+    public void Summarize_Calibration_TakesMostPickedBucketFrom60()
+    {
+        var report = Report(400, 66.2) with
+        {
+            Calibration =
+            [
+                new AccuracyBucketResponse(50, 59, 200, 110, 55.0, 55.0),
+                new AccuracyBucketResponse(60, 69, 90, 60, 66.7, 64.0),
+                new AccuracyBucketResponse(70, 79, 120, 86, 71.7, 74.0),
+                new AccuracyBucketResponse(80, 89, AccuracySummaryController.MinBucketPicks - 1, 15, 78.9, 83.0)
+            ]
+        };
+
+        Assert.Equal(70, AccuracySummaryController.Summarize(report).Calibration?.From);
+        Assert.Null(AccuracySummaryController.Summarize(Report(400, 66.2)).Calibration);
+    }
 }

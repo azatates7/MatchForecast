@@ -57,6 +57,23 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Eksikleri tamamla**, **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
 | Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
 
+## Favori maç bildirimleri (Web Push)
+
+Giriş yapmış kullanıcı maç listesindeki yıldızla maçı favoriler (misafirde yok). Favori maç için iki bildirim gider:
+resmi 11'ler açıklanınca (maça en fazla 60 dk kala; açıklanmazsa bildirim yok) ve maç başlayınca. Tarama dakikada bir
+çalışır (`FavoriteNotificationWorker`); her bildirim en fazla bir kez gider.
+
+Kurulum:
+1. VAPID anahtar çifti üret (bir kez; değişirse tüm abonelikler geçersiz olur): `npx web-push generate-vapid-keys`
+2. Sunucudaki `.env`'e ekle: `Push__PublicKey=...`, `Push__PrivateKey=...` ve API'yi yeniden başlat. Değerler
+   `app_settings`'e kopyalanır (`Push:PrivateKey` şifreli). Anahtar yoksa push kapalıdır; yıldız yine çalışır.
+3. Migration: `dotnet ef migrations add AddMatchFavoritesAndPush --project MatchForecast.Data --startup-project MatchForecast.Api`
+   (`match_favorites`, `push_subscriptions` tabloları).
+
+iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.4+). Safari sekmesinde yıldıza dokunan
+kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
+`sw.js` yalnızca bildirimleri gösterir, önbellek tutmaz; nginx onu önbelleklemez.
+
 ## Docker ve CI/CD
 
 ```bash

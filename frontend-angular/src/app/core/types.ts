@@ -819,4 +819,42 @@ export interface AccuracySummary {
   markets: AccuracySummaryMarket[]
   /** Son değerlendirilen maçlar (en yeni önce, en fazla 10). */
   recent: AccuracyMatch[]
+  /** Son 14 günün günlük isabeti (eskiden yeniye); az tahminli günde hitRate null (çizgide boşluk). */
+  daily?: AccuracyDay[] | null
+  /** "%70–79 dediklerimizin %72'si tuttu": en çok örneği olan %60+ güven aralığı; yeterli örnek yoksa null. */
+  calibration?: AccuracyBucket | null
+}
+
+export interface AccuracyDay {
+  date: string
+  picks: number
+  hits: number
+  hitRate: number | null
+}
+
+/** Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı?"). hit null: karar verilemedi (ör. sarı kart verisi yok). */
+export interface SettledPick {
+  rank: number
+  label: LocalizedText
+  market: string
+  selection: string
+  confidence: number
+  hit: boolean | null
+}
+
+export interface MatchSettlement {
+  fixtureId: number
+  homeGoals: number
+  awayGoals: number
+  halfTimeHomeGoals: number | null
+  halfTimeAwayGoals: number | null
+  generatedAt: string
+  /** false: tahmin maç başladıktan sonra yenilenmiş; isabet raporuna girmez. */
+  beforeKickoff: boolean
+  withLineups: boolean
+  expectedHome: number | null
+  expectedAway: number | null
+  picks: SettledPick[]
+  hits: number
+  settled: number
 }

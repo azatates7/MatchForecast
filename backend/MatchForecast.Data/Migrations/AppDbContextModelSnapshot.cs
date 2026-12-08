@@ -558,6 +558,53 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("distributed_locks", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.MatchFavorite", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("FixtureId")
+                        .HasColumnType("integer")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<string>("AwayTeam")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("away_team");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("HomeTeam")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("home_team");
+
+                    b.Property<DateTime>("Kickoff")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kickoff");
+
+                    b.Property<DateTime?>("KickoffNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kickoff_notified_at");
+
+                    b.Property<DateTime?>("LineupsNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lineups_notified_at");
+
+                    b.HasKey("UserId", "FixtureId");
+
+                    b.HasIndex("Kickoff");
+
+                    b.ToTable("match_favorites", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.MatchResult", b =>
                 {
                     b.Property<int>("Id")
@@ -1321,6 +1368,63 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("user_logins", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.UserPushSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("auth");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("language");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("p256dh");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("push_subscriptions", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.UserRole", b =>
                 {
                     b.Property<int>("UserId")
@@ -1386,6 +1490,17 @@ namespace MatchForecast.Data.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("MatchForecast.Data.Entity.MatchFavorite", b =>
+                {
+                    b.HasOne("MatchForecast.Data.Entity.User", "User")
+                        .WithMany("FavoriteMatches")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MatchForecast.Data.Entity.PasswordResetToken", b =>
@@ -1470,6 +1585,17 @@ namespace MatchForecast.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.UserPushSubscription", b =>
+                {
+                    b.HasOne("MatchForecast.Data.Entity.User", "User")
+                        .WithMany("PushSubscriptions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.UserRole", b =>
                 {
                     b.HasOne("MatchForecast.Data.Entity.Role", "Role")
@@ -1514,9 +1640,13 @@ namespace MatchForecast.Data.Migrations
                 {
                     b.Navigation("FavoriteLeagues");
 
+                    b.Navigation("FavoriteMatches");
+
                     b.Navigation("Logins");
 
                     b.Navigation("PasswordResetTokens");
+
+                    b.Navigation("PushSubscriptions");
 
                     b.Navigation("RefreshTokens");
 

@@ -13,6 +13,7 @@ import { analysisClosed, finalScore, isFinished, finishedLabel, halftimeScore, l
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import PlayerRatings from './PlayerRatings'
+import ForecastSettlement from './ForecastSettlement'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -585,7 +586,7 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
   )
 }
 
-// Maç yorumunun altı: "İlk yarı Beraberlik %45 · en olası 0-0   Maç sonucu Coventry %46 · en olası 1-1"
+// Maç yorumunun altı: "İlk yarı Bayern %57 · muhtemel skor 1-0   Maç sonucu Bayern %71 · en olası 2-0" (skor sonuçla uyumlu)
 function PeriodSummaries({ f }: { f: ForecastResult }) {
   const { t, pct } = useI18n()
   const label = (o: 'home' | 'draw' | 'away') => (o === 'home' ? f.match.homeTeam : o === 'away' ? f.match.awayTeam : t('outcome.draw'))
@@ -595,7 +596,7 @@ function PeriodSummaries({ f }: { f: ForecastResult }) {
         <span key={p.period} className="summary-period">
           <span className="summary-period-key">{t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime')}</span>
           <strong>{label(p.outcome)} {pct(p.percent)}</strong>
-          {p.score && <span className="summary-period-score"> · {t('summary.likely', { score: p.score })}</span>}
+          {p.score && <span className="summary-period-score"> · {t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
         </span>
       ))}
     </p>
@@ -740,7 +741,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
 
-      {/* Bitmiş maçta oyuncu puanları (herkese açık); puan yoksa bölüm görünmez. */}
+      {/* Bitmiş maçta tahminin sonucu (tahmini olan maçta) ve oyuncu puanları (herkese açık); veri yoksa bölüm görünmez. */}
+      {closed === 'finished' && <ForecastSettlement match={match} />}
       {closed === 'finished' && <PlayerRatings match={match} />}
 
       {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
