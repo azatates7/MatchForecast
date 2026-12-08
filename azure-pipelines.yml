@@ -35,10 +35,10 @@ stages:
       inputs: { version: 22.x }   # Dockerfile'larla aynı sürüm (node:22-alpine)
     - script: bash scripts/check-shared.sh
       displayName: Paylaşılan dosyalar (React <-> Angular)
-    - script: npm ci --no-audit --no-fund && npm run build
+    - script: npm ci --ignore-scripts --no-audit --no-fund && npm run build
       workingDirectory: frontend
       displayName: React derleme (tsc + vite)
-    - script: npm ci --no-audit --no-fund && npx ng build && npx ng test --watch=false
+    - script: npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm test -- --watch=false
       workingDirectory: frontend-angular
       displayName: Angular derleme + birim testleri
 

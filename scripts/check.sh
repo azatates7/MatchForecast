@@ -13,10 +13,10 @@ step "Paylaşılan dosyalar (React <-> Angular)"
 bash scripts/check-shared.sh
 
 step "React: tsc + vite build"
-(cd frontend && npm ci --no-audit --no-fund && npm run build)
+(cd frontend && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 
 step "Angular: ng build + birim testleri"
-(cd frontend-angular && npm ci --no-audit --no-fund && npx ng build && npx ng test --watch=false)
+(cd frontend-angular && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm test -- --watch=false)
 
 if [ "$only" != "frontend" ]; then
   step "Backend: dotnet test (eksik migration kontrolü dahil)"
