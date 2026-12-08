@@ -212,6 +212,7 @@ Pipeline'a geçmek istenirse 4. adım yeterli. Kurulum bir kez:
 Notlar:
 - Tarayıcı JRE'yi kendisi indirir; indiremezse self-hosted ajana Java 17+ kurulur (`sudo apt install openjdk-17-jre`).
 - Migration'lar analiz ve kapsama dışıdır; `Program.cs` kapsama dışıdır.
-- Frontend kaynakları (TypeScript, CSS) da taranır: tarayıcı .NET projelerinin dışındaki dosyaları da analiz eder.
-  `node_modules`, `dist`, `.angular` ve simgeler hariç; frontend kapsama hesabına girmez (frontend testi yok).
+- Frontend (TypeScript, CSS) varsayılan olarak taranmaz: JS/TS analizi ayrıca ~1 GB'lık Node.js süreci açar, 2 GB'lık
+  sunucuda bellek bitiyor ve analiz düşüyor. Belleği yeterli makinede `SONAR_FRONTEND=1 ./scripts/sonar.sh` ile taranır
+  (her analiz öncekinin yerine geçer; iki yolu karıştırmak TS bulgularını gidip getirir).
 - Tarayıcının yerel çalışma klasörü `.sonarqube/` ve test çıktıları `TestResults/` `.gitignore`'dadır.

@@ -238,7 +238,15 @@ export interface TeamContext {
   restDays: number | null
   previousCompetition: string | null
   congested: boolean
+  /** Kadro piyasa değeri (euro); yalnızca UEFA turnuvalarında. */
+  squadValue: number | null
 }
+
+// Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 → "1" olmasın).
+export const squadValueText = (eur: number, locale: string) =>
+  new Intl.NumberFormat(locale, {
+    style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: eur >= 1_000_000_000 ? 2 : 1
+  }).format(eur)
 
 // Maçın İstanbul takvim günü (YYYY-MM-DD); dinlenme süresi takvim günü farkıdır (backend ile aynı).
 const istanbulDay = (iso: string) => {
@@ -272,16 +280,18 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         goalsAgainst: f.venueGoalsAgainst,
         restDays,
         previousCompetition: restDays !== null ? f.lastMatchCompetition ?? null : null,
-        congested: restDays !== null && restDays <= CONGESTED_DAYS
+        congested: restDays !== null && restDays <= CONGESTED_DAYS,
+        squadValue: f.squadValueEur ?? null
       }
     })
-    .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.restDays !== null)
+    .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.restDays !== null
+      || c.squadValue !== null)
     .sort((a, b) => Number(b.home) - Number(a.home))
 }
 
 // Formu olan takımlar (form satırı) ve dinlenme bilgisi olan takımlar (dinlenme satırı) ayrı gösterilir.
 export const hasFormLine = (c: TeamContext) =>
-  c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null
+  c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.squadValue !== null
 
 /** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel; ikisi de yoksa kind null ve liste boş. */
 export interface LineupView {

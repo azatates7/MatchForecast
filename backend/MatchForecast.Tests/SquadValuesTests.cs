@@ -45,11 +45,11 @@ public class SquadValuesTests
         var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null,
             [new TeamForm("LASK Linz", "WWDLW", 3, null, null, null)]);
 
-        var uefa = SquadValues.Apply(Uefa("LASK Linz", "Fenerbahçe"), report)!;
+        var form = SquadValues.Apply(Uefa("LASK Linz", "Fenerbahçe"), report)!.Form!;
 
-        Assert.Equal(new[] { "LASK Linz", "Fenerbahçe" }, uefa.Form!.Select(f => f.Team));
-        Assert.Equal(("WWDLW", (long?)null), (uefa.Form[0].Last5, uefa.Form[0].SquadValueEur)); // LASK dosyada yok
-        Assert.Equal(261_000_000L, uefa.Form[1].SquadValueEur);
+        Assert.Equal(new[] { "LASK Linz", "Fenerbahçe" }, form.Select(f => f.Team));
+        Assert.Equal(("WWDLW", (long?)null), (form[0].Last5, form[0].SquadValueEur)); // LASK dosyada yok
+        Assert.Equal(261_000_000L, form[1].SquadValueEur);
 
         var league = Uefa("Galatasaray", "Fenerbahçe") with { League = "Süper Lig", Country = "Turkey" };
         Assert.Same(report, SquadValues.Apply(league, report));
