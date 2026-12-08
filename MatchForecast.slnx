@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/backend/">
     <Project Path="backend/MatchForecast.Api/MatchForecast.Api.csproj" />
+    <Project Path="backend/MatchForecast.Common/MatchForecast.Common.csproj" />
     <Project Path="backend/MatchForecast.Data/MatchForecast.Data.csproj" />
     <Project Path="backend/MatchForecast.Infrastructure/MatchForecast.Infrastructure.csproj" />
     <Project Path="backend/MatchForecast.Logger/MatchForecast.Logger.csproj" />
