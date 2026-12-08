@@ -4,7 +4,7 @@ import type { MessageKey } from '../i18n/messages'
 
 /*
  * Yıldıza dokununca maç listesinin üstünde çıkan bildirim notu: açıldı, iPhone / iPad'de ana ekrana ekleme yönergesi,
- * izin kapalı, desteklenmiyor, başarısız. Kapatılınca oturum boyunca aynı not tekrar çıkmaz (App).
+ * izin kapalı / verilmedi (favori geri alındı), desteklenmiyor, başarısız. Kapatılınca oturum boyunca aynı not tekrar çıkmaz (App).
  * Angular karşılığı: frontend-angular/src/app/components/push-note.ts
  */
 const TEXT: Partial<Record<PushSetup, MessageKey>> = {
@@ -12,6 +12,7 @@ const TEXT: Partial<Record<PushSetup, MessageKey>> = {
   ios: 'push.ios',
   unsupported: 'push.unsupported',
   denied: 'push.denied',
+  dismissed: 'push.dismissed',
   failed: 'push.failed',
 }
 

@@ -5,7 +5,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -250,6 +250,10 @@ export const removeFavoriteLeague = (league: string) =>
 // Favori maçlar (maç listesindeki yıldız; misafire kapalı). Ekleme/silme güncel fikstür id listesini döner.
 export const getFavoriteMatches = () =>
   request<number[]>('/api/me/favorite-matches')
+
+// Bildirimi hâlâ beklenen favoriler (zil paneli ve rozet): takımlar, saat, kadro / başlama bildirim durumu.
+export const getPendingFavorites = () =>
+  request<PendingFavorite[]>('/api/me/favorite-matches/pending')
 
 export const addFavoriteMatch = (id: number) =>
   request<number[]>(`/api/me/favorite-matches/${id}`, 'PUT')

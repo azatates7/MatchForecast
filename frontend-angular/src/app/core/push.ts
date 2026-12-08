@@ -14,7 +14,10 @@ import { getPushPublicKey, savePushSubscription } from './api'
 export type PushSetup = 'enabled' | 'active' | 'disabled' | 'ios' | 'unsupported' | 'denied' | 'dismissed' | 'failed'
 
 // Kullanıcıya not gösterilecek sonuçlar (diğerlerinde not yok).
-export const PUSH_NOTES: readonly PushSetup[] = ['enabled', 'ios', 'unsupported', 'denied', 'failed']
+export const PUSH_NOTES: readonly PushSetup[] = ['enabled', 'ios', 'unsupported', 'denied', 'dismissed', 'failed']
+
+// Bildirim izni verilmedi (reddedildi ya da izin penceresi kapatıldı): yeni eklenen favori geri alınır.
+export const PERMISSION_REFUSED: readonly PushSetup[] = ['denied', 'dismissed']
 
 // undefined: henüz sorulmadı; null: sunucuda push kapalı.
 let publicKey: string | null | undefined

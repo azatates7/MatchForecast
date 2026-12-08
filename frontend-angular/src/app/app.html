@@ -50,7 +50,7 @@
         }
         <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). -->
         @if (me() && !restricted() && !showAdmin()) {
-          <app-notify-settings />
+          <app-notify-settings [favoriteIds]="favoriteMatches()" (openMatchId)="selectMatch($event)" (removeFavorite)="unfavorite($event)" />
         }
         <app-language-toggle />
         <app-theme-toggle />

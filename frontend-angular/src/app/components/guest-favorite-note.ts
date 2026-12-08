@@ -1,5 +1,5 @@
 import { Component, inject, output } from '@angular/core';
-import { I18nService } from './i18n/i18n.service';
+import { I18nService } from '../core/i18n/i18n.service';
 
 /*
  * Misafir favori yıldızına dokununca maç listesinin üstünde çıkan not: favoriler ve bildirimler üyelere açık; "Ücretsiz kayıt ol"

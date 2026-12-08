@@ -1,8 +1,8 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './core/api';
-import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
+import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { GuestFavoriteNote } from './core/guest-favorite-note';
+import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
@@ -480,8 +480,14 @@ export class App {
 
   /*
    * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
-   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). Not yalnızca söylenecek bir şey varsa ve oturumda bir kez.
+   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Not
+   * yalnızca söylenecek bir şey varsa ve oturumda bir kez.
    */
+  // Bildirim panelindeki ×: yalnızca favoriyse çıkarır (toggle eklemeye dönmesin).
+  protected unfavorite(id: number) {
+    if (this.favoriteMatches().has(id)) this.toggleFavoriteMatch(id);
+  }
+
   protected toggleFavoriteMatch(id: number) {
     const wasFavorite = this.favoriteMatches().has(id);
     const flip = (set: ReadonlySet<number>, on: boolean) => {
@@ -491,7 +497,8 @@ export class App {
       return next;
     };
     this.favoriteMatches.update(prev => flip(prev, !wasFavorite));
-    (wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id))
+    const saved = wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id);
+    saved
       .then(ids => this.favoriteMatches.set(new Set(ids)))
       .catch(() => {
         this.favoriteMatches.update(prev => flip(prev, wasFavorite));
@@ -499,6 +506,12 @@ export class App {
       });
     if (!wasFavorite)
       void enablePush(this.i18n.lang()).then(result => {
+        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme
+        // isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
+        if (PERMISSION_REFUSED.includes(result)) {
+          this.favoriteMatches.update(prev => flip(prev, false));
+          saved.then(() => removeFavoriteMatch(id)).then(ids => this.favoriteMatches.set(new Set(ids)), () => undefined);
+        }
         if (!PUSH_NOTES.includes(result) || this.shownPushNotes.has(result)) return;
         this.shownPushNotes.add(result);
         this.pushNote.set(result);

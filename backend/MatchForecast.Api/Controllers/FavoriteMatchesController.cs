@@ -1,3 +1,4 @@
+using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Common;
@@ -8,6 +9,7 @@ using MatchForecast.Models.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -15,14 +17,51 @@ namespace MatchForecast.Api.Controllers;
  * Giriş yapmış kullanıcının favori maçları (maç listesindeki yıldız). Favori maç için kadrolar açıklanınca ve maç başlayınca
  * push bildirimi gider (FavoriteNotificationWorker). Misafir hesabı paylaşılan bir hesap olduğu için kapalıdır.
  * - GET: dünden bu yana başlayan / başlayacak favorilerin fikstür id'leri.
+ * - GET pending: bildirimi beklenen favoriler (zil paneli): takımlar, saat, kadro / başlama bildiriminin durumu.
  * - PUT / DELETE: idempotent; güncel listeyi döner. Bitmiş / ertelenmiş maç eklenemez. Kullanıcı başına en fazla MaxFavorites.
  */
 [ApiController]
 [Route("api/me/favorite-matches")]
 [Authorize(Policy = GuestAccess.NotGuestPolicy)]
-public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odds) : ControllerBase
+public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odds, IOptions<PushOptions> push) : ControllerBase
 {
     public const int MaxFavorites = 50;
+
+    // Bildirim durumu: gönderildi, bekliyor ya da kullanıcı o türü kapattı.
+    public const string Sent = "sent", Pending = "pending", Off = "off";
+
+    public sealed record PendingFavorite(int FixtureId, string HomeTeam, string AwayTeam, DateTimeOffset Kickoff, string LineupsStatus, string KickoffStatus);
+
+    /*
+     * Zil panelindeki liste ve rozet: en az bir bildirimi hâlâ bekleyen favoriler (başlama saatine göre). Veri yalnızca
+     * match_favorites ve kullanıcı tercihinden okunur (API-Football'a gidilmez). Başlama saatinden KickoffGraceMinutes
+     * fazla geçmiş maç listede yoktur (bildirim taraması onu artık göndermez).
+     */
+    [HttpGet("pending")]
+    public async Task<ActionResult<List<PendingFavorite>>> GetPending(CancellationToken ct)
+    {
+        if (User.GetUserId() is not { } userId)
+            return Unauthorized();
+        var prefs = await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.LineupNotificationsOff, u.KickoffNotificationsOff })
+            .FirstOrDefaultAsync(ct);
+        var lineupsOff = prefs?.LineupNotificationsOff ?? false;
+        var kickoffOff = prefs?.KickoffNotificationsOff ?? false;
+
+        var from = IstanbulTime.Now.DateTime.AddMinutes(-Math.Max(1, push.Value.KickoffGraceMinutes));
+        var rows = await db.MatchFavorites.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Kickoff >= from && (x.LineupsNotifiedAt == null || x.KickoffNotifiedAt == null))
+            .OrderBy(x => x.Kickoff)
+            .ToListAsync(ct);
+
+        static string Status(DateTime? notifiedAt, bool off) => notifiedAt is not null ? Sent : off ? Off : Pending;
+        return rows
+            .Select(x => new PendingFavorite(x.FixtureId, x.HomeTeam, x.AwayTeam,
+                new DateTimeOffset(DateTime.SpecifyKind(x.Kickoff, DateTimeKind.Unspecified), IstanbulTime.Zone.GetUtcOffset(x.Kickoff)),
+                Status(x.LineupsNotifiedAt, lineupsOff), Status(x.KickoffNotifiedAt, kickoffOff)))
+            .Where(x => x.LineupsStatus == Pending || x.KickoffStatus == Pending)
+            .ToList();
+    }
 
     [HttpGet]
     public async Task<ActionResult<List<int>>> Get(CancellationToken ct) =>

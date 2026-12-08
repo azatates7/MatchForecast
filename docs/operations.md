@@ -76,6 +76,9 @@ Kurulum:
 Bildirim tercihleri: üst bardaki zil (üyelerde). "Kadrolar açıklanınca" / "Maç başlayınca" hesaba bağlıdır
 (`GET/PUT /api/me/notification-settings`). Kapalı tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş maç
 için bildirim gelmez. Misafir yıldıza dokununca üyelik notu çıkar ("Ücretsiz kayıt ol" → kayıt formu).
+Zilde bildirimi bekleyen maç sayısı (rozet) ve panelde liste (`GET /api/me/favorite-matches/pending`; yalnızca
+`match_favorites` ve tercihten okunur). Favoriye eklerken tarayıcı bildirim izni verilmezse (reddedildi / pencere
+kapatıldı) favori otomatik geri alınır ve not gösterilir.
 
 iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.4+). Safari sekmesinde yıldıza dokunan
 kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).

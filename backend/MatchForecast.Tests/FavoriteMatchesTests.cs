@@ -83,6 +83,38 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(HttpStatusCode.Forbidden, (await guest.GetAsync(url)).StatusCode);
     }
 
+    [Fact]
+    public async Task Pending_ListsUpcomingFavoritesWithNotificationStatus()
+    {
+        var testFactory = factory.WithTestJwt();
+        var now = Common.IstanbulTime.Now.DateTime;
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User { Id = 38, UserName = "pending38", Email = "pending38@test.local", KickoffNotificationsOff = true });
+            MatchFavorite Fav(int id, DateTime kickoff, DateTime? lineups = null, DateTime? started = null) => new()
+            {
+                UserId = 38, FixtureId = id, HomeTeam = $"H{id}", AwayTeam = $"A{id}", Kickoff = kickoff,
+                LineupsNotifiedAt = lineups, KickoffNotifiedAt = started
+            };
+            db.MatchFavorites.AddRange(
+                Fav(701, now.AddHours(5)),                                   // kadro bekliyor, başlama kapalı
+                Fav(702, now.AddMinutes(30), lineups: now.AddMinutes(-5)),   // kadro gitti, başlama kapalı: beklenen yok
+                Fav(703, now.AddHours(-3)),                                  // çoktan başladı: listede yok
+                Fav(704, now.AddHours(2), now, now));                        // ikisi de gitti
+            await db.SaveChangesAsync();
+        }
+        var client = testFactory.CreateClientFor(38, [RoleNames.User]);
+
+        var pending = await client.GetFromJsonAsync<List<FavoriteMatchesController.PendingFavorite>>($"{Url}/pending");
+
+        var only = Assert.Single(pending!);
+        Assert.Equal(701, only.FixtureId);
+        Assert.Equal(FavoriteMatchesController.Pending, only.LineupsStatus);
+        Assert.Equal(FavoriteMatchesController.Off, only.KickoffStatus);
+        Assert.Equal("H701", only.HomeTeam);
+    }
+
     [Theory]
     [InlineData("https://fcm.googleapis.com/fcm/send/abc", true)]
     [InlineData("https://updates.push.services.mozilla.com/wpush/v2/abc", true)]

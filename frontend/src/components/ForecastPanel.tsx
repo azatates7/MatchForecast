@@ -848,11 +848,11 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
 
-      {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
-
-      {/* Bitmiş maçta tahminin sonucu (tahmini olan maçta) ve oyuncu puanları (herkese açık); veri yoksa bölüm görünmez. */}
-      {closed === 'finished' && <ForecastSettlement match={match} />}
+      {/* Bitmiş maçta önce oyuncu puanları, altında tahminin sonucu (tahmini olan maçta), en altta "Bu maç bitti…" notu.
+          Veri yoksa bölüm görünmez. Diğer kapanışlarda (60'ı geçti, ertelendi) yalnızca not. */}
       {closed === 'finished' && <PlayerRatings match={match} />}
+      {closed === 'finished' && <ForecastSettlement match={match} />}
+      {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
 
       {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
           herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. */}

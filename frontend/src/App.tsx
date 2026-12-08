@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './api'
-import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
+import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import GuestFavoriteNote from './components/GuestFavoriteNote'
 import NotifySettings from './components/NotifySettings'
@@ -280,8 +280,8 @@ export default function App() {
 
   /*
    * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
-   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). Sonuç notu yalnızca kullanıcıya söylenecek bir şey varsa
-   * gösterilir: sunucuda push kapalıysa ya da izin penceresi kapatıldıysa not yok.
+   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Sonuç notu
+   * yalnızca kullanıcıya söylenecek bir şey varsa gösterilir (sunucuda push kapalıysa not yok).
    */
   const toggleFavoriteMatch = (id: number) => {
     const wasFavorite = favoriteMatches.has(id)
@@ -292,7 +292,8 @@ export default function App() {
       return next
     }
     setFavoriteMatches(prev => flip(prev, !wasFavorite))
-    ;(wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id))
+    const saved = wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id)
+    saved
       .then(ids => setFavoriteMatches(new Set(ids)))
       .catch(() => {
         setFavoriteMatches(prev => flip(prev, wasFavorite))
@@ -300,6 +301,12 @@ export default function App() {
       })
     if (!wasFavorite)
       void enablePush(lang).then(result => {
+        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme
+        // isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
+        if (PERMISSION_REFUSED.includes(result)) {
+          setFavoriteMatches(prev => flip(prev, false))
+          saved.then(() => removeFavoriteMatch(id)).then(ids => setFavoriteMatches(new Set(ids)), () => undefined)
+        }
         // Her not oturumda bir kez (ör. iPhone notu her yıldızda tekrar çıkmasın).
         if (!PUSH_NOTES.includes(result) || shownPushNotes.current.has(result)) return
         shownPushNotes.current.add(result)
@@ -544,7 +551,10 @@ export default function App() {
             </button>
           )}
           {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). */}
-          {me && !restricted && !showAdmin && <NotifySettings />}
+          {me && !restricted && !showAdmin && (
+            <NotifySettings favoriteIds={favoriteMatches} onOpenMatch={selectMatch}
+              onRemoveFavorite={id => { if (favoriteMatches.has(id)) toggleFavoriteMatch(id) }} />
+          )}
           <LanguageToggle />
           <ThemeToggle />
           <button type="button" className="cache-btn" onClick={handleLogout}>{t('logout')}</button>

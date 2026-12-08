@@ -868,3 +868,17 @@ export interface NotificationSettings {
   /** Maç başlayınca */
   kickoff: boolean
 }
+
+/** Favori maç bildiriminin durumu: gönderildi, bekliyor, kullanıcı o türü kapattı. */
+export type NotifyStatus = 'sent' | 'pending' | 'off'
+
+/** Bildirimi hâlâ beklenen favori maç (zil paneli; GET /api/me/favorite-matches/pending). */
+export interface PendingFavorite {
+  fixtureId: number
+  homeTeam: string
+  awayTeam: string
+  /** Başlama (İstanbul saati, ofsetli) */
+  kickoff: string
+  lineupsStatus: NotifyStatus
+  kickoffStatus: NotifyStatus
+}
