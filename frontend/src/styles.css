@@ -1499,8 +1499,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* Bildirim ayarları (üst bar, zil): küçük açılır panel */
 .notify { position: relative; }
-.notify-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; padding: 0.3rem; }
-.notify-btn svg { width: 1.05rem; height: 1.05rem; }
+.notify-btn, .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; padding: 0.3rem; }
+.notify-btn svg, .icon-btn svg { width: 1.05rem; height: 1.05rem; }
 .notify-panel {
   position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 30; width: min(19rem, 86vw); padding: 0.8rem 0.9rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);

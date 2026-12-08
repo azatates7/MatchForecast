@@ -5,6 +5,7 @@ using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 
+using MatchForecast.Infrastructure.Observability;
 namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
@@ -38,6 +39,7 @@ public sealed class ApiFootballQuotaTracker(
         if (limit <= 0 || remaining < 0)
             return;
 
+        ApiFootballMetrics.Record(limit, remaining);
         await cache.SetAsync(Key, new ApiFootballQuotaResponse(limit, remaining, now), TimeSpan.FromDays(2));
 
         var level = WarningLevel(limit, remaining, options.Value.QuotaWarnPercent);

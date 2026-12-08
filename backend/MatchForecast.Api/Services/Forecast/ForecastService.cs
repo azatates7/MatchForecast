@@ -1,3 +1,4 @@
+using MatchForecast.Api.Observability;
 using MatchForecast.Common.Enums;
 using MatchForecast.Infrastructure.Weather;
 using System.Text.Json;
@@ -187,11 +188,12 @@ public sealed class ForecastService(
              * Kayıtlı tahmin önbelleğe geri yazılmaz: gece işi önbelleğe bakarak (force=false) maç günü yeniden üretir;
              * yazılsaydı o maçı atlardı. Kapanmış maçta (bitti, 60. dk geçti) önbellekteki gibi gösterilmez.
              */
-            var cached = await cache.GetAsync<ForecastResult>(key)
-                         ?? (useSaved ? await LoadSavedAsync(fixtureId, ct) : null);
+            var fromCache = await cache.GetAsync<ForecastResult>(key);
+            var cached = fromCache ?? (useSaved ? await LoadSavedAsync(fixtureId, ct) : null);
             if (cached is not null)
             {
                 await EnsureOpenAsync(cached.Match, ct);
+                AppMetrics.ForecastServed(fromCache is not null ? AppMetrics.FromCache : AppMetrics.FromSaved);
                 return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
             }
         }
@@ -206,11 +208,14 @@ public sealed class ForecastService(
                 if (cached is not null)
                 {
                     await EnsureOpenAsync(cached.Match, ct);
+                    AppMetrics.ForecastServed(AppMetrics.FromCache);
                     return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
                 }
             }
 
-            return await GenerateAsync(fixtureId, key, ct, initiatedBy);
+            var generated = await GenerateAsync(fixtureId, key, ct, initiatedBy);
+            AppMetrics.ForecastServed(AppMetrics.Generated);
+            return generated;
         }
         finally
         {

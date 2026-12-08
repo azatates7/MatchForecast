@@ -48,6 +48,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Kafka;
 using MatchForecast.Infrastructure.Persistence;
 using MatchForecast.Infrastructure.Referees;
+using MatchForecast.Api.Observability;
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 logger.Debug("Initializing MatchForecast API host...");
@@ -59,6 +60,9 @@ try
     // Setup NLog as logging provider
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
+
+    // OpenTelemetry (izler, metrikler, uyarı / hata logları → Grafana Cloud). OTEL_EXPORTER_OTLP_ENDPOINT yoksa hiçbir şey eklenmez.
+    builder.AddTelemetry();
 
     /*
      * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün
@@ -412,7 +416,9 @@ try
         {
             c.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                 .UseSimpleAssemblyNameTypeSerializer()
-                .UseRecommendedSerializerSettings();
+                .UseRecommendedSerializerSettings()
+                // Her iş ayrı bir iz ve mf.job.duration metriği (OpenTelemetry kapalıyken etkisiz).
+                .UseFilter(new TelemetryJobFilter());
             if (hangfireInMemory)
                 c.UseInMemoryStorage();
             else

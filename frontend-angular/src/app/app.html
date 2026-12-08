@@ -55,7 +55,12 @@
         }
         <app-language-toggle />
         <app-theme-toggle />
-        <button type="button" class="cache-btn" (click)="handleLogout()">{{ i18n.t('logout') }}</button>
+        <!-- Çıkış: yalnızca simge (metin title / aria-label'da; ekran okuyucu "Çıkış" der). -->
+        <button type="button" class="cache-btn icon-btn" (click)="handleLogout()" [title]="i18n.t('logout')" [attr.aria-label]="i18n.t('logout')">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" /><path d="M14 8l4 4-4 4" /><path d="M18 12H9" />
+          </svg>
+        </button>
       </div>
     </header>
 

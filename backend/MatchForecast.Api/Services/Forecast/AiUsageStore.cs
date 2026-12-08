@@ -1,3 +1,4 @@
+using MatchForecast.Api.Observability;
 using MatchForecast.Api.Options;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -108,6 +109,9 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
 
     private async Task SaveAsync(AiUsage usage, CancellationToken ct)
     {
+        // Metrik veritabanı kaydından önce: kayıt başarısız olsa da çağrı yapılmış ve süresi / maliyeti oluşmuştur.
+        AppMetrics.AiCall(usage.Provider, usage.Purpose, usage.Success, TimeSpan.FromMilliseconds(usage.DurationMs),
+            usage.InputTokens, usage.OutputTokens, usage.EstimatedCostUsd);
         db.AiUsages.Add(usage);
         try
         {

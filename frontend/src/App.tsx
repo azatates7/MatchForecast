@@ -558,7 +558,12 @@ export default function App() {
           )}
           <LanguageToggle />
           <ThemeToggle />
-          <button type="button" className="cache-btn" onClick={handleLogout}>{t('logout')}</button>
+          {/* Çıkış: yalnızca simge (metin title / aria-label'da; ekran okuyucu "Çıkış" der). */}
+          <button type="button" className="cache-btn icon-btn" onClick={handleLogout} title={t('logout')} aria-label={t('logout')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" /><path d="M14 8l4 4-4 4" /><path d="M18 12H9" />
+            </svg>
+          </button>
         </div>
       </header>
 

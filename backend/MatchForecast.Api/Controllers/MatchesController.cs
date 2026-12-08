@@ -1,3 +1,4 @@
+using MatchForecast.Api.Observability;
 using MatchForecast.Common;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Data.Configuration;
@@ -337,9 +338,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         // Tahmini önbellekte olan açık maç ve kapalı maç (bitmiş / ertelenmiş / durdurulmuş / 60. dk geçmiş) sayılmaz.
         var counted = await CountsTowardsDailyLimitAsync(id, CanRefresh(refresh), ct);
         if (counted && !await dailyLimit.CanOpenAsync(User, id))
+        {
+            AppMetrics.DailyLimitHit();
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: Lang.T(
                 $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
+        }
 
         // Önbellek ya da kayıtlı tahmin varsa o döner; Gemini yalnızca hiç tahmin yoksa veya "Yeniden analiz et" ile çağrılır.
         ForecastResult result;

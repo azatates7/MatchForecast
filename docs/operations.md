@@ -84,6 +84,37 @@ iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.
 kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
 `sw.js` yalnızca bildirimleri gösterir, önbellek tutmaz; nginx onu önbelleklemez.
 
+## İzleme: OpenTelemetry + Grafana Cloud
+
+API izleri (trace), metrikleri ve Warning / Error loglarını OTLP ile Grafana Cloud'a gönderir (`Observability/Telemetry.cs`).
+Sunucuda ek servis yok. `OTEL_EXPORTER_OTLP_ENDPOINT` boşsa OpenTelemetry hiç eklenmez (yerel, test ve CI etkilenmez).
+
+Kurulum:
+1. grafana.com'da Free hesap → stack → *Connections → OpenTelemetry (OTLP)*: endpoint ve token (Instance ID + API token).
+2. Sunucudaki `.env`'e ekle (api servisi `env_file: .env` ile alır; değerler `app_settings`'e kopyalanmaz):
+   ```
+   OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+   OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-<bölge>.grafana.net/otlp
+   OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic <base64(instanceId:token)>
+   OTEL_SERVICE_NAME=matchforecast-api
+   # OTEL_TRACES_SAMPLER_ARG=0.1   # isteğe bağlı: izlerin %10'u (varsayılan hepsi)
+   ```
+3. `docker compose -f docker-compose.prod.yml up -d api`. Birkaç dakika içinde *Explore → Traces* altında `matchforecast-api`.
+4. Kapatmak için `OTEL_EXPORTER_OTLP_ENDPOINT` silinip API yeniden başlatılır.
+
+Ne gider:
+- İz: gelen istekler (`/healthz` hariç), giden HTTP (Gemini, Groq, API-Football, Wikidata, push), EF Core SQL (parametre
+  değerleri yok), Redis komutları; her Hangfire işi ayrı kök iz (`job DailyForecastJob.RunAsync`, `TelemetryJobFilter`).
+- Metrik: ASP.NET Core, HttpClient, .NET runtime ve uygulamaya özel (`AppMetrics`, `ApiFootballMetrics`):
+  `mf.ai.request.duration` (provider, purpose, outcome), `mf.ai.tokens` (provider, direction), `mf.ai.cost` (USD),
+  `mf.apifootball.quota.remaining` / `.limit`, `mf.forecast.served` (source: cache / saved / generated),
+  `mf.forecast.daily_limit_hit`, `mf.push.sent` (type, result), `mf.job.duration` (job, outcome).
+- Log: yalnızca Warning ve üstü (NLog dosya / konsol aynen devam). İstek / yanıt gövdeleri (Information) gitmez.
+
+Yerelde denemek: `docker run -p 3000:3000 -p 4318:4318 grafana/otel-lgtm` ve
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf dotnet run`; Grafana
+`http://localhost:3000` (admin / admin).
+
 ## Kadro değerleri (UEFA maçları)
 
 UEFA turnuvalarında iki takımın toplam kadro piyasa değeri maç başlığında, "Maç bağlamı" kartında ve tahmin prompt'unda

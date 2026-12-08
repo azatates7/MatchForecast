@@ -1,3 +1,4 @@
+using MatchForecast.Api.Observability;
 using MatchForecast.Data.Configuration;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,14 +21,20 @@ public sealed class PushNotifier(AppDbContext db, IPushSender sender)
         var sent = 0;
         foreach (var subscription in subscriptions)
         {
-            switch (await sender.SendAsync(subscription, message(subscription.Language), ct))
+            var text = message(subscription.Language);
+            switch (await sender.SendAsync(subscription, text, ct))
             {
                 case PushSendResult.Sent:
                     subscription.LastSentAt = DateTime.Now;
                     sent++;
+                    AppMetrics.PushSent(text.Tag, "sent");
                     break;
                 case PushSendResult.Gone:
                     db.PushSubscriptions.Remove(subscription);
+                    AppMetrics.PushSent(text.Tag, "gone");
+                    break;
+                default:
+                    AppMetrics.PushSent(text.Tag, "failed");
                     break;
             }
         }
