@@ -6,6 +6,8 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
+ * Maç günü yardımcıları: gece analizinin hedef günü / penceresi (Lead, Target, RunWindow) ve gece yarısını geçen maçlar.
+ *
  * Gece yarısını geçen maçlar: dün akşam başlayıp hâlâ süren maç (ör. 23:00'te başlayan Şampiyonlar Ligi maçı 00:00'dan
  * sonra) bugünün listesinde de görünür; bitince (API-Football FT / AET / PEN) listeden kendiliğinden düşer.
  * - Maç listesi tarihe göre alınır (fixtures?date=), gece yarısından sonra "bugün" başka bir gündür; maç bu yüzden önbellek
@@ -18,6 +20,27 @@ namespace MatchForecast.Api.Services.Forecast;
  */
 public static class MatchDay
 {
+    /*
+     * Gece analizi için maç günü bir saat önce başlar: 23:00'ten sonraki çalışma (varsayılan 23:45) ERTESİ günün maçlarını
+     * hazırlar (DailyForecastJob), eksik oyuncu araması o maçlar için maç günü araması yapar (GeminiAbsenceResearcher) ve
+     * "günün popüler maçları" penceresi buna göre kayar (JobRunStore.LatestPickedAsync).
+     */
+    public static readonly TimeSpan Lead = TimeSpan.FromHours(1);
+
+    // Gece analizinin hedef günü: 23:00 ve sonrası ertesi gün, öncesi bugün (İstanbul saati).
+    public static DateOnly Target(DateTimeOffset? now = null) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now ?? DateTimeOffset.UtcNow, IstanbulTime.Zone).Add(Lead).DateTime);
+
+    // day gününün seçimini yapan gece analizi çalışmalarının başlama aralığı (İstanbul yerel saati, job_run_details.started_at):
+    // önceki gün 23:00 (dahil) – o gün 23:00 (hariç).
+    public static (DateTime From, DateTime To) RunWindow(DateOnly day)
+    {
+        var start = day.ToDateTime(TimeOnly.MinValue) - Lead;
+        return (start, start.AddDays(1));
+    }
+
+    // ---- Gece yarısını geçen maçlar (aşağıdaki açıklama) ----
+
     public const int CarryOverUntilHour = 6;
 
     public static bool IsCarryOverWindow(DateOnly day, DateTimeOffset nowIstanbul) =>
