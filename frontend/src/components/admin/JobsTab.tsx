@@ -79,7 +79,7 @@ export default function JobsTab() {
       if (error) throw new Error(error)
       await updateDailyForecastSchedule(times)
       await reload(true)
-    }, t('jobs.scheduleSaved', { times: [...times].sort().join(', ') }))
+    }, t('jobs.scheduleSaved', { times: [...times].sort((a, b) => a.localeCompare(b)).join(', ') }))
   }
 
   const addTime = () => {

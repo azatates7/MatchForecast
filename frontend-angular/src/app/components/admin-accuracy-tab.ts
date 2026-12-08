@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracy } from '../core/api';
 import type { AccuracyGroupKey, AccuracyReport, ResultOutcome } from '../core/types';
@@ -24,7 +24,7 @@ const GROUP_LABEL: Record<AccuracyGroupKey, MessageKey> = {
   selector: 'app-accuracy-tab',
   templateUrl: './admin-accuracy-tab.html',
 })
-export class AccuracyTab {
+export class AccuracyTab implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly ranges = [7, 30, 90, 180] as const;
 
@@ -32,7 +32,7 @@ export class AccuracyTab {
   protected readonly report = signal<AccuracyReport | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

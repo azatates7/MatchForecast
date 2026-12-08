@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { dismissKafkaDlq, getKafkaDlq, purgeKafkaDlq, replayAllKafkaDlq, replayKafkaDlq } from '../core/api';
 import type { KafkaDlqMessage, KafkaDlqReplayResult, KafkaDlqReport } from '../core/types';
@@ -14,14 +14,14 @@ import { idle, runAction, type ActionState } from './admin-action';
   selector: 'app-kafka-tab',
   templateUrl: './admin-kafka-tab.html',
 })
-export class KafkaTab {
+export class KafkaTab implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly report = signal<KafkaDlqReport | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
   protected readonly action = signal<ActionState>(idle());
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

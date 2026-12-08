@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getGroups, getRoles, getUsers } from '../core/api';
 import { hasPermission, PERMISSIONS, type GroupResponse, type MeResponse, type RoleResponse, type UserResponse } from '../core/types';
@@ -14,7 +14,7 @@ import { UserDialog } from './admin-user-dialog';
   imports: [UserDialog],
   templateUrl: './admin-users-tab.html',
 })
-export class UsersTab {
+export class UsersTab implements OnInit {
   readonly me = input.required<MeResponse>();
 
   protected readonly i18n = inject(I18nService);
@@ -45,7 +45,7 @@ export class UsersTab {
     return id === 'new' || this.editingUser() ? [id] : [];
   });
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

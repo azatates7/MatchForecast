@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getPermissions, getRoles } from '../core/api';
 import type { PermissionResponse, RoleResponse } from '../core/types';
@@ -14,7 +14,7 @@ import { RoleDialog } from './admin-role-dialog';
   imports: [RoleDialog],
   templateUrl: './admin-roles-tab.html',
 })
-export class RolesTab {
+export class RolesTab implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly roles = signal<RoleResponse[]>([]);
@@ -34,7 +34,7 @@ export class RolesTab {
     return id === 'new' || this.editingRole() ? [id] : [];
   });
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

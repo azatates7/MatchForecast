@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { addPopularTeam, getPopularTeams, removePopularTeam } from '../core/api';
 import type { PopularTeam } from '../core/types';
@@ -14,7 +14,7 @@ import { idle, runAction, type ActionState } from './admin-action';
   selector: 'app-popular-teams',
   templateUrl: './admin-popular-teams.html',
 })
-export class PopularTeamsSection {
+export class PopularTeamsSection implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly teams = signal<PopularTeam[] | null>(null);
@@ -23,7 +23,7 @@ export class PopularTeamsSection {
   protected readonly name = signal('');
   protected readonly action = signal<ActionState>(idle());
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

@@ -14,5 +14,5 @@ public static class HealthResponseWriter
             checks = report.Entries.ToDictionary(
                 e => e.Key,
                 e => new { status = e.Value.Status.ToString(), description = e.Value.Description })
-        });
+        }, context.RequestAborted);
 }

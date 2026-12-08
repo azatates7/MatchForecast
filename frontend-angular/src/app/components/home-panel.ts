@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary, getFeatured } from '../core/api';
 import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
@@ -16,7 +16,7 @@ import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } fr
   selector: 'app-home-panel',
   templateUrl: './home-panel.html',
 })
-export class HomePanel {
+export class HomePanel implements OnInit {
   protected readonly i18n = inject(I18nService);
   readonly date = input.required<string>();
   readonly matches = input.required<MatchSummary[]>();
@@ -76,6 +76,9 @@ export class HomePanel {
       getFeatured(date).then(data => { if (!cancelled) this.outcomes.set(data); }).catch(() => { if (!cancelled) this.outcomes.set([]); });
       onCleanup(() => { cancelled = true; });
     });
+  }
+
+  ngOnInit() {
     getAccuracySummary().then(data => this.summary.set(data)).catch(() => {});
   }
 

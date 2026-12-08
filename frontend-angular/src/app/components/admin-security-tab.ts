@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { disableTwoFactor, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes, setupTwoFactor } from '../core/api';
 import type { TwoFactorSetup, TwoFactorStatus } from '../core/types';
@@ -16,7 +16,7 @@ import { idle, runAction, type ActionState } from './admin-action';
   imports: [NgTemplateOutlet],
   templateUrl: './admin-security-tab.html',
 })
-export class SecurityTab {
+export class SecurityTab implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly status = signal<TwoFactorStatus | null>(null);
@@ -27,7 +27,7 @@ export class SecurityTab {
   protected readonly copied = signal(false);
   protected readonly action = signal<ActionState>(idle());
 
-  constructor() {
+  ngOnInit() {
     void this.reload();
   }
 

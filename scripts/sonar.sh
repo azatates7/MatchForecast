@@ -21,7 +21,7 @@ rm -rf backend/MatchForecast.Tests/TestResults   # eski kapsama raporları karı
 # Belleği yeterli bir makinede frontend'i de taramak için: SONAR_FRONTEND=1 ./scripts/sonar.sh
 # Not: her analiz öncekinin yerine geçer; frontend'li ve frontend'siz analiz karıştırılırsa TS bulguları gidip gelir.
 exclusions="**/Migrations/**,**/node_modules/**,**/dist/**,**/.angular/**,**/bin/**,**/obj/**,**/public/icons/**"
-if [ "${SONAR_FRONTEND:-0}" != "1" ]; then
+if [[ "${SONAR_FRONTEND:-0}" != "1" ]]; then
   exclusions="$exclusions,frontend/**,frontend-angular/**"
 fi
 

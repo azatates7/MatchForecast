@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getPermissions, getRoles } from '../core/api';
 import type { PermissionResponse, RoleResponse } from '../core/types';
@@ -14,7 +14,7 @@ import { PermissionDialog } from './admin-permission-dialog';
   imports: [PermissionDialog],
   templateUrl: './admin-permissions-tab.html',
 })
-export class PermissionsTab {
+export class PermissionsTab implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly permissions = signal<PermissionResponse[]>([]);
@@ -42,7 +42,7 @@ export class PermissionsTab {
     return id === 'new' || this.editingPermission() ? [id] : [];
   });
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 

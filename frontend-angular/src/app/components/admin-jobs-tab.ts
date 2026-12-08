@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, type OnInit } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getDailyForecastJob, runDailyForecastJob, runHalfTimeJob, updateDailyForecastSchedule } from '../core/api';
@@ -26,7 +26,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
   templateUrl: './admin-jobs-tab.html',
   imports: [NgTemplateOutlet, PopularTeamsSection],
 })
-export class JobsTab {
+export class JobsTab implements OnInit {
   protected readonly i18n = inject(I18nService);
 
   protected readonly hours = Array.from({ length: 24 }, (_, i) => pad(i));
@@ -40,8 +40,6 @@ export class JobsTab {
   protected readonly minute = signal('15');
 
   constructor() {
-    this.reload();
-
     // Çalışırken birkaç saniyede bir sessizce yenile; bitince (running null) durur.
     let timer: ReturnType<typeof setInterval> | undefined;
     effect(() => {
@@ -50,6 +48,10 @@ export class JobsTab {
       if (!running && timer) { clearInterval(timer); timer = undefined; }
     });
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  ngOnInit() {
+    this.reload();
   }
 
   protected async reload(silent = false) {
@@ -88,7 +90,7 @@ export class JobsTab {
     runAction(this.scheduleAction, async () => {
       await updateDailyForecastSchedule(times);
       await this.reload(true);
-    }, this.i18n.t('jobs.scheduleSaved', { times: [...times].sort().join(', ') }));
+    }, this.i18n.t('jobs.scheduleSaved', { times: [...times].sort((a, b) => a.localeCompare(b)).join(', ') }));
   }
 
   protected addTime() {

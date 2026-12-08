@@ -18,7 +18,7 @@ step "React: tsc + vite build"
 step "Angular: ng build + birim testleri"
 (cd frontend-angular && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm test -- --watch=false)
 
-if [ "$only" != "frontend" ]; then
+if [[ "$only" != "frontend" ]]; then
   step "Backend: dotnet test (eksik migration kontrolü dahil)"
   dotnet test backend/MatchForecast.Tests/MatchForecast.Tests.csproj -c Release
 fi

@@ -29,5 +29,5 @@ for pair in "${PAIRS[@]}"; do
   fi
 done
 
-if [ "$failed" -eq 0 ]; then echo "Paylaşılan dosyalar aynı (${#PAIRS[@]} çift)."; fi
+if [[ "$failed" -eq 0 ]]; then echo "Paylaşılan dosyalar aynı (${#PAIRS[@]} çift)."; fi
 exit "$failed"

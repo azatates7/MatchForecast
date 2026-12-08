@@ -75,7 +75,7 @@ public class LoggingMiddleware
                 Encoding.UTF8,
                 leaveOpen: true);
 
-            requestBody = await reader.ReadToEndAsync();
+            requestBody = await reader.ReadToEndAsync(context.RequestAborted);
             request.Body.Position = 0;
         }
 
@@ -94,10 +94,10 @@ public class LoggingMiddleware
 
             responseBody.Position = 0;
 
-            var response = await new StreamReader(responseBody).ReadToEndAsync();
+            var response = await new StreamReader(responseBody).ReadToEndAsync(context.RequestAborted);
 
             responseBody.Position = 0;
-            await responseBody.CopyToAsync(originalBody);
+            await responseBody.CopyToAsync(originalBody, context.RequestAborted);
 
             _logger.LogInformation(
                 """

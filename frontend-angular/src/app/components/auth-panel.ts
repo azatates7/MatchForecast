@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, output, signal, viewChild, type OnInit } from '@angular/core';
 import {
   completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
   verifyRegistration,
@@ -51,7 +51,7 @@ const mmss = (ms: number) => {
   imports: [LanguageToggle, BrandLogo],
   templateUrl: './auth-panel.html',
 })
-export class AuthPanel {
+export class AuthPanel implements OnInit {
   readonly authenticated = output<void>();
 
   protected readonly i18n = inject(I18nService);
@@ -90,14 +90,6 @@ export class AuthPanel {
     const timer = setInterval(() => { if (this.mode() === 'verifyEmail') this.clock.set(Date.now()); }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 
-    // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
-    getAuthConfig()
-      .then(c => {
-        this.googleClientId.set(c.googleClientId);
-        this.guestLoginEnabled.set(c.guestLoginEnabled);
-      })
-      .catch(() => undefined);
-
     // Buton alanı ekrana geldiğinde (giriş ekranına her dönüşte) ve dil değişince Google butonu yeniden çizilir.
     effect(() => {
       const element = this.googleButton()?.nativeElement;
@@ -107,6 +99,16 @@ export class AuthPanel {
       renderGoogleButton(element, clientId, idToken => void this.run(async () => this.askCode(await loginWithGoogle(idToken)), true))
         .catch((e: Error) => this.state.set({ loading: false, error: e.message }));
     });
+  }
+
+  // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
+  ngOnInit() {
+    getAuthConfig()
+      .then(c => {
+        this.googleClientId.set(c.googleClientId);
+        this.guestLoginEnabled.set(c.guestLoginEnabled);
+      })
+      .catch(() => undefined);
   }
 
   protected guestLogin() {
@@ -126,6 +128,8 @@ export class AuthPanel {
   // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
   // oturum açılana kadar bellekte kalır.
   private async sendCode(info?: string) {
+    // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
+    if (/\s/.test(this.userName().trim())) throw new Error(this.i18n.t('auth.userNameSpace'));
     const pending = await register(this.userName().trim(), this.email().trim(), this.password(), this.displayName().trim());
     this.pendingEmail.set(pending.email);
     this.codeExpiresAt.set(Date.parse(pending.expiresAt));

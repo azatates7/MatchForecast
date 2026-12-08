@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAiUsage } from '../core/api';
 import type { AiUsagePurpose, AiUsageReport, AiUsageSearchMonth, ApiFootballQuota } from '../core/types';
@@ -18,7 +18,7 @@ const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
   selector: 'app-usage-tab',
   templateUrl: './admin-usage-tab.html',
 })
-export class UsageTab {
+export class UsageTab implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly ranges = [7, 30, 90] as const;
 
@@ -26,7 +26,7 @@ export class UsageTab {
   protected readonly report = signal<AiUsageReport | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
 
-  constructor() {
+  ngOnInit() {
     this.reload();
   }
 
