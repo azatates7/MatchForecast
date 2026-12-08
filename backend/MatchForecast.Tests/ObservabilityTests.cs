@@ -43,7 +43,8 @@ public class ObservabilityTests(WebApplicationFactory<Program> factory) : IClass
     public void TelemetryIsOff_WhenNoOtlpEndpoint()
     {
         Assert.False(Telemetry.Enabled);
-        Assert.Null(factory.Services.GetService<TracerProvider>());
+        // WithTestJwt: test ayarları (SMTP kapalı, InMemory DB…); çıplak factory gerçek ayarlarla açılıp SMTP doğrulamasına takılır.
+        Assert.Null(factory.WithTestJwt().Services.GetService<TracerProvider>());
     }
 
     [Theory]
