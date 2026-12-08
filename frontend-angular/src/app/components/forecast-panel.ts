@@ -5,7 +5,7 @@ import { getMatchCoaches } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
-  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, updatedBeforeMatch, type LineupView,
+  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
@@ -60,6 +60,7 @@ export class ForecastPanel {
         initials: playerInitials(name),
         rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
         form: c?.form ?? [],
+        squadValue: c?.squadValue != null ? squadValueText(c.squadValue, this.i18n.locale()) : null,
         coach,
       };
     };
@@ -152,6 +153,7 @@ export class ForecastPanel {
       const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : '';
       parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`);
     }
+    if (c.squadValue !== null) parts.push(t('context.squadValue', { value: squadValueText(c.squadValue, this.i18n.locale()) }));
     return parts.join(' · ');
   }
 
