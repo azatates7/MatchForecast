@@ -115,6 +115,15 @@ Yerelde denemek: `docker run -p 3000:3000 -p 4318:4318 grafana/otel-lgtm` ve
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf dotnet run`; Grafana
 `http://localhost:3000` (admin / admin).
 
+## Gece yarısını geçen maçlar
+
+Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra "bugün"ün listesinde yoktu. `MatchDay`
+(Services/Forecast) bugünün listesine dün başlayıp hâlâ süren maçları ekler (`GET /api/matches`, `analyzed`, `picked`):
+- Yalnızca bugünün listesi ve gece 06:00'ya kadar (İstanbul); dışında dünün listesi hiç sorulmaz.
+- Maç bitince (FT / AET / PEN …) dünün listesinden düşer, bugünün listesinden de kalkar. Önbellek süresi uzatılmaz
+  (canlıyken 1 dk; skor tazelenir).
+- Dünün gece analizinde seçilen maç bugünün "popüler" süzgecinde de kalır. Misafir kuralı değişmez (yalnızca bugün).
+
 ## Kadro değerleri (UEFA maçları)
 
 UEFA turnuvalarında iki takımın toplam kadro piyasa değeri maç başlığında, "Maç bağlamı" kartında ve tahmin prompt'unda

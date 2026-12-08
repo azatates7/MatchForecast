@@ -615,6 +615,7 @@ export default function App() {
             {pushNote && <PushNote result={pushNote} onClose={() => setPushNote(null)} />}
             {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
             <MatchList
+              day={date}
               matches={shown}
               loading={matchesState.loading}
               error={matchesState.error}

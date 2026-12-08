@@ -30,13 +30,26 @@ export class MatchList {
   readonly canFavorite = input(false);
   /** Misafir: yıldız soluk görünür; dokununca favori yerine üyelik notu (App, toggleFavorite yine yayılır). */
   readonly favoriteGuest = input(false);
+  /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
+  readonly day = input<string>();
   readonly select = output<number>();
   readonly toggleFavorite = output<number>();
 
   protected readonly i18n = inject(I18nService);
 
   // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
-  protected readonly groups = computed(() => groupByLeague(this.matches()).map(([league, items]) => ({ league, items })));
+  /*
+   * Lig bazında grup. Dünden devam eden maçı olan lig her şeyin üstüne alınır: başlama günü listenin gününden önce (backend
+   * MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken ekler; başlama saati İstanbul ofsetiyle gelir, ilk 10 karakter
+   * günüdür). Satırda canlı dakika / İY zaten gösterilir; bitince bir sonraki yenilemede listeden düşer.
+   */
+  protected readonly groups = computed(() => {
+    const day = this.day();
+    const carried = (m: MatchSummary) => !!day && m.kickoff.slice(0, 10) < day;
+    return groupByLeague(this.matches())
+      .sort((a, b) => Number(b[1].some(carried)) - Number(a[1].some(carried)))
+      .map(([league, items]) => ({ league, items }));
+  });
 
   protected readonly isLive = isLive;
   // Favori yıldızı: bitmiş maçta yalnızca favoriyse (çıkarmak için) görünür.

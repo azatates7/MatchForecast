@@ -36,7 +36,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (!MatchDateAccess.IsAllowed(User, day))
             return DateNotAllowed();
 
-        var result = await odds.GetMatchesAsync(day, ct);
+        // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
+        var result = await MatchDay.WithCarryOverAsync(odds, day, ct);
         return Ok(result);
     }
 
@@ -55,7 +56,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             var day = ParseDate(date);
             if (!MatchDateAccess.IsAllowed(User, day))
                 return DateNotAllowed();
-            matches = await odds.GetMatchesAsync(day, ct);
+            matches = await MatchDay.WithCarryOverAsync(odds, day, ct);
         }
 
         var checks = await Task.WhenAll(matches.Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
@@ -130,13 +131,20 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return null;
 
         var ids = await runs.LatestPickedAsync(day, ct);
+        // Gece yarısını geçen maç dünün gece analizinde seçildiyse bugünün "popüler" süzgecinde de kalır (MatchDay).
+        IReadOnlyList<MatchSummary> carried = guest ? [] : await MatchDay.CarriedOverAsync(odds, day, ct);
+        if (carried.Count > 0)
+        {
+            var yesterdayPicked = (await runs.LatestPickedAsync(day.AddDays(-1), ct)).ToHashSet();
+            ids = [.. carried.Select(m => m.Id).Where(yesterdayPicked.Contains).Except(ids), .. ids];
+        }
         if (ids.Count == 0)
             return new PickedMatches(ids, new HashSet<int>());
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
         {
-            matches = await odds.GetMatchesAsync(day, ct);
+            matches = guest ? await odds.GetMatchesAsync(day, ct) : await MatchDay.WithCarryOverAsync(odds, day, ct);
             popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !guest)

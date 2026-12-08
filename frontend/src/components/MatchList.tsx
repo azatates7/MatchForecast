@@ -25,12 +25,21 @@ interface Props {
   /** Misafir: yıldız soluk, dokununca favori yerine üyelik notu (App) */
   favoriteGuest?: boolean
   onToggleFavorite?: (id: number) => void
+  /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
+  day?: string
 }
+
+/*
+ * Dünden devam eden maç: başlama günü listenin gününden önce (backend MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken
+ * ekler). Başlama saati API'den İstanbul ofsetiyle gelir ("2026-12-08T23:00:00+03:00"), ilk 10 karakter günüdür.
+ * Satırda başlama saati yerine canlı dakika / İY zaten gösterilir; bitince bir sonraki yenilemede listeden düşer.
+ */
+const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(0, 10) < day
 
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false }: Props) {
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day }: Props) {
   const { t, locale } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
@@ -38,8 +47,10 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   if (error) return <p className="note note-error">{error}</p>
   if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
 
-  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
+  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur. Dünden devam eden maçı
+  // olan lig her şeyin üstüne alınır (sıralama kararlı: diğer ligler kendi sırasında kalır).
   const groups = groupByLeague(matches)
+    .sort((a, b) => Number(b[1].some(m => carriedOver(m, day))) - Number(a[1].some(m => carriedOver(m, day))))
   const teamId = (id?: number | null) => showTeamIds && id != null
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
   // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yer kaplamadan gizlenir.
