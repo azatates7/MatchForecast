@@ -5,7 +5,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -256,6 +256,13 @@ export const addFavoriteMatch = (id: number) =>
 
 export const removeFavoriteMatch = (id: number) =>
   request<number[]>(`/api/me/favorite-matches/${id}`, 'DELETE')
+
+// Favori maç bildirim tercihleri (kadrolar açıklanınca / maç başlayınca); misafire kapalı.
+export const getNotificationSettings = () =>
+  request<NotificationSettings>('/api/me/notification-settings')
+
+export const saveNotificationSettings = (body: NotificationSettings) =>
+  request<NotificationSettings>('/api/me/notification-settings', 'PUT', body)
 
 // Web Push: VAPID açık anahtarı (push kapalıysa 204 → undefined), tarayıcı aboneliğinin kaydı / silinmesi, deneme bildirimi.
 export const getPushPublicKey = () =>

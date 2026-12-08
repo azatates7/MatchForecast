@@ -28,6 +28,8 @@ export class MatchList {
   /** Favori maçlar (yıldız dolu). canFavorite false ise (misafir) yıldız gösterilmez. */
   readonly favoriteIds = input<ReadonlySet<number>>(new Set());
   readonly canFavorite = input(false);
+  /** Misafir: yıldız soluk görünür; dokununca favori yerine üyelik notu (App, toggleFavorite yine yayılır). */
+  readonly favoriteGuest = input(false);
   readonly select = output<number>();
   readonly toggleFavorite = output<number>();
 
@@ -39,7 +41,7 @@ export class MatchList {
   protected readonly isLive = isLive;
   // Favori yıldızı: bitmiş maçta yalnızca favoriyse (çıkarmak için) görünür.
   protected showStar(m: MatchSummary): boolean {
-    return this.canFavorite() && (!isFinished(m) || this.favoriteIds().has(m.id));
+    return (this.canFavorite() || this.favoriteGuest()) && (!isFinished(m) || this.favoriteIds().has(m.id));
   }
   // Takım logosu (API-Football id'sinden); yüklenemezse gizlenir (hideLogo).
   protected readonly logo = teamLogo;

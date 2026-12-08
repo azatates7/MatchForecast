@@ -2,7 +2,7 @@ import { messages, type MessageKey } from './messages'
 
 /*
  * Çerçeveden bağımsız dil durumu. Bu dosya frontend-angular/src/app/core/i18n/i18n.ts ile AYNIDIR.
- * - İlk dil index.html'deki betikte, sayfa boyanmadan önce <html lang>'a yazılır (?lang= > kayıtlı seçim > tarayıcı dili).
+ * - İlk dil public/boot.js'te, sayfa boyanmadan önce <html lang>'a yazılır (?lang= > kayıtlı seçim > tarayıcı dili).
  *   Burada oradan okunur; tek kaynak <html lang>'dır.
  * - setLang: <html lang>, sayfa başlığı ve localStorage güncellenir, abonelere haber verilir (React/Angular yeniden çizer).
  * - API isteklerinde Accept-Language olarak gönderilir; backend hata mesajlarını bu dilde döner.

@@ -1,6 +1,6 @@
 @if (!loggedIn()) {
   <div class="app">
-    <app-auth-panel (authenticated)="onAuthenticated()" />
+    <app-auth-panel [startWithRegister]="signUpNext()" (authenticated)="onAuthenticated()" />
     <app-site-footer />
   </div>
 } @else {
@@ -47,6 +47,10 @@
           <button type="button" class="cache-btn" (click)="handleClearCache()" [disabled]="cacheState().clearing">
             {{ i18n.t(cacheState().clearing ? 'cache.clearing' : 'cache.clear') }}
           </button>
+        }
+        <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). -->
+        @if (me() && !restricted() && !showAdmin()) {
+          <app-notify-settings />
         }
         <app-language-toggle />
         <app-theme-toggle />
@@ -119,6 +123,9 @@
               <app-push-note [result]="note" (closed)="pushNote.set(null)" />
             }
           }
+          @if (guestFavNote()) {
+            <app-guest-favorite-note (closed)="guestFavNote.set(false)" (signUp)="signUp()" />
+          }
           <app-match-list
             [matches]="shown()"
             [loading]="matchesState().loading"
@@ -131,8 +138,9 @@
             [showTeamIds]="isAdmin()"
             [favoriteIds]="favoriteMatches()"
             [canFavorite]="!restricted()"
+            [favoriteGuest]="isGuest()"
             (select)="selectMatch($event)"
-            (toggleFavorite)="toggleFavoriteMatch($event)"
+            (toggleFavorite)="isGuest() ? guestFavNote.set(true) : toggleFavoriteMatch($event)"
           />
         </section>
         @if (listOpen()) {

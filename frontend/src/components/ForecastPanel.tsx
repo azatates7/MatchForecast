@@ -5,7 +5,8 @@ import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
+  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
+  LOADING_STEPS, forecastReasons, loadingStepIndex, shareScore, type ForecastReason
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
@@ -583,10 +584,6 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
           ))}
         </span>
       )}
-      {/* UEFA maçlarında kadro piyasa değeri (statik liste, backend SquadValues) */}
-      {context?.squadValue != null && (
-        <span className="fixture-squad-value" title={t('fixture.squadValueTitle')}>{t('fixture.squadValue', { value: squadValueText(context.squadValue, locale) })}</span>
-      )}
     </span>
   )
 }
@@ -607,6 +604,112 @@ function PeriodSummaries({ f }: { f: ForecastResult }) {
     </p>
   )
 }
+
+type Translate = ReturnType<typeof useI18n>['t']
+
+// "Neden bu tahmin?" maddesinin metni (veri Absences.forecastReasons'tan).
+function reasonText(r: ForecastReason, t: Translate, locale: string): string {
+  switch (r.kind) {
+    case 'favorite':
+      return r.team ? t('reasons.favoriteTeam', { team: r.team, pct: r.pct }) : t('reasons.favoriteDraw', { pct: r.pct })
+    case 'form': {
+      const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l })
+      return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) })
+    }
+    case 'absences':
+      return t('reasons.absences', { home: r.home.team, homeCount: r.home.count, away: r.away.team, awayCount: r.away.count })
+    case 'squadValue':
+      return t('reasons.squadValue', {
+        home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale)
+      })
+    case 'position':
+      return t('reasons.position', { home: r.home.team, homePos: r.home.position, away: r.away.team, awayPos: r.away.position })
+  }
+}
+
+// Özetin altında "Neden bu tahmin?" kutusu: en belirgin 3 bilgi; başlık satırında Paylaş. Ayrıntılar aşağıda katlanır bölümde.
+function Reasons({ f }: { f: ForecastResult }) {
+  const { t, locale } = useI18n()
+  const reasons = forecastReasons(f)
+  if (reasons.length === 0) return null
+  return (
+    <section className="reasons">
+      <div className="reasons-head">
+        <h3 className="section-title">{t('reasons.title')}</h3>
+        <ShareButton f={f} />
+      </div>
+      <ul>
+        {reasons.map(r => <li key={r.kind}>{reasonText(r, t, locale)}</li>)}
+      </ul>
+    </section>
+  )
+}
+
+/*
+ * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
+ * Metin: takımlar, en olası tahmin ve muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler (misafir yalnızca bugünün maçlarını açar).
+ */
+function ShareButton({ f }: { f: ForecastResult }) {
+  const { t, loc, pct } = useI18n()
+  const [copied, setCopied] = useState(false)
+  const share = () => {
+    const url = matchUrl(f.match.id)
+    const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`
+    const top = f.predictions[0]
+    const score = shareScore(f)
+    const text = [
+      top ? t('share.text', { teams, pick: `${loc(top.label)} (${pct(top.confidence)})` }) : t('share.textNoPick', { teams }),
+      score ? t('share.score', { score }) : null
+    ].filter(Boolean).join(' · ')
+    if (navigator.share) {
+      navigator.share({ title: teams, text, url }).catch(() => undefined) // kullanıcı kapattıysa sessiz
+      return
+    }
+    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    }, () => undefined)
+  }
+  return (
+    <button type="button" className="share-btn" onClick={share} title={t('share.shareTitle')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
+      </svg>
+      {t(copied ? 'share.copied' : 'share.button')}
+    </button>
+  )
+}
+
+// Analiz sürerken (henüz tahmin yokken): tipik sürelere göre ilerleyen adımlar ve tahmin sayfasının iskeleti.
+function ForecastLoading() {
+  const { t } = useI18n()
+  const [start] = useState(() => Date.now())
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setElapsed(Date.now() - start), 1000)
+    return () => window.clearInterval(timer)
+  }, [start])
+  const active = loadingStepIndex(elapsed)
+  return (
+    <section className="loading-card" aria-busy="true">
+      <h3 className="section-title">{t('loading.title')}</h3>
+      <p className="note">{t('loading.note')}</p>
+      <ol className="loading-steps" aria-live="polite">
+        {LOADING_STEPS.map((step, i) => (
+          <li key={step.key} className={`loading-step${i < active ? ' is-done' : i === active ? ' is-active' : ''}`}>
+            {t(`loading.step.${step.key}`)}
+          </li>
+        ))}
+      </ol>
+      <div className="skeleton" aria-hidden="true">
+        <span /><span /><span /><span className="skeleton-bar" /><span className="skeleton-pick" /><span className="skeleton-pick" />
+      </div>
+    </section>
+  )
+}
+
+// Ayrıntılar bölümü geniş ekranda açık, telefonda (≤ 760px, liste çekmecesiyle aynı sınır) kapalı başlar.
+const detailsOpenByDefault = () => !window.matchMedia?.('(max-width: 760px)').matches
 
 // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
 function ShareLink({ id }: { id: number }) {
@@ -633,6 +736,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   // Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
   // bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
   const [coaches, setCoaches] = useState<MatchCoaches | null>(null)
+  const [detailsOpen] = useState(detailsOpenByDefault)
   const coachMatchId = match?.id
   const started = !!match && match.status !== 'NS' && match.status !== 'TBD'
   useEffect(() => {
@@ -756,7 +860,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
       {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 
-      {!closed && loading && <p className="note pulse">{t('forecast.loading')}</p>}
+      {/* İlk analizde adımlar + iskelet; yeniden analizde mevcut tahmin görünür kalır, üstte kısa not. */}
+      {!closed && loading && (forecast ? <p className="note pulse">{t('forecast.loading')}</p> : <ForecastLoading />)}
 
       {!closed && error && (
         <div className="note note-error">
@@ -772,12 +877,16 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             : updatedBeforeMatch(forecast) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(forecast.generatedAt) })}</p>}
           {summary && <p className="summary">{summary}</p>}
           <PeriodSummaries f={forecast} />
+          <Reasons f={forecast} />
 
+          <details className="forecast-details" open={detailsOpen}>
+            <summary>{t('details.title')}<span className="forecast-details-hint">{t('details.hint')}</span></summary>
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />
             {canStats && match && <MatchStats match={match} />}
+          </details>
 
           <Outcomes f={forecast} />
           {forecast.market && <Market m={forecast.market} />}

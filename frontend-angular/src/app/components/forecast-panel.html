@@ -55,10 +55,6 @@
                 }
               </span>
             }
-            <!-- UEFA maçlarında kadro piyasa değeri (statik liste, backend SquadValues) -->
-            @if (t.squadValue) {
-              <span class="fixture-squad-value" [title]="i18n.t('fixture.squadValueTitle')">{{ i18n.t('fixture.squadValue', { value: t.squadValue }) }}</span>
-            }
           </span>
           <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
           @if (first) {
@@ -140,8 +136,13 @@
       }
     }
 
+    <!-- İlk analizde adımlar + iskelet; yeniden analizde mevcut tahmin görünür kalır, üstte kısa not. -->
     @if (loading() && !closed()) {
-      <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
+      @if (f) {
+        <p class="note pulse">{{ i18n.t('forecast.loading') }}</p>
+      } @else {
+        <app-forecast-loading />
+      }
     }
 
     @if (error() && !closed()) {
@@ -174,6 +175,31 @@
           </span>
         }
       </p>
+
+      <!-- "Neden bu tahmin?": en belirgin 3 bilgi; başlık satırında Paylaş. -->
+      @let reasonList = reasons(f);
+      @if (reasonList.length > 0) {
+        <section class="reasons">
+          <div class="reasons-head">
+            <h3 class="section-title">{{ i18n.t('reasons.title') }}</h3>
+            <button type="button" class="share-btn" (click)="share(f)" [title]="i18n.t('share.shareTitle')">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
+              </svg>
+              {{ i18n.t(shareCopied() ? 'share.copied' : 'share.button') }}
+            </button>
+          </div>
+          <ul>
+            @for (r of reasonList; track r.kind) {
+              <li>{{ r.text }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde (telefonda kapalı başlar). -->
+      <details class="forecast-details" [open]="detailsOpen">
+      <summary>{{ i18n.t('details.title') }}<span class="forecast-details-hint">{{ i18n.t('details.hint') }}</span></summary>
 
       @let ctx = context(f);
       @if (ctx.any) {
@@ -440,6 +466,7 @@
           <app-match-stats [match]="m" />
         }
       }
+      </details>
 
       <section class="outcomes">
         @for (b of resultBars(f); track b.title) {

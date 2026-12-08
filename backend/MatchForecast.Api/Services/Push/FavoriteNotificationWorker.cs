@@ -23,6 +23,7 @@ namespace MatchForecast.Api.Services.Push;
  *   bildirim gönderilmez, yalnızca işaretlenir). Bitmiş / ertelenmiş / iptal maçta ikisi de sessizce kapanır.
  * - En fazla bir kez: alanlar önce veritabanına yazılır, sonra gönderilir (gönderim başarısızsa tekrar denenmez).
  * - Birden fazla API örneği varsa aynı anda tek tarama (RunningKey kilidi; Redis ve veritabanı yoksa yine çalışır).
+ * - Kullanıcı bir türü kapattıysa (bildirim tercihleri) o tür ona gönderilmez.
  * - Başlama saatinden RetentionDays gün sonra favoriler silinir.
  */
 public sealed class FavoriteNotificationWorker(
@@ -100,6 +101,16 @@ public sealed class FavoriteNotificationWorker(
             .Where(f => f.Kickoff >= from && f.Kickoff <= to && (f.LineupsNotifiedAt == null || f.KickoffNotifiedAt == null))
             .ToListAsync(ct);
 
+        // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca
+        // geçmiş bir maç için bildirim gelmez. Kayıt yoksa (ör. testte) ikisi de açık sayılır.
+        var userIds = rows.Select(r => r.UserId).Distinct().ToList();
+        var muted = await db.Users
+            .Where(u => userIds.Contains(u.Id) && (u.LineupNotificationsOff || u.KickoffNotificationsOff))
+            .Select(u => new { u.Id, u.LineupNotificationsOff, u.KickoffNotificationsOff })
+            .ToDictionaryAsync(u => u.Id, ct);
+        bool Wants(int userId, bool lineups) =>
+            !muted.TryGetValue(userId, out var m) || !(lineups ? m.LineupNotificationsOff : m.KickoffNotificationsOff);
+
         var outgoing = new List<Outgoing>();
         foreach (var group in rows.GroupBy(r => r.FixtureId))
         {
@@ -132,7 +143,7 @@ public sealed class FavoriteNotificationWorker(
                 else if (match.Kickoff - now <= lead && await LineupsReadyAsync(odds, match.Id, logger, ct))
                 {
                     Mark(waitingLineups, lineups: true, local);
-                    outgoing.Add(new Outgoing(waitingLineups.Select(r => r.UserId).ToList(), lang => LineupsMessage(match, lang)));
+                    outgoing.Add(new Outgoing(waitingLineups.Select(r => r.UserId).Where(id => Wants(id, lineups: true)).ToList(), lang => LineupsMessage(match, lang)));
                 }
             }
 
@@ -140,7 +151,7 @@ public sealed class FavoriteNotificationWorker(
             {
                 Mark(waitingKickoff, lineups: false, local);
                 if (live && now - match.Kickoff <= grace)
-                    outgoing.Add(new Outgoing(waitingKickoff.Select(r => r.UserId).ToList(), lang => KickoffMessage(match, lang)));
+                    outgoing.Add(new Outgoing(waitingKickoff.Select(r => r.UserId).Where(id => Wants(id, lineups: false)).ToList(), lang => KickoffMessage(match, lang)));
             }
         }
 

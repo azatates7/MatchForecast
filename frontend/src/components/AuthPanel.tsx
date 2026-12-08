@@ -36,10 +36,11 @@ const mmss = (ms: number) => {
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
 // Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
-export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => void }) {
+// startWithRegister: misafirin "Ücretsiz kayıt ol" düğmesinden gelindiyse kayıt formuyla açılır.
+export default function AuthPanel({ onAuthenticated, startWithRegister = false }: { onAuthenticated: () => void; startWithRegister?: boolean }) {
   const { t, lang } = useI18n()
   const [resetToken] = useState(readResetToken)
-  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : 'login')
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : startWithRegister ? 'register' : 'login')
   const [userName, setUserName] = useState('')
   const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -124,6 +125,8 @@ export default function AuthPanel({ onAuthenticated }: { onAuthenticated: () => 
   // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
   // oturum açılana kadar bellekte kalır.
   const sendCode = async (info?: string) => {
+    // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
+    if (/\s/.test(userName.trim())) throw new Error(t('auth.userNameSpace'))
     const pending = await register(userName.trim(), email.trim(), password, displayName.trim())
     setPendingEmail(pending.email)
     setCodeExpiresAt(Date.parse(pending.expiresAt))

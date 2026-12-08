@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './api'
 import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
+import GuestFavoriteNote from './components/GuestFavoriteNote'
+import NotifySettings from './components/NotifySettings'
 import { hasPermission, type MeResponse } from './types'
 import type { ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
@@ -64,6 +66,9 @@ export default function App() {
   const [favoriteMatches, setFavoriteMatches] = useState<ReadonlySet<number>>(() => new Set())
   const [pushNote, setPushNote] = useState<PushSetup | null>(null)
   const shownPushNotes = useRef(new Set<PushSetup>())
+  // Misafir yıldıza dokununca üyelik notu; "Ücretsiz kayıt ol" ile çıkış yapılınca giriş ekranı kayıt formuyla açılır.
+  const [guestFavNote, setGuestFavNote] = useState(false)
+  const [signUpNext, setSignUpNext] = useState(false)
   const [matches, setMatches] = useState<MatchSummary[]>([])
   const [fetchedAt, setFetchedAt] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
@@ -442,6 +447,7 @@ export default function App() {
     setFavorites([])
     setFavoriteMatches(new Set())
     setPushNote(null)
+    setGuestFavNote(false)
     shownPushNotes.current.clear()
     guestRedirected.current = false
     resetPush()
@@ -490,7 +496,7 @@ export default function App() {
   if (!loggedIn) {
     return (
       <div className="app">
-        <AuthPanel onAuthenticated={() => setLoggedIn(true)} />
+        <AuthPanel startWithRegister={signUpNext} onAuthenticated={() => { setSignUpNext(false); setLoggedIn(true) }} />
         <SiteFooter />
       </div>
     )
@@ -537,6 +543,8 @@ export default function App() {
               {t(cacheState.clearing ? 'cache.clearing' : 'cache.clear')}
             </button>
           )}
+          {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). */}
+          {me && !restricted && !showAdmin && <NotifySettings />}
           <LanguageToggle />
           <ThemeToggle />
           <button type="button" className="cache-btn" onClick={handleLogout}>{t('logout')}</button>
@@ -589,6 +597,7 @@ export default function App() {
               </button>
             )}
             {pushNote && <PushNote result={pushNote} onClose={() => setPushNote(null)} />}
+            {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
             <MatchList
               matches={shown}
               loading={matchesState.loading}
@@ -601,7 +610,9 @@ export default function App() {
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
               favoriteIds={favoriteMatches}
-              onToggleFavorite={restricted ? undefined : toggleFavoriteMatch /* misafirde favori yok */}
+              /* Misafirde favori yok: yıldız soluk görünür, dokununca üyelik notu çıkar. */
+              onToggleFavorite={isGuest ? () => setGuestFavNote(true) : restricted ? undefined : toggleFavoriteMatch}
+              favoriteGuest={isGuest}
             />
           </section>
           {listOpen && <button type="button" className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}

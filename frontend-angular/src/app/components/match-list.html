@@ -42,8 +42,9 @@
               <!-- Favori: satır düğmesinin kardeşi (düğme içinde düğme olmaz). Dolu = favori; bildirim kadrolar açıklanınca ve maç başlayınca. -->
               @if (showStar(m)) {
                 @let on = favoriteIds().has(m.id);
-                <button type="button" class="match-fav" [class.is-on]="on" [attr.aria-pressed]="on"
-                  [title]="i18n.t(on ? 'favorite.remove' : 'favorite.add')" [attr.aria-label]="i18n.t(on ? 'favorite.remove' : 'favorite.add')"
+                @let favLabel = i18n.t(favoriteGuest() ? 'guestFav.star' : on ? 'favorite.remove' : 'favorite.add');
+                <button type="button" class="match-fav" [class.is-on]="on" [class.is-guest]="favoriteGuest()"
+                  [attr.aria-pressed]="favoriteGuest() ? null : on" [title]="favLabel" [attr.aria-label]="favLabel"
                   (click)="toggleFavorite.emit(m.id)">
                   <svg viewBox="0 0 24 24" aria-hidden="true" [attr.fill]="on ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
                     <path d="m12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z" />

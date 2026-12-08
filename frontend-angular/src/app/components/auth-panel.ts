@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, output, signal, viewChild, type OnInit } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, viewChild, type OnInit } from '@angular/core';
 import {
   completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
   verifyRegistration,
@@ -53,6 +53,8 @@ const mmss = (ms: number) => {
 })
 export class AuthPanel implements OnInit {
   readonly authenticated = output<void>();
+  /** true: misafirin "Ücretsiz kayıt ol" düğmesinden gelindi; kayıt formuyla açılır. */
+  readonly startWithRegister = input(false);
 
   protected readonly i18n = inject(I18nService);
 
@@ -103,6 +105,7 @@ export class AuthPanel implements OnInit {
 
   // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
   ngOnInit() {
+    if (this.startWithRegister() && !this.resetToken) this.mode.set('register');
     getAuthConfig()
       .then(c => {
         this.googleClientId.set(c.googleClientId);

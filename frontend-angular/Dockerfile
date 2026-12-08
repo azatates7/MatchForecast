@@ -7,4 +7,5 @@ RUN npm run build
 
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /src/dist/frontend-angular/browser /usr/share/nginx/html

@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './core/api';
 import { PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
+import { GuestFavoriteNote } from './core/guest-favorite-note';
+import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
@@ -50,7 +52,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
-  imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter, PushNote],
+  imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter, PushNote, GuestFavoriteNote, NotifySettings],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -70,6 +72,9 @@ export class App {
   protected readonly favoriteMatches = signal<ReadonlySet<number>>(new Set());
   protected readonly pushNote = signal<PushSetup | null>(null);
   private readonly shownPushNotes = new Set<PushSetup>();
+  // Misafir yıldıza dokununca üyelik notu; "Ücretsiz kayıt ol" ile çıkış yapılınca giriş ekranı kayıt formuyla açılır.
+  protected readonly guestFavNote = signal(false);
+  protected readonly signUpNext = signal(false);
   // Misafir yasak bir bağlantıdan ana sayfaya yönlendirildi: tek maç otomatik açılmaz.
   private guestRedirected = false;
   protected readonly matches = signal<MatchSummary[]>([]);
@@ -371,7 +376,14 @@ export class App {
 
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
   protected onAuthenticated() {
+    this.signUpNext.set(false);
     this.loggedIn.set(true);
+  }
+
+  // Misafir üyelik notundaki "Ücretsiz kayıt ol": misafir oturumu kapanır, giriş ekranı kayıt formuyla açılır.
+  protected signUp() {
+    this.signUpNext.set(true);
+    void this.handleLogout();
   }
 
   // Ekrandaki veriler temizlenir; başka bir kullanıcı giriş yaparsa önceki oturumun verisini görmesin.
@@ -385,6 +397,7 @@ export class App {
     this.favoriteMatches.set(new Set());
     this.pushNote.set(null);
     this.shownPushNotes.clear();
+    this.guestFavNote.set(false);
     this.guestRedirected = false;
     resetPush();
     this.matches.set([]);

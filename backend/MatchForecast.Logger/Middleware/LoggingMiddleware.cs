@@ -37,6 +37,15 @@ public class LoggingMiddleware
         "vkn",
         "identificationNumber",
         "idToken",
+        "twoFactorToken",
+        // 2FA kurulumu: secret / otpauth URI / QR ile authenticator kopyalanabilir; kurtarma kodları giriş yerine geçer.
+        "secret",
+        "otpAuthUri",
+        "qrCodePng",
+        "recoveryCodes",
+        // Web Push abonelik anahtarları (bildirim şifreleme)
+        "p256dh",
+        "auth",
         "value",
         "Hesabınızı doğrulamak için kodunuz"
     };

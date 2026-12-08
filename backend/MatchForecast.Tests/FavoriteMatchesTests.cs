@@ -58,6 +58,31 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/push/public-key")).StatusCode);
     }
 
+    [Fact]
+    public async Task NotificationSettings_DefaultOn_SavedPerUser_ClosedToGuest()
+    {
+        const string url = "/api/me/notification-settings";
+        var testFactory = factory.WithTestJwt();
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Users.Add(new User { Id = 36, UserName = "notify36", Email = "notify36@test.local" });
+            await db.SaveChangesAsync();
+        }
+        var client = testFactory.CreateClientFor(36, [RoleNames.User]);
+
+        Assert.Equal(new NotificationSettingsController.NotificationSettings(true, true),
+            await client.GetFromJsonAsync<NotificationSettingsController.NotificationSettings>(url));
+
+        var saved = await client.PutAsJsonAsync(url, new NotificationSettingsController.NotificationSettings(false, true));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(new NotificationSettingsController.NotificationSettings(false, true),
+            await client.GetFromJsonAsync<NotificationSettingsController.NotificationSettings>(url));
+
+        var guest = testFactory.CreateClientFor(37, [RoleNames.Guest]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await guest.GetAsync(url)).StatusCode);
+    }
+
     [Theory]
     [InlineData("https://fcm.googleapis.com/fcm/send/abc", true)]
     [InlineData("https://updates.push.services.mozilla.com/wpush/v2/abc", true)]
@@ -142,6 +167,26 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal("Lineups announced", sender.Sent.Single(s => s.Endpoint.EndsWith("u2")).Message.Title);
         Assert.Equal("/#match/900", sender.Sent[0].Message.Url);
         Assert.Contains("20:00", sender.Sent.Single(s => s.Endpoint.EndsWith("u1")).Message.Body);
+    }
+
+    [Fact]
+    public async Task Scan_SkipsUsersWhoTurnedTheNotificationOff_ButStillMarksThem()
+    {
+        await using var db = NewDb();
+        var kickoff = Now.AddMinutes(40);
+        await SeedAsync(db, kickoff);
+        db.Users.Add(new User { Id = 1, UserName = "u1", Email = "u1@test.local", LineupNotificationsOff = true });
+        db.Users.Add(new User { Id = 2, UserName = "u2", Email = "u2@test.local", KickoffNotificationsOff = true });
+        await db.SaveChangesAsync();
+        var sender = new FakeSender();
+
+        Assert.Equal(1, await ScanAsync(db, Odds(Match(kickoff), lineups: 2).Object, sender, Now));
+        Assert.EndsWith("u2", Assert.Single(sender.Sent).Endpoint); // kadro bildirimi yalnızca açık olana
+        Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.NotNull(f.LineupsNotifiedAt)); // kapalı olan da işaretlenir
+
+        sender.Sent.Clear();
+        Assert.Equal(1, await ScanAsync(db, Odds(Match(kickoff, "1H"), lineups: 2).Object, sender, kickoff.AddMinutes(1)));
+        Assert.EndsWith("u1", Assert.Single(sender.Sent).Endpoint); // başlama bildirimi yalnızca açık olana
     }
 
     [Fact]

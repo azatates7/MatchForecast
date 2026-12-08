@@ -17,6 +17,10 @@ PAIRS=(
   "$R/i18n/messages.ts $A/app/core/i18n/messages.ts 2"
   "$R/Home.ts $A/app/core/home.ts 2"
   "$R/Push.ts $A/app/core/push.ts 0"
+  # Statik / sunucu dosyaları (CSP ile birlikte değişir)
+  "frontend/public/boot.js frontend-angular/public/boot.js 0"
+  "frontend/nginx.conf frontend-angular/nginx.conf 0"
+  "frontend/security-headers.conf frontend-angular/security-headers.conf 0"
   ## şimdilik elendi #"$R/components/MatchStatus.tsx $A/app/core/match-status.ts 3"
 )
 

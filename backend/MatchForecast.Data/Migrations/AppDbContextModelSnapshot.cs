@@ -1179,9 +1179,17 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("KickoffNotificationsOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("kickoff_notifications_off");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
+
+                    b.Property<bool>("LineupNotificationsOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("lineup_notifications_off");
 
                     b.Property<DateTime?>("LockoutEndAt")
                         .HasColumnType("timestamp with time zone")

@@ -431,3 +431,79 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
   const generated = Date.parse(f.generatedAt)
   return generated < kickoff && kickoff - generated <= PRE_MATCH_UPDATED_MINUTES * 60_000
 }
+/*
+ * "Neden bu tahmin?" maddeleri: tahminin dayandığı en belirgin 3 bilgi, ekranın üstünde kısa özet olarak. Saf veri; metne
+ * çeviri bileşende (i18n). Sıra: favori (1X2 olasılığı) → son 5 maç formu → eksik oyuncular → kadro değeri → lig sırası;
+ * verisi olmayan madde atlanır, ilk MAX_REASONS gösterilir.
+ */
+export const MAX_REASONS = 3
+
+export interface FormTally { team: string; w: number; d: number; l: number }
+
+export type ForecastReason =
+  | { kind: 'favorite'; side: 'home' | 'draw' | 'away'; team: string | null; pct: number }
+  | { kind: 'form'; home: FormTally; away: FormTally }
+  | { kind: 'absences'; home: { team: string; count: number }; away: { team: string; count: number } }
+  | { kind: 'squadValue'; home: { team: string; eur: number }; away: { team: string; eur: number } }
+  | { kind: 'position'; home: { team: string; position: number }; away: { team: string; position: number } }
+
+const tally = (c: TeamContext): FormTally => ({
+  team: c.team,
+  w: c.form.filter(r => r === 'W').length,
+  d: c.form.filter(r => r === 'D').length,
+  l: c.form.filter(r => r === 'L').length
+})
+
+export function forecastReasons(f: ForecastResult): ForecastReason[] {
+  const { match, outcomes } = f
+  const reasons: ForecastReason[] = []
+
+  const sides = [
+    { side: 'home' as const, pct: outcomes.home, team: match.homeTeam },
+    { side: 'draw' as const, pct: outcomes.draw, team: null },
+    { side: 'away' as const, pct: outcomes.away, team: match.awayTeam }
+  ]
+  const top = sides.reduce((a, b) => (b.pct > a.pct ? b : a))
+  if (top.pct > 0) reasons.push({ kind: 'favorite', side: top.side, team: top.team, pct: Math.round(top.pct) })
+
+  const contexts = teamContexts(f.absences, match)
+  const home = contexts.find(c => c.home)
+  const away = contexts.find(c => !c.home)
+  if (home && away && home.form.length >= 3 && away.form.length >= 3)
+    reasons.push({ kind: 'form', home: tally(home), away: tally(away) })
+
+  const players = f.absences?.players ?? []
+  const count = (team: string) => players.filter(p => p.team === team).length
+  const homeOut = count(match.homeTeam)
+  const awayOut = count(match.awayTeam)
+  if (homeOut + awayOut > 0)
+    reasons.push({ kind: 'absences', home: { team: match.homeTeam, count: homeOut }, away: { team: match.awayTeam, count: awayOut } })
+
+  if (home?.squadValue != null && away?.squadValue != null)
+    reasons.push({ kind: 'squadValue', home: { team: home.team, eur: home.squadValue }, away: { team: away.team, eur: away.squadValue } })
+
+  if (home?.position != null && away?.position != null)
+    reasons.push({ kind: 'position', home: { team: home.team, position: home.position }, away: { team: away.team, position: away.position } })
+
+  return reasons.slice(0, MAX_REASONS)
+}
+
+// Paylaşım metnindeki muhtemel maç sonu skoru: ekrandaki "Maç sonucu … · en olası 2-1" ile aynı (sonuçla uyumlu skor).
+export const shareScore = (f: ForecastResult): string | null =>
+  periodSummaries(f).find(p => p.period === 'fullTime')?.score ?? null
+
+/*
+ * Analiz sürerken gösterilen adımlar (iskelet görünüm). Gerçek ilerleme değil, tipik sürelere göre: backend tek istekte
+ * döner; adım, isteğin başlamasından geçen süreye göre seçilir. Son adımda kalır.
+ */
+export const LOADING_STEPS = [
+  { key: 'form', afterMs: 0 },
+  { key: 'absences', afterMs: 5_000 },
+  { key: 'odds', afterMs: 12_000 },
+  { key: 'writing', afterMs: 20_000 }
+] as const
+
+export type LoadingStep = (typeof LOADING_STEPS)[number]['key']
+
+export const loadingStepIndex = (elapsedMs: number) =>
+  LOADING_STEPS.reduce((index, step, i) => (elapsedMs >= step.afterMs ? i : index), 0)

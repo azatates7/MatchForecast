@@ -68,7 +68,14 @@ Kurulum:
 2. Sunucudaki `.env`'e ekle: `Push__PublicKey=...`, `Push__PrivateKey=...` ve API'yi yeniden başlat. Değerler
    `app_settings`'e kopyalanır (`Push:PrivateKey` şifreli). Anahtar yoksa push kapalıdır; yıldız yine çalışır.
 3. Migration: `dotnet ef migrations add AddMatchFavoritesAndPush --project MatchForecast.Data --startup-project MatchForecast.Api`
-   (`match_favorites`, `push_subscriptions` tabloları).
+   (`match_favorites`, `push_subscriptions` tabloları). Bildirim tercihleri için ayrıca:
+   `dotnet ef migrations add AddNotificationPreferences --project MatchForecast.Data --startup-project MatchForecast.Api`
+   (`users.lineup_notifications_off`, `users.kickoff_notifications_off`; varsayılan false = bildirim açık). İlk migration
+   henüz oluşturulmadıysa tek migration ikisini birlikte kapsar.
+
+Bildirim tercihleri: üst bardaki zil (üyelerde). "Kadrolar açıklanınca" / "Maç başlayınca" hesaba bağlıdır
+(`GET/PUT /api/me/notification-settings`). Kapalı tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş maç
+için bildirim gelmez. Misafir yıldıza dokununca üyelik notu çıkar ("Ücretsiz kayıt ol" → kayıt formu).
 
 iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.4+). Safari sekmesinde yıldıza dokunan
 kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
@@ -105,6 +112,13 @@ docker compose -f docker-compose.prod.yml up -d --build
 - `backend/Dockerfile`: `sdk:10.0` → `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
 - Frontend Dockerfile'ları: `node:22-alpine` ile build → `nginx:alpine`. `nginx.conf` SPA'yı sunar, `/api/` ve
   `/healthz`'yi `http://api:8080`'e yönlendirir.
+- Güvenlik header'ları: `security-headers.conf` (iki frontend'de aynı; `check-shared.sh` denetler) her location'a
+  include edilir: Content-Security-Policy, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS.
+  CSP satır içi script'e izin vermez: tema / dil ilk boyamadan önce `public/boot.js` ile ayarlanır; Angular'da
+  `inlineCritical: false` (aksi halde stil yükleme için satır içi script eklenirdi). Yeni bir dış kaynak (analitik,
+  CDN) eklenince CSP'ye de eklenmeli; tarayıcı konsolunda "Refused to load …" görünür. Acil durumda başlık adı
+  `Content-Security-Policy-Report-Only` yapılarak engelleme kapatılır. Kontrol:
+  `curl -sI https://matchforecast.online/ | grep -i content-security`.
 - `azure-pipelines.yml`: `main`'e push → `dotnet test` → sunucuda `git pull --ff-only` ve
   `docker compose -f docker-compose.prod.yml up -d --build`. Angular build hatası deploy adımında görülür; push etmeden
   önce yerelde `npm run build` çalıştırın.

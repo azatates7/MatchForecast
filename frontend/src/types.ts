@@ -860,3 +860,11 @@ export interface MatchSettlement {
   hits: number
   settled: number
 }
+
+/** Favori maç bildirim tercihleri (hesaba bağlı, tüm cihazlar); ikisi de varsayılan açık. */
+export interface NotificationSettings {
+  /** Kadrolar açıklanınca */
+  lineups: boolean
+  /** Maç başlayınca */
+  kickoff: boolean
+}

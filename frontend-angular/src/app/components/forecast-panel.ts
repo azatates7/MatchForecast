@@ -6,7 +6,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, type ForecastReason,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
@@ -18,6 +18,7 @@ import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
 import { goalFlash } from '../core/goal-flash';
+import { ForecastLoading } from './forecast-loading';
 
 interface ResultBar {
   title: string;
@@ -28,7 +29,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel],
+  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -60,7 +61,6 @@ export class ForecastPanel {
         initials: playerInitials(name),
         rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
         form: c?.form ?? [],
-        squadValue: c?.squadValue != null ? squadValueText(c.squadValue, this.i18n.locale()) : null,
         coach,
       };
     };
@@ -110,6 +110,61 @@ export class ForecastPanel {
     navigator.clipboard?.writeText(matchUrl(id)).then(() => {
       this.linkCopied.set(true);
       setTimeout(() => this.linkCopied.set(false), 1500);
+    }, () => undefined);
+  }
+
+  /*
+   * "Neden bu tahmin?": özetin altında en belirgin 3 bilgi (veri core/absences.forecastReasons). React: ForecastPanel içindeki
+   * Reasons. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
+   */
+  protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;
+
+  protected reasons(f: ForecastResult): { kind: ForecastReason['kind']; text: string }[] {
+    return forecastReasons(f).map(r => ({ kind: r.kind, text: this.reasonText(r) }));
+  }
+
+  private reasonText(r: ForecastReason): string {
+    const t = this.i18n.t.bind(this.i18n);
+    const locale = this.i18n.locale();
+    switch (r.kind) {
+      case 'favorite':
+        return r.team ? t('reasons.favoriteTeam', { team: r.team, pct: r.pct }) : t('reasons.favoriteDraw', { pct: r.pct });
+      case 'form': {
+        const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l });
+        return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) });
+      }
+      case 'absences':
+        return t('reasons.absences', { home: r.home.team, homeCount: r.home.count, away: r.away.team, awayCount: r.away.count });
+      case 'squadValue':
+        return t('reasons.squadValue', {
+          home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale),
+        });
+      case 'position':
+        return t('reasons.position', { home: r.home.team, homePos: r.home.position, away: r.away.team, awayPos: r.away.position });
+    }
+  }
+
+  /*
+   * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
+   * Metin: takımlar, en olası tahmin ve muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler.
+   */
+  protected readonly shareCopied = signal(false);
+  protected share(f: ForecastResult) {
+    const url = matchUrl(f.match.id);
+    const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`;
+    const top = f.predictions[0];
+    const score = shareScore(f);
+    const text = [
+      top ? this.i18n.t('share.text', { teams, pick: `${this.i18n.loc(top.label)} (${this.i18n.pct(top.confidence)})` }) : this.i18n.t('share.textNoPick', { teams }),
+      score ? this.i18n.t('share.score', { score }) : null,
+    ].filter(Boolean).join(' · ');
+    if (navigator.share) {
+      navigator.share({ title: teams, text, url }).catch(() => undefined); // kullanıcı kapattıysa sessiz
+      return;
+    }
+    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
+      this.shareCopied.set(true);
+      setTimeout(() => this.shareCopied.set(false), 1500);
     }, () => undefined);
   }
 

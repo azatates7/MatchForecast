@@ -32,6 +32,11 @@ public sealed class User
     public string? TwoFactorRecoveryCodes { get; set; }
     public long? TwoFactorLastUsedStep { get; set; }
 
+    // Favori maç bildirim tercihleri (NotificationSettingsController). "Kapalı" olarak tutulur: varsayılan false = açık, yeni
+    // kolon mevcut kullanıcılarda da açık başlar (bool DB default'u gerekmez).
+    public bool LineupNotificationsOff { get; set; }
+    public bool KickoffNotificationsOff { get; set; }
+
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroup> UserGroups { get; set; } = [];
     public List<UserLogin> Logins { get; set; } = [];
