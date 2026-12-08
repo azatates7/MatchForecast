@@ -12,7 +12,8 @@
           <span>{{ i18n.t('brand') }}</span>
         </a>
       </h1>
-      @if (!showAdmin()) {
+      <!-- Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). -->
+      @if (!showAdmin() && routeMatchId() === null) {
         @if (restricted()) {
           <div class="date-nav">
             <input type="date" [value]="date()" disabled [attr.aria-label]="i18n.t('date.guest')" />

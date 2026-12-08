@@ -518,7 +518,8 @@ export default function App() {
             <span>{t('brand')}</span>
           </a>
         </h1>
-        {showAdmin ? null : restricted ? (
+        {/* Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). */}
+        {showAdmin || routeMatchId !== null ? null : restricted ? (
           <div className="date-nav">
             <input type="date" value={date} disabled aria-label={t('date.guest')} />
           </div>

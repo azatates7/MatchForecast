@@ -1538,3 +1538,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .notify-remove { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; padding: 0.2rem; }
 .notify-remove:hover, .notify-remove:focus-visible { color: var(--danger); }
 .notify-empty { margin: 0.4rem 0 0 !important; }
+/* Telefonda zil üst barın ortasında kalıyor; zile hizalı panel ekranın soluna taşardı. Alttan açılan tam genişlik panel olur
+   (Maçlar düğmesinin ve liste çekmecesinin üstünde). */
+@media (max-width: 760px) {
+  .notify-panel {
+    position: fixed; top: auto; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; z-index: 50; width: auto;
+    max-height: min(32rem, calc(100dvh - 1.5rem)); overflow-y: auto; box-shadow: 0 -4px 28px rgb(0 0 0 / 0.35);
+  }
+  .notify-list { max-height: none; }
+}
