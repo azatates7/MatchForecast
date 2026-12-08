@@ -1,0 +1,179 @@
+# İşletim
+
+Ayarlar, izleme, yönetim paneli, dağıtım, testler ve bilinen sorunlar. Genel bakış için [README](../README.md).
+
+## Ayarlar veritabanında (`app_settings`)
+
+Açılışta migration'lar otomatik uygulanır ve ayarlar `app_settings` tablosundan okunur. İlk çalıştırmada
+appsettings.json / user-secrets / ortam değişkenlerindeki değerler tabloya kopyalanır; sonrasında **veritabanındaki
+değer geçerlidir** (`.env`'yi değiştirmek tek başına yetmez).
+- Ortamda kalması gereken yalnızca iki değer vardır: `ConnectionStrings:Supabase` ve `AppSettings:EncryptionKey`
+  (32 byte base64; kaybolursa şifreli satırlar okunamaz).
+- API anahtarları, şifreler ve JWT anahtarı AES-256-GCM ile şifreli saklanır, API yanıtlarında maskelenir
+  (`GET /api/app-settings/{id}?reveal=true` ile açık hali).
+- Değişiklik `/api/app-settings` (`app-settings.manage`) ile yapılır ve **yeniden başlatınca** geçerli olur.
+  `DELETE` = varsayılana dön (bir sonraki açılışta dosya/secrets/env'den yeniden kopyalanır).
+- Gece analizinin saatleri yönetim panelinden değiştirilir (hemen geçerli; `DailyForecast:Times`'a yazılır).
+- Bağlantı dizesi yoksa (CI testleri) bu adım atlanır.
+
+## İzleme ve bildirimler
+
+| Katman | Ne yapar | Bildirim |
+|---|---|---|
+| `GET /healthz` | Liveness; hiçbir şeyi kontrol etmez. Docker healthcheck bunu kullanır (30 sn) | — |
+| `GET /healthz/ready` | Veritabanı, Redis, (açıksa) Kafka. DB yoksa 503, Redis/Kafka yoksa 200 + Degraded | — |
+| `HealthMonitorService` | `/healthz/ready` kontrollerini `HealthMonitor:IntervalSeconds` (120) aralıkla çalıştırır | Durum `ConsecutiveChecks` (2) kez üst üste değişince e-posta: "[MatchForecast][env] Sorun: ..." / "Düzeldi: ..." |
+| **UptimeRobot** (dış) | `https://matchforecast.online/healthz/ready` adresini 5 dakikada bir kontrol eder | Kesintide "Monitor is DOWN", düzelince süreyle birlikte "Monitor is UP" e-postası (isteğe bağlı mobil uygulama / Telegram) |
+| `EmailErrorNotifier` | İşlenmeyen 5xx hataları | Hata e-postası (4xx gönderilmez) |
+
+Dış izleme neden gerekli: sunucu, Docker veya API tamamen durursa uygulamanın kendi `HealthMonitorService`'i de durur
+ve e-posta atamaz. UptimeRobot bu durumu dışarıdan yakalar.
+
+**UptimeRobot kurulumu:**
+1. uptimerobot.com → **New monitor** → **HTTP(s)**.
+2. URL: `https://matchforecast.online/healthz/ready`, aralık **5 dakika**. nginx `/healthz` ile başlayan adresleri
+   API'ye yönlendirir (`location /healthz`).
+3. **Alert contacts**: e-posta (isteğe bağlı mobil uygulama veya Telegram).
+
+**Test:** sunucuda `cd /opt/matchforecast`, sonra
+- `docker compose -f docker-compose.prod.yml stop api` → 5–10 dk içinde DOWN e-postası; `start api` → UP e-postası.
+- `stop redis` → `/healthz/ready` Degraded/503; hem UptimeRobot hem `HealthMonitorService` e-postası. `start redis` ile
+  düzelir.
+
+## Yönetim paneli
+
+Üst çubuktaki "Yönetim" düğmesi en az bir sekmeyi görebilen kullanıcıya çıkar. Adres tabanlıdır: `#admin` ilk görünen
+sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğmeleri çalışır.
+
+| Sekme (`#admin/...`) | İçerik |
+|---|---|
+| Kullanıcılar (`users`) | arama, oluşturma, roller, gruplar, şifre, silme |
+| Roller (`roles`) | rol oluşturma, alana göre gruplanmış yetki listesi |
+| Gruplar (`groups`) | roller ve aranabilir üye listesi |
+| Yetkiler (`permissions`) | sistem ve özel yetkiler, hangi rollerde olduğu |
+| AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
+| Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
+| Kafka DLQ (`kafka`) | kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil |
+| Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Eksikleri tamamla**, **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
+| Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
+
+## Docker ve CI/CD
+
+```bash
+# Yerel (kök dizin): .env dosyasına Section__Key biçiminde yazın
+docker compose up --build                                   # http://localhost:8080
+docker compose logs -f api
+
+# Canlı ortam (sunucuda /opt/matchforecast; Cloudflare Tunnel, açık port yok)
+cd /opt/matchforecast
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- `.env` sunucuda `/opt/matchforecast/.env`; ama ayarlar ilk açılıştan sonra **veritabanından** okunur
+  (bkz. "Ayarlar veritabanında"). API anahtarı değişikliği `app_settings` üzerinden yapılmalıdır.
+- `docker-compose.prod.yml`'de `web: build: ./frontend-angular` (React için `./frontend`).
+  Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
+- `backend/Dockerfile`: `sdk:10.0` → `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
+- Frontend Dockerfile'ları: `node:22-alpine` ile build → `nginx:alpine`. `nginx.conf` SPA'yı sunar, `/api/` ve
+  `/healthz`'yi `http://api:8080`'e yönlendirir.
+- `azure-pipelines.yml`: `main`'e push → `dotnet test` → sunucuda `git pull --ff-only` ve
+  `docker compose -f docker-compose.prod.yml up -d --build`. Angular build hatası deploy adımında görülür; push etmeden
+  önce yerelde `npm run build` çalıştırın.
+
+## Testler
+
+```bash
+dotnet test backend/MatchForecast.Tests/MatchForecast.Tests.csproj   # kök dizinden; DB/Redis gerekmez
+
+cd frontend && npm run build                       # tsc -b + vite build
+cd frontend-angular && npm run build               # production build (pipeline'daki ile aynı)
+cd frontend-angular && npm test -- --watch=false   # Vitest
+```
+
+- Entegrasyon testleri `WebApplicationFactory`, bellek içi EF Core ve `InMemoryRedisCacheService` kullanır. **Her test
+  istemcisi `WithTestJwt()` / `CreateAuthorizedClient()` üzerinden oluşturulmalı.** Testlerde Hangfire kapalıdır
+  (`DailyForecast:Enabled=false`).
+
+## API-Football istek kaydı
+
+`ApiFootballQuotaHandler` her API-Football cevabını `ApiFootballRequestLog` kuyruğuna atar (uç nokta, sorgu, HTTP durumu,
+`errors` alanı, süre, kalan kota); `ApiFootballRequestLogWriter` birkaç saniyede bir toplu yazar (`api_football_requests`)
+ve 30 günden eskileri siler. İstek kaydı isteği bekletmez ve hatası isteği bozmaz. Yönetim paneli → AI kullanımı: toplam,
+uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballRequests`.
+
+## Geliştirme notları
+
+- **Dosya adlarında büyük/küçük harf (Windows):** Docker/Linux harf farkını önemser; diskteki ad, git'teki ad
+  (`git ls-files`) ve import aynı olmalı. Harfi değiştirmek için iki adımlı `git mv` kullanın.
+- **Yeni tablo / kolon:** entity ekleyip `dotnet ef migrations add <Ad> --project MatchForecast.Data --startup-project MatchForecast.Api`.
+- **Yeni market:** `ForecastCatalog.cs`'e bir satır + isabet için `PredictionSettler`'a bir satır.
+- **Yeni metrik:** `StatMetric`, `AiStatsResponse`, `ProjectionBuilder.Defs`, `ForecastPrompt` (+ frontend `StatMetric` tipi).
+- **Yeni popüler lig:** `MatchForecast.Infrastructure/ApiFootball/PopularLeagues.cs` (ülke + lig adı + sıra).
+- **Yeni arayüz metni:** iki `messages.ts`'e de (TR ve EN).
+
+## Bilinen sorunlar
+
+- Redis'e ulaşılamazsa uygulama çalışmaya devam eder: maça tıklama veritabanındaki kayıtlı tahmini döner (AI yalnızca
+  hiç tahmini olmayan maç için çağrılır); günlük maç sınırı `forecast_requests`'ten sayılır; kayıt doğrulaması
+  veritabanındadır (`pending_registrations`); işlerin ve maç üretiminin kilitleri veritabanına düşer (`distributed_locks`,
+  `DistributedLock`); rate limit örnek başına bellek içi sayaca düşer. Kesintide yalnızca önbellek yoktur (tahmin
+  sonuçları ve API-Football cevapları her istekte kaynaktan okunur, daha yavaş).
+- Birden fazla API örneği: Hangfire (PostgreSQL), rate limit (Redis) ve kilitler (Redis / DB) örnekler arasında ortaktır.
+  Örnek başına kalanlar: hata e-postası kısıtlaması (`Smtp:ThrottleMinutes`) ve sağlık izleme e-postaları (her örnek
+  kendi durumunu bildirir, aynı olay birden fazla mail üretebilir).
+- Canlı / biten maçta `fixtures?id=` cevabı olay ve istatistikleri de içerdiği halde `fixtures/events` ve
+  `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
+- Kayıt doğrulama e-postası bilerek istek içinde gönderilir (gönderilemezse kullanıcı hatayı hemen görür); SMTP yavaşsa
+  "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds` kadar bekler (varsayılan 20 sn).
+- Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
+  tahmininin isabeti bilinçli olarak ölçülmez.
+- React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.
+
+## Yol haritası
+
+Tamamlananlar: Redis, rate limiting, Docker, Supabase, kimlik doğrulama, misafir girişi, sağlık kontrolleri ve
+e-posta bildirimi, dış izleme (UptimeRobot), ayarların veritabanına taşınması, çoklu dil, favori ligler, tahmin kaydı,
+yetki modeli ve yönetim paneli, isabet takibi, Kafka + DLQ yönetimi, Dixon-Coles / negatif binom, web araması (eksik,
+hakem, VAR, form, dinlenme), canlı skor, API-Football kota takibi, günlük maç limiti, piyasa karşılaştırması (deneme),
+gece maç analizi (Hangfire, açılışta telafi), ikinci yarı gol ve penaltı, "Günün popüler maçları" filtresi, popüler
+takımlar, e-posta kodlu kayıt, pipeline'da frontend derleme / test ve ortak dosya kontrolü, Infrastructure projesi
+(AI, e-posta, hava, bağlantılar, Redis, API-Football, Kafka yayıncısı), hakem ülke bayrağı ve fotoğrafı (Wikidata), maç
+istatistikleri (bitmiş maçta herkese, canlıyken yalnızca Admin), bitmiş maçta oyuncu puanları (`/api/matches/{id}/ratings`,
+herkese açık; Maçkolik tarzı saha + oyuna girenler), maç olaylarında oyuncu adından Transfermarkt bağlantısı, seçili maçın
+ligi için puan durumu (`/api/matches/{id}/standings`), ana sayfadaki son değerlendirilen maçlardan yeni sekmede maç ayrıntısı.
+
+Sıradaki işler (öneri):
+- [ ] Piyasa karşılaştırmasının isabetini ölçmek (model / piyasa / harman Brier skoru); iyi çıkarsa harmanı tahmine
+      uygulamak.
+- [ ] Premium üyelik: `forecast.unlimited` veya rol bazında farklı günlük limit.
+- [ ] Migration'ları deploy adımında otomatik uygulamak.
+- [ ] Lig ortalamaları ve kalibrasyon (isabet verisi biriktikçe).
+
+## Kod kalitesi (SonarCloud)
+
+Analiz Azure Pipelines'ın Test aşamasında `dotnet-sonarscanner` ile yapılır (SonarCloud'un "With other CI tools" yolu;
+Azure DevOps eklentisi gerekmez). Kurulum bir kez:
+
+1. **SonarCloud hesabı:** [sonarcloud.io](https://sonarcloud.io) → GitHub ile giriş → **+ → Analyze new project** → GitHub
+   organizasyonu (`azatates7`) içe aktarılır, `MatchForecast` deposu seçilir. Organizasyon anahtarı (ör. `azatates7`) ve
+   proje anahtarı (ör. `azatates7_MatchForecast`) proje sayfasında **Information** altında görünür.
+2. **Otomatik analizi kapatmak:** Proje → **Administration → Analysis Method** → *Automatic Analysis* kapalı, *With other
+   CI tools* seçili. (Açık kalırsa pipeline analizi "otomatik analizle çakışıyor" hatası verir.)
+3. **Token:** Sağ üst profil → **My Account → Security → Generate Tokens** (tür: *Project analysis token*, proje:
+   MatchForecast). Token bir kez gösterilir.
+4. **Pipeline değişkenleri:** Azure DevOps → Pipelines → MatchForecast → **Edit → Variables**:
+   - `SonarOrganization` = organizasyon anahtarı, `SonarProjectKey` = proje anahtarı (düz değişken),
+   - `SONAR_TOKEN` = token (**Keep this value secret** işaretli).
+   `SonarProjectKey` boşsa adım atlanır, eskisi gibi yalnızca testler çalışır.
+5. **Çalıştırma:** `main`'e push. "Backend testleri + SonarCloud analizi" adımı: `begin` → çözüm derlemesi → testler
+   (kapsama OpenCover biçiminde, `coverlet.collector`) → `end`. Sonuç SonarCloud'da (hatalar, kod kokuları, güvenlik
+   bulguları, kapsama, tekrar eden kod) ve README rozetlerinde.
+6. **Kalite kapısı:** Varsayılan "Sonar way" yeni koda uygulanır (yeni kodda kapsama ≥ %80, tekrar ≤ %3, yeni hata yok).
+   **New Code** tanımı *Previous version* ya da *Number of days: 30* seçilebilir.
+
+Notlar:
+- Tarayıcı JRE'yi kendisi indirir; indiremezse self-hosted ajana Java 17+ kurulur (`sudo apt install openjdk-17-jre`).
+- Migration'lar analiz ve kapsama dışıdır; `Program.cs` kapsama dışıdır.
+- Frontend (TypeScript) bu adımda analiz edilmez (MSBuild tarayıcısı yalnızca .NET projelerini görür). İstenirse ayrı bir
+  `sonar-scanner` CLI adımıyla `frontend` / `frontend-angular` ikinci bir proje olarak eklenir.
+- Yerelde (isteğe bağlı): aynı `begin / build / test / end` komutları `SONAR_TOKEN` ortam değişkeniyle çalıştırılabilir.

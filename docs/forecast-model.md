@@ -1,0 +1,258 @@
+# Tahmin modeli
+
+Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış için [README](../README.md).
+
+## Nasıl çalışır
+
+1. **Maçlar:** `ApiFootballOddsProvider` günün maçlarını çeker (canlı maç varsa liste önbelleği 1 dk), bitmiş maçları
+   eler. Canlı maçlarda skor ve dakika listede ve tahmin başlığında görünür; frontend listeyi canlı maç varken periyodik
+   yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
+2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
+   (maç başı kart/penaltı, VAR/AVAR; orta hakemin adı API-Football biliyorsa ondan) ve yedek olarak son 5 maçı ve son resmi
+   maç tarihini (dinlenme günü) bulur. Sıra ve iç saha / deplasman gol ortalamaları aramadan istenmez (puan durumundan
+   gelir); xG ve PPDA kaldırıldı. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
+   tekrarlamaz. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
+   (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
+   Aramadan önce iki takımın kadrosu API-Football `/players/squads` ile alınır (Redis `squad:v1:{teamId}`, 7 gün; boş kadro
+   1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
+   eşlenir (`SquadMatcher`: soyadı + baş harf, tek aday şartı). Eşleşen oyuncu mevki, forma numarası ve fotoğrafla
+   gösterilir; eşleşmeyen veya fotoğrafı yüklenemeyen oyuncuda baş harfler görünür. Kadro alınamazsa liste yalnızca adla döner.
+   Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
+   farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
+   **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
+   (`lineups:v1:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
+   **Teknik direktör** önce resmi 11'den (`fixtures/lineups` takım başına `coach`: maça özel, hoca değişikliğini hemen
+   yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
+   1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
+   `GET /api/matches/{id}/coaches` ile de okur (bitmiş / tahmini olmayan maçlar; maça 90 dk kala resmi 11'e bakılır).
+3. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
+   `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
+   Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi) prompt'a eklenir.
+4. **Olasılıklar:** `ProjectionBuilder` değerleri doğrular/sınırlar (`Forecast:Max*`) ve dağılımları kurar:
+   - toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu (`Forecast:DixonColesRho`, varsayılan −0,10);
+     **ikinci yarı = toplam − ilk yarı** (modelden ayrıca istenmez)
+   - korner / sarı kart → negatif binom (`CornersDispersion`, `YellowCardsDispersion`)
+   - ev/deplasman gol, kırmızı kart, penaltı → Poisson
+5. **Tahmin listesi:** `PredictionSelector`, `ForecastCatalog`'daki seçeneklerden `MinPickProbability`–`MaxPickProbability`
+   bandındakileri tercih ederek, her gruptan en fazla bir tane olmak üzere `PredictionCount` (10) tahmin seçer.
+   Korner, kırmızı kart ve penaltı listeye girmez ("Yok/Olmaz" çoğu maçta %70+ çıkar); tabloda ve sonuç bölümünde
+   ("Maçta penaltı: Olur / Olmaz") gösterilir.
+6. **Piyasa karşılaştırması** (deneme, yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
+   şirketlerinin oranları alınır, marj çıkarılıp ortalanır; 1X2, 2,5 üst ve KG için model / piyasa / harman
+   (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tahmin listesini değiştirmez; sonuç `result_json`'a kaydedilir.
+   Oran 1 saat önbellekte tutulur.
+
+**Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `forecast:v6:{id}`, `odds:v1:{id}`,
+`absences:v1:{id}` / `absences:v1:pre:{id}`. Tahmin süresi: `Ai:CacheMinutes`, ancak eksik araması varsa onunla
+sınırlı (maç günü `Absences:CacheMinutes` = 1440 dk: gece araması bütün günü kapsar, gün içinde tekrarlanmaz; ön bilgide maç gününe kadar). Redis hatası önbellek ıskası sayılır.
+Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede ✓ işareti tahmini önbellekte hazır olan maçlardır
+(`GET /api/matches/analyzed`).
+
+**Tarih ve limit kuralları:**
+- Admin dışındaki kullanıcılar yalnızca **bugün ve yarın**ı seçebilir (`matches.any-date` ile her gün).
+- **Günlük maç limiti:** kullanıcı başına günde `Forecast:DailyMatchLimit` (5) **farklı** maç. Başlamamış, devre
+  arasındaki ya da 60. dakikaya gelmemiş maçın tahmini önbellekteyse hak düşmez; önbellekte yoksa her yeni maç bir hak
+  düşürür. Bitmiş, ertelenmiş, durdurulmuş ya da 60. dakikayı geçmiş maç (analiz üretilmez) sayılmaz. Aynı maç tekrar açılabilir,
+  başarısız analiz hak düşürmez, gün İstanbul saatine göre gece yarısı sıfırlanır. Admin, misafir ve
+  `forecast.unlimited` yetkisi olanlar muaftır (ileride premium üyelik = bu yetkiyi alan bir rol). Limit dolunca 429.
+- Misafir: yalnızca **bugünün Türkiye / Süper Lig** maçları.
+
+**Gece maç analizi (Hangfire, `DailyForecastJob`):** her gün `DailyForecast:Cron` (varsayılan `15 0 * * *`, İstanbul
+saati) zamanında çalışır.
+- Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan, henüz başlamamış maçlar alınır.
+- Kapsam: günün **tüm Süper Lig maçları** + popüler liglerden en fazla `PopularCount` (10) maç. Popüler ligler
+  `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Şampiyonlar Ligi, Premier League, La Liga, Serie A,
+  Bundesliga, Avrupa Ligi, Ligue 1, Konferans Ligi, Eredivisie, Primeira Liga, Championship). Böylece ör. Ermenistan
+  "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
+- API planlı saatte kapalıysa (deploy, yeniden başlatma) kaçan çalışmayı PostgreSQL depolamalı Hangfire açılışta bir kez
+  tetikler. Bellek içi depolamada (connection string yok / testler) telafi `DailyForecastCatchUpService` ile yapılır: açılıştan 1 dk sonra bugünün geçmiş son planlı saatinden sonra başlamış çalışma yoksa
+  (`job_runs` ve Hangfire'ın son tetiklemesi) iş bir kez kuyruğa eklenir. Gece yarısından sonra ilk saate kadar telafi yapılmaz.
+- Zamanlanmış çalışma önbellekte hazır maçları atlar. Yönetim panelindeki **"Şimdi çalıştır"** önce bu maçların
+  önbellekteki tahminlerini siler (✓ hemen kalkar), sonra sırayla **yeniden üretir** (✓ maç maç geri gelir).
+  **"Eksikleri tamamla"** (`POST .../daily-forecasts/run?force=false`) zamanlanmış çalışma gibidir: hedefleri bugünkü lig /
+  popüler takım listesine göre yeniden seçer ("Günün popüler maçları" güncellenir), yalnızca tahmini olmayanları üretir.
+  Gün içindeki yeniden çalışmada önceki seçimdeki (başlamış / bitmiş) maçlar listede korunur.
+- **Çalışma saatleri** yönetim panelinden saat + dakika seçilerek eklenir/kaldırılır; günde 1-6 kez çalışabilir. Her saat
+  ayrı bir Hangfire job'ı olur (`daily-forecasts-0015`), cron'a backend çevirir (`DailyForecastSchedule`). Değişiklik
+  hemen geçerli olur ve `app_settings`'teki `DailyForecast:Times`'a ("00:15,12:15") yazılır; yeniden başlatınca da
+  korunur. `Times` boşsa eski `DailyForecast:Cron` kullanılır. Panel kimin ne zaman değiştirdiğini ve her çalışmayı
+  kimin başlattığını gösterir.
+- Depolama PostgreSQL'dir (Supabase, `hangfire` şeması; tablolar açılışta Hangfire.PostgreSql tarafından oluşturulur,
+  EF migration'ı yoktur). API birden fazla örnekle çalışsa da her planlı çalışma bir kez yapılır; deploy'da kuyruk ve
+  geçmiş kaybolmaz. Hangfire dashboard açılmaz; durum yönetim panelindeki sekmededir.
+- **Ertesi günü önceden hazırlama (`MatchDay`):** varsayılan saat 23:45. 23:00'ten sonra başlayan çalışma ERTESİ günün
+  maçlarını hazırlar (elle "Eksikleri tamamla" dahil; daha önceki çalışmalar bugünü). Bu çalışmanın araması maç günü
+  araması sayılır (ön bilgi değil; eksik oyuncu ve tahmin önbelleği 24 saat, bütün maç gününü kapsar).
+  Seçim ertesi günün "popüler maçları"dır: bir günün seçimi, o günün 00:00'ından 1 saat önce başlayan pencerede yapılan son
+  çalışmadır. Bugünün listesi ve önbelleği 00:00'a kadar dokunulmadan kalır.
+  **Ortak maç:** hedef maçın önbellekte maç günü verisiyle üretilmemiş (ön bilgi / eksiksiz) eski tahmini varsa silinip
+  maç günü verisiyle yeniden üretilir; maç günü tahmini varsa atlanır.
+
+**Ön ısıtma yok:** Girişte tahmin üretilmez; günün Süper Lig ve Türkiye Kupası maçlarını gece işi doldurur
+(önceki `ForecastPrewarmWorker` / `Forecast:PrewarmOnLogin` kaldırıldı; eski kayıtlarda `prewarm` başlatanı görülebilir).
+
+**Tahminlerin kaydı:** Üretilen her tahmin `forecasts` tablosuna da yazılır (maç başına tek satır, `result_json` jsonb).
+Okuma Redis'ten yapılır; tablo isabet takibi ve analiz içindir.
+
+**Canlı maç olayları:** `GET /api/matches/{id}/events` canlı veya bitmiş maçın olaylarını döner (API-Football
+`/fixtures/events`): gol (o anki skor, asist), kendi kalesine gol, penaltı golü / kaçan penaltı, sarı / kırmızı / ikinci sarı (gerekçesiyle),
+oyuncu değişikliği (giren/çıkan), VAR kararı. Başlamamış maçta API çağrılmaz. Önbellek `events:v1:{id}`: canlıda 60 sn,
+bitmişte 12 saat; ekran canlıda dakikada bir sorar (maç başına dakikada en fazla 1 API isteği).
+- Oyuncu değişikliğinde giren/çıkan ayrımı sahadaki oyunculardan yapılır (resmi ilk 11 ile başlar, her değişiklikte güncellenir);
+  kadro yoksa API'nin `player` alanı çıkan sayılır. Kendi kalesine golün hangi takıma yazıldığı maçın güncel skoruyla tutan
+  yoruma göre seçilir. Penaltı atışları listelenmez.
+- İlk yarı skoru `score.halftime`'dan (`MatchSummary.HalftimeHome/Away`); ikinci yarıdan itibaren skorun altında "(İY 3-1)".
+
+**Transfermarkt bağlantıları:** Kulüp logosu ve oyuncu fotoğrafları (eksikler, ilk 11 listesi ve saha görünümü) yeni
+sekmede Transfermarkt'ı açar. Bağlantı `GET /api/links/transfermarkt/{team|player}/{apiFootballId}?name=&lang=` ucuna
+gider (anonim; yeni sekme token göndermez). Uç `transfermarkt_links` tablosunda eşleşme varsa profile
+(`/{ad}/startseite/verein/{id}`, `/{ad}/profil/spieler/{id}`), yoksa Transfermarkt aramasına 302 ile yönlendirir. API-Football
+numarası olmayan oyuncuda (kadroyla eşleşmemiş) frontend doğrudan aramaya bağlanır. İngilizce arayüzde transfermarkt.com,
+diğerlerinde transfermarkt.com.tr.
+- Eşleştirme kaynağı: [reep](https://github.com/withqwerty/reep) (Wikidata'dan derlenmiş, CC0) `data/teams.csv` ve
+  `data/people.csv` (`key_api_football` → `key_transfermarkt`; people'da yalnızca `type = player`). v0 dosyaları Haziran 2026'dan
+  beri güncellenmiyor: sonradan çıkan oyuncular aramaya düşer. Adresler `Transfermarkt:TeamsCsvUrl` / `PeopleCsvUrl`.
+- Kulüplerde reep'te API-Football numarası çoğu zaman boş olduğundan, Transfermarkt numarası olan tüm kulüpler adlarıyla
+  içe aktarılır. Numara eşleşmesi yoksa ad anahtarıyla bulunur (`TransfermarktLinks.NameKey`: aksansız, "FC/SK/JK" gibi
+  kısaltmalar atılmış): önce tam eşit ad, yoksa o adla başlayanlar ("Coventry" → "Coventry City"); kadın/genç/rezerv takımları
+  elenir, birden fazla aday kalırsa Transfermarkt numarası en küçük olan seçilir. Bulunamazsa arama.
+- reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"), API-Football yerel adı verir ("Bayern München"). Bu yüzden
+  aynı satırdaki ad biçimli kimlikler (`key_kicker`, `key_worldfootball`, `key_capology`, `key_clubelo`) ek ad anahtarı olarak
+  ayrı satırlara yazılır; aramada düz anahtar bulunmazsa Almanca yazım denenir ("München" → "muenchen"). Bu değişiklikten
+  sonra içe aktarma bir kez elle çalıştırılmalıdır (aşağıdaki uç). reep kulüp listesi eksiktir (ör. FC Barcelona, Olympiakos,
+  Legia yok); bunlar aramaya düşer.
+- İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa veya kulüp ad anahtarları yoksa açılışta kendiliğinden kuyruğa alınır
+  (`Transfermarkt:ImportOnStartup`); elle `POST /api/admin/links/transfermarkt/import`, durum `GET /api/admin/links/transfermarkt`
+  (`jobs.manage`). Hiç satır okunamazsa mevcut tablo korunur; okunursa tek işlemde yenilenir.
+
+**Tahmin işlem kaydı (`forecast_requests`, 30 gün):** `kind` sütunu (`MatchForecast.Common.Enums.ForecastRequestKind`; ayrı
+tablo yok, enum adıyla metin olarak tutulur) iki türü ayırır:
+- `Generated`: tahmin *üretimi* — kullanıcı isteği (başlatan = kullanıcı adı, girişsizse `guest`), gece işi (`scheduler`, elle
+  çalıştırmada `scheduler:kullanıcı`), maç öncesi yenileme (`pre-match`), ön ısıtma (`prewarm`). Toplu işlerde her maç ayrı satır.
+- `View`: kullanıcının / misafirin önbellekten aldığı hazır tahmin. İşlerin önbellek okumaları kaydedilmez.
+- Saklama: `ForecastRequestRetentionWorker` günde bir `requested_at`'i `ForecastRequests:RetentionDays` (30) günden eski
+  satırları siler (Hangfire'dan bağımsız).
+- `unique_number`: Postgres identity; 1'den başlar, her satırda artar, paralel yazmada kilitsiz ve tekildir. Hata alıp geri
+  alınan yazımın numarası tekrar kullanılmaz (boşluk olabilir, sıra hep artandır). Boşluksuz numara tüm yazımları tek sıraya
+  sokmayı gerektirir; bilinçli olarak yapılmadı.
+- `unique_id`: üretim anında verilen UUIDv7. Kafka açıkken `forecast.generated` mesajının başlıklarında (`request-id`,
+  `initiated-by`, `requested-at`) taşınır; tüketici tahminle aynı `SaveChanges` içinde satırı ekler. At-least-once teslimde
+  aynı mesaj tekrar gelirse `unique_id` kontrolü ikinci satırı engeller. Kafka'ya ulaşılamazsa doğrudan DB yolu aynısını yazar.
+  Görüntüleme aynı topic'e `event-type: ForecastViewed` ve yalnızca `{ fixtureId, kickoff }` gövdesiyle yazılır (anahtar = maç;
+  aynı partition, tüketici, DLQ ve yeniden gönderim); tüketici tahmin kaydına dokunmadan yalnızca işlem satırı ekler.
+  Başlıklar DLQ'ya ve yeniden gönderime aynen taşınır; başlıksız eski mesajlarda yalnızca tahmin kaydedilir.
+- `match_result_score`: `ResultSettlementWorker` maç sonucu geldiğinde doldurur (`4-1`; iptal/ertelemede durum kodu, ör. `PST`).
+  Tahmin maç bittikten sonra üretildiyse skor hemen yazılır.
+
+**Stat ve hava durumu:** Stat API-Football fikstüründen (`fixture.venue`), hava Open-Meteo'dan (stat şehri → koordinat, başlama
+saatinin saatlik tahmini; ~15 gün ilerisi). Tahmin üretilirken prompt'a "Stat" ve "Hava" satırları girer; zorlu koşulda
+(yağış ≥ 4 mm/sa, kar, fırtına, rüzgâr ≥ 40 km/sa veya hamle ≥ 60, sıcaklık ≥ 32 °C ya da ≤ −5 °C — `Weather:*`) model gol,
+ilk yarı golü ve korneri ~%5-10 düşürür, sarı kartı hafifçe artırabilir; zorlu koşul yoksa havayı etkisiz sayar. Hava sonuçla
+saklanır (`ForecastResult.Weather`) ve başlığın altında gösterilir; maç öncesi yenilemede güncellenir. Hava alınamazsa tahmin
+havasız üretilir. Open-Meteo'nun anahtarsız uç noktaları ticari olmayan kullanım içindir; ticari kullanımda abonelik alıp
+`Weather:ApiKey` ve `customer-` önekli adresler yazılmalıdır.
+
+**Bitmiş maç başlığı:** Saat yerine skor, altında `MS` (uzatmada `UZ`, penaltıda `PEN`) ve `(İY x-x)`. Bağlantıyla açılan,
+listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken fikstürden (önbellekli) güncellenir.
+
+**Form (son 5 maç):** API-Football'dan (`fixtures?team={id}&last=10`; yalnızca bitmiş resmi maçlar, hazırlık maçları hariç,
+uzatma / penaltıda kazanan sayılır), gösterilen maçın başlama saatine göre hesaplanır (`RecentForm`): bitmiş maç açılınca maçın
+kendi sonucu da girer, ileri tarihli maçta öncesindeki 5 maç; sonradan oynanan maçlar sayılmaz. Son maç tarihi (dinlenme süresi)
+bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumada yeniden hesaplanır (önbellekteki form ezilir).
+Gemini'nin formu yalnızca API verisi yoksa kalır. **Lig sırası ve iç saha / deplasman ortalamaları** API-Football puan
+durumundan (`StandingsForm`; satırlardaki `home` / `away` bölümü, `standings:v2`, 15 dk): ev sahibi için iç saha, deplasman
+takımı için deplasman maçları; tablo yoksa (kupa) boş. xG ve PPDA kaldırıldı. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
+
+**Analiz süresi:**
+- Düşünme seviyesi: Gemini 3 modelleri varsayılan olarak düşünür (`gemini-3.6-flash`: medium). Tahmin çağrısı
+  `Ai:Gemini:ThinkingLevel` (varsayılan `low`) ile, araştırma çağrısı `Absences:ThinkingLevel` (varsayılan `low`; düşünme token'ları
+  çıktı fiyatıyla faturalandığı için) ile `generationConfig.thinkingConfig.thinkingLevel` olarak gönderilir; boşsa alan hiç gönderilmez. Değerler
+  modele göre değişir (minimal / low / medium / high).
+- Paralel veri toplama: analiz üretilirken Gemini araştırması, iki takımın son maçları (form), resmi 11, hava, teknik
+  direktörler ve piyasa oranları aynı anda istenir (hepsi fail-open). AI çağrısı yalnızca prompt'a girenleri bekler.
+- AI kullanım tablosundaki süreler (amaç: Forecast / Absences) hangi adımın uzun sürdüğünü gösterir.
+
+**Günün popüler maçları:** Maç listesindeki bu filtre yalnızca o günün **son** gece analizi çalışmasının hazırladığı maçları
+gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fixture_ids`). Kullanıcıların açtığı, önbellekte hazır
+diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Kayıtlı seçim okunurken bugünkü kurallarla süzülür
+(`DailyForecastJob.IsEligible`): `PopularLeagues`'ten çıkarılan ligin ya da listeden silinen popüler takımın maçı, iş yeniden
+çalışmadan bu filtreden ve öne çıkan maçlardan düşer (eklenen lig / takım ise ancak sonraki çalışmada girer). Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
+popüler liglerden `DailyForecast:PopularCount` (30) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
+Zamanlanmış işler → Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
+alınır ve kontenjana sayılmaz. Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında
+görünür. Migration: `AddPopularTeams` (ilk 15 büyük Avrupa kulübüyle). Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
+değer elle güncellenmelidir. Migration: `AddJobRunFixtureIds` (`job_runs.fixture_ids integer[]`).
+
+**Analizi kapalı maçlar:** Bitmiş (ya da başlama saatinden 3 saat sonra hâlâ "NS"), ertelenmiş / iptal edilmiş ve ikinci
+yarıda 60. dakikayı geçmiş maçlarda (uzatma ve penaltılar dahil) Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin
+kullanılmaz (`ForecastService.ClosedReason`, frontend `analysisClosed`). Ekran analiz istemez ("analiz ediliyor" yazısı çıkmaz),
+yalnızca başlık, maç olayları ve altında bir not gösterir. Listede olmayan maçta durum önce `GET /api/matches/{id}` ile öğrenilir.
+API doğrudan çağrılırsa 409 döner; önbellekte hazır tahmin olsa da maçın başlamasından 60 dk sonra güncel durum kontrol edilir.
+Maç izlenirken 60. dakika geçerse ekrandaki analiz gizlenir.
+
+**İkinci yarı analizi (`ForecastResult.SecondHalf`):** Devre arasında (durum `HT`) maç başına **bir kez** üretilir, sonra
+değişmez; tahmin yeniden üretilse de korunur. Gemini ilk yarı verisine (devre arası skoru, olaylar, `fixtures/statistics`
+ile şut / isabet / topa sahip olma / korner / kart / xG) ve maç öncesi tahmine bakıp ikinci yarının gol, korner ve sarı kart
+beklentisini verir; olasılıklar skor modelinde hesaplanır: 2Y gol var / 1.5 üst, ilk yarı skoru eklenmiş maç sonucu (1/X/2,
+muhtemel skorlar, KG), sonraki gol (ev / dep / gol yok), korner ve sarı kart x.5 çizgileri. Ekranda "son güncelleme" zamanı
+yazar.
+- Üretim: kullanıcı devre arasında `POST /api/matches/{id}/second-half` ile ya da admin panelinden elle başlatılan
+  `HalfTimeAnalysisJob` ile (`POST /api/admin/jobs/half-time/run`; o an devre arasındaki, analizi olan maçlar). Zamanlanmış değildir. Eşzamanlı istekler maç kilidiyle tek üretime iner. Maç öncesi
+  tahmin yoksa üretilmez (409). İlk yarıda "devre arasında açılır", sonrasında üretilmediyse "yalnızca devre arasında üretilir".
+- AI kullanımı `SecondHalf` amacıyla, işlem kaydı `kind = 'SecondHalf'` ile yazılır. Günlük analiz sınırına sayılmaz.
+- Erişim: `Forecast:SecondHalfOpenToAll` (varsayılan açık) herkese gösterir; kapatılınca `forecast.second-half` yetkisi
+  gerekir (ör. Pro grubu). Ayarlar: `Forecast:SecondHalf`, `Forecast:SecondHalfOpenToAll`.
+- Şema değişikliği yoktur (sonuç tahminin JSON'unda; tür ve amaç metin sütunlarında); migration gerekmez.
+
+**Listede olmayan seçili maç:** Liste bitmiş maçları göstermez; izlenen maç bitince listeden düşer. Ekran o zaman (ya da başka
+günden bağlantıyla açılan, başlama saati geçmiş maçta) `GET /api/matches/{id}` ile güncel durumu sorar; maç canlıyken
+dakikada bir yineler, bitince durur. Seçili maçın bilgisi sırasıyla: güncel liste → tek maç sorgusu → listeden son görülen
+kopya → tahmindeki kopya. Tek maç önbelleği (`fixture:{id}`) canlıda ve başlama saati geçmiş "NS"de 1 dk, maç öncesinde
+başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya başladıktan sonra da dönebiliyordu).
+
+**Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
+`LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).
+
+**Maç öncesi güncelleme (`PreMatchRefreshJob`):** Hangfire 5 dakikada bir tarar (`DailyForecast:Enabled` ve
+`Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç
+günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (60) ile 5 dk arası kala bir kez yenilenir.
+- Yalnızca resmi 11 ile: iki takımın resmi 11'i açıklanınca tahmin `refresh=true` ile resmi 11'le üretilir; eksik oyuncu
+  önbelleği silinmez, Google araması tekrarlanmaz. Resmi 11'e maç başına en fazla iki kez bakılır: ≈60 dk kala
+  ve 30 dk kala (`PreMatchRefreshJob.LastLineupCheckLead`; `jobs:pre-match:first-check:{id}` ve `done:{id}` kilitleri).
+  İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmez, mevcut tahmin kalır.
+- Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.
+- Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat); başarısız maç tekrar denenmez. Taramalar üst üste binmez
+  (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
+- Ekranda: yenileme zamanı gelmediyse "Maç öncesi otomatik güncelleme: HH:mm" (`ForecastResult.PreMatchRefreshAt`, okunurken
+  eklenir); tahmin maçtan en fazla 75 dk önce üretildiyse "Maç öncesi son durumla güncellendi".
+- Maliyet: resmi 11'i açıklanan her maç için 1 tahmin çağrısı (eksik oyuncu önbelleği dolmuşsa +1 arama); resmi 11
+  olmayan maç için hiçbir çağrı.
+
+**İsabet takibi:** `ResultSettlementWorker` (`Accuracy:IntervalMinutes`) biten maçların sonucunu (skor, ilk yarı,
+sarı kart) `match_results`'a yazar; `PredictionSettler` her tahmini değerlendirir (2Y alt/üst dahil). Rapor yönetim
+panelindeki "Tahmin isabeti" sekmesindedir. Tahmin üretimini etkilemez.
+
+**Kafka ile kayıt (`Kafka:Enabled=true`):** tahmin `matchforecast.forecast.generated` topic'ine yazılır,
+`ForecastPersistenceConsumer` tabloya yazar ve sonra offset'i commit eder (at-least-once, idempotent). Kafka'ya
+ulaşılamazsa doğrudan DB'ye yazılır. DB hatası `Kafka:MaxPersistAttempts` kez denenir, olmazsa `...generated.dlq`
+topic'ine taşınır; DLQ yönetim panelindeki "Kafka DLQ" sekmesinden görülür, yeniden işlenir veya silinir.
+
+**API-Football kotası:** her yanıttaki `x-ratelimit-requests-*` başlıkları okunur, kalan kota "AI kullanımı" sekmesinde
+gösterilir; kalan kota `OddsProvider:QuotaWarnPercent` (%20) altına inince ve kota bitince günde bir e-posta gider.
+
+## Canlı puan durumu ve İY piyasa harmanı
+
+- `GET /api/matches/{id}/standings`: ligde oynanan maç varsa anlık skorlar tabloya işlenir (`ApplyLive`: oynanan maç,
+  G/B/M, gol, puan; yeniden sıralama, sıra değişimi, takımın anlık skoru). Seçili maç ayrıca kendi kaydından eklenir (listede bulunamasa da skoru işlenir); hata loglanır.
+  Frontend tablo canlıyken ya da seçili maç oynanırken dakikada bir yeniler. Kaynak notu ("API-Football · 15 dk")
+  yalnızca Admin'e görünür.
+- İlk yarı 1/X/2: API-Football oranlarındaki "First Half Winner" (bet 13) ile `Forecast:MarketWeight` ağırlığında
+  harmanlanır (`MarketBlender.BlendFirstHalf`), tahmin seçimi ve ekrandaki İY yüzdeleri harmanla yapılır.
+
+## Tahmin seçimi ve e-postalar (ek kurallar)
+
+- **İY gol olur / olmaz** (`Goals Over/Under First Half` · `Over/Under 0.5`): kendi grubunda (`FirstHalfGoal`), İY 1.5 alt/üst
+  ile birlikte seçilebilir; sonuçlandırma pazar ve seçim adıyla eskisi gibi yapılır.
+- **Karşılıklı gol** yalnızca `Forecast:BttsMinProbability` (varsayılan %52) ve üzerindeyse listeye girer.
+- **Hoş geldin e-postası:** e-posta kaydı kod doğrulanınca, Google kaydı hesap ilk açıldığında arka planda gönderilir
+  (mevcut hesaba Google bağlamak yeni kayıt sayılmaz; hata kaydı / girişi bozmaz).
