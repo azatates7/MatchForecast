@@ -12,8 +12,21 @@ stages:
     steps:
     - task: UseDotNet@2
       inputs: { packageType: sdk, version: 10.x }
+
+    # SonarCloud kapalıyken (SonarProjectKey tanımlı değil) yalnızca testler çalışır.
     - script: dotnet test backend/MatchForecast.Tests/MatchForecast.Tests.csproj -c Release
       displayName: Backend testleri
+      condition: and(succeeded(), eq(variables['SonarProjectKey'], ''))
+
+    # SonarCloud: scripts/sonar.sh (yerelde de aynısı çalıştırılır). Pipeline değişkenleri: SonarOrganization,
+    # SonarProjectKey (düz), SONAR_TOKEN (gizli). Kalite kapısı sonucu SonarCloud'da ve README rozetinde görünür.
+    - script: bash scripts/sonar.sh
+      displayName: Backend testleri + SonarCloud analizi
+      condition: and(succeeded(), ne(variables['SonarProjectKey'], ''))
+      env:
+        SONAR_TOKEN: $(SONAR_TOKEN)   # gizli değişken ortama açıkça verilmeli
+        SONAR_ORGANIZATION: $(SonarOrganization)
+        SONAR_PROJECT_KEY: $(SonarProjectKey)
 
   # Frontend: derleme hatası, tip hatası, bozuk Angular testi ya da React / Angular arasında farklılaşmış paylaşılan dosya varsa Deploy başlamaz. Backend işiyle paralel çalışır (ajanda iki iş için yer varsa). Yerelde aynısı: scripts/check.sh
   - job: Frontend

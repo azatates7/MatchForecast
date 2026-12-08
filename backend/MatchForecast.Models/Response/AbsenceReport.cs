@@ -109,6 +109,8 @@ public sealed record RefereeInfo(
  * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
  *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce
  *   değilse atılır.
+ * - SquadValueEur: kadronun toplam piyasa değeri (euro). Yalnızca UEFA turnuvalarında, statik dosyadan (SquadValues,
+ *   Data/squad-values.json); takım dosyada yoksa null.
  * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(
@@ -119,12 +121,13 @@ public sealed record TeamForm(
     double? VenueGoalsFor,
     double? VenueGoalsAgainst,
     DateOnly? LastMatchDate = null,
-    string? LastMatchCompetition = null)
+    string? LastMatchCompetition = null,
+    long? SquadValueEur = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasData => Last5 is not null || LeaguePosition is not null || VenueGoalsFor is not null
-                           || VenueGoalsAgainst is not null || LastMatchDate is not null;
+                           || VenueGoalsAgainst is not null || LastMatchDate is not null || SquadValueEur is not null;
 }
 
 /// <summary>Aramanın dayandığı web kaynağı (Gemini grounding). Url, Google'ın yönlendirme adresi olabilir.</summary>

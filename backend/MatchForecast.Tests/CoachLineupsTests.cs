@@ -29,4 +29,14 @@ public class CoachLineupsTests
     [InlineData("A. Schreuder", null, "A. Schreuder")]
     public void Prefer_KeepsLineupCoach_UnlessRegisteredExpandsSameSurname(string? lineup, string? registered, string? expected) =>
         Assert.Equal(expected, CoachLineups.Prefer(lineup, registered));
+
+    [Fact]
+    public void ForTeam_MatchesOnlyByName()
+    {
+        IReadOnlyList<TeamLineup> last = [Lineup("Kayserispor", "Sinan Kaloğlu"), Lineup("Fenerbahçe", "Emre Belözoğlu")];
+
+        Assert.Equal("Emre Belözoğlu", CoachLineups.ForTeam(last, "Fenerbahçe"));
+        Assert.Null(CoachLineups.ForTeam(last, "Fenerbahce")); // ad tutmazsa sıraya güvenilmez
+        Assert.Null(CoachLineups.ForTeam([], "Fenerbahçe"));
+    }
 }

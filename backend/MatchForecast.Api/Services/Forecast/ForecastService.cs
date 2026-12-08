@@ -192,7 +192,7 @@ public sealed class ForecastService(
             if (cached is not null)
             {
                 await EnsureOpenAsync(cached.Match, ct);
-                return await ViewedAsync(await WithFullCoachNamesAsync(cached, ct), initiatedBy);
+                return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
             }
         }
 
@@ -206,7 +206,7 @@ public sealed class ForecastService(
                 if (cached is not null)
                 {
                     await EnsureOpenAsync(cached.Match, ct);
-                    return await ViewedAsync(await WithFullCoachNamesAsync(cached, ct), initiatedBy);
+                    return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
                 }
             }
 
@@ -319,7 +319,7 @@ public sealed class ForecastService(
     private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
     {
         if (match.HomeTeamId is null || match.AwayTeamId is null)
-            return report;
+            return SquadValues.Apply(match, report);
         var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
         var standings = StandingsAsync(match, ct);
@@ -343,7 +343,12 @@ public sealed class ForecastService(
      * ortalamaları (StandingsForm, puan durumu). Veri yoksa Gemini'nin bulduğu (son 5, son maç) olduğu gibi kalır.
      */
     private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
-        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null)
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null) =>
+        // UEFA maçlarında kadro değeri statik dosyadan (SquadValues) form satırına eklenir.
+        SquadValues.Apply(match, ApplyApiForm(match, report, home, away, standings));
+
+    private static AbsenceReport? ApplyApiForm(MatchSummary match, AbsenceReport? report,
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings)
     {
         if (home.Count == 0 && away.Count == 0 && standings is null)
             return report;
@@ -605,15 +610,24 @@ public sealed class ForecastService(
         return fresh is null ? cached : cached with { Coaches = new MatchCoaches(fresh.Home ?? coaches.Home, fresh.Away ?? coaches.Away) };
     }
 
+    // Önbellekteki tahmin kadro değerleri dosyası güncellenmeden önce üretilmiş olabilir: gösterilirken dosyadan uygulanır.
+    private static ForecastResult WithSquadValues(ForecastResult cached) =>
+        SquadValues.IsUefaCompetition(cached.Match) ? cached with { Absences = SquadValues.Apply(cached.Match, cached.Absences) } : cached;
+
     // "O. Buruk" biçimi: harf + nokta + boşluk ile başlayan ad.
     public static bool IsAbbreviated(string? name) =>
         name is { Length: > 3 } && char.IsLetter(name[0]) && name[1] == '.' && name[2] == ' ';
 
     /*
-     * İki takımın teknik direktörü. Önce resmi 11'deki (fixtures/lineups: maça özel, kulüp değişikliğinden etkilenmez);
-     * yoksa API-Football'un teknik direktör kaydı (coachs: kariyer listesi, hoca değişikliklerini geç işleyebilir; önbellek
-     * 1 gün). Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır.
-     * Takım id'si yoksa (eski önbellek, başka sağlayıcı) veya ikisi de bulunamazsa null. MatchesController.GetCoaches da kullanır.
+     * İki takımın teknik direktörü, sırayla:
+     * 1. Bu maçın resmi 11'i (fixtures/lineups: maça özel).
+     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. API-Football'un teknik direktör kaydı
+     *    haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve
+     *    bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
+     * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
+     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa
+     * (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
+     * MatchesController.GetCoaches da kullanır.
      */
     public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken ct)
     {
@@ -633,13 +647,31 @@ public sealed class ForecastService(
             }
         }
 
-        async Task<string?> Resolve(string? lineupCoach, int? teamId) =>
-            lineupCoach is not null && !IsAbbreviated(lineupCoach)
-                ? lineupCoach
-                : CoachLineups.Prefer(lineupCoach, await Coach(teamId));
+        async Task<string?> LastMatchCoach(int? teamId, string team)
+        {
+            if (teamId is null)
+                return null;
+            try
+            {
+                var last = (await odds.GetRecentMatchesAsync(teamId.Value, ct))
+                    .FirstOrDefault(m => m.FixtureId > 0 && m.FixtureId != match.Id && m.Kickoff < match.Kickoff);
+                return last is null ? null : CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, ct), team);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Coach of team {TeamId} from its last match could not be loaded.", teamId);
+                return null;
+            }
+        }
 
-        var homeTask = Resolve(fromLineups.Home, match.HomeTeamId);
-        var awayTask = Resolve(fromLineups.Away, match.AwayTeamId);
+        async Task<string?> Resolve(string? lineupCoach, int? teamId, string team)
+        {
+            var coach = lineupCoach ?? await LastMatchCoach(teamId, team);
+            return coach is not null && !IsAbbreviated(coach) ? coach : CoachLineups.Prefer(coach, await Coach(teamId));
+        }
+
+        var homeTask = Resolve(fromLineups.Home, match.HomeTeamId, match.HomeTeam);
+        var awayTask = Resolve(fromLineups.Away, match.AwayTeamId, match.AwayTeam);
         var (home, away) = (await homeTask, await awayTask);
         return home is null && away is null ? null : new MatchCoaches(home, away);
     }

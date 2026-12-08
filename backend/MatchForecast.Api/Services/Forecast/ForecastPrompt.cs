@@ -45,6 +45,8 @@ public static class ForecastPrompt
           bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol ortalamalarını rakibin
           yediği gol ile birlikte değerlendir. Son 5 maç ve lig sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme.
           Az maça (ör. 5'ten az) dayanan ortalamaları lig ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma.
+          Kadro piyasa değeri (UEFA maçları) farklı liglerden takımların genel kalite farkını gösterir; büyük farkı güç
+          dengesinde hesaba kat ama güncel form, eksikler ve ilk 11'in önüne koyma.
         - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
           hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
         - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
@@ -152,6 +154,8 @@ public static class ForecastPrompt
                 if (f.VenueGoalsAgainst is { } ga) goals.Add($"{N(ga)} yedi");
                 parts.Add($"{venue} maç başına {string.Join(", ", goals)}{(f.VenueMatches is { } m ? $" ({m} maç)" : "")}");
             }
+            if (f.SquadValueEur is { } value)
+                parts.Add($"kadro piyasa değeri {(value / 1_000_000d).ToString("0.#", tr)} milyon €");
             // Yalnızca dinlenme bilgisi olan takım form satırına girmez (o bilgi AppendRest'te).
             if (parts.Count > 0)
                 lines.Add($"- {f.Team}: {string.Join("; ", parts)}.");

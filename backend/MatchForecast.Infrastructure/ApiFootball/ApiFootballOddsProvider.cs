@@ -323,7 +323,7 @@ public sealed class ApiFootballOddsProvider(
                 _ => null
             };
             if (res is not null)
-                result.Add(new TeamRecentMatch(kickoff, league, res));
+                result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0));
         }
         return result.OrderByDescending(m => m.Kickoff).ToList();
     }

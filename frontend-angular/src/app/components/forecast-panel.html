@@ -55,6 +55,10 @@
                 }
               </span>
             }
+            <!-- UEFA maçlarında kadro piyasa değeri (statik liste, backend SquadValues) -->
+            @if (t.squadValue) {
+              <span class="fixture-squad-value" [title]="i18n.t('fixture.squadValueTitle')">{{ i18n.t('fixture.squadValue', { value: t.squadValue }) }}</span>
+            }
           </span>
           <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
           @if (first) {

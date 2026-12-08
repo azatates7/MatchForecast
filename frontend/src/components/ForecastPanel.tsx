@@ -5,7 +5,7 @@ import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
+  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
@@ -311,6 +311,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
       const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : ''
       parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`)
     }
+    if (c.squadValue !== null) parts.push(t('context.squadValue', { value: squadValueText(c.squadValue, locale) }))
     return parts.join(' · ')
   }
 
@@ -581,6 +582,10 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
             <span key={i} className={`form-result is-${r}`} title={t(FORM_NAME[r])}>{t(FORM_LABEL[r])}</span>
           ))}
         </span>
+      )}
+      {/* UEFA maçlarında kadro piyasa değeri (statik liste, backend SquadValues) */}
+      {context?.squadValue != null && (
+        <span className="fixture-squad-value" title={t('fixture.squadValueTitle')}>{t('fixture.squadValue', { value: squadValueText(context.squadValue, locale) })}</span>
       )}
     </span>
   )

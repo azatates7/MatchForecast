@@ -119,6 +119,33 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/12/coaches")).StatusCode);
     }
 
+    // Resmi 11 yokken (maç yarın) teknik direktör takımın son maçının kadrosundan: API-Football'un kaydı haftalarca eski
+    // kalabiliyor (Fenerbahçe'de ayrılan geçici hoca Dirk Kuyt hâlâ görünüyordu). Son maçın kadrosunda ad yoksa kayıt.
+    [Fact]
+    public async Task GetCoaches_BeforeLineups_UsesLastMatchCoach_OverStaleRegistry()
+    {
+        var upcoming = new MatchSummary(21, DateTimeOffset.Now.AddDays(1), "UEFA Champions League", "World", "LASK Linz", "Fenerbahçe", "NS",
+            HomeTeamId: 616, AwayTeamId: 611);
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(21, It.IsAny<CancellationToken>())).ReturnsAsync(upcoming);
+        mockOdds.Setup(o => o.GetRecentMatchesAsync(611, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamRecentMatch>)
+        [
+            new TeamRecentMatch(DateTimeOffset.Now.AddDays(-3), "Süper Lig", "W", 900),
+            new TeamRecentMatch(DateTimeOffset.Now.AddDays(-10), "Süper Lig", "D", 800)
+        ]);
+        mockOdds.Setup(o => o.GetLineupsAsync(900, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamLineup>)
+            [new TeamLineup("Kayserispor", "4-4-2", [], TeamLineup.Official, "Sinan Kaloğlu"), new TeamLineup("Fenerbahçe", "4-2-3-1", [], TeamLineup.Official, "Emre Belözoğlu")]);
+        mockOdds.Setup(o => o.GetCoachAsync(611, It.IsAny<CancellationToken>())).ReturnsAsync("Dirk Kuyt");
+        mockOdds.Setup(o => o.GetCoachAsync(616, It.IsAny<CancellationToken>())).ReturnsAsync("Dietmar Kühbauer");
+        var user = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)))
+            .CreateAuthorizedClient("User");
+
+        var response = await user.GetAsync("/api/matches/21/coaches");
+
+        Assert.Equal(new MatchCoaches("Dietmar Kühbauer", "Emre Belözoğlu"), await response.Content.ReadFromJsonAsync<MatchCoaches>());
+        mockOdds.Verify(o => o.GetLineupsAsync(21, It.IsAny<CancellationToken>()), Times.Never); // maça 90 dk'dan çok var
+    }
+
     [Fact]
     public async Task GetPopularMatches_ReturnsOkWithTopPopularMatches()
     {

@@ -74,6 +74,18 @@ iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.
 kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
 `sw.js` yalnızca bildirimleri gösterir, önbellek tutmaz; nginx onu önbelleklemez.
 
+## Kadro değerleri (UEFA maçları)
+
+UEFA turnuvalarında iki takımın toplam kadro piyasa değeri maç başlığında, "Maç bağlamı" kartında ve tahmin prompt'unda
+görünür. Değerler elle güncellenen statik dosyadan gelir: `backend/MatchForecast.Api/Data/squad-values.json` (derlemeye
+gömülü; değişiklik dağıtımla gelir, önbellekteki tahminlere gösterilirken uygulanır). AI / arama çağrısı yok.
+
+- Lig başına `source` ve `date`; `complete: false` olan ligde yalnızca bazı kulüpler var.
+- Eşleştirme takım adıyla: büyük-küçük harf, Türkçe / aksanlı harfler, FC / SC / AC gibi ekler ve yıllar yok sayılır.
+  API-Football'daki ad tutmazsa takımın `aliases` listesine eklenir. Dosyada olmayan takımda değer gösterilmez.
+- Güncelleme: Transfermarkt'ın büyük güncellemelerinden sonra (yaz / kış transfer dönemi sonu, sezon sonu) ilgili
+  ligin değerleri ve `date` alanı düzeltilir. `SquadValuesTests` dosyanın okunabildiğini ve örnek eşleşmeleri denetler.
+
 ## Docker ve CI/CD
 
 ```bash
@@ -168,8 +180,17 @@ Sıradaki işler (öneri):
 
 ## Kod kalitesi (SonarCloud)
 
-Analiz Azure Pipelines'ın Test aşamasında `dotnet-sonarscanner` ile yapılır (SonarCloud'un "With other CI tools" yolu;
-Azure DevOps eklentisi gerekmez). Kurulum bir kez:
+Analiz `scripts/sonar.sh` ile yapılır (`dotnet-sonarscanner`: begin → derleme → testler + kapsama → end). Aynı script
+yerelde ve Azure Pipelines'ta çalışır; Azure DevOps eklentisi gerekmez.
+
+**Yerelde (Azure'a dokunmadan):** 1-3. adımlar yapıldıktan sonra repo kökünde:
+
+```bash
+export SONAR_TOKEN=<token>     # repoya, sohbete, .env'e yazılmaz
+./scripts/sonar.sh             # organizasyon: azatates7, proje: azatates7_MatchForecast
+```
+
+Pipeline'a geçmek istenirse 4. adım yeterli. Kurulum bir kez:
 
 1. **SonarCloud hesabı:** [sonarcloud.io](https://sonarcloud.io) → GitHub ile giriş → **+ → Analyze new project** → GitHub
    organizasyonu (`azatates7`) içe aktarılır, `MatchForecast` deposu seçilir. Organizasyon anahtarı (ör. `azatates7`) ve
@@ -191,6 +212,6 @@ Azure DevOps eklentisi gerekmez). Kurulum bir kez:
 Notlar:
 - Tarayıcı JRE'yi kendisi indirir; indiremezse self-hosted ajana Java 17+ kurulur (`sudo apt install openjdk-17-jre`).
 - Migration'lar analiz ve kapsama dışıdır; `Program.cs` kapsama dışıdır.
-- Frontend (TypeScript) bu adımda analiz edilmez (MSBuild tarayıcısı yalnızca .NET projelerini görür). İstenirse ayrı bir
-  `sonar-scanner` CLI adımıyla `frontend` / `frontend-angular` ikinci bir proje olarak eklenir.
-- Yerelde (isteğe bağlı): aynı `begin / build / test / end` komutları `SONAR_TOKEN` ortam değişkeniyle çalıştırılabilir.
+- Frontend kaynakları (TypeScript, CSS) da taranır: tarayıcı .NET projelerinin dışındaki dosyaları da analiz eder.
+  `node_modules`, `dist`, `.angular` ve simgeler hariç; frontend kapsama hesabına girmez (frontend testi yok).
+- Tarayıcının yerel çalışma klasörü `.sonarqube/` ve test çıktıları `TestResults/` `.gitignore`'dadır.

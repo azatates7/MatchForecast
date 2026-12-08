@@ -1,0 +1,776 @@
+{
+  "comment": "Kulüplerin toplam kadro piyasa değeri (euro). Elle güncellenir: değer değişince ilgili satırı ve ligin date / source alanını düzelt. Eşleştirme takım adıyla yapılır (büyük-küçük harf, Türkçe / aksanlı harfler, FC / SC / AC gibi ekler ve yıllar yok sayılır); API-Football'daki ad farklıysa aliases'a ekle. complete=false: ligin yalnızca bir kısmı var.",
+  "currency": "EUR",
+  "leagues": [
+    {
+      "league": "Premier League",
+      "country": "England",
+      "source": "Transfermarkt (footballwhispers.com aktarımı)",
+      "date": "2026-09-03",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Arsenal",
+          "eur": 1440000000
+        },
+        {
+          "name": "Manchester City",
+          "eur": 1330000000
+        },
+        {
+          "name": "Chelsea",
+          "eur": 1250000000
+        },
+        {
+          "name": "Liverpool",
+          "eur": 1050000000
+        },
+        {
+          "name": "Manchester United",
+          "eur": 924300000
+        },
+        {
+          "name": "Tottenham",
+          "eur": 849500000,
+          "aliases": [
+            "Tottenham Hotspur"
+          ]
+        },
+        {
+          "name": "Newcastle",
+          "eur": 626100000,
+          "aliases": [
+            "Newcastle United"
+          ]
+        },
+        {
+          "name": "Brighton",
+          "eur": 589900000,
+          "aliases": [
+            "Brighton & Hove Albion",
+            "Brighton and Hove Albion"
+          ]
+        },
+        {
+          "name": "Brentford",
+          "eur": 586800000
+        },
+        {
+          "name": "Bournemouth",
+          "eur": 574350000,
+          "aliases": [
+            "AFC Bournemouth"
+          ]
+        },
+        {
+          "name": "Nottingham Forest",
+          "eur": 538500000
+        },
+        {
+          "name": "Crystal Palace",
+          "eur": 538400000
+        },
+        {
+          "name": "Aston Villa",
+          "eur": 538300000
+        },
+        {
+          "name": "Everton",
+          "eur": 465100000
+        },
+        {
+          "name": "Leeds",
+          "eur": 396550000,
+          "aliases": [
+            "Leeds United"
+          ]
+        },
+        {
+          "name": "Sunderland",
+          "eur": 393880000
+        },
+        {
+          "name": "Fulham",
+          "eur": 348800000
+        },
+        {
+          "name": "Ipswich",
+          "eur": 323150000,
+          "aliases": [
+            "Ipswich Town"
+          ]
+        },
+        {
+          "name": "Coventry",
+          "eur": 295150000,
+          "aliases": [
+            "Coventry City"
+          ]
+        },
+        {
+          "name": "Hull City",
+          "eur": 159300000,
+          "aliases": [
+            "Hull"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "La Liga",
+      "country": "Spain",
+      "source": "Transfermarkt (footballwhispers.com aktarımı)",
+      "date": "2026-09-06",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Real Madrid",
+          "eur": 1460000000
+        },
+        {
+          "name": "Barcelona",
+          "eur": 1260000000
+        },
+        {
+          "name": "Atletico Madrid",
+          "eur": 679700000,
+          "aliases": [
+            "Atlético de Madrid"
+          ]
+        },
+        {
+          "name": "Villarreal",
+          "eur": 331600000
+        },
+        {
+          "name": "Real Sociedad",
+          "eur": 278300000
+        },
+        {
+          "name": "Real Betis",
+          "eur": 254600000,
+          "aliases": [
+            "Real Betis Balompié",
+            "Betis"
+          ]
+        },
+        {
+          "name": "Athletic Club",
+          "eur": 230800000,
+          "aliases": [
+            "Athletic Bilbao"
+          ]
+        },
+        {
+          "name": "Celta Vigo",
+          "eur": 173000000,
+          "aliases": [
+            "Celta de Vigo",
+            "Celta"
+          ]
+        },
+        {
+          "name": "Sevilla",
+          "eur": 169100000
+        },
+        {
+          "name": "Valencia",
+          "eur": 148600000
+        },
+        {
+          "name": "Espanyol",
+          "eur": 127800000,
+          "aliases": [
+            "RCD Espanyol Barcelona"
+          ]
+        },
+        {
+          "name": "Deportivo La Coruna",
+          "eur": 115800000,
+          "aliases": [
+            "Deportivo A Coruña",
+            "Deportivo"
+          ]
+        },
+        {
+          "name": "Racing Santander",
+          "eur": 107500000
+        },
+        {
+          "name": "Getafe",
+          "eur": 92300000
+        },
+        {
+          "name": "Levante",
+          "eur": 86900000
+        },
+        {
+          "name": "Rayo Vallecano",
+          "eur": 86850000
+        },
+        {
+          "name": "Osasuna",
+          "eur": 77900000
+        },
+        {
+          "name": "Elche",
+          "eur": 74000000
+        },
+        {
+          "name": "Alaves",
+          "eur": 66700000,
+          "aliases": [
+            "Deportivo Alavés"
+          ]
+        },
+        {
+          "name": "Malaga",
+          "eur": 55350000
+        }
+      ]
+    },
+    {
+      "league": "Serie A",
+      "country": "Italy",
+      "source": "Transfermarkt (footballwhispers.com aktarımı)",
+      "date": "2026-09-07",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Inter",
+          "eur": 730300000,
+          "aliases": [
+            "Inter Milan",
+            "Internazionale"
+          ]
+        },
+        {
+          "name": "Juventus",
+          "eur": 618700000
+        },
+        {
+          "name": "Como",
+          "eur": 535150000,
+          "aliases": [
+            "Como 1907"
+          ]
+        },
+        {
+          "name": "AS Roma",
+          "eur": 484600000
+        },
+        {
+          "name": "AC Milan",
+          "eur": 474350000
+        },
+        {
+          "name": "Atalanta",
+          "eur": 436050000
+        },
+        {
+          "name": "Napoli",
+          "eur": 432500000
+        },
+        {
+          "name": "Fiorentina",
+          "eur": 322750000
+        },
+        {
+          "name": "Lazio",
+          "eur": 243850000
+        },
+        {
+          "name": "Bologna",
+          "eur": 219750000
+        },
+        {
+          "name": "Sassuolo",
+          "eur": 198950000
+        },
+        {
+          "name": "Torino",
+          "eur": 177100000
+        },
+        {
+          "name": "Genoa",
+          "eur": 169000000
+        },
+        {
+          "name": "Udinese",
+          "eur": 153030000
+        },
+        {
+          "name": "Parma",
+          "eur": 149230000
+        },
+        {
+          "name": "Cagliari",
+          "eur": 120700000
+        },
+        {
+          "name": "Venezia",
+          "eur": 118950000
+        },
+        {
+          "name": "Monza",
+          "eur": 103450000
+        },
+        {
+          "name": "Frosinone",
+          "eur": 94450000
+        },
+        {
+          "name": "Lecce",
+          "eur": 82500000
+        }
+      ]
+    },
+    {
+      "league": "Bundesliga",
+      "country": "Germany",
+      "source": "Transfermarkt (footballwhispers.com aktarımı)",
+      "date": "2026-09-04",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Bayern München",
+          "eur": 1040000000,
+          "aliases": [
+            "Bayern Munich"
+          ]
+        },
+        {
+          "name": "Borussia Dortmund",
+          "eur": 564450000
+        },
+        {
+          "name": "RB Leipzig",
+          "eur": 492950000
+        },
+        {
+          "name": "Bayer Leverkusen",
+          "eur": 480950000
+        },
+        {
+          "name": "VfB Stuttgart",
+          "eur": 385950000
+        },
+        {
+          "name": "Eintracht Frankfurt",
+          "eur": 288250000
+        },
+        {
+          "name": "1899 Hoffenheim",
+          "eur": 285950000,
+          "aliases": [
+            "TSG Hoffenheim"
+          ]
+        },
+        {
+          "name": "SC Freiburg",
+          "eur": 211400000
+        },
+        {
+          "name": "FC Augsburg",
+          "eur": 177800000
+        },
+        {
+          "name": "FSV Mainz 05",
+          "eur": 164200000,
+          "aliases": [
+            "Mainz"
+          ]
+        },
+        {
+          "name": "1. FC Köln",
+          "eur": 154100000
+        },
+        {
+          "name": "Hamburger SV",
+          "eur": 152950000
+        },
+        {
+          "name": "Borussia Mönchengladbach",
+          "eur": 138550000
+        },
+        {
+          "name": "Werder Bremen",
+          "eur": 122080000
+        },
+        {
+          "name": "Union Berlin",
+          "eur": 115780000
+        },
+        {
+          "name": "FC Schalke 04",
+          "eur": 70130000
+        },
+        {
+          "name": "SV Elversberg",
+          "eur": 58050000
+        },
+        {
+          "name": "SC Paderborn 07",
+          "eur": 48380000
+        }
+      ]
+    },
+    {
+      "league": "Ligue 1",
+      "country": "France",
+      "source": "Transfermarkt (footballwhispers.com aktarımı)",
+      "date": "2026-09-04",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Paris Saint Germain",
+          "eur": 1360000000,
+          "aliases": [
+            "PSG"
+          ]
+        },
+        {
+          "name": "Monaco",
+          "eur": 313700000
+        },
+        {
+          "name": "Strasbourg",
+          "eur": 289950000
+        },
+        {
+          "name": "Lyon",
+          "eur": 261650000,
+          "aliases": [
+            "Olympique Lyon",
+            "Olympique Lyonnais"
+          ]
+        },
+        {
+          "name": "Lille",
+          "eur": 245100000
+        },
+        {
+          "name": "Rennes",
+          "eur": 233300000,
+          "aliases": [
+            "Stade Rennais"
+          ]
+        },
+        {
+          "name": "Lens",
+          "eur": 203200000
+        },
+        {
+          "name": "Marseille",
+          "eur": 181850000,
+          "aliases": [
+            "Olympique Marseille"
+          ]
+        },
+        {
+          "name": "Paris FC",
+          "eur": 173200000
+        },
+        {
+          "name": "Nice",
+          "eur": 142100000
+        },
+        {
+          "name": "Toulouse",
+          "eur": 128900000
+        },
+        {
+          "name": "Auxerre",
+          "eur": 95550000
+        },
+        {
+          "name": "Lorient",
+          "eur": 90050000
+        },
+        {
+          "name": "Stade Brestois 29",
+          "eur": 66600000,
+          "aliases": [
+            "Brest"
+          ]
+        },
+        {
+          "name": "Angers",
+          "eur": 64000000
+        },
+        {
+          "name": "Le Havre",
+          "eur": 60450000
+        },
+        {
+          "name": "Estac Troyes",
+          "eur": 40150000
+        },
+        {
+          "name": "Le Mans",
+          "eur": 28150000
+        }
+      ]
+    },
+    {
+      "league": "Süper Lig",
+      "country": "Turkey",
+      "source": "Transfermarkt (Sabah aktarımı, 30 Eylül 2026 güncellemesi)",
+      "date": "2026-10-25",
+      "complete": true,
+      "teams": [
+        {
+          "name": "Galatasaray",
+          "eur": 381500000
+        },
+        {
+          "name": "Beşiktaş",
+          "eur": 273500000
+        },
+        {
+          "name": "Fenerbahçe",
+          "eur": 261000000
+        },
+        {
+          "name": "Trabzonspor",
+          "eur": 184300000
+        },
+        {
+          "name": "Istanbul Basaksehir",
+          "eur": 72100000,
+          "aliases": [
+            "Başakşehir"
+          ]
+        },
+        {
+          "name": "Göztepe",
+          "eur": 63000000
+        },
+        {
+          "name": "Çorum FK",
+          "eur": 61700000,
+          "aliases": [
+            "Çorum"
+          ]
+        },
+        {
+          "name": "Samsunspor",
+          "eur": 52800000
+        },
+        {
+          "name": "Rizespor",
+          "eur": 49500000,
+          "aliases": [
+            "Çaykur Rizespor"
+          ]
+        },
+        {
+          "name": "Kasımpaşa",
+          "eur": 42100000
+        },
+        {
+          "name": "Alanyaspor",
+          "eur": 35200000
+        },
+        {
+          "name": "Konyaspor",
+          "eur": 34600000
+        },
+        {
+          "name": "Amedspor",
+          "eur": 31800000
+        },
+        {
+          "name": "Gaziantep FK",
+          "eur": 31300000,
+          "aliases": [
+            "Gaziantep"
+          ]
+        },
+        {
+          "name": "Gençlerbirliği",
+          "eur": 30500000
+        },
+        {
+          "name": "Kocaelispor",
+          "eur": 25400000
+        },
+        {
+          "name": "Erzurumspor FK",
+          "eur": 25100000,
+          "aliases": [
+            "Erzurumspor",
+            "Erzurum BB"
+          ]
+        },
+        {
+          "name": "Eyüpspor",
+          "eur": 13900000
+        }
+      ]
+    },
+    {
+      "league": "Primeira Liga",
+      "country": "Portugal",
+      "source": "FotMob (Liga Portugal 2026/27 kadro değeri)",
+      "date": "2026-12-08",
+      "complete": true,
+      "teams": [
+        {
+          "name": "FC Porto",
+          "eur": 457000000,
+          "aliases": [
+            "Porto"
+          ]
+        },
+        {
+          "name": "Sporting CP",
+          "eur": 375000000,
+          "aliases": [
+            "Sporting"
+          ]
+        },
+        {
+          "name": "Benfica",
+          "eur": 374000000
+        },
+        {
+          "name": "SC Braga",
+          "eur": 145000000,
+          "aliases": [
+            "Braga"
+          ]
+        },
+        {
+          "name": "Famalicao",
+          "eur": 53800000
+        },
+        {
+          "name": "Alverca",
+          "eur": 45200000
+        },
+        {
+          "name": "Estoril",
+          "eur": 34700000
+        },
+        {
+          "name": "Rio Ave",
+          "eur": 33900000
+        },
+        {
+          "name": "Guimaraes",
+          "eur": 31100000,
+          "aliases": [
+            "Vitória de Guimarães",
+            "Vitoria Guimaraes",
+            "Vitória SC"
+          ]
+        },
+        {
+          "name": "Estrela",
+          "eur": 27500000,
+          "aliases": [
+            "Estrela da Amadora"
+          ]
+        },
+        {
+          "name": "Arouca",
+          "eur": 25300000
+        },
+        {
+          "name": "Gil Vicente",
+          "eur": 25000000
+        },
+        {
+          "name": "Casa Pia",
+          "eur": 23800000
+        },
+        {
+          "name": "Moreirense",
+          "eur": 22400000
+        },
+        {
+          "name": "Nacional",
+          "eur": 20000000
+        },
+        {
+          "name": "Santa Clara",
+          "eur": 16800000
+        },
+        {
+          "name": "Academico Viseu",
+          "eur": 14700000,
+          "aliases": [
+            "Académico de Viseu"
+          ]
+        },
+        {
+          "name": "Maritimo",
+          "eur": 13800000
+        }
+      ]
+    },
+    {
+      "league": "Eredivisie",
+      "country": "Netherlands",
+      "source": "Transfermarkt (pouletips.nl aktarımı)",
+      "date": "2026-07-15",
+      "complete": false,
+      "teams": [
+        {
+          "name": "PSV Eindhoven",
+          "eur": 274950000,
+          "aliases": [
+            "PSV"
+          ]
+        },
+        {
+          "name": "Feyenoord",
+          "eur": 233050000
+        },
+        {
+          "name": "Ajax",
+          "eur": 230750000
+        },
+        {
+          "name": "AZ Alkmaar",
+          "eur": 170400000,
+          "aliases": [
+            "AZ"
+          ]
+        },
+        {
+          "name": "Twente",
+          "eur": 82500000,
+          "aliases": [
+            "FC Twente"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Jupiler Pro League",
+      "country": "Belgium",
+      "source": "Transfermarkt (voetbalkrant.com aktarımı)",
+      "date": "2026-08-18",
+      "complete": false,
+      "teams": [
+        {
+          "name": "Club Brugge KV",
+          "eur": 193100000,
+          "aliases": [
+            "Club Brugge"
+          ]
+        },
+        {
+          "name": "Union St. Gilloise",
+          "eur": 118200000,
+          "aliases": [
+            "Union Saint-Gilloise",
+            "Union SG"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@ public class RecentFormTests
     {
         var root = JsonDocument.Parse("""
             { "response": [
-              { "fixture": { "date": "2026-11-30T21:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Süper Lig" },
+              { "fixture": { "id": 1501, "date": "2026-11-30T21:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Süper Lig" },
                 "teams": { "home": { "id": 549, "winner": null }, "away": { "id": 645, "winner": null } }, "goals": { "home": 1, "away": 1 } },
               { "fixture": { "date": "2026-11-26T20:45:00+03:00", "status": { "short": "PEN" } }, "league": { "name": "Türkiye Kupası" },
                 "teams": { "home": { "id": 645, "winner": true }, "away": { "id": 3573, "winner": false } }, "goals": { "home": 2, "away": 2 } },
@@ -35,6 +35,7 @@ public class RecentFormTests
 
         Assert.Equal(new[] { "D", "W", "L" }, matches.Select(m => m.Result)); // en yeni önce; hazırlık ve oynanmamış maç yok
         Assert.Equal("Türkiye Kupası", matches[1].Competition);
+        Assert.Equal((1501, 0), (matches[0].FixtureId, matches[1].FixtureId)); // son maçın kadrosundan teknik direktör için
     }
 
     [Fact]

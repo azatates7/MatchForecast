@@ -18,6 +18,10 @@ public static class CoachLineups
         return new MatchCoaches(Clean(home?.Coach), Clean(away?.Coach));
     }
 
+    // Başka bir maçın (takımın son maçı) kadrosunda bu takımın teknik direktörü; yalnızca ad eşleşirse (sıraya güvenilmez).
+    public static string? ForTeam(IReadOnlyList<TeamLineup>? lineups, string team) =>
+        lineups is { Count: > 0 } ? Clean(Find(lineups, team)?.Coach) : null;
+
     /*
      * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") kayıttaki tam ad yalnızca aynı soyadla bitiyorsa kullanılır (kayıt
      * eski hocayı gösteriyorsa kısaltma kalır). Resmi 11'de ad yoksa kayıttaki ad.
