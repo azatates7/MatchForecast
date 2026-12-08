@@ -341,6 +341,8 @@ export default function App() {
       } catch {
         // Durum öğrenilemedi: analiz istenir.
       }
+      // Bu sırada seçim değiştiyse (ör. misafir ana sayfaya yönlendirildi) eski istek ekranı "analiz ediliyor"a döndürmesin.
+      if (seq !== requestSeq.current) return
     }
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff))
@@ -397,16 +399,19 @@ export default function App() {
 
   // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
   // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
+  // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz:
+  // listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
+  const routeWaiting = routeMatchId !== null && restricted && (matchesState.loading || !matches.some(m => m.id === routeMatchId))
   useEffect(() => {
-    if (!loggedIn) return
+    if (!loggedIn || routeWaiting) return
     if (routeMatchId !== null) {
       if (routeMatchId !== selectedId) analyze(routeMatchId)
     } else if (!adminRoute.admin && selectedId !== null) {
       clearSelection()
     }
-    // Yalnızca adres (ve giriş) değişince çalışır; selectedId/analyze eklenirse her seçimde tekrar tetiklenir.
+    // Yalnızca adres, giriş ve bekleme durumu değişince çalışır; selectedId/analyze eklenirse her seçimde tekrar tetiklenir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loggedIn, routeMatchId, adminRoute.admin])
+  }, [loggedIn, routeMatchId, adminRoute.admin, routeWaiting])
 
   // Cache silindikten sonra maç listesi API'den taze çekilir; ekrandaki tahmin korunur, sonraki analiz AI'dan yeniden üretilir.
   const handleClearCache = async () => {

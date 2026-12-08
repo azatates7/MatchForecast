@@ -303,10 +303,13 @@ export class App {
 
     // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
     // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
+    // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz:
+    // listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
     effect(() => {
       if (!this.loggedIn()) return;
       const id = this.routeMatchId();
       const admin = this.adminRoute().admin;
+      if (id !== null && this.restricted() && (this.matchesState().loading || !this.matches().some(m => m.id === id))) return;
       untracked(() => {
         if (id !== null) {
           if (id !== this.selectedId()) this.analyze(id);
@@ -510,6 +513,8 @@ export class App {
       } catch {
         // Durum öğrenilemedi: analiz istenir.
       }
+      // Bu sırada seçim değiştiyse (ör. misafir ana sayfaya yönlendirildi) eski istek ekranı "analiz ediliyor"a döndürmesin.
+      if (seq !== this.requestSeq) return;
     }
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff));
