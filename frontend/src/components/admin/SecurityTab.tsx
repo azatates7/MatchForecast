@@ -7,8 +7,9 @@ import { ActionStatus, useAction } from './AdminUI'
 /*
  * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini açabilen herkese görünür (AdminView: permission null).
  * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod ister. Angular karşılığı: admin-security-tab.ts
+ * Zorunlu 2FA kutusunda (App, me.twoFactorRequired) da kullanılır: onDone, kurtarma kodları "Kaydettim" ile kapatılınca çağrılır.
  */
-export default function SecurityTab() {
+export default function SecurityTab({ onDone }: { onDone?: () => void } = {}) {
   const { t } = useI18n()
   const [status, setStatus] = useState<TwoFactorStatus | null>(null)
   const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: true })
@@ -94,7 +95,7 @@ export default function SecurityTab() {
                 <ul>{recoveryCodes.map(c => <li key={c}><code>{c}</code></li>)}</ul>
                 <div className="admin-toolbar">
                   <button type="button" className="cache-btn" onClick={copyCodes}>{t(copied ? 'security.copied' : 'security.copy')}</button>
-                  <button type="button" className="cache-btn" onClick={() => setRecoveryCodes(null)}>{t('security.done')}</button>
+                  <button type="button" className="cache-btn" onClick={() => { setRecoveryCodes(null); onDone?.() }}>{t('security.done')}</button>
                 </div>
               </div>
             ) : status.enabled ? (

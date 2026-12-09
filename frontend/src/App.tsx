@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './api'
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import GuestFavoriteNote from './components/GuestFavoriteNote'
@@ -18,6 +18,7 @@ import ThemeToggle from './components/ThemeToggle'
 import BrandLogo from './components/BrandLogo'
 import LanguageToggle from './components/LanguageToggle'
 import AdminPanel from './components/AdminPanel'
+import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './MatchRoute'
@@ -71,6 +72,15 @@ export default function App() {
   const [guestFavNote, setGuestFavNote] = useState(false)
   // Telefondaki hesap menüsü (üst bar); Esc ile de kapanır.
   const [menuOpen, setMenuOpen] = useState(false)
+  // Üst barın yüksekliği --topbar-h olarak yazılır: sabit üst barın altındaki sticky liste / yan panel onun altından başlar.
+  const topbarRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = topbarRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [loggedIn])
   useEffect(() => {
     if (!menuOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
@@ -453,6 +463,12 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [cacheState.message])
 
+  // Admin 2FA'yı açtı: yeni token Admin rolünü ve yetkileri taşır; me yenilenince kutu kapanır, Yönetim düğmesi çıkar.
+  const finishTwoFactor = async () => {
+    await renewSession()
+    getMe().then(setMe).catch(() => undefined)
+  }
+
   // Ekrandaki veriler temizlenir; başka bir kullanıcı giriş yaparsa önceki oturumun verisini görmesin.
   const handleLogout = async () => {
     await logout()
@@ -520,28 +536,31 @@ export default function App() {
     )
   }
 
+  // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
+  // Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
+  const dateNav = showAdmin || routeMatchId !== null ? null : restricted ? (
+    <div className="date-nav">
+      <input type="date" value={date} disabled aria-label={t('date.guest')} />
+    </div>
+  ) : (
+    <div className="date-nav">
+      {/* Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. */}
+      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} disabled={!anyDate && date <= range.min} aria-label={t('date.prev')}>‹</button>
+      <input type="date" value={date} min={anyDate ? undefined : range.min} max={anyDate ? undefined : range.max} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
+      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} disabled={!anyDate && date >= range.max} aria-label={t('date.next')}>›</button>
+    </div>
+  )
+
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar" ref={topbarRef}>
         <h1 className="brand">
           <a href="/" className="brand-link" onClick={goHome} title={t('home')}>
             <BrandLogo />
             <span>{t('brand')}</span>
           </a>
         </h1>
-        {/* Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). */}
-        {showAdmin || routeMatchId !== null ? null : restricted ? (
-          <div className="date-nav">
-            <input type="date" value={date} disabled aria-label={t('date.guest')} />
-          </div>
-        ) : (
-            <div className="date-nav">
-              {/* Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. */}
-              <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} disabled={!anyDate && date <= range.min} aria-label={t('date.prev')}>‹</button>
-              <input type="date" value={date} min={anyDate ? undefined : range.min} max={anyDate ? undefined : range.max} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
-              <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} disabled={!anyDate && date >= range.max} aria-label={t('date.next')}>›</button>
-            </div>
-        )}
+        {dateNav}
         <div className="cache-actions">
           {cacheState.message && (
             <span className={cacheState.error ? 'cache-msg cache-msg-error' : 'cache-msg'} role="status">{cacheState.message}</span>
@@ -594,10 +613,20 @@ export default function App() {
         </div>
       </header>
 
+      {/* Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. */}
+      {me?.twoFactorRequired && (
+        <section className="tfa-required" aria-labelledby="tfa-required-title">
+          <h2 id="tfa-required-title">{t('tfa.required.title')}</h2>
+          <p>{t('tfa.required.text')}</p>
+          <SecurityTab onDone={finishTwoFactor} />
+        </section>
+      )}
+
       {showAdmin && me ? <AdminPanel me={me} tab={adminRoute.tab} /> : (
         <main className="layout">
           <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>
+            {dateNav && <div className="list-date">{dateNav}</div>}
             {isGuest && (
               <div className="guest-notice" role="note">
                 <svg className="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>

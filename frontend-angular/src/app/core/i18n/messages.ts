@@ -1,5 +1,5 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend/src/i18n/messages.ts ile AYNIDIR (React); birini değiştirince
+ * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
  * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
  * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
@@ -36,7 +36,7 @@ export const tr = {
   'admin.tab.accuracy': 'Tahmin isabeti',
   'admin.tab.kafka': 'Kafka DLQ',
   'admin.tab.security': 'Güvenlik',
-  'security.intro': 'İki adımlı doğrulama açıkken girişte şifreden (veya Google\'dan) sonra authenticator uygulamasındaki (Google Authenticator, Microsoft Authenticator, 1Password vb.) 6 haneli kod istenir. Yönetici hesapları için önerilir.',
+  'security.intro': 'İki adımlı doğrulama açıkken girişte şifreden (veya Google\'dan) sonra authenticator uygulamasındaki (Google Authenticator, Microsoft Authenticator, 1Password vb.) 6 haneli kod istenir. Yönetici hesapları için zorunludur.',
   'security.title': 'İki adımlı doğrulama',
   'security.on': 'Açık · {n} kurtarma kodu kaldı',
   'security.off': 'Kapalı',
@@ -57,6 +57,8 @@ export const tr = {
   'security.copy': 'Kopyala',
   'security.copied': 'Kopyalandı',
   'security.done': 'Kaydettim',
+  'tfa.required.title': 'İki adımlı doğrulama zorunlu',
+  'tfa.required.text': 'Yönetici hesabınızın yönetim yetkileri, iki adımlı doğrulamayı açana kadar kapalıdır. Kurulum yaklaşık bir dakika sürer; kurtarma kodlarını kaydettikten sonra yönetim paneli açılır.',
   'security.codeRequired': 'Kodu girin.',
   'admin.tab.jobs': 'Zamanlanmış işler',
   'jobs.intro': 'Her gün belirlenen saatlerde günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları ve popüler liglerden (Şampiyonlar Ligi, Premier League, La Liga, Serie A, Bundesliga, ...) en fazla 30 maç analiz edilir; maç listesinde ✓ ile görünür ve "Günün popüler maçları" bu işin son çalışmasındaki maçları gösterir. Yalnızca o gün (00:00 ve sonrası) başlayan, analizi hâlâ açık maçlar alınır: başlamamış ya da devam eden (60. dakikaya kadar). Zamanlanmış çalışma önbellekte hazır olan maçları atlar. "Şimdi çalıştır" ise bu maçların ✓ işaretini kaldırır, tahminlerini yeniden üretir ve mevcut tahminlerin üzerine yazar.',
@@ -822,7 +824,7 @@ export const en: Dict = {
   'admin.tab.accuracy': 'Forecast accuracy',
   'admin.tab.kafka': 'Kafka DLQ',
   'admin.tab.security': 'Security',
-  'security.intro': 'With two-factor authentication on, after your password (or Google) you are asked for the 6-digit code from your authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.). Recommended for admin accounts.',
+  'security.intro': 'With two-factor authentication on, after your password (or Google) you are asked for the 6-digit code from your authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.). Mandatory for admin accounts.',
   'security.title': 'Two-factor authentication',
   'security.on': 'On · {n} recovery codes left',
   'security.off': 'Off',
@@ -843,6 +845,8 @@ export const en: Dict = {
   'security.copy': 'Copy',
   'security.copied': 'Copied',
   'security.done': 'I saved them',
+  'tfa.required.title': 'Two-factor authentication required',
+  'tfa.required.text': 'Your admin rights stay off until you turn on two-factor authentication. Setup takes about a minute; the admin panel opens after you save your recovery codes.',
   'security.codeRequired': 'Enter the code.',
   'admin.tab.jobs': 'Scheduled jobs',
   'jobs.intro': 'At the scheduled times every day, all of the day\'s Turkish Süper Lig and Turkish Cup matches plus up to 30 matches from popular leagues (Champions League, Premier League, La Liga, Serie A, Bundesliga, ...) are analysed; they show a ✓ in the match list and "Today\'s popular matches" shows the matches of the job\'s latest run. Only matches kicking off that day (00:00 or later) whose analysis is still open are included: not started yet or in play (up to the 60th minute). The scheduled run skips matches already cached. "Run now" removes their ✓, regenerates the forecasts and overwrites the existing ones.',

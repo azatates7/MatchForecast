@@ -86,6 +86,28 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .date-nav { display: flex; gap: 0.25rem; }
 
+/*
+ * Masaüstünde üst bar sayfa kaydırılsa da görünür (sticky). Telefonda (≤ 760px) sabit değil; tarih üst bardan kalkar ve
+ * "Maçlar" çekmecesinin başına taşınır (.list-date), üst barda logo + zil + profil düğmesi tek satırda kalır.
+ */
+.list-date { display: none; }
+@media (min-width: 761px) {
+  .topbar { position: sticky; top: 0; z-index: 45; background: var(--paper); }
+}
+@media (max-width: 760px) {
+  .topbar { flex-wrap: nowrap; gap: 0.5rem; padding-block: 0.75rem; }
+  .topbar > .date-nav { display: none; }
+  .brand { font-size: 1.5rem; min-width: 0; }
+  .topbar .cache-actions { flex-wrap: nowrap; gap: 0.5rem; }
+  /* "Önbellek silindi" mesajı tek satırı taşırmasın: üst barın altında kısa bildirim olarak görünür. */
+  .topbar .cache-msg {
+    position: fixed; top: 4.25rem; left: 50%; transform: translateX(-50%); z-index: 46; max-width: calc(100vw - 2rem);
+    padding: 0.4rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+  .list-date { display: block; margin: 0 0 0.75rem; }
+  .list-date .date-nav input { flex: 1; min-width: 0; }
+}
+
 .date-nav button,
 .date-nav input {
   background: var(--surface);
@@ -244,9 +266,10 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   border-right: 1px solid var(--line);
   padding: 1rem;
   overflow-y: auto;
-  max-height: calc(100vh - 70px);
+  /* Üst bar masaüstünde sabit; liste onun altından başlar (--topbar-h: üst barın yüksekliği, uygulama ölçer). */
+  max-height: calc(100vh - var(--topbar-h, 70px));
   position: sticky;
-  top: 0;
+  top: var(--topbar-h, 0px);
 }
 
 /* min-width: 0 -> grid hücresi içerik (istatistik tablosu) kadar genişlemesin; tablo kendi kutusunda kaydırılsın. */
@@ -990,6 +1013,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .jobs-failed { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.85rem; }
 
 /* Güvenlik sekmesi (iki adımlı doğrulama) */
+/* Admin için zorunlu 2FA kurulum kutusu (me.twoFactorRequired): üst çubuğun altında, içerikten önce */
+.tfa-required { max-width: 44rem; margin: 1rem auto; padding: 1rem 1.25rem; border: 1px solid var(--card); border-left-width: 4px; border-radius: 8px; background: var(--surface); }
+.tfa-required > h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 1.35rem; }
+.tfa-required > p { margin: 0 0 1rem; }
+.tfa-required .jobs-section { margin-bottom: 0; }
+@media (max-width: 640px) { .tfa-required { margin: 0.75rem; padding: 0.9rem; } }
 .security-code { width: auto; min-width: 10rem; margin: 0; letter-spacing: 0.08em; }
 .security-setup { margin-top: 0.9rem; }
 .security-setup p { margin: 0 0 0.6rem; }
@@ -1099,7 +1128,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .match-view > * { min-width: 0; }
 @media (min-width: 1500px) {
   .match-view { grid-template-columns: minmax(0, 1fr) 25rem; align-items: start; }
-  .match-aside { position: sticky; top: 1rem; }
+  .match-aside { position: sticky; top: calc(var(--topbar-h, 0px) + 1rem); }
 }
 .standings { max-width: 46rem; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .standings .section-title { margin-top: 0; }

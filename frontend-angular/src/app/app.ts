@@ -1,5 +1,6 @@
-import { Component, computed, effect, inject, signal, untracked, HostListener } from '@angular/core';
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './core/api';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, signal, untracked, viewChild, HostListener, type ElementRef } from '@angular/core';
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
 import { userInitials } from './core/home';
@@ -18,6 +19,7 @@ import { LanguageToggle } from './components/language-toggle';
 import { BrandLogo } from './components/brand-logo';
 import { SiteFooter } from './components/site-footer';
 import { AdminPanel } from './components/admin-panel';
+import { SecurityTab } from './components/admin-security-tab';
 import { canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
@@ -53,7 +55,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
-  imports: [MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, BrandLogo, SiteFooter, PushNote, GuestFavoriteNote, NotifySettings],
+  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, SecurityTab, BrandLogo, SiteFooter, PushNote, GuestFavoriteNote, NotifySettings],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -92,6 +94,15 @@ export class App {
   protected readonly me = signal<MeResponse | null>(null);
   // Telefondaki hesap menüsü (üst bar) ve baş harfler.
   protected readonly menuOpen = signal(false);
+  // Üst barın yüksekliği --topbar-h olarak yazılır: sabit üst barın altındaki sticky liste / yan panel onun altından başlar.
+  private readonly topbar = viewChild<ElementRef<HTMLElement>>('topbar');
+  private readonly topbarHeight = effect(onCleanup => {
+    const el = this.topbar()?.nativeElement;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    onCleanup(() => ro.disconnect());
+  });
   protected readonly initials = computed(() => userInitials(this.me()?.displayName || this.me()?.userName) || '•');
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   private readonly meFailed = signal(false);
@@ -402,6 +413,12 @@ export class App {
   }
 
   // Ekrandaki veriler temizlenir; başka bir kullanıcı giriş yaparsa önceki oturumun verisini görmesin.
+  // Admin 2FA'yı açtı: yeni token Admin rolünü ve yetkileri taşır; me yenilenince kutu kapanır, Yönetim düğmesi çıkar.
+  protected async finishTwoFactor() {
+    await renewSession();
+    getMe().then(data => this.me.set(data)).catch(() => undefined);
+  }
+
   protected async handleLogout() {
     await logout();
     this.resetHash();

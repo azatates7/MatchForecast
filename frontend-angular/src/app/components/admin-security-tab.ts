@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, inject, signal, type OnInit } from '@angular/core';
+import { Component, inject, output, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { disableTwoFactor, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes, setupTwoFactor } from '../core/api';
 import type { TwoFactorSetup, TwoFactorStatus } from '../core/types';
@@ -10,6 +10,7 @@ import { idle, runAction, type ActionState } from './admin-action';
  * açabilen herkese görünür (admin-view: permission null).
  * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını
  * yenilemek geçerli bir kod ister. React karşılığı: frontend/src/components/admin/SecurityTab.tsx
+ * Zorunlu 2FA kutusunda (app.html, me.twoFactorRequired) da kullanılır: done, kurtarma kodları "Kaydettim" ile kapatılınca yayılır.
  */
 @Component({
   selector: 'app-security-tab',
@@ -26,6 +27,7 @@ export class SecurityTab implements OnInit {
   protected readonly code = signal('');
   protected readonly copied = signal(false);
   protected readonly action = signal<ActionState>(idle());
+  readonly done = output<void>();
 
   ngOnInit() {
     void this.reload();
@@ -51,6 +53,11 @@ export class SecurityTab implements OnInit {
       this.setup.set(await setupTwoFactor());
       this.code.set('');
     });
+  }
+
+  protected closeCodes() {
+    this.recoveryCodes.set(null);
+    this.done.emit();
   }
 
   protected cancel() {

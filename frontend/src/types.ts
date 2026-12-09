@@ -304,6 +304,8 @@ export interface MeResponse {
   permissions: string[]
   /** Üst barda adın altında gösterilir; misafirde ve e-postası olmayan hesapta null */
   email?: string | null
+  /** Admin ama 2FA kapalı: yönetim yetkileri 2FA açılana kadar verilmez, kurulum kutusu gösterilir */
+  twoFactorRequired?: boolean
 }
 
 /** API ile aynı kural: Admin her yetkiye sahiptir. Yalnızca görünüm içindir; asıl kontrol API'dedir. */

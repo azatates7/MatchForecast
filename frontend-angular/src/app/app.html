@@ -5,28 +5,14 @@
   </div>
 } @else {
   <div class="app">
-    <header class="topbar">
+    <header class="topbar" #topbar>
       <h1 class="brand">
         <a href="/" class="brand-link" (click)="goHome($event)" [attr.title]="i18n.t('home')">
           <app-brand-logo />
           <span>{{ i18n.t('brand') }}</span>
         </a>
       </h1>
-      <!-- Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). -->
-      @if (!showAdmin() && routeMatchId() === null) {
-        @if (restricted()) {
-          <div class="date-nav">
-            <input type="date" [value]="date()" disabled [attr.aria-label]="i18n.t('date.guest')" />
-          </div>
-        } @else {
-          <div class="date-nav">
-            <!-- Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. -->
-            <button type="button" (click)="shiftDay(-1)" [disabled]="!anyDate() && date() <= range().min" [attr.aria-label]="i18n.t('date.prev')">‹</button>
-            <input type="date" [value]="date()" [attr.min]="anyDate() ? null : range().min" [attr.max]="anyDate() ? null : range().max" (change)="onDateInput($any($event.target))" [attr.aria-label]="i18n.t('date.label')" />
-            <button type="button" (click)="shiftDay(1)" [disabled]="!anyDate() && date() >= range().max" [attr.aria-label]="i18n.t('date.next')">›</button>
-          </div>
-        }
-      }
+      <ng-container [ngTemplateOutlet]="dateNav" />
       <div class="cache-actions">
         @if (cacheState().message) {
           <span [class]="cacheState().error ? 'cache-msg cache-msg-error' : 'cache-msg'" role="status">{{ cacheState().message }}</span>
@@ -81,6 +67,19 @@
       </div>
     </header>
 
+    <!-- Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. -->
+    @if (me()?.twoFactorRequired) {
+      <section class="tfa-required" aria-labelledby="tfa-required-title">
+        <h2 id="tfa-required-title">{{ i18n.t('tfa.required.title') }}</h2>
+        <p>{{ i18n.t('tfa.required.text') }}</p>
+        @defer {
+          <app-security-tab (done)="finishTwoFactor()" />
+        } @loading {
+          <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
+        }
+      </section>
+    }
+
     @if (showAdmin() && me(); as user) {
       <!-- Yönetim paneli ayrı bir parçada (lazy chunk): yalnızca açılınca indirilir, ilk yükleme küçük kalır. -->
       @defer {
@@ -98,6 +97,9 @@
       <main class="layout">
         <section id="match-list" class="fixtures" [class.is-open]="listOpen()" [attr.aria-label]="i18n.t('matches.aria')">
           <button type="button" class="cache-btn list-close" (click)="listOpen.set(false)" [attr.aria-label]="i18n.t('matches.closeList')">✕</button>
+          @if (!showAdmin() && routeMatchId() === null) {
+            <div class="list-date"><ng-container [ngTemplateOutlet]="dateNav" /></div>
+          }
           @if (isGuest()) {
             <div class="guest-notice" role="note">
               <svg class="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
@@ -216,3 +218,24 @@
     <app-site-footer />
   </div>
 }
+
+<!--
+  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
+  Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
+-->
+<ng-template #dateNav>
+  @if (!showAdmin() && routeMatchId() === null) {
+    @if (restricted()) {
+      <div class="date-nav">
+        <input type="date" [value]="date()" disabled [attr.aria-label]="i18n.t('date.guest')" />
+      </div>
+    } @else {
+      <div class="date-nav">
+        <!-- Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. -->
+        <button type="button" (click)="shiftDay(-1)" [disabled]="!anyDate() && date() <= range().min" [attr.aria-label]="i18n.t('date.prev')">‹</button>
+        <input type="date" [value]="date()" [attr.min]="anyDate() ? null : range().min" [attr.max]="anyDate() ? null : range().max" (change)="onDateInput($any($event.target))" [attr.aria-label]="i18n.t('date.label')" />
+        <button type="button" (click)="shiftDay(1)" [disabled]="!anyDate() && date() >= range().max" [attr.aria-label]="i18n.t('date.next')">›</button>
+      </div>
+    }
+  }
+</ng-template>

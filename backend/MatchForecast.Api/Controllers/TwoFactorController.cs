@@ -64,6 +64,11 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
     {
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
+        // Admin için 2FA zorunlu; kapatılamaz. (Telefonu kaybeden Admin'in 2FA'sını başka bir yönetici sıfırlar.)
+        if (await db.Users.Where(x => x.Id == user.Id).AnyAsync(AdminGuard.IsAdmin, ct))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
+                "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
+                "Two-step verification is mandatory for admin accounts and cannot be turned off."));
         if (!twoFactor.VerifyCode(user, request.Code, DateTimeOffset.Now))
             return InvalidCode();
 

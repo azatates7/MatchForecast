@@ -615,6 +615,11 @@ public sealed partial class AuthService(
         // Etkin yetkiler (Admin → tümü). Token'a yazılır; rol/yetki değişikliği bir sonraki token yenilemesinde yansır.
         var permissions = (await permissionResolver.ForUsersAsync([user.Id], ct))[user.Id];
 
+        // Admin için 2FA zorunlu (geçiş süresi yok): 2FA'sı kapalı Admin'in token'ına Admin rolü ve hiçbir yetki yazılmaz.
+        // /api/me twoFactorRequired döner; kullanıcı 2FA'yı açınca token yenilemesiyle yetkileri gelir.
+        if (!user.TwoFactorEnabled && roles.Remove(RoleNames.Admin))
+            permissions = [];
+
         var access = jwt.CreateAccessToken(user.Id, user.UserName, roles, permissions);
 
         var rawRefreshToken = NewToken();

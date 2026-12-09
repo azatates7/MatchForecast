@@ -25,7 +25,7 @@
         </ul>
         <div class="admin-toolbar">
           <button type="button" class="cache-btn" (click)="copyCodes()">{{ i18n.t(copied() ? 'security.copied' : 'security.copy') }}</button>
-          <button type="button" class="cache-btn" (click)="recoveryCodes.set(null)">{{ i18n.t('security.done') }}</button>
+          <button type="button" class="cache-btn" (click)="closeCodes()">{{ i18n.t('security.done') }}</button>
         </div>
       </div>
     } @else if (s.enabled) {

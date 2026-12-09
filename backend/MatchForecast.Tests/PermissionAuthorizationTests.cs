@@ -8,6 +8,7 @@ using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 
@@ -72,10 +73,14 @@ public class PermissionAuthorizationTests(WebApplicationFactory<Program> factory
         static ClaimsPrincipal Principal(params Claim[] claims) =>
             new(new ClaimsIdentity(claims, "test", JwtTokenService.NameClaimType, JwtTokenService.RoleClaimType));
 
-        var admin = Principal(new Claim(JwtTokenService.RoleClaimType, RoleNames.Admin));
+        var admin = Principal(new Claim(JwtTokenService.RoleClaimType, RoleNames.Admin), new Claim(JwtTokenService.TwoFactorClaimType, "1"));
+        // 2FA zorunluluğu öncesi üretilmiş Admin token'ı: "perm" claim'leri olsa bile yetki vermez.
+        var legacyAdmin = Principal(new Claim(JwtTokenService.RoleClaimType, RoleNames.Admin),
+            new Claim(JwtTokenService.PermissionClaimType, PermissionKeys.UsersView));
         var user = Principal(new Claim(JwtTokenService.PermissionClaimType, PermissionKeys.UsersView));
 
         Assert.True(PermissionPolicy.HasPermission(admin, "anything.added.later"));
+        Assert.False(PermissionPolicy.HasPermission(legacyAdmin, PermissionKeys.UsersView));
         Assert.True(PermissionPolicy.HasPermission(user, PermissionKeys.UsersView));
         Assert.False(PermissionPolicy.HasPermission(user, PermissionKeys.UsersManage));
     }
@@ -123,10 +128,17 @@ public class PermissionAuthorizationTests(WebApplicationFactory<Program> factory
         Assert.Equal(
             new[] { PermissionKeys.CacheClear, "reports.view", PermissionKeys.UsersView },
             await PermissionsInTokenAsync(client, "uye"));
-        // Admin: tablodaki tüm yetkiler, kendisine atanmamış olanlar dahil.
-        Assert.Equal(
-            new[] { PermissionKeys.CacheClear, "reports.view", PermissionKeys.RolesManage, PermissionKeys.UsersView },
-            await PermissionsInTokenAsync(client, "yonetici"));
+        // Admin: tablodaki tüm yetkiler, kendisine atanmamış olanlar dahil (resolver). 2FA'sı kapalı olduğu için token'a yazılmaz.
+        using (var scope = testFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var adminId = await db.Users.Where(x => x.UserName == "yonetici").Select(x => x.Id).SingleAsync();
+            var resolved = await scope.ServiceProvider.GetRequiredService<PermissionResolver>().ForUsersAsync([adminId], CancellationToken.None);
+            Assert.Equal(
+                new[] { PermissionKeys.CacheClear, "reports.view", PermissionKeys.RolesManage, PermissionKeys.UsersView },
+                resolved[adminId].Order(StringComparer.Ordinal).ToArray());
+        }
+        Assert.Empty(await PermissionsInTokenAsync(client, "yonetici"));
     }
 
     private static async Task<string[]> PermissionsInTokenAsync(HttpClient client, string userName)

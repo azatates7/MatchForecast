@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using MatchForecast.Api.Options;
+using MatchForecast.Data.Seed;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -16,6 +17,9 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
     public const string RoleClaimType = "role";
     // Etkin yetki anahtarları (ör. "users.manage"); her yetki için bir claim. PermissionPolicyProvider okur.
     public const string PermissionClaimType = "perm";
+    // Admin token'ı 2FA zorunluluğu kuralıyla üretildi işareti. AuthService Admin rolünü yalnızca 2FA'sı açık kullanıcıya
+    // yazar; bu claim'i taşımayan Admin token'ı (kural öncesi üretilmiş) PermissionPolicy'de hiçbir yetki vermez.
+    public const string TwoFactorClaimType = "mfa";
 
     // JsonWebTokenHandler thread-safe; JwtBearer (.NET 8+) doğrulamada da aynı handler'ı kullanır.
     private static readonly JsonWebTokenHandler Handler = new();
@@ -32,7 +36,10 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
             new(NameClaimType, userName),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
-        claims.AddRange(roles.Select(role => new Claim(RoleClaimType, role)));
+        var roleList = roles.ToList();
+        claims.AddRange(roleList.Select(role => new Claim(RoleClaimType, role)));
+        if (roleList.Contains(RoleNames.Admin))
+            claims.Add(new Claim(TwoFactorClaimType, "1"));
         claims.AddRange((permissions ?? []).Select(permission => new Claim(PermissionClaimType, permission)));
 
         var token = Handler.CreateToken(new SecurityTokenDescriptor

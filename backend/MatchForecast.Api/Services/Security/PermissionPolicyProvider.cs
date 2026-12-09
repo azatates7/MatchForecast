@@ -11,6 +11,7 @@ namespace MatchForecast.Api.Services.Security;
  * - Policy adı "perm:{anahtar}" (veya "perm:a|b"); PermissionPolicyProvider bu adları çalışma anında policy'ye çevirir,
  *   yani yeni bir yetki için Program.cs'e kayıt eklemek gerekmez.
  * - Kontrol token'daki "perm" claim'lerine bakar; Admin rolü her yetkiye (sonradan eklenenler dahil) sahiptir.
+ * - Admin için 2FA zorunlu: "mfa" claim'i olmayan Admin token'ı (zorunluluk öncesi üretilmiş) hiçbir yetki vermez.
  */
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
 public sealed class RequirePermissionAttribute : AuthorizeAttribute
@@ -26,8 +27,12 @@ public static class PermissionPolicy
     public static string Name(params string[] anyOf) => Prefix + string.Join(Separator, anyOf);
 
     // Controller içinde koşullu kontroller için (ör. refresh=true yalnızca forecast.refresh yetkisiyle).
-    public static bool HasPermission(ClaimsPrincipal user, string key) =>
-        user.IsInRole(RoleNames.Admin) || user.HasClaim(JwtTokenService.PermissionClaimType, key);
+    public static bool HasPermission(ClaimsPrincipal user, string key)
+    {
+        if (user.IsInRole(RoleNames.Admin))
+            return user.HasClaim(c => c.Type == JwtTokenService.TwoFactorClaimType);
+        return user.HasClaim(JwtTokenService.PermissionClaimType, key);
+    }
 
     internal static string[]? ParseKeys(string policyName) =>
         policyName.StartsWith(Prefix, StringComparison.Ordinal)

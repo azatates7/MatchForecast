@@ -124,6 +124,12 @@ export async function logout(): Promise<void> {
   if (refreshToken) await postJson('/api/auth/revoke', { refreshToken }).catch(() => undefined)
 }
 
+// Yetkiler değişince (ör. Admin 2FA'yı açtı) yeni token alınır; mevcut access token yetkileri eski haliyle taşır.
+export const renewSession = async (): Promise<boolean> => {
+  accessToken = null
+  return (await refreshAccessToken()) !== null
+}
+
 function refreshAccessToken(): Promise<string | null> {
   if (!refreshing) {
     refreshing = (async () => {

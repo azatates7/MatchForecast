@@ -5,17 +5,19 @@ using MatchForecast.Data.Entity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Redis;
 
 namespace MatchForecast.Api.Services.Accuracy;
 
 /*
  * Tahmini yapılmış ve bitmiş olması gereken maçların sonucunu toplar (match_results), isabet raporu bunu kullanır.
- * - Aday: başlama saatinin üzerinden 150 dk geçmiş, Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler
+ * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler
  *   (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı,
  *   "NS") kaydedilmez, sonraki turda tekrar sorulur.
  * - Fail-open: API-Football hatası (kota vb.) loglanır, tur atlanır; uygulamanın geri kalanı etkilenmez.
+ * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) silinir; "Son sonuçlar" 1 saat beklemez.
  * - API-Football anahtarı yoksa (testler, yerel geliştirme) hiçbir şey yapılmaz.
  */
 public sealed class ResultSettlementWorker(
@@ -25,7 +27,8 @@ public sealed class ResultSettlementWorker(
     ILogger<ResultSettlementWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan SettleAfterKickoff = TimeSpan.FromMinutes(150);
+    // Bitmemiş maç (uzatmalı/penaltılı kupa maçı vb.) kaydedilmez, sonraki turda tekrar sorulur.
+    public static readonly TimeSpan SettleAfterKickoff = TimeSpan.FromMinutes(115);
 
     private static readonly HashSet<string> Final = new(StringComparer.OrdinalIgnoreCase) { "FT", "AET", "PEN" };
     private static readonly HashSet<string> Void = new(StringComparer.OrdinalIgnoreCase) { "PST", "CANC", "ABD", "AWD", "WO" };
@@ -66,6 +69,8 @@ public sealed class ResultSettlementWorker(
                 options.Value, DateTime.Now, ct);
             if (requested > 0)
                 logger.LogInformation("Maç sonucu toplama: {Requested} maç soruldu, {Saved} sonuç kaydedildi.", requested, saved);
+            if (saved > 0)
+                await scope.ServiceProvider.GetRequiredService<IRedisCacheService>().RemoveAsync(CacheKeys.HomeAccuracy);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

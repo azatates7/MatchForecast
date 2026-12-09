@@ -120,6 +120,24 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     // ---------- ResultSettlementWorker ----------
 
     [Fact]
+    public async Task SettleAsync_AsksMatch_115MinutesAfterKickoff()
+    {
+        var now = new DateTime(2026, 11, 27, 23, 0, 0);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        db.Forecasts.AddRange(
+            Record(1, now - ResultSettlementWorker.SettleAfterKickoff), // 21:05 başladı → sorulur
+            Record(2, now.AddMinutes(-114)));                             // henüz erken
+        await db.SaveChangesAsync();
+        var provider = new FakeResultProvider(new FixtureResult(1, "FT", 1, 0, 0, 0));
+
+        var (requested, saved) = await ResultSettlementWorker.SettleAsync(db, provider, new AccuracyOptions(), now, CancellationToken.None);
+
+        Assert.Equal((1, 1), (requested, saved));
+        Assert.Equal(new[] { 1 }, provider.Requested);
+    }
+
+    [Fact]
     public async Task SettleAsync_SavesFinishedAndVoidMatches_SkipsLiveAndOld()
     {
         var now = new DateTime(2026, 11, 27, 12, 0, 0);
@@ -129,7 +147,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
             Record(1, now.AddHours(-20)),  // bitti
             Record(2, now.AddHours(-18)),  // ertelendi
             Record(3, now.AddHours(-3)),   // hâlâ canlı görünüyor
-            Record(4, now.AddHours(-1)),   // 150 dk dolmadı → sorulmaz
+            Record(4, now.AddHours(-1)),   // 115 dk dolmadı → sorulmaz
             Record(5, now.AddDays(-10)),   // LookbackDays dışında → vazgeçildi
             Record(6, now.AddHours(-30)));  // sonucu zaten var
         db.MatchResults.Add(new MatchResult { FixtureId = 6, Status = "FT", HomeGoals = 0, AwayGoals = 0 });
