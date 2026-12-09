@@ -1,13 +1,15 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { MatchSummary } from '../core/types';
+import type { FeaturedOutcome, MatchSummary } from '../core/types';
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
-import { timeZoneNote } from '../core/home';
+import { initialsHue, teamInitials, timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
+  imports: [NgTemplateOutlet],
   templateUrl: './match-list.html',
 })
 export class MatchList {
@@ -33,6 +35,13 @@ export class MatchList {
   readonly favoriteGuest = input(false);
   /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
   readonly day = input<string>();
+  /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
+  readonly outcomes = input<ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>>(new Map());
+  /** Katlanmış ligler (başlık metni); başlığa tıklanınca toggleLeague yayılır (App kaydeder). */
+  readonly collapsedLeagues = input<ReadonlySet<string>>(new Set());
+  /** Arama yapılırken katlanmış ligler de açık gösterilir (sonuç gizlenmesin). */
+  readonly expandAll = input(false);
+  readonly toggleLeague = output<string>();
 
   // İstanbul dışı saat dilimindeyse "Berlin (GMT+1)"; Türkiye'de null (not yok).
   protected readonly zone = timeZoneNote();
@@ -60,13 +69,30 @@ export class MatchList {
   protected showStar(m: MatchSummary): boolean {
     return (this.canFavorite() || this.favoriteGuest()) && (!isFinished(m) || this.favoriteIds().has(m.id));
   }
-  // Takım logosu (API-Football id'sinden); yüklenemezse gizlenir (hideLogo).
+  // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yerine renkli baş harf rozeti (core/home initialsHue).
   protected readonly logo = teamLogo;
+  protected readonly initials = teamInitials;
+  protected initialsColor(name: string): string {
+    return `hsl(${initialsHue(name)} 45% 38%)`;
+  }
+  // Yüklenemeyen logo adresleri: o takımda rozet gösterilir.
+  protected readonly failedLogos = signal<ReadonlySet<string>>(new Set());
+
+  // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
+  protected isOpen(league: string, items: MatchSummary[]): boolean {
+    return this.expandAll() || !this.collapsedLeagues().has(league) || items.some(m => m.id === this.selectedId());
+  }
+
+  // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  protected odds(m: MatchSummary): Pick<FeaturedOutcome, 'home' | 'draw' | 'away'> | null {
+    const o = this.outcomes().get(m.id);
+    return o && !isFinished(m) ? o : null;
+  }
   // Skoru değişen canlı maç satırı birkaç saniye parlar.
   protected readonly goals = goalFlash(() => this.matches());
 
-  protected hideLogo(e: Event): void {
-    (e.target as HTMLElement).style.visibility = 'hidden';
+  protected logoFailed(src: string): void {
+    this.failedLogos.update(set => new Set(set).add(src));
   }
   protected readonly liveScore = liveScore;
 

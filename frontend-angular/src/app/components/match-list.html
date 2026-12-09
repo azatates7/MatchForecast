@@ -21,8 +21,16 @@
       <p class="tz-note">{{ i18n.t('tz.note', { zone: z }) }}</p>
     }
     @for (g of groups(); track g.league) {
+      @let open = isOpen(g.league, g.items);
       <div class="league">
-        <h2 class="league-name">{{ g.league }}</h2>
+        <h2 class="league-name">
+          <button type="button" class="league-toggle" [attr.aria-expanded]="open" [title]="i18n.t('matches.leagueToggle')" (click)="toggleLeague.emit(g.league)">
+            <span>{{ g.league }}</span>
+            <span class="league-count">{{ i18n.t('matches.leagueCount', { n: g.items.length }) }}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </h2>
+        @if (open) {
         <ul>
           @for (m of g.items; track m.id) {
             <li class="match-row">
@@ -40,8 +48,17 @@
                   <span class="match-time">{{ time(m.kickoff) }}</span>
                 }
                 <span class="match-teams">
-                  <span class="match-team">@if (logo(m.homeTeamId); as src) {<img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hideLogo($event)" />}<span>{{ m.homeTeam }}@if (showTeamIds() && m.homeTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.homeTeamId }}</span>}</span></span>
-                  <span class="match-team">@if (logo(m.awayTeamId); as src) {<img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hideLogo($event)" />}<span>{{ m.awayTeam }}@if (showTeamIds() && m.awayTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.awayTeamId }}</span>}</span></span>
+                  <span class="match-team"><ng-container *ngTemplateOutlet="teamLogo; context: { src: logo(m.homeTeamId), name: m.homeTeam }" /><span>{{ m.homeTeam }}@if (showTeamIds() && m.homeTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.homeTeamId }}</span>}</span></span>
+                  <span class="match-team"><ng-container *ngTemplateOutlet="teamLogo; context: { src: logo(m.awayTeamId), name: m.awayTeam }" /><span>{{ m.awayTeam }}@if (showTeamIds() && m.awayTeamId != null) {<span class="team-id" [title]="i18n.t('matches.teamIdTitle')">#{{ m.awayTeamId }}</span>}</span></span>
+                  @if (odds(m); as o) {
+                    <span class="match-odds" role="img"
+                      [attr.aria-label]="i18n.t('matches.oddsAria', { home: i18n.pct(o.home), draw: i18n.pct(o.draw), away: i18n.pct(o.away) })"
+                      [title]="'1 ' + i18n.pct(o.home) + ' · X ' + i18n.pct(o.draw) + ' · 2 ' + i18n.pct(o.away)">
+                      <i class="seg-home" [style.flex-grow]="o.home"></i>
+                      <i class="seg-draw" [style.flex-grow]="o.draw"></i>
+                      <i class="seg-away" [style.flex-grow]="o.away"></i>
+                    </span>
+                  }
                 </span>
                 @if (liveScore(m); as score) {
                   <span class="match-score" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">
@@ -68,7 +85,17 @@
             </li>
           }
         </ul>
+        }
       </div>
     }
   </div>
 }
+
+<!-- Logo; adres yoksa ya da yüklenemezse baş harf rozeti (renk takım adından: aynı takım hep aynı renk). -->
+<ng-template #teamLogo let-src="src" let-name="name">
+  @if (src && !failedLogos().has(src)) {
+    <img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(src)" />
+  } @else {
+    <span class="match-ini" aria-hidden="true" [style.background]="initialsColor(name)">{{ initials(name) }}</span>
+  }
+</ng-template>

@@ -54,6 +54,36 @@ export function favouriteOutcome(o: { home: number; draw: number; away: number }
 export const teamInitials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR')
 
+// Baş harf rozetinin rengi (maç listesi, logo yokken): takım adından türetilir, aynı takım hep aynı renkte görünür.
+export function initialsHue(name: string): number {
+  let h = 0
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) % 360
+  return h
+}
+
+/*
+ * Maç listesinde katlanmış ligler: tarayıcıda hatırlanır (yalnızca bu cihaz; sunucuya gitmez). Okunamazsa / yazılamazsa
+ * (gizli mod, kota) hepsi açık başlar.
+ */
+const COLLAPSED_LEAGUES_KEY = 'matchforecast.collapsedLeagues'
+
+export function readCollapsedLeagues(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(COLLAPSED_LEAGUES_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function writeCollapsedLeagues(leagues: Iterable<string>): void {
+  try {
+    localStorage.setItem(COLLAPSED_LEAGUES_KEY, JSON.stringify([...leagues]))
+  } catch {
+    // Depolama kapalıysa tercih yalnızca bu oturumda geçerli olur.
+  }
+}
+
 // İsabet şeridindeki oran (tam sayı); örnek azsa (backend null döner) şerit gösterilmez.
 export const accuracyRate = (s: AccuracySummary | null): number | null =>
   s?.pickHitRate == null ? null : Math.round(s.pickHitRate)

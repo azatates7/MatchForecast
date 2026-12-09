@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import GuestFavoriteNote from './components/GuestFavoriteNote'
 import NotifySettings from './components/NotifySettings'
 import { hasPermission, type MeResponse } from './types'
-import type { ForecastResult, MatchSummary } from './types'
+import type { FeaturedOutcome, ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
 import MatchList from './components/MatchList'
 import ForecastPanel from './components/ForecastPanel'
@@ -20,7 +20,7 @@ import LanguageToggle from './components/LanguageToggle'
 import AdminPanel from './components/AdminPanel'
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { dayLabel, userInitials } from './Home'
+import { dayLabel, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
@@ -117,6 +117,14 @@ export default function App() {
   // "Günün seçilen maçları": yalnızca analizi hazır (✓) maçlar; arama ve lig filtresiyle birlikte uygulanır.
   // "Günün popüler maçları" filtresi açık başlar (ana sayfa önce popüler maçları gösterir); düğmeyle tüm maçlara geçilir.
   const [onlyPicked, setOnlyPicked] = useState(true)
+  // "Favorilerim": yalnızca yıldızlı maçlar. Popüler filtresiyle birlikte açık olmaz (biri seçilince diğeri kapanır).
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
+  // Katlanmış ligler (maç listesi); tarayıcıda hatırlanır.
+  const [collapsedLeagues, setCollapsedLeagues] = useState<ReadonlySet<string>>(() => new Set(readCollapsedLeagues()))
+  // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
+  // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (opened).
+  const [featured, setFeatured] = useState<FeaturedOutcome[] | null>(null)
+  const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<number, ForecastResult['outcomes']>>(() => new Map())
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
@@ -275,11 +283,44 @@ export default function App() {
   const pickedCount = useMemo(() => filtered.filter(m => picked.has(m.id)).length, [filtered, picked])
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
-  const pickedFilter = onlyPicked && !isGuest
+  const favoritesFilter = onlyFavorites && !restricted
+  const pickedFilter = onlyPicked && !isGuest && !favoritesFilter
+  const favoritesCount = useMemo(() => filtered.filter(m => favoriteMatches.has(m.id)).length, [filtered, favoriteMatches])
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   const shown = useMemo(
-    () => (pickedFilter ? filtered.filter(m => picked.has(m.id) || favoriteMatches.has(m.id)) : filtered),
-    [filtered, picked, pickedFilter, favoriteMatches])
+    () => (favoritesFilter ? filtered.filter(m => favoriteMatches.has(m.id))
+      : pickedFilter ? filtered.filter(m => picked.has(m.id) || favoriteMatches.has(m.id)) : filtered),
+    [filtered, picked, pickedFilter, favoritesFilter, favoriteMatches])
+
+  const toggleLeagueOpen = (league: string) => setCollapsedLeagues(prev => {
+    const next = new Set(prev)
+    if (!next.delete(league)) next.add(league)
+    writeCollapsedLeagues(next)
+    return next
+  })
+
+  useEffect(() => {
+    if (!loggedIn || isGuest) {
+      setFeatured([])
+      return
+    }
+    setFeatured(null)
+    let cancelled = false
+    getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => { if (!cancelled) setFeatured([]) })
+    return () => { cancelled = true }
+  }, [date, isGuest, loggedIn])
+
+  // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
+  useEffect(() => {
+    if (forecast) setOpenedOutcomes(prev => (prev.get(forecast.match.id) === forecast.outcomes ? prev : new Map(prev).set(forecast.match.id, forecast.outcomes)))
+  }, [forecast])
+
+  const outcomeMap = useMemo(() => {
+    const map = new Map<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>()
+    for (const o of featured ?? []) map.set(o.fixtureId, o)
+    for (const [id, o] of openedOutcomes) map.set(id, o)
+    return map
+  }, [featured, openedOutcomes])
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -661,14 +702,27 @@ export default function App() {
             {!isGuest && (
               <button
                 type="button"
-                className={`picked-toggle${onlyPicked ? ' is-active' : ''}`}
-                aria-pressed={onlyPicked}
+                className={`picked-toggle${pickedFilter ? ' is-active' : ''}`}
+                aria-pressed={pickedFilter}
                 title={t('matches.pickedHint')}
-                onClick={() => setOnlyPicked(v => !v)}
+                onClick={() => { setOnlyPicked(!pickedFilter); setOnlyFavorites(false) }}
               >
                 <span className="match-analyzed" aria-hidden="true">✓</span>
                 {t('matches.picked')}
                 <span className="picked-count">{pickedCount}</span>
+              </button>
+            )}
+            {!restricted && (
+              <button
+                type="button"
+                className={`picked-toggle favorites-toggle${favoritesFilter ? ' is-active' : ''}`}
+                aria-pressed={favoritesFilter}
+                title={t('matches.favoritesHint')}
+                onClick={() => { setOnlyFavorites(!favoritesFilter); if (!favoritesFilter) setOnlyPicked(false) }}
+              >
+                <span className="fav-icon" aria-hidden="true">★</span>
+                {t('matches.favorites')}
+                <span className="picked-count">{favoritesCount}</span>
               </button>
             )}
             {pushNote && <PushNote result={pushNote} onClose={() => setPushNote(null)} />}
@@ -682,13 +736,17 @@ export default function App() {
               onSelect={selectMatch}
               fetchedAt={fetchedAt}
               now={now}
-              emptyText={pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
+              emptyText={favoritesFilter ? t('matches.favoritesEmpty') : pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
               favoriteIds={favoriteMatches}
               /* Misafirde favori yok: yıldız soluk görünür, dokununca üyelik notu çıkar. */
               onToggleFavorite={isGuest ? () => setGuestFavNote(true) : restricted ? undefined : toggleFavoriteMatch}
               favoriteGuest={isGuest}
+              outcomes={outcomeMap}
+              collapsedLeagues={collapsedLeagues}
+              onToggleLeague={toggleLeagueOpen}
+              expandAll={query.trim() !== ''}
             />
           </section>
           {listOpen && <button type="button" className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}
@@ -701,7 +759,7 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
             {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
-              <HomePanel date={date} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} linkRecent={!isGuest} onSelect={selectMatch} />
+              <HomePanel outcomes={featured} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} linkRecent={!isGuest} onSelect={selectMatch} />
             ) : (
               // Maç ayrıntısı + liginin puan durumu (geniş ekranda sağda, dar ekranda altta; lig usulü değilse görünmez)
               <div className="match-view">

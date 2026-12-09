@@ -6,9 +6,10 @@ import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
-  LOADING_STEPS, forecastReasons, loadingStepIndex, shareScore, type ForecastReason
+  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, shareScore, type ForecastReason
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
+import { ringDash } from '../Home'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
 import { analysisClosed, finalScore, isFinished, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
@@ -627,20 +628,56 @@ function reasonText(r: ForecastReason, t: Translate, locale: string): string {
   }
 }
 
-// Özetin altında "Neden bu tahmin?" kutusu: en belirgin 3 bilgi; başlık satırında Paylaş. Ayrıntılar aşağıda katlanır bölümde.
-function Reasons({ f }: { f: ForecastResult }) {
-  const { t, locale } = useI18n()
+/*
+ * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor), sağda
+ * "Neden bu tahmin?" en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
+ * katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
+ */
+const RING_R = 30
+
+function Highlight({ f }: { f: ForecastResult }) {
+  const { t, locale, loc, pct } = useI18n()
   const reasons = forecastReasons(f)
-  if (reasons.length === 0) return null
+  const top = f.predictions[0]
+  const score = shareScore(f)
+  if (!top && reasons.length === 0) return null
   return (
-    <section className="reasons">
-      <div className="reasons-head">
-        <h3 className="section-title">{t('reasons.title')}</h3>
+    <section className={`highlight${top && reasons.length > 0 ? '' : ' is-single'}`}>
+      <div className="highlight-head">
+        <p className="highlight-kicker">{t(top ? 'highlight.title' : 'reasons.title')}</p>
         <ShareButton f={f} />
       </div>
-      <ul>
-        {reasons.map(r => <li key={r.kind}>{reasonText(r, t, locale)}</li>)}
-      </ul>
+      {top && (
+        <div className="highlight-top">
+          <svg className="highlight-ring" viewBox="0 0 76 76" role="img" aria-label={t('forecast.probabilityAria', { p: pct(top.confidence) })}>
+            <circle className="highlight-ring-bg" cx="38" cy="38" r={RING_R} />
+            <circle className="highlight-ring-fill" cx="38" cy="38" r={RING_R} strokeDasharray={ringDash(top.confidence, 100, RING_R)} />
+            <text x="38" y="43" textAnchor="middle">{pct(top.confidence)}</text>
+          </svg>
+          <div>
+            <p className="highlight-pick">{loc(top.label)}</p>
+            <p className="highlight-meta">
+              {[score ? t('highlight.score', { score }) : null, f.predictions.length > 1 ? t('highlight.ofN', { n: f.predictions.length }) : null]
+                .filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
+      )}
+      {reasons.length > 0 && (
+        <div className="highlight-reasons">
+          {top && <h3 className="section-title">{t('reasons.title')}</h3>}
+          <ul className="reason-list">
+            {reasons.map(r => (
+              <li key={r.kind}>
+                <span className="reason-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={REASON_ICONS[r.kind]} /></svg>
+                </span>
+                <span>{reasonText(r, t, locale)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
@@ -877,7 +914,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             : updatedBeforeMatch(forecast) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(forecast.generatedAt) })}</p>}
           {summary && <p className="summary">{summary}</p>}
           <PeriodSummaries f={forecast} />
-          <Reasons f={forecast} />
+          <Highlight f={forecast} />
 
           <details className="forecast-details" open={detailsOpen}>
             <summary>{t('details.title')}<span className="forecast-details-hint">{t('details.hint')}</span></summary>

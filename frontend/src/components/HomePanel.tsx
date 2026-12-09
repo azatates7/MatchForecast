@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getAccuracySummary, getFeatured } from '../api'
+import { getAccuracySummary } from '../api'
 import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
@@ -20,7 +20,8 @@ const STEPS: [MessageKey, MessageKey][] = [
 ]
 
 interface Props {
-  date: string
+  // Hazır tahminlerin 1/X/2 olasılıkları (App çeker; maç listesindeki şerit de kullanır). null: yükleniyor.
+  outcomes: FeaturedOutcome[] | null
   matches: MatchSummary[]
   now: number
   // Listenin son çekilme zamanı: canlı dakika yenilemeler arasında da ilerlesin (minuteLabel).
@@ -32,22 +33,9 @@ interface Props {
   onSelect: (id: number) => void
 }
 
-export default function HomePanel({ date, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
+export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
   const { t, pct, locale } = useI18n()
-  // null: yükleniyor (kart iskeletleri gösterilir)
-  const [outcomes, setOutcomes] = useState<FeaturedOutcome[] | null>(null)
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
-
-  useEffect(() => {
-    if (!showFeatured) {
-      setOutcomes([])
-      return
-    }
-    setOutcomes(null)
-    let cancelled = false
-    getFeatured(date).then(data => { if (!cancelled) setOutcomes(data) }).catch(() => { if (!cancelled) setOutcomes([]) })
-    return () => { cancelled = true }
-  }, [date, showFeatured])
 
   useEffect(() => {
     let cancelled = false

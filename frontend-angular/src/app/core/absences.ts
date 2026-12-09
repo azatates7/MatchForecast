@@ -488,6 +488,15 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   return reasons.slice(0, MAX_REASONS)
 }
 
+// "Neden bu tahmin?" maddelerinin simgeleri: 24×24 SVG yolu (çizgi ile çizilir, renk CSS'ten). Her iki uygulamada aynı.
+export const REASON_ICONS: Record<ForecastReason['kind'], string> = {
+  favorite: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
+  form: 'M3 17l6-6 4 4 7-7M14 8h6v6',
+  absences: 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
+  squadValue: 'M17.5 6.6a6.5 6.5 0 1 0 0 10.8M4 10h9.5M4 14h9.5',
+  position: 'M4 20h16M7 20v-6M12 20V8M17 20v-9',
+}
+
 // Paylaşım metnindeki muhtemel maç sonu skoru: ekrandaki "Maç sonucu … · en olası 2-1" ile aynı (sonuçla uyumlu skor).
 export const shareScore = (f: ForecastResult): string | null =>
   periodSummaries(f).find(p => p.period === 'fullTime')?.score ?? null

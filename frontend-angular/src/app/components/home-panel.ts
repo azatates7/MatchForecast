@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, input, output, signal, type OnInit } from '@angular/core';
+import { Component, computed, inject, input, output, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { getAccuracySummary, getFeatured } from '../core/api';
+import { getAccuracySummary } from '../core/api';
 import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
@@ -18,7 +18,8 @@ import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } fr
 })
 export class HomePanel implements OnInit {
   protected readonly i18n = inject(I18nService);
-  readonly date = input.required<string>();
+  // Hazır tahminlerin 1/X/2 olasılıkları (App çeker; maç listesindeki şerit de kullanır). null: yükleniyor.
+  readonly outcomes = input<FeaturedOutcome[] | null>(null);
   readonly matches = input.required<MatchSummary[]>();
   readonly now = input.required<number>();
   // Listenin son çekilme zamanı: canlı dakika yenilemeler arasında da ilerlesin (minuteLabel).
@@ -36,8 +37,6 @@ export class HomePanel implements OnInit {
     ['home.step3Title', 'home.step3Text'],
   ];
 
-  // null: yükleniyor (kart iskeletleri gösterilir)
-  private readonly outcomes = signal<FeaturedOutcome[] | null>(null);
   protected readonly featuredLoading = computed(() => this.showFeatured() && this.outcomes() === null);
   protected readonly skeletons = Array.from({ length: FEATURED_COUNT }, (_, i) => i);
   protected readonly favourite = favouriteOutcome;
@@ -63,20 +62,6 @@ export class HomePanel implements OnInit {
 
   protected readonly initials = teamInitials;
   protected readonly round = Math.round;
-
-  constructor() {
-    effect(onCleanup => {
-      const date = this.date();
-      if (!this.showFeatured()) {
-        this.outcomes.set([]);
-        return;
-      }
-      this.outcomes.set(null);
-      let cancelled = false;
-      getFeatured(date).then(data => { if (!cancelled) this.outcomes.set(data); }).catch(() => { if (!cancelled) this.outcomes.set([]); });
-      onCleanup(() => { cancelled = true; });
-    });
-  }
 
   ngOnInit() {
     getAccuracySummary().then(data => this.summary.set(data)).catch(() => {});

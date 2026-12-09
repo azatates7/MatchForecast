@@ -6,9 +6,10 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, type ForecastReason,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
+import { ringDash } from '../core/home';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
@@ -118,6 +119,17 @@ export class ForecastPanel {
    * Reasons. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
    */
   protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;
+
+  // Öne çıkan tahmin kartı: olasılık halkası (yarıçap, core/home ringDash) ve "Muhtemel skor 2-1 · 10 tahminin en güçlüsü".
+  protected readonly ringR = 30;
+  protected readonly ringDash = ringDash;
+  protected readonly reasonIcons = REASON_ICONS;
+  protected highlightMeta(f: ForecastResult): string {
+    const score = shareScore(f);
+    const n = f.predictions.length;
+    return [score ? this.i18n.t('highlight.score', { score }) : null, n > 1 ? this.i18n.t('highlight.ofN', { n }) : null]
+      .filter(Boolean).join(' · ');
+  }
 
   protected reasons(f: ForecastResult): { kind: ForecastReason['kind']; text: string }[] {
     return forecastReasons(f).map(r => ({ kind: r.kind, text: this.reasonText(r) }));

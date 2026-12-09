@@ -1,8 +1,9 @@
-import type { MatchSummary } from '../types'
+import { useState } from 'react'
+import type { FeaturedOutcome, MatchSummary } from '../types'
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
-import { timeZoneNote } from '../Home'
+import { initialsHue, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -28,6 +29,13 @@ interface Props {
   onToggleFavorite?: (id: number) => void
   /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
   day?: string
+  /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
+  outcomes?: ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>
+  /** Katlanmış ligler (başlık metni). onToggleLeague yoksa başlık düz metindir, ligler hep açıktır. */
+  collapsedLeagues?: ReadonlySet<string>
+  onToggleLeague?: (league: string) => void
+  /** Arama yapılırken katlanmış ligler de açık gösterilir (sonuç gizlenmesin). */
+  expandAll?: boolean
 }
 
 /*
@@ -40,8 +48,8 @@ const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day }: Props) {
-  const { t, locale } = useI18n()
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false }: Props) {
+  const { t, locale, pct } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
   // İlk yüklemede yazı yerine listenin iskeleti (lig başlığı + satırlar); ekran okuyucu yine "Maçlar yükleniyor" duyar.
@@ -66,11 +74,20 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
     .sort((a, b) => Number(b[1].some(m => carriedOver(m, day))) - Number(a[1].some(m => carriedOver(m, day))))
   const teamId = (id?: number | null) => showTeamIds && id != null
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
-  // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yer kaplamadan gizlenir.
-  const logo = (id?: number | null) => {
-    const src = teamLogo(id)
-    return src && <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer"
-      onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+  // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yerine renkli baş harf rozeti (Home.initialsHue).
+  const logo = (id: number | null | undefined, name: string) => <TeamLogo src={teamLogo(id)} name={name} />
+  // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  const odds = (m: MatchSummary) => {
+    const o = outcomes?.get(m.id)
+    if (!o || isFinished(m)) return null
+    const label = t('matches.oddsAria', { home: pct(o.home), draw: pct(o.draw), away: pct(o.away) })
+    return (
+      <span className="match-odds" role="img" aria-label={label} title={`1 ${pct(o.home)} · X ${pct(o.draw)} · 2 ${pct(o.away)}`}>
+        <i className="seg-home" style={{ flexGrow: o.home }} />
+        <i className="seg-draw" style={{ flexGrow: o.draw }} />
+        <i className="seg-away" style={{ flexGrow: o.away }} />
+      </span>
+    )
   }
 
   // İstanbul dışı saat diliminde: saatlerin yerel olduğunu belirten not (Home.timeZoneNote).
@@ -79,15 +96,26 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   return (
     <div className="match-groups">
       {zone && <p className="tz-note">{t('tz.note', { zone })}</p>}
-      {groups.map(([league, items]) => (
+      {groups.map(([league, items]) => {
+        // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
+        const open = expandAll || !collapsedLeagues?.has(league) || items.some(m => m.id === selectedId)
+        return (
         <div key={league} className="league">
-          <h2 className="league-name">{league}</h2>
-          <ul>
+          <h2 className="league-name">
+            {onToggleLeague ? (
+              <button type="button" className="league-toggle" aria-expanded={open} title={t('matches.leagueToggle')} onClick={() => onToggleLeague(league)}>
+                <span>{league}</span>
+                <span className="league-count">{t('matches.leagueCount', { n: items.length })}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+            ) : league}
+          </h2>
+          {open && <ul>
             {items.map(m => {
               const live = isLive(m)
               const score = liveScore(m)
               return (
-                <li key={m.id}>
+                <li key={m.id} className="match-row">
                   <button
                     type="button"
                     className={`match${m.id === selectedId ? ' is-selected' : ''}${goals.has(m.id) ? ' is-goal' : ''}`}
@@ -102,8 +130,9 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span className="match-time">{time(m.kickoff, locale)}</span>
                     )}
                     <span className="match-teams">
-                      <span className="match-team">{logo(m.homeTeamId)}<span>{m.homeTeam}{teamId(m.homeTeamId)}</span></span>
-                      <span className="match-team">{logo(m.awayTeamId)}<span>{m.awayTeam}{teamId(m.awayTeamId)}</span></span>
+                      <span className="match-team">{logo(m.homeTeamId, m.homeTeam)}<span>{m.homeTeam}{teamId(m.homeTeamId)}</span></span>
+                      <span className="match-team">{logo(m.awayTeamId, m.awayTeam)}<span>{m.awayTeam}{teamId(m.awayTeamId)}</span></span>
+                      {odds(m)}
                     </span>
                     {score && (
                       <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>
@@ -122,11 +151,20 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                 </li>
               )
             })}
-          </ul>
+          </ul>}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
+}
+
+// Logo; adres yoksa ya da yüklenemezse baş harf rozeti (renk takım adından: aynı takım hep aynı renk).
+function TeamLogo({ src, name }: { src: string | null; name: string }) {
+  const [failed, setFailed] = useState(false)
+  if (src && !failed)
+    return <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  return <span className="match-ini" aria-hidden="true" style={{ background: `hsl(${initialsHue(name)} 45% 38%)` }}>{teamInitials(name)}</span>
 }
 
 // Favori yıldızı: dolu = favori. Kadrolar açıklanınca ve maç başlayınca bildirim gider (ilk dokunuşta izin istenir).

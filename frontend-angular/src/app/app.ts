@@ -1,12 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild, HostListener, type ElementRef } from '@angular/core';
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
+import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { dayLabel, userInitials } from './core/home';
+import { dayLabel, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
-import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
+import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
 import { ForecastPanel } from './components/forecast-panel';
@@ -125,6 +125,20 @@ export class App {
   protected readonly visibleAnalyzed = computed(() => (this.isAdmin() ? this.analyzed() : App.NoneAnalyzed));
   // "Günün popüler maçları" filtresi açık başlar (ana sayfa önce popüler maçları gösterir); düğmeyle tüm maçlara geçilir.
   protected readonly onlyPicked = signal(true);
+  // "Favorilerim": yalnızca yıldızlı maçlar. Popüler filtresiyle birlikte açık olmaz (biri seçilince diğeri kapanır).
+  protected readonly onlyFavorites = signal(false);
+  // Katlanmış ligler (maç listesi); tarayıcıda hatırlanır.
+  protected readonly collapsedLeagues = signal<ReadonlySet<string>>(new Set(readCollapsedLeagues()));
+  // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
+  // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (openedOutcomes).
+  protected readonly featured = signal<FeaturedOutcome[] | null>(null);
+  private readonly openedOutcomes = signal<ReadonlyMap<number, ForecastResult['outcomes']>>(new Map());
+  protected readonly outcomeMap = computed(() => {
+    const map = new Map<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>();
+    for (const o of this.featured() ?? []) map.set(o.fixtureId, o);
+    for (const [id, o] of this.openedOutcomes()) map.set(id, o);
+    return map;
+  });
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   private readonly picked = signal<ReadonlySet<number>>(new Set());
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
@@ -213,10 +227,54 @@ export class App {
   protected readonly pickedCount = computed(() => this.filtered().filter(m => this.picked().has(m.id)).length);
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
-  protected readonly pickedFilter = computed(() => this.onlyPicked() && !this.isGuest());
+  protected readonly favoritesFilter = computed(() => this.onlyFavorites() && !this.restricted());
+  protected readonly pickedFilter = computed(() => this.onlyPicked() && !this.isGuest() && !this.favoritesFilter());
+  protected readonly favoritesCount = computed(() => this.filtered().filter(m => this.favoriteMatches().has(m.id)).length);
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   protected readonly shown = computed(() =>
-    this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
+    this.favoritesFilter() ? this.filtered().filter(m => this.favoriteMatches().has(m.id))
+      : this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
+
+  protected togglePicked() {
+    this.onlyPicked.set(!this.pickedFilter());
+    this.onlyFavorites.set(false);
+  }
+
+  protected toggleFavorites() {
+    const on = !this.favoritesFilter();
+    this.onlyFavorites.set(on);
+    if (on) this.onlyPicked.set(false);
+  }
+
+  protected toggleLeagueOpen(league: string) {
+    const next = new Set(this.collapsedLeagues());
+    if (!next.delete(league)) next.add(league);
+    writeCollapsedLeagues(next);
+    this.collapsedLeagues.set(next);
+  }
+
+  // Öne çıkan maç olasılıkları: gün değişince (veya giriş / misafir durumu değişince) yeniden alınır; AI çağırmaz.
+  private readonly featuredLoader = effect(onCleanup => {
+    const date = this.date();
+    if (!this.loggedIn() || this.isGuest()) {
+      this.featured.set([]);
+      return;
+    }
+    this.featured.set(null);
+    let cancelled = false;
+    getFeatured(date).then(data => { if (!cancelled) this.featured.set(data); }).catch(() => { if (!cancelled) this.featured.set([]); });
+    onCleanup(() => { cancelled = true; });
+  });
+
+  // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
+  private readonly openedOutcomeTracker = effect(() => {
+    const f = this.forecast();
+    if (!f) return;
+    untracked(() => {
+      if (this.openedOutcomes().get(f.match.id) !== f.outcomes)
+        this.openedOutcomes.set(new Map(this.openedOutcomes()).set(f.match.id, f.outcomes));
+    });
+  });
 
   /*
    * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen

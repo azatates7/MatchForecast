@@ -1205,9 +1205,34 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-bar-legend .is-fav { padding: 0 0.35rem; border-radius: 99px; background: color-mix(in srgb, var(--pitch) 18%, transparent); color: var(--ink); }
 .home-bar-legend .is-fav b { color: var(--pitch); }
 
-/* Maç listesi logoları (yüklenemezse gizlenir). */
+/* Maç listesi logoları; logo yoksa ya da yüklenemezse yerine renkli baş harf rozeti (renk takım adından, Home.initialsHue). */
 .match-team { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .match-logo { width: 1.1rem; height: 1.1rem; object-fit: contain; flex: none; }
+.match-ini {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%;
+  color: #fff; font-size: 0.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
+}
+
+/* Hazır tahmini olan maçta takımların altında 1-X-2 olasılık şeridi (ana sayfa kartlarındaki renkler). */
+.match-odds { display: flex; gap: 2px; height: 4px; max-width: 14rem; margin-top: 0.35rem; border-radius: 2px; overflow: hidden; }
+.match-odds > i { display: block; min-width: 3px; }
+/* Saat, skor ve sayılar sabit genişlikli rakamla: alt alta hizalı, canlı skor değişince satır kaymaz. */
+.match-time, .match-score, .match-teams, .league-count { font-variant-numeric: tabular-nums; }
+
+/* Katlanır lig başlığı: maç sayısı ve ok; katlanan ligler tarayıcıda hatırlanır (Home.readCollapsedLeagues). */
+.league-toggle {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.1rem 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.league-toggle:hover, .league-toggle:focus-visible { color: var(--ink); }
+.league-count { margin-left: auto; font-weight: 500; }
+.league-toggle svg { flex: none; width: 0.9rem; height: 0.9rem; transition: transform 0.15s; }
+.league-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .league-toggle svg { transition: none; } }
+
+/* "Favorilerim": yalnızca yıldızlı maçlar (popüler maçlar filtresinin altında, ikisinden biri seçilir). */
+.picked-toggle + .picked-toggle { margin-top: -0.5rem; }
+.favorites-toggle .fav-icon { color: var(--card); line-height: 1; }
 .admin-only-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
 .match-stats-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
 .match-stat-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.4rem 0; }
@@ -1484,12 +1509,39 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .rating-motm ~ .rating-red { top: 0.55rem; }
 .rating-motm-inline { flex: none; color: #f2b705; font-size: 0.95rem; line-height: 1; }
 
-/* "Neden bu tahmin?": özetin altında en belirgin 3 bilgi; paylaş düğmesi başlık satırında. */
-.reasons { margin: -0.5rem 0 1.5rem; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--pitch); border-radius: 8px; }
-.reasons-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.reasons .section-title { margin: 0; font-size: 1.05rem; }
-.reasons ul { margin: 0.45rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
-.reasons li::marker { color: var(--pitch); }
+/*
+ * Öne çıkan tahmin + "Neden bu tahmin?" tek kartta (özetin altında; paylaşılan alan): solda en güçlü tahmin, olasılık halkası
+ * ve muhtemel skor, sağda simgeli en belirgin 3 bilgi; Paylaş kartın başlık satırında. Dar ekranda alt alta.
+ */
+.highlight {
+  display: grid; grid-template-columns: minmax(15rem, 0.85fr) 1.15fr; margin: -0.5rem 0 1.5rem;
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--pitch); border-radius: 8px;
+}
+.highlight-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 1rem 0; }
+.highlight-kicker { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.highlight-top { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem 1rem; min-width: 0; }
+.highlight-ring { flex: none; width: 4.6rem; height: 4.6rem; }
+.highlight-ring circle { fill: none; stroke-width: 7; }
+.highlight-ring-bg { stroke: var(--line); }
+.highlight-ring-fill { stroke: var(--pitch); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.highlight-ring text { fill: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.highlight-pick { margin: 0; font-family: var(--font-display); font-size: 1.45rem; line-height: 1.2; }
+.highlight-meta { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.88rem; }
+.highlight-reasons { padding: 0.75rem 1rem 1rem; border-left: 1px solid var(--line); min-width: 0; }
+.highlight-reasons .section-title { margin: 0 0 0.5rem; font-size: 1rem; }
+.highlight.is-single { grid-template-columns: 1fr; }
+.highlight.is-single .highlight-reasons { border-left: 0; }
+.reason-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.reason-list li { display: flex; align-items: flex-start; gap: 0.55rem; line-height: 1.4; }
+.reason-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem;
+  border-radius: 6px; background: var(--pitch-soft); color: var(--pitch);
+}
+.reason-icon svg { width: 0.95rem; height: 0.95rem; }
+@media (max-width: 900px) {
+  .highlight { grid-template-columns: 1fr; }
+  .highlight-reasons { border-left: 0; border-top: 1px solid var(--line); }
+}
 
 /* Paylaş düğmesi (Web Share; yoksa bağlantıyı kopyalar) */
 .share-btn {
