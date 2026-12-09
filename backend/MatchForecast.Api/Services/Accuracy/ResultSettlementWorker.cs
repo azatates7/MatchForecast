@@ -24,7 +24,8 @@ public sealed class ResultSettlementWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<AccuracyOptions> options,
     IOptions<OddsProviderOptions> oddsOptions,
-    ILogger<ResultSettlementWorker> logger) : BackgroundService
+    ILogger<ResultSettlementWorker> logger,
+    TimeProvider clock) : BackgroundService
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(2);
     // Bitmemiş maç (uzatmalı/penaltılı kupa maçı vb.) kaydedilmez, sonraki turda tekrar sorulur.
@@ -66,7 +67,7 @@ public sealed class ResultSettlementWorker(
             var (requested, saved) = await SettleAsync(
                 scope.ServiceProvider.GetRequiredService<AppDbContext>(),
                 scope.ServiceProvider.GetRequiredService<IMatchResultProvider>(),
-                options.Value, DateTime.Now, ct);
+                options.Value, clock.GetLocalNow().DateTime, ct);
             if (requested > 0)
                 logger.LogInformation("Maç sonucu toplama: {Requested} maç soruldu, {Saved} sonuç kaydedildi.", requested, saved);
             if (saved > 0)

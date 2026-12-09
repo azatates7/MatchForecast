@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Hangfire;
 using MatchForecast.Infrastructure.Options;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -22,15 +22,19 @@ public sealed class TransfermarktImportJob(
     HttpClient http,
     AppDbContext db,
     IOptions<TransfermarktOptions> options,
-    ILogger<TransfermarktImportJob> logger)
+    ILogger<TransfermarktImportJob> logger,
+    TimeProvider? clock = null)
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private const int BatchSize = 2000;
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
     public async Task RunAsync(CancellationToken ct)
     {
-        var now = DateTime.SpecifyKind(IstanbulTime.Now.DateTime, DateTimeKind.Unspecified);
+        var now = DateTime.SpecifyKind(_clock.GetIstanbulNow().DateTime, DateTimeKind.Unspecified);
         var teams = await DownloadAsync(options.Value.TeamsCsvUrl, TransfermarktLinkKinds.Team, now, ct);
         var players = await DownloadAsync(options.Value.PeopleCsvUrl, TransfermarktLinkKinds.Player, now, ct);
         if (teams.Count == 0 && players.Count == 0)

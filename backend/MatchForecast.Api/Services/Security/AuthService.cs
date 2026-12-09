@@ -42,7 +42,8 @@ public sealed partial class AuthService(
     IOptions<AuthOptions> authOptions,
     IEmailSender emailSender,
     TwoFactorService twoFactor,
-    ILogger<AuthService> logger)
+    ILogger<AuthService> logger,
+    TimeProvider clock)
 {
     public const string GoogleProvider = "Google";
 
@@ -86,7 +87,7 @@ public sealed partial class AuthService(
      */
     public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct)
     {
-        if (twoFactor.ReadChallenge(twoFactorToken, DateTimeOffset.Now) is not { } userId)
+        if (twoFactor.ReadChallenge(twoFactorToken, clock.GetLocalNow()) is not { } userId)
             return LoginOutcome.Failed;
 
         var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
@@ -95,11 +96,11 @@ public sealed partial class AuthService(
         if (LockedUntil(user) is { } lockedUntil)
             return new LoginOutcome(LockedUntil: lockedUntil);
 
-        if (!twoFactor.VerifyCode(user, code, DateTimeOffset.Now))
+        if (!twoFactor.VerifyCode(user, code, clock.GetLocalNow()))
             return await RegisterFailureAsync(user, ct);
 
         ResetFailures(user);
-        user.LastLoginAt = DateTime.Now;
+        user.LastLoginAt = clock.GetLocalNow().DateTime;
         return new LoginOutcome(await IssueTokensAsync(user, ct));
     }
 
@@ -109,16 +110,16 @@ public sealed partial class AuthService(
         if (user.TwoFactorEnabled)
         {
             await db.SaveChangesAsync(ct);
-            return new LoginOutcome(Challenge: twoFactor.CreateChallenge(user, DateTimeOffset.Now));
+            return new LoginOutcome(Challenge: twoFactor.CreateChallenge(user, clock.GetLocalNow()));
         }
 
         ResetFailures(user);
-        user.LastLoginAt = DateTime.Now;
+        user.LastLoginAt = clock.GetLocalNow().DateTime;
         return new LoginOutcome(await IssueTokensAsync(user, ct));
     }
 
     private DateTime? LockedUntil(User user) =>
-        user.LockoutEndAt is { } end && end > DateTime.Now ? end : null;
+        user.LockoutEndAt is { } end && end > clock.GetLocalNow().DateTime ? end : null;
 
     // Hatalı şifre/kod: sayaç artar; sınıra ulaşınca hesap kilitlenir ve sayaç sıfırlanır (kilit bitince yeniden 5 hak).
     private async Task<LoginOutcome> RegisterFailureAsync(User user, CancellationToken ct)
@@ -131,7 +132,7 @@ public sealed partial class AuthService(
         DateTime? lockedUntil = null;
         if (user.FailedLoginCount >= opt.MaxFailedLoginAttempts)
         {
-            lockedUntil = DateTime.Now.AddMinutes(opt.LockoutMinutes);
+            lockedUntil = clock.GetLocalNow().DateTime.AddMinutes(opt.LockoutMinutes);
             user.LockoutEndAt = lockedUntil;
             user.FailedLoginCount = 0;
             logger.LogWarning("User {UserId} locked out until {Until} after {Count} failed sign-in attempts.",
@@ -157,7 +158,7 @@ public sealed partial class AuthService(
         if (guest is null)
             return null;
 
-        guest.LastLoginAt = DateTime.Now;
+        guest.LastLoginAt = clock.GetLocalNow().DateTime;
         return await IssueTokensAsync(guest, ct);
     }
 
@@ -189,10 +190,10 @@ public sealed partial class AuthService(
             return null;
         }
 
-        if (stored.ExpiresAt <= DateTime.Now || !stored.User.IsActive)
+        if (stored.ExpiresAt <= clock.GetLocalNow().DateTime || !stored.User.IsActive)
             return null;
 
-        stored.RevokedAt = DateTime.Now;
+        stored.RevokedAt = clock.GetLocalNow().DateTime;
         return await IssueTokensAsync(stored.User, ct, replaced: stored);
     }
 
@@ -204,7 +205,7 @@ public sealed partial class AuthService(
         if (stored is null || stored.RevokedAt is not null)
             return;
 
-        stored.RevokedAt = DateTime.Now;
+        stored.RevokedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
     }
 
@@ -214,7 +215,7 @@ public sealed partial class AuthService(
     {
         var active = await db.RefreshTokens.Where(x => x.UserId == userId && x.RevokedAt == null).ToListAsync(ct);
         foreach (var token in active)
-            token.RevokedAt = DateTime.Now;
+            token.RevokedAt = clock.GetLocalNow().DateTime;
 
         await db.SaveChangesAsync(ct);
     }
@@ -245,7 +246,7 @@ public sealed partial class AuthService(
 
         var minutes = Math.Max(1, authOptions.Value.RegistrationCodeMinutes);
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(minutes);
+        var expiresAt = clock.GetUtcNow().AddMinutes(minutes);
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
 
         // Aynı e-postayla bekleyen kayıt varsa yeni kodla güncellenir (eski kod geçersiz olur).
@@ -257,8 +258,8 @@ public sealed partial class AuthService(
         pending.PasswordHash = hasher.HashPassword(new User { UserName = userName }, request.Password);
         pending.CodeHash = Hash(code);
         pending.Attempts = 0;
-        pending.CreatedAt = DateTime.Now;
-        pending.ExpiresAt = DateTime.Now.AddMinutes(minutes);
+        pending.CreatedAt = clock.GetLocalNow().DateTime;
+        pending.ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(minutes);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -308,7 +309,7 @@ public sealed partial class AuthService(
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
-        if (pending is null || pending.ExpiresAt <= DateTime.Now)
+        if (pending is null || pending.ExpiresAt <= clock.GetLocalNow().DateTime)
             return (null, Lang.T("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
                 "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
 
@@ -344,7 +345,7 @@ public sealed partial class AuthService(
             DisplayName = pending.DisplayName,
             PasswordHash = pending.PasswordHash,
             EmailConfirmed = true,
-            LastLoginAt = DateTime.Now
+            LastLoginAt = clock.GetLocalNow().DateTime
         };
         await AddDefaultRoleAsync(user, ct);
         db.Users.Add(user);
@@ -448,7 +449,7 @@ public sealed partial class AuthService(
         if (login is not null)
         {
             user = login.User;
-            login.UpdatedAt = DateTime.Now;
+            login.UpdatedAt = clock.GetLocalNow().DateTime;
         }
         else
         {
@@ -468,7 +469,7 @@ public sealed partial class AuthService(
                 Provider = GoogleProvider,
                 ProviderKey = google.Subject,
                 ProviderDisplayName = google.Name,
-                UpdatedAt = DateTime.Now
+                UpdatedAt = clock.GetLocalNow().DateTime
             });
         }
 
@@ -499,7 +500,7 @@ public sealed partial class AuthService(
         {
             UserId = user.Id,
             TokenHash = Hash(rawToken),
-            ExpiresAt = DateTime.Now.AddMinutes(o.PasswordResetTokenMinutes)
+            ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(o.PasswordResetTokenMinutes)
         });
         await db.SaveChangesAsync(ct);
 
@@ -542,15 +543,15 @@ public sealed partial class AuthService(
     {
         var hash = Hash(token);
         var reset = await db.PasswordResetTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
-        if (reset is null || reset.UsedAt is not null || reset.ExpiresAt <= DateTime.Now || !reset.User.IsActive)
+        if (reset is null || reset.UsedAt is not null || reset.ExpiresAt <= clock.GetLocalNow().DateTime || !reset.User.IsActive)
             return false;
 
         reset.User.PasswordHash = hasher.HashPassword(reset.User, newPassword);
-        reset.User.UpdatedAt = DateTime.Now;
+        reset.User.UpdatedAt = clock.GetLocalNow().DateTime;
 
         var pending = await db.PasswordResetTokens.Where(x => x.UserId == reset.UserId && x.UsedAt == null).ToListAsync(ct);
         foreach (var item in pending)
-            item.UsedAt = DateTime.Now;
+            item.UsedAt = clock.GetLocalNow().DateTime;
 
         await db.SaveChangesAsync(ct);
         await RevokeAllAsync(reset.UserId, ct);
@@ -627,7 +628,7 @@ public sealed partial class AuthService(
         {
             UserId = user.Id,
             TokenHash = Hash(rawRefreshToken),
-            ExpiresAt = DateTime.Now.AddDays(options.Value.RefreshTokenExpiryDays)
+            ExpiresAt = clock.GetLocalNow().DateTime.AddDays(options.Value.RefreshTokenExpiryDays)
         };
         db.RefreshTokens.Add(refresh);
 

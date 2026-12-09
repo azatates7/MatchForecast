@@ -57,6 +57,17 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Eksikleri tamamla**, **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
 | Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
 
+**Admin için zorunlu 2FA (geçiş süresi yok):**
+- 2FA'sı kapalı Admin'in token'ına Admin rolü ve yetki yazılmaz; `/api/me` `twoFactorRequired: true` döner ve
+  uygulama üstte "İki adımlı doğrulama zorunlu" kurulum kutusunu açar. Kurulum bitip **Tamam**'a basılınca token
+  yenilenir, yönetim yetkileri gelir. Yeni eklenen Admin'ler ilk girişte aynı ekranı görür.
+- Kural öncesi üretilmiş Admin token'ları (`mfa` claim'i yok) yayından hemen sonra yetki vermez (403); sayfa
+  yenilenince yeni kurala göre token alınır.
+- Admin kendi 2FA'sını kapatamaz. Telefonunu kaybeden Admin: kurtarma kodu ile girer veya başka bir yönetici
+  `DELETE /api/users/{id}/2fa` ile sıfırlar; sonraki girişte kurulum ekranı yeniden açılır.
+- Tek Admin telefonunu ve kurtarma kodlarını kaybederse: veritabanında `users.two_factor_enabled = false` yapılır,
+  girişte kurulum ekranı açılır.
+
 ## Favori maç bildirimleri (Web Push)
 
 Giriş yapmış kullanıcı maç listesindeki yıldızla maçı favoriler (misafirde yok). Favori maç için iki bildirim gider:
@@ -108,12 +119,44 @@ Ne gider:
 - Metrik: ASP.NET Core, HttpClient, .NET runtime ve uygulamaya özel (`AppMetrics`, `ApiFootballMetrics`):
   `mf.ai.request.duration` (provider, purpose, outcome), `mf.ai.tokens` (provider, direction), `mf.ai.cost` (USD),
   `mf.apifootball.quota.remaining` / `.limit`, `mf.forecast.served` (source: cache / saved / generated),
-  `mf.forecast.daily_limit_hit`, `mf.push.sent` (type, result), `mf.job.duration` (job, outcome).
+  `mf.forecast.daily_limit_hit`, `mf.push.sent` (type, result), `mf.job.duration` (job_name, outcome).
 - Log: yalnızca Warning ve üstü (NLog dosya / konsol aynen devam). İstek / yanıt gövdeleri (Information) gitmez.
 
 Yerelde denemek: `docker run -p 3000:3000 -p 4318:4318 grafana/otel-lgtm` ve
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf dotnet run`; Grafana
 `http://localhost:3000` (admin / admin).
+
+### Pano ve alarmlar
+
+Dosyalar: `ops/grafana/matchforecast-dashboard.json` (uygulama panosu), `ops/grafana/alert-rules.yaml` (alarm kuralları).
+
+**1. Panolar** (*Dashboards → New → Import*):
+- `19924` ASP.NET Core ve `19925` ASP.NET Core Endpoint (.NET ekibinin hazır panoları): istek sayısı, süre, hata, Kestrel.
+  Veri kaynağı olarak stack'in Prometheus'u (`grafanacloud-<stack>-prom`) seçilir; `job` = `matchforecast-api`.
+- `matchforecast-dashboard.json` (*Upload dashboard JSON file*): hata oranı, p95, API-Football kota kullanımı, AI süresi /
+  token / maliyet, gösterilen tahminler (önbellek / kayıt / yeni), günlük hak reddi, push, Hangfire işleri.
+- Panelde veri yoksa metrik adını *Explore → Metrics* içinde `mf_` yazarak doğrulayın (OTLP dönüşümü: nokta → alt çizgi,
+  saniye → `_seconds`, sayaç → `_total`). Maliyet metriği `mf_ai_cost_USD_total` olabilir; pano bunu desenle bulur.
+
+**2. Bildirim kanalı** (*Alerting → Contact points → Add contact point*):
+- E-posta: Integration = Email, adres(ler) girilir, *Test* ile denenir.
+- Telegram: Telegram'da `@BotFather` → `/newbot` → bot token'ı alınır. Bota bir mesaj yazılıp
+  `https://api.telegram.org/bot<token>/getUpdates` adresinden `chat.id` okunur. Integration = Telegram, *BOT API Token* ve
+  *Chat ID* girilir. Token yalnızca Grafana'da durur (repoya, `.env`'e, sohbete yazılmaz).
+- *Notification policies → Default policy* bu kanala yönlendirilir (ya da `service=matchforecast` etiketiyle ayrı bir politika).
+
+**3. Alarmlar** (*Alerting → Alert rules → New alert rule*), her biri için: sorgu = `alert-rules.yaml`'daki `expr`,
+koşul *IS ABOVE 0* (eşik ifadenin içinde), klasör `MatchForecast`, değerlendirme grubu 1 dk, *Pending period* = `for`:
+
+| Alarm | Koşul | Bekleme |
+|---|---|---|
+| Hata oranı | 5 dk'da 5xx oranı > %5 (dakikada en az 3 istek varken) | 5 dk |
+| Gemini yavaş | Gemini çağrılarının p95 süresi > 60 sn (15 dk) | 5 dk |
+| API-Football kotası | Günlük kotanın > %90'ı kullanıldı | 5 dk |
+
+Komut satırından tek seferde: `mimirtool rules load ops/grafana/alert-rules.yaml --address=<Prometheus URL>
+--id=<Instance ID> --key=<token>` (bilgiler *Connections → Prometheus*; token yalnızca bu komutta).
+Denemek için: kuralın *Preview* ekranı değeri gösterir; kanal *Test* düğmesiyle sınanır.
 
 ## Gece yarısını geçen maçlar
 

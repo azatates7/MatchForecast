@@ -1,4 +1,4 @@
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
@@ -29,7 +29,7 @@ public static class MatchDay
 
     // Gece analizinin hedef günü: 23:00 ve sonrası ertesi gün, öncesi bugün (İstanbul saati).
     public static DateOnly Target(DateTimeOffset? now = null) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now ?? DateTimeOffset.UtcNow, IstanbulTime.Zone).Add(Lead).DateTime);
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now ?? TimeProvider.System.GetUtcNow(), IstanbulTime.Zone).Add(Lead).DateTime);
 
     // day gününün seçimini yapan gece analizi çalışmalarının başlama aralığı (İstanbul yerel saati, job_run_details.started_at):
     // önceki gün 23:00 (dahil) – o gün 23:00 (hariç).

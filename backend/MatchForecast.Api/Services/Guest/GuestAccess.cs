@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 
@@ -22,6 +22,7 @@ public static class GuestAccess
     public static bool IsGuest(ClaimsPrincipal user) => user.IsInRole(RoleNames.Guest);
 
     // "Bugün" sunucunun saat diliminden bağımsız olarak İstanbul saatine göre hesaplanır (fikstürler de bu saat diliminde gelir).
+    // Uygulama kodu DI'daki TimeProvider'ı kullanır (clock.GetIstanbulToday()); bu sistem saatli kısayol testler içindir.
     public static DateOnly Today => IstanbulTime.Today;
 
     public static bool IsAllowed(MatchSummary match) =>

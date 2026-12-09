@@ -94,7 +94,7 @@
         </p>
       }
     } @else {
-      <main class="layout">
+      <main class="layout" [class.guest-empty]="guestEmpty()">
         <section id="match-list" class="fixtures" [class.is-open]="listOpen()" [attr.aria-label]="i18n.t('matches.aria')">
           <button type="button" class="cache-btn list-close" (click)="listOpen.set(false)" [attr.aria-label]="i18n.t('matches.closeList')">✕</button>
           @if (!showAdmin() && routeMatchId() === null) {
@@ -107,13 +107,15 @@
               <button type="button" class="link-btn" (click)="handleLogout()">{{ i18n.t('guest.signIn') }}</button>
             </div>
           }
-          <input
-            class="search"
-            type="search"
-            [placeholder]="i18n.t('matches.search')"
-            [value]="query()"
-            (input)="query.set($any($event.target).value)"
-          />
+          @if (!guestEmpty()) {
+            <input
+              class="search"
+              type="search"
+              [placeholder]="i18n.t('matches.search')"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+            />
+          }
           <!-- Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). -->
           @if (!restricted() && isAdmin()) {
             <app-league-filter
@@ -220,21 +222,21 @@
 }
 
 <!--
-  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
+  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür) ve yalnızca
+  "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
   Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
 -->
 <ng-template #dateNav>
   @if (!showAdmin() && routeMatchId() === null) {
-    @if (restricted()) {
+    @if (restricted() || !anyDate()) {
       <div class="date-nav">
-        <input type="date" [value]="date()" disabled [attr.aria-label]="i18n.t('date.guest')" />
+        <span class="date-text" [attr.aria-label]="i18n.t(isGuest() ? 'date.guest' : 'date.label')">{{ dayText() }}</span>
       </div>
     } @else {
       <div class="date-nav">
-        <!-- Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. -->
-        <button type="button" (click)="shiftDay(-1)" [disabled]="!anyDate() && date() <= range().min" [attr.aria-label]="i18n.t('date.prev')">‹</button>
-        <input type="date" [value]="date()" [attr.min]="anyDate() ? null : range().min" [attr.max]="anyDate() ? null : range().max" (change)="onDateInput($any($event.target))" [attr.aria-label]="i18n.t('date.label')" />
-        <button type="button" (click)="shiftDay(1)" [disabled]="!anyDate() && date() >= range().max" [attr.aria-label]="i18n.t('date.next')">›</button>
+        <button type="button" (click)="shiftDay(-1)" [attr.aria-label]="i18n.t('date.prev')">‹</button>
+        <input type="date" [value]="date()" (change)="onDateInput($any($event.target))" [attr.aria-label]="i18n.t('date.label')" />
+        <button type="button" (click)="shiftDay(1)" [attr.aria-label]="i18n.t('date.next')">›</button>
       </div>
     }
   }

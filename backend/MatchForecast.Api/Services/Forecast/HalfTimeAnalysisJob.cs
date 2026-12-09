@@ -2,7 +2,7 @@ using MatchForecast.Infrastructure.Redis;
 using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +27,8 @@ public sealed class HalfTimeAnalysisJob(
     DistributedLock locks,
     IServiceScopeFactory scopes,
     IOptions<ForecastOptions> options,
-    ILogger<HalfTimeAnalysisJob> logger)
+    ILogger<HalfTimeAnalysisJob> logger,
+    TimeProvider clock)
 {
     public const string JobId = "half-time-analysis";
     public const string RunningKey = CacheKeys.HalfTimeRunning;
@@ -73,7 +74,7 @@ public sealed class HalfTimeAnalysisJob(
     // Devre arasındaki maçlardan analizi olanlar.
     private async Task<IReadOnlyList<int>> HalfTimeMatchesAsync(CancellationToken ct)
     {
-        var now = TimeZoneInfo.ConvertTime(DateTimeOffset.Now, IstanbulTime.Zone);
+        var now = TimeZoneInfo.ConvertTime(clock.GetLocalNow(), IstanbulTime.Zone);
         var days = new List<DateOnly> { DateOnly.FromDateTime(now.DateTime) };
         if (now.Hour < 3)
             days.Add(days[0].AddDays(-1));

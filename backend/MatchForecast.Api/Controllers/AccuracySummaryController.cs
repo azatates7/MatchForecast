@@ -16,7 +16,7 @@ namespace MatchForecast.Api.Controllers;
  */
 [ApiController]
 [Route("api/accuracy/summary")]
-public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheService cache) : ControllerBase
+public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheService cache, TimeProvider clock) : ControllerBase
 {
     public const int Days = 30;
     public const int MinPicks = 30;
@@ -36,7 +36,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
         if (await cache.GetAsync<AccuracySummaryResponse>(CacheKey) is { } cached)
             return cached;
 
-        var summary = Summarize(await AccuracyReportBuilder.LoadAsync(db, Days, ct));
+        var summary = Summarize(await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, ct));
         await cache.SetAsync(CacheKey, summary, CacheTtl);
         return summary;
     }

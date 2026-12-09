@@ -28,7 +28,8 @@ public sealed class UsersController(
     IPasswordHasher<User> hasher,
     AuthService auth,
     AdminGuard adminGuard,
-    PermissionResolver permissionResolver) : ControllerBase
+    PermissionResolver permissionResolver,
+    TimeProvider clock) : ControllerBase
 {
     // Tek sorguda kullanıcı + rol adları + grup adları; entity (PasswordHash dahil) hiçbir zaman dışarı çıkmaz.
     // Etkin yetkiler ayrı hesaplanır (WithPermissionsAsync), burada boş gelir.
@@ -113,7 +114,7 @@ public sealed class UsersController(
 
         user.DisplayName = request.DisplayName;
         user.IsActive = request.IsActive;
-        user.UpdatedAt = DateTime.Now;
+        user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
 
         // Pasife alınan kullanıcı refresh token ile oturumunu uzatamasın.
@@ -133,7 +134,7 @@ public sealed class UsersController(
             return NotFound();
 
         user.PasswordHash = hasher.HashPassword(user, request.Password);
-        user.UpdatedAt = DateTime.Now;
+        user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
         return NoContent();
@@ -151,7 +152,7 @@ public sealed class UsersController(
             return NotFound();
 
         TwoFactorService.Disable(user);
-        user.UpdatedAt = DateTime.Now;
+        user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
         return NoContent();
@@ -206,7 +207,7 @@ public sealed class UsersController(
         foreach (var roleId in roleIds.Where(rid => user.UserRoles.All(x => x.RoleId != rid)))
             user.UserRoles.Add(new UserRole { RoleId = roleId });
 
-        user.UpdatedAt = DateTime.Now;
+        user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
 
         return NoContent();
@@ -235,7 +236,7 @@ public sealed class UsersController(
         foreach (var groupId in groupIds.Where(gid => user.UserGroups.All(x => x.GroupId != gid)))
             user.UserGroups.Add(new UserGroup { GroupId = groupId });
 
-        user.UpdatedAt = DateTime.Now;
+        user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         
         return NoContent();

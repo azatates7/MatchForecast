@@ -19,7 +19,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/groups")]
 [RequirePermission(PermissionKeys.UsersView, PermissionKeys.GroupsManage)]
-public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : ControllerBase
+public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, TimeProvider clock) : ControllerBase
 {
     private static readonly Expression<Func<Group, GroupResponse>> ToResponse = g => new GroupResponse(
         g.Id,
@@ -69,7 +69,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
 
         group.Name = name;
         group.Description = request.Description;
-        group.UpdatedAt = DateTime.Now;
+        group.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
 
         return NoContent();
@@ -125,7 +125,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
         foreach (var roleId in roleIds.Where(rid => group.GroupRoles.All(x => x.RoleId != rid)))
             group.GroupRoles.Add(new GroupRole { RoleId = roleId });
 
-        group.UpdatedAt = DateTime.Now;
+        group.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
 
         return NoContent();
@@ -157,7 +157,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard) : C
         foreach (var userId in userIds.Where(uid => group.UserGroups.All(x => x.UserId != uid)))
             group.UserGroups.Add(new UserGroup { UserId = userId });
 
-        group.UpdatedAt = DateTime.Now;
+        group.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         
         return NoContent();

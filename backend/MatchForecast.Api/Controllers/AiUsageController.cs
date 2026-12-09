@@ -1,4 +1,4 @@
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
@@ -19,7 +19,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/ai-usage")]
 [RequirePermission(PermissionKeys.AiUsageView)]
-public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions> absenceOptions, ApiFootballQuotaTracker apiFootballQuota) : ControllerBase
+public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions> absenceOptions, ApiFootballQuotaTracker apiFootballQuota, TimeProvider clock) : ControllerBase
 {
     private const int MaxDays = 90;
 
@@ -28,7 +28,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
     public async Task<ActionResult<AiUsageReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default)
     {
         days = Math.Clamp(days, 1, MaxDays);
-        var to = DateOnly.FromDateTime(DateTime.Now);
+        var to = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var from = to.AddDays(1 - days);
         var fromTime = from.ToDateTime(TimeOnly.MinValue);
 

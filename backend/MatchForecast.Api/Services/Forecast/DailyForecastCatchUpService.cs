@@ -19,7 +19,8 @@ namespace MatchForecast.Api.Services.Forecast;
 public sealed class DailyForecastCatchUpService(
     IServiceScopeFactory scopes,
     IOptions<DailyForecastOptions> options,
-    ILogger<DailyForecastCatchUpService> logger) : BackgroundService
+    ILogger<DailyForecastCatchUpService> logger,
+    TimeProvider clock) : BackgroundService
 {
     // Hangfire sunucusu ve veritabanı hazır olsun; planlı saatte açılan API'de Hangfire'ın kendi tetiklemesi de görünsün.
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
@@ -47,7 +48,7 @@ public sealed class DailyForecastCatchUpService(
             var latest = new[] { lastRun, lastTrigger }.Max();
 
             var tz = TimeZoneInfo.FindSystemTimeZoneById(o.TimeZone);
-            if (MissedRun(times, tz, DateTimeOffset.Now, latest) is not { } missed)
+            if (MissedRun(times, tz, clock.GetLocalNow(), latest) is not { } missed)
                 return;
 
             var jobId = sp.GetRequiredService<IBackgroundJobClient>()

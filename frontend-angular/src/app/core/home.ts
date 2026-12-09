@@ -102,6 +102,11 @@ export const pickState = (p: SettledPick): 'hit' | 'miss' | 'pending' => (p.hit 
 export const userInitials = (name?: string | null) =>
   (name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr')
 
+// Yalnızca gösterilen gün (tarih seçme yetkisi olmayanlar: üye ve misafir): "2026-12-09" → "9 Aralık 2026 Çarşamba".
+// Gün İstanbul takvimindedir; UTC öğlen alınır ki hiçbir saat diliminde bir önceki / sonraki güne kaymasın.
+export const dayLabel = (day: string, locale: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' })
+
 /*
  * Saat dilimi: maç saatleri tarayıcının saat diliminde gösterilir (toLocaleTimeString; ülke / bölge tarayıcıdan, ek izin yok).
  * Kullanıcı İstanbul'dan farklı ofsetteyse listenin üstünde not: "Berlin (GMT+1)". Aynı ofsette (Türkiye vb.) not yok.

@@ -12,8 +12,11 @@ using MatchForecast.Infrastructure.Persistence;
 namespace MatchForecast.Api.Services.Forecast;
 
 // Üretilen tahminleri veritabanında saklar (forecasts tablosu). Okuma tarafı hâlâ Redis'tir.
-public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions) : IForecastStore
+public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions, TimeProvider? clock = null) : IForecastStore
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     // API yanıtıyla aynı biçim (camelCase, enum adları); frontend tipleriyle birebir okunabilir.
@@ -37,7 +40,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
         }
         else
         {
-            record.UpdatedAt = DateTime.Now;
+            record.UpdatedAt = _clock.GetLocalNow().DateTime;
         }
 
         // Entity'deki DateTime alanları İstanbul saatidir (AppDbContext UTC'ye çevirerek yazar).

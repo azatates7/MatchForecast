@@ -13,7 +13,7 @@ namespace MatchForecast.Api.Services.Security;
  * - Süresi dolmuş bekleyen kayıtlar (pending_registrations) ve yedek kilitler (distributed_locks): CleanupTransientAsync.
  * İlk temizlik açılıştan kısa süre sonra yapılır (açılışı yavaşlatmasın). Hata olursa loglanır, bir sonraki turda tekrar denenir.
  */
-public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogger<TokenCleanUpWorker> logger) : BackgroundService
+public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogger<TokenCleanUpWorker> logger, TimeProvider clock) : BackgroundService
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
@@ -43,8 +43,8 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
             // DbContext scoped; singleton worker her turda kendi scope'unu açar.
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var (refreshTokens, resetTokens) = await CleanupAsync(db, DateTime.Now, ct);
-            var (registrations, locks) = await CleanupTransientAsync(db, DateTime.Now, ct);
+            var (refreshTokens, resetTokens) = await CleanupAsync(db, clock.GetLocalNow().DateTime, ct);
+            var (registrations, locks) = await CleanupTransientAsync(db, clock.GetLocalNow().DateTime, ct);
             logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı silindi.",
                 refreshTokens, resetTokens, registrations, locks);
         }

@@ -1,5 +1,5 @@
 using MatchForecast.Api.Observability;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;
@@ -20,7 +20,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/matches")]
 public sealed class MatchesController(IOddsProvider odds, ForecastService forecastService, IRedisCacheService cache, ForecastDailyLimit dailyLimit,
-    Microsoft.Extensions.Options.IOptions<ForecastOptions> forecastOptions) : ControllerBase
+    Microsoft.Extensions.Options.IOptions<ForecastOptions> forecastOptions, TimeProvider clock) : ControllerBase
 {
     // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
     private const int MaxPopularCount = 10;
@@ -30,14 +30,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken ct)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(GuestAccess.Today, ct)));
+            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct)));
 
         var day = ParseDate(date);
-        if (!MatchDateAccess.IsAllowed(User, day))
+        if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
         // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
-        var result = await MatchDay.WithCarryOverAsync(odds, day, ct);
+        var result = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
         return Ok(result);
     }
 
@@ -50,13 +50,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         IReadOnlyList<MatchSummary> matches;
         if (GuestAccess.IsGuest(User))
-            matches = GuestAccess.Filter(await odds.GetMatchesAsync(GuestAccess.Today, ct));
+            matches = GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct));
         else
         {
             var day = ParseDate(date);
-            if (!MatchDateAccess.IsAllowed(User, day))
+            if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
                 return DateNotAllowed();
-            matches = await MatchDay.WithCarryOverAsync(odds, day, ct);
+            matches = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
         }
 
         var checks = await Task.WhenAll(matches.Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
@@ -126,13 +126,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     private async Task<PickedMatches?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken ct)
     {
         var guest = GuestAccess.IsGuest(User);
-        var day = guest ? GuestAccess.Today : ParseDate(date);
-        if (!guest && !MatchDateAccess.IsAllowed(User, day))
+        var day = guest ? clock.GetIstanbulToday() : ParseDate(date);
+        if (!guest && !MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return null;
 
         var ids = await runs.LatestPickedAsync(day, ct);
         // Gece yarısını geçen maç dünün gece analizinde seçildiyse bugünün "popüler" süzgecinde de kalır (MatchDay).
-        IReadOnlyList<MatchSummary> carried = guest ? [] : await MatchDay.CarriedOverAsync(odds, day, ct);
+        IReadOnlyList<MatchSummary> carried = guest ? [] : await MatchDay.CarriedOverAsync(odds, day, ct, clock.GetIstanbulNow());
         if (carried.Count > 0)
         {
             var yesterdayPicked = (await runs.LatestPickedAsync(day.AddDays(-1), ct)).ToHashSet();
@@ -144,7 +144,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         IReadOnlySet<int> popularTeams;
         try
         {
-            matches = guest ? await odds.GetMatchesAsync(day, ct) : await MatchDay.WithCarryOverAsync(odds, day, ct);
+            matches = guest ? await odds.GetMatchesAsync(day, ct) : await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
             popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !guest)
@@ -166,10 +166,10 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetPopular([FromQuery] string? date, [FromQuery] int? count, CancellationToken ct)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(GuestAccess.Today, ClampCount(count), ct)));
+            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(clock.GetIstanbulToday(), ClampCount(count), ct)));
 
         var day = ParseDate(date);
-        if (!MatchDateAccess.IsAllowed(User, day))
+        if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
         var result = await odds.GetPopularMatchesAsync(day, ClampCount(count), ct);
@@ -185,7 +185,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         [FromQuery] string? date, [FromQuery] int? count, [FromQuery] bool? refresh, CancellationToken ct)
     {
         var day = ParseDate(date);
-        if (!MatchDateAccess.IsAllowed(User, day))
+        if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
         var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct, Initiator);
@@ -279,7 +279,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         IReadOnlyList<TeamLineup>? lineups = null;
-        if (match.Kickoff - DateTimeOffset.Now <= LineupCoachLead)
+        if (match.Kickoff - clock.GetLocalNow() <= LineupCoachLead)
             try
             {
                 lineups = await odds.GetLineupsAsync(id, ct);
@@ -317,7 +317,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             var current = await odds.GetMatchAsync(id, ct) ?? match;
             var league = new List<MatchSummary>();
             if (current.LeagueId is { } leagueId)
-                foreach (var day in new[] { IstanbulTime.Today, IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
+                foreach (var day in new[] { clock.GetIstanbulToday(), IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
                     league.AddRange((await odds.GetMatchesAsync(day, ct)).Where(m =>
                         m.LeagueId == leagueId && (m.Season is null || current.Season is null || m.Season == current.Season)));
             league.Add(current);
@@ -393,7 +393,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
             return false;
         var match = await odds.GetMatchAsync(id, ct);
-        return match is not null && ForecastService.ClosedReason(match, DateTimeOffset.Now) is null;
+        return match is not null && ForecastService.ClosedReason(match, clock.GetLocalNow()) is null;
     }
 
     /*
@@ -453,6 +453,6 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     private bool CanRefresh(bool? refresh) => refresh == true && PermissionPolicy.HasPermission(User, PermissionKeys.ForecastRefresh);
 
-    private static DateOnly ParseDate(string? date) =>
-        DateOnly.TryParse(date, out var d) ? d : GuestAccess.Today; // Tarih yoksa İstanbul'a göre bugün.
+    private DateOnly ParseDate(string? date) =>
+        DateOnly.TryParse(date, out var d) ? d : clock.GetIstanbulToday(); // Tarih yoksa İstanbul'a göre bugün.
 }

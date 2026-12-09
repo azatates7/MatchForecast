@@ -1,3 +1,4 @@
+using MatchForecast.Common.Extensions;
 using System.Globalization;
 using System.Security.Claims;
 using MatchForecast.Api.Options;
@@ -34,7 +35,8 @@ public sealed class ForecastDailyLimit(
     IRedisCacheService cache,
     IServiceScopeFactory scopes,
     IOptions<ForecastOptions> options,
-    ILogger<ForecastDailyLimit> logger)
+    ILogger<ForecastDailyLimit> logger,
+    TimeProvider clock)
 {
     private static readonly TimeSpan KeyTtl = TimeSpan.FromDays(2);
 
@@ -62,7 +64,7 @@ public sealed class ForecastDailyLimit(
         {
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            return await CanOpenFromLogAsync(db, userName, fixtureId, Limit, GuestAccess.Today, CancellationToken.None);
+            return await CanOpenFromLogAsync(db, userName, fixtureId, Limit, clock.GetIstanbulToday(), CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -92,7 +94,7 @@ public sealed class ForecastDailyLimit(
     public static string KeyFor(string userId, DateOnly day) =>
         $"forecast:daily:{userId}:{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
 
-    private static string Key(ClaimsPrincipal user) => KeyFor(UserId(user)!, GuestAccess.Today);
+    private string Key(ClaimsPrincipal user) => KeyFor(UserId(user)!, clock.GetIstanbulToday());
 
     private static string Member(int fixtureId) => fixtureId.ToString(CultureInfo.InvariantCulture);
 

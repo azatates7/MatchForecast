@@ -25,8 +25,12 @@ public interface IAiUsageStore
     Task<int> SearchQueriesThisMonthAsync(CancellationToken ct);
 }
 
-public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions) : IAiUsageStore
+public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions,
+    TimeProvider? clock = null) : IAiUsageStore
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     public Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct) =>
         RecordPurposeAsync(fixtureId, AiUsagePurpose.Forecast, completion, failedStatusCode, duration, ct);
 
@@ -49,7 +53,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
             OutputTokens = completion?.OutputTokens,
             DurationMs = Milliseconds(duration),
             EstimatedCostUsd = Cost(completion?.InputTokens, inputPrice) + Cost(completion?.OutputTokens, outputPrice),
-            CreatedAt = DateTime.Now
+            CreatedAt = _clock.GetLocalNow().DateTime
         }, ct);
     }
 
@@ -62,7 +66,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
         TimeSpan duration, CancellationToken ct)
     {
         var gemini = aiOptions.Value.Gemini;
-        var now = DateTime.Now;
+        var now = _clock.GetLocalNow().DateTime;
         searchQueries = Math.Max(0, searchQueries);
 
         await SaveAsync(new AiUsage
@@ -100,7 +104,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
 
     public Task<int> SearchQueriesThisMonthAsync(CancellationToken ct)
     {
-        var now = DateTime.Now;
+        var now = _clock.GetLocalNow().DateTime;
         return SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), ct);
     }
 

@@ -22,7 +22,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/me/2fa")]
 [Authorize(Policy = GuestAccess.NotGuestPolicy)]
-public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFactor) : ControllerBase
+public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFactor, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<TwoFactorStatusResponse>> Get(CancellationToken ct) =>
@@ -50,7 +50,7 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
 
-        var codes = twoFactor.Enable(user, request.Code, DateTimeOffset.Now);
+        var codes = twoFactor.Enable(user, request.Code, clock.GetLocalNow());
         if (codes is null)
             return InvalidCode();
 
@@ -69,7 +69,7 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                 "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
                 "Two-step verification is mandatory for admin accounts and cannot be turned off."));
-        if (!twoFactor.VerifyCode(user, request.Code, DateTimeOffset.Now))
+        if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
 
         TwoFactorService.Disable(user);
@@ -83,7 +83,7 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
     {
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
-        if (!twoFactor.VerifyCode(user, request.Code, DateTimeOffset.Now))
+        if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
 
         var codes = TwoFactorService.NewRecoveryCodes(user);

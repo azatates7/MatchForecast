@@ -1,0 +1,61 @@
+# MatchForecast alarm kuralları (Prometheus kural biçimi). Grafana Cloud'a iki yoldan biriyle eklenir:
+#   1) Arayüz: Alerting → Alert rules → New alert rule; her kuralın "expr" sorgusu Query alanına yapıştırılır,
+#      koşul "Threshold: IS ABOVE 0" (ifadede eşik zaten var) ve "Pending period" = for (ayrıntı: docs/operations.md).
+#   2) Komut satırı: mimirtool rules load ops/grafana/alert-rules.yaml --address=<Prometheus URL> --id=<Instance ID> --key=<token>
+#      (token yalnızca o komutta kullanılır; repoya / .env'e yazılmaz).
+# Metrik adları OTLP → Prometheus dönüşümüyle: nokta → alt çizgi, saniye birimi → _seconds, sayaçlar → _total.
+# "job" etiketi servis adıdır (OTEL_SERVICE_NAME=matchforecast-api; namespace varsa "<namespace>/matchforecast-api").
+groups:
+  - name: matchforecast
+    interval: 1m
+    rules:
+      # Son 5 dakikada isteklerin %5'inden fazlası 5xx. Gece gibi çok az trafikte tek bir hata alarm üretmesin diye
+      # dakikada en az 3 istek şartı var.
+      - alert: MatchForecastHighErrorRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{job=~".*matchforecast-api", http_response_status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{job=~".*matchforecast-api"}[5m]))
+          ) > 0.05
+          and
+          sum(rate(http_server_request_duration_seconds_count{job=~".*matchforecast-api"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: matchforecast
+        annotations:
+          summary: "MatchForecast: API hata oranı %5'in üzerinde"
+          description: "Son 5 dakikada isteklerin {{ $value | humanizePercentage }} kadarı 5xx döndü. Grafana → Explore → Logs (Warning/Error) ve izlerde (Traces) hatalı isteklere bakın."
+
+      # Gemini çağrılarının %95'i 60 saniyeden uzun sürüyor (son 15 dakika). Eksik oyuncu araması normalde 10-60 sn,
+      # tahmin 5-40 sn sürer; p95'in 60 sn'yi geçmesi Gemini tarafında yavaşlama ya da zaman aşımı demektir.
+      # Gemini hiç çağrılmadıysa sorgu boş döner ve alarm üretmez.
+      - alert: MatchForecastGeminiSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(mf_ai_request_duration_seconds_bucket{job=~".*matchforecast-api", provider="gemini"}[15m]))
+          ) > 60
+        for: 5m
+        labels:
+          severity: warning
+          service: matchforecast
+        annotations:
+          summary: "MatchForecast: Gemini yanıt süresi 60 sn'yi aşıyor"
+          description: "Son 15 dakikada Gemini çağrılarının p95 süresi {{ $value | humanizeDuration }}. Gemini durum sayfasına ve AI kullanımı sekmesindeki hatalara bakın."
+
+      # API-Football günlük kotasının %90'ı kullanıldı (son yanıttaki başlıklara göre). Kota İstanbul gece yarısı değil
+      # UTC 00:00'da (03:00 TSİ) sıfırlanır; alarm o saatte kendiliğinden kapanır.
+      - alert: MatchForecastApiFootballQuota
+        expr: |
+          (
+            1 - max(mf_apifootball_quota_remaining{job=~".*matchforecast-api"})
+                / max(mf_apifootball_quota_limit{job=~".*matchforecast-api"})
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          service: matchforecast
+        annotations:
+          summary: "MatchForecast: API-Football kotasının %90'ı kullanıldı"
+          description: "Günlük kotanın {{ $value | humanizePercentage }} kadarı kullanıldı. Gece analizi ve maç öncesi yenileme etkilenebilir; yönetim paneli → AI kullanımı → API-Football."

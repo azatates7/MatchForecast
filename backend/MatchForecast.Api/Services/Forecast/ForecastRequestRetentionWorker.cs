@@ -12,7 +12,8 @@ namespace MatchForecast.Api.Services.Forecast;
 public sealed class ForecastRequestRetentionWorker(
     IServiceScopeFactory scopeFactory,
     IConfiguration configuration,
-    ILogger<ForecastRequestRetentionWorker> logger) : BackgroundService
+    ILogger<ForecastRequestRetentionWorker> logger,
+    TimeProvider clock) : BackgroundService
 {
     public const int DefaultRetentionDays = 30;
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(3);
@@ -43,7 +44,7 @@ public sealed class ForecastRequestRetentionWorker(
             var days = Math.Max(1, configuration.GetValue("ForecastRequests:RetentionDays", DefaultRetentionDays));
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var deleted = await CleanupAsync(db, DateTime.Now.AddDays(-days), ct);
+            var deleted = await CleanupAsync(db, clock.GetLocalNow().DateTime.AddDays(-days), ct);
             logger.LogInformation("Tahmin işlem kaydı temizliği: {Count} satır silindi ({Days} günden eski).", deleted, days);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

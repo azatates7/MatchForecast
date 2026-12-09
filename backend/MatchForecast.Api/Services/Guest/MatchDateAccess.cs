@@ -16,6 +16,7 @@ public static class MatchDateAccess
 
     public static bool CanSelectAnyDate(ClaimsPrincipal user) => PermissionPolicy.HasPermission(user, PermissionKeys.MatchesAnyDate);
 
-    public static bool IsAllowed(ClaimsPrincipal user, DateOnly date) =>
-        CanSelectAnyDate(user) || (date >= GuestAccess.Today && date <= GuestAccess.Today.AddDays(DaysAhead));
+    // today: İstanbul'a göre bugün (çağıran TimeProvider'dan verir: clock.GetIstanbulToday()).
+    public static bool IsAllowed(ClaimsPrincipal user, DateOnly date, DateOnly today) =>
+        CanSelectAnyDate(user) || (date >= today && date <= today.AddDays(DaysAhead));
 }

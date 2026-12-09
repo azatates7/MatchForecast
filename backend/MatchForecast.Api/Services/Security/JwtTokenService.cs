@@ -10,7 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace MatchForecast.Api.Services.Security;
 
 /// <summary>HS256 imzalı JWT access token üretir.</summary>
-public sealed class JwtTokenService(IOptions<JwtOptions> options)
+public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider clock)
 {
     // Kısa claim adları kullanılır; Program.cs'te MapInboundClaims=false ve Name/RoleClaimType bu adlara ayarlı.
     public const string NameClaimType = JwtRegisteredClaimNames.UniqueName; // "unique_name"
@@ -28,7 +28,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
         int userId, string userName, IEnumerable<string> roles, IEnumerable<string>? permissions = null)
     {
         var o = options.Value;
-        var expiresAt = DateTime.Now.AddMinutes(o.ExpiryMinutes);
+        var expiresAt = clock.GetLocalNow().DateTime.AddMinutes(o.ExpiryMinutes);
 
         var claims = new List<Claim>
         {

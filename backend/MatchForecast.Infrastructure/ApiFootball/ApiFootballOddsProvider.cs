@@ -13,8 +13,12 @@ public sealed class ApiFootballOddsProvider(
     HttpClient http,
     IRedisCacheService cache,
     IOptions<OddsProviderOptions> options,
-    ILogger<ApiFootballOddsProvider> logger) : IOddsProvider
+    ILogger<ApiFootballOddsProvider> logger,
+    TimeProvider? clock = null) : IOddsProvider
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private readonly OddsProviderOptions _opt = options.Value;
     private TimeSpan CacheTtl => TimeSpan.FromMinutes(_opt.CacheMinutes);
     private static readonly TimeSpan LiveCacheTtl = TimeSpan.FromMinutes(1);
@@ -54,14 +58,14 @@ public sealed class ApiFootballOddsProvider(
             .EnumerateArray()
             .Select(ParseFixture)
             .Where(m => !MatchStatus.IsFinished(m.Status))
-            .Where(m => !MatchStatus.IsStaleNotStarted(m.Status, m.Kickoff, DateTimeOffset.Now))
+            .Where(m => !MatchStatus.IsStaleNotStarted(m.Status, m.Kickoff, _clock.GetLocalNow()))
             .OrderBy(m => m.Kickoff)
             .ToList();
 
         // Süre maç maç hesaplanır (MatchCacheTtl), en kısası kullanılır: canlı ya da başlama saati gelmiş maç varsa 1 dk,
         // yoksa en yakın başlama saatine kadar (en çok normal süre). Önceden canlı maç yoksa normal süre (30 dk) kullanılıyordu;
         // bu sürede başlayan maçlar listede "NS" kalıyordu.
-        var now = DateTimeOffset.Now;
+        var now = _clock.GetLocalNow();
         await cache.SetAsync(key, list, list.Count == 0 ? CacheTtl : list.Min(m => MatchCacheTtl(m, now)));
         return list;
     }
@@ -91,7 +95,7 @@ public sealed class ApiFootballOddsProvider(
             return null;
 
         var match = ParseFixture(items[0]);
-        await cache.SetAsync(key, match, MatchCacheTtl(match, DateTimeOffset.Now));
+        await cache.SetAsync(key, match, MatchCacheTtl(match, _clock.GetLocalNow()));
         return match;
     }
 

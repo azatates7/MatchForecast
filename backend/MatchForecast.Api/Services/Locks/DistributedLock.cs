@@ -24,8 +24,11 @@ public readonly record struct LockLease(bool Acquired, string? Token, LockStore 
  *   ekleme → anahtar çakışması), süresi dolmuşsa devralınır (Token eşzamanlılık belirteci → ikinci devralma reddedilir).
  * - scopes null ise yalnızca Redis kullanılır (birim testlerinde doğrudan oluşturulan servisler için).
  */
-public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFactory? scopes, ILogger<DistributedLock>? logger = null)
+public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFactory? scopes, ILogger<DistributedLock>? logger = null, TimeProvider? clock = null)
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     public async Task<LockLease> AcquireAsync(string key, TimeSpan ttl, bool failOpen, CancellationToken ct = default)
     {
         var redis = await cache.AcquireLockAsync(key, ttl);
@@ -82,7 +85,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
     {
         await using var scope = scopes!.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var now = DateTime.Now;
+        var now = _clock.GetLocalNow().DateTime;
         var token = Guid.NewGuid().ToString("N");
 
         var row = await db.Locks.FirstOrDefaultAsync(x => x.Key == key, ct);

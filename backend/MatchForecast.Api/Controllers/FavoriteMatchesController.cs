@@ -1,7 +1,7 @@
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -23,7 +23,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/me/favorite-matches")]
 [Authorize(Policy = GuestAccess.NotGuestPolicy)]
-public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odds, IOptions<PushOptions> push) : ControllerBase
+public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odds, IOptions<PushOptions> push, TimeProvider clock) : ControllerBase
 {
     public const int MaxFavorites = 50;
 
@@ -48,7 +48,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
         var lineupsOff = prefs?.LineupNotificationsOff ?? false;
         var kickoffOff = prefs?.KickoffNotificationsOff ?? false;
 
-        var from = IstanbulTime.Now.DateTime.AddMinutes(-Math.Max(1, push.Value.KickoffGraceMinutes));
+        var from = clock.GetIstanbulNow().DateTime.AddMinutes(-Math.Max(1, push.Value.KickoffGraceMinutes));
         var rows = await db.MatchFavorites.AsNoTracking()
             .Where(x => x.UserId == userId && x.Kickoff >= from && (x.LineupsNotifiedAt == null || x.KickoffNotifiedAt == null))
             .OrderBy(x => x.Kickoff)
@@ -112,7 +112,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     }
 
     // Dünün başı (İstanbul): gece yarısını geçen maç da listede kalsın.
-    private static DateTime Since() => IstanbulTime.Now.Date.AddDays(-1);
+    private DateTime Since() => clock.GetIstanbulNow().Date.AddDays(-1);
 
     private static string Trim(string name) => name.Length > 200 ? name[..200] : name;
 

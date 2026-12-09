@@ -1,7 +1,7 @@
 using System.Globalization;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -29,7 +29,8 @@ namespace MatchForecast.Api.Services.Push;
 public sealed class FavoriteNotificationWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<PushOptions> options,
-    ILogger<FavoriteNotificationWorker> logger) : BackgroundService
+    ILogger<FavoriteNotificationWorker> logger,
+    TimeProvider clock) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(2);
@@ -68,7 +69,7 @@ public sealed class FavoriteNotificationWorker(
             try
             {
                 var sent = await ScanAsync(services.GetRequiredService<AppDbContext>(), services.GetRequiredService<IOddsProvider>(),
-                    services.GetRequiredService<PushNotifier>(), options.Value, DateTimeOffset.Now, logger, ct);
+                    services.GetRequiredService<PushNotifier>(), options.Value, clock.GetLocalNow(), logger, ct);
                 if (sent > 0)
                     logger.LogInformation("Favori maç bildirimleri: {Sent} bildirim gönderildi.", sent);
             }

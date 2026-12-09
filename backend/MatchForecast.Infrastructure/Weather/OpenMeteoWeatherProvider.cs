@@ -22,8 +22,12 @@ public sealed class OpenMeteoWeatherProvider(
     HttpClient http,
     IRedisCacheService cache,
     IOptions<WeatherOptions> options,
-    ILogger<OpenMeteoWeatherProvider> logger) : IWeatherProvider
+    ILogger<OpenMeteoWeatherProvider> logger,
+    TimeProvider? clock = null) : IWeatherProvider
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private static readonly TimeSpan GeoTtl = TimeSpan.FromDays(30);
     private static readonly TimeSpan WeatherTtl = TimeSpan.FromHours(1);
     private const int ForecastDays = 15;
@@ -36,7 +40,7 @@ public sealed class OpenMeteoWeatherProvider(
         if (!opt.Enabled || string.IsNullOrWhiteSpace(match.VenueCity))
             return null;
         var kickoff = match.Kickoff.ToUniversalTime();
-        if (kickoff > DateTimeOffset.UtcNow.AddDays(ForecastDays))
+        if (kickoff > _clock.GetUtcNow().AddDays(ForecastDays))
             return null;
 
         var key = CacheKeys.Weather(match.Id, kickoff);

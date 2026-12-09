@@ -87,7 +87,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
     public async Task Pending_ListsUpcomingFavoritesWithNotificationStatus()
     {
         var testFactory = factory.WithTestJwt();
-        var now = Common.IstanbulTime.Now.DateTime;
+        var now = Common.Extensions.IstanbulTime.Now.DateTime;
         using (var scope = testFactory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -161,7 +161,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
             db.MatchFavorites.Add(new MatchFavorite
             {
                 UserId = userId, FixtureId = 900, HomeTeam = "Galatasaray", AwayTeam = "Fenerbahçe",
-                Kickoff = TimeZoneInfo.ConvertTime(kickoff, Common.IstanbulTime.Zone).DateTime
+                Kickoff = TimeZoneInfo.ConvertTime(kickoff, Common.Extensions.IstanbulTime.Zone).DateTime
             });
         db.PushSubscriptions.AddRange(
             new UserPushSubscription { UserId = 1, Endpoint = "https://fcm.googleapis.com/u1", P256dh = "k", Auth = "a", Language = "tr" },
@@ -238,7 +238,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         await SeedAsync(db2, Now.AddMinutes(55)); // kayıttaki saat eski; güncel saat 90 dk sonra
         Assert.Equal(0, await ScanAsync(db2, odds.Object, sender, Now));
         odds.Verify(o => o.GetLineupsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        var moved = TimeZoneInfo.ConvertTime(Now.AddMinutes(90), Common.IstanbulTime.Zone).DateTime;
+        var moved = TimeZoneInfo.ConvertTime(Now.AddMinutes(90), Common.Extensions.IstanbulTime.Zone).DateTime;
         Assert.All(await db2.MatchFavorites.ToListAsync(), f => Assert.Equal(moved, f.Kickoff)); // saat değişikliği kayda yazılır
     }
 

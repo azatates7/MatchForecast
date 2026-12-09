@@ -60,8 +60,12 @@ public sealed class GeminiAbsenceResearcher(
     IAiUsageStore usageStore,
     ISourceLinkChecker linkChecker,
     IOddsProvider squads,
-    ILogger<GeminiAbsenceResearcher> logger) : IAbsenceResearcher
+    ILogger<GeminiAbsenceResearcher> logger,
+    TimeProvider? clock = null) : IAbsenceResearcher
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     private const int MaxPlayersPerTeam = 20;
     private const int MaxSources = 5;
     // Prompt'a eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
@@ -170,7 +174,7 @@ public sealed class GeminiAbsenceResearcher(
         // Konteyner saati İstanbul (TZ); maç günü yerel takvim gününe göre belirlenir.
         var matchDay = match.Kickoff.ToLocalTime().Date;
         // Maç günü bir saat önce başlar (MatchDay.Lead): 23:45 gece işi ertesi günün maçları için maç günü araması yapar.
-        var daysAhead = (matchDay - DateTime.Now.Add(MatchDay.Lead).Date).Days;
+        var daysAhead = (matchDay - _clock.GetLocalNow().DateTime.Add(MatchDay.Lead).Date).Days;
         if (daysAhead > 0 && daysAhead > opt.PreliminaryDaysAhead)
             return AbsenceReport.PendingReport();
 
@@ -201,7 +205,7 @@ public sealed class GeminiAbsenceResearcher(
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
             ttl = preliminary
-                ? PreliminaryTtl(matchDay - DateTime.Now, opt)
+                ? PreliminaryTtl(matchDay - _clock.GetLocalNow().DateTime, opt)
                 : TimeSpan.FromMinutes(Math.Max(1, opt.CacheMinutes));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -300,7 +304,7 @@ public sealed class GeminiAbsenceResearcher(
         if (sources.Count == 0)
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
 
-        return new AbsenceReport(AbsenceReport.Ready, players, sources, DateTimeOffset.Now, ParseRefereeSafe(parsed, match),
+        return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
             ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players), Broadcaster(parsed.Broadcast),
             Interest(parsed.GlobalInterest));
     }

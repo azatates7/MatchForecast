@@ -66,6 +66,7 @@ public static class AppMetrics
         _ => "other"
     };
 
+    // Etiket adı "job_name": Prometheus / Grafana'da "job" servisin adıdır (service.name), aynı adla çakışırdı.
     public static void JobFinished(string job, bool success, TimeSpan duration) =>
-        JobDuration.Record(duration.TotalSeconds, new KeyValuePair<string, object?>("job", job), new("outcome", success ? "ok" : "error"));
+        JobDuration.Record(duration.TotalSeconds, new KeyValuePair<string, object?>("job_name", job), new("outcome", success ? "ok" : "error"));
 }

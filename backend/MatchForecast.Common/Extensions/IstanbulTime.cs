@@ -1,4 +1,4 @@
-namespace MatchForecast.Common;
+namespace MatchForecast.Common.Extensions;
 
 /*
  * Uygulamanın "gün" kavramı İstanbul saatine göredir (maç listesi, misafirin bugünü, günlük maç limiti, gece analizi).
@@ -10,8 +10,9 @@ public static class IstanbulTime
 
     public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById(ZoneId);
 
-    // Şu an, İstanbul saatiyle.
-    public static DateTimeOffset Now => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Zone);
+    // Şu an, İstanbul saatiyle (sistem saati). Uygulama kodu DI'daki TimeProvider'ı kullanır: clock.GetIstanbulNow();
+    // bu özellik yalnızca TimeProvider'ın bulunmadığı yerler (testler, statik varsayılanlar) için kalır.
+    public static DateTimeOffset Now => TimeProvider.System.GetIstanbulNow();
 
     // Bugünün tarihi, İstanbul saatiyle.
     public static DateOnly Today =>

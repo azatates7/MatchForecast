@@ -3,7 +3,7 @@ using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
 using MatchForecast.Infrastructure.Redis;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
@@ -44,7 +44,8 @@ public sealed class PreMatchRefreshJob(
     IServiceScopeFactory scopes,
     JobRunStore runs,
     IOptions<ForecastOptions> options,
-    ILogger<PreMatchRefreshJob> logger)
+    ILogger<PreMatchRefreshJob> logger,
+    TimeProvider clock)
 {
     public const string JobId = "pre-match-refresh";
     public const string Cron = "*/5 * * * *";
@@ -101,7 +102,7 @@ public sealed class PreMatchRefreshJob(
 
     private async Task RefreshDueAsync(ForecastOptions opt, CancellationToken ct)
     {
-        var started = DateTimeOffset.Now;
+        var started = clock.GetLocalNow();
         var due = await DueMatchesAsync(started, opt.PreMatchMinutes, ct);
         if (due.Count == 0)
             return;
@@ -126,7 +127,7 @@ public sealed class PreMatchRefreshJob(
                 }
             });
 
-        var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, true, null, due.Count, generated, 0, failed.ToList());
+        var run = new DailyForecastRunResponse(started, clock.GetLocalNow(), true, null, due.Count, generated, 0, failed.ToList());
         await runs.AddAsync(JobRunNames.PreMatch, run);
         logger.LogInformation("Pre-match refresh: {Total} matches, {Generated} regenerated, {Failed} failed.", due.Count, generated, failed.Count);
     }

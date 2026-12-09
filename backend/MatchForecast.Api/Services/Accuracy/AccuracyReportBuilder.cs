@@ -100,9 +100,9 @@ public static class AccuracyReportBuilder
         double Brier, IReadOnlyList<Pick> Picks, int Unsettled, bool HadAbsences);
 
     // Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların raporu: tahminler ve sonuçlar okunup Build'e verilir.
-    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, CancellationToken ct)
+    // now: sunucu yerel saati (çağıran TimeProvider'dan verir: clock.GetLocalNow().DateTime).
+    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, DateTime now, CancellationToken ct)
     {
-        var now = DateTime.Now;
         var to = DateOnly.FromDateTime(now);
         var from = to.AddDays(1 - days);
         var fromTime = from.ToDateTime(TimeOnly.MinValue);

@@ -1,5 +1,5 @@
 using Hangfire;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Api.Options;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Guest;
@@ -51,7 +51,8 @@ public sealed class DailyForecastJob(
     JobRunStore runs,
     AppDbContext db,
     IOptions<DailyForecastOptions> options,
-    ILogger<DailyForecastJob> logger)
+    ILogger<DailyForecastJob> logger,
+    TimeProvider clock)
 {
     // Önceki sürümlerin Redis'teki geçmişi; job_runs tablosu boşken geçiş için okunur (JobsController), artık yazılmaz.
     public const string HistoryKey = CacheKeys.DailyForecastHistory;
@@ -66,14 +67,14 @@ public sealed class DailyForecastJob(
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
     public async Task RunAsync(bool force, string? triggeredBy, CancellationToken ct)
     {
-        var started = DateTimeOffset.Now;
+        var started = clock.GetLocalNow();
         await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, 0, 0, null), RunningTtl);
         try
         {
-            var today = MatchDay.Target();
+            var today = MatchDay.Target(clock.GetUtcNow());
             var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
             var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
-                popularTeams, DateTimeOffset.Now);
+                popularTeams, clock.GetLocalNow());
 
             // Elle yeniden çalıştırma: eski tahminlerin ✓ işareti yeniden üretim başlamadan kalksın.
             if (force)
@@ -115,7 +116,7 @@ public sealed class DailyForecastJob(
             var earlier = await runs.LatestPickedAsync(today, ct);
             picked.AddRange(earlier.Where(id => !picked.Contains(id)));
 
-            var run = new DailyForecastRunResponse(started, DateTimeOffset.Now, force, triggeredBy, targets.Count, generated, cached, failed, picked);
+            var run = new DailyForecastRunResponse(started, clock.GetLocalNow(), force, triggeredBy, targets.Count, generated, cached, failed, picked);
             await runs.AddAsync(JobRunNames.DailyForecasts, run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);

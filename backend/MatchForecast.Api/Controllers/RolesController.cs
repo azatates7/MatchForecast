@@ -19,7 +19,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/roles")]
 [RequirePermission(PermissionKeys.UsersView, PermissionKeys.RolesManage, PermissionKeys.GroupsManage, PermissionKeys.PermissionsManage)]
-public sealed class RolesController(AppDbContext db) : ControllerBase
+public sealed class RolesController(AppDbContext db, TimeProvider clock) : ControllerBase
 {
     private static readonly Expression<Func<Role, RoleResponse>> ToResponse = r => new RoleResponse(
         r.Id,
@@ -77,7 +77,7 @@ public sealed class RolesController(AppDbContext db) : ControllerBase
         }
 
         role.Description = request.Description;
-        role.UpdatedAt = DateTime.Now;
+        role.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
 
         return NoContent();
@@ -130,7 +130,7 @@ public sealed class RolesController(AppDbContext db) : ControllerBase
         foreach (var permissionId in permissionIds.Where(pid => role.RolePermissions.All(x => x.PermissionId != pid)))
             role.RolePermissions.Add(new RolePermission { PermissionId = permissionId });
 
-        role.UpdatedAt = DateTime.Now;
+        role.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         
         return NoContent();

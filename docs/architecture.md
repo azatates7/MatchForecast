@@ -35,6 +35,7 @@ MatchForecast/
 │   │   ├── Program.cs
 │   │   └── appsettings.json
 │   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok)
+│   │   ├── DependencyInjection.cs   AddInfrastructure(): istemci, ayar doğrulaması ve TimeProvider kayıtları
 │   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Groq/, Ollama/
 │   │   ├── Email/                   IEmailSender, SMTP, EmailErrorNotifier, StartupNotificationService
 │   │   ├── Links/                   TransfermarktLinks, TransfermarktImportJob
@@ -46,9 +47,11 @@ MatchForecast/
 │   │   ├── Persistence/             IForecastStore, ForecastRequestInfo, ForecastView (uygulaması Api'de ForecastStore)
 │   │   ├── Referees/                WikidataRefereePhotoProvider (hakem fotoğrafı, Wikimedia Commons)
 │   │   └── Options/                 Ai, Kafka, OddsProvider, Redis, Smtp, Transfermarkt, Weather
-│   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate)
+│   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate),
+│   │                                TimeProviderExtensions (GetIstanbulNow, GetIstanbulToday)
 │   ├── MatchForecast.Models/        Common/ (Lang, StatMetric, MatchStatus, ...), Request/, Response/ (record DTO'lar)
-│   ├── MatchForecast.Data/          Configuration/AppDbContext, Entity/, Migrations/, Seed/ (RoleSeed, PermissionSeed)
+│   ├── MatchForecast.Data/          Configuration/AppDbContext, Entity/, Migrations/, Seed/ (RoleSeed, PermissionSeed),
+│   │                                DependencyInjection.cs (AddData: AppDbContext + app_settings şifreleyicisi)
 │   ├── MatchForecast.Logger/        NLog, Middleware/ (Logging, Exception), Notifications/IErrorNotifier
 │   └── MatchForecast.Tests/         xUnit birim + WebApplicationFactory entegrasyon testleri (TestAuth)
 ├── frontend/                        React 19 + Vite
@@ -68,6 +71,15 @@ MatchForecast/
             └── components/          forecast-panel, match-list, stats-table, league-filter, auth-panel (.ts + .html),
                                      admin-panel, admin-*-tab, admin-*-dialog (.ts + .html), admin-action.ts
 ```
+
+**Servis kayıtları (katman bazlı):** her proje kendi `DependencyInjection.cs` dosyasında kayıt yapar; `Program.cs`
+bunları sırayla çağırır: `DatabaseSettings.LoadAsync` (ayarlar DB'den) → `AddData` → `AddInfrastructure` → Api'nin kendi
+servisleri (iş mantığı, işler, kimlik doğrulama, rate limit). Yeni bir dış servis istemcisi Infrastructure'a eklenir.
+
+**Saat:** saat tek yerden alınır: `TimeProvider` (DI'da `TimeProvider.System`). Servisler `DateTime.Now` yerine
+`clock.GetLocalNow()` / `clock.GetUtcNow()`, gün hesabında `clock.GetIstanbulToday()` kullanır; testlerde sabit saatli bir
+`TimeProvider` verilebilir. Bilerek sistem saatinde kalanlar: Kafka DLQ okuma zaman aşımları, hata / açılış maillerindeki
+zaman damgası, istek kaydı (ApiFootballRequestLog), kota handler'ı, bellek içi Redis ve hata middleware'i (tanılama).
 
 **Adlandırma:** React bileşenleri PascalCase (`components/admin/` altında), Angular bileşenleri `components/` altında
 düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yenileri de öyle yazılmalı.

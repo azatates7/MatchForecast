@@ -18,7 +18,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/permissions")]
 [RequirePermission(PermissionKeys.PermissionsManage, PermissionKeys.RolesManage)]
-public sealed class PermissionsController(AppDbContext db) : ControllerBase
+public sealed class PermissionsController(AppDbContext db, TimeProvider clock) : ControllerBase
 {
     private static readonly Expression<Func<Permission, PermissionResponse>> ToResponse = p => new PermissionResponse(
         p.Id,
@@ -84,7 +84,7 @@ public sealed class PermissionsController(AppDbContext db) : ControllerBase
         permission.Name = request.Name.Trim();
         permission.NameEn = request.NameEn.Trim();
         permission.Description = request.Description;
-        permission.UpdatedAt = DateTime.Now;
+        permission.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         return NoContent();
     }

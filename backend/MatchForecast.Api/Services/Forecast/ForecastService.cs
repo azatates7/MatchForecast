@@ -44,8 +44,12 @@ public sealed class ForecastService(
     ILogger<ForecastService> logger,
     IWeatherProvider? weather = null,
     IRefereePhotoProvider? refereePhotos = null,
-    DistributedLock? locks = null)
+    DistributedLock? locks = null,
+    TimeProvider? clock = null)
 {
+    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
     // DI'da kayıtlı kilit (Redis + veritabanı yedeği); testlerde doğrudan oluşturulursa yalnızca Redis.
     private readonly DistributedLock _locks = locks ?? new DistributedLock(cache, null);
 
@@ -75,13 +79,13 @@ public sealed class ForecastService(
         try
         {
             var key = FixtureLockKey(fixtureId);
-            var waitUntil = DateTimeOffset.UtcNow + FixtureLockTtl;
+            var waitUntil = _clock.GetUtcNow() + FixtureLockTtl;
             while (true)
             {
                 var lease = await _locks.AcquireAsync(key, FixtureLockTtl, failOpen: true, ct);
                 if (lease.Acquired)
                     return new FixtureLock(_locks, key, lease, gate);
-                if (DateTimeOffset.UtcNow >= waitUntil)
+                if (_clock.GetUtcNow() >= waitUntil)
                 {
                     logger.LogWarning("Fixture {FixtureId} lock is still held after {Wait}; continuing without the distributed lock.",
                         fixtureId, FixtureLockTtl);
@@ -278,7 +282,7 @@ public sealed class ForecastService(
      */
     private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken ct)
     {
-        var now = DateTimeOffset.Now;
+        var now = _clock.GetLocalNow();
         if (ClosedReason(cachedMatch, now) is { } known)
             throw Closed(cachedMatch, known);
         if (now - cachedMatch.Kickoff < TimeSpan.FromMinutes(60))
@@ -430,7 +434,7 @@ public sealed class ForecastService(
             }
 
             var secondHalf = SecondHalfBuilder.Build(parsed, match.HalftimeHome ?? match.HomeGoals ?? 0, match.HalftimeAway ?? match.AwayGoals ?? 0,
-                stats, opt, DateTimeOffset.Now);
+                stats, opt, _clock.GetLocalNow());
             var result = baseline with { SecondHalf = secondHalf };
             await cache.SetAsync(key, result, TimeSpan.FromMinutes(Math.Max(1, aiOptions.Value.CacheMinutes)));
             await SaveAsync(result, ForecastRequestInfo.New(initiatedBy, ForecastRequestKind.SecondHalf));
@@ -486,7 +490,7 @@ public sealed class ForecastService(
         }
 
         // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta Gemini ve arama hiç çağrılmaz.
-        if (ClosedReason(match, DateTimeOffset.Now) is { } reason)
+        if (ClosedReason(match, _clock.GetLocalNow()) is { } reason)
             throw Closed(match, reason);
 
         /*
@@ -498,7 +502,7 @@ public sealed class ForecastService(
         var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
         var standingsTask = StandingsAsync(match, ct);
-        var lineupsTask = GetOfficialLineupsAsync(match, DateTimeOffset.Now, ct);
+        var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
         // Teknik direktör resmi 11 varsa ondan (maça özel), yoksa API-Football'un teknik direktör kaydından.
@@ -530,12 +534,12 @@ public sealed class ForecastService(
         // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
         var market = MarketBlender.Compare(modelProjection, marketOdds, opt.MarketWeight);
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
-            predictions, DateTimeOffset.Now, absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
+            predictions, _clock.GetLocalNow(), absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
             Weather: conditions);
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
         if (await cache.GetAsync<ForecastResult>(key) is { SecondHalf: { } secondHalf })
             result = result with { SecondHalf = secondHalf };
-        await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, DateTime.Now));
+        await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, _clock.GetLocalNow().DateTime));
         await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));
         return result;
     }
@@ -551,7 +555,7 @@ public sealed class ForecastService(
      */
     public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
     {
-        var now = DateTimeOffset.Now;
+        var now = _clock.GetLocalNow();
         if (now > result.Match.Kickoff && !MatchStatus.IsFinished(result.Match.Status))
         {
             try

@@ -2,7 +2,7 @@ using System.Globalization;
 using Hangfire;
 using Hangfire.Storage;
 using MatchForecast.Api.Options;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Api.Services.Settings;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
@@ -45,7 +45,8 @@ public sealed class JobsController(
     JobRunStore runs,
     IOptions<ForecastOptions> forecastOptions,
     IWebHostEnvironment environment,
-    ILogger<JobsController> logger) : ControllerBase
+    ILogger<JobsController> logger,
+    TimeProvider clock) : ControllerBase
 {
     private const string TimesSettingKey = DailyForecastOptions.Section + ":Times";
 
@@ -161,7 +162,7 @@ public sealed class JobsController(
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
                 $"{request.TeamId} numaralı takım zaten listede.", $"Team {request.TeamId} is already in the list."));
 
-        var team = new PopularTeam { TeamId = request.TeamId, Name = name, CreatedAt = DateTime.Now, CreatedBy = User.Identity?.Name };
+        var team = new PopularTeam { TeamId = request.TeamId, Name = name, CreatedAt = clock.GetLocalNow().DateTime, CreatedBy = User.Identity?.Name };
         db.PopularTeams.Add(team);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Popular team {TeamId} ({Name}) added by {User}", team.TeamId, team.Name, team.CreatedBy);
@@ -226,7 +227,7 @@ public sealed class JobsController(
             setting.Value = value;
             setting.IsEncrypted = false;
             setting.IsDeleted = false;
-            setting.UpdatedAt = DateTime.Now;
+            setting.UpdatedAt = clock.GetLocalNow().DateTime;
             setting.UpdatedBy = User.Identity?.Name;
         }
         await db.SaveChangesAsync(ct);

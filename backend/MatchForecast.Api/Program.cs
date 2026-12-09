@@ -1,6 +1,4 @@
 using MatchForecast.Api.Services.Push;
-using MatchForecast.Infrastructure.Weather;
-using MatchForecast.Infrastructure.Links;
 using Hangfire;
 using Hangfire.PostgreSql;
 using MatchForecast.Models.Common;
@@ -19,16 +17,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using StackExchange.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
-using MatchForecast.Infrastructure.AI.Gemini;
-using MatchForecast.Infrastructure.AI.Claude;
-using MatchForecast.Infrastructure.AI.Groq;
-using MatchForecast.Infrastructure.AI.Ollama;
-using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Api.Services.Health;
@@ -43,12 +35,13 @@ using MatchForecast.Api.Services.Kafka;
 using MatchForecast.Api.Services.Locks;
 using MatchForecast.Api.Services.RateLimiting;
 using MatchForecast.Infrastructure.Options;
-using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Links;
 using MatchForecast.Infrastructure.Kafka;
 using MatchForecast.Infrastructure.Persistence;
-using MatchForecast.Infrastructure.Referees;
 using MatchForecast.Api.Observability;
+using MatchForecast.Data;
+using MatchForecast.Infrastructure;
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 logger.Debug("Initializing MatchForecast API host...");
@@ -71,13 +64,14 @@ try
      */
     var settingsCrypto = await DatabaseSettings.LoadAsync(builder, logger);
 
-    // AppSettingsController'daki güncelleme için. Factory: ayarlar DB'den yüklenmediyse yalnızca kullanıldığında hata verir.
-    builder.Services.AddSingleton<IAppSettingsCrypto>(_ => settingsCrypto
-        ?? throw new InvalidOperationException("Ayarlar veritabanından yüklenmedi (bağlantı veya AppSettings:EncryptionKey eksik)."));
-
-    // Supabase (PostgreSQL). Connection string repoda değil, user-secrets / env'de: ConnectionStrings:Supabase
-    builder.Services.AddDbContext<AppDbContext>(o =>
-        AppDbContext.UseDatabase(o, builder.Configuration.GetConnectionString("Supabase")));
+    /*
+     * Katman bazlı kayıtlar: her proje kendi DependencyInjection.cs dosyasında (Data: AddData, Infrastructure: AddInfrastructure).
+     * - AddData: AppDbContext (Supabase) ve app_settings şifreleyicisi (AppSettingsController'daki güncelleme için).
+     * - AddInfrastructure: API-Football, AI sağlayıcısı, SMTP, Redis, Kafka üreticisi, hava, hakem fotoğrafı, Transfermarkt.
+     * Ayarlar yukarıda DB'den yüklendiği için bu çağrılar onları görür.
+     */
+    builder.Services.AddData(builder.Configuration.GetConnectionString("Supabase"), settingsCrypto);
+    builder.Services.AddInfrastructure(builder.Configuration);
 
     builder.Services.AddOptions<AuthOptions>()
         .Bind(builder.Configuration.GetSection(AuthOptions.Section))
@@ -86,14 +80,6 @@ try
         .ValidateOnStart();
     builder.Services.AddSingleton<GoogleIdTokenValidator>();
 
-    builder.Services.Configure<OddsProviderOptions>(builder.Configuration.GetSection(OddsProviderOptions.Section));
-    // API-Football günlük kota takibi: iki API-Football HttpClient'ına handler olarak eklenir (aşağıda).
-    builder.Services.AddSingleton<ApiFootballQuotaTracker>();
-    // API-Football istek kaydı: handler kuyruğa atar, writer toplu yazar (yönetim paneli → AI kullanımı).
-    builder.Services.AddSingleton<ApiFootballRequestLog>();
-    builder.Services.AddHostedService<ApiFootballRequestLogWriter>();
-    builder.Services.AddTransient<ApiFootballQuotaHandler>();
-    builder.Services.Configure<AiOptions>(builder.Configuration.GetSection(AiOptions.Section));
     builder.Services.Configure<AbsencesOptions>(builder.Configuration.GetSection(AbsencesOptions.Section));
     builder.Services.Configure<AccuracyOptions>(builder.Configuration.GetSection(AccuracyOptions.Section));
 
@@ -201,108 +187,12 @@ try
         c.OperationFilter<BearerSecurityOperationFilter>();
     });
 
-    builder.Services.AddHttpClient<IOddsProvider, ApiFootballOddsProvider>((sp, c) =>
-    {
-        var o = sp.GetRequiredService<IOptions<OddsProviderOptions>>().Value;
-        c.BaseAddress = new Uri(o.BaseUrl);
-        c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
-    })
-    .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
 
-    // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
-    // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
-    var aiProvider = builder.Configuration[$"{AiOptions.Section}:{nameof(AiOptions.Provider)}"] is { } configured
-                     && !string.IsNullOrWhiteSpace(configured) ? configured.Trim() : "Gemini";
-    if (aiProvider.Equals("Gemini", StringComparison.OrdinalIgnoreCase))
-    {
-        builder.Services.AddHttpClient<IForecastAiClient, GeminiForecastClient>((sp, c) =>
-        {
-            var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Gemini;
-            c.BaseAddress = new Uri(o.BaseUrl);
-            c.Timeout = TimeSpan.FromSeconds(90);
-            c.DefaultRequestHeaders.Add("x-goog-api-key", o.ApiKey);
-        });
-    }
-    else if (aiProvider.Equals("Claude", StringComparison.OrdinalIgnoreCase))
-    {
-        builder.Services.AddHttpClient<IForecastAiClient, ClaudeForecastClient>((sp, c) =>
-        {
-            var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Claude;
-            c.BaseAddress = new Uri(o.BaseUrl);
-            c.Timeout = TimeSpan.FromSeconds(90);
-            c.DefaultRequestHeaders.Add("x-api-key", o.ApiKey);
-            c.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
-        });
-    }
-    else if (aiProvider.Equals("Groq", StringComparison.OrdinalIgnoreCase))
-    {
-        builder.Services.AddHttpClient<IForecastAiClient, GroqForecastClient>((sp, c) =>
-        {
-            var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Groq;
-            c.BaseAddress = new Uri(o.BaseUrl);
-            c.Timeout = TimeSpan.FromSeconds(90);
-            c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
-        });
-    }
-    else if (aiProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
-    {
-        builder.Services.AddHttpClient<IForecastAiClient, OllamaForecastClient>((sp, c) =>
-        {
-            var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Ollama;
-            c.BaseAddress = new Uri(o.BaseUrl);
-            // Yerel model yavaş olabilir (ilk istekte model belleğe de yüklenir); süre ayardan gelir.
-            c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
-            if (!string.IsNullOrWhiteSpace(o.ApiKey))
-                c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
-        });
-    }
-    else
-    {
-        throw new InvalidOperationException($"Ai:Provider geçersiz: '{aiProvider}'. 'Gemini', 'Claude', 'Groq' veya 'Ollama' olmalı.");
-    }
-
-    /*
-     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece
-     * testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz
-     * (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
-     */
-    builder.Services.AddOptions<SmtpOptions>()
-        .Bind(builder.Configuration.GetSection(SmtpOptions.Section))
-        .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Host), "Smtp:Host boş olamaz.")
-        .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Username), "Smtp:Username (Gmail adresi) boş olamaz.")
-        .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Password), "Smtp:Password (Gmail Uygulama Şifresi) boş olamaz.")
-        .Validate(o => !o.Enabled || o.AdminEmails.Any(a => !string.IsNullOrWhiteSpace(a)), "Smtp:AdminEmails en az bir adres içermeli.")
-        .ValidateOnStart();
-    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-    // Aynı instance hem IErrorNotifier (middleware kuyruğa yazar) hem hosted service (kuyruktan okuyup gönderir) olur.
-    builder.Services.AddSingleton<EmailErrorNotifier>();
-    builder.Services.AddSingleton<IErrorNotifier>(sp => sp.GetRequiredService<EmailErrorNotifier>());
-    builder.Services.AddHostedService(sp => sp.GetRequiredService<EmailErrorNotifier>());
-    // Uygulama istek kabul etmeye hazır olduğunda bir kez "başlatıldı" maili (Smtp:SendStartupNotification).
-    builder.Services.AddHostedService<StartupNotificationService>();
 
     // Uygulama içi sağlık izleme: veritabanı/Redis/Kafka durumu değişince yöneticiye mail (HealthMonitor bölümü).
     builder.Services.Configure<HealthMonitorOptions>(builder.Configuration.GetSection(HealthMonitorOptions.Section));
     builder.Services.AddHostedService<HealthMonitorService>();
 
-    // InstanceName boş olursa Cache Temizle "*" desenine düşüp Redis'teki her şeyi silerdi; bu yüzden startup'ta doğrulanır.
-    builder.Services.AddOptions<RedisOptions>()
-        .Bind(builder.Configuration.GetSection(RedisOptions.Section))
-        .Validate(o => !string.IsNullOrWhiteSpace(o.ConnectionString), "Redis:ConnectionString boş olamaz.")
-        .Validate(o => !string.IsNullOrWhiteSpace(o.InstanceName), "Redis:InstanceName boş olamaz.")
-        .ValidateOnStart();
-
-    builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
-    {
-        var o = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
-        var config = ConfigurationOptions.Parse(o.ConnectionString);
-        // Redis kapalıyken uygulama çökmesin, arka planda yeniden bağlansın.
-        config.AbortOnConnectFail = false;
-        // Bağlantı yokken komutlar kuyrukta beklemesin, hemen hata versin (servis bunu cache miss sayar).
-        config.BacklogPolicy = BacklogPolicy.FailFast;
-        return ConnectionMultiplexer.Connect(config);
-    });
-    builder.Services.AddSingleton<IRedisCacheService, RedisCacheService>();
     // Örnekler arası kilit: Redis, Redis'e ulaşılamazsa veritabanı (distributed_locks). İşler ve maç üretim kilidi kullanır.
     builder.Services.AddSingleton<DistributedLock>();
 
@@ -324,16 +214,6 @@ try
      * Kafka açıkken IForecastStore = KafkaForecastPublisher: tahmin "forecast.generated" topic'ine gider, DB'ye
      * ForecastPersistenceConsumer yazar. Kafka'ya ulaşılamazsa publisher yine ForecastStore'a düşer (fallback).
      */
-    builder.Services.AddOptions<KafkaOptions>()
-        .Bind(builder.Configuration.GetSection(KafkaOptions.Section))
-        .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.BootstrapServers), "Kafka:BootstrapServers boş olamaz.")
-        .Validate(o => !o.Enabled || (!string.IsNullOrWhiteSpace(o.ForecastGeneratedTopic) && !string.IsNullOrWhiteSpace(o.ForecastGeneratedDlqTopic)
-                                      && o.ForecastGeneratedTopic != o.ForecastGeneratedDlqTopic),
-            "Kafka:ForecastGeneratedTopic ve Kafka:ForecastGeneratedDlqTopic dolu ve birbirinden farklı olmalı.")
-        .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.PersistenceGroupId), "Kafka:PersistenceGroupId boş olamaz.")
-        .Validate(o => !o.Enabled || (o.TopicPartitions >= 1 && o.TopicReplicationFactor >= 1 && o.MessageTimeoutMs > 0 && o.MaxPersistAttempts >= 1),
-            "Kafka:TopicPartitions, TopicReplicationFactor, MessageTimeoutMs ve MaxPersistAttempts pozitif olmalı.")
-        .ValidateOnStart();
     builder.Services.AddScoped<ForecastStore>();
     // Kafka yayıncısının fallback'i (Kafka'ya ulaşılamazsa doğrudan veritabanı); yayıncı Infrastructure'da, ForecastStore'u tanımaz.
     builder.Services.AddKeyedScoped<IForecastStore>(KafkaForecastPublisher.DatabaseStoreKey, (sp, _) => sp.GetRequiredService<ForecastStore>());
@@ -343,10 +223,7 @@ try
     var kafkaEnabled = builder.Configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}");
     if (kafkaEnabled)
     {
-        // Producer thread-safe ve pahalı; uygulama boyunca tek instance. Container kapanırken dispose edilir.
-        builder.Services.AddSingleton<Confluent.Kafka.IProducer<int, string>>(sp => KafkaClientFactory.CreateProducer(
-            sp.GetRequiredService<IOptions<KafkaOptions>>().Value,
-            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Kafka")));
+        // Kafka üreticisi ve ayar doğrulaması AddInfrastructure'da; yayıncı, okuyucu ve sağlık kontrolü burada.
         builder.Services.AddScoped<IForecastStore, KafkaForecastPublisher>();
         builder.Services.AddHostedService<ForecastPersistenceConsumer>();
         builder.Services.AddHealthChecks()
@@ -401,14 +278,6 @@ try
     var hangfireConnection = builder.Environment.IsEnvironment("Testing") ? null : builder.Configuration.GetConnectionString("Supabase");
     var hangfireInMemory = string.IsNullOrWhiteSpace(hangfireConnection);
     builder.Services.Configure<DailyForecastOptions>(builder.Configuration.GetSection(DailyForecastOptions.Section));
-    // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
-    // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
-    builder.Services.Configure<TransfermarktOptions>(builder.Configuration.GetSection(TransfermarktOptions.Section));
-    builder.Services.AddHttpClient<TransfermarktImportJob>(c =>
-    {
-        c.Timeout = TimeSpan.FromMinutes(15);
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0");
-    });
     var dailyForecast = builder.Configuration.GetSection(DailyForecastOptions.Section).Get<DailyForecastOptions>() ?? new DailyForecastOptions();
     if (dailyForecast.Enabled)
     {
@@ -442,16 +311,6 @@ try
             builder.Services.AddHostedService<DailyForecastCatchUpService>();
     }
 
-    // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
-    builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.Section));
-    builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
-
-    // Hakem fotoğrafı (Wikidata / Wikimedia Commons). Wikimedia, istemcinin kendini tanıtan bir User-Agent göndermesini ister.
-    builder.Services.AddHttpClient<IRefereePhotoProvider, WikidataRefereePhotoProvider>(c =>
-    {
-        c.Timeout = TimeSpan.FromSeconds(8);
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
-    });
 
     // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
     builder.Services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>

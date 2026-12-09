@@ -18,7 +18,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/app-settings")]
 [RequirePermission(PermissionKeys.AppSettingsManage)]
-public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment hostEnvironment) : ControllerBase
+public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment hostEnvironment, TimeProvider clock) : ControllerBase
 {
     private const string Mask = "********";
 
@@ -70,7 +70,7 @@ public async Task<ActionResult<AppSettingResponse>> Get(
         setting.Value = request.IsEncrypted ? crypto.Encrypt(plainValue) : plainValue;
         setting.IsEncrypted = request.IsEncrypted;
         setting.Description = request.Description;
-        setting.UpdatedAt = DateTime.Now;
+        setting.UpdatedAt = clock.GetLocalNow().DateTime;
         setting.UpdatedBy = User.Identity?.Name;
         await db.SaveChangesAsync(ct);
         return NoContent();

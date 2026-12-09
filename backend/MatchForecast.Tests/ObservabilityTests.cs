@@ -102,7 +102,7 @@ public class ObservabilityTests(WebApplicationFactory<Program> factory) : IClass
         lock (items)
         {
             Assert.Contains(items, x => x.Instrument == "mf.push.sent" && Equals(x.Tags["type"], "kickoff") && Equals(x.Tags["result"], "gone"));
-            Assert.Contains(items, x => x.Instrument == "mf.job.duration" && Equals(x.Tags["job"], "ObservabilityTestJob")
+            Assert.Contains(items, x => x.Instrument == "mf.job.duration" && Equals(x.Tags["job_name"], "ObservabilityTestJob")
                                         && Equals(x.Tags["outcome"], "error") && x.Value == 120);
             Assert.Contains(items, x => x.Instrument == "mf.forecast.served" && Equals(x.Tags["source"], "generated"));
         }

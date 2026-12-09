@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { userInitials } from './core/home';
+import { dayLabel, userInitials } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
@@ -21,7 +21,7 @@ import { SiteFooter } from './components/site-footer';
 import { AdminPanel } from './components/admin-panel';
 import { SecurityTab } from './components/admin-security-tab';
 import { canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
-import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './core/match-route';
+import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar minuteLabel içinde yerelde ilerletilir.
@@ -476,10 +476,13 @@ export class App {
     this.forecastState.set({ loading: false });
   }
 
-  // Seçilebilir aralık (bugün–yarın); yetkisi olana sınır uygulanmaz (şablonda min/max verilmez).
-  protected range() {
-    return selectableRange();
-  }
+  // Tarih seçimi yalnızca "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
+  protected readonly dayText = computed(() => dayLabel(this.date(), this.i18n.locale()));
+  // Misafir ve o gün maç yok: arama gizlenir, telefonda liste paneli "Bir maç seçin" yerine doğrudan görünür (CSS .guest-empty).
+  protected readonly guestEmpty = computed(() => {
+    const state = this.matchesState();
+    return this.isGuest() && !state.loading && !state.error && this.matches().length === 0;
+  });
 
   protected shiftDay(days: number) {
     this.date.update(d => clampMatchDate(shiftDate(d, days), this.anyDate()));

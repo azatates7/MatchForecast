@@ -1,0 +1,211 @@
+using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.AI.Claude;
+using MatchForecast.Infrastructure.AI.Gemini;
+using MatchForecast.Infrastructure.AI.Groq;
+using MatchForecast.Infrastructure.AI.Ollama;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.Links;
+using MatchForecast.Infrastructure.Options;
+using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Infrastructure.Referees;
+using MatchForecast.Infrastructure.Weather;
+using MatchForecast.Logger.Notifications;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using StackExchange.Redis;
+
+namespace MatchForecast.Infrastructure;
+
+/*
+ * Infrastructure katmanının servis kayıtları (Program.cs: builder.Services.AddInfrastructure(builder.Configuration)).
+ * Dış servis istemcileri ve ayarları: API-Football, AI sağlayıcısı, SMTP, Redis, Kafka üreticisi, hava durumu, hakem
+ * fotoğrafı, Transfermarkt. Ayar doğrulamaları (ValidateOnStart) burada; eksik ayarla uygulama startup'ta durur.
+ * Api'de kalanlar: iş mantığı, Kafka okuyucusu / DLQ / tahmin deposu seçimi, sağlık kontrolleri, işler (Hangfire).
+ * Bu sınıf yalnızca ayarları okur; DB'den yüklenen ayarlar (DatabaseSettings) bu çağrıdan ÖNCE yüklenmiş olmalı.
+ */
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Saat tek yerden: servisler DateTime.Now yerine TimeProvider alır (testlerde FakeTimeProvider ile değiştirilebilir).
+        services.TryAddSingleton(TimeProvider.System);
+        AddApiFootball(services, configuration);
+        AddAi(services, configuration);
+        AddEmail(services, configuration);
+        AddRedis(services, configuration);
+        AddKafka(services, configuration);
+        AddExternalData(services, configuration);
+        return services;
+    }
+
+    private static void AddApiFootball(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<OddsProviderOptions>(configuration.GetSection(OddsProviderOptions.Section));
+        // Günlük kota takibi: API-Football HttpClient'larına handler olarak eklenir (Api'deki sonuç istemcisi de kullanır).
+        services.AddSingleton<ApiFootballQuotaTracker>();
+        // İstek kaydı: handler kuyruğa atar, writer toplu yazar (yönetim paneli → AI kullanımı).
+        services.AddSingleton<ApiFootballRequestLog>();
+        services.AddHostedService<ApiFootballRequestLogWriter>();
+        services.AddTransient<ApiFootballQuotaHandler>();
+
+        services.AddHttpClient<IOddsProvider, ApiFootballOddsProvider>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<IOptions<OddsProviderOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl);
+            c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
+        })
+        .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
+    }
+
+    // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
+    // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
+    private static void AddAi(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<AiOptions>(configuration.GetSection(AiOptions.Section));
+
+        var aiProvider = configuration[$"{AiOptions.Section}:{nameof(AiOptions.Provider)}"] is { } configured
+                         && !string.IsNullOrWhiteSpace(configured) ? configured.Trim() : "Gemini";
+        if (aiProvider.Equals("Gemini", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IForecastAiClient, GeminiForecastClient>((sp, c) =>
+            {
+                var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Gemini;
+                c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
+                c.DefaultRequestHeaders.Add("x-goog-api-key", o.ApiKey);
+            });
+        }
+        else if (aiProvider.Equals("Claude", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IForecastAiClient, ClaudeForecastClient>((sp, c) =>
+            {
+                var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Claude;
+                c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
+                c.DefaultRequestHeaders.Add("x-api-key", o.ApiKey);
+                c.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
+            });
+        }
+        else if (aiProvider.Equals("Groq", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IForecastAiClient, GroqForecastClient>((sp, c) =>
+            {
+                var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Groq;
+                c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
+                c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
+            });
+        }
+        else if (aiProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<IForecastAiClient, OllamaForecastClient>((sp, c) =>
+            {
+                var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Ollama;
+                c.BaseAddress = new Uri(o.BaseUrl);
+                // Yerel model yavaş olabilir (ilk istekte model belleğe de yüklenir); süre ayardan gelir.
+                c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+                if (!string.IsNullOrWhiteSpace(o.ApiKey))
+                    c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
+            });
+        }
+        else
+        {
+            throw new InvalidOperationException($"Ai:Provider geçersiz: '{aiProvider}'. 'Gemini', 'Claude', 'Groq' veya 'Ollama' olmalı.");
+        }
+    }
+
+    /*
+     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece
+     * testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz
+     * (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
+     */
+    private static void AddEmail(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<SmtpOptions>()
+            .Bind(configuration.GetSection(SmtpOptions.Section))
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Host), "Smtp:Host boş olamaz.")
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Username), "Smtp:Username (Gmail adresi) boş olamaz.")
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Password), "Smtp:Password (Gmail Uygulama Şifresi) boş olamaz.")
+            .Validate(o => !o.Enabled || o.AdminEmails.Any(a => !string.IsNullOrWhiteSpace(a)), "Smtp:AdminEmails en az bir adres içermeli.")
+            .ValidateOnStart();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        // Aynı instance hem IErrorNotifier (middleware kuyruğa yazar) hem hosted service (kuyruktan okuyup gönderir) olur.
+        services.AddSingleton<EmailErrorNotifier>();
+        services.AddSingleton<IErrorNotifier>(sp => sp.GetRequiredService<EmailErrorNotifier>());
+        services.AddHostedService(sp => sp.GetRequiredService<EmailErrorNotifier>());
+        // Uygulama istek kabul etmeye hazır olduğunda bir kez "başlatıldı" maili (Smtp:SendStartupNotification).
+        services.AddHostedService<StartupNotificationService>();
+    }
+
+    // InstanceName boş olursa Cache Temizle "*" desenine düşüp Redis'teki her şeyi silerdi; bu yüzden startup'ta doğrulanır.
+    private static void AddRedis(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RedisOptions>()
+            .Bind(configuration.GetSection(RedisOptions.Section))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ConnectionString), "Redis:ConnectionString boş olamaz.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.InstanceName), "Redis:InstanceName boş olamaz.")
+            .ValidateOnStart();
+
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
+            var config = ConfigurationOptions.Parse(o.ConnectionString);
+            // Redis kapalıyken uygulama çökmesin, arka planda yeniden bağlansın.
+            config.AbortOnConnectFail = false;
+            // Bağlantı yokken komutlar kuyrukta beklemesin, hemen hata versin (servis bunu cache miss sayar).
+            config.BacklogPolicy = BacklogPolicy.FailFast;
+            return ConnectionMultiplexer.Connect(config);
+        });
+        services.AddSingleton<IRedisCacheService, RedisCacheService>();
+    }
+
+    /*
+     * Kafka ayarları ve üretici. Yayıncı (KafkaForecastPublisher), okuyucu ve DB'ye düşme (fallback) seçimi Api'dedir:
+     * Kafka kapalıyken tahmin doğrudan veritabanına yazılır ve üretici hiç oluşturulmaz.
+     */
+    private static void AddKafka(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<KafkaOptions>()
+            .Bind(configuration.GetSection(KafkaOptions.Section))
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.BootstrapServers), "Kafka:BootstrapServers boş olamaz.")
+            .Validate(o => !o.Enabled || (!string.IsNullOrWhiteSpace(o.ForecastGeneratedTopic) && !string.IsNullOrWhiteSpace(o.ForecastGeneratedDlqTopic)
+                                          && o.ForecastGeneratedTopic != o.ForecastGeneratedDlqTopic),
+                "Kafka:ForecastGeneratedTopic ve Kafka:ForecastGeneratedDlqTopic dolu ve birbirinden farklı olmalı.")
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.PersistenceGroupId), "Kafka:PersistenceGroupId boş olamaz.")
+            .Validate(o => !o.Enabled || (o.TopicPartitions >= 1 && o.TopicReplicationFactor >= 1 && o.MessageTimeoutMs > 0 && o.MaxPersistAttempts >= 1),
+                "Kafka:TopicPartitions, TopicReplicationFactor, MessageTimeoutMs ve MaxPersistAttempts pozitif olmalı.")
+            .ValidateOnStart();
+
+        if (!configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}"))
+            return;
+        // Producer thread-safe ve pahalı; uygulama boyunca tek instance. Container kapanırken dispose edilir.
+        services.AddSingleton<Confluent.Kafka.IProducer<int, string>>(sp => KafkaClientFactory.CreateProducer(
+            sp.GetRequiredService<IOptions<KafkaOptions>>().Value,
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Kafka")));
+    }
+
+    private static void AddExternalData(IServiceCollection services, IConfiguration configuration)
+    {
+        // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
+        services.Configure<WeatherOptions>(configuration.GetSection(WeatherOptions.Section));
+        services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+
+        // Hakem fotoğrafı (Wikidata / Wikimedia Commons). Wikimedia, istemcinin kendini tanıtan bir User-Agent göndermesini ister.
+        services.AddHttpClient<IRefereePhotoProvider, WikidataRefereePhotoProvider>(c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(8);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
+        });
+
+        // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
+        // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
+        services.Configure<TransfermarktOptions>(configuration.GetSection(TransfermarktOptions.Section));
+        services.AddHttpClient<TransfermarktImportJob>(c =>
+        {
+            c.Timeout = TimeSpan.FromMinutes(15);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0");
+        });
+    }
+}

@@ -20,8 +20,8 @@ import LanguageToggle from './components/LanguageToggle'
 import AdminPanel from './components/AdminPanel'
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { userInitials } from './Home'
-import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './MatchRoute'
+import { dayLabel, userInitials } from './Home'
+import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için
@@ -54,7 +54,7 @@ const leagueKey = (m: MatchSummary) => `${m.country} / ${m.league}`
 export default function App() {
   // Kayıtlı refresh token varsa giriş yapılmış sayılır; geçersizse ilk istekte login ekranına dönülür.
   const [loggedIn, setLoggedIn] = useState(hasSession)
-  const { t, lang } = useI18n()
+  const { t, lang, locale } = useI18n()
 
   const [date, setDate] = useState(todayInIstanbul)
   const [query, setQuery] = useState('')
@@ -119,7 +119,6 @@ export default function App() {
   const [onlyPicked, setOnlyPicked] = useState(true)
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
-  const range = selectableRange()
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
   useEffect(() => { setDate(d => clampMatchDate(d, anyDate)) }, [anyDate])
   // Çekmece açıkken Esc kapatır.
@@ -538,18 +537,20 @@ export default function App() {
 
   // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
   // Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
-  const dateNav = showAdmin || routeMatchId !== null ? null : restricted ? (
+  // Tarih seçimi yalnızca "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
+  const dateNav = showAdmin || routeMatchId !== null ? null : !anyDate || restricted ? (
     <div className="date-nav">
-      <input type="date" value={date} disabled aria-label={t('date.guest')} />
+      <span className="date-text" aria-label={t(isGuest ? 'date.guest' : 'date.label')}>{dayLabel(date, locale)}</span>
     </div>
   ) : (
     <div className="date-nav">
-      {/* Yetkisi olmayan yalnızca bugünü ve yarını seçebilir: sınırdaki ok pasif, takvim aralıkla sınırlı. */}
-      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} disabled={!anyDate && date <= range.min} aria-label={t('date.prev')}>‹</button>
-      <input type="date" value={date} min={anyDate ? undefined : range.min} max={anyDate ? undefined : range.max} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
-      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} disabled={!anyDate && date >= range.max} aria-label={t('date.next')}>›</button>
+      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, -1), anyDate))} aria-label={t('date.prev')}>‹</button>
+      <input type="date" value={date} onChange={e => e.target.value && setDate(clampMatchDate(e.target.value, anyDate))} aria-label={t('date.label')} />
+      <button type="button" onClick={() => setDate(d => clampMatchDate(shiftDate(d, 1), anyDate))} aria-label={t('date.next')}>›</button>
     </div>
   )
+  // Misafir ve o gün maç yok: arama gizlenir, telefonda liste paneli "Bir maç seçin" yerine doğrudan görünür (CSS .guest-empty).
+  const guestEmpty = isGuest && !matchesState.loading && !matchesState.error && matches.length === 0
 
   return (
     <div className="app">
@@ -623,7 +624,7 @@ export default function App() {
       )}
 
       {showAdmin && me ? <AdminPanel me={me} tab={adminRoute.tab} /> : (
-        <main className="layout">
+        <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
           <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>
             {dateNav && <div className="list-date">{dateNav}</div>}
@@ -634,13 +635,15 @@ export default function App() {
                 <button type="button" className="link-btn" onClick={handleLogout}>{t('guest.signIn')}</button>
               </div>
             )}
-            <input
-              className="search"
-              type="search"
-              placeholder={t('matches.search')}
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-            />
+            {!guestEmpty && (
+              <input
+                className="search"
+                type="search"
+                placeholder={t('matches.search')}
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+              />
+            )}
             {/* Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). */}
             {!restricted && isAdmin && (
               <LeagueFilter
