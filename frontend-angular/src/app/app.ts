@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, HostListener } from '@angular/core';
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
+import { userInitials } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
@@ -89,6 +90,9 @@ export class App {
   protected readonly forecastState = signal<LoadState>({ loading: false });
   protected readonly cacheState = signal<CacheState>({ clearing: false });
   protected readonly me = signal<MeResponse | null>(null);
+  // Telefondaki hesap menüsü (üst bar) ve baş harfler.
+  protected readonly menuOpen = signal(false);
+  protected readonly initials = computed(() => userInitials(this.me()?.displayName || this.me()?.userName) || '•');
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   private readonly meFailed = signal(false);
 
@@ -375,6 +379,17 @@ export class App {
   }
 
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
+  // Paneldeki bir eylem (Yönetim, Önbelleği Sil, Çıkış) menüyü kapatır; dil / tema değişikliği açık bırakır.
+  protected onMenuClick(e: Event) {
+    const target = e.target as Element;
+    if (target.closest('button') && !target.closest('.top-menu-prefs')) this.menuOpen.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeMenu() {
+    this.menuOpen.set(false);
+  }
+
   protected onAuthenticated() {
     this.signUpNext.set(false);
     this.loggedIn.set(true);

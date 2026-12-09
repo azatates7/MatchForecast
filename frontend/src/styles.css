@@ -1547,3 +1547,53 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   }
   .notify-list { max-height: none; }
 }
+
+/*
+ * Üst bar hesap menüsü. Masaüstünde menü içeriği üst barda yan yana (display: contents); sıra: ad / e-posta, Yönetim,
+ * Önbelleği Sil, zil, dil, tema, çıkış. Telefonda (≤ 760px) üst barda yalnızca zil ve baş harfli yuvarlak düğme kalır; içerik
+ * alttan açılan panelde (bildirim paneliyle aynı yerleşim).
+ */
+.profile-btn, .top-menu-backdrop, .menu-label { display: none; }
+.top-menu, .top-menu-prefs { display: contents; }
+.cache-actions > .notify { order: 1; }
+.top-menu-prefs > *, .top-menu > .icon-btn { order: 2; }
+.cache-actions > .profile-btn { order: 3; } /* telefonda zilin sağında */
+@media (max-width: 760px) {
+  .profile-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; padding: 0;
+    border-radius: 50%; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.02em;
+  }
+  .profile-btn[aria-expanded="true"] { border-color: var(--pitch); color: var(--pitch); }
+  .top-menu { display: none; }
+  .top-menu.is-open {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem;
+    position: fixed; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; z-index: 50; padding: 1rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 -4px 28px rgb(0 0 0 / 0.35);
+  }
+  .top-menu.is-open > * { order: 0; }
+  .top-menu.is-open .user-info { align-items: flex-start; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
+  .top-menu.is-open .user-name { font-size: 1rem; }
+  .top-menu.is-open .user-email { max-width: none; font-size: 0.85rem; }
+  .top-menu.is-open > .cache-btn { width: 100%; padding: 0.6rem 0.8rem; text-align: left; justify-content: flex-start; }
+  .top-menu.is-open .top-menu-prefs { display: flex; align-items: center; gap: 0.6rem; }
+  .top-menu.is-open .top-menu-prefs > * { order: 0; }
+  .top-menu.is-open > .icon-btn { gap: 0.5rem; height: auto; }
+  .top-menu.is-open > .icon-btn:hover, .top-menu.is-open > .icon-btn:focus-visible { color: var(--danger); border-color: var(--danger); }
+  .top-menu.is-open .menu-label { display: inline; }
+  .top-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 49; background: rgb(0 0 0 / 0.4); }
+}
+
+/* Maç listesi ilk yüklemede iskelet: lig başlığı + 3 satır (saat + iki takım), iki grup. */
+.list-skeleton { display: grid; gap: 1.25rem; padding-top: 0.25rem; }
+.list-skeleton .league { display: grid; gap: 0.85rem; }
+.list-skeleton .sk { display: block; height: 0.8rem; border-radius: 4px; background: var(--line); animation: pulse 1.6s ease-in-out infinite; }
+.list-skeleton .sk-league { width: 55%; height: 0.7rem; }
+.list-skeleton .sk-row { display: grid; grid-template-columns: 3rem 1fr; gap: 0.9rem; align-items: center; padding: 0.35rem 0.5rem; }
+.list-skeleton .sk-time { width: 2.6rem; height: 0.9rem; }
+.list-skeleton .sk-teams { display: grid; gap: 0.45rem; }
+.list-skeleton .sk-teams .sk:first-child { width: 70%; }
+.list-skeleton .sk-teams .sk:last-child { width: 55%; }
+@media (prefers-reduced-motion: reduce) { .list-skeleton .sk { animation: none; } }
+
+/* İstanbul dışı saat diliminde listenin üstündeki not (saatler yerel) */
+.tz-note { margin: 0 0 0.75rem; font-size: 0.8rem; color: var(--muted); }

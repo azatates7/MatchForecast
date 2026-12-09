@@ -96,3 +96,33 @@ export function ringDash(hits: number, total: number, r: number): string {
 
 // Bitmiş maç kartında sonuç rozeti: tuttu / tutmadı / karar verilemedi (ör. kart istatistiği henüz yok).
 export const pickState = (p: SettledPick): 'hit' | 'miss' | 'pending' => (p.hit == null ? 'pending' : p.hit ? 'hit' : 'miss')
+
+// Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin
+// aria-label'da). Türkçe büyük harf ("i" → "İ").
+export const userInitials = (name?: string | null) =>
+  (name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr')
+
+/*
+ * Saat dilimi: maç saatleri tarayıcının saat diliminde gösterilir (toLocaleTimeString; ülke / bölge tarayıcıdan, ek izin yok).
+ * Kullanıcı İstanbul'dan farklı ofsetteyse listenin üstünde not: "Berlin (GMT+1)". Aynı ofsette (Türkiye vb.) not yok.
+ * Gün seçimi ve "bugün" İstanbul takvimine göredir (maç listesi API'de İstanbul gününe göre alınır).
+ */
+export const ISTANBUL_TZ = 'Europe/Istanbul'
+
+export function timeZoneNote(now = new Date()): string | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (!tz) return null
+    const offset = (zone: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(now).find(p => p.type === 'timeZoneName')?.value ?? ''
+    const user = offset(tz)
+    if (!user || user === offset(ISTANBUL_TZ)) return null
+    return `${tz.split('/').pop()!.replace(/_/g, ' ')} (${user})`
+  } catch {
+    return null // shortOffset desteklenmiyorsa (çok eski tarayıcı) not gösterilmez; saatler yine yerel
+  }
+}
+
+// Uygulama sürümü (alt bilgide "v2.0"). package.json "version" ve backend/Directory.Build.props ile birlikte artırılır.
+export const APP_VERSION = '2.0.0'
+export const appVersionShort = APP_VERSION.split('.').slice(0, 2).join('.')

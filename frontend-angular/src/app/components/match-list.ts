@@ -4,6 +4,7 @@ import type { MatchSummary } from '../core/types';
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
+import { timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
@@ -32,6 +33,9 @@ export class MatchList {
   readonly favoriteGuest = input(false);
   /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
   readonly day = input<string>();
+
+  // İstanbul dışı saat dilimindeyse "Berlin (GMT+1)"; Türkiye'de null (not yok).
+  protected readonly zone = timeZoneNote();
   readonly select = output<number>();
   readonly toggleFavorite = output<number>();
 

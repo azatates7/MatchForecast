@@ -2,6 +2,7 @@ import type { MatchSummary } from '../types'
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
+import { timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -43,7 +44,19 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   const { t, locale } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
-  if (loading) return <p className="note">{t('matches.loading')}</p>
+  // İlk yüklemede yazı yerine listenin iskeleti (lig başlığı + satırlar); ekran okuyucu yine "Maçlar yükleniyor" duyar.
+  if (loading) return (
+    <div className="list-skeleton" aria-busy="true" role="status" aria-label={t('matches.loading')}>
+      {[0, 1].map(g => (
+        <div key={g} className="league">
+          <span className="sk sk-league" />
+          {[0, 1, 2].map(r => (
+            <span key={r} className="sk-row"><span className="sk sk-time" /><span className="sk-teams"><span className="sk" /><span className="sk" /></span></span>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
   if (error) return <p className="note note-error">{error}</p>
   if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
 
@@ -60,8 +73,12 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
       onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
   }
 
+  // İstanbul dışı saat diliminde: saatlerin yerel olduğunu belirten not (Home.timeZoneNote).
+  const zone = timeZoneNote()
+
   return (
     <div className="match-groups">
+      {zone && <p className="tz-note">{t('tz.note', { zone })}</p>}
       {groups.map(([league, items]) => (
         <div key={league} className="league">
           <h2 className="league-name">{league}</h2>

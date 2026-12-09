@@ -546,6 +546,8 @@ export const tr = {
   'guestFav.star': 'Favorilere ekle (üyelik gerekir)',
 
   'notify.open': 'Bildirim ayarları',
+  'menu.open': 'Hesap menüsü',
+  'tz.note': 'Saatler yerel saatinize göre: {zone}',
   'notify.title': 'Bildirimler',
   'notify.intro': 'Favori (★) maçlarınız için:',
   'notify.lineups': 'Kadrolar açıklanınca',
@@ -628,7 +630,7 @@ export const tr = {
   'absences.sources': 'Kaynaklar',
   'footer.notice': 'Tahminler olasılık tahminidir, sonuç garantisi vermez; bahis tavsiyesi değildir.',
   'footer.age': '18 yaş ve üzeri içindir',
-  'footer.copyright': '© {year} Maç Analiz',
+  'footer.copyright': '© {year} Maç Analiz · v{version}',
 
   'market.title': 'Piyasa karşılaştırması',
   'market.adminOnly': 'Yalnızca admin',
@@ -1330,6 +1332,8 @@ export const en: Dict = {
   'guestFav.star': 'Add to favourites (account required)',
 
   'notify.open': 'Notification settings',
+  'menu.open': 'Account menu',
+  'tz.note': 'Times are in your local time: {zone}',
   'notify.title': 'Notifications',
   'notify.intro': 'For your favourite (★) matches:',
   'notify.lineups': 'When lineups are out',
@@ -1412,7 +1416,7 @@ export const en: Dict = {
   'absences.sources': 'Sources',
   'footer.notice': 'Predictions are probability estimates; they do not guarantee results and are not betting advice.',
   'footer.age': 'For ages 18 and over',
-  'footer.copyright': '© {year} Match Forecast',
+  'footer.copyright': '© {year} Match Forecast · v{version}',
 
   'market.title': 'Market comparison',
   'market.adminOnly': 'Admin only',

@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
+import { appVersionShort } from '../Home'
 
 /*
  * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda
@@ -13,7 +14,7 @@ export default function SiteFooter() {
         <span className="age-badge" title={t('footer.age')}>18+</span>
         <span>{t('footer.notice')}</span>
       </p>
-      <p>{t('footer.copyright', { year: new Date().getFullYear() })}</p>
+      <p>{t('footer.copyright', { year: new Date().getFullYear(), version: appVersionShort })}</p>
     </footer>
   )
 }

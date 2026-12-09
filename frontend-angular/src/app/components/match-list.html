@@ -1,11 +1,25 @@
 @if (loading()) {
-  <p class="note">{{ i18n.t('matches.loading') }}</p>
+  <!-- İlk yüklemede yazı yerine listenin iskeleti (lig başlığı + satırlar); ekran okuyucu yine "Maçlar yükleniyor" duyar. -->
+  <div class="list-skeleton" aria-busy="true" role="status" [attr.aria-label]="i18n.t('matches.loading')">
+    @for (g of [0, 1]; track g) {
+      <div class="league">
+        <span class="sk sk-league"></span>
+        @for (r of [0, 1, 2]; track r) {
+          <span class="sk-row"><span class="sk sk-time"></span><span class="sk-teams"><span class="sk"></span><span class="sk"></span></span></span>
+        }
+      </div>
+    }
+  </div>
 } @else if (error()) {
   <p class="note note-error">{{ error() }}</p>
 } @else if (matches().length === 0) {
   <p class="note">{{ emptyText() ?? i18n.t('matches.empty') }}</p>
 } @else {
   <div class="match-groups">
+    <!-- İstanbul dışı saat diliminde: saatlerin yerel olduğunu belirten not (core/home timeZoneNote). -->
+    @if (zone; as z) {
+      <p class="tz-note">{{ i18n.t('tz.note', { zone: z }) }}</p>
+    }
     @for (g of groups(); track g.league) {
       <div class="league">
         <h2 class="league-name">{{ g.league }}</h2>

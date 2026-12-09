@@ -31,6 +31,23 @@
         @if (cacheState().message) {
           <span [class]="cacheState().error ? 'cache-msg cache-msg-error' : 'cache-msg'" role="status">{{ cacheState().message }}</span>
         }
+        <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). Telefonda üst barda kalan tek simge. -->
+        @if (me() && !restricted() && !showAdmin()) {
+          <app-notify-settings [favoriteIds]="favoriteMatches()" (openMatchId)="selectMatch($event)" (removeFavorite)="unfavorite($event)" />
+        }
+        <!--
+          Hesap menüsü: masaüstünde içerik üst barda yan yana (display: contents; sıra CSS order ile korunur). Telefonda
+          (≤ 760px) yalnızca baş harfli yuvarlak düğme görünür; dokununca ad / e-posta, Yönetim, Önbelleği Sil, dil, tema ve
+          Çıkış alttan açılan panelde. Arka plana dokunmak, Esc ya da paneldeki bir eylem paneli kapatır.
+        -->
+        <button type="button" class="cache-btn profile-btn" [attr.aria-expanded]="menuOpen()" aria-controls="top-menu"
+          [attr.aria-label]="i18n.t('menu.open')" [title]="i18n.t('menu.open')" (click)="menuOpen.set(!menuOpen())">
+          {{ initials() }}
+        </button>
+        @if (menuOpen()) {
+          <div class="top-menu-backdrop" (click)="menuOpen.set(false)"></div>
+        }
+        <div id="top-menu" class="top-menu" [class.is-open]="menuOpen()" (click)="onMenuClick($event)">
         @if (me(); as user) {
           <span class="user-info">
             <span class="user-name">{{ user.displayName || user.userName }}</span>
@@ -49,18 +66,18 @@
             {{ i18n.t(cacheState().clearing ? 'cache.clearing' : 'cache.clear') }}
           </button>
         }
-        <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). -->
-        @if (me() && !restricted() && !showAdmin()) {
-          <app-notify-settings [favoriteIds]="favoriteMatches()" (openMatchId)="selectMatch($event)" (removeFavorite)="unfavorite($event)" />
-        }
-        <app-language-toggle />
-        <app-theme-toggle />
-        <!-- Çıkış: yalnızca simge (metin title / aria-label'da; ekran okuyucu "Çıkış" der). -->
+        <div class="top-menu-prefs">
+          <app-language-toggle />
+          <app-theme-toggle />
+        </div>
+        <!-- Çıkış: masaüstünde yalnızca simge (metin title / aria-label'da), telefondaki panelde simge + "Çıkış". -->
         <button type="button" class="cache-btn icon-btn" (click)="handleLogout()" [title]="i18n.t('logout')" [attr.aria-label]="i18n.t('logout')">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" /><path d="M14 8l4 4-4 4" /><path d="M18 12H9" />
           </svg>
+          <span class="menu-label" aria-hidden="true">{{ i18n.t('logout') }}</span>
         </button>
+        </div>
       </div>
     </header>
 

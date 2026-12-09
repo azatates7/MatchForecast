@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
+import { appVersionShort } from '../core/home';
 
 /*
  * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda
@@ -15,11 +16,12 @@ import { I18nService } from '../core/i18n/i18n.service';
         <span class="age-badge" [attr.title]="i18n.t('footer.age')">18+</span>
         <span>{{ i18n.t('footer.notice') }}</span>
       </p>
-      <p>{{ i18n.t('footer.copyright', { year }) }}</p>
+      <p>{{ i18n.t('footer.copyright', { year, version }) }}</p>
     </footer>
   `,
 })
 export class SiteFooter {
   protected readonly i18n = inject(I18nService);
   protected readonly year = new Date().getFullYear();
+  protected readonly version = appVersionShort;
 }

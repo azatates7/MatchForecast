@@ -19,6 +19,7 @@ import BrandLogo from './components/BrandLogo'
 import LanguageToggle from './components/LanguageToggle'
 import AdminPanel from './components/AdminPanel'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
+import { userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash, selectableRange } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
@@ -68,6 +69,14 @@ export default function App() {
   const shownPushNotes = useRef(new Set<PushSetup>())
   // Misafir yıldıza dokununca üyelik notu; "Ücretsiz kayıt ol" ile çıkış yapılınca giriş ekranı kayıt formuyla açılır.
   const [guestFavNote, setGuestFavNote] = useState(false)
+  // Telefondaki hesap menüsü (üst bar); Esc ile de kapanır.
+  const [menuOpen, setMenuOpen] = useState(false)
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   const [signUpNext, setSignUpNext] = useState(false)
   const [matches, setMatches] = useState<MatchSummary[]>([])
   const [fetchedAt, setFetchedAt] = useState(() => Date.now())
@@ -499,6 +508,8 @@ export default function App() {
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [unlistedId, kickoffPassed, loggedIn])
 
+  const initials = userInitials(me?.displayName || me?.userName) || '•'
+
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
   if (!loggedIn) {
     return (
@@ -535,6 +546,23 @@ export default function App() {
           {cacheState.message && (
             <span className={cacheState.error ? 'cache-msg cache-msg-error' : 'cache-msg'} role="status">{cacheState.message}</span>
           )}
+          {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). Telefonda üst barda kalan tek simge. */}
+          {me && !restricted && !showAdmin && (
+            <NotifySettings favoriteIds={favoriteMatches} onOpenMatch={selectMatch}
+              onRemoveFavorite={id => { if (favoriteMatches.has(id)) toggleFavoriteMatch(id) }} />
+          )}
+          {/*
+            Hesap menüsü: masaüstünde içerik üst barda yan yana (display: contents; sıra CSS order ile korunur). Telefonda
+            (≤ 760px) yalnızca baş harfli yuvarlak düğme görünür; dokununca ad / e-posta, Yönetim, Önbelleği Sil, dil, tema ve
+            Çıkış alttan açılan panelde. Arka plana dokunmak, Esc ya da paneldeki bir eylem paneli kapatır.
+          */}
+          <button type="button" className="cache-btn profile-btn" aria-expanded={menuOpen} aria-controls="top-menu"
+            aria-label={t('menu.open')} title={t('menu.open')} onClick={() => setMenuOpen(v => !v)}>
+            {initials}
+          </button>
+          {menuOpen && <div className="top-menu-backdrop" onClick={() => setMenuOpen(false)} />}
+          <div id="top-menu" className={`top-menu${menuOpen ? ' is-open' : ''}`}
+            onClick={e => { if ((e.target as Element).closest('button') && !(e.target as Element).closest('.top-menu-prefs')) setMenuOpen(false) }}>
           {me && (
             <span className="user-info">
               <span className="user-name">{me.displayName || me.userName}</span>
@@ -551,19 +579,18 @@ export default function App() {
               {t(cacheState.clearing ? 'cache.clearing' : 'cache.clear')}
             </button>
           )}
-          {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). */}
-          {me && !restricted && !showAdmin && (
-            <NotifySettings favoriteIds={favoriteMatches} onOpenMatch={selectMatch}
-              onRemoveFavorite={id => { if (favoriteMatches.has(id)) toggleFavoriteMatch(id) }} />
-          )}
-          <LanguageToggle />
-          <ThemeToggle />
-          {/* Çıkış: yalnızca simge (metin title / aria-label'da; ekran okuyucu "Çıkış" der). */}
+          <div className="top-menu-prefs">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+          {/* Çıkış: masaüstünde yalnızca simge (metin title / aria-label'da), telefondaki panelde simge + "Çıkış". */}
           <button type="button" className="cache-btn icon-btn" onClick={handleLogout} title={t('logout')} aria-label={t('logout')}>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" /><path d="M14 8l4 4-4 4" /><path d="M18 12H9" />
             </svg>
+            <span className="menu-label" aria-hidden="true">{t('logout')}</span>
           </button>
+          </div>
         </div>
       </header>
 
