@@ -584,6 +584,9 @@ public sealed class ForecastService(
 
         if (result.Absences is not null)
             result = result with { Absences = await WithRecentFormAsync(result.Match, result.Absences, ct) };
+        // Elle girilen yayıncı kanalı (Forecast:BroadcastOverrides) araştırmanın bulduğunun yerine geçer.
+        if (result.Absences is not null && opt.BroadcastFor(result.Match.Id) is { } channel)
+            result = result with { Absences = result.Absences with { Broadcast = channel } };
         return result;
     }
 

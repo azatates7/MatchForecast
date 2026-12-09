@@ -106,7 +106,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 await cache.SetAsync(CacheKeys.FeaturedOutcome(top[i]), outcome, FeaturedCacheTtl);
             }
             if (outcome is not null)
-                outcomes.Add(outcome with { Popular = picked.PopularTeamFixtures.Contains(top[i]) });
+                outcomes.Add(outcome with
+                {
+                    Popular = picked.PopularTeamFixtures.Contains(top[i]),
+                    // Elle girilen yayıncı kanalı (Forecast:BroadcastOverrides); önbellekteki özete yazılmaz.
+                    Broadcast = forecastOptions.Value.BroadcastFor(top[i]) ?? outcome.Broadcast
+                });
         }
         return Ok(outcomes);
     }

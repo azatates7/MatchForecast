@@ -167,6 +167,20 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
   (canlıyken 1 dk; skor tazelenir).
 - Dünün gece analizinde seçilen maç bugünün "popüler" süzgecinde de kalır. Misafir kuralı değişmez (yalnızca bugün).
 
+## Yayıncı kanalını elle düzeltme
+
+Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal fikstür bazında elle girilir.
+Değer maç başlığında ve ana sayfa kartında gösterilir. Okunurken uygulanır; kayıtlı tahmin, maç öncesi yenileme ve önbellek
+değişmez, bu yüzden yenileme olsa da kaybolmaz. Fikstür numarası maç adresindedir (`#match/<id>`).
+
+```sql
+insert into matchforecast.app_settings (id, key, value, is_encrypted, description, target_project, environment, created_by, status, is_deleted)
+values (gen_random_uuid(), 'Forecast:BroadcastOverrides:<id>', 'Tabii Spor 1', false, 'Yayıncı düzeltmesi', 'MatchForecast.Api', 'Production', 'admin', 0, false);
+```
+
+Ayarlar açılışta okunduğu için ardından `docker compose -f docker-compose.prod.yml restart api`. Maç geçtikten sonra satır
+silinebilir (yönetim paneli → Uygulama ayarları ya da `delete`).
+
 ## Kadro değerleri (UEFA maçları)
 
 UEFA turnuvalarında iki takımın toplam kadro piyasa değeri maç başlığında, "Maç bağlamı" kartında ve tahmin prompt'unda

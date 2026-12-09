@@ -67,4 +67,15 @@ public sealed class ForecastOptions
      */
     public bool SecondHalf { get; set; } = true;
     public bool SecondHalfOpenToAll { get; set; } = true;
+
+    /*
+     * Yayıncı kanalı elle düzeltme: fikstür numarası → kanal adı. Gemini araştırması kanalı bulamadığında ya da yanlış
+     * bulduğunda maç başlığında ve ana sayfa kartında bu değer gösterilir (okunurken uygulanır; kayıtlı tahmin, maç öncesi
+     * yenileme ve önbellek değişmez). app_settings'e "Forecast:BroadcastOverrides:<fikstürId>" anahtarıyla eklenir; ayarlar
+     * açılışta okunduğu için API yeniden başlatılmalı. Maç geçtikten sonra satır silinebilir.
+     */
+    public Dictionary<int, string> BroadcastOverrides { get; set; } = [];
+
+    public string? BroadcastFor(int fixtureId) =>
+        BroadcastOverrides.TryGetValue(fixtureId, out var channel) && !string.IsNullOrWhiteSpace(channel) ? channel.Trim() : null;
 }
