@@ -284,7 +284,9 @@ export default function App() {
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   const favoritesFilter = onlyFavorites && !restricted
-  const pickedFilter = onlyPicked && !isGuest && !favoritesFilter
+  // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
+  // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
+  const pickedFilter = !isGuest && !favoritesFilter && (onlyPicked || !isAdmin)
   const favoritesCount = useMemo(() => filtered.filter(m => favoriteMatches.has(m.id)).length, [filtered, favoriteMatches])
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   const shown = useMemo(
@@ -705,7 +707,11 @@ export default function App() {
                 className={`picked-toggle${pickedFilter ? ' is-active' : ''}`}
                 aria-pressed={pickedFilter}
                 title={t('matches.pickedHint')}
-                onClick={() => { setOnlyPicked(!pickedFilter); setOnlyFavorites(false) }}
+                onClick={() => {
+                  if (!isAdmin && pickedFilter) return // üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+                  setOnlyPicked(isAdmin ? !pickedFilter : true)
+                  setOnlyFavorites(false)
+                }}
               >
                 <span className="match-analyzed" aria-hidden="true">✓</span>
                 {t('matches.picked')}

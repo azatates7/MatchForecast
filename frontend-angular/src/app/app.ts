@@ -228,7 +228,9 @@ export class App {
   // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   protected readonly favoritesFilter = computed(() => this.onlyFavorites() && !this.restricted());
-  protected readonly pickedFilter = computed(() => this.onlyPicked() && !this.isGuest() && !this.favoritesFilter());
+  // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
+  // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
+  protected readonly pickedFilter = computed(() => !this.isGuest() && !this.favoritesFilter() && (this.onlyPicked() || !this.isAdmin()));
   protected readonly favoritesCount = computed(() => this.filtered().filter(m => this.favoriteMatches().has(m.id)).length);
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   protected readonly shown = computed(() =>
@@ -236,7 +238,8 @@ export class App {
       : this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
 
   protected togglePicked() {
-    this.onlyPicked.set(!this.pickedFilter());
+    if (!this.isAdmin() && this.pickedFilter()) return; // üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+    this.onlyPicked.set(this.isAdmin() ? !this.pickedFilter() : true);
     this.onlyFavorites.set(false);
   }
 

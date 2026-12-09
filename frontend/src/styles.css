@@ -1225,7 +1225,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .league-toggle:hover, .league-toggle:focus-visible { color: var(--ink); }
-.league-count { margin-left: auto; font-weight: 500; }
+.league-toggle > span:first-child { min-width: 0; }
+.league-count { margin-left: auto; font-weight: 500; white-space: nowrap; }
 .league-toggle svg { flex: none; width: 0.9rem; height: 0.9rem; transition: transform 0.15s; }
 .league-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .league-toggle svg { transition: none; } }
