@@ -556,4 +556,16 @@ public class GeminiAbsenceResearcherTests
         using var doc = JsonDocument.Parse(json);
         Assert.Equal(expected, GeminiAbsenceResearcher.Broadcaster((JsonElement?)doc.RootElement));
     }
+
+    [Theory]
+    [InlineData("tabii spor", "Tabii Spor")]
+    [InlineData("TABII SPOR 1", "Tabii Spor 1")]
+    [InlineData("beIN SPORTS 1", "Bein Sports 1")]
+    [InlineData("TNT SPORTS", "TNT Sports")]
+    [InlineData("trt spor", "TRT Spor")]
+    [InlineData("S Sport Plus", "S Sport Plus")]
+    [InlineData("D-SMART", "D-Smart")]
+    [InlineData("TIVIBU SPOR", "Tivibu Spor")]
+    public void BroadcasterName_UsesTitleCaseAndKeepsAcronyms(string raw, string expected) =>
+        Assert.Equal(expected, GeminiAbsenceResearcher.BroadcasterName(raw));
 }

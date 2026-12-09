@@ -1,0 +1,89 @@
+# Kod standartları
+
+Yeni yazılan ve değiştirilen koda uygulanır. Dokunulmayan eski kod yalnızca bu kurallar için yeniden biçimlendirilmez.
+Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Studio, Rider, VS Code + EditorConfig eklentisi) okur.
+
+## Yorumlar ve dokümantasyon
+
+**`<summary>`**
+- Bir cümle hiçbir zaman iki satıra bölünmez; her tamamlanmış cümle kendi `///` satırındadır.
+- Tek cümlelik açıklama tek satırdır.
+- `<param>` / `<returns>` yalnızca metotlarda; alan, özellik ve record üstünde kullanılmaz.
+- `///` yalnızca tanımların (sınıf, metot, alan, özellik) üstüne yazılır; metot gövdesinde `//` kullanılır.
+- Public / internal üyelerde zorunlu; private üyelerde davranış koddan anlaşılmıyorsa (fail-open kararı, maliyet koruması, sınır değerleri) yazılır.
+
+```csharp
+/// <summary>
+/// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) korunur.
+/// Invariant: Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın.
+/// </summary>
+/// <param name="name">Kanal adı</param>
+/// <returns>Biçimlenmiş kanal adı</returns>
+public static string BroadcasterName(string name) => ...
+```
+
+**Sınıf açıklaması:** sınıfın ne olduğu tek satır `<summary>`, madde madde tasarım kararları `<remarks>` içinde.
+
+```csharp
+/// <summary>
+/// Maç günü Gemini'nin Google aramasıyla iki takımın eksik oyuncularını, hakemini ve formunu çıkarır.
+/// </summary>
+/// <remarks>
+/// - Maç gününe Absences:PreliminaryDaysAhead günden fazla varsa arama yapılmaz ("Pending").
+/// - Fail-open: kapalı, anahtar yok, kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
+/// </remarks>
+public sealed class GeminiAbsenceResearcher(...)
+```
+
+**Dil:** yorumlar Türkçe; log mesajları ve exception metinleri İngilizce; kullanıcıya dönen metinler iki dilli
+(`Lang.T(tr, en)`, frontend'de `messages.ts`).
+
+## Biçim (C#)
+
+- Dosya kapsamlı namespace: `namespace MatchForecast.Api.Services.Forecast;`
+- `using`: `System` önce, alfabetik; gereksiz `using` bırakılmaz.
+- Süslü parantez yeni satırda (Allman); tek satırlık `if` gövdesinde süslü parantez zorunlu değil.
+- Satır sonunda boşluk yok, dosya sonunda yeni satır var, girinti 4 boşluk (frontend ve yapılandırma 2).
+- Adlandırma: private alan `_camelCase`, sabit ve `static readonly` `PascalCase`, async metot `...Async`
+  (controller eylemleri ve testler hariç).
+
+## Backend
+
+- **Saat:** `DateTime.Now` / `DateTimeOffset.UtcNow` yerine DI'daki `TimeProvider`: `clock.GetLocalNow()`, `clock.GetUtcNow()`,
+  gün hesabında `clock.GetIstanbulToday()`. Bilerek sistem saatinde kalanlar `docs/architecture.md` → Saat.
+- **İptal:** her async metot `CancellationToken` alır ve alt çağrılara iletir. Yarıda kalmaması gereken kayıt yazımında bilerek
+  `CancellationToken.None` kullanılır ve nedeni yorumda yazılır.
+- **Fail-open:** dış servis hatası (Gemini, API-Football, Redis, SMTP, push) ana akışı durdurmaz; Warning loglanır, boş /
+  "Unavailable" sonuç döner. Desen:
+  `catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)`
+- **Loglama:** mesaj şablonu + parametre (`"Fixture {FixtureId} ..."`), string interpolation yok. Yeni gizli alan
+  (token, sır, anahtar) `LoggingMiddleware.SensitiveFields` listesine eklenir.
+- **Ayarlar:** her grup bir `XxxOptions` sınıfı ve `Section` sabiti; kritik olanlarda `ValidateOnStart`. Gizli değerler repoda,
+  `appsettings*.json`'da ve repodaki `.env`'de durmaz: app_settings (şifreli) veya sunucudaki `.env`.
+- **Katmanlar:** yeni dış servis istemcisi Infrastructure'a ve `AddInfrastructure`'a; iş mantığı Api'de; Data yalnızca EF.
+  Kayıtlar her projenin `DependencyInjection.cs` dosyasında.
+- **Nullable:** tüm projelerde açık; `!` yalnızca gerçekten null olamayan yerde ve kısa gerekçeyle.
+- **Yeni dosya:** oluşturmadan önce aynı adda dosya olup olmadığı aranır (`MatchDay.cs` olayı).
+
+## Testler
+
+- Yeni davranış ve düzeltilen hata en az bir testle gelir.
+- Ad: `Metot_Durum_Sonuç` (ör. `BroadcasterName_UsesTitleCaseAndKeepsAcronyms`).
+- Saate bağlı testte sabit saatli `TimeProvider`; dış servisler fake / mock, testler internete çıkmaz.
+
+## Frontend (React + Angular)
+
+- **Ortak dosyalar:** `scripts/check-shared.sh` listesindeki dosyalar iki projede birebir aynı; değişiklik React'te yapılır,
+  Angular'a kopyalanır.
+- **i18n:** her yeni metin `messages.ts`'te `tr` ve `en` anahtarıyla; bileşende sabit metin yok.
+- **CSP:** satır içi `<script>` ve olay özniteliği yok; stil yalnızca bağlama ile (`style={{}}`, `[style.x]`).
+- **Tarayıcı depolaması:** `localStorage` erişimi `try/catch` içinde (gizli mod, kota).
+- **Erişilebilirlik:** simge düğmelerde `aria-label`, açılır panellerde `aria-expanded`, dekoratif SVG'de `aria-hidden`.
+- **Biçim:** Angular'da `.prettierrc` (100 karakter, tek tırnak). React'te biçim aracı yok; mevcut stil (noktalı virgülsüz,
+  tek tırnak) korunur.
+
+## Commit ve iş akışı
+
+- Commit mesajı İngilizce, önekli: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- Push öncesi `scripts/check.sh` (`.githooks/pre-push`); bir kez etkinleştir: `git config core.hooksPath .githooks`.
+- Pipeline kırmızıyken yeni iş birleştirilmez.

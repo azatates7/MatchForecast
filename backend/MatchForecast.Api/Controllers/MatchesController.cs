@@ -14,6 +14,7 @@ using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Api.Services.Absences;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -110,7 +111,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 {
                     Popular = picked.PopularTeamFixtures.Contains(top[i]),
                     // Elle girilen yayıncı kanalı (Forecast:BroadcastOverrides); önbellekteki özete yazılmaz.
-                    Broadcast = forecastOptions.Value.BroadcastFor(top[i]) ?? outcome.Broadcast
+                    Broadcast = (forecastOptions.Value.BroadcastFor(top[i]) ?? outcome.Broadcast) is { } channel
+                        ? GeminiAbsenceResearcher.BroadcasterName(channel) : null                
                 });
         }
         return Ok(outcomes);

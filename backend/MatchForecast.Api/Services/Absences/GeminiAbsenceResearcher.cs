@@ -18,7 +18,12 @@ namespace MatchForecast.Api.Services.Absences;
 
 public interface IAbsenceResearcher
 {
-    /// <summary>Maçın eksik oyuncu raporu. Maç günü "Ready", yakın günlerde "Preliminary", daha ileride "Pending"; hata/kapalıysa "Unavailable". Hiçbir zaman exception fırlatmaz.</summary>
+    /// <summary>
+    /// Maçın eksik oyuncu raporu. Maç günü "Ready", yakın günlerde "Preliminary", daha ileride "Pending"; hata/kapalıysa "Unavailable". Hiçbir zaman exception fırlatmaz.
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Eksik oyuncu raporu</returns>
     Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken ct);
 }
 
@@ -63,16 +68,26 @@ public sealed class GeminiAbsenceResearcher(
     ILogger<GeminiAbsenceResearcher> logger,
     TimeProvider? clock = null) : IAbsenceResearcher
 {
-    // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    /// <summary>
+    /// Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
+    /// </summary>
+    /// <param name="clock">Saat sağlayıcı</param>
+    /// <returns>GeminiAbsenceResearcher</returns>
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private const int MaxPlayersPerTeam = 20;
     private const int MaxSources = 5;
-    // Prompt'a eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
+
+    /// <summary>
+    /// Prompt'a eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
+    /// </summary>
     private const int MaxSquadInPrompt = 40;
     private static readonly TimeSpan FailureCacheTtl = TimeSpan.FromMinutes(15);
 
-    // Model sayıları bazen tırnak içinde yazar ("4.8"); bunlar da okunur.
+    /// <summary>
+    /// Model sayıları bazen tırnak içinde yazar ("4.8"); bunlar da okunur.
+    /// </summary>
+    /// <returns>JsonSerializerOptions</returns>
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -171,14 +186,26 @@ public sealed class GeminiAbsenceResearcher(
         if (!opt.Enabled || string.IsNullOrWhiteSpace(gemini.ApiKey))
             return AbsenceReport.UnavailableReport();
 
-        // Konteyner saati İstanbul (TZ); maç günü yerel takvim gününe göre belirlenir.
+        /// <summary>
+        /// Konteyner saati İstanbul (TZ); maç günü yerel takvim gününe göre belirlenir.
+        /// </summary>
+        /// <param name="match">Maç özet bilgisi</param>
+        /// <returns>Maç günü yerel tarih</returns>
         var matchDay = match.Kickoff.ToLocalTime().Date;
-        // Maç günü bir saat önce başlar (MatchDay.Lead): 23:45 gece işi ertesi günün maçları için maç günü araması yapar.
+        /// <summary>
+        /// Maç günü bir saat önce başlar (MatchDay.Lead): 23:45 gece işi ertesi günün maçları için maç günü araması yapar.
+        /// </summary>
+        /// <param name="matchDay">Maç günü yerel tarih</param>
+        /// <returns>Maç günü bir saat önceki yerel tarih</returns>
         var daysAhead = (matchDay - _clock.GetLocalNow().DateTime.Add(MatchDay.Lead).Date).Days;
         if (daysAhead > 0 && daysAhead > opt.PreliminaryDaysAhead)
             return AbsenceReport.PendingReport();
 
-        // Ön bilgi maç günü taramasından ayrı anahtarda tutulur: maç günü ilk istekte liste yeniden taranır.
+        /// <summary>
+        /// Ön bilgi maç günü taramasından ayrı anahtarda tutulur: maç günü ilk istekte liste yeniden taranır.
+        /// </summary>
+        /// <param name="match">Maç özet bilgisi</param>
+        /// <returns>Önbellek anahtarı</returns>
         var preliminary = daysAhead > 0;
         var key = preliminary ? CacheKeys.AbsencesPreliminary(match.Id) : MatchDayCacheKey(match.Id);
         var cached = await cache.GetAsync<AbsenceReport>(key);
@@ -187,7 +214,11 @@ public sealed class GeminiAbsenceResearcher(
 
         if (await MonthlyLimitReachedAsync(opt, ct))
         {
-            // Sınır dolu: her istekte DB'ye sorulmasın diye kısa süre önbelleğe alınır (başarısızlıkla aynı süre).
+            /// <summary>
+            /// Sınır dolu: her istekte DB'ye sorulmasın diye kısa süre önbelleğe alınır (başarısızlıkla aynı süre).
+            /// </summary>
+            /// <param name="key">Önbellek anahtarı</param>
+            /// <returns>Eksik oyuncu raporu</returns>
             var limited = AbsenceReport.UnavailableReport();
             await cache.SetAsync(key, limited, FailureCacheTtl);
             return limited;
@@ -204,6 +235,7 @@ public sealed class GeminiAbsenceResearcher(
             report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, ct);
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
+            
             ttl = preliminary
                 ? PreliminaryTtl(matchDay - _clock.GetLocalNow().DateTime, opt)
                 : TimeSpan.FromMinutes(Math.Max(1, opt.CacheMinutes));
@@ -220,18 +252,34 @@ public sealed class GeminiAbsenceResearcher(
         return report;
     }
 
-    // Maç günü raporunun önbellek anahtarı; maç öncesi yenileme (PreMatchRefreshJob) yeniden tarama için siler.
+    /// <summary>
+    /// Maç günü raporunun önbellek anahtarı; maç öncesi yenileme (PreMatchRefreshJob) yeniden tarama için siler.
+    /// </summary>
+    /// <param name="fixtureId">Maç kimliği</param>
+    /// <returns>Önbellek anahtarı</returns>
     public static string MatchDayCacheKey(int fixtureId) => CacheKeys.AbsencesMatchDay(fixtureId);
 
-    // Ön bilgi: PreliminaryCacheHours, en geç maç gününün başı (00:00); en az 1 dk.
+    /// <summary>
+    /// Ön bilgi: PreliminaryCacheHours, en geç maç gününün başı (00:00); en az 1 dk.
+    /// </summary>
+    /// <param name="untilMatchDay">Maç gününden itibaren geçen süre</param>
+    /// <param name="opt">Eksik oyuncu seçenekleri</param>
+    /// <returns>Önbellek süresi</returns>
     public static TimeSpan PreliminaryTtl(TimeSpan untilMatchDay, AbsencesOptions opt)
     {
         var ttl = TimeSpan.FromHours(Math.Max(1, opt.PreliminaryCacheHours));
-        if (untilMatchDay < ttl) ttl = untilMatchDay;
+        if (untilMatchDay < ttl) 
+            ttl = untilMatchDay;
+        
         return ttl < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : ttl;
     }
 
-    // Sayaç okunamazsa (DB hatası) arama engellenmez: maliyet koruması, özelliği tamamen durdurmamalı.
+    /// <summary>
+    /// Sayaç okunamazsa (DB hatası) arama engellenmez: maliyet koruması, özelliği tamamen durdurmamalı.
+    /// </summary>
+    /// <param name="opt">Eksik oyuncu seçenekleri</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Bu ayki arama sınırı dolmuşsa true</returns>
     private async Task<bool> MonthlyLimitReachedAsync(AbsencesOptions opt, CancellationToken ct)
     {
         if (opt.MonthlySearchLimit <= 0)
@@ -253,8 +301,14 @@ public sealed class GeminiAbsenceResearcher(
         }
     }
 
-    // Gemini cevap verdiyse (cevap sonradan ayrıştırılamasa bile token ve arama faturalanır) başarılı sayılır.
-    // Fail-open ve CancellationToken.None: kayıt yazılamasa da, istemci bağlantıyı kapatsa da rapor dönülür.
+    /// <summary>
+    /// Gemini cevap verdiyse (cevap sonradan ayrıştırılamasa bile token ve arama faturalanır) başarılı sayılır.
+    /// Fail-open ve CancellationToken.None: kayıt yazılamasa da, istemci bağlantıyı kapatsa da rapor dönülür.
+    /// </summary>
+    /// <param name="fixtureId">Maç kimliği</param>
+    /// <param name="model">Model adı</param>
+    /// <param name="usage">Arama kullanımı</param>
+    /// <param name="duration">Süre</param>
     private async Task RecordUsageAsync(int fixtureId, string model, SearchUsage usage, TimeSpan duration)
     {
         try
@@ -269,7 +323,9 @@ public sealed class GeminiAbsenceResearcher(
         }
     }
 
-    // SearchAsync'in faturalanan kısmı; exception olsa da GetAsync kaydedebilsin diye ayrı tutulur.
+    /// <summary>
+    /// SearchAsync'in faturalanan kısmı; exception olsa da GetAsync kaydedebilsin diye ayrı tutulur.
+    /// </summary>
     private sealed class SearchUsage
     {
         public AiCompletion? Completion { get; set; }
@@ -277,7 +333,15 @@ public sealed class GeminiAbsenceResearcher(
         public int? FailedStatusCode { get; set; }
     }
 
-    // daysAhead > 0: maç günü değil (ön bilgi); model bunu bilir, kesinleşmeyen durumları Doubtful yazar.
+    /// <summary>
+    /// daysAhead > 0: maç günü değil (ön bilgi); model bunu bilir, kesinleşmeyen durumları Doubtful yazar.
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="model">Gemini model adı</param>
+    /// <param name="usage">Faturalanan arama kullanımı</param>
+    /// <param name="daysAhead">Maç gününe kaç gün kaldı; 0 ise maç günü</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Eksik oyuncu raporu</returns>
     private async Task<AbsenceReport> SearchAsync(MatchSummary match, string model, SearchUsage usage, int daysAhead, CancellationToken ct)
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
@@ -309,7 +373,12 @@ public sealed class GeminiAbsenceResearcher(
             Interest(parsed.GlobalInterest));
     }
 
-    // İki takımın kadrosu (takım adı → kadro). Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
+    /// <summary>
+    /// İki takımın kadrosu (takım adı → kadro). Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Takım kadroları</returns>
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>>> LoadSquadsAsync(MatchSummary match, CancellationToken ct)
     {
         var result = new Dictionary<string, IReadOnlyList<SquadPlayer>>();
@@ -331,7 +400,11 @@ public sealed class GeminiAbsenceResearcher(
         return result;
     }
 
-    // Kullanıcı mesajına eklenen kadro bölümü: takım başına "id: ad" satırı. Kadro yoksa boş.
+    /// <summary>
+    /// Kullanıcı mesajına eklenen kadro bölümü: takım başına "id: ad" satırı. Kadro yoksa boş.
+    /// </summary>
+    /// <param name="teamSquads">Takım kadroları</param>
+    /// <returns>Kadro promptu</returns>
     public static string SquadPrompt(IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads)
     {
         if (teamSquads.Count == 0)
@@ -343,8 +416,16 @@ public sealed class GeminiAbsenceResearcher(
         return sb.ToString();
     }
 
-    // Google Search açık tek Gemini çağrısı: aday (kopya; belge kapandıktan sonra da okunabilir) ve düşünce olmayan metin.
-    // Faturalanan kısım (token, arama sayısı) usage'a yazılır; HTTP hatasında exception.
+    /// <summary>
+    /// Google Search açık tek Gemini çağrısı: aday (kopya; belge kapandıktan sonra da okunabilir) ve düşünce olmayan metin.
+    /// Faturalanan kısım (token, arama sayısı) usage'a yazılır; HTTP hatasında exception.
+    /// </summary>
+    /// <param name="model">Gemini model adı</param>
+    /// <param name="system">Sistem mesajı</param>
+    /// <param name="user">Kullanıcı mesajı</param>
+    /// <param name="usage">Faturalanan arama kullanımı</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Üretim sonucu</returns>
     private async Task<(JsonElement Candidate, string Text)> GenerateWithSearchAsync(
         string model, string system, string user, SearchUsage usage, CancellationToken ct)
     {
@@ -391,12 +472,16 @@ public sealed class GeminiAbsenceResearcher(
         }
     }
 
-    /*
-     * Model cevabındaki muhtemel 11'ler (ev sahibi önce). Oyuncu adı metin ya da { "name": ... } olabilir.
-     * Tam 11 farklı ad yoksa takım atılır (eksik/uydurma liste göstermektense hiç göstermemek). Kesin eksik (cezalı,
-     * sakat, kadroda yok) olarak listelenen oyuncuyu içeren 11 de atılır: model kendi çıktısıyla çelişiyor demektir.
-     * Diziliş "4-2-3-1" biçiminde ve toplamı 10 değilse null.
-     */
+    /// <summary>
+    /// Model cevabındaki muhtemel 11'ler (ev sahibi önce). Oyuncu adı metin ya da { "name": ... } olabilir.
+    /// Tam 11 farklı ad yoksa takım atılır (eksik/uydurma liste göstermektense hiç göstermemek). Kesin eksik (cezalı, sakat, kadroda yok) olarak listelenen oyuncuyu içeren 11 de atılır: model kendi çıktısıyla çelişiyor demektir.
+    /// Diziliş "4-2-3-1" biçiminde ve toplamı 10 değilse null.
+    /// </summary>
+    /// <param name="raw">Ham JSON elemanı</param>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="teamSquads">Takım kadroları</param>
+    /// <param name="absences">Eksik oyuncular</param>
+    /// <returns>Olası takım bileşimleri</returns>
     public static IReadOnlyList<TeamLineup> ParseLineups(JsonElement? raw, MatchSummary match,
         IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads, IReadOnlyList<TeamAbsence>? absences = null)
     {
@@ -440,7 +525,11 @@ public sealed class GeminiAbsenceResearcher(
         return result.OrderBy(l => l.Team == match.HomeTeam ? 0 : 1).ToList();
     }
 
-    // "4-2-3-1" (2-5 sayı, her biri 1-6, toplam 10); değilse null.
+    /// <summary>
+    /// "4-2-3-1" (2-5 sayı, her biri 1-6, toplam 10); değilse null.
+    /// </summary>
+    /// <param name="s">Diziliş stringi</param>
+    /// <returns>Normalize edilmiş diziliş ya da null</returns>
     public static string? NormalizeFormation(string? s)
     {
         var parts = s?.Trim().Split('-');
@@ -463,10 +552,12 @@ public sealed class GeminiAbsenceResearcher(
         }
     }
 
-    /*
-     * Model cevabındaki form dizisi → TeamForm listesi (ev sahibi önce). Tanınmayan takım ve hiç geçerli verisi olmayan
-     * takım atılır. last5 yalnızca W/D/L (Türkçe G/B/M de kabul edilir, çevrilir) ve en fazla 5 harf; aralık dışı sayı null.
-     */
+    /// <summary>
+    /// Model cevabındaki form dizisi → TeamForm listesi (ev sahibi önce). Tanınmayan takım ve hiç geçerli verisi olmayan takım atılır. last5 yalnızca W/D/L (Türkçe G/B/M de kabul edilir, çevrilir) ve en fazla 5 harf; aralık dışı sayı null.
+    /// </summary>
+    /// <param name="raw">Ham JSON elemanı</param>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <returns>TeamForm listesi</returns>
     public static IReadOnlyList<TeamForm> ParseForm(JsonElement? raw, MatchSummary match)
     {
         if (raw is not { ValueKind: JsonValueKind.Array } arr)
@@ -500,17 +591,24 @@ public sealed class GeminiAbsenceResearcher(
         return items.OrderBy(f => f.Team == match.HomeTeam ? 0 : 1).ToList();
     }
 
-    // Son maç bu maçtan önce (aynı gün değil) ve en fazla 30 gün önce olmalı; değilse güvenilmez sayılır.
+    /// <summary>
+    /// Son maç bu maçtan önce (aynı gün değil) ve en fazla 30 gün önce olmalı; değilse güvenilmez sayılır.
+    /// </summary>
+    /// <param name="s">Model cevabındaki lastMatchDate</param>
+    /// <param name="matchDay">Maç günü</param>
+    /// <returns>Geçerli tarih veya null</returns>
     private static DateOnly? ParseLastMatchDate(string? s, DateOnly matchDay) =>
         DateOnly.TryParseExact(s?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
         && d < matchDay && d >= matchDay.AddDays(-30)
             ? d
             : null;
 
+    
     private static string? NormalizeLast5(string? s)
     {
         if (string.IsNullOrWhiteSpace(s))
             return null;
+
         var letters = new StringBuilder();
         foreach (var c in s.ToUpperInvariant())
         {
@@ -522,9 +620,14 @@ public sealed class GeminiAbsenceResearcher(
                 ' ' or ',' or '-' or '/' => '\0',
                 _ => '?'
             };
-            if (mapped == '?') return null; // bilinmeyen harf → sonuçlara güvenilmez
-            if (mapped != '\0') letters.Append(mapped);
+
+            if (mapped == '?') 
+                return null; // bilinmeyen harf, sonuçlara güvenilmez
+
+            if (mapped != '\0')
+                letters.Append(mapped);
         }
+
         return letters.Length is >= 1 and <= 5 ? letters.ToString() : null;
     }
 
@@ -541,13 +644,12 @@ public sealed class GeminiAbsenceResearcher(
         }
     }
 
-    /*
-     * Model cevabındaki hakem nesnesi → RefereeInfo.
-     * - officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok)
-     *   istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin).
-     * - Makul aralık dışındaki sayı null yapılır (ör. maç başı 30 sarı kart).
-     * - Ne ad ne istatistik varsa null.
-     */
+    /// <summary>
+    /// Model cevabındaki hakem nesnesi → RefereeInfo. officialName (API-Football) varsa gösterilen ad odur. Modelin bulduğu ad farklı bir kişiyse (ortak soyad/ad parçası yok) istatistik ve tarz atılır, yalnızca ad kalır (yanlış kişinin sayıları gösterilmesin). Makul aralık dışındaki sayı null yapılır (ör. maç başı 30 sarı kart). Ne ad ne istatistik varsa null.
+    /// </summary>
+    /// <param name="raw">Ham JSON elemanı</param>
+    /// <param name="officialName">API-Football'dan gelen resmi hakem adı; yoksa null</param>
+    /// <returns>RefereeInfo veya null</returns
     public static RefereeInfo? ParseReferee(JsonElement? raw, string? officialName)
     {
         var obj = raw is { ValueKind: JsonValueKind.Object } r ? r.Deserialize<RawReferee>(JsonOpts) : null;
@@ -584,7 +686,12 @@ public sealed class GeminiAbsenceResearcher(
             Country: CountryCodes.FromName(obj.Country));
     }
 
-    // VAR/AVAR adı: makul uzunlukta, harf içeren ve orta hakemle aynı kişi olmayan bir ad; değilse null.
+    /// <summary>
+    /// VAR/AVAR adı: makul uzunlukta, harf içeren ve orta hakemle aynı kişi olmayan bir ad; değilse null.
+    /// </summary>
+    /// <param name="value">Model cevabındaki VAR/AVAR adı</param>
+    /// <param name="referee">Orta hakemin adı</param>
+    /// <returns>Geçerli ad veya null</returns>
     private static string? OfficialName(string? value, string referee)
     {
         var s = value?.Trim();
@@ -618,10 +725,11 @@ public sealed class GeminiAbsenceResearcher(
         return sb.ToString();
     }
 
-    /*
-     * Token sayıları (usageMetadata): arama sonuçları modele girdi olarak verildiği için toolUsePromptTokenCount girdiye,
-     * düşünme (thoughtsTokenCount) çıktıya eklenir; ikisi de böyle faturalanır.
-     */
+    /// <summary>
+    /// Token sayıları (usageMetadata): arama sonuçları modele girdi olarak verildiği için toolUsePromptTokenCount girdiye, düşünme (thoughtsTokenCount) çıktıya eklenir; ikisi de böyle faturalanır.
+    /// </summary>
+    /// <param name="root">Gemini cevabının kök JSON elemanı</param>
+    /// <returns>Faturalanan token sayıları</returns>
     private static AiCompletion ReadCompletion(JsonElement root)
     {
         var u = root.TryGetProperty("usageMetadata", out var meta) ? meta : default;
@@ -634,15 +742,16 @@ public sealed class GeminiAbsenceResearcher(
         return new AiCompletion("", Sum("promptTokenCount", "toolUsePromptTokenCount"), Sum("candidatesTokenCount", "thoughtsTokenCount"));
     }
 
-    /*
-     * Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular
-     * (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor;
-     * istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
-     */
+    /// <summary>
+    /// Faturalanan Google araması sayısı: groundingMetadata.webSearchQueries içindeki boş olmayan, benzersiz sorgular (Google boş sorguları saymaz). Gemini düşünme sırasında arama yaptığında groundingMetadata hiç gelmeyebiliyor; istem aramayı zorunlu tuttuğu için bu durumda en az 1 sorgu yapıldığı varsayılır (maliyet eksik görünmesin).
+    /// </summary>
+    /// <param name="candidate">Gemini cevabının kök JSON elemanı</param>
+    /// <returns>Faturalanan Google araması sayısı</returns>
     public static int CountSearchQueries(JsonElement candidate)
     {
         if (!candidate.TryGetProperty("groundingMetadata", out var meta) || meta.ValueKind != JsonValueKind.Object)
             return 1;
+
         if (!meta.TryGetProperty("webSearchQueries", out var queries) || queries.ValueKind != JsonValueKind.Array)
             return meta.TryGetProperty("groundingChunks", out _) ? 1 : 0;
 
@@ -675,7 +784,13 @@ public sealed class GeminiAbsenceResearcher(
             .Take(MaxSources)
             .ToList();
 
-    // Takım adını fikstürle eşler, durumu normalize eder, kadroyla eşleştirir (mevki, fotoğraf), tekrarları atar.
+    /// <summary>
+    /// Takım adını fikstürle eşler, durumu normalize eder, kadroyla eşleştirir (mevki, fotoğraf), tekrarları atar.
+    /// </summary>
+    /// <param name="parsed">Ayrıştırılmış model cevabı</param>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="teamSquads">Takım kadroları</param>
+    /// <returns>Takım eksik oyuncu listesi</returns>
     private static IReadOnlyList<TeamAbsence> ParsePlayers(RawResponse parsed, MatchSummary match,
         IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads)
     {
@@ -692,7 +807,12 @@ public sealed class GeminiAbsenceResearcher(
             .ToList();
     }
 
-    // Birebir eşleşme; olmazsa biri diğerini içeriyorsa (ör. "Trabzonspor A.Ş." → "Trabzonspor"). Tanınmayan takım atılır.
+    /// <summary>
+    /// Birebir eşleşme; olmazsa biri diğerini içeriyorsa (ör. "Trabzonspor A.Ş." → "Trabzonspor"). Tanınmayan takım atılır.
+    /// </summary>
+    /// <param name="team">Model cevabındaki takım adı</param>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <returns>Fikstürdeki takım adı veya null</returns>
     private static string? ResolveTeam(string? team, MatchSummary match)
     {
         if (string.IsNullOrWhiteSpace(team))
@@ -707,7 +827,11 @@ public sealed class GeminiAbsenceResearcher(
         return null;
     }
 
-    // Tanınmayan durum "Doubtful" sayılır: belirsizlik varsa şüpheli göstermek, kesin "oynamayacak" demekten güvenlidir.
+    /// <summary>
+    /// Tanınmayan durum "Doubtful" sayılır: belirsizlik varsa şüpheli göstermek, kesin "oynamayacak" demekten güvenlidir.
+    /// </summary>
+    /// <param name="status">Model cevabındaki durum</param>
+    /// <returns>Normalize edilmiş durum</returns>
     private static string NormalizeStatus(string? status) => status?.Trim().ToLowerInvariant() switch
     {
         "suspended" => TeamAbsence.Suspended,
@@ -716,7 +840,11 @@ public sealed class GeminiAbsenceResearcher(
         _ => TeamAbsence.Doubtful
     };
 
-    // groundingMetadata.groundingChunks[].web { uri, title }; en fazla MaxSources benzersiz kaynak.
+    /// <summary>
+    /// Kaynakları ayrıştırır: "groundingMetadata.groundingChunks[].web { uri, title }" formatında olmalıdır. En fazla MaxSources benzersiz kaynak döndürülür.
+    /// </summary>
+    /// <param name="candidate">Model cevabı</param>
+    /// <returns>Ayrıştırılmış kaynak listesi</returns>
     private static IReadOnlyList<AbsenceSource> ParseSources(JsonElement candidate)
     {
         if (!candidate.TryGetProperty("groundingMetadata", out var meta)
@@ -736,11 +864,20 @@ public sealed class GeminiAbsenceResearcher(
             .ToList();
     }
 
-    // Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
+    /// <summary>
+    /// Referee ham bırakılır: bozuk hakem nesnesi eksik oyuncu listesinin ayrıştırılmasını engellemesin.
+    /// </summary>
+    /// <param name="raw">The raw referee field.</param>
+    /// <param name="officialName">The official referee name from API-Football.</param>
+    /// <returns>The parsed referee info or null if invalid.</returns>
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
         JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null);
 
-    // globalInterest: sayı ya da sayı metni ("80"); 0-100 aralığına sıkıştırılır, okunamazsa null (sıralamada lig puanı kullanılır).
+    /// <summary>
+    /// globalInterest: sayı ya da sayı metni ("80"); 0-100 aralığına sıkıştırılır, okunamazsa null (sıralamada lig puanı kullanılır).
+    /// </summary>
+    /// <param name="raw">The raw globalInterest field.</param>
+    /// <returns>The parsed global interest or null if invalid.</returns>
     public static int? Interest(JsonElement? raw)
     {
         double? value = raw switch
@@ -752,11 +889,11 @@ public sealed class GeminiAbsenceResearcher(
         return value is { } v && double.IsFinite(v) ? (int)Math.Round(Math.Clamp(v, 0, 100)) : null;
     }
 
-    /*
-     * broadcast alanı model cevabında metin beklenir ama dizi (["beIN SPORTS 1"]) ya da nesne de gelebilir. Alan
-     * JsonElement okunur: tür beklenmedik olsa da cevabın geri kalanı (eksikler, hakem, form) kaybolmaz. Metin ya da
-     * dizinin / nesnenin ilk metni alınır.
-     */
+    /// <summary>
+    /// Broadcast alanı model cevabında metin beklenir ama dizi (["beIN SPORTS 1"]) ya da nesne de gelebilir. Alan JsonElement okunur: tür beklenmedik olsa da cevabın geri kalanı (eksikler, hakem, form) kaybolmaz. Metin ya da dizinin / nesnenin ilk metni alınır.    
+     /// </summary>
+     /// <param name="raw">The raw broadcast field.</param>
+     /// <returns>The formatted broadcaster name or null if invalid.</returns>
     public static string? Broadcaster(JsonElement? raw) => raw switch
     {
         { ValueKind: JsonValueKind.String } s => Broadcaster(s.GetString()),
@@ -767,8 +904,11 @@ public sealed class GeminiAbsenceResearcher(
         _ => null
     };
 
-    // Yayıncı adı: 2-40 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun
-    // açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
+    /// <summary>
+    /// Yayıncı adı: 2-40 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
+    /// </summary>
+    /// <param name="raw">The raw broadcaster string.</param>
+    /// <returns>The formatted broadcaster name or null if invalid.</returns>
     public static string? Broadcaster(string? raw)
     {
         var s = raw?.Trim();
@@ -783,4 +923,27 @@ public sealed class GeminiAbsenceResearcher(
         string? Country = null);
     private sealed record RawSource(string? Title, string? Url);
     private sealed record RawPlayer(string? Team, string? Player, string? Status, string? Reason, string? ReasonEn, double? PlayerId = null);
+
+    private static readonly HashSet<string> BroadcastAcronyms = new(StringComparer.OrdinalIgnoreCase)
+    { 
+        "TRT", "TNT", "HBO", "ATV", "NTV", "TV", "TV8", "TOD", "DAZN", "BBC", "ESPN", "CBC", "HD" 
+    };
+
+    public static string BroadcasterName(string name) =>
+        string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => string.Join('-', word.Split('-').Select(TitlePart))));
+
+    private static string TitlePart(string part)
+    {
+        var letters = part.Where(char.IsLetter).ToList();
+        if (letters.Count == 0)
+            return part;
+
+        if (BroadcastAcronyms.Contains(part) || (letters.Count <= 3 && letters.All(char.IsUpper)))
+            return part.ToUpperInvariant();
+        
+        var lower = part.ToLowerInvariant();
+        var first = lower.IndexOf(lower.First(char.IsLetter));
+        return lower[..first] + char.ToUpperInvariant(lower[first]) + lower[(first + 1)..];
+    }
 }
