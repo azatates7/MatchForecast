@@ -101,9 +101,12 @@ public sealed class MatchInfoController(
     [HttpDelete("{fixtureId:int}")]
     public async Task<IActionResult> Remove(int fixtureId, CancellationToken ct)
     {
-        var removed = await db.MatchOverrides.Where(x => x.FixtureId == fixtureId).ExecuteDeleteAsync(ct);
-        if (removed == 0)
+        // ExecuteDeleteAsync yerine bul + sil: tablo küçük, testlerdeki InMemory sağlayıcı toplu silmeyi desteklemez.
+        var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
+        if (saved is null)
             return NotFound();
+        db.MatchOverrides.Remove(saved);
+        await db.SaveChangesAsync(ct);
         await overrides.InvalidateAsync();
         logger.LogInformation("Match info override {FixtureId} removed by {User}", fixtureId, User.Identity?.Name);
         return NoContent();

@@ -7,8 +7,10 @@ Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Stud
 
 **`<summary>`**
 - Bir cümle hiçbir zaman iki satıra bölünmez; her tamamlanmış cümle kendi `///` satırındadır.
-- Tek cümlelik açıklama tek satırdır.
-- `<param>` / `<returns>` yalnızca metotlarda; alan, özellik ve record üstünde kullanılmaz.
+- `<summary>` ve `</summary>` etiketleri her zaman kendi satırındadır; tek cümlelik açıklama da üç satır yazılır
+  (`/// <summary>`, `/// Cümle.`, `/// </summary>`). `/// <summary>Cümle.</summary>` biçimi kullanılmaz.
+- `<param>` / `<returns>` yazılmaya devam edilir, kaldırılmaz: metotlarda her parametre ve dönüş değeri için; primary
+  constructor parametresinden oluşan alanda (ör. `_clock`) da yapıcı parametresi `<param>`, sınıf `<returns>` ile yazılır.
 - `///` yalnızca tanımların (sınıf, metot, alan, özellik) üstüne yazılır; metot gövdesinde `//` kullanılır.
 - Public / internal üyelerde zorunlu; private üyelerde davranış koddan anlaşılmıyorsa (fail-open kararı, maliyet koruması, sınır değerleri) yazılır.
 

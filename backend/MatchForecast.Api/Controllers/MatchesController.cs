@@ -1,5 +1,5 @@
 using MatchForecast.Api.Observability;
-using MatchForecast.Common;
+using MatchForecast.Common.Extensions;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;

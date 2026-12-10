@@ -535,7 +535,7 @@ public class GeminiAbsenceResearcherTests
 
     // Yayıncı: kısa kanal adı kabul edilir; "bilinmiyor" / boş / uzun açıklama atılır.
     [Theory]
-    [InlineData("beIN SPORTS 1", "beIN SPORTS 1")]
+    [InlineData("beIN SPORTS 1", "Bein Sports 1")]
     [InlineData("  TRT Spor ", "TRT Spor")]
     [InlineData("null", null)]
     [InlineData("Bilinmiyor", null)]
@@ -546,8 +546,8 @@ public class GeminiAbsenceResearcherTests
 
     // Model broadcast'ı dizi ya da nesne olarak yazsa da ilk metin alınır; cevabın geri kalanı bozulmaz.
     [Theory]
-    [InlineData("\"beIN SPORTS 1\"", "beIN SPORTS 1")]
-    [InlineData("[\"beIN SPORTS 1\", \"beIN SPORTS 1 HD\"]", "beIN SPORTS 1")]
+    [InlineData("\"beIN SPORTS 1\"", "Bein Sports 1")]
+    [InlineData("[\"beIN SPORTS 1\", \"beIN SPORTS 1 HD\"]", "Bein Sports 1")]
     [InlineData("{ \"tr\": \"TRT Spor\" }", "TRT Spor")]
     [InlineData("null", null)]
     [InlineData("42", null)]
@@ -557,6 +557,7 @@ public class GeminiAbsenceResearcherTests
         Assert.Equal(expected, GeminiAbsenceResearcher.Broadcaster((JsonElement?)doc.RootElement));
     }
 
+    // Kanal adı tek biçimde: kelime başları büyük, kısaltmalar korunur.
     [Theory]
     [InlineData("tabii spor", "Tabii Spor")]
     [InlineData("TABII SPOR 1", "Tabii Spor 1")]
