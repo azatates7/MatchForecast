@@ -432,20 +432,40 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
   return generated < kickoff && kickoff - generated <= PRE_MATCH_UPDATED_MINUTES * 60_000
 }
 /*
- * "Neden bu tahmin?" maddeleri: tahminin dayandığı en belirgin 3 bilgi, ekranın üstünde kısa özet olarak. Saf veri; metne
- * çeviri bileşende (i18n). Sıra: favori (1X2 olasılığı) → son 5 maç formu → eksik oyuncular → kadro değeri → lig sırası;
- * verisi olmayan madde atlanır, ilk MAX_REASONS gösterilir.
+ * Öne çıkan tahmin kartındaki gerekçe maddeleri: tahminin dayandığı en belirgin 3 bilgi. Saf veri; metne çeviri bileşende
+ * (i18n). Sıra: favori (1X2 olasılığı) → son 5 maç formu → eksik oyuncular → kadro değeri → lig sırası; verisi olmayan
+ * madde atlanır, ilk MAX_REASONS gösterilir. Başlık favoriyi adıyla söyler ("Juventus neden favori?"; reasonsFavorite).
+ * Eksiklerde yalnızca kesin oynamayacaklar sayılır (şüpheliler değil) ve takım başına ilk MAX_ABSENT_NAMES adı verilir.
  */
 export const MAX_REASONS = 3
+export const MAX_ABSENT_NAMES = 3
 
 export interface FormTally { team: string; w: number; d: number; l: number }
 
 export type ForecastReason =
   | { kind: 'favorite'; side: 'home' | 'draw' | 'away'; team: string | null; pct: number }
   | { kind: 'form'; home: FormTally; away: FormTally }
-  | { kind: 'absences'; home: { team: string; count: number }; away: { team: string; count: number } }
+  | { kind: 'absences'; home: AbsentSide; away: AbsentSide }
   | { kind: 'squadValue'; home: { team: string; eur: number }; away: { team: string; eur: number } }
   | { kind: 'position'; home: { team: string; position: number }; away: { team: string; position: number } }
+
+// Bir takımın kesin eksikleri: sayı ve ilk MAX_ABSENT_NAMES oyuncunun adı (kalanlar "+N" olarak gösterilir).
+export interface AbsentSide { team: string; count: number; names: string[] }
+
+// 1X2'de en yüksek olasılıklı taraf; team null ise beraberlik. Gerekçe başlığı ve ilk madde bunu kullanır.
+export function reasonsFavorite(f: ForecastResult): { side: 'home' | 'draw' | 'away'; team: string | null; pct: number } {
+  const { match, outcomes } = f
+  const sides = [
+    { side: 'home' as const, pct: outcomes.home, team: match.homeTeam },
+    { side: 'draw' as const, pct: outcomes.draw, team: null },
+    { side: 'away' as const, pct: outcomes.away, team: match.awayTeam }
+  ]
+  return sides.reduce((a, b) => (b.pct > a.pct ? b : a))
+}
+
+// "Hapoel Beer Sheva 3 (A, B, C)" / "Juventus 8 (A, B, C +5)" / "X yok" için ad listesi; ayraç ve "+N" dilden bağımsız.
+export const absentNamesText = (side: AbsentSide) =>
+  side.names.join(', ') + (side.count > side.names.length ? ` +${side.count - side.names.length}` : '')
 
 const tally = (c: TeamContext): FormTally => ({
   team: c.team,
@@ -455,15 +475,10 @@ const tally = (c: TeamContext): FormTally => ({
 })
 
 export function forecastReasons(f: ForecastResult): ForecastReason[] {
-  const { match, outcomes } = f
+  const { match } = f
   const reasons: ForecastReason[] = []
 
-  const sides = [
-    { side: 'home' as const, pct: outcomes.home, team: match.homeTeam },
-    { side: 'draw' as const, pct: outcomes.draw, team: null },
-    { side: 'away' as const, pct: outcomes.away, team: match.awayTeam }
-  ]
-  const top = sides.reduce((a, b) => (b.pct > a.pct ? b : a))
+  const top = reasonsFavorite(f)
   if (top.pct > 0) reasons.push({ kind: 'favorite', side: top.side, team: top.team, pct: Math.round(top.pct) })
 
   const contexts = teamContexts(f.absences, match)
@@ -472,12 +487,15 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   if (home && away && home.form.length >= 3 && away.form.length >= 3)
     reasons.push({ kind: 'form', home: tally(home), away: tally(away) })
 
-  const players = f.absences?.players ?? []
-  const count = (team: string) => players.filter(p => p.team === team).length
-  const homeOut = count(match.homeTeam)
-  const awayOut = count(match.awayTeam)
-  if (homeOut + awayOut > 0)
-    reasons.push({ kind: 'absences', home: { team: match.homeTeam, count: homeOut }, away: { team: match.awayTeam, count: awayOut } })
+  const out = (f.absences?.players ?? []).filter(p => p.status !== 'Doubtful')
+  const side = (team: string): AbsentSide => {
+    const names = out.filter(p => p.team === team).map(p => p.player)
+    return { team, count: names.length, names: names.slice(0, MAX_ABSENT_NAMES) }
+  }
+  const homeOut = side(match.homeTeam)
+  const awayOut = side(match.awayTeam)
+  if (homeOut.count + awayOut.count > 0)
+    reasons.push({ kind: 'absences', home: homeOut, away: awayOut })
 
   if (home?.squadValue != null && away?.squadValue != null)
     reasons.push({ kind: 'squadValue', home: { team: home.team, eur: home.squadValue }, away: { team: away.team, eur: away.squadValue } })
@@ -488,7 +506,7 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   return reasons.slice(0, MAX_REASONS)
 }
 
-// "Neden bu tahmin?" maddelerinin simgeleri: 24×24 SVG yolu (çizgi ile çizilir, renk CSS'ten). Her iki uygulamada aynı.
+// Gerekçe maddelerinin simgeleri: 24×24 SVG yolu (çizgi ile çizilir, renk CSS'ten). Her iki uygulamada aynı.
 export const REASON_ICONS: Record<ForecastReason['kind'], string> = {
   favorite: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
   form: 'M3 17l6-6 4 4 7-7M14 8h6v6',

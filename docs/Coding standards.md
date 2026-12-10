@@ -5,6 +5,10 @@ Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Stud
 
 ## Yorumlar ve dokümantasyon
 
+**Soru işareti:** arayüz metinlerinde ve yorumlarda soru işaretinden önce boşluk bırakılır ("Juventus neden favori ?",
+"Devam edilsin mi ?"); TR ve EN metinlerde, kodda, .md / .json / .properties dosyalarında aynı. Kodun kendisi (`?.`, `??`,
+`a ? b : c`, `string?`) bu kurala girmez. Denetim: `python3 scripts/question-spacing.py` (check.sh içinde), düzeltme: `--apply`.
+
 **`<summary>`**
 - Bir cümle hiçbir zaman iki satıra bölünmez; her tamamlanmış cümle kendi `///` satırındadır.
 - `<summary>` ve `</summary>` etiketleri her zaman kendi satırındadır; tek cümlelik açıklama da üç satır yazılır

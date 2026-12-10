@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
-  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, shareScore, type ForecastReason
+  LOADING_STEPS, REASON_ICONS, absentNamesText, forecastReasons, loadingStepIndex, reasonsFavorite, shareScore, type AbsentSide, type ForecastReason
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { ringDash } from '../Home'
@@ -616,7 +616,7 @@ function PeriodSummaries({ f }: { f: ForecastResult }) {
 
 type Translate = ReturnType<typeof useI18n>['t']
 
-// "Neden bu tahmin?" maddesinin metni (veri Absences.forecastReasons'tan).
+// Gerekçe maddesinin metni (veri Absences.forecastReasons'tan).
 function reasonText(r: ForecastReason, t: Translate, locale: string): string {
   switch (r.kind) {
     case 'favorite':
@@ -625,8 +625,13 @@ function reasonText(r: ForecastReason, t: Translate, locale: string): string {
       const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l })
       return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) })
     }
-    case 'absences':
-      return t('reasons.absences', { home: r.home.team, homeCount: r.home.count, away: r.away.team, awayCount: r.away.count })
+    case 'absences': {
+      // "Juventus 8 (Bremer, Milik, Cabal +5)"; kesin eksiği olmayan takım "… yok".
+      const side = (x: AbsentSide) => x.count > 0
+        ? t('reasons.absentTeam', { team: x.team, count: x.count, names: absentNamesText(x) })
+        : t('reasons.absentNone', { team: x.team })
+      return t('reasons.absences', { home: side(r.home), away: side(r.away) })
+    }
     case 'squadValue':
       return t('reasons.squadValue', {
         home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale)
@@ -638,7 +643,7 @@ function reasonText(r: ForecastReason, t: Translate, locale: string): string {
 
 /*
  * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor), sağda
- * "Neden bu tahmin?" en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
+ * favorinin gerekçesi ("Juventus neden favori?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
  * katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
  */
 const RING_R = 30
@@ -648,11 +653,13 @@ function Highlight({ f }: { f: ForecastResult }) {
   const reasons = forecastReasons(f)
   const top = f.predictions[0]
   const score = shareScore(f)
+  const favorite = reasonsFavorite(f).team
+  const reasonsTitle = favorite ? t('reasons.titleTeam', { team: favorite }) : t('reasons.titleDraw')
   if (!top && reasons.length === 0) return null
   return (
     <section className={`highlight${top && reasons.length > 0 ? '' : ' is-single'}`}>
       <div className="highlight-head">
-        <p className="highlight-kicker">{t(top ? 'highlight.title' : 'reasons.title')}</p>
+        <p className="highlight-kicker">{top ? t('highlight.title') : reasonsTitle}</p>
         <ShareButton f={f} />
       </div>
       {top && (
@@ -673,7 +680,7 @@ function Highlight({ f }: { f: ForecastResult }) {
       )}
       {reasons.length > 0 && (
         <div className="highlight-reasons">
-          {top && <h3 className="section-title">{t('reasons.title')}</h3>}
+          {top && <h3 className="section-title">{reasonsTitle}</h3>}
           <ul className="reason-list">
             {reasons.map(r => (
               <li key={r.kind}>

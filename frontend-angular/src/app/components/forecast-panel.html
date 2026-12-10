@@ -177,7 +177,7 @@
       </p>
 
       <!--
-        Tek kart (paylaşılan alan): solda öne çıkan tahmin (olasılık halkası, muhtemel skor), sağda "Neden bu tahmin?" simgeli
+        Tek kart (paylaşılan alan): solda öne çıkan tahmin (olasılık halkası, muhtemel skor), sağda favorinin gerekçesi ("Juventus neden favori?") simgeli
         en belirgin 3 bilgi; Paylaş başlık satırında. Dar ekranda alt alta. React: ForecastPanel içindeki Highlight.
       -->
       @let reasonList = reasons(f);
@@ -185,7 +185,7 @@
       @if (top || reasonList.length > 0) {
         <section class="highlight" [class.is-single]="!top || reasonList.length === 0">
           <div class="highlight-head">
-            <p class="highlight-kicker">{{ i18n.t(top ? 'highlight.title' : 'reasons.title') }}</p>
+            <p class="highlight-kicker">{{ top ? i18n.t('highlight.title') : reasonsTitle(f) }}</p>
             <button type="button" class="share-btn" (click)="share(f)" [title]="i18n.t('share.shareTitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
@@ -209,7 +209,7 @@
           @if (reasonList.length > 0) {
             <div class="highlight-reasons">
               @if (top) {
-                <h3 class="section-title">{{ i18n.t('reasons.title') }}</h3>
+                <h3 class="section-title">{{ reasonsTitle(f) }}</h3>
               }
               <ul class="reason-list">
                 @for (r of reasonList; track r.kind) {

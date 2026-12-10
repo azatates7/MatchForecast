@@ -7,7 +7,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, absentNamesText, reasonsFavorite, type AbsentSide,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { ringDash } from '../core/home';
@@ -116,8 +116,8 @@ export class ForecastPanel {
   }
 
   /*
-   * "Neden bu tahmin?": özetin altında en belirgin 3 bilgi (veri core/absences.forecastReasons). React: ForecastPanel içindeki
-   * Reasons. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
+   * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori?"): en belirgin 3 bilgi (veri core/absences.forecastReasons).
+   * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
    */
   protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;
 
@@ -130,6 +130,11 @@ export class ForecastPanel {
     const n = f.predictions.length;
     return [score ? this.i18n.t('highlight.score', { score }) : null, n > 1 ? this.i18n.t('highlight.ofN', { n }) : null]
       .filter(Boolean).join(' · ');
+  }
+
+  protected reasonsTitle(f: ForecastResult): string {
+    const favorite = reasonsFavorite(f).team;
+    return favorite ? this.i18n.t('reasons.titleTeam', { team: favorite }) : this.i18n.t('reasons.titleDraw');
   }
 
   protected reasons(f: ForecastResult): { kind: ForecastReason['kind']; text: string }[] {
@@ -146,8 +151,13 @@ export class ForecastPanel {
         const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l });
         return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) });
       }
-      case 'absences':
-        return t('reasons.absences', { home: r.home.team, homeCount: r.home.count, away: r.away.team, awayCount: r.away.count });
+      case 'absences': {
+        // "Juventus 8 (Bremer, Milik, Cabal +5)"; kesin eksiği olmayan takım "… yok".
+        const side = (x: AbsentSide) => x.count > 0
+          ? t('reasons.absentTeam', { team: x.team, count: x.count, names: absentNamesText(x) })
+          : t('reasons.absentNone', { team: x.team });
+        return t('reasons.absences', { home: side(r.home), away: side(r.away) });
+      }
       case 'squadValue':
         return t('reasons.squadValue', {
           home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale),
