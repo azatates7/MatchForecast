@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AdminPanel } from './admin-panel';
-import { ADMIN_TABS, canOpenAdmin, parseAdminHash, visibleAdminTabs } from '../core/admin-view';
+import { ADMIN_TABS, canOpenAdmin, parseAdminHash, parseFixtureId, visibleAdminTabs } from '../core/admin-view';
 import type { MeResponse, PermissionResponse, RoleResponse } from '../core/types';
 
 const admin: MeResponse = { userName: 'azat', displayName: null, roles: ['Admin'], permissions: [] };
@@ -31,11 +31,22 @@ describe('admin-view', () => {
 
   it('shows tabs by permission', () => {
     expect(visibleAdminTabs(admin).map(x => x.id)).toEqual(
-      ['users', 'roles', 'groups', 'permissions', 'usage', 'accuracy', 'kafka', 'jobs', 'security']);
+      ['users', 'roles', 'groups', 'permissions', 'usage', 'accuracy', 'kafka', 'jobs', 'matches', 'security']);
     // Güvenlik sekmesi yetki istemez; paneli açabilen herkese eklenir.
     expect(visibleAdminTabs(permissionManager).map(x => x.id)).toEqual(['permissions', 'security']);
     expect(canOpenAdmin({ ...permissionManager, permissions: ['cache.clear'] })).toBe(false);
     expect(canOpenAdmin(null)).toBe(false);
+    // Maç bilgileri sekmesi matches.manage ister.
+    expect(visibleAdminTabs({ ...permissionManager, permissions: ['matches.manage'] }).map(x => x.id)).toEqual(['matches', 'security']);
+  });
+
+  it('parses a fixture id from a number or a match link', () => {
+    expect(parseFixtureId('1635637')).toBe(1635637);
+    expect(parseFixtureId(' #match/1635637 ')).toBe(1635637);
+    expect(parseFixtureId('https://matchforecast.online/#match/1635637')).toBe(1635637);
+    expect(parseFixtureId('')).toBeNull();
+    expect(parseFixtureId('0')).toBeNull();
+    expect(parseFixtureId('maç 12')).toBeNull();
   });
 });
 

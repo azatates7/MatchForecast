@@ -605,6 +605,46 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("match_favorites", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.MatchOverride", b =>
+                {
+                    b.Property<int>("FixtureId")
+                        .HasColumnType("integer")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<string>("Broadcast")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("broadcast");
+
+                    b.Property<DateTime?>("Kickoff")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kickoff");
+
+                    b.Property<string>("League")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("league");
+
+                    b.Property<string>("MatchLabel")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("match_label");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("FixtureId");
+
+                    b.ToTable("match_overrides", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.MatchResult", b =>
                 {
                     b.Property<int>("Id")

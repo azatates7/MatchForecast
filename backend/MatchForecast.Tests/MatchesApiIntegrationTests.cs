@@ -52,9 +52,9 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal("Chelsea", matches[0].AwayTeam);
     }
 
-    // Canlı maçın istatistikleri yalnızca Admin'e (diğer roller 403); bitmiş maçınkiler herkese.
+    // Canlı da bitmiş de maçın istatistikleri herkese açık.
     [Fact]
-    public async Task GetStatistics_LiveIsAdminOnly_FinishedIsOpenToAll()
+    public async Task GetStatistics_LiveAndFinished_AreOpenToAll()
     {
         var live = new MatchSummary(7, DateTimeOffset.Now, "Süper Lig", "Turkey", "Galatasaray", "Rizespor", "2H");
         var finished = live with { Id = 8, Status = "FT" };
@@ -66,10 +66,9 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)));
         var user = factory.CreateAuthorizedClient("User");
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/matches/7/statistics")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/api/matches/8/statistics")).StatusCode);
 
-        var response = await factory.CreateAuthorizedClient("Admin").GetAsync("/api/matches/7/statistics");
+        var response = await user.GetAsync("/api/matches/7/statistics");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(58, (await response.Content.ReadFromJsonAsync<MatchStatistics>())!.Home.Possession);
     }

@@ -62,9 +62,8 @@ public static class DependencyInjection
         .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
     }
 
-    /// <summary>AI çağrısının (tekrar dahil) toplam süresi; Api'deki eksik oyuncu araştırması da aynı bütçeyi kullanır.</summary>
-    public static readonly TimeSpan AiBudget = TimeSpan.FromSeconds(90);
-
+    // AI istemcilerine bilerek dayanıklılık hattı (retry) eklenmez: hata zaten mail ile bildirilir, genel bir kesintide
+    // tekrar denemeler yalnızca maliyeti ve kota kullanımını artırır. Tek deneme, 90 sn zaman aşımı.
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
     // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
     private static void AddAi(IServiceCollection services, IConfiguration configuration)
@@ -79,9 +78,9 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Gemini;
                 c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Add("x-goog-api-key", o.ApiKey);
-            })
-            .AddAiResilience(AiBudget);
+            });
         }
         else if (aiProvider.Equals("Claude", StringComparison.OrdinalIgnoreCase))
         {
@@ -89,10 +88,10 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Claude;
                 c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Add("x-api-key", o.ApiKey);
                 c.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
-            })
-            .AddAiResilience(AiBudget);
+            });
         }
         else if (aiProvider.Equals("Groq", StringComparison.OrdinalIgnoreCase))
         {
@@ -100,9 +99,9 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Groq;
                 c.BaseAddress = new Uri(o.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
-            })
-            .AddAiResilience(AiBudget);
+            });
         }
         else if (aiProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
@@ -111,7 +110,6 @@ public static class DependencyInjection
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Ollama;
                 c.BaseAddress = new Uri(o.BaseUrl);
                 // Yerel model yavaş olabilir (ilk istekte model belleğe de yüklenir); süre ayardan gelir.
-                // Dayanıklılık hattı eklenmez: yerel sunucuda geçici ağ hatası beklenmez, tekrar yalnızca yükü ikiye katlar.
                 c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
                 if (!string.IsNullOrWhiteSpace(o.ApiKey))
                     c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);

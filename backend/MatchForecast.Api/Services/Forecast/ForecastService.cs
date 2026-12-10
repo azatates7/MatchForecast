@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Observability;
 using MatchForecast.Common.Enums;
 using MatchForecast.Infrastructure.Weather;
@@ -45,7 +46,8 @@ public sealed class ForecastService(
     IWeatherProvider? weather = null,
     IRefereePhotoProvider? refereePhotos = null,
     DistributedLock? locks = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    MatchOverrideStore? overrides = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -584,11 +586,11 @@ public sealed class ForecastService(
 
         if (result.Absences is not null)
             result = result with { Absences = await WithRecentFormAsync(result.Match, result.Absences, ct) };
-        // Elle girilen yayıncı kanalı (Forecast:BroadcastOverrides) araştırmanın bulduğunun yerine geçer.
-        
-        if (result.Absences is not null && (opt.BroadcastFor(result.Match.Id) ?? result.Absences.Broadcast) is { } channel)
+        // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde
+        // yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
+        var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(ct)).GetValueOrDefault(result.Match.Id);
+        if (result.Absences is not null && (manual ?? result.Absences.Broadcast) is { } channel)
             result = result with { Absences = result.Absences with { Broadcast = GeminiAbsenceResearcher.BroadcasterName(channel) } };
-
         return result;
     }
 

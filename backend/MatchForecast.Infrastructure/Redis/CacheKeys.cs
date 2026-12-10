@@ -57,6 +57,8 @@ public static class CacheKeys
     public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";
     // v2: son değerlendirilen maçlar (recent) eklendi
     public const string HomeAccuracy = "home:accuracy:v2";
+    // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür → yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
+    public const string MatchOverrides = "match-overrides:v1";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
 

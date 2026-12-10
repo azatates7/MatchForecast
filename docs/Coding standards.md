@@ -62,9 +62,9 @@ public sealed class GeminiAbsenceResearcher(...)
   `appsettings*.json`'da ve repodaki `.env`'de durmaz: app_settings (şifreli) veya sunucudaki `.env`.
 - **Katmanlar:** yeni dış servis istemcisi Infrastructure'a ve `AddInfrastructure`'a; iş mantığı Api'de; Data yalnızca EF.
   Kayıtlar her projenin `DependencyInjection.cs` dosyasında (Api: `AddApi`); `Program.cs`'e servis kaydı eklenmez.
-- **Dış HttpClient:** yeni istemci `AddExternalApiResilience` (veri okuyan API) ya da `AddAiResilience` (AI POST) ile kaydedilir;
-  `HttpClient.Timeout` elle verilmez, süreyi hat yönetir. POST tekrarı (bildirim, ödeme vb.) yalnızca istek idempotent ise
-  açılır. Kota tutan istemcide hat kota handler'ından önce eklenir.
+- **Dış HttpClient:** veri okuyan yeni istemci `AddExternalApiResilience` ile kaydedilir; `HttpClient.Timeout` elle
+  verilmez, süreyi hat yönetir. Kota tutan istemcide hat kota handler'ından önce eklenir. Ücretli / kotalı POST
+  çağrılarına (AI, bildirim, ödeme) retry eklenmez; bunlarda yalnızca `HttpClient.Timeout` verilir.
 - **Nullable:** tüm projelerde açık; `!` yalnızca gerçekten null olamayan yerde ve kısa gerekçeyle.
 - **Yeni dosya:** oluşturmadan önce aynı adda dosya olup olmadığı aranır (`MatchDay.cs` olayı).
 

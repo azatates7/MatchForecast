@@ -326,7 +326,8 @@ export const PERMISSIONS = {
   accuracyView: 'accuracy.view',
   matchesAnyDate: 'matches.any-date',
   kafkaManage: 'kafka.manage',
-  jobsManage: 'jobs.manage'
+  jobsManage: 'jobs.manage',
+  matchesManage: 'matches.manage'
 } as const
 
 // ---- Admin paneli (kullanıcı / rol / grup / yetki yönetimi) ----
@@ -564,6 +565,21 @@ export interface PopularTeam {
   name: string
   createdAt: string
   createdBy: string | null
+}
+
+/**
+ * Maç bilgisi düzeltmesi (yönetim paneli → Maç bilgileri; GET/PUT /api/admin/match-info). broadcast: elle girilen yayıncı
+ * (null = düzeltme yok); detectedBroadcast: araştırmanın bulduğu (yalnızca tek maç sorgusunda). updatedAt/By: düzeltme yoksa null.
+ */
+export interface MatchInfo {
+  fixtureId: number
+  matchLabel: string
+  league: string | null
+  kickoff: string | null
+  broadcast: string | null
+  detectedBroadcast: string | null
+  updatedAt: string | null
+  updatedBy: string | null
 }
 
 export interface DailyForecastJobStatus {

@@ -11,7 +11,7 @@ import {
 import { matchUrl } from '../MatchRoute'
 import { ringDash } from '../Home'
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
-import { analysisClosed, finalScore, isFinished, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
+import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import PlayerRatings from './PlayerRatings'
@@ -28,8 +28,6 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
-  /** true: kadroların altında maç istatistikleri (canlı / bitmiş maç; şimdilik yalnızca Admin) */
-  canStats?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -202,8 +200,18 @@ function FirstHalfStats({ home, away }: { home: TeamMatchStats; away: TeamMatchS
   )
 }
 
+// Evet / hayır olasılığı: yüksek olan taraf kalın (eşitlikte "evet"). Angular karşılığı: forecast-panel.html #yesNo.
+function YesNo({ yes, yesLabel, noLabel }: { yes: number; yesLabel: string; noLabel: string }) {
+  const { pct } = useI18n()
+  const yesText = `${yesLabel} ${pct(yes)}`
+  const noText = `${noLabel} ${pct(100 - yes)}`
+  return yes >= 50
+    ? <><strong>{yesText}</strong> · {noText}</>
+    : <>{yesText} · <strong>{noText}</strong></>
+}
+
 function Outcomes({ f }: { f: ForecastResult }) {
-  const { t, pct, locale } = useI18n()
+  const { t, locale } = useI18n()
   const o: OutcomeProbabilities = f.outcomes
   const xg = expectedGoals(f.stats)
   const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -229,11 +237,11 @@ function Outcomes({ f }: { f: ForecastResult }) {
         </div>
       )}
       <p className="btts">
-        {t('outcome.btts')} <strong>{t('outcome.yes')} {pct(o.bttsYes)}</strong> · {t('outcome.no')} {pct(100 - o.bttsYes)}
+        {t('outcome.btts')} <YesNo yes={o.bttsYes} yesLabel={t('outcome.yes')} noLabel={t('outcome.no')} />
       </p>
       {o.penaltyYes != null && (
         <p className="btts">
-          {t('outcome.penalty')} <strong>{t('outcome.penaltyYes')} {pct(o.penaltyYes)}</strong> · {t('outcome.penaltyNo')} {pct(100 - o.penaltyYes)}
+          {t('outcome.penalty')} <YesNo yes={o.penaltyYes} yesLabel={t('outcome.penaltyYes')} noLabel={t('outcome.penaltyNo')} />
         </p>
       )}
     </section>
@@ -765,7 +773,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canStats = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -885,15 +893,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
 
+      {/* Olayların hemen altında takım istatistikleri: canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık. */}
+      {(isLive(match) || isFinished(match)) && <MatchStats match={match} />}
+
       {/* Bitmiş maçta önce oyuncu puanları, altında tahminin sonucu (tahmini olan maçta), en altta "Bu maç bitti…" notu.
           Veri yoksa bölüm görünmez. Diğer kapanışlarda (60'ı geçti, ertelendi) yalnızca not. */}
       {closed === 'finished' && <PlayerRatings match={match} />}
       {closed === 'finished' && <ForecastSettlement match={match} />}
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
-
-      {/* Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
-          herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. */}
-      {closed && closed !== 'cancelled' && (canStats || isFinished(match)) && <MatchStats match={match} />}
 
       {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 
@@ -922,7 +929,6 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />
-            {canStats && match && <MatchStats match={match} />}
           </details>
 
           <Outcomes f={forecast} />

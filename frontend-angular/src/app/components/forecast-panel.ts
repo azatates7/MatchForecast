@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { ForecastResult, MatchCoaches, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
@@ -11,7 +12,7 @@ import {
 import { matchUrl } from '../core/match-route';
 import { ringDash } from '../core/home';
 import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
-import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { PlayerRatings } from '../core/player-ratings';
@@ -30,7 +31,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -252,12 +253,11 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
-  /** true: kadroların altında maç istatistikleri (canlı / bitmiş maç; şimdilik yalnızca Admin) */
-  readonly canStats = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
   protected readonly isFinished = isFinished;
+  protected readonly isLive = isLive;
 
   protected readonly closed = computed(() => {
     const m = this.match();

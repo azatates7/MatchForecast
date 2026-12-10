@@ -9,11 +9,10 @@ import type { MatchStatistics, MatchSummary } from '../core/types';
 const STATS_REFRESH_MS = 60_000;
 
 /*
- * Maç istatistikleri (kadroların altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul,
- * kart). Bitmiş maçta herkese; canlıyken ve maç öncesinde yalnızca Admin (panel canStats verir; API diğerlerine 403
- * döner, "yöneticilere görünür" etiketi yalnızca bu durumda çıkar). Canlı ya da bitmiş maçta
- * gösterilir, canlıda dakikada bir yenilenir. Başlamamış maçta "maç başlayınca görünecek", veri gelmezse "henüz yok"
- * notu çıkar (bölümün yeri ve yetkisi maç öncesinde de görülebilsin). Liste yenilemesi aynı
+ * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner,
+ * faul, kart). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
+ * Veri gelmezse "henüz yok" notu çıkar. Panel yalnızca canlı / bitmiş maçta ekler; "maç başlayınca görünecek" notu
+ * başka bir yerden başlamamış maçla çağrılırsa diye kalır. Liste yenilemesi aynı
  * maçı yeni nesneyle getirse de yükleme yalnızca maç, "canlı" ya da "bitmiş" değişince yeniden başlar.
  * React karşılığı: frontend/src/components/MatchStats.tsx
  */
@@ -37,7 +36,6 @@ export class MatchStats {
   );
   protected readonly live = computed(() => this.state().live);
   protected readonly active = computed(() => this.state().active);
-  protected readonly finished = computed(() => isFinished(this.match()));
   protected readonly rows = computed(() => {
     const s = this.stats();
     return s && this.state().active ? statisticsRows(s) : [];

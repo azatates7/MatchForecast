@@ -464,7 +464,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .league-multi-fav-icon { flex: none; }
 
 /* Yönetim paneli (#admin) */
-.admin { padding: 1.25rem clamp(1rem, 3vw, 2rem); max-width: 1100px; margin: 0 auto; }
+/* width: dikey flex içinde margin: auto genişlemeyi kapatır; yoksa panel sekme şeridi kadar genişleyip mobilde taşar. */
+.admin { padding: 1.25rem clamp(1rem, 3vw, 2rem); width: 100%; max-width: 1100px; margin: 0 auto; }
 
 .admin-title { margin: 0 0 1rem; font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; }
 
@@ -1022,6 +1023,23 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .jobs-add input.jobs-team-id { flex: 0 0 7rem; }
 .jobs-section .admin-hint + .jobs-times { margin-top: 0.6rem; }
 .jobs-meta { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
+/* Yönetim → Maç bilgileri: bulunan maçın kartı (alanlar alt alta; yeni düzeltme alanı aynı ızgaraya eklenir) */
+.match-info-find { margin-top: 0.6rem; }
+.match-info-card .admin-hint { margin-top: 0.75rem; }
+.match-info-card { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.match-info-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem; }
+.match-info-title { margin: 0; font-size: 1rem; font-weight: 600; }
+.match-info-sub { color: var(--muted); font-size: 0.85rem; }
+.match-info-fields { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 0.5rem 0.9rem; align-items: center; margin-top: 0.85rem; }
+.match-info-fields label { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.match-info-fields input { margin: 0; }
+.match-info-detected { grid-column: 2; margin: -0.2rem 0 0; color: var(--muted); font-size: 0.8rem; }
+.match-info-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.85rem; }
+.admin-table .match-info-row-actions { white-space: nowrap; text-align: right; }
+@media (max-width: 560px) {
+  .match-info-fields { grid-template-columns: 1fr; }
+  .match-info-detected { grid-column: 1; }
+}
 .jobs-progress { height: 0.5rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
 .jobs-progress-bar { height: 100%; background: var(--pitch); transition: width 0.4s ease; }
 .jobs-failed { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.85rem; }
@@ -1234,7 +1252,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 /* "Favorilerim": yalnızca yıldızlı maçlar (popüler maçlar filtresinin altında, ikisinden biri seçilir). */
 .picked-toggle + .picked-toggle { margin-top: -0.5rem; }
 .favorites-toggle .fav-icon { color: var(--card); line-height: 1; }
-.admin-only-tag { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; vertical-align: middle; }
 .match-stats-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; }
 .match-stat-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 9.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin: 0.4rem 0; }
 .match-stat-value { font-weight: 600; font-variant-numeric: tabular-nums; }

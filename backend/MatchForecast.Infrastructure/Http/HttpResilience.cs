@@ -1,17 +1,16 @@
-using System.Net;
 using Microsoft.Extensions.Http.Resilience;
-using Polly;
 
 namespace MatchForecast.Infrastructure.Http;
 
 /// <summary>
-/// Dış servislere giden HttpClient'lar için ortak dayanıklılık (retry, devre kesici, zaman aşımı) ayarları.
+/// Veri okuyan dış servislere giden HttpClient'lar için ortak dayanıklılık (retry, devre kesici, zaman aşımı) ayarları.
 /// </summary>
 /// <remarks>
 /// Microsoft.Extensions.Http.Resilience (Polly v8) standart hattının üzerine kurulur; zaman aşımını HttpClient.Timeout değil bu hat yönetir.
 /// HttpClient.Timeout yalnızca hattın toplam süresinin biraz üstünde bir emniyet sınırı olarak kalır.
 /// Zaman aşımı TimeoutRejectedException, açık devre BrokenCircuitException fırlatır; ikisi de OperationCanceledException değildir, fail-open catch blokları bunları yakalar.
 /// Kota tutan istemcilerde (API-Football) hat, kota handler'ından ÖNCE eklenmelidir; böylece her deneme ayrı ayrı kayda girer.
+/// AI istemcilerine (Gemini, Claude, Groq, eksik oyuncu araştırması) bilerek eklenmez: hata maille bildirilir, tekrar maliyet doğurur.
 /// </remarks>
 public static class HttpResilience
 {
@@ -52,38 +51,6 @@ public static class HttpResilience
             ConfigureBreaker(o, attemptTimeout);
         });
         return builder.ConfigureHttpClient(c => c.Timeout = total + TimeSpan.FromSeconds(5));
-    }
-
-    /// <summary>
-    /// AI sağlayıcılarına (Gemini, Claude, Groq) giden POST çağrıları için tek tekrarlı, süre bütçeli dayanıklılık ekler.
-    /// </summary>
-    /// <remarks>
-    /// Yalnızca 500, 502, 503, 504 ve bağlantı hataları bir kez yeniden denenir; bu yanıtlarda istek işlenmediği için ücret ve kota harcanmaz.
-    /// 429 (kota / dakikalık sınır) yeniden denenmez; tekrar kotayı daha da zorlar.
-    /// Toplam süre eskisi gibi tek bir bütçedir: tekrar yalnızca ilk deneme hızlı hata verdiyse (ör. "model overloaded" 503) bütçe içinde yapılır.
-    /// </remarks>
-    /// <param name="builder">HttpClient kaydı.</param>
-    /// <param name="budget">İlk deneme ve tekrar dahil toplam süre.</param>
-    /// <returns>Zincirleme için aynı kayıt.</returns>
-    public static IHttpClientBuilder AddAiResilience(this IHttpClientBuilder builder, TimeSpan budget)
-    {
-        builder.AddStandardResilienceHandler(o =>
-        {
-            // Polly kuralı: toplam süre deneme süresinden kısa olamaz; 1 sn fark doğrulamayı kesin geçirir, bütçeyi değiştirmez.
-            o.AttemptTimeout.Timeout = budget;
-            o.TotalRequestTimeout.Timeout = budget + TimeSpan.FromSeconds(1);
-
-            o.Retry.MaxRetryAttempts = 1;
-            o.Retry.Delay = TimeSpan.FromSeconds(2);
-            o.Retry.ShouldRetryAfterHeader = false;
-            o.Retry.ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                .Handle<HttpRequestException>()
-                .HandleResult(r => r.StatusCode is HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
-                    or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout);
-
-            ConfigureBreaker(o, budget);
-        });
-        return builder.ConfigureHttpClient(c => c.Timeout = budget + TimeSpan.FromSeconds(6));
     }
 
     // Polly kuralı: örnekleme süresi deneme zaman aşımının en az iki katı olmalı, yoksa hat startup'ta doğrulamadan geçmez.

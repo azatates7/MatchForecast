@@ -31,30 +31,6 @@ public class HttpResilienceTests
     }
 
     [Fact]
-    public async Task Ai_RetriesPostOnce_OnServiceUnavailable()
-    {
-        var stub = new SequenceHandler(HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK);
-        var http = CreateClient(stub, b => b.AddAiResilience(TimeSpan.FromSeconds(10)));
-
-        var res = await http.PostAsync("https://ai.test/generate", new StringContent("{}"));
-
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Equal(2, stub.Calls);
-    }
-
-    [Fact]
-    public async Task Ai_DoesNotRetry_OnTooManyRequests()
-    {
-        var stub = new SequenceHandler(HttpStatusCode.TooManyRequests, HttpStatusCode.OK);
-        var http = CreateClient(stub, b => b.AddAiResilience(TimeSpan.FromSeconds(10)));
-
-        var res = await http.PostAsync("https://ai.test/generate", new StringContent("{}"));
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, res.StatusCode);
-        Assert.Equal(1, stub.Calls);
-    }
-
-    [Fact]
     public void Pipelines_PassOptionValidation_ForProductionValues()
     {
         // Üretimdeki süreler: Polly doğrulaması (örnekleme süresi >= 2 x deneme, toplam >= deneme) hat kurulurken çalışır.
@@ -62,11 +38,10 @@ public class HttpResilienceTests
         services.AddHttpClient("football").AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1);
         services.AddHttpClient("weather").AddExternalApiResilience(TimeSpan.FromSeconds(10));
         services.AddHttpClient("referee").AddExternalApiResilience(TimeSpan.FromSeconds(8), maxRetries: 1);
-        services.AddHttpClient("ai").AddAiResilience(Infrastructure.DependencyInjection.AiBudget);
         using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IHttpClientFactory>();
 
-        foreach (var name in new[] { "football", "weather", "referee", "ai" })
+        foreach (var name in new[] { "football", "weather", "referee" })
             Assert.NotNull(factory.CreateClient(name));
     }
 

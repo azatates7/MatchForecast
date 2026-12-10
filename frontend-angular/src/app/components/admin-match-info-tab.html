@@ -1,0 +1,81 @@
+<section class="jobs-section">
+  <h3 class="section-title">{{ i18n.t('matchInfo.findTitle') }}</h3>
+  <p class="admin-hint">{{ i18n.t('matchInfo.findHint') }}</p>
+  <form class="jobs-add match-info-find" (submit)="find($event)">
+    <input class="search" inputmode="url" [placeholder]="i18n.t('matchInfo.fixture')" [attr.aria-label]="i18n.t('matchInfo.fixture')"
+      [value]="query()" (input)="query.set($any($event.target).value)" />
+    <button type="submit" class="cache-btn" [disabled]="action().busy">{{ i18n.t('matchInfo.find') }}</button>
+  </form>
+
+  @if (current(); as c) {
+    <form class="match-info-card" (submit)="save($event)">
+      <div class="match-info-head">
+        <h4 class="match-info-title">{{ c.matchLabel }} <span class="team-id">#{{ c.fixtureId }}</span></h4>
+        <span class="match-info-sub">{{ subtitle(c) }}</span>
+      </div>
+      <div class="match-info-fields">
+        <label for="match-info-broadcast">{{ i18n.t('matchInfo.broadcast') }}</label>
+        <input id="match-info-broadcast" class="search" maxlength="100" [placeholder]="i18n.t('matchInfo.broadcastPlaceholder')"
+          [value]="broadcast()" (input)="broadcast.set($any($event.target).value)" />
+        <p class="match-info-detected">
+          {{ c.detectedBroadcast ? i18n.t('matchInfo.detected', { value: c.detectedBroadcast }) : i18n.t('matchInfo.detectedNone') }}
+        </p>
+      </div>
+      <p class="admin-hint">{{ i18n.t('matchInfo.editHint') }}</p>
+      <div class="match-info-actions">
+        <button type="submit" class="cache-btn" [disabled]="action().busy">{{ i18n.t('matchInfo.save') }}</button>
+        @if (c.broadcast) {
+          <button type="button" class="link-btn" [disabled]="action().busy" (click)="remove(c)">{{ i18n.t('matchInfo.remove') }}</button>
+        }
+      </div>
+    </form>
+  }
+  @if (action().error) {
+    <p class="note-error admin-status" role="alert">{{ action().error }}</p>
+  } @else if (action().info) {
+    <p class="auth-info admin-status" role="status">{{ action().info }}</p>
+  }
+</section>
+
+<section class="jobs-section">
+  <h3 class="section-title">{{ i18n.t('matchInfo.listTitle') }}</h3>
+  @if (loadError()) {
+    <p class="note-error" role="alert">{{ loadError() }}</p>
+  } @else if (list() === null) {
+    <p class="jobs-meta pulse">{{ i18n.t('admin.loading') }}</p>
+  } @else if (list()!.length === 0) {
+    <p class="jobs-meta">{{ i18n.t('matchInfo.empty') }}</p>
+  } @else {
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('matchInfo.colMatch') }}</th>
+            <th>{{ i18n.t('matchInfo.colKickoff') }}</th>
+            <th>{{ i18n.t('matchInfo.colBroadcast') }}</th>
+            <th>{{ i18n.t('matchInfo.colUpdated') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of list(); track x.fixtureId) {
+            <tr>
+              <td>
+                {{ x.matchLabel }} <span class="team-id">#{{ x.fixtureId }}</span>
+                @if (x.league) {<div class="match-info-sub">{{ x.league }}</div>}
+              </td>
+              <td>{{ time(x.kickoff) }}</td>
+              <td>{{ x.broadcast }}</td>
+              <td>{{ x.updatedBy ?? '—' }}<div class="match-info-sub">{{ time(x.updatedAt) }}</div></td>
+              <td class="match-info-row-actions">
+                <button type="button" class="link-btn" [disabled]="action().busy" (click)="load(x.fixtureId)">{{ i18n.t('matchInfo.edit') }}</button>
+                ·
+                <button type="button" class="link-btn" [disabled]="action().busy" (click)="remove(x)">{{ i18n.t('matchInfo.remove') }}</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -167,19 +167,19 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
   (canlıyken 1 dk; skor tazelenir).
 - Dünün gece analizinde seçilen maç bugünün "popüler" süzgecinde de kalır. Misafir kuralı değişmez (yalnızca bugün).
 
-## Yayıncı kanalını elle düzeltme
+## Maç bilgilerini elle düzeltme (yayıncı kanalı)
 
-Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal fikstür bazında elle girilir.
-Değer maç başlığında ve ana sayfa kartında gösterilir. Okunurken uygulanır; kayıtlı tahmin, maç öncesi yenileme ve önbellek
-değişmez, bu yüzden yenileme olsa da kaybolmaz. Fikstür numarası maç adresindedir (`#match/<id>`).
+Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
+**Yönetim → Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
+araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
 
-```sql
-insert into matchforecast.app_settings (id, key, value, is_encrypted, description, target_project, environment, created_by, status, is_deleted)
-values (gen_random_uuid(), 'Forecast:BroadcastOverrides:<id>', 'Tabii Spor 1', false, 'Yayıncı düzeltmesi', 'MatchForecast.Api', 'Production', 'admin', 0, false);
-```
-
-Ayarlar açılışta okunduğu için ardından `docker compose -f docker-compose.prod.yml restart api`. Maç geçtikten sonra satır
-silinebilir (yönetim paneli → Uygulama ayarları ya da `delete`).
+- Hemen geçerlidir (yeniden başlatma gerekmez); maç başlığında ve ana sayfa kartında bir sonraki istekte görünür.
+- Okunurken uygulanır: kayıtlı tahmin, maç öncesi yenileme ve tahmin önbelleği değişmez, AI çağrılmaz.
+- Ad tek biçimde saklanır ("tabii spor 1" → "Tabii Spor 1"). Alan boş bırakılıp kaydedilirse ya da "Kaldır" ile düzeltme
+  silinir; araştırmanın bulduğu kanal geri gelir.
+- Kayıtlar `match_overrides` tablosunda; yetki `matches.manage` (Admin örtük olarak sahip). İleride başka maç bilgileri
+  (ör. stadyum) aynı sekmeye ve tabloya kolon olarak eklenir.
+- Eski yöntemin (`app_settings` → `Forecast:BroadcastOverrides:<id>`) kayıtları artık okunmaz; varsa silinebilir.
 
 ## Kadro değerleri (UEFA maçları)
 

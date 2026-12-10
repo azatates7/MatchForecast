@@ -6,7 +6,7 @@ import { hasPermission, PERMISSIONS, type MeResponse } from './types'
  * Her sekme yalnızca ilgili yetkisi olana görünür (Admin hepsini görür). Hiç sekmesi olmayan biri #admin açarsa maç ekranında kalır. Asıl kontrol API'dedir; bu yalnızca görünüm içindir.
  * Not: frontend-angular/src/app/core/admin-view.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
-export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka' | 'jobs' | 'security'
+export type AdminTab = 'users' | 'roles' | 'groups' | 'permissions' | 'usage' | 'accuracy' | 'kafka' | 'jobs' | 'matches' | 'security'
 
 export interface AdminTabDef {
   id: AdminTab
@@ -24,8 +24,16 @@ export const ADMIN_TABS: readonly AdminTabDef[] = [
   { id: 'accuracy', permission: PERMISSIONS.accuracyView, label: 'admin.tab.accuracy' },
   { id: 'kafka', permission: PERMISSIONS.kafkaManage, label: 'admin.tab.kafka' },
   { id: 'jobs', permission: PERMISSIONS.jobsManage, label: 'admin.tab.jobs' },
+  { id: 'matches', permission: PERMISSIONS.matchesManage, label: 'admin.tab.matches' },
   { id: 'security', permission: null, label: 'admin.tab.security' }
 ]
+
+// Maç bilgileri: "1635637", "#match/1635637" ya da tam bağlantı (…/#match/1635637) → 1635637; başka her şey → null.
+export const parseFixtureId = (input: string): number | null => {
+  const match = /^\s*(?:\S*#match\/)?(\d{1,10})\s*$/.exec(input)
+  const id = match ? Number(match[1]) : NaN
+  return Number.isInteger(id) && id > 0 ? id : null
+}
 
 export const adminHash = (tab?: AdminTab) => (tab ? `#admin/${tab}` : '#admin')
 

@@ -13,7 +13,7 @@ public class CacheKeysTests
         CacheKeys.Lineups(1), CacheKeys.TeamRecent(1), CacheKeys.Statistics(1), CacheKeys.Events(1), CacheKeys.PlayerRatings(1),
         CacheKeys.PlayerNames(1, 2026), CacheKeys.Standings(1, 2026), CacheKeys.Weather(1, Kickoff), CacheKeys.WeatherGeo("İstanbul", "Turkey"),
         CacheKeys.RefereePhoto("Ali"), CacheKeys.Forecast(1), CacheKeys.AbsencesPreliminary(1), CacheKeys.AbsencesMatchDay(1),
-        CacheKeys.HomeAccuracy, CacheKeys.ForecastLock(1), CacheKeys.DailyForecastHistory, CacheKeys.DailyForecastLegacyLastRun,
+        CacheKeys.HomeAccuracy, CacheKeys.MatchOverrides, CacheKeys.ForecastLock(1), CacheKeys.DailyForecastHistory, CacheKeys.DailyForecastLegacyLastRun,
         CacheKeys.DailyForecastRunning, CacheKeys.PreMatchRunning, CacheKeys.PreMatchDone(1), CacheKeys.FeaturedOutcome(1), CacheKeys.PreMatchFirstCheck(1), CacheKeys.FavoriteNotifyRunning, CacheKeys.HalfTimeRunning,
         CacheKeys.HalfTimeDone(1), CacheKeys.ApiFootballQuota, CacheKeys.ApiFootballQuotaWarned(Kickoff, "low"),
         CacheKeys.KafkaDlqReplayed(0, 1), CacheKeys.KafkaDlqDismissed(0, 1)

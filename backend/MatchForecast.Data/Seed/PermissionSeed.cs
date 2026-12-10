@@ -28,6 +28,7 @@ public static class PermissionKeys
     public const string ForecastMarket = "forecast.market";
     public const string JobsManage = "jobs.manage";
     public const string ForecastSecondHalf = "forecast.second-half";
+    public const string MatchesManage = "matches.manage";
 }
 
 /*
@@ -55,7 +56,9 @@ public static class PermissionSeed
         Define(PermissionKeys.ForecastMarket, "Piyasa karşılaştırmasını görme", "View market comparison", "Tahmin ekranında model ile bahis oranlarının karşılaştırmasını ve harmanlanmış olasılıkları görür."),
         Define(PermissionKeys.JobsManage, "Zamanlanmış işleri yönetme", "Manage scheduled jobs", "Gece maç analizi işinin son çalışmasını görür ve işi elle başlatır."),
         Define(PermissionKeys.ForecastSecondHalf, "İkinci yarı analizi", "Second-half analysis",
-            "Devre arasında üretilen ikinci yarı analizini görür ve üretir. Forecast:SecondHalfOpenToAll açıkken herkes görür (ör. Pro üyelik grubuna bağlanmadan önce).")
+            "Devre arasında üretilen ikinci yarı analizini görür ve üretir. Forecast:SecondHalfOpenToAll açıkken herkes görür (ör. Pro üyelik grubuna bağlanmadan önce)."),
+        Define(PermissionKeys.MatchesManage, "Maç bilgilerini düzenleme", "Edit match info",
+            "Yönetim panelindeki Maç bilgileri sekmesi: yayıncı kanalı gibi bilgileri maç bazında elle düzeltir.")
     ];
 
     private static Permission Define(string key, string name, string nameEn, string description) =>

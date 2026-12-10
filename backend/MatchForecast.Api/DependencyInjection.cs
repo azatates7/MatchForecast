@@ -12,6 +12,7 @@ using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Health;
 using MatchForecast.Api.Services.Kafka;
 using MatchForecast.Api.Services.Locks;
+using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Services.Push;
 using MatchForecast.Api.Services.RateLimiting;
 using MatchForecast.Api.Services.Security;
@@ -209,15 +210,16 @@ public static class DependencyInjection
         services.AddScoped<IAiUsageStore, AiUsageStore>();
 
         // Eksik oyuncu araştırması her zaman Gemini (Google araması) ile yapılır; tahmin sağlayıcısı başka olsa da Ai:Gemini anahtarı kullanılır.
+        // Retry yok (AI istemcileriyle aynı gerekçe: hata maille bildirilir, tekrar maliyet doğurur).
         services.Configure<AbsencesOptions>(configuration.GetSection(AbsencesOptions.Section));
         services.AddHttpClient<IAbsenceResearcher, GeminiAbsenceResearcher>((sp, c) =>
             {
                 var g = sp.GetRequiredService<IOptions<AiOptions>>().Value.Gemini;
                 c.BaseAddress = new Uri(string.IsNullOrWhiteSpace(g.BaseUrl) ? "https://generativelanguage.googleapis.com/v1beta/" : g.BaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(90);
                 if (!string.IsNullOrWhiteSpace(g.ApiKey))
                     c.DefaultRequestHeaders.Add("x-goog-api-key", g.ApiKey);
-            })
-            .AddAiResilience(MatchForecast.Infrastructure.DependencyInjection.AiBudget);
+            });
 
         // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz,
         // yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
@@ -235,6 +237,8 @@ public static class DependencyInjection
                 ConnectTimeout = TimeSpan.FromSeconds(3),
                 ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
             });
+        // Elle girilen maç bilgisi düzeltmeleri (Maç bilgileri sekmesi); tamamı tek önbellek kaydında.
+        services.AddSingleton<MatchOverrideStore>();
         services.AddScoped<ForecastService>();
         services.AddScoped<JobRunStore>();
         services.AddSingleton<ForecastDailyLimit>();

@@ -10,17 +10,18 @@ import { UsageTab } from './admin-usage-tab';
 import { AccuracyTab } from './admin-accuracy-tab';
 import { KafkaTab } from './admin-kafka-tab';
 import { JobsTab } from './admin-jobs-tab';
+import { MatchInfoTab } from './admin-match-info-tab';
 import { SecurityTab } from './admin-security-tab';
 
 /*
  * Yönetim paneli iskeleti: yetkiye göre filtrelenmiş sekmeler (Kullanıcılar, Roller, Gruplar, Yetkiler, AI kullanımı,
- * Tahmin isabeti, Kafka DLQ, Zamanlanmış işler). Her sekme yalnızca kendi id'siyle açılır (bilinmeyen id boş kalır).
+ * Tahmin isabeti, Kafka DLQ, Zamanlanmış işler, Maç bilgileri). Her sekme yalnızca kendi id'siyle açılır (bilinmeyen id boş kalır).
  * Sekmeler bağlantıdır (#admin/<sekme>); tarayıcının geri/ileri düğmeleri sekmeler arasında çalışır.
  * Sekmeler: Kullanıcılar, Roller, Gruplar, Yetkiler (her biri kendi bileşeninde, components/admin-*).
  */
 @Component({
   selector: 'app-admin-panel',
-  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab, SecurityTab],
+  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab, MatchInfoTab, SecurityTab],
   templateUrl: './admin-panel.html',
 })
 export class AdminPanel {

@@ -108,6 +108,14 @@
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
     <app-match-events [match]="m" />
 
+    <!-- Olayların hemen altında takım istatistikleri: canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık.
+         Ayrı parça (lazy chunk): yalnızca canlı / bitmiş maçta indirilir. -->
+    @if (isLive(m) || isFinished(m)) {
+      @defer {
+        <app-match-stats [match]="m" />
+      }
+    }
+
     <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve not -->
     @if (closed(); as c) {
       <!-- Bitmiş maçta önce oyuncu puanları, altında tahminin sonucu (tahmini olan maçta), en altta not; veri yoksa bölüm görünmez. -->
@@ -119,14 +127,6 @@
         }
       }
       <p class="note">{{ closedNote(c) }}</p>
-      <!-- Analizi kapanan maçta (bitti, 60'ı geçti, kesildi) tahmin bloğu yok; istatistikler yine gösterilir. Bitmiş maçta
-           herkese, canlıyken yalnızca Admin'e (canStats). İptal/ertelemede veri olmaz. -->
-      @if (c !== 'cancelled' && (canStats() || isFinished(m))) {
-        <!-- Ayrı parça (lazy chunk): yalnızca canlı / bitmiş maçta indirilir. -->
-        @defer {
-          <app-match-stats [match]="m" />
-        }
-      }
     }
 
     @if (closed() ? null : forecast(); as fc) {
@@ -176,12 +176,16 @@
         }
       </p>
 
-      <!-- "Neden bu tahmin?": en belirgin 3 bilgi; başlık satırında Paylaş. -->
+      <!--
+        Tek kart (paylaşılan alan): solda öne çıkan tahmin (olasılık halkası, muhtemel skor), sağda "Neden bu tahmin?" simgeli
+        en belirgin 3 bilgi; Paylaş başlık satırında. Dar ekranda alt alta. React: ForecastPanel içindeki Highlight.
+      -->
       @let reasonList = reasons(f);
-      @if (reasonList.length > 0) {
-        <section class="reasons">
-          <div class="reasons-head">
-            <h3 class="section-title">{{ i18n.t('reasons.title') }}</h3>
+      @let top = f.predictions[0];
+      @if (top || reasonList.length > 0) {
+        <section class="highlight" [class.is-single]="!top || reasonList.length === 0">
+          <div class="highlight-head">
+            <p class="highlight-kicker">{{ i18n.t(top ? 'highlight.title' : 'reasons.title') }}</p>
             <button type="button" class="share-btn" (click)="share(f)" [title]="i18n.t('share.shareTitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
@@ -189,11 +193,36 @@
               {{ i18n.t(shareCopied() ? 'share.copied' : 'share.button') }}
             </button>
           </div>
-          <ul>
-            @for (r of reasonList; track r.kind) {
-              <li>{{ r.text }}</li>
-            }
-          </ul>
+          @if (top) {
+            <div class="highlight-top">
+              <svg class="highlight-ring" viewBox="0 0 76 76" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(top.confidence) })">
+                <circle class="highlight-ring-bg" cx="38" cy="38" [attr.r]="ringR" />
+                <circle class="highlight-ring-fill" cx="38" cy="38" [attr.r]="ringR" [attr.stroke-dasharray]="ringDash(top.confidence, 100, ringR)" />
+                <text x="38" y="43" text-anchor="middle">{{ i18n.pct(top.confidence) }}</text>
+              </svg>
+              <div>
+                <p class="highlight-pick">{{ i18n.loc(top.label) }}</p>
+                <p class="highlight-meta">{{ highlightMeta(f) }}</p>
+              </div>
+            </div>
+          }
+          @if (reasonList.length > 0) {
+            <div class="highlight-reasons">
+              @if (top) {
+                <h3 class="section-title">{{ i18n.t('reasons.title') }}</h3>
+              }
+              <ul class="reason-list">
+                @for (r of reasonList; track r.kind) {
+                  <li>
+                    <span class="reason-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="reasonIcons[r.kind]" /></svg>
+                    </span>
+                    <span>{{ r.text }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
         </section>
       }
 
@@ -461,11 +490,6 @@
         </section>
       }
 
-      @if (canStats() && match(); as m) {
-        @defer {
-          <app-match-stats [match]="m" />
-        }
-      }
       </details>
 
       <section class="outcomes">
@@ -513,13 +537,13 @@
           </div>
         }
         <p class="btts">
-          {{ i18n.t('outcome.btts') }} <strong>{{ i18n.t('outcome.yes') }} {{ i18n.pct(f.outcomes.bttsYes) }}</strong>
-          · {{ i18n.t('outcome.no') }} {{ i18n.pct(100 - f.outcomes.bttsYes) }}
+          {{ i18n.t('outcome.btts') }}
+          <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.bttsYes, yesLabel: i18n.t('outcome.yes'), noLabel: i18n.t('outcome.no') }" />
         </p>
         @if (f.outcomes.penaltyYes != null) {
           <p class="btts">
-            {{ i18n.t('outcome.penalty') }} <strong>{{ i18n.t('outcome.penaltyYes') }} {{ i18n.pct(f.outcomes.penaltyYes) }}</strong>
-            · {{ i18n.t('outcome.penaltyNo') }} {{ i18n.pct(100 - f.outcomes.penaltyYes) }}
+            {{ i18n.t('outcome.penalty') }}
+            <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.penaltyYes, yesLabel: i18n.t('outcome.penaltyYes'), noLabel: i18n.t('outcome.penaltyNo') }" />
           </p>
         }
       </section>
@@ -609,3 +633,12 @@
     }
   </article>
 }
+
+<!-- Evet / hayır olasılığı: yüksek olan taraf kalın (eşitlikte "evet"). React karşılığı: ForecastPanel.tsx YesNo. -->
+<ng-template #yesNo let-yes="yes" let-yesLabel="yesLabel" let-noLabel="noLabel">
+  @if (yes >= 50) {
+    <strong>{{ yesLabel }} {{ i18n.pct(yes) }}</strong> · {{ noLabel }} {{ i18n.pct(100 - yes) }}
+  } @else {
+    {{ yesLabel }} {{ i18n.pct(yes) }} · <strong>{{ noLabel }} {{ i18n.pct(100 - yes) }}</strong>
+  }
+</ng-template>

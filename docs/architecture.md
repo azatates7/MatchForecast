@@ -83,9 +83,9 @@ sırası kalır.
 **Dış çağrı dayanıklılığı** (`Infrastructure/Http/HttpResilience.cs`, Microsoft.Extensions.Http.Resilience):
 - `AddExternalApiResilience`: API-Football (deneme 30 sn, 1 tekrar — tekrar kotadan yer), Open-Meteo (10 sn, 2 tekrar),
   Wikidata (8 sn, 1 tekrar). Yalnızca GET gibi güvenli metodlar tekrarlanır; 408, 429, 5xx, zaman aşımı ve bağlantı hataları.
-- `AddAiResilience`: Gemini / Claude / Groq tahmini ve eksik oyuncu araştırması. Toplam 90 sn bütçe; yalnızca 500/502/503/504
-  ve bağlantı hatasında, bütçe içinde 1 tekrar. 429 tekrarlanmaz.
-- Eklenmeyenler: Ollama (yerel), SourceLinkChecker (SSRF korumalı kaynak denetimi), Web Push (POST, çift bildirim riski),
+- AI istemcilerine (Gemini / Claude / Groq tahmini, Gemini + Google arama ile eksik oyuncu araştırması) bilerek retry
+  eklenmez: hata maille bildirilir, genel bir kesintide tekrar yalnızca maliyet doğurur. Tek deneme, 90 sn zaman aşımı.
+- Eklenmeyen diğerleri: Ollama (yerel), SourceLinkChecker (SSRF korumalı kaynak denetimi), Web Push (POST, çift bildirim riski),
   Transfermarkt içe aktarma (15 dk'lık tek indirme).
 - Devre kesici: 5+ istekte %50 hata → 30 sn açık; bu sürede çağrı beklemeden `BrokenCircuitException` alır.
 - Zaman aşımı `TimeoutRejectedException` fırlatır (OperationCanceledException değil); fail-open catch'ler bunu yakalar.
@@ -184,6 +184,7 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |
 | GET | `/api/admin/jobs/daily-forecasts` | Gece analizi durumu — `jobs.manage` |
 | GET, POST, DELETE | `/api/admin/jobs/popular-teams[/{teamId}]` | Gece analizine her zaman alınan takımlar — `jobs.manage` |
+| GET, PUT, DELETE | `/api/admin/match-info[/{fixtureId}]` | Maç bilgilerini elle düzeltme (yayıncı kanalı) — `matches.manage` |
 | POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (✓'i kaldırır, tahminleri yeniden üretir) — `jobs.manage` |
 | PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saatleri `{ "times": ["00:15", "12:15"] }` (1-6) — `jobs.manage` |
 | * | `/api/users`, `/api/roles`, `/api/groups`, `/api/permissions` | Yönetim uçları |

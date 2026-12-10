@@ -1,20 +1,21 @@
 using MatchForecast.Api.Observability;
-using MatchForecast.Common.Extensions;
+using MatchForecast.Common;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Guest;
+using MatchForecast.Api.Services.Matches;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MatchForecast.Infrastructure.ApiFootball;
-using MatchForecast.Api.Services.Absences;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -84,7 +85,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
-        [FromServices] AppDbContext db, CancellationToken ct)
+        [FromServices] AppDbContext db, [FromServices] MatchOverrideStore overrides, CancellationToken ct)
     {
         if (await PickedAsync(date, runs, db, ct) is not { } picked)
             return DateNotAllowed();
@@ -96,6 +97,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         // ana sayfayı geciktiriyordu. Özet, tahmin yeniden kaydedilince silinir.
         var top = ids.Take(MaxFeatured).ToList();
         var cached = await Task.WhenAll(top.Select(id => cache.GetAsync<FeaturedOutcome>(CacheKeys.FeaturedOutcome(id))));
+        var broadcasts = await overrides.GetBroadcastsAsync(ct);
         var outcomes = new List<FeaturedOutcome>();
         for (var i = 0; i < top.Count; i++)
         {
@@ -110,9 +112,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 outcomes.Add(outcome with
                 {
                     Popular = picked.PopularTeamFixtures.Contains(top[i]),
-                    // Elle girilen yayıncı kanalı (Forecast:BroadcastOverrides); önbellekteki özete yazılmaz.
-                    Broadcast = (forecastOptions.Value.BroadcastFor(top[i]) ?? outcome.Broadcast) is { } channel
-                        ? GeminiAbsenceResearcher.BroadcasterName(channel) : null                
+                    // Panelden elle girilen yayıncı kanalı (Maç bilgileri) önce; ad tek biçimde ("Tabii Spor"). Özete yazılmaz.
+                    Broadcast = (broadcasts.GetValueOrDefault(top[i]) ?? outcome.Broadcast) is { } channel
+                        ? GeminiAbsenceResearcher.BroadcasterName(channel) : null
                 });
         }
         return Ok(outcomes);
@@ -199,10 +201,6 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(result.Select(ForViewer).ToList());
     }
 
-    /// <summary>Maç için AI tahmini üretir (gol/korner/kart beklentileri ve 10 tahmin); refresh=true ise önbelleği atlar.</summary>
-    // Canlı veya bitmiş maçın olayları: gol (skor, asist), kart, oyuncu değişikliği, penaltı, VAR. Başlamamış maçta boş.
-    // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
-    // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
     /*
      * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da
      * başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına
@@ -217,6 +215,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(match);
     }
 
+    // Canlı veya bitmiş maçın olayları: gol (skor, asist), kart, oyuncu değişikliği, penaltı, VAR. Başlamamış maçta boş.
+    // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
+    // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
     [HttpGet("{id:int}/events")]
     public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken ct)
     {
@@ -227,8 +228,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Bitmiş maçta herkese açık
-     * (misafir yalnızca bugünün izinli maçlarında); canlıyken yalnızca Admin (diğerlerine 403). Başlamamış maçta 204.
+     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Canlıda da bitmiş maçta da
+     * herkese açık (misafir yalnızca bugünün izinli maçlarında). Başlamamış maçta 204. Kullanıcı sayısı API-Football
+     * kotasını artırmaz: canlıda bile istek önbellekten döner, dış API'ye dakikada en fazla bir kez gidilir.
      * Önbellek canlıda kısa, bitende uzun (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt).
      */
     [HttpGet("{id:int}/statistics")]
@@ -237,8 +239,6 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
-        if (!MatchStatus.IsFinished(match.Status) && !User.HasClaim(JwtTokenService.RoleClaimType, RoleNames.Admin))
-            return Forbid();
         var stats = await odds.GetStatisticsAsync(match, ct);
         return stats is null ? NoContent() : Ok(stats);
     }
@@ -337,6 +337,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(standings);
     }
 
+    /// <summary>
+    /// Maç için AI tahmini üretir (gol/korner/kart beklentileri ve 10 tahmin); refresh=true ise önbelleği atlar.
+    /// </summary>
     [HttpGet("{id:int}/forecast")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
     public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken ct)
