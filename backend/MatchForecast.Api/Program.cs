@@ -137,10 +137,10 @@ try
 
     app.MapControllers();
 
-    // Liveness: süreç ayakta ve istek alıyor mu? Bağımlılıklara bakmaz (DB düştü diye container yeniden başlatılmasın).
+    // Liveness: süreç ayakta ve istek alıyor mu ? Bağımlılıklara bakmaz (DB düştü diye container yeniden başlatılmasın).
     app.MapHealthChecks("/healthz", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 
-    // Readiness: veritabanı ve Redis'e ulaşılıyor mu? DB yoksa 503, Redis yoksa 200 + "Degraded".
+    // Readiness: veritabanı ve Redis'e ulaşılıyor mu ? DB yoksa 503, Redis yoksa 200 + "Degraded".
     app.MapHealthChecks("/healthz/ready", new HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("ready"),

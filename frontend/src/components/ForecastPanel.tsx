@@ -643,7 +643,7 @@ function reasonText(r: ForecastReason, t: Translate, locale: string): string {
 
 /*
  * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor), sağda
- * favorinin gerekçesi ("Juventus neden favori?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
+ * favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
  * katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
  */
 const RING_R = 30

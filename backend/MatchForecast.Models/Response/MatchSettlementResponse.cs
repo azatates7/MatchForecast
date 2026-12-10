@@ -3,7 +3,7 @@ using MatchForecast.Models.Common;
 namespace MatchForecast.Models.Response;
 
 /*
- * GET /api/matches/{id}/settlement: bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı?").
+ * GET /api/matches/{id}/settlement: bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı ?").
  * - Skorlar normal süre skorudur (isabet raporuyla aynı kural); ilk yarı skoru yoksa null.
  * - Picks: tahmindeki "En olası N tahmin" listesi, sırasıyla. Hit null: karar verilemedi (ör. sarı kart istatistiği henüz
  *   toplanmadı ya da ligde yok, ilk yarı skoru yok); Settled bunları saymaz.

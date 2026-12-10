@@ -12,7 +12,7 @@ namespace MatchForecast.Api.Services.Accuracy;
 public sealed record AccuracyForecast(int FixtureId, DateTime Kickoff, string League, string HomeTeam, string AwayTeam, DateTime GeneratedAt, string ResultJson);
 
 /*
- * Seçilen tahmin (Prediction.Market + Selection) gerçekleşti mi? ForecastCatalog'daki market adlarıyla eşleşir. null: ilk yarı skoru veya sarı kart istatistiği yok ya da bilinmeyen market.
+ * Seçilen tahmin (Prediction.Market + Selection) gerçekleşti mi ? ForecastCatalog'daki market adlarıyla eşleşir. null: ilk yarı skoru veya sarı kart istatistiği yok ya da bilinmeyen market.
  */
 public static class PredictionSettler
 {

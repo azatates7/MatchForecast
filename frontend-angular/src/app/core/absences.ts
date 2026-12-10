@@ -434,7 +434,7 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
 /*
  * Öne çıkan tahmin kartındaki gerekçe maddeleri: tahminin dayandığı en belirgin 3 bilgi. Saf veri; metne çeviri bileşende
  * (i18n). Sıra: favori (1X2 olasılığı) → son 5 maç formu → eksik oyuncular → kadro değeri → lig sırası; verisi olmayan
- * madde atlanır, ilk MAX_REASONS gösterilir. Başlık favoriyi adıyla söyler ("Juventus neden favori?"; reasonsFavorite).
+ * madde atlanır, ilk MAX_REASONS gösterilir. Başlık favoriyi adıyla söyler ("Juventus neden favori ?"; reasonsFavorite).
  * Eksiklerde yalnızca kesin oynamayacaklar sayılır (şüpheliler değil) ve takım başına ilk MAX_ABSENT_NAMES adı verilir.
  */
 export const MAX_REASONS = 3

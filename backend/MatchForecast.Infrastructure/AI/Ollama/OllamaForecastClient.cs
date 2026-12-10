@@ -49,7 +49,7 @@ public sealed class OllamaForecastClient(
         {
             // Bulut API'lerinin aksine en sık hata "Ollama çalışmıyor"; genel 500 yerine anlaşılır mesaj dönülür.
             logger.LogError(ex, "Ollama server is unreachable at {BaseUrl}.", _opt.BaseUrl);
-            throw new ForecastException(Lang.T($"Ollama sunucusuna ulaşılamadı ({_opt.BaseUrl}). 'ollama serve' çalışıyor mu?", $"Could not reach the Ollama server ({_opt.BaseUrl}). Is 'ollama serve' running?"),
+            throw new ForecastException(Lang.T($"Ollama sunucusuna ulaşılamadı ({_opt.BaseUrl}). 'ollama serve' çalışıyor mu ?", $"Could not reach the Ollama server ({_opt.BaseUrl}). Is 'ollama serve' running ?"),
                 StatusCodes.Status503ServiceUnavailable);
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)

@@ -1429,7 +1429,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-aside .admin-table td { padding: 0.45rem 0.5rem; }
 .home-aside .admin-table th { white-space: normal; }
 .home-aside .admin-sub { font-size: 0.78rem; }
-/* "Tahminlerimiz ne kadar isabetli?" kartı: büyük oran, son 14 günün çizgisi, tür etiketleri, kalibrasyon cümlesi. */
+/* "Tahminlerimiz ne kadar isabetli ?" kartı: büyük oran, son 14 günün çizgisi, tür etiketleri, kalibrasyon cümlesi. */
 .home-accuracy {
   display: flex;
   flex-direction: column;
@@ -1450,7 +1450,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-accuracy-chips li { padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.82rem; }
 .home-accuracy-chips b { font-weight: 600; }
 
-/* Bitmiş maç: "Tahmin nasıl sonuçlandı?" (halka: tutan / değerlendirilen) */
+/* Bitmiş maç: "Tahmin nasıl sonuçlandı ?" (halka: tutan / değerlendirilen) */
 .settlement-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
 .settlement-ring { width: 4.2rem; height: 4.2rem; flex: none; }
 .settlement-ring circle { fill: none; stroke-width: 6; }
@@ -1528,7 +1528,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .rating-motm-inline { flex: none; color: #f2b705; font-size: 0.95rem; line-height: 1; }
 
 /*
- * Öne çıkan tahmin + "Neden bu tahmin?" tek kartta (özetin altında; paylaşılan alan): solda en güçlü tahmin, olasılık halkası
+ * Öne çıkan tahmin + "Neden bu tahmin ?" tek kartta (özetin altında; paylaşılan alan): solda en güçlü tahmin, olasılık halkası
  * ve muhtemel skor, sağda simgeli en belirgin 3 bilgi; Paylaş kartın başlık satırında. Dar ekranda alt alta.
  */
 .highlight {

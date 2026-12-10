@@ -185,7 +185,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 }
 
 /*
- * "Tahminlerimiz ne kadar isabetli?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, en çok tahmin
+ * "Tahminlerimiz ne kadar isabetli ?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, en çok tahmin
  * yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
  */
 const TREND_W = 160

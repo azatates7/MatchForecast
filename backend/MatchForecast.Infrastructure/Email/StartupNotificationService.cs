@@ -11,7 +11,7 @@ namespace MatchForecast.Infrastructure.Email;
 /*
  * Uygulama her başladığında yöneticiye "uygulama başlatıldı" maili gönderir.
  *
- * Neden ApplicationStarted beklenir? Hosted service'ler Kestrel portu dinlemeye başlamadan önce çalışır. Mail hemen
+ * Neden ApplicationStarted beklenir ? Hosted service'ler Kestrel portu dinlemeye başlamadan önce çalışır. Mail hemen
  * atılsaydı, port çakışması gibi bir nedenle uygulama başlarken çökse bile "başlatıldı" maili gitmiş olurdu.
  * ApplicationStarted, sunucu istek kabul etmeye hazır olduğunda tetiklenir; ayrıca dinlenen adresler (URL) o anda bellidir.
  *

@@ -5,7 +5,7 @@ using MatchForecast.Models.Response;
 
 namespace MatchForecast.Tests;
 
-// Bitmiş maç kartı ("Tahmin nasıl sonuçlandı?"): seçenekler isabet raporuyla aynı kuralla değerlendirilir.
+// Bitmiş maç kartı ("Tahmin nasıl sonuçlandı ?"): seçenekler isabet raporuyla aynı kuralla değerlendirilir.
 public class ForecastSettlementTests
 {
     private static readonly DateTimeOffset Kickoff = new(2026, 12, 6, 20, 0, 0, TimeSpan.FromHours(3));

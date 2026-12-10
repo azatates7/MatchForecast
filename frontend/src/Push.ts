@@ -39,7 +39,7 @@ export function resetPush(): void {
 }
 
 /*
- * Cihaz kontrolü: iPhone / iPod / iPad mi? iPad Safari kendini Mac olarak tanıtır; Mac'te dokunmatik ekran olmadığı için
+ * Cihaz kontrolü: iPhone / iPod / iPad mi ? iPad Safari kendini Mac olarak tanıtır; Mac'te dokunmatik ekran olmadığı için
  * "MacIntel + dokunma noktası" iPad demektir. Android, Windows ve Mac'te false: iPhone notu yalnızca iOS cihazda çıkar.
  */
 export function isIosDevice(): boolean {

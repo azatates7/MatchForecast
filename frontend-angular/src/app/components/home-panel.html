@@ -128,7 +128,7 @@
       </section>
     }
     @if (rate() !== null) {
-      <!-- "Tahminlerimiz ne kadar isabetli?": son 30 gün oranı, 14 günlük çizgi, tür etiketleri, kalibrasyon. -->
+      <!-- "Tahminlerimiz ne kadar isabetli ?": son 30 gün oranı, 14 günlük çizgi, tür etiketleri, kalibrasyon. -->
       <section class="home-accuracy" [attr.aria-label]="i18n.t('home.accuracyAria', { days: s.days, picks: s.picks })">
         <h2 class="home-title">{{ i18n.t('home.accuracyTitle') }}</h2>
         <p class="home-hint">{{ i18n.t('home.accuracyMeta', { days: s.days, picks: s.picks.toLocaleString(i18n.locale()) }) }}</p>

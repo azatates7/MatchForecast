@@ -32,7 +32,7 @@ public sealed class AdminGuard(AppDbContext db)
     public Task<bool> IsAdminAsync(int userId, CancellationToken ct) =>
         db.Users.Where(x => x.Id == userId).AnyAsync(IsAdmin, ct);
 
-    // groupIds içindeki gruplardan en az biri Admin rolü veriyor mu?
+    // groupIds içindeki gruplardan en az biri Admin rolü veriyor mu ?
     public Task<bool> AnyGroupGrantsAdminAsync(IReadOnlyCollection<int> groupIds, CancellationToken ct) =>
         db.Groups.AnyAsync(x => groupIds.Contains(x.Id) && x.GroupRoles.Any(gr => gr.Role.Name == RoleNames.Admin), ct);
 

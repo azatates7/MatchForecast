@@ -116,7 +116,7 @@ export class ForecastPanel {
   }
 
   /*
-   * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori?"): en belirgin 3 bilgi (veri core/absences.forecastReasons).
+   * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): en belirgin 3 bilgi (veri core/absences.forecastReasons).
    * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
    */
   protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;

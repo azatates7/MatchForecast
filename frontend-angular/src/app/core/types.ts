@@ -852,7 +852,7 @@ export interface AccuracyDay {
   hitRate: number | null
 }
 
-/** Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı?"). hit null: karar verilemedi (ör. sarı kart verisi yok). */
+/** Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı ?"). hit null: karar verilemedi (ör. sarı kart verisi yok). */
 export interface SettledPick {
   rank: number
   label: LocalizedText

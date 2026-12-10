@@ -263,7 +263,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * (maça özel), yoksa API-Football'un teknik direktör kaydı (önbellek 1 gün). Bulunamazsa 204. AI çağrılmaz.
      */
     /*
-     * Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı?"): seçilen tahminler tek tek tuttu / tutmadı.
+     * Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı ?"): seçilen tahminler tek tek tuttu / tutmadı.
      * Misafir kuralı diğer maç uçlarıyla aynı. Maç bitmediyse, tahmini yoksa ya da skor henüz yoksa 204. AI çağrılmaz.
      */
     [HttpGet("{id:int}/settlement")]
