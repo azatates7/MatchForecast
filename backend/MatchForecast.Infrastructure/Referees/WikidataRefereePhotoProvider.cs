@@ -47,9 +47,11 @@ public sealed class WikidataRefereePhotoProvider(
             var id = await FindRefereeAsync(name, "en", ct) ?? await FindRefereeAsync(name, "tr", ct);
             photo = id is null ? null : await GetImageAsync(id, ct);
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or Polly.ExecutionRejectedException
+                                   && !ct.IsCancellationRequested)
         {
             // Geçici hata: önbelleğe yazılmaz, bir sonraki görüntülemede yeniden denenir.
+            // ExecutionRejectedException: dayanıklılık hattının zaman aşımı (TimeoutRejectedException) ve açık devre (BrokenCircuitException).
             logger.LogWarning(ex, "Referee photo lookup failed for {Referee}.", name);
             return null;
         }

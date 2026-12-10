@@ -32,10 +32,12 @@ MatchForecast/
 │   │   │   └── Security/            AuthService, JwtTokenService, GoogleIdTokenValidator, PasswordGenerator,
 │   │   │                            AdminUserBootstrapper, TokenCleanUpWorker, PermissionPolicyProvider,
 │   │   │                            PermissionResolver, AdminGuard
-│   │   ├── Program.cs
+│   │   ├── DependencyInjection.cs   AddApi(): güvenlik, web (OpenAPI, sağlık, dil, CORS), tahmin, Hangfire, arka plan servisleri
+│   │   ├── Program.cs               katman kayıtları, açılış işleri ve middleware sırası
 │   │   └── appsettings.json
 │   ├── MatchForecast.Infrastructure/ dış servis istemcileri (Api buna bağlı, tersi yok)
 │   │   ├── DependencyInjection.cs   AddInfrastructure(): istemci, ayar doğrulaması ve TimeProvider kayıtları
+│   │   ├── Http/                    HttpResilience (dış çağrılar için retry, devre kesici, zaman aşımı)
 │   │   ├── AI/                      IForecastAiClient, AiCompletion, AiUpstreamError; Claude/, Gemini/, Groq/, Ollama/
 │   │   ├── Email/                   IEmailSender, SMTP, EmailErrorNotifier, StartupNotificationService
 │   │   ├── Links/                   TransfermarktLinks, TransfermarktImportJob
@@ -73,8 +75,21 @@ MatchForecast/
 ```
 
 **Servis kayıtları (katman bazlı):** her proje kendi `DependencyInjection.cs` dosyasında kayıt yapar; `Program.cs`
-bunları sırayla çağırır: `DatabaseSettings.LoadAsync` (ayarlar DB'den) → `AddData` → `AddInfrastructure` → Api'nin kendi
-servisleri (iş mantığı, işler, kimlik doğrulama, rate limit). Yeni bir dış servis istemcisi Infrastructure'a eklenir.
+bunları sırayla çağırır: `DatabaseSettings.LoadAsync` (ayarlar DB'den) → `AddData` → `AddInfrastructure` → `AddApi`
+(iş mantığı, işler, kimlik doğrulama; rate limit `RateLimitingRegistration`'da). Yeni bir dış servis istemcisi
+Infrastructure'a eklenir. `Program.cs`'te yalnızca açılış işleri (admin / misafir oluşturma, iş zamanlaması) ve middleware
+sırası kalır.
+
+**Dış çağrı dayanıklılığı** (`Infrastructure/Http/HttpResilience.cs`, Microsoft.Extensions.Http.Resilience):
+- `AddExternalApiResilience`: API-Football (deneme 30 sn, 1 tekrar — tekrar kotadan yer), Open-Meteo (10 sn, 2 tekrar),
+  Wikidata (8 sn, 1 tekrar). Yalnızca GET gibi güvenli metodlar tekrarlanır; 408, 429, 5xx, zaman aşımı ve bağlantı hataları.
+- `AddAiResilience`: Gemini / Claude / Groq tahmini ve eksik oyuncu araştırması. Toplam 90 sn bütçe; yalnızca 500/502/503/504
+  ve bağlantı hatasında, bütçe içinde 1 tekrar. 429 tekrarlanmaz.
+- Eklenmeyenler: Ollama (yerel), SourceLinkChecker (SSRF korumalı kaynak denetimi), Web Push (POST, çift bildirim riski),
+  Transfermarkt içe aktarma (15 dk'lık tek indirme).
+- Devre kesici: 5+ istekte %50 hata → 30 sn açık; bu sürede çağrı beklemeden `BrokenCircuitException` alır.
+- Zaman aşımı `TimeoutRejectedException` fırlatır (OperationCanceledException değil); fail-open catch'ler bunu yakalar.
+- Olaylar Grafana'da `resilience_polly_strategy_events_total` metriğiyle görünür.
 
 **Saat:** saat tek yerden alınır: `TimeProvider` (DI'da `TimeProvider.System`). Servisler `DateTime.Now` yerine
 `clock.GetLocalNow()` / `clock.GetUtcNow()`, gün hesabında `clock.GetIstanbulToday()` kullanır; testlerde sabit saatli bir
@@ -175,7 +190,8 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | * | `/api/app-settings[/{id}]` | Veritabanındaki ayarlar — `app-settings.manage` |
 | GET | `/healthz`, `/healthz/ready` | Sağlık kontrolleri — anonim |
 
-Swagger UI (yalnızca Development): `/swagger`.
+OpenAPI (yalnızca Development): doküman `/openapi/v1.json`, arayüz Scalar `/scalar`. Korunan uçlar için Scalar'daki
+"Authentication" alanına `GET /api/auth/token`'dan alınan token ("Bearer " yazmadan) girilir.
 
 **Rate limiting** (sayaçlar Redis'te, sabit pencere — `RedisFixedWindowRateLimiter`; API'nin tüm örneklerinde ortak.
 Redis'e ulaşılamazsa kesinti boyunca örnek başına bellek içi sayaç kullanılır. Önbellek temizleme sayaçları silmez.

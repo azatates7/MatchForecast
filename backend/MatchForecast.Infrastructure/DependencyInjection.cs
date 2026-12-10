@@ -5,6 +5,7 @@ using MatchForecast.Infrastructure.AI.Groq;
 using MatchForecast.Infrastructure.AI.Ollama;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.Http;
 using MatchForecast.Infrastructure.Kafka;
 using MatchForecast.Infrastructure.Links;
 using MatchForecast.Infrastructure.Options;
@@ -56,8 +57,13 @@ public static class DependencyInjection
             c.BaseAddress = new Uri(o.BaseUrl);
             c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
         })
+        // Tekrar günlük kotadan yer; bu yüzden tek tekrar. Kota handler'ı içte: her deneme ayrı kayda girer.
+        .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
         .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
     }
+
+    /// <summary>AI çağrısının (tekrar dahil) toplam süresi; Api'deki eksik oyuncu araştırması da aynı bütçeyi kullanır.</summary>
+    public static readonly TimeSpan AiBudget = TimeSpan.FromSeconds(90);
 
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
     // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
@@ -73,9 +79,9 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Gemini;
                 c.BaseAddress = new Uri(o.BaseUrl);
-                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Add("x-goog-api-key", o.ApiKey);
-            });
+            })
+            .AddAiResilience(AiBudget);
         }
         else if (aiProvider.Equals("Claude", StringComparison.OrdinalIgnoreCase))
         {
@@ -83,10 +89,10 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Claude;
                 c.BaseAddress = new Uri(o.BaseUrl);
-                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Add("x-api-key", o.ApiKey);
                 c.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
-            });
+            })
+            .AddAiResilience(AiBudget);
         }
         else if (aiProvider.Equals("Groq", StringComparison.OrdinalIgnoreCase))
         {
@@ -94,9 +100,9 @@ public static class DependencyInjection
             {
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Groq;
                 c.BaseAddress = new Uri(o.BaseUrl);
-                c.Timeout = TimeSpan.FromSeconds(90);
                 c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
-            });
+            })
+            .AddAiResilience(AiBudget);
         }
         else if (aiProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
         {
@@ -105,6 +111,7 @@ public static class DependencyInjection
                 var o = sp.GetRequiredService<IOptions<AiOptions>>().Value.Ollama;
                 c.BaseAddress = new Uri(o.BaseUrl);
                 // Yerel model yavaş olabilir (ilk istekte model belleğe de yüklenir); süre ayardan gelir.
+                // Dayanıklılık hattı eklenmez: yerel sunucuda geçici ağ hatası beklenmez, tekrar yalnızca yükü ikiye katlar.
                 c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
                 if (!string.IsNullOrWhiteSpace(o.ApiKey))
                     c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", o.ApiKey);
@@ -190,17 +197,18 @@ public static class DependencyInjection
     {
         // Maç saatindeki hava (Open-Meteo, stat şehri): tahmin prompt'una girer; kapalıysa / hata olursa tahmin havasız üretilir.
         services.Configure<WeatherOptions>(configuration.GetSection(WeatherOptions.Section));
-        services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>()
+            .AddExternalApiResilience(TimeSpan.FromSeconds(10));
 
         // Hakem fotoğrafı (Wikidata / Wikimedia Commons). Wikimedia, istemcinin kendini tanıtan bir User-Agent göndermesini ister.
+        // Sayfa görüntülenirken çağrılır; bekleme uzamasın diye tek tekrar.
         services.AddHttpClient<IRefereePhotoProvider, WikidataRefereePhotoProvider>(c =>
-        {
-            c.Timeout = TimeSpan.FromSeconds(8);
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
-        });
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)"))
+            .AddExternalApiResilience(TimeSpan.FromSeconds(8), maxRetries: 1);
 
         // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
         // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
+        // Dayanıklılık hattı eklenmez: elle / açılışta bir kez çalışan iş, 15 dakikalık indirme deneme zaman aşımına sığmaz.
         services.Configure<TransfermarktOptions>(configuration.GetSection(TransfermarktOptions.Section));
         services.AddHttpClient<TransfermarktImportJob>(c =>
         {

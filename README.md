@@ -70,7 +70,7 @@ dotnet user-secrets set "Smtp:Password" "<Gmail uygulama şifresi>"             
 dotnet user-secrets set "Admin:UserName" "admin"                                  # ilk Admin, bir kez oluşturulur
 dotnet user-secrets set "Admin:Email" "<e-posta>"
 dotnet user-secrets set "Admin:Password" "<şifre>"
-dotnet run                                                                        # http://localhost:5080, Swagger: /swagger
+dotnet run                                                                        # http://localhost:5080, API arayüzü: /scalar
 
 # 2) Frontend (ayrı terminal) — biri yeterli
 cd frontend-angular && npm install && npm start                                   # http://localhost:4200

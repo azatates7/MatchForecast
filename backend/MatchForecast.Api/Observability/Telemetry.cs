@@ -18,7 +18,7 @@ namespace MatchForecast.Api.Observability;
  * İçerik:
  * - İz: gelen istekler (/healthz hariç), giden HTTP (Gemini, Groq, API-Football, ...), EF Core sorguları (SQL metni; parametre
  *   değerleri yok), Redis komutları ve her Hangfire işi ayrı kök iz (TelemetryJobFilter).
- * - Metrik: ASP.NET Core, HttpClient, .NET runtime ve MatchForecast (AppMetrics, ApiFootballMetrics).
+ * - Metrik: ASP.NET Core, HttpClient, .NET runtime, Polly (dış çağrı tekrarları) ve MatchForecast (AppMetrics, ApiFootballMetrics).
  * - Log: yalnızca Warning ve üstü; NLog (dosya / konsol) aynen devam eder. LoggingMiddleware'in istek / yanıt gövdeleri
  *   Information seviyesinde olduğu için dışarı gitmez. Loglar izle ilişkilidir (trace id).
  */
@@ -54,6 +54,8 @@ public static class Telemetry
                 .AddRedisInstrumentation())
             .WithMetrics(m => m
                 .AddMeter(AppMetrics.Name)
+                // Dayanıklılık hattının olayları (retry, devre açıldı, zaman aşımı): resilience_polly_strategy_events_total.
+                .AddMeter("Polly")
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation())
