@@ -3,7 +3,9 @@ using MatchForecast.Data.Entity.Common;
 namespace MatchForecast.Data.Entity;
 
 /// <summary>
-/// Uygulama ayarı (appsettings.json yerine veritabanında). Açılışta, ilgili ortam ve proje için bütün kayıtlar configuration'a eklenir; IOptions<...> sınıfları ayarları dosyadan okuyormuş gibi kullanır. Aynı ortam + proje + anahtar yalnızca bir kez bulunabilir (unique index).
+/// Uygulama ayarı (appsettings.json yerine veritabanında).
+/// Açılışta, ilgili ortam ve proje için bütün kayıtlar configuration'a eklenir; IOptions&lt;T&gt; sınıfları ayarları dosyadan okuyormuş gibi kullanır.
+/// Aynı ortam + proje + anahtar yalnızca bir kez bulunabilir (unique index).
 /// </summary>
 public sealed class AppSetting : BaseEntity
 {

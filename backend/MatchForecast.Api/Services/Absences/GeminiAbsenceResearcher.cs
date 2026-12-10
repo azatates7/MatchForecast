@@ -60,6 +60,18 @@ public interface IAbsenceResearcher
  *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için
  *   prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
  */
+/// <summary>
+/// Maçın eksik oyuncularını, hakemini, formunu ve muhtemel 11'lerini Gemini'nin Google aramasıyla tek istekte araştırır.
+/// </summary>
+/// <param name="http">Gemini istemcisi (adres ve anahtar DI kaydında verilir).</param>
+/// <param name="cache">Sonuç ve başarısız deneme önbelleği.</param>
+/// <param name="aiOptions">Gemini ayarları (model, anahtar).</param>
+/// <param name="absenceOptions">Araştırma ayarları (açık / kapalı, ön bilgi günleri, önbellek süreleri, aylık sorgu sınırı).</param>
+/// <param name="usageStore">AI kullanım kaydı (token ve sorgu sayısı).</param>
+/// <param name="linkChecker">Modelin yazdığı kaynak adreslerinin açılabilir olduğunu denetler.</param>
+/// <param name="squads">Takım kadroları (API-Football /players/squads); oyuncu eşleştirmesi için.</param>
+/// <param name="logger">Günlükleyici.</param>
+/// <param name="clock">Saat sağlayıcı; verilmezse sistem saati (testlerde doğrudan oluşturma için).</param>
 public sealed class GeminiAbsenceResearcher(
     HttpClient http,
     IRedisCacheService cache,
@@ -74,8 +86,6 @@ public sealed class GeminiAbsenceResearcher(
     /// <summary>
     /// Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     /// </summary>
-    /// <param name="clock">Saat sağlayıcı</param>
-    /// <returns>GeminiAbsenceResearcher</returns>
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private const int MaxPlayersPerTeam = 20;

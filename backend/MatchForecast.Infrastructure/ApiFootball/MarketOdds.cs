@@ -3,12 +3,25 @@ using System.Text.Json;
 
 namespace MatchForecast.Infrastructure.ApiFootball;
 
+/// <summary>
+/// Bir bahis seçeneğinin piyasa fiyatı (bahis şirketlerinin ortalaması).
+/// </summary>
 /// <param name="Probability">Marjı çıkarılmış olasılık (0-1), bahis şirketlerinin ortalaması</param>
 /// <param name="AverageOdd">Ortalama oran</param>
 public sealed record MarketPrice(double Probability, double AverageOdd);
 
+/// <summary>
+/// Maçın bahis piyasası oranları (API-Football /odds): seçenek başına olasılık ve ortalama oran.
+/// </summary>
 /// <param name="Bookmakers">Maç sonucu (1X2) oranı bulunan bahis şirketi sayısı; 0 = oran yok</param>
-/// <param name="FirstHalfHome">İlk yarı sonucu (First Half Winner) ev / beraberlik / deplasman; oran yoksa null.</param>
+/// <param name="Home">Maç sonucu ev sahibi kazanır; oran yoksa null.</param>
+/// <param name="Draw">Maç sonucu beraberlik; oran yoksa null.</param>
+/// <param name="Away">Maç sonucu deplasman kazanır; oran yoksa null.</param>
+/// <param name="Over25">2,5 gol üstü; oran yoksa null.</param>
+/// <param name="BttsYes">Karşılıklı gol var; oran yoksa null.</param>
+/// <param name="FirstHalfHome">İlk yarı sonucu (First Half Winner) ev sahibi; oran yoksa null.</param>
+/// <param name="FirstHalfDraw">İlk yarı sonucu beraberlik; oran yoksa null.</param>
+/// <param name="FirstHalfAway">İlk yarı sonucu deplasman; oran yoksa null.</param>
 public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes,
     MarketPrice? FirstHalfHome = null, MarketPrice? FirstHalfDraw = null, MarketPrice? FirstHalfAway = null)
 {

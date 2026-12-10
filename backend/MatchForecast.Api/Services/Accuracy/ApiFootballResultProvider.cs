@@ -5,14 +5,26 @@ using MatchForecast.Infrastructure.Options;
 
 namespace MatchForecast.Api.Services.Accuracy;
 
+/// <summary>
+/// Bir maçın sonuç bilgisi (API-Football); tahmin isabetini hesaplamak için kullanılır.
+/// </summary>
+/// <param name="FixtureId">API-Football maç numarası.</param>
+/// <param name="Status">API-Football durum kodu (ör. "FT", "AET", "PST").</param>
 /// <param name="HomeGoals">Normal süre (90 dk) skoru; maç oynanmadıysa (ertelendi, iptal) null.</param>
+/// <param name="AwayGoals">Normal süre (90 dk) skoru (deplasman); maç oynanmadıysa null.</param>
+/// <param name="HalfTimeHomeGoals">İlk yarı skoru (ev sahibi); yoksa null.</param>
+/// <param name="HalfTimeAwayGoals">İlk yarı skoru (deplasman); yoksa null.</param>
 /// <param name="HomeYellowCards">Maç istatistiğindeki sarı kart; istatistik yoksa veya maç uzatmaya gittiyse null.</param>
+/// <param name="AwayYellowCards">Maç istatistiğindeki sarı kart (deplasman); istatistik yoksa veya maç uzatmaya gittiyse null.</param>
 public sealed record FixtureResult(int FixtureId, string Status, int? HomeGoals, int? AwayGoals, int? HalfTimeHomeGoals, int? HalfTimeAwayGoals,
     int? HomeYellowCards = null, int? AwayYellowCards = null);
 
 public interface IMatchResultProvider
 {
-    /// <summary>En fazla 20 maçın güncel durumunu ve skorunu tek istekte döndürür. Sağlayıcıda bulunamayan maç listede olmaz.</summary>
+    /// <summary>
+    /// En fazla 20 maçın güncel durumunu ve skorunu tek istekte döndürür.
+    /// Sağlayıcıda bulunamayan maç listede olmaz.
+    /// </summary>
     Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct);
 }
 

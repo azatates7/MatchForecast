@@ -151,15 +151,21 @@ public sealed class ForecastService(
     // Maç listesindeki "analiz edildi" işareti de bu anahtara bakar (MatchesController.GetAnalyzed).
     public static string CacheKey(int fixtureId) => CacheKeys.Forecast(fixtureId);
 
+    /// <summary>
+    /// Maçın tahminini döndürür; önbellekte yoksa üretir (ya da kayıtlı tahmini döndürür) ve hakem fotoğrafını ekler.
+    /// </summary>
+    /// <param name="fixtureId">Maç numarası.</param>
+    /// <param name="refresh">true: önbellek atlanır, tahmin yeniden üretilir.</param>
+    /// <param name="ct">İptal tokenı</param>
     /// <param name="initiatedBy">
-    /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators). Yalnızca tahmin
-    /// üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
+    /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators).
+    /// Yalnızca tahmin üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
     /// </param>
     /// <param name="useSaved">
-    /// Kullanıcı istekleri (maça tıklama, popüler maçlar, girişte ısıtma) için true: önbellekte yoksa veritabanındaki son
-    /// tahmin döner; araştırma ve tahmin (Gemini) yalnızca maçın hiç tahmini yoksa çalışır. İşler (gece analizi, maç öncesi
-    /// yenileme) false bırakır: önbellek düştüyse tahmin yeniden üretilir.
+    /// Kullanıcı istekleri (maça tıklama, popüler maçlar, girişte ısıtma) için true: önbellekte yoksa veritabanındaki son tahmin döner; araştırma ve tahmin (Gemini) yalnızca maçın hiç tahmini yoksa çalışır.
+    /// İşler (gece analizi, maç öncesi yenileme) false bırakır: önbellek düştüyse tahmin yeniden üretilir.
     /// </param>
+    /// <returns>Tahmin (hakem fotoğrafı eklenmiş)</returns>
     public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null,
         bool useSaved = false) =>
         await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved), ct);

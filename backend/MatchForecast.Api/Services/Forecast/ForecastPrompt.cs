@@ -76,9 +76,14 @@ public static class ForecastPrompt
         }
         """;
 
+    /// <summary>
+    /// Tahmin isteğinin kullanıcı mesajını (maç, eksik oyuncular, ilk 11'ler, hava) oluşturur.
+    /// </summary>
+    /// <param name="match">Maç özeti.</param>
     /// <param name="absences">Eksik oyuncu raporu; null ise bilgi alınamamış sayılır.</param>
     /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
     /// <param name="weather">Başlama saatindeki hava; null ise hava satırı yazılmaz.</param>
+    /// <returns>Tahmin isteğinin kullanıcı mesajı</returns>
     public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null,
         MatchWeather? weather = null)
     {

@@ -15,6 +15,12 @@ Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Stud
   (`/// <summary>`, `/// Cümle.`, `/// </summary>`). `/// <summary>Cümle.</summary>` biçimi kullanılmaz.
 - `<param>` / `<returns>` yazılmaya devam edilir, kaldırılmaz: metotlarda her parametre ve dönüş değeri için; primary
   constructor parametresinden oluşan alanda (ör. `_clock`) da yapıcı parametresi `<param>`, sınıf `<returns>` ile yazılır.
+- Her `///` bloğu `<summary>` ile başlar; yalnızca `<param>` içeren blok yazılmaz (IDE ipucunda tipin ne olduğu görünmez).
+  Bir parametre belgelendiyse hepsi belgelenir (eksik olan CS1573 uyarısı verir).
+- Tek cümlelik `<param>` / `<returns>` tek satırdır. Birden fazla cümleyse `<summary>` gibi yazılır: etiketler kendi
+  satırında, her cümle ayrı `///` satırında.
+- Ek açıklama `<remarks>` içine yazılır; aynı bilgi bir de `/* */` yorumunda tekrarlanmaz.
+- `<` ve `>` XML'de etiket sayılır; metinde `&lt;` / `&gt;` yazılır (ör. `IOptions&lt;T&gt;`), yoksa CS1570 uyarısı çıkar.
 - `///` yalnızca tanımların (sınıf, metot, alan, özellik) üstüne yazılır; metot gövdesinde `//` kullanılır.
 - Public / internal üyelerde zorunlu; private üyelerde davranış koddan anlaşılmıyorsa (fail-open kararı, maliyet koruması, sınır değerleri) yazılır.
 

@@ -1,15 +1,18 @@
 namespace MatchForecast.Models.Response;
 
-/*
- * Başlama saatindeki hava (Open-Meteo saatlik tahmini, stat şehrinin koordinatları). Tahmin üretilirken alınır, prompt'a girer ve sonuçla saklanır; maç öncesi yenilemede güncellenir.
- * Conditions: zorlu koşul kodları (MatchWeatherConditions); boşsa hava tahmini etkilememelidir.
- */
+/// <summary>
+/// Başlama saatindeki hava (Open-Meteo saatlik tahmini, stat şehrinin koordinatları).
+/// </summary>
+/// <remarks>
+/// Tahmin üretilirken alınır, prompt'a girer ve sonuçla saklanır; maç öncesi yenilemede güncellenir.
+/// </remarks>
 /// <param name="City">Hava durumunun alındığı şehir (stat şehri).</param>
 /// <param name="Temperature">Sıcaklık, °C.</param>
 /// <param name="Precipitation">Saatlik yağış, mm.</param>
 /// <param name="WindSpeed">Rüzgâr hızı (10 m), km/sa.</param>
 /// <param name="WindGusts">Rüzgâr hamlesi, km/sa; yoksa null.</param>
 /// <param name="WeatherCode">WMO hava kodu (0 açık … 95-99 fırtına); ekranda simge ve metin buna göre seçilir.</param>
+/// <param name="Conditions">Zorlu koşul kodları (MatchWeatherConditions); boşsa hava tahmini etkilememelidir.</param>
 public sealed record MatchWeather(
     string City,
     double Temperature,

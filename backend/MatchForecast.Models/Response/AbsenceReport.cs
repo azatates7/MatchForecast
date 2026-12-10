@@ -45,9 +45,13 @@ public sealed record AbsenceReport(
     public static AbsenceReport UnavailableReport() => new(Unavailable, [], [], null);
 }
 
+/// <summary>
+/// Bir takımın maçta oynayamayacak ya da durumu şüpheli oyuncusu.
+/// </summary>
 /// <param name="Team">Fikstürdeki ev veya deplasman takımının adı (birebir).</param>
-/// <param name="Status">"Suspended" (cezalı), "NotInSquad" (kadroda yok: UEFA listesi, kontenjan, teknik karar),
-/// "Injured" (sakat, oynamayacak), "Doubtful" (şüpheli: yetişme ihtimali var / kesinleşmedi).</param>
+/// <param name="Player">Oyuncunun adı (modelin yazdığı ya da kadrodaki tam ad).</param>
+/// <param name="Status">"Suspended" (cezalı), "NotInSquad" (kadroda yok: UEFA listesi, kontenjan, teknik karar), "Injured" (sakat, oynamayacak), "Doubtful" (şüpheli: yetişme ihtimali var / kesinleşmedi).</param>
+/// <param name="Reason">Eksikliğin kısa nedeni, Türkçe ve İngilizce (ör. "Diz sakatlığı").</param>
 /// <param name="PlayerId">Takım kadrosunda (API-Football /players/squads) eşleşen oyuncunun id'si; eşleşmediyse null.</param>
 /// <param name="Position">Kadrodaki mevki: "Goalkeeper" | "Defender" | "Midfielder" | "Attacker"; bilinmiyorsa null.</param>
 /// <param name="Number">Forma numarası; bilinmiyorsa null.</param>
@@ -130,5 +134,8 @@ public sealed record TeamForm(
                            || VenueGoalsAgainst is not null || LastMatchDate is not null || SquadValueEur is not null;
 }
 
-/// <summary>Aramanın dayandığı web kaynağı (Gemini grounding). Url, Google'ın yönlendirme adresi olabilir.</summary>
+/// <summary>
+/// Aramanın dayandığı web kaynağı (Gemini grounding).
+/// Url, Google'ın yönlendirme adresi olabilir.
+/// </summary>
 public sealed record AbsenceSource(string Title, string Url);

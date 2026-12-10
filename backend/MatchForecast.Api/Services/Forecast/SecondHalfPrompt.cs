@@ -38,8 +38,14 @@ public static class SecondHalfPrompt
         {"homeGoals": 0.8, "awayGoals": 0.6, "corners": 4.5, "yellowCards": 2.2, "summary": "...", "summaryEn": "..."}
         """;
 
+    /// <summary>
+    /// İkinci yarı analizi isteğinin kullanıcı mesajını (ilk yarı skoru, olaylar, istatistikler, maç öncesi tahmin) oluşturur.
+    /// </summary>
     /// <param name="match">Güncel maç bilgisi (durum HT, skor ilk yarı skoru).</param>
     /// <param name="baseline">Maç öncesi tahmin (beklenen değerler başlangıç noktasıdır).</param>
+    /// <param name="stats">İlk yarı istatistikleri; alınamadıysa null.</param>
+    /// <param name="events">İlk yarının olayları (gol, kart, değişiklik).</param>
+    /// <returns>İkinci yarı analizi isteğinin kullanıcı mesajı</returns>
     public static string BuildUser(MatchSummary match, ForecastResult baseline, MatchStatistics? stats, IReadOnlyList<MatchEvent> events)
     {
         var inv = CultureInfo.InvariantCulture;
