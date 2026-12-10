@@ -164,6 +164,16 @@ public class SecondHalfTests
         Assert.Null(ApiFootballOddsProvider.PickGroup(ApiFootballOddsProvider.ParseStandingGroups(JsonDocument.Parse("""{ "response": [] }""").RootElement), match));
     }
 
+    // Lig adını tekrarlayan grup adı ("UEFA Conference League") gizlenir; ayırt edici grup adı ("Group A") kalır.
+    [Theory]
+    [InlineData("UEFA Conference League", "UEFA Europa Conference League", true)]
+    [InlineData("uefa europa conference league", "UEFA Europa Conference League", true)]
+    [InlineData("Group A", "UEFA Europa Conference League", false)]
+    [InlineData("League Stage", "UEFA Champions League", false)]
+    [InlineData("Eastern Conference", "Major League Soccer", false)]
+    public void RepeatsLeague_HidesOnlyRedundantGroupNames(string group, string league, bool expected) =>
+        Assert.Equal(expected, ApiFootballOddsProvider.RepeatsLeague(group, league));
+
     // API substitute alanı oyuna girenler için de false gelebilir: ilk 11 resmi kadrodan belirlenir.
     [Fact]
     public void ParsePlayerRatings_UsesLineupForStarters_WhenSubstituteFlagIsMissing()

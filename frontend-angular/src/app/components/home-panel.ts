@@ -41,6 +41,12 @@ export class HomePanel implements OnInit {
   protected readonly skeletons = Array.from({ length: FEATURED_COUNT }, (_, i) => i);
   protected readonly favourite = favouriteOutcome;
   protected readonly summary = signal<AccuracySummary | null>(null);
+  // Yüklenemeyen logolar; bunlar yerine baş harfler gösterilir.
+  protected readonly failedLogos = signal<ReadonlySet<string>>(new Set());
+
+  protected logoFailed(src: string) {
+    this.failedLogos.update(s => new Set(s).add(src));
+  }
 
   protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes() ?? [], this.now()));
   protected readonly rate = computed(() => accuracyRate(this.summary()));

@@ -600,8 +600,6 @@
               <div class="pick-line">
                 <h3 class="pick-label">{{ i18n.loc(p.label) }}</h3>
               </div>
-              <p class="pick-market">{{ p.market }}: {{ p.selection }}</p>
-
               <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
                 <span class="meter-fill" [style.width.%]="p.confidence"></span>
               </div>

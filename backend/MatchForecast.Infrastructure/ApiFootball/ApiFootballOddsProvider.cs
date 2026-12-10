@@ -735,7 +735,13 @@ public sealed class ApiFootballOddsProvider(
         LiveMinute = minute
     };
 
-    // Maçın takımlarını (numara, yoksa ad) içeren grup; yoksa ilk grup. Grup adı lig adıyla aynıysa gösterilmez (null).
+    /// <summary>
+    /// Maçın takımlarını (numara, yoksa ad) içeren grubu seçer; yoksa ilk grubu alır.
+    /// Grup adı lig adını tekrarlıyorsa gösterilmez (null).
+    /// </summary>
+    /// <param name="standings">Ligin önbellekteki puan durumu grupları.</param>
+    /// <param name="match">Takımları aranan maç.</param>
+    /// <returns>Seçilen grubun puan durumu; grup yoksa ya da 2 takımdan azsa null.</returns>
     public static LeagueStandings? PickGroup(CachedStandings standings, MatchSummary match)
     {
         bool Has(StandingGroup g) => g.Rows.Any(r =>
@@ -743,8 +749,24 @@ public sealed class ApiFootballOddsProvider(
         var group = standings.Groups.FirstOrDefault(Has) ?? standings.Groups.FirstOrDefault();
         if (group is null || group.Rows.Count < 2)
             return null;
-        var name = group.Name is { } n && !string.Equals(n, standings.League, StringComparison.OrdinalIgnoreCase) ? n : null;
+        var name = group.Name is { } n && !RepeatsLeague(n, standings.League) ? n : null;
         return new LeagueStandings(standings.League, name, group.Rows);
+    }
+
+    /// <summary>
+    /// Grup adının tüm kelimeleri lig adında geçiyorsa grup adı ligi tekrarlıyor sayılır.
+    /// Örnek: "UEFA Conference League", "UEFA Europa Conference League" içinde kalır ve gizlenir.
+    /// "Group A" ya da "Eastern Conference" gibi lig adında olmayan kelime içeren adlar gösterilir.
+    /// </summary>
+    /// <param name="group">API'nin grup adı.</param>
+    /// <param name="league">Ligin adı.</param>
+    /// <returns>Grup adı lig adını tekrarlıyorsa true.</returns>
+    public static bool RepeatsLeague(string group, string league)
+    {
+        static HashSet<string> Words(string s) =>
+            s.Split([' ', '-', '/'], StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()).ToHashSet();
+        var words = Words(group);
+        return words.Count > 0 && words.IsSubsetOf(Words(league));
     }
 
     // API kısaltması (G / D / M / F) → kadrodaki mevki adı (ekran aynı çevirileri kullanır); bilinmiyorsa null.

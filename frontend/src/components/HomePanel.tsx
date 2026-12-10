@@ -51,9 +51,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 
   const team = (name: string, logo: string | null, goals: number | null) => (
     <div className="home-team">
-      {logo
-        ? <img className="home-logo" src={logo} alt="" loading="lazy" />
-        : <span className="home-initials" aria-hidden="true">{teamInitials(name)}</span>}
+      <HomeLogo src={logo} name={name} />
       {name}
       {goals !== null && <span className="home-team-score">{goals}</span>}
     </div>
@@ -222,4 +220,12 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
       )}
     </section>
   )
+}
+
+// Logo yüklenemezse baş harfler (listedeki TeamLogo gibi); bozuk resim simgesi görünmez.
+function HomeLogo({ src, name }: { src: string | null; name: string }) {
+  const [failed, setFailed] = useState(false)
+  return src && !failed
+    ? <img className="home-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    : <span className="home-initials" aria-hidden="true">{teamInitials(name)}</span>
 }

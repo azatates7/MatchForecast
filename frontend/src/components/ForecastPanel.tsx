@@ -950,8 +950,6 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                   <div className="pick-line">
                     <h3 className="pick-label">{loc(p.label)}</h3>
                   </div>
-                  <p className="pick-market">{p.market}: {p.selection}</p>
-
                   <div className="meter" role="img" aria-label={t('forecast.probabilityAria', { p: pct(p.confidence) })}>
                     <span className="meter-fill" style={{ width: `${p.confidence}%` }} />
                   </div>

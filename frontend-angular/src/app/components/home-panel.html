@@ -48,8 +48,9 @@
             </span>
             @for (side of [{ name: c.match.homeTeam, logo: c.homeLogo, goals: c.score?.[0] ?? null }, { name: c.match.awayTeam, logo: c.awayLogo, goals: c.score?.[1] ?? null }]; track $index) {
               <span class="home-team">
-                @if (side.logo) {
-                  <img class="home-logo" [src]="side.logo" alt="" loading="lazy" />
+                <!-- Logo yüklenemezse baş harfler (listedeki gibi); bozuk resim simgesi görünmez. -->
+                @if (side.logo && !failedLogos().has(side.logo)) {
+                  <img class="home-logo" [src]="side.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(side.logo)" />
                 } @else {
                   <span class="home-initials" aria-hidden="true">{{ initials(side.name) }}</span>
                 }

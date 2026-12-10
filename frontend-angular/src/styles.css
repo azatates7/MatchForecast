@@ -718,7 +718,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   line-height: 1.15;
 }
 
-.pick-market { margin: 0.15rem 0 0.7rem; color: var(--muted); font-size: 0.9rem; }
+/* Pazar kodu satırı ("1X2: 1") kaldırıldı; boşluğu etiket verir. */
+.pick-line + .meter { margin-top: 0.7rem; }
 
 /* Güven çubuğu: dolgu = yapay zeka, dikey çizgi = oranın ima ettiği olasılık */
 .meter {
@@ -984,8 +985,9 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   }
   .list-toggle .picked-count { margin-left: 0.1rem; padding: 0 0.45rem; border-radius: 99px; background: rgb(255 255 255 / 0.2); color: inherit; }
   .empty { padding-top: 1rem; }
-  /* Sabit "Maçlar" düğmesi son içeriğin üstüne binmesin. */
+  /* Sabit "Maçlar" düğmesi son içeriğin ve alt bilginin (18+ uyarısı) üstüne binmesin. */
   .analysis { padding-bottom: 5rem; }
+  body:has(.list-toggle) .site-foot { padding-bottom: 4.5rem; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .fixtures { transition: none; } }
 
