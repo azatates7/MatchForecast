@@ -47,6 +47,17 @@ public static class ForecastPrompt
           Az maça (ör. 5'ten az) dayanan ortalamaları lig ortalamasına doğru çek. Form satırı olmayan takım için veri uydurma.
           Kadro piyasa değeri (UEFA maçları) farklı liglerden takımların genel kalite farkını gösterir; büyük farkı güç
           dengesinde hesaba kat ama güncel form, eksikler ve ilk 11'in önüne koyma.
+          Son 5 maç rakip ve skorla verildiyse sonucu rakibin gücüyle birlikte oku: güçlü rakibe karşı iyi sonuç, zayıf rakibe
+          karşı aynı sonuçtan daha anlamlıdır; skorlardan takımın gol atma ve yeme eğilimini de çıkar. Tek bir maça (ör. farklı
+          skor) aşırı ağırlık verme.
+        - Kullanıcı mesajında turnuva aşaması / önceki karşılaşma satırı varsa: eleme turunda önceki karşılaşma iki ayaklı
+          eşleşmenin ilk maçıdır. Toplam skorda geride olan takım daha hücumcu oynar (gol beklentisi ve rakibin kontra golü
+          hafifçe artar), önde olan takım temkinli oynar; toplam eşitse iki takım da riskten kaçınabilir. Tek maçlık final ve
+          eleme maçlarında temkin artar: ilk yarı gol beklentisini hafifçe düşür. Rövanşta toplam skoru ilgili reasoning'de an.
+        - Kullanıcı mesajında puan durumu ve hedefler satırı varsa: şampiyonluk, Avrupa kupası, play-off ya da küme düşme
+          yarışında olan (bölgeye birkaç puan uzaklıkta) takımın motivasyonu yüksektir. Bölgelere uzak, hedefi kalmamış takımda
+          (özellikle sezonun son haftalarında) motivasyon ve tempo düşebilir. Etkiyi gol beklentisine en fazla hafifçe yansıt;
+          belirgin bir fark varsa reasoning'de kısaca an. Satır yoksa motivasyon hakkında varsayım yapma.
         - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
           hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
         - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
@@ -96,6 +107,7 @@ public static class ForecastPrompt
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
         AppendRest(sb, match, absences?.Form);
+        AppendStage(sb, match, absences?.Form);
         AppendReferee(sb, absences?.Referee);
         AppendAbsences(sb, match, absences);
         AppendLineups(sb, match, officialLineups is { Count: > 0 } ? officialLineups : absences?.Lineups);
@@ -148,8 +160,10 @@ public static class ForecastPrompt
         {
             var venue = f.Team == match.HomeTeam ? "iç sahada" : "deplasmanda";
             var parts = new List<string>();
-            if (f.Last5 is { } l5)
-                parts.Add($"son {l5.Length} maç (en yeni önce) {string.Join(' ', l5.Select(c => c switch { 'W' => 'G', 'D' => 'B', _ => 'M' }))}");
+            if (f.Recent is { Count: > 0 } recent)
+                parts.Add($"son {recent.Count} maç (en yeni önce) {string.Join(", ", recent.Select(m => RecentLine(m, match.League)))}");
+            else if (f.Last5 is { } l5)
+                parts.Add($"son {l5.Length} maç (en yeni önce) {string.Join(' ', l5.Select(Letter))}");
             if (f.LeaguePosition is { } pos)
                 parts.Add($"ligde {pos}. sıra");
             if (f.VenueGoalsFor is not null || f.VenueGoalsAgainst is not null)
@@ -170,6 +184,76 @@ public static class ForecastPrompt
 
         sb.AppendLine("Form (bu sezon, API-Football):");
         lines.ForEach(l => sb.AppendLine(l));
+        sb.AppendLine();
+    }
+
+    private static char Letter(char result) => result switch { 'W' => 'G', 'D' => 'B', _ => 'M' };
+
+    /// <summary>
+    /// Son maçlar listesindeki bir maç, takımın gözünden: "G 3-1 Samsunspor (iç saha)".
+    /// Turnuva bu maçınkinden farklıysa eklenir: "B 2-2 Ajax (deplasman, UEFA Champions League)".
+    /// </summary>
+    /// <param name="m">Oynanmış maç (rakip ve skor dolu).</param>
+    /// <param name="league">Bu maçın ligi.</param>
+    /// <returns>Prompt satırındaki maç metni.</returns>
+    private static string RecentLine(TeamRecentMatch m, string league)
+    {
+        var details = new List<string>();
+        if (m.IsHome is { } home)
+            details.Add(home ? "iç saha" : "deplasman");
+        if (!string.Equals(m.Competition, league, StringComparison.OrdinalIgnoreCase) && m.Competition.Length > 0)
+            details.Add(m.Competition);
+        var text = $"{Letter(m.Result[0])} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}";
+        return details.Count > 0 ? $"{text} ({string.Join(", ", details)})" : text;
+    }
+
+    /// <summary>
+    /// Turnuva aşaması, eleme turunda ilk maç ve puan durumundaki hedefler (motivasyon).
+    /// Yalnızca bulunan bilgiler yazılır; hiçbiri yoksa bölüm eklenmez.
+    /// </summary>
+    /// <remarks>
+    /// Ör: "Turnuva aşaması: Round of 16." ve "Önceki karşılaşma (aynı turnuva, ilk maç, 7 gün önce): Beşiktaş 2-1 Bayer Leverkusen."
+    /// "- Galatasaray: 15 maçta 38 puan; lider; küme düşme bölgesinin 21 puan üstünde; tablodaki bölge: Promotion - Champions League."
+    /// </remarks>
+    /// <param name="sb">Yazılan prompt.</param>
+    /// <param name="match">Bu maç.</param>
+    /// <param name="form">İki takımın form satırları.</param>
+    private static void AppendStage(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamForm>? form)
+    {
+        var lines = new List<string>();
+        if (match.Round is { Length: > 0 } round)
+            lines.Add($"Turnuva aşaması: {round}.");
+        if (form?.FirstOrDefault(f => f.Team == match.HomeTeam)?.PreviousMeeting is { GoalsFor: { } gf, GoalsAgainst: { } ga } leg)
+        {
+            var days = (match.Kickoff - leg.Kickoff).Days;
+            var played = leg.IsHome == false
+                ? $"{match.AwayTeam} {ga}-{gf} {match.HomeTeam}"
+                : $"{match.HomeTeam} {gf}-{ga} {match.AwayTeam}";
+            lines.Add($"Önceki karşılaşma (aynı turnuva, ilk maç, {days} gün önce): {played}.");
+        }
+
+        var goals = (form ?? []).Where(f => f.Points is not null).Select(f =>
+        {
+            var parts = new List<string> { $"{f.Played} maçta {f.Points} puan" };
+            if (f.PointsToLeader is { } toLeader)
+                parts.Add(toLeader == 0 ? "lider" : $"lidere {toLeader} puan geride");
+            if (f.RelegationMargin is { } margin)
+                parts.Add(margin >= 0
+                    ? $"küme düşme bölgesinin {margin} puan üstünde"
+                    : $"küme düşme bölgesinde, güvenli sıranın {-margin} puan gerisinde");
+            if (f.Zone is { } zone)
+                parts.Add($"tablodaki bölge: {zone}");
+            return $"- {f.Team}: {string.Join("; ", parts)}.";
+        }).ToList();
+
+        if (lines.Count == 0 && goals.Count == 0)
+            return;
+        lines.ForEach(l => sb.AppendLine(l));
+        if (goals.Count > 0)
+        {
+            sb.AppendLine("Puan durumu ve hedefler (API-Football):");
+            goals.ForEach(l => sb.AppendLine(l));
+        }
         sb.AppendLine();
     }
 

@@ -39,6 +39,10 @@ namespace MatchForecast.Models.Response;
 /// Statın şehri (fixture.venue.city); hava durumu bu şehir için alınır.
 /// Yoksa null.
 /// </param>
+/// <param name="Round">
+/// Turnuva aşaması (league.round, ör. "Regular Season - 15", "Round of 16", "Final"); tahmin prompt'una yazılır.
+/// Eski önbellekte null.
+/// </param>
 public sealed record MatchSummary(
     int Id,
     DateTimeOffset Kickoff,
@@ -60,4 +64,5 @@ public sealed record MatchSummary(
     string? VenueCity = null,
     string? RefereeCountry = null,
     int? LeagueId = null,
-    int? Season = null);
+    int? Season = null,
+    string? Round = null);

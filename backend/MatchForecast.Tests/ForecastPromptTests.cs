@@ -83,6 +83,15 @@ public class ForecastPromptTests
     }
 
     [Fact]
+    public void BuildUser_WritesSquadValue_InMillionEuros()
+    {
+        var form = new[] { new TeamForm("Galatasaray", "WWDLW", null, null, null, null, SquadValueEur: 312_500_000) };
+        var prompt = ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form));
+
+        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; kadro piyasa değeri 312,5 milyon €.", Lines(prompt));
+    }
+
+    [Fact]
     public void BuildUser_WritesFormLines_WithVenue_AndOnlyKnownFields()
     {
         var form = new[]
@@ -95,6 +104,45 @@ public class ForecastPromptTests
         Assert.Contains("Form (bu sezon, API-Football):", Lines(prompt));
         Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; ligde 2. sıra; iç sahada maç başına 2,3 gol attı, 0,8 yedi (8 maç).", Lines(prompt));
         Assert.Contains("- Fenerbahce: ligde 3. sıra; deplasmanda maç başına 1,6 gol attı.", Lines(prompt));
+    }
+
+    // Son 5 maç API'den rakip ve skorla geldiyse harf dizisi yerine maç maç yazılır; başka turnuvanın maçında turnuva adı eklenir.
+    [Fact]
+    public void BuildUser_WritesRecentMatches_WithOpponentAndScore()
+    {
+        TeamRecentMatch R(string result, string opp, bool home, int gf, int ga, string comp = "Süper Lig") =>
+            new(DateTimeOffset.Now, comp, result, 0, opp, home, gf, ga);
+        var form = new[]
+        {
+            new TeamForm("Galatasaray", "WD", 2, null, null, null,
+                Recent: [R("W", "Samsunspor", true, 3, 1), R("D", "Ajax", false, 2, 2, "UEFA Champions League")])
+        };
+
+        var prompt = ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form));
+
+        Assert.Contains("- Galatasaray: son 2 maç (en yeni önce) G 3-1 Samsunspor (iç saha), B 2-2 Ajax (deplasman, UEFA Champions League); ligde 2. sıra.",
+            Lines(prompt));
+    }
+
+    // Turnuva aşaması, eleme turunda ilk maç (gerçek ev sahibi önce) ve puan durumundaki hedefler yazılır.
+    [Fact]
+    public void BuildUser_WritesStage_FirstLeg_AndTableGoals()
+    {
+        var match = Match with { League = "UEFA Europa League", Round = "Round of 16" };
+        var leg = new TeamRecentMatch(match.Kickoff.AddDays(-7), "UEFA Europa League", "L", 0, "Fenerbahce", false, 1, 2);
+        var form = new[]
+        {
+            new TeamForm("Galatasaray", null, null, null, null, null, PreviousMeeting: leg, Points: 38, Played: 15, PointsToLeader: 0,
+                RelegationMargin: 21, Zone: "Promotion - Champions League"),
+            new TeamForm("Fenerbahce", null, null, null, null, null, Points: 12, Played: 15, PointsToLeader: 26, RelegationMargin: -2)
+        };
+
+        var lines = Lines(ForecastPrompt.BuildUser(match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form)));
+
+        Assert.Contains("Turnuva aşaması: Round of 16.", lines);
+        Assert.Contains("Önceki karşılaşma (aynı turnuva, ilk maç, 7 gün önce): Fenerbahce 2-1 Galatasaray.", lines);
+        Assert.Contains("- Galatasaray: 15 maçta 38 puan; lider; küme düşme bölgesinin 21 puan üstünde; tablodaki bölge: Promotion - Champions League.", lines);
+        Assert.Contains("- Fenerbahce: 15 maçta 12 puan; lidere 26 puan geride; küme düşme bölgesinde, güvenli sıranın 2 puan gerisinde.", lines);
     }
 
     [Fact]

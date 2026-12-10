@@ -40,6 +40,23 @@ public class StandingsFormTests
         Assert.Same(current, StandingsForm.Apply(current, "Galatasaray", 645, null, home: true));  // kupa: tablo yok
     }
 
+    // Motivasyon: puan, lidere fark ve küme düşme bölgesine göre fark (bölge "Relegation" açıklamasıyla başlar).
+    [Fact]
+    public void Apply_AddsPoints_LeaderGap_AndRelegationMargin()
+    {
+        StandingRow P(int rank, int id, int points, string? description) =>
+            new(rank, id, $"T{rank}", null, 15, 0, 0, 0, 0, 0, 0, points, null, description);
+        var table = new LeagueStandings("Süper Lig", null,
+            [P(1, 1, 38, "Promotion - Champions League"), P(2, 2, 30, null), P(3, 3, 14, null), P(4, 4, 12, "Relegation - 1. Lig"), P(5, 5, 9, "Relegation - 1. Lig")]);
+
+        var leader = StandingsForm.Apply(null, "T1", 1, table, home: true)!;
+        var inZone = StandingsForm.Apply(null, "T5", 5, table, home: false)!;
+
+        Assert.Equal((38, 15, 0, 26, "Promotion - Champions League"), (leader.Points!.Value, leader.Played!.Value, leader.PointsToLeader!.Value, leader.RelegationMargin!.Value, leader.Zone));
+        Assert.Equal((29, -5), (inZone.PointsToLeader!.Value, inZone.RelegationMargin!.Value)); // güvenli son sıra (14 puan) ile fark
+        Assert.Null(StandingsForm.RelegationMargin(Table.Rows, Table.Rows[0])); // tabloda bölge açıklaması yok
+    }
+
     [Fact]
     public void ParseStandingGroups_ReadsHomeAndAwaySplits()
     {

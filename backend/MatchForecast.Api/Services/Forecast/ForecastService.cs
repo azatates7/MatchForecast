@@ -382,6 +382,10 @@ public sealed class ForecastService(
         }
         Set(match.HomeTeam, match.HomeTeamId, home, true);
         Set(match.AwayTeam, match.AwayTeamId, away, false);
+        // Eleme turunda iki ayaklı eşleşmenin ilk maçı (ev sahibinin satırında; prompt "Önceki karşılaşma" olarak yazar).
+        var homeIndex = form.FindIndex(f => f.Team == match.HomeTeam);
+        if (homeIndex >= 0 && RecentForm.FirstLeg(match, home) is { } firstLeg)
+            form[homeIndex] = form[homeIndex] with { PreviousMeeting = firstLeg };
         return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
     }
 

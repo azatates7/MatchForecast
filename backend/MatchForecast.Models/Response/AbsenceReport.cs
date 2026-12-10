@@ -115,6 +115,13 @@ public sealed record RefereeInfo(
  *   değilse atılır.
  * - SquadValueEur: kadronun toplam piyasa değeri (euro). Yalnızca UEFA turnuvalarında, statik dosyadan (SquadValues,
  *   Data/squad-values.json); takım dosyada yoksa null.
+ * - Recent: Last5'in maçları (rakip, saha, skor; en yeni önce). API-Football (RecentForm); Gemini formunda ve eski kayıtlarda null.
+ *   Prompt'ta harf dizisi yerine "G 3-1 Samsunspor (iç saha)" biçiminde yazılır.
+ * - PreviousMeeting: eleme turunda iki takımın aynı turnuvadaki önceki karşılaşması (iki ayaklı eşleşmenin ilk maçı), takımın
+ *   gözünden; yoksa null. Yalnızca ev sahibinin satırında doldurulur (prompt tek satır yazar).
+ * - Points / Played / PointsToLeader / RelegationMargin / Zone: puan durumundan motivasyon bilgisi (StandingsForm). RelegationMargin:
+ *   takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre
+ *   farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
  * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(
@@ -126,7 +133,14 @@ public sealed record TeamForm(
     double? VenueGoalsAgainst,
     DateOnly? LastMatchDate = null,
     string? LastMatchCompetition = null,
-    long? SquadValueEur = null)
+    long? SquadValueEur = null,
+    IReadOnlyList<TeamRecentMatch>? Recent = null,
+    TeamRecentMatch? PreviousMeeting = null,
+    int? Points = null,
+    int? Played = null,
+    int? PointsToLeader = null,
+    int? RelegationMargin = null,
+    string? Zone = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]

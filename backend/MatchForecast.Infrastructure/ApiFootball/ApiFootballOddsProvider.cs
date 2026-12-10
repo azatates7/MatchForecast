@@ -1065,7 +1065,8 @@ public sealed class ApiFootballOddsProvider(
             VenueText(fixture, "city"),
             ParseRefereeCountry(fixture),
             OptionalInt(league, "id"),
-            OptionalInt(league, "season"));
+            OptionalInt(league, "season"),
+            OptionalString(league, "round") is { Length: > 0 } round ? round.Trim() : null);
     }
 
     // fixture.venue.name / city; boş ya da yoksa null. Şehir bazen "Istanbul, Turkey" gibi ülke ekli gelir, ek atılır.

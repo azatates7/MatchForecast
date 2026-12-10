@@ -93,6 +93,39 @@ public class RecentFormTests
         Assert.Equal((1, 7, 2.4), (form.LeaguePosition!.Value, form.VenueMatches!.Value, form.VenueGoalsFor!.Value));
     }
 
+    // Eleme turunda ilk maç aynı turnuvada ve aynı rakiple aranır; lig / lig aşaması maçında aranmaz.
+    [Fact]
+    public void FirstLeg_OnlyInKnockoutRounds_SameCompetitionAndOpponent()
+    {
+        var match = new MatchSummary(1, Day(30), "UEFA Europa League", "World", "Bayer Leverkusen", "Beşiktaş", "NS", Round: "Round of 16");
+        TeamRecentMatch R(int day, string comp, string opp) => M(day, "L", comp) with { Opponent = opp, IsHome = false, GoalsFor = 1, GoalsAgainst = 2 };
+        var recent = new[] { R(26, "Bundesliga", "Leipzig"), R(23, "UEFA Europa League", "Beşiktaş"), R(10, "UEFA Europa League", "Celtic") };
+
+        Assert.Equal(23, RecentForm.FirstLeg(match, recent)!.Kickoff.Day);
+        Assert.Null(RecentForm.FirstLeg(match with { Round = "League Stage - 6" }, recent));
+        Assert.Null(RecentForm.FirstLeg(match with { Round = null }, recent));
+    }
+
+    [Theory]
+    [InlineData("Round of 16", true)]
+    [InlineData("Quarter-finals", true)]
+    [InlineData("Knockout Round Play-offs", true)]
+    [InlineData("Regular Season - 15", false)]
+    [InlineData("League Stage - 6", false)]
+    [InlineData("Group A - 3", false)]
+    public void IsKnockout_SeparatesLeagueFromKnockoutRounds(string round, bool expected) =>
+        Assert.Equal(expected, RecentForm.IsKnockout(round));
+
+    // Rakip / skor varsa form satırında maç maç yazılsın diye son 5 maç Recent'te taşınır.
+    [Fact]
+    public void Apply_KeepsRecentDetails_WhenOpponentKnown()
+    {
+        var recent = new[] { M(26, "W") with { Opponent = "Rizespor", GoalsFor = 2, GoalsAgainst = 0 } };
+
+        Assert.Equal("Rizespor", Assert.Single(RecentForm.Apply(null, "Trabzonspor", recent, Day(30))!.Recent!).Opponent);
+        Assert.Null(RecentForm.Apply(null, "Trabzonspor", [M(26, "W")], Day(30))!.Recent); // eski önbellek kaydı: harf dizisi
+    }
+
     [Fact]
     public void Apply_KeepsCurrent_WhenNoApiData()
     {
