@@ -340,7 +340,33 @@ public sealed class ForecastService(
         var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
         var standings = StandingsAsync(match, ct);
-        return ApplyRecentForm(match, report, await home, await away, await standings);
+        var homePlayers = PlayerStatsAsync(match.HomeTeamId, match, ct);
+        var awayPlayers = PlayerStatsAsync(match.AwayTeamId, match, ct);
+        var withForm = ApplyRecentForm(match, report, await home, await away, await standings);
+        return WithKeyPlayers(match, withForm, await homePlayers, await awayPlayers);
+    }
+
+    // Takım oyuncularının sezon istatistiği (gerekçe kartı); sezon / takım bilinmiyorsa ya da istek başarısızsa boş (fail-open).
+    private async Task<IReadOnlyList<PlayerSeasonStats>> PlayerStatsAsync(int? teamId, MatchSummary match, CancellationToken ct)
+    {
+        if (teamId is not { } id || match.Season is not { } season)
+            return [];
+        return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, ct), "player stats", match.Id) ?? [];
+    }
+
+    // Öne çıkan oyuncular form satırına eklenir (yalnızca formu olan takıma; form satırı yoksa eklenmez).
+    private static AbsenceReport? WithKeyPlayers(MatchSummary match, AbsenceReport? report,
+        IReadOnlyList<PlayerSeasonStats> home, IReadOnlyList<PlayerSeasonStats> away)
+    {
+        if (report?.Form is not { Count: > 0 } form || (home.Count == 0 && away.Count == 0))
+            return report;
+        return report with
+        {
+            Form = form.Select(f =>
+                f.Team == match.HomeTeam && home.Count > 0 ? f with { KeyPlayers = RecentForm.KeyPlayers(home) }
+                : f.Team == match.AwayTeam && away.Count > 0 ? f with { KeyPlayers = RecentForm.KeyPlayers(away) }
+                : f).ToList()
+        };
     }
 
     // Maçın liginin puan durumu (sıra, iç saha / deplasman ortalamaları için); yoksa ya da istek başarısızsa null (fail-open).
@@ -374,7 +400,8 @@ public sealed class ForecastService(
         void Set(string team, int? teamId, IReadOnlyList<TeamRecentMatch> recent, bool isHome)
         {
             var i = form.FindIndex(f => f.Team == team);
-            var updated = StandingsForm.Apply(RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff), team, teamId, standings, isHome);
+            var withRecent = RecentForm.ApplyStreaks(RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff), team, isHome, recent, match.Kickoff);
+            var updated = StandingsForm.Apply(withRecent, team, teamId, standings, isHome);
             if (updated is null)
                 return;
             if (i >= 0) form[i] = updated;

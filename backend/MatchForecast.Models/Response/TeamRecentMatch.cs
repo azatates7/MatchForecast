@@ -1,7 +1,7 @@
 namespace MatchForecast.Models.Response;
 
 /// <summary>
-/// Takımın oynanmış resmi maçı (API-Football fixtures?team=&amp;last=); form hesabı ve yöneticiye gösterilen son maçlar listesi için.
+/// Takımın oynanmış resmi maçı (API-Football fixtures?team=&amp;last=); form hesabı ve "Son 5 maç" tablosu için.
 /// </summary>
 /// <param name="Kickoff">Maçın başlama zamanı.</param>
 /// <param name="Competition">Turnuva adı.</param>
@@ -14,5 +14,16 @@ namespace MatchForecast.Models.Response;
 /// <param name="IsHome">Takım ev sahibiyse true; eski önbellek kayıtlarında null.</param>
 /// <param name="GoalsFor">Takımın attığı gol (uzatma dahil); bilinmiyorsa null.</param>
 /// <param name="GoalsAgainst">Takımın yediği gol (uzatma dahil); bilinmiyorsa null.</param>
+/// <param name="VenueCity">Maçın oynandığı şehir (fixture.venue.city); bilinmiyorsa null.</param>
+/// <param name="Travel">
+/// Yalnızca "Son 5 maç" tablosunda (recent-form) doldurulur: "home" iç saha, "bus" aynı ya da yakın şehirde deplasman, "plane" uzak deplasman.
+/// Mesafe bilinmiyorsa null.
+/// </param>
 public sealed record TeamRecentMatch(DateTimeOffset Kickoff, string Competition, string Result, int FixtureId = 0,
-    string? Opponent = null, bool? IsHome = null, int? GoalsFor = null, int? GoalsAgainst = null);
+    string? Opponent = null, bool? IsHome = null, int? GoalsFor = null, int? GoalsAgainst = null, string? VenueCity = null,
+    string? Travel = null)
+{
+    public const string Home = "home";
+    public const string Bus = "bus";
+    public const string Plane = "plane";
+}

@@ -8,6 +8,7 @@ using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Matches;
@@ -244,26 +245,26 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Yalnızca Admin: ekranda "Yalnızca admin"
-     * etiketi ve notuyla gösterilir. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli);
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli
+     * maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden
+     * (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli);
      * ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
      */
     [HttpGet("{id:int}/recent-form")]
-    public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, CancellationToken ct)
+    public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, [FromServices] IWeatherProvider geo, CancellationToken ct)
     {
-        if (!User.IsInRole(RoleNames.Admin))
-            return Forbid();
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null)
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
             return NoContent();
 
-        var home = odds.GetRecentMatchesAsync(homeId, ct);
-        var away = odds.GetRecentMatchesAsync(awayId, ct);
+        var home = await odds.GetRecentMatchesAsync(homeId, ct);
+        var away = await odds.GetRecentMatchesAsync(awayId, ct);
+        Task<double?> Distance(string from, string to) => geo.DistanceKmAsync(from, to, ct);
         return Ok(new MatchRecentForm(
-            RecentForm.Before(match.HomeTeam, await home, match.Kickoff),
-            RecentForm.Before(match.AwayTeam, await away, match.Kickoff)));
+            await RecentForm.WithTravelAsync(RecentForm.Before(match.HomeTeam, home, match.Kickoff), home, match.VenueCity, Distance),
+            await RecentForm.WithTravelAsync(RecentForm.Before(match.AwayTeam, away, match.Kickoff), away, null, Distance)));
     }
 
     /*

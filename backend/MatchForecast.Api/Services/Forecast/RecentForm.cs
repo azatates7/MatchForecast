@@ -34,6 +34,106 @@ public static class RecentForm
             : current with { Last5 = last5, LastMatchDate = lastDate, LastMatchCompetition = lastCompetition, Recent = details };
     }
 
+    /// <summary>
+    /// Maç öncesi saha formu ve seriler; gerekçe kartı ("neden favori ?") için.
+    /// Bitmiş maç açılsa da maçın kendisi sayılmaz.
+    /// </summary>
+    /// <param name="current">Takımın mevcut form satırı; null ise yalnızca adla oluşturulur.</param>
+    /// <param name="team">Takımın fikstürdeki adı.</param>
+    /// <param name="isHome">Takım bu maçta ev sahibiyse true (saha formu iç saha maçlarından).</param>
+    /// <param name="recent">Takımın oynanmış maçları (API-Football, son 10).</param>
+    /// <param name="kickoff">Bu maçın başlama zamanı.</param>
+    /// <returns>VenueForm ve Streaks doldurulmuş form; bu maçtan önce maç yoksa current.</returns>
+    public static TeamForm? ApplyStreaks(TeamForm? current, string team, bool isHome, IReadOnlyList<TeamRecentMatch> recent, DateTimeOffset kickoff)
+    {
+        var before = recent.Where(m => m.Kickoff < kickoff - SameMatch).OrderByDescending(m => m.Kickoff).ToList();
+        if (before.Count == 0)
+            return current;
+
+        var venue = string.Concat(before.Where(m => m.IsHome == isHome).Take(5).Select(m => m.Result));
+        int Streak(Func<TeamRecentMatch, bool> holds) => before.TakeWhile(holds).Count();
+        var streaks = new FormStreaks(
+            Wins: Streak(m => m.Result == "W"),
+            Unbeaten: Streak(m => m.Result != "L"),
+            Scoring: Streak(m => m.GoalsFor > 0),
+            CleanSheets: Streak(m => m.GoalsAgainst == 0),
+            Winless: Streak(m => m.Result != "W"),
+            Conceding: Streak(m => m.GoalsAgainst > 0));
+        var form = current ?? new TeamForm(team, null, null, null, null, null);
+        return form with { VenueForm = venue.Length > 0 ? venue : null, Streaks = streaks };
+    }
+
+    /// <summary>
+    /// Takımın öne çıkan oyuncuları: ilk 11'de en çok başlayan MaxRegulars oyuncu, en çok gol + asist yapan MaxScorers oyuncu ve alan liderleri.
+    /// Alan liderleri (en golcü, en çok asist, top kapma, top kesme, çalım) Roles'ta işaretlenir; değeri 0 olan alanda lider yoktur.
+    /// Aynı oyuncu birden çok listede varsa bir kez yazılır.
+    /// </summary>
+    /// <param name="stats">Takımın oyuncularının sezon istatistiği.</param>
+    /// <returns>Öne çıkan oyuncular; istatistik yoksa null.</returns>
+    public static IReadOnlyList<KeyPlayer>? KeyPlayers(IReadOnlyList<PlayerSeasonStats> stats)
+    {
+        if (stats.Count == 0)
+            return null;
+        var teamMatches = stats.Max(s => s.Appearances);
+        var leaders = new Dictionary<int, List<string>>();
+        void Lead(string role, Func<PlayerSeasonStats, int> value)
+        {
+            var top = stats.OrderByDescending(value).ThenByDescending(s => s.Minutes).First();
+            if (value(top) > 0)
+                (leaders.TryGetValue(top.PlayerId, out var roles) ? roles : leaders[top.PlayerId] = []).Add(role);
+        }
+        Lead(KeyPlayerRoles.TopScorer, s => s.Goals);
+        Lead(KeyPlayerRoles.TopAssister, s => s.Assists);
+        Lead(KeyPlayerRoles.TopTackler, s => s.Tackles);
+        Lead(KeyPlayerRoles.TopInterceptor, s => s.Interceptions);
+        Lead(KeyPlayerRoles.TopDribbler, s => s.Dribbles);
+
+        var regulars = stats.Where(s => s.Starts > 0).OrderByDescending(s => s.Starts).ThenByDescending(s => s.Minutes).Take(MaxRegulars);
+        var scorers = stats.Where(s => s.Goals + s.Assists > 0).OrderByDescending(s => s.Goals + s.Assists).ThenByDescending(s => s.Goals).Take(MaxScorers);
+        var leading = stats.Where(s => leaders.ContainsKey(s.PlayerId));
+        return regulars.Concat(scorers).Concat(leading).DistinctBy(s => s.PlayerId)
+            .Select(s => new KeyPlayer(s.PlayerId, s.Name, s.Starts, teamMatches, s.Goals, s.Assists, s.Rating,
+                leaders.TryGetValue(s.PlayerId, out var roles) ? roles : null))
+            .ToList();
+    }
+
+    private const int MaxRegulars = 11;
+    private const int MaxScorers = 3;
+
+    // Deplasman şehri takımın şehrine en fazla bu kadar uzaksa otobüs, daha uzaksa uçak simgesi gösterilir.
+    public const double BusDistanceKm = 300;
+
+    /// <summary>
+    /// Son maçlar tablosundaki her maça yolculuk türü ekler: iç saha, otobüs (aynı ya da yakın şehir) veya uçak.
+    /// Takımın şehri iç saha maçlarında en sık görülen stat şehridir; bilinmiyorsa yedek şehir (bu maçın stadı) kullanılır.
+    /// </summary>
+    /// <param name="form">Takımın son 5 maçı.</param>
+    /// <param name="all">Takımın oynanmış tüm maçları (şehir tespiti için).</param>
+    /// <param name="fallbackCity">Takımın şehri iç saha maçlarından bulunamazsa kullanılacak şehir; yoksa null.</param>
+    /// <param name="distanceKm">İki şehir arası mesafe (km); bulunamazsa null.</param>
+    /// <returns>Travel alanı doldurulmuş form.</returns>
+    public static async Task<TeamRecentForm> WithTravelAsync(TeamRecentForm form, IReadOnlyList<TeamRecentMatch> all, string? fallbackCity,
+        Func<string, string, Task<double?>> distanceKm)
+    {
+        var homeCity = all.Where(m => m.IsHome == true && !string.IsNullOrWhiteSpace(m.VenueCity))
+            .GroupBy(m => m.VenueCity!, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? fallbackCity;
+
+        var matches = new List<TeamRecentMatch>();
+        foreach (var m in form.Last)
+        {
+            string? travel = null;
+            if (m.IsHome == true)
+                travel = TeamRecentMatch.Home;
+            else if (m.IsHome == false && homeCity is not null && m.VenueCity is { } city)
+                travel = string.Equals(city, homeCity, StringComparison.OrdinalIgnoreCase) ? TeamRecentMatch.Bus
+                    : await distanceKm(homeCity, city) is { } km ? (km <= BusDistanceKm ? TeamRecentMatch.Bus : TeamRecentMatch.Plane)
+                    : null;
+            matches.Add(m with { Travel = travel });
+        }
+        return form with { Last = matches };
+    }
+
     // İki ayaklı eşleşmede ilk maç en fazla bu kadar önce oynanmış sayılır (eleme turları genelde 1-3 hafta arayla).
     private static readonly TimeSpan FirstLegWindow = TimeSpan.FromDays(60);
 
@@ -69,7 +169,7 @@ public static class RecentForm
         && !r.Contains("Group", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Yöneticiye gösterilen maç öncesi son maçlar: bu maçtan önce oynananlar, en yeni önce.
+    /// "Son 5 maç" tablosundaki maç öncesi son maçlar: bu maçtan önce oynananlar, en yeni önce.
     /// Bitmiş maç açılsa da maçın kendisi listeye girmez (maç öncesi tablo).
     /// </summary>
     /// <param name="team">Takımın fikstürdeki adı.</param>

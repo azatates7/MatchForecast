@@ -7,7 +7,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, absentNamesText, reasonsFavorite, type AbsentSide,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { ringDash } from '../core/home';
@@ -117,7 +117,7 @@ export class ForecastPanel {
   }
 
   /*
-   * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): en belirgin 3 bilgi (veri core/absences.forecastReasons).
+   * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): favoriyi üstün kılan en belirgin 3 bilgi (veri ve metin core/absences).
    * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
    */
   protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;
@@ -139,49 +139,18 @@ export class ForecastPanel {
   }
 
   protected reasons(f: ForecastResult): { kind: ForecastReason['kind']; text: string }[] {
-    return forecastReasons(f).map(r => ({ kind: r.kind, text: this.reasonText(r) }));
-  }
-
-  private reasonText(r: ForecastReason): string {
-    const t = this.i18n.t.bind(this.i18n);
-    const locale = this.i18n.locale();
-    switch (r.kind) {
-      case 'favorite':
-        return r.team ? t('reasons.favoriteTeam', { team: r.team, pct: r.pct }) : t('reasons.favoriteDraw', { pct: r.pct });
-      case 'form': {
-        const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l });
-        return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) });
-      }
-      case 'absences': {
-        // "Juventus 8 (Bremer, Milik, Cabal +5)"; kesin eksiği olmayan takım "… yok".
-        const side = (x: AbsentSide) => x.count > 0
-          ? t('reasons.absentTeam', { team: x.team, count: x.count, names: absentNamesText(x) })
-          : t('reasons.absentNone', { team: x.team });
-        return t('reasons.absences', { home: side(r.home), away: side(r.away) });
-      }
-      case 'squadValue':
-        return t('reasons.squadValue', {
-          home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale),
-        });
-      case 'position':
-        return t('reasons.position', { home: r.home.team, homePos: r.home.position, away: r.away.team, awayPos: r.away.position });
-    }
+    return forecastReasons(f).map(r => ({ kind: r.kind, text: reasonText(r, this.i18n.t.bind(this.i18n)) }));
   }
 
   /*
    * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
-   * Metin: takımlar, en olası tahmin ve muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler.
+   * Metin (core/absences shareText): maç adı, bugün / yarın ve saat, muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler.
    */
   protected readonly shareCopied = signal(false);
   protected share(f: ForecastResult) {
     const url = matchUrl(f.match.id);
     const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`;
-    const top = f.predictions[0];
-    const score = shareScore(f);
-    const text = [
-      top ? this.i18n.t('share.text', { teams, pick: `${this.i18n.loc(top.label)} (${this.i18n.pct(top.confidence)})` }) : this.i18n.t('share.textNoPick', { teams }),
-      score ? this.i18n.t('share.score', { score }) : null,
-    ].filter(Boolean).join(' · ');
+    const text = shareText(f, this.i18n.t.bind(this.i18n), this.i18n.locale());
     if (navigator.share) {
       navigator.share({ title: teams, text, url }).catch(() => undefined); // kullanıcı kapattıysa sessiz
       return;
@@ -264,8 +233,6 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
-  /** true: yalnızca yöneticiye gösterilen bölümler (API-Football son 5 maç tablosu) açılır; asıl kontrol API'dedir. */
-  readonly showAdminData = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.

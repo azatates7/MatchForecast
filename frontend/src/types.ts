@@ -181,6 +181,9 @@ export interface TeamRecentMatch {
   isHome: boolean | null
   goalsFor: number | null
   goalsAgainst: number | null
+  venueCity?: string | null
+  /** Yolculuk: 'home' iç saha, 'bus' aynı / yakın şehirde deplasman (≤ 300 km), 'plane' uzak deplasman; bilinmiyorsa null. */
+  travel?: 'home' | 'bus' | 'plane' | null
 }
 
 /** Bir takımın bu maçtan önceki son 5 resmi maçı, en yeni önce. */
@@ -189,7 +192,7 @@ export interface TeamRecentForm {
   last: TeamRecentMatch[]
 }
 
-/** GET /api/matches/{id}/recent-form: yalnızca Admin (diğerlerine 403). */
+/** GET /api/matches/{id}/recent-form: herkese açık (misafir yalnızca bugünün izinli maçlarında). */
 export interface MatchRecentForm {
   home: TeamRecentForm
   away: TeamRecentForm
@@ -669,7 +672,37 @@ export interface TeamForm {
   lastMatchCompetition?: string | null
   /** Kadronun toplam piyasa değeri (euro, backend'deki statik liste); yalnızca UEFA turnuvalarında, yoksa null. */
   squadValueEur?: number | null
+  /** Bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman) maç öncesi son en çok 5 sonuç, en yeni önce. */
+  venueForm?: string | null
+  /** Maç öncesi seriler (üst üste); son 10 maçla sınırlı. */
+  streaks?: FormStreaks | null
+  /** Bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve golcüler). */
+  keyPlayers?: KeyPlayer[] | null
 }
+
+export interface FormStreaks {
+  wins: number
+  unbeaten: number
+  scoring: number
+  cleanSheets: number
+  winless: number
+  conceding: number
+}
+
+/** Takımın öne çıkan oyuncusu; teamMatches takımın sezondaki en yüksek maç sayısı (ilk 11 oranı için). */
+export interface KeyPlayer {
+  playerId: number
+  name: string
+  starts: number
+  teamMatches: number
+  goals: number
+  assists: number
+  rating: number | null
+  /** Takımda lider olduğu alanlar; değeri 0 olan alanda lider yoktur. */
+  roles?: KeyPlayerRole[] | null
+}
+
+export type KeyPlayerRole = 'topScorer' | 'topAssister' | 'topTackler' | 'topInterceptor' | 'topDribbler'
 
 /**
  * Hakem ve kart eğilimi; bulunamayan alanlar null (gösterilmez). Ortalamalar maç başına, matches dayandıkları maç sayısı.

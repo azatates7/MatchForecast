@@ -2,11 +2,11 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { I18nService } from './i18n/i18n.service';
 import { getRecentForm } from './api';
-import { FORM_LABEL, FORM_NAME } from './absences';
+import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from './absences';
 import type { MatchRecentForm, TeamRecentMatch } from './types';
 
 /*
- * Son 5 maç (yalnızca Admin; Piyasa bölümündeki gibi "Yalnızca admin" etiketi ve notuyla): iki takımın bu maçtan önceki son 5
+ * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5
  * resmi maçı (tarih, saha, rakip, skor, sonuç). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
  * React karşılığı: frontend/src/components/RecentForm.tsx
  */
@@ -32,6 +32,10 @@ export class RecentForm {
       onCleanup(() => { cancelled = true; });
     });
   }
+
+  protected readonly travel = travelOf;
+  protected readonly travelIcons = TRAVEL_ICONS;
+  protected readonly travelTitle = TRAVEL_TITLE_KEYS;
 
   protected resultLabel(result: TeamRecentMatch['result']) {
     return this.i18n.t(FORM_LABEL[result]);

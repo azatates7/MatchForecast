@@ -11,6 +11,16 @@ public interface IWeatherProvider
 {
     /// <summary>Başlama saatindeki hava; şehir yoksa, tahmin aralığı dışındaysa veya hata olursa null (fail-open).</summary>
     Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken ct);
+
+    /// <summary>
+    /// İki şehir arasındaki kuş uçuşu mesafe (km); şehir koordinatları geocoding ile bulunur (30 gün önbellek).
+    /// Şehirlerden biri bulunamazsa ya da hata olursa null (fail-open).
+    /// </summary>
+    /// <param name="fromCity">Başlangıç şehri.</param>
+    /// <param name="toCity">Varış şehri.</param>
+    /// <param name="ct">İptal belirteci.</param>
+    /// <returns>Mesafe (km) veya null.</returns>
+    Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken ct);
 }
 
 /*
@@ -70,6 +80,38 @@ public sealed class OpenMeteoWeatherProvider(
             logger.LogWarning(ex, "Weather could not be loaded for fixture {FixtureId} ({City}).", match.Id, match.VenueCity);
             return null;
         }
+    }
+
+    public async Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken ct)
+    {
+        try
+        {
+            if (await GeocodeAsync(fromCity, "", ct) is not { } a || await GeocodeAsync(toCity, "", ct) is not { } b)
+                return null;
+            return HaversineKm(a.Latitude, a.Longitude, b.Latitude, b.Longitude);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Distance between {From} and {To} could not be calculated.", fromCity, toCity);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// İki koordinat arasındaki kuş uçuşu mesafe (km; Dünya yarıçapı 6371 km).
+    /// </summary>
+    /// <param name="lat1">Birinci noktanın enlemi.</param>
+    /// <param name="lon1">Birinci noktanın boylamı.</param>
+    /// <param name="lat2">İkinci noktanın enlemi.</param>
+    /// <param name="lon2">İkinci noktanın boylamı.</param>
+    /// <returns>Mesafe (km).</returns>
+    public static double HaversineKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        static double Rad(double d) => d * Math.PI / 180;
+        var dLat = Rad(lat2 - lat1);
+        var dLon = Rad(lon2 - lon1);
+        var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) + Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return 2 * 6371 * Math.Asin(Math.Sqrt(h));
     }
 
     private async Task<GeoPoint?> GeocodeAsync(string city, string country, CancellationToken ct)

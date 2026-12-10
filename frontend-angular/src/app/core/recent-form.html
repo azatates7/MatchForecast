@@ -1,9 +1,6 @@
 @if (data(); as d) {
   <section class="absences recent-form">
-    <h3 class="section-title">
-      {{ i18n.t('recentForm.title') }}
-      <span class="absence-tag market-admin-tag">{{ i18n.t('market.adminOnly') }}</span>
-    </h3>
+    <h3 class="section-title">{{ i18n.t('recentForm.title') }}</h3>
     <p class="absences-note">{{ i18n.t('recentForm.note') }}</p>
     <div class="absences-grid">
       @for (form of [d.home, d.away]; track form.team) {
@@ -24,9 +21,14 @@
       @for (m of matches; track m.fixtureId + '-' + m.kickoff) {
         <li [title]="m.competition">
           <span class="recent-form-date">{{ day(m.kickoff) }}</span>
-          <span class="recent-form-side" [attr.title]="m.isHome === null ? null : i18n.t(m.isHome ? 'recentForm.vsHome' : 'recentForm.vsAway')">
-            {{ m.isHome === null ? '' : m.isHome ? 'vs' : '@' }}
-          </span>
+          <!-- Saha simgesi: iç saha ev, yakın deplasman otobüs, uzak deplasman uçak; mesafe bilinmeyen deplasmanda "@". -->
+          @if (travel(m); as kind) {
+            <span [class]="'recent-form-side is-' + kind" role="img" [title]="i18n.t(travelTitle[kind])" [attr.aria-label]="i18n.t(travelTitle[kind])">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path [attr.d]="travelIcons[kind]" /></svg>
+            </span>
+          } @else {
+            <span class="recent-form-side" [attr.title]="m.isHome === false ? i18n.t('recentForm.vsAway') : null">{{ m.isHome === false ? '@' : '' }}</span>
+          }
           <span class="recent-form-opp">{{ m.opponent ?? m.competition }}</span>
           <span class="recent-form-score">{{ m.goalsFor !== null && m.goalsAgainst !== null ? m.goalsFor + '-' + m.goalsAgainst : '' }}</span>
           <span [class]="'form-result is-' + m.result" [title]="resultName(m.result)" [attr.aria-label]="resultName(m.result)">{{ resultLabel(m.result) }}</span>

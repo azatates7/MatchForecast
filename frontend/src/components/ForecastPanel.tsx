@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
-  LOADING_STEPS, REASON_ICONS, absentNamesText, forecastReasons, loadingStepIndex, reasonsFavorite, shareScore, type AbsentSide, type ForecastReason
+  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { ringDash } from '../Home'
@@ -29,8 +29,6 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
-  /** true: yalnızca yöneticiye gösterilen bölümler (API-Football son 5 maç tablosu) açılır; asıl kontrol API'dedir. */
-  showAdminData?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -617,33 +615,6 @@ function PeriodSummaries({ f }: { f: ForecastResult }) {
   )
 }
 
-type Translate = ReturnType<typeof useI18n>['t']
-
-// Gerekçe maddesinin metni (veri Absences.forecastReasons'tan).
-function reasonText(r: ForecastReason, t: Translate, locale: string): string {
-  switch (r.kind) {
-    case 'favorite':
-      return r.team ? t('reasons.favoriteTeam', { team: r.team, pct: r.pct }) : t('reasons.favoriteDraw', { pct: r.pct })
-    case 'form': {
-      const form = (x: typeof r.home) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l })
-      return t('reasons.form', { home: r.home.team, homeForm: form(r.home), away: r.away.team, awayForm: form(r.away) })
-    }
-    case 'absences': {
-      // "Juventus 8 (Bremer, Milik, Cabal +5)"; kesin eksiği olmayan takım "… yok".
-      const side = (x: AbsentSide) => x.count > 0
-        ? t('reasons.absentTeam', { team: x.team, count: x.count, names: absentNamesText(x) })
-        : t('reasons.absentNone', { team: x.team })
-      return t('reasons.absences', { home: side(r.home), away: side(r.away) })
-    }
-    case 'squadValue':
-      return t('reasons.squadValue', {
-        home: r.home.team, homeValue: squadValueText(r.home.eur, locale), away: r.away.team, awayValue: squadValueText(r.away.eur, locale)
-      })
-    case 'position':
-      return t('reasons.position', { home: r.home.team, homePos: r.home.position, away: r.away.team, awayPos: r.away.position })
-  }
-}
-
 /*
  * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor), sağda
  * favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
@@ -652,7 +623,7 @@ function reasonText(r: ForecastReason, t: Translate, locale: string): string {
 const RING_R = 30
 
 function Highlight({ f }: { f: ForecastResult }) {
-  const { t, locale, loc, pct } = useI18n()
+  const { t, loc, pct } = useI18n()
   const reasons = forecastReasons(f)
   const top = f.predictions[0]
   const score = shareScore(f)
@@ -690,7 +661,7 @@ function Highlight({ f }: { f: ForecastResult }) {
                 <span className="reason-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={REASON_ICONS[r.kind]} /></svg>
                 </span>
-                <span>{reasonText(r, t, locale)}</span>
+                <span>{reasonText(r, t)}</span>
               </li>
             ))}
           </ul>
@@ -702,20 +673,15 @@ function Highlight({ f }: { f: ForecastResult }) {
 
 /*
  * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
- * Metin: takımlar, en olası tahmin ve muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler (misafir yalnızca bugünün maçlarını açar).
+ * Metin (Absences.shareText): maç adı, bugün / yarın ve saat, muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler (misafir yalnızca bugünün maçlarını açar).
  */
 function ShareButton({ f }: { f: ForecastResult }) {
-  const { t, loc, pct } = useI18n()
+  const { t, locale } = useI18n()
   const [copied, setCopied] = useState(false)
   const share = () => {
     const url = matchUrl(f.match.id)
     const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`
-    const top = f.predictions[0]
-    const score = shareScore(f)
-    const text = [
-      top ? t('share.text', { teams, pick: `${loc(top.label)} (${pct(top.confidence)})` }) : t('share.textNoPick', { teams }),
-      score ? t('share.score', { score }) : null
-    ].filter(Boolean).join(' · ')
+    const text = shareText(f, t, locale)
     if (navigator.share) {
       navigator.share({ title: teams, text, url }).catch(() => undefined) // kullanıcı kapattıysa sessiz
       return
@@ -783,7 +749,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, showAdminData = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -934,9 +900,18 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <Highlight f={forecast} />
 
           <details className="forecast-details" open={detailsOpen}>
-            <summary>{t('details.title')}<span className="forecast-details-hint">{t('details.hint')}</span></summary>
+            <summary>
+              <span className="forecast-details-text">
+                <span className="forecast-details-title">{t('details.title')}</span>
+                <span className="forecast-details-hint">{t('details.hint')}</span>
+              </span>
+              <span className="forecast-details-toggle">
+                <span className="when-closed">{t('details.show')}</span>
+                <span className="when-open">{t('details.hide')}</span>
+              </span>
+            </summary>
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
-            {showAdminData && <RecentForm matchId={forecast.match.id} />}
+            <RecentForm matchId={forecast.match.id} />
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />

@@ -122,6 +122,12 @@ public sealed record RefereeInfo(
  * - Points / Played / PointsToLeader / RelegationMargin / Zone: puan durumundan motivasyon bilgisi (StandingsForm). RelegationMargin:
  *   takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre
  *   farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
+ * - VenueForm: bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç öncesi son en çok 5
+ *   maçın sonucu, en yeni önce (ör. "WWDW"). API-Football son 10 maçından; yoksa null.
+ * - Streaks: maç öncesi seriler (üst üste galibiyet, yenilmezlik, gol atma, gol yememe, galibiyetsizlik, gol yeme). Son 10
+ *   maçla sınırlıdır; skor bilinmiyorsa gol serileri 0.
+ * - KeyPlayers: bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve en golcüler; API-Football players).
+ *   Gerekçe kartı kilit oyuncu eksiğini ve formdaki oyuncuyu bundan çıkarır. Yoksa null.
  * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(
@@ -140,7 +146,10 @@ public sealed record TeamForm(
     int? Played = null,
     int? PointsToLeader = null,
     int? RelegationMargin = null,
-    string? Zone = null)
+    string? Zone = null,
+    string? VenueForm = null,
+    FormStreaks? Streaks = null,
+    IReadOnlyList<KeyPlayer>? KeyPlayers = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]
@@ -153,3 +162,14 @@ public sealed record TeamForm(
 /// Url, Google'ın yönlendirme adresi olabilir.
 /// </summary>
 public sealed record AbsenceSource(string Title, string Url);
+
+/// <summary>
+/// Takımın maç öncesi serileri (en yeni maçtan geriye, üst üste); son 10 maçla sınırlıdır.
+/// </summary>
+/// <param name="Wins">Üst üste galibiyet.</param>
+/// <param name="Unbeaten">Üst üste yenilmezlik (galibiyet ya da beraberlik).</param>
+/// <param name="Scoring">Üst üste gol attığı maç.</param>
+/// <param name="CleanSheets">Üst üste gol yemediği maç.</param>
+/// <param name="Winless">Üst üste kazanamadığı maç.</param>
+/// <param name="Conceding">Üst üste gol yediği maç.</param>
+public sealed record FormStreaks(int Wins, int Unbeaten, int Scoring, int CleanSheets, int Winless, int Conceding);

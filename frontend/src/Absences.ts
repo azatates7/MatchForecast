@@ -1,7 +1,8 @@
 import type {
   AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeInfo, StatProjection, TeamAbsence,
-  TeamForm, TeamLineup
+  TeamForm, TeamLineup, KeyPlayer, KeyPlayerRole
 } from './types'
+import type { MessageKey } from './i18n/messages'
 
 /*
  * Eksik oyuncuları ev/deplasman takımına göre gruplar ve etiketler. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Absences.ts = frontend-angular/src/app/core/absences.ts).
@@ -432,27 +433,64 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
   return generated < kickoff && kickoff - generated <= PRE_MATCH_UPDATED_MINUTES * 60_000
 }
 /*
- * Öne çıkan tahmin kartındaki gerekçe maddeleri: tahminin dayandığı en belirgin 3 bilgi. Saf veri; metne çeviri bileşende
- * (i18n). Sıra: favori (1X2 olasılığı) → son 5 maç formu → eksik oyuncular → kadro değeri → lig sırası; verisi olmayan
- * madde atlanır, ilk MAX_REASONS gösterilir. Başlık favoriyi adıyla söyler ("Juventus neden favori ?"; reasonsFavorite).
- * Eksiklerde yalnızca kesin oynamayacaklar sayılır (şüpheliler değil) ve takım başına ilk MAX_ABSENT_NAMES adı verilir.
+ * Öne çıkan tahmin kartındaki gerekçe ("Trabzonspor neden favori ?"): favoriyi rakibinden üstün kılan en belirgin 3 bilgi.
+ * Saf veri + metin (reasonText); React ve Angular aynı fonksiyonu kullanır. Kaynak: API-Football (backend form satırı).
+ * - Kazanma olasılığı, lig sırası, kadro değeri ve favorinin kendi eksikleri gerekçe değildir (olasılık zaten başlıkta;
+ *   sıra ve kadro değeri yanıltıcı olabilir).
+ * - Eksiklerden yalnızca rakibin KİLİT oyuncusu madde olur: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da
+ *   takımın alan lideri (en golcü, en çok asist, en çok top kapan, en çok top kesen, en çok çalım atan). Alan lideri önce ve
+ *   rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
+ * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe,
+ *   yenilmezlik, gol atma) →
+ *   saha formu (iç saha / deplasman) → formdaki oyuncu → genel form farkı → ikinci seri → rakibin olumsuz serisi
+ *   (kazanamama, gol yeme). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
+ * - Beraberlik öne çıkıyorsa takımların beraberlik eğilimi ve benzer formu anlatılır.
+ * Eşikler REASON_THRESHOLDS'ta.
  */
 export const MAX_REASONS = 3
 export const MAX_ABSENT_NAMES = 3
 
+export const REASON_THRESHOLDS = {
+  /** Oyuncu sezondaki maçların en az bu oranında ilk 11'de başladıysa "kilit". */
+  keyStartShare: 0.6,
+  /** Ya da sezonda en az bu kadar gol + asist yaptıysa "kilit" / "formda". */
+  keyContributions: 5,
+  /** Seriler: en az bu kadar maç. */
+  winStreak: 3,
+  cleanSheetStreak: 2,
+  unbeatenStreak: 5,
+  scoringStreak: 5,
+  rivalWinless: 3,
+  rivalConceding: 4,
+  /** Saha formu: en az bu kadar maçta, puan oranı (G=3, B=1) en az venueShare. */
+  venueMatches: 3,
+  venueShare: 0.67,
+  /** Genel form: son 5 maç puanı rakibinkinden en az bu kadar fazlaysa. */
+  formPoints: 4,
+  /** Beraberlik: son 5 maçta en az bu kadar beraberlik; formlar en fazla closeFormPoints farklıysa "benzer". */
+  draws: 2,
+  closeFormPoints: 2,
+} as const
+
 export interface FormTally { team: string; w: number; d: number; l: number }
 
+/** Eksik kilit oyuncu ve takımdaki lider rolü (en golcü…); rolü yoksa yalnızca ad yazılır. */
+export interface AbsentKeyPlayer { name: string; role: KeyPlayerRole | null }
+
+export type StreakKind = 'wins' | 'cleanSheets' | 'unbeaten' | 'scoring'
+
+/** Gerekçe maddesi; team favori (beraberlikte ilgili takım), rival diğer takım. */
 export type ForecastReason =
-  | { kind: 'favorite'; side: 'home' | 'draw' | 'away'; team: string | null; pct: number }
-  | { kind: 'form'; home: FormTally; away: FormTally }
-  | { kind: 'absences'; home: AbsentSide; away: AbsentSide }
-  | { kind: 'squadValue'; home: { team: string; eur: number }; away: { team: string; eur: number } }
-  | { kind: 'position'; home: { team: string; position: number }; away: { team: string; position: number } }
+  | { kind: 'rivalKeyAbsence'; rival: string; players: AbsentKeyPlayer[]; count: number }
+  | { kind: 'streak'; streak: StreakKind; count: number }
+  | { kind: 'venueForm'; home: boolean; tally: FormTally; matches: number }
+  | { kind: 'inFormPlayer'; player: string; goals: number; assists: number }
+  | { kind: 'form'; team: FormTally; rival: FormTally }
+  | { kind: 'rivalStreak'; rival: string; streak: 'winless' | 'conceding'; count: number }
+  | { kind: 'draws'; team: string; draws: number }
+  | { kind: 'formClose'; team: FormTally; rival: FormTally }
 
-// Bir takımın kesin eksikleri: sayı ve ilk MAX_ABSENT_NAMES oyuncunun adı (kalanlar "+N" olarak gösterilir).
-export interface AbsentSide { team: string; count: number; names: string[] }
-
-// 1X2'de en yüksek olasılıklı taraf; team null ise beraberlik. Gerekçe başlığı ve ilk madde bunu kullanır.
+// 1X2'de en yüksek olasılıklı taraf; team null ise beraberlik. Gerekçe başlığı bunu kullanır.
 export function reasonsFavorite(f: ForecastResult): { side: 'home' | 'draw' | 'away'; team: string | null; pct: number } {
   const { match, outcomes } = f
   const sides = [
@@ -463,56 +501,213 @@ export function reasonsFavorite(f: ForecastResult): { side: 'home' | 'draw' | 'a
   return sides.reduce((a, b) => (b.pct > a.pct ? b : a))
 }
 
-// "Hapoel Beer Sheva 3 (A, B, C)" / "Juventus 8 (A, B, C +5)" / "X yok" için ad listesi; ayraç ve "+N" dilden bağımsız.
-export const absentNamesText = (side: AbsentSide) =>
-  side.names.join(', ') + (side.count > side.names.length ? ` +${side.count - side.names.length}` : '')
-
-const tally = (c: TeamContext): FormTally => ({
-  team: c.team,
-  w: c.form.filter(r => r === 'W').length,
-  d: c.form.filter(r => r === 'D').length,
-  l: c.form.filter(r => r === 'L').length
+const resultTally = (team: string, results: string): FormTally => ({
+  team,
+  w: [...results].filter(r => r === 'W').length,
+  d: [...results].filter(r => r === 'D').length,
+  l: [...results].filter(r => r === 'L').length
 })
+const formPoints = (x: FormTally) => x.w * 3 + x.d
+
+/** Kilit oyuncu: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri. */
+export const isKeyPlayer = (p: KeyPlayer) =>
+  (p.teamMatches > 0 && p.starts / p.teamMatches >= REASON_THRESHOLDS.keyStartShare)
+  || p.goals + p.assists >= REASON_THRESHOLDS.keyContributions
+  || (p.roles?.length ?? 0) > 0
+
+// Rol sırası: gerekçede gösterilen rol (birden çok liderlikte ilki).
+const ROLE_ORDER: KeyPlayerRole[] = ['topScorer', 'topAssister', 'topDribbler', 'topTackler', 'topInterceptor']
+const mainRole = (p: KeyPlayer): KeyPlayerRole | null => ROLE_ORDER.find(r => p.roles?.includes(r)) ?? null
 
 export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const { match } = f
-  const reasons: ForecastReason[] = []
-
-  const top = reasonsFavorite(f)
-  if (top.pct > 0) reasons.push({ kind: 'favorite', side: top.side, team: top.team, pct: Math.round(top.pct) })
-
-  const contexts = teamContexts(f.absences, match)
-  const home = contexts.find(c => c.home)
-  const away = contexts.find(c => !c.home)
-  if (home && away && home.form.length >= 3 && away.form.length >= 3)
-    reasons.push({ kind: 'form', home: tally(home), away: tally(away) })
-
-  const out = (f.absences?.players ?? []).filter(p => p.status !== 'Doubtful')
-  const side = (team: string): AbsentSide => {
-    const names = out.filter(p => p.team === team).map(p => p.player)
-    return { team, count: names.length, names: names.slice(0, MAX_ABSENT_NAMES) }
+  const T = REASON_THRESHOLDS
+  const favorite = reasonsFavorite(f)
+  const forms = f.absences?.form ?? []
+  const formOf = (team: string) => forms.find(x => x.team === team)
+  const tallyOf = (team: string) => {
+    const last5 = formOf(team)?.last5
+    return last5 && last5.length >= 3 ? resultTally(team, last5) : null
   }
-  const homeOut = side(match.homeTeam)
-  const awayOut = side(match.awayTeam)
-  if (homeOut.count + awayOut.count > 0)
-    reasons.push({ kind: 'absences', home: homeOut, away: awayOut })
 
-  if (home?.squadValue != null && away?.squadValue != null)
-    reasons.push({ kind: 'squadValue', home: { team: home.team, eur: home.squadValue }, away: { team: away.team, eur: away.squadValue } })
+  if (favorite.side === 'draw') {
+    const reasons: ForecastReason[] = []
+    for (const team of [match.homeTeam, match.awayTeam]) {
+      const t = tallyOf(team)
+      if (t && t.d >= T.draws) reasons.push({ kind: 'draws', team, draws: t.d })
+    }
+    const home = tallyOf(match.homeTeam)
+    const away = tallyOf(match.awayTeam)
+    if (home && away && Math.abs(formPoints(home) - formPoints(away)) <= T.closeFormPoints)
+      reasons.push({ kind: 'formClose', team: home, rival: away })
+    return reasons.slice(0, MAX_REASONS)
+  }
 
-  if (home?.position != null && away?.position != null)
-    reasons.push({ kind: 'position', home: { team: home.team, position: home.position }, away: { team: away.team, position: away.position } })
+  const teamName = favorite.side === 'home' ? match.homeTeam : match.awayTeam
+  const rivalName = favorite.side === 'home' ? match.awayTeam : match.homeTeam
+  const fav = formOf(teamName)
+  const rival = formOf(rivalName)
+  const out = (f.absences?.players ?? []).filter(p => p.status !== 'Doubtful')
+  const outIds = new Set(out.map(p => p.playerId).filter((id): id is number => id != null))
+  const primary: ForecastReason[] = []
+  const secondary: ForecastReason[] = []
 
-  return reasons.slice(0, MAX_REASONS)
+  // Rakibin eksik kilit oyuncuları (oyuncu numarasıyla eşlenir; numarası olmayan eksik sayılmaz). Alan liderleri önce.
+  const rivalKeys = (rival?.keyPlayers ?? [])
+    .filter(p => isKeyPlayer(p) && outIds.has(p.playerId))
+    .map(p => ({ name: p.name, role: mainRole(p) }))
+    .sort((a, b) => (a.role ? ROLE_ORDER.indexOf(a.role) : ROLE_ORDER.length) - (b.role ? ROLE_ORDER.indexOf(b.role) : ROLE_ORDER.length))
+  if (rivalKeys.length > 0)
+    primary.push({ kind: 'rivalKeyAbsence', rival: rivalName, players: rivalKeys.slice(0, MAX_ABSENT_NAMES), count: rivalKeys.length })
+
+  // Favorinin serileri: eşiğine göre en güçlüsü (seri / eşik) öne, ikincisi sona. Galibiyet serisi varsa yenilmezlik yazılmaz.
+  const s = fav?.streaks
+  const streaks: { reason: ForecastReason; strength: number }[] = []
+  const addStreak = (streak: StreakKind, count: number, threshold: number) => {
+    if (count >= threshold) streaks.push({ reason: { kind: 'streak', streak, count }, strength: count / threshold })
+  }
+  if (s) {
+    addStreak('wins', s.wins, T.winStreak)
+    addStreak('cleanSheets', s.cleanSheets, T.cleanSheetStreak)
+    if (s.wins < T.winStreak) addStreak('unbeaten', s.unbeaten, T.unbeatenStreak)
+    addStreak('scoring', s.scoring, T.scoringStreak)
+  }
+  const [firstStreak, secondStreak] = streaks.sort((a, b) => b.strength - a.strength).map(x => x.reason)
+  if (firstStreak) primary.push(firstStreak)
+
+  // Saha formu: ev sahibi favoride iç saha, deplasman favorisinde deplasman maçları.
+  if (fav?.venueForm && fav.venueForm.length >= T.venueMatches) {
+    const tally = resultTally(teamName, fav.venueForm)
+    if (formPoints(tally) / (fav.venueForm.length * 3) >= T.venueShare)
+      primary.push({ kind: 'venueForm', home: favorite.side === 'home', tally, matches: fav.venueForm.length })
+  }
+
+  // Formdaki oyuncu: eksik olmayan, sezonda en çok gol + asist yapan.
+  const star = (fav?.keyPlayers ?? [])
+    .filter(p => !outIds.has(p.playerId) && p.goals + p.assists >= T.keyContributions)
+    .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
+  if (star) primary.push({ kind: 'inFormPlayer', player: star.name, goals: star.goals, assists: star.assists })
+
+  // Genel form farkı (galibiyet serisi zaten anlatıyorsa tekrarlanmaz).
+  const favTally = tallyOf(teamName)
+  const rivalTally = tallyOf(rivalName)
+  if (favTally && rivalTally && formPoints(favTally) - formPoints(rivalTally) >= T.formPoints && !(s && s.wins >= 4))
+    secondary.push({ kind: 'form', team: favTally, rival: rivalTally })
+
+  if (secondStreak) secondary.push(secondStreak)
+
+  const rs = rival?.streaks
+  if (rs && rs.winless >= T.rivalWinless) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'winless', count: rs.winless })
+  else if (rs && rs.conceding >= T.rivalConceding) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'conceding', count: rs.conceding })
+
+  return [...primary, ...secondary].slice(0, MAX_REASONS)
+}
+
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+/** Gerekçe maddesinin metni. React ve Angular aynı metni üretir. */
+export function reasonText(r: ForecastReason, t: Translate): string {
+  const tally = (x: FormTally) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l })
+  switch (r.kind) {
+    case 'rivalKeyAbsence': {
+      // "J. Hübschman (en çok top kesen), T. Sobotka +1"
+      const names = r.players.map(p => p.role ? t('reasons.playerRole', { player: p.name, role: t(ROLE_KEYS[p.role]) }) : p.name).join(', ')
+        + (r.count > r.players.length ? ` +${r.count - r.players.length}` : '')
+      return t('reasons.rivalKeyAbsence', { rival: r.rival, names })
+    }
+    case 'streak':
+      return t(STREAK_KEYS[r.streak], { n: r.count })
+    case 'venueForm':
+      return t(r.home ? 'reasons.venueHome' : 'reasons.venueAway', { n: r.matches, form: tally(r.tally) })
+    case 'inFormPlayer':
+      return r.assists > 0
+        ? t('reasons.inFormPlayer', { player: r.player, goals: r.goals, assists: r.assists })
+        : t('reasons.inFormPlayerGoals', { player: r.player, goals: r.goals })
+    case 'form':
+      return t('reasons.form', { form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
+    case 'rivalStreak':
+      return t(r.streak === 'winless' ? 'reasons.rivalWinless' : 'reasons.rivalConceding', { rival: r.rival, n: r.count })
+    case 'draws':
+      return t('reasons.draws', { team: r.team, n: r.draws })
+    case 'formClose':
+      return t('reasons.formClose', { team: r.team.team, form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
+  }
+}
+
+const ROLE_KEYS: Record<KeyPlayerRole, MessageKey> = {
+  topScorer: 'reasons.role.topScorer',
+  topAssister: 'reasons.role.topAssister',
+  topTackler: 'reasons.role.topTackler',
+  topInterceptor: 'reasons.role.topInterceptor',
+  topDribbler: 'reasons.role.topDribbler',
+}
+
+const STREAK_KEYS: Record<StreakKind, MessageKey> = {
+  wins: 'reasons.streakWins',
+  cleanSheets: 'reasons.streakCleanSheets',
+  unbeaten: 'reasons.streakUnbeaten',
+  scoring: 'reasons.streakScoring',
 }
 
 // Gerekçe maddelerinin simgeleri: 24×24 SVG yolu (çizgi ile çizilir, renk CSS'ten). Her iki uygulamada aynı.
 export const REASON_ICONS: Record<ForecastReason['kind'], string> = {
-  favorite: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
+  rivalKeyAbsence: 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
+  streak: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1.2 2.5 2 2.5 0-3 .5-5.5 1-8z',
+  venueForm: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5',
+  inFormPlayer: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
   form: 'M3 17l6-6 4 4 7-7M14 8h6v6',
-  absences: 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
-  squadValue: 'M17.5 6.6a6.5 6.5 0 1 0 0 10.8M4 10h9.5M4 14h9.5',
-  position: 'M4 20h16M7 20v-6M12 20V8M17 20v-9',
+  rivalStreak: 'M3 7l6 6 4-4 8 8M15 17h6v-6',
+  draws: 'M5 9h14M5 15h14',
+  formClose: 'M3 17l6-6 4 4 7-7M14 8h6v6',
+}
+
+/** Maçın yolculuk türü: API'nin verdiği, yoksa iç saha maçında 'home'; deplasmanda mesafe bilinmiyorsa null ("@" gösterilir). */
+export const travelOf = (m: { isHome: boolean | null; travel?: 'home' | 'bus' | 'plane' | null }) =>
+  m.travel ?? (m.isHome === true ? 'home' as const : null)
+
+/** Yolculuk simgesinin açıklaması (title / aria-label). */
+export const TRAVEL_TITLE_KEYS: Record<'home' | 'bus' | 'plane', MessageKey> = {
+  home: 'recentForm.vsHome',
+  bus: 'recentForm.bus',
+  plane: 'recentForm.plane',
+}
+
+// Son maçlar tablosundaki yolculuk simgeleri (24×24, içi dolu; Material Icons, Apache 2.0): iç saha ev, yakın deplasman
+// otobüs, uzak deplasman uçak. fill="currentColor" ile çizilir.
+export const TRAVEL_ICONS: Record<'home' | 'bus' | 'plane', string> = {
+  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  bus: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z',
+  plane: 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z',
+}
+
+/**
+ * Paylaşım metni: "Galatasaray – Fenerbahçe Bugün 20:00 beIN SPORTS 1 Muhtemel Skor 2-1".
+ * Yayıncı (Türkiye) bilinmiyorsa yazılmaz; panelden girilen yayıncı backend'de araştırmanın bulduğunun yerine geçer.
+ * Gün: bugün / yarın, önümüzdeki 6 gün içinde gün adı (Cumartesi, Pazar…), daha ileride ya da geçmişte kısa tarih ("20 Ara").
+ * Saat cihazın saatiyle; skor yoksa yazılmaz. React ve Angular aynı metni üretir.
+ */
+export function shareText(f: ForecastResult, t: Translate, locale: string, now: number = Date.now()): string {
+  const time = new Date(f.match.kickoff).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const score = shareScore(f)
+  return [
+    t('share.match', { teams: `${f.match.homeTeam} – ${f.match.awayTeam}`, day: shareDay(f.match.kickoff, now, locale, t), time }),
+    f.absences?.broadcast?.trim() || null,
+    score ? t('share.score', { score }) : null
+  ].filter(Boolean).join(' ')
+}
+
+// Paylaşım metnindeki gün: Bugün / Yarın / gün adı (en çok 6 gün sonrası) / kısa tarih.
+function shareDay(iso: string, now: number, locale: string, t: Translate): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const kickoff = new Date(iso)
+  const diff = Math.round((day(kickoff) - day(new Date(now))) / 86_400_000)
+  if (diff === 0) return t('fixture.today')
+  if (diff === 1) return t('fixture.tomorrow')
+  if (diff > 1 && diff < 7) {
+    const name = kickoff.toLocaleDateString(locale, { weekday: 'long' })
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+  }
+  return kickoff.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
 // Paylaşım metnindeki muhtemel maç sonu skoru: ekrandaki "Maç sonucu … · en olası 2-1" ile aynı (sonuçla uyumlu skor).

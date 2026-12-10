@@ -218,7 +218,7 @@ export const getMatchEvents = (id: number) =>
 export const getMatchStatistics = (id: number) =>
   request<MatchStatistics | undefined>(`/api/matches/${id}/statistics`)
 
-// İki takımın maç öncesi son 5 maçı (API-Football); yalnızca Admin (diğerlerine 403). Takım numarası yoksa 204 → undefined.
+// İki takımın maç öncesi son 5 maçı (API-Football); herkese açık (misafir yalnızca bugünün izinli maçlarında). Takım numarası yoksa 204 → undefined.
 export const getRecentForm = (id: number) =>
   request<MatchRecentForm | undefined>(`/api/matches/${id}/recent-form`)
 

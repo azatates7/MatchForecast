@@ -328,7 +328,8 @@ public sealed class ApiFootballOddsProvider(
             };
             var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
             if (res is not null)
-                result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp));
+                result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp,
+                    VenueText(fixture, "city")));
         }
         return result.OrderByDescending(m => m.Kickoff).ToList();
     }
@@ -514,6 +515,89 @@ public sealed class ApiFootballOddsProvider(
     }
 
     private const int PlayerNamePages = 4;
+
+    /*
+     * Takımın oyuncularının bu sezonki istatistiği (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa). İstatistik
+     * her maçtan sonra değiştiği için 12 saat önbellek; boşsa 1 gün. Takım başına günde en çok iki kez 4 istek.
+     */
+    public async Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken ct)
+    {
+        var key = CacheKeys.PlayerSeasonStats(teamId, season);
+        var cached = await cache.GetAsync<List<PlayerSeasonStats>>(key);
+        if (cached is not null)
+            return cached;
+
+        var stats = new List<PlayerSeasonStats>();
+        for (var page = 1; page <= PlayerNamePages; page++)
+        {
+            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", ct);
+            stats.AddRange(ParsePlayerSeasonStats(doc.RootElement, teamId));
+            var total = doc.RootElement.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object
+                ? OptionalInt(paging, "total") ?? 1 : 1;
+            if (page >= total)
+                break;
+        }
+        await cache.SetAsync(key, stats, stats.Count == 0 ? TimeSpan.FromDays(1) : TimeSpan.FromHours(12));
+        return stats;
+    }
+
+    /*
+     * response[] { player { id, name }, statistics[] { team { id }, games { appearences, lineups, minutes, rating },
+     * goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski
+     * takımınınkiler sayılmaz). Puan, maç sayısına göre ağırlıklı ortalamadır. Hiç maçı olmayan oyuncu atlanır.
+     */
+    public static IEnumerable<PlayerSeasonStats> ParsePlayerSeasonStats(JsonElement root, int teamId)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            yield break;
+        foreach (var item in response.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("player", out var p) || p.ValueKind != JsonValueKind.Object
+                || OptionalInt(p, "id") is not { } id || OptionalString(p, "name") is not { Length: > 0 } name
+                || !item.TryGetProperty("statistics", out var statistics) || statistics.ValueKind != JsonValueKind.Array)
+                continue;
+
+            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0;
+            double ratingSum = 0;
+            var rated = 0;
+            foreach (var s in statistics.EnumerateArray())
+            {
+                if (s.ValueKind != JsonValueKind.Object || !s.TryGetProperty("team", out var t) || t.ValueKind != JsonValueKind.Object
+                    || OptionalInt(t, "id") != teamId)
+                    continue;
+                var games = s.TryGetProperty("games", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
+                var goalStats = s.TryGetProperty("goals", out var gl) && gl.ValueKind == JsonValueKind.Object ? gl : default;
+                var played = games.ValueKind == JsonValueKind.Object ? OptionalInt(games, "appearences") ?? 0 : 0;
+                apps += played;
+                if (games.ValueKind == JsonValueKind.Object)
+                {
+                    starts += OptionalInt(games, "lineups") ?? 0;
+                    minutes += OptionalInt(games, "minutes") ?? 0;
+                    if (played > 0 && OptionalString(games, "rating") is { } r
+                        && double.TryParse(r, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rating))
+                    {
+                        ratingSum += rating * played;
+                        rated += played;
+                    }
+                }
+                if (goalStats.ValueKind == JsonValueKind.Object)
+                {
+                    goals += OptionalInt(goalStats, "total") ?? 0;
+                    assists += OptionalInt(goalStats, "assists") ?? 0;
+                }
+                if (s.TryGetProperty("tackles", out var tk) && tk.ValueKind == JsonValueKind.Object)
+                {
+                    tackles += OptionalInt(tk, "total") ?? 0;
+                    interceptions += OptionalInt(tk, "interceptions") ?? 0;
+                }
+                if (s.TryGetProperty("dribbles", out var dr) && dr.ValueKind == JsonValueKind.Object)
+                    dribbles += OptionalInt(dr, "success") ?? 0;
+            }
+            if (apps > 0)
+                yield return new PlayerSeasonStats(id, name.Trim(), apps, starts, minutes, goals, assists,
+                    rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles);
+        }
+    }
 
     // response[] { player { id, name, firstname } } → (id, açılmış ad)
     public static IEnumerable<(int Id, string Name)> ParsePlayerNames(JsonElement root)

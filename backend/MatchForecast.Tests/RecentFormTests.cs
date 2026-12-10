@@ -126,6 +126,90 @@ public class RecentFormTests
         Assert.Null(RecentForm.Apply(null, "Trabzonspor", [M(26, "W")], Day(30))!.Recent); // eski önbellek kaydı: harf dizisi
     }
 
+    // Seriler ve saha formu maç öncesinden (bu maç hariç), en yeni maçtan geriye sayılır.
+    [Fact]
+    public void ApplyStreaks_CountsBackFromLatestMatch_AndFiltersVenue()
+    {
+        TeamRecentMatch G(int day, string result, bool home, int gf, int ga) => M(day, result) with { IsHome = home, GoalsFor = gf, GoalsAgainst = ga };
+        var recent = new[] { G(30, "L", true, 0, 1), G(26, "W", true, 3, 0), G(22, "W", false, 1, 0), G(18, "D", true, 2, 2), G(14, "L", false, 0, 1) };
+
+        var form = RecentForm.ApplyStreaks(null, "Trabzonspor", true, recent, Day(30))!; // 30'undaki maç bu maç: sayılmaz
+
+        Assert.Equal(new FormStreaks(Wins: 2, Unbeaten: 3, Scoring: 3, CleanSheets: 2, Winless: 0, Conceding: 0), form.Streaks);
+        Assert.Equal("WD", form.VenueForm); // iç saha: 26 G, 18 B
+    }
+
+    // Öne çıkan oyuncular: ilk 11'de en çok başlayanlar ve golcüler, tekrarsız; payda takımın en yüksek maç sayısı.
+    [Fact]
+    public void KeyPlayers_TakesRegularsAndScorers_Once()
+    {
+        var stats = new[]
+        {
+            new PlayerSeasonStats(1, "A. Şimşir", 16, 15, 1300, 6, 3, 7.3),
+            new PlayerSeasonStats(2, "Yedek Golcü", 10, 1, 300, 4, 0, 6.9),
+            new PlayerSeasonStats(3, "Kaleci", 16, 16, 1440, 0, 0, 7.0),
+        };
+
+        var players = RecentForm.KeyPlayers(stats)!;
+
+        Assert.Equal(new[] { 3, 1, 2 }, players.Select(p => p.PlayerId));
+        Assert.Equal(new[] { KeyPlayerRoles.TopScorer, KeyPlayerRoles.TopAssister }, players[1].Roles!);
+        Assert.All(players, p => Assert.Equal(16, p.TeamMatches));
+        Assert.Null(RecentForm.KeyPlayers([]));
+    }
+
+    // Alan liderleri (top kapma, top kesme, çalım) ilk 11 listesinde olmasa da eklenir; değeri 0 olan alanda lider yoktur.
+    [Fact]
+    public void KeyPlayers_AddsCategoryLeaders_WithRoles()
+    {
+        var stats = Enumerable.Range(1, 11).Select(i => new PlayerSeasonStats(i, $"P{i}", 16, 16, 1440, 0, 0, null))
+            .Append(new PlayerSeasonStats(50, "Yedek Kesici", 8, 0, 200, 0, 0, null, Tackles: 3, Interceptions: 9, Dribbles: 0))
+            .Append(new PlayerSeasonStats(51, "Yedek Çalımcı", 6, 0, 150, 0, 0, null, Tackles: 12, Dribbles: 7))
+            .ToList();
+
+        var players = RecentForm.KeyPlayers(stats)!;
+
+        Assert.Equal(new[] { KeyPlayerRoles.TopInterceptor }, players.Single(p => p.PlayerId == 50).Roles!);
+        Assert.Equal(new[] { KeyPlayerRoles.TopTackler, KeyPlayerRoles.TopDribbler }, players.Single(p => p.PlayerId == 51).Roles!);
+        Assert.DoesNotContain(players, p => p.Roles?.Contains(KeyPlayerRoles.TopScorer) == true); // kimse gol atmadı
+    }
+
+    // Yolculuk: iç saha ev; deplasmanda aynı şehir ya da 300 km'ye kadar otobüs, daha uzak uçak; şehir / mesafe yoksa boş.
+    [Fact]
+    public async Task WithTravelAsync_UsesHomeCity_AndDistance()
+    {
+        TeamRecentMatch V(int day, bool home, string? city) => M(day, "W") with { IsHome = home, VenueCity = city };
+        var all = new[] { V(30, true, "Trabzon"), V(26, false, "Rize"), V(22, false, "Sofia"), V(18, false, "Trabzon"), V(14, false, null) };
+        var form = new TeamRecentForm("Trabzonspor", all);
+        Task<double?> Distance(string from, string to) => Task.FromResult<double?>(to switch { "Rize" => 66, "Sofia" => 1050, _ => null });
+
+        var travel = (await RecentForm.WithTravelAsync(form, all, null, Distance)).Last.Select(m => m.Travel);
+
+        Assert.Equal(new[] { TeamRecentMatch.Home, TeamRecentMatch.Bus, TeamRecentMatch.Plane, TeamRecentMatch.Bus, null }, travel);
+    }
+
+    // players?team=&season=: yalnızca bu takımın satırları toplanır; puan maç sayısına göre ağırlıklı.
+    [Fact]
+    public void ParsePlayerSeasonStats_SumsTeamRows_WeightedRating()
+    {
+        var root = JsonDocument.Parse("""
+            { "response": [ { "player": { "id": 9, "name": "A. Şimşir" }, "statistics": [
+                { "team": { "id": 998 }, "games": { "appearences": 10, "lineups": 9, "minutes": 800, "rating": "7.400000" }, "goals": { "total": 4, "assists": 2 },
+                  "tackles": { "total": 14, "blocks": 2, "interceptions": 6 }, "dribbles": { "attempts": 20, "success": 11 } },
+                { "team": { "id": 998 }, "games": { "appearences": 5, "lineups": 5, "minutes": 450, "rating": "7.100000" }, "goals": { "total": 2, "assists": null } },
+                { "team": { "id": 111 }, "games": { "appearences": 7, "lineups": 7, "minutes": 600, "rating": "6.5" }, "goals": { "total": 9, "assists": 1 } } ] } ] }
+            """).RootElement;
+
+        var p = Assert.Single(ApiFootballOddsProvider.ParsePlayerSeasonStats(root, 998));
+
+        Assert.Equal((15, 14, 1250, 6, 2, (double?)7.3), (p.Appearances, p.Starts, p.Minutes, p.Goals, p.Assists, p.Rating));
+        Assert.Equal((14, 6, 11), (p.Tackles, p.Interceptions, p.Dribbles));
+    }
+
+    [Fact]
+    public void HaversineKm_TrabzonToRize_IsAboutSixtyKm() =>
+        Assert.InRange(MatchForecast.Infrastructure.Weather.OpenMeteoWeatherProvider.HaversineKm(41.0015, 39.7178, 41.0201, 40.5234), 60, 75);
+
     [Fact]
     public void Apply_KeepsCurrent_WhenNoApiData()
     {

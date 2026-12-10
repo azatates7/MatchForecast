@@ -145,9 +145,9 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         mockOdds.Verify(o => o.GetLineupsAsync(21, It.IsAny<CancellationToken>()), Times.Never); // maça 90 dk'dan çok var
     }
 
-    // Son maçlar tablosu yalnızca Admin'e açık; üyeye 403.
+    // Son 5 maç tablosu herkese açık (üye ve admin aynı veriyi alır).
     [Fact]
-    public async Task GetRecentForm_IsAdminOnly()
+    public async Task GetRecentForm_IsOpenToAll()
     {
         var match = new MatchSummary(31, DateTimeOffset.Now.AddDays(1), "UEFA Europa League", "World", "Bayer Leverkusen", "Beşiktaş", "NS",
             HomeTeamId: 168, AwayTeamId: 549);
@@ -157,9 +157,9 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
             [new TeamRecentMatch(DateTimeOffset.Now.AddDays(-5), "Bundesliga", "W", 1, "Gladbach", true, 3, 1)]);
         var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await factory.CreateAuthorizedClient("User").GetAsync("/api/matches/31/recent-form")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateAuthorizedClient("Admin").GetAsync("/api/matches/31/recent-form")).StatusCode);
 
-        var form = await factory.CreateAuthorizedClient("Admin").GetFromJsonAsync<MatchRecentForm>("/api/matches/31/recent-form");
+        var form = await factory.CreateAuthorizedClient("User").GetFromJsonAsync<MatchRecentForm>("/api/matches/31/recent-form");
         Assert.Equal(("Bayer Leverkusen", "Gladbach"), (form!.Home.Team, Assert.Single(form.Home.Last).Opponent));
         Assert.Equal((3, 1), (form.Home.Last[0].GoalsFor, form.Home.Last[0].GoalsAgainst));
     }

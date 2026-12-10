@@ -29,12 +29,13 @@ public static class CacheKeys
     // v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
     public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
-    public static string TeamRecent(int teamId) => $"team-recent:v2:{teamId}";
+    public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
     public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";
     public static string Events(int fixtureId) => $"events:v1:{fixtureId}";
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma
     public static string PlayerRatings(int fixtureId) => $"player-ratings:v4:{fixtureId}";
     public static string PlayerNames(int teamId, int season) => $"player-names:v1:{teamId}:{season}";
+    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v2:{teamId}:{season}";
     // v2: satırlara iç saha / deplasman bölümü (Home / Away) eklendi.
     public static string Standings(int leagueId, int season) => $"standings:v2:{leagueId}:{season}";
 

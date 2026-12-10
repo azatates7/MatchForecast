@@ -229,7 +229,16 @@
 
       <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde (telefonda kapalı başlar). -->
       <details class="forecast-details" [open]="detailsOpen">
-      <summary>{{ i18n.t('details.title') }}<span class="forecast-details-hint">{{ i18n.t('details.hint') }}</span></summary>
+      <summary>
+        <span class="forecast-details-text">
+          <span class="forecast-details-title">{{ i18n.t('details.title') }}</span>
+          <span class="forecast-details-hint">{{ i18n.t('details.hint') }}</span>
+        </span>
+        <span class="forecast-details-toggle">
+          <span class="when-closed">{{ i18n.t('details.show') }}</span>
+          <span class="when-open">{{ i18n.t('details.hide') }}</span>
+        </span>
+      </summary>
 
       @let ctx = context(f);
       @if (ctx.any) {
@@ -281,10 +290,8 @@
         </section>
       }
 
-      <!-- Son 5 maç tablosu yalnızca yöneticiye (API de üyeye 403 döner). -->
-      @if (showAdminData()) {
-        <app-recent-form [matchId]="f.match.id" />
-      }
+      <!-- Son 5 maç tablosu (herkese açık; ev / otobüs / uçak rozetleriyle). -->
+      <app-recent-form [matchId]="f.match.id" />
 
       @if (f.absences?.referee; as referee) {
         <section class="referee">
