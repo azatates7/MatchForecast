@@ -98,13 +98,14 @@ export function eventDetailKey(detail: string | null): MessageKey | null {
   if (d.includes('penalty confirmed')) return 'events.detail.penaltyConfirmed'
   if (d.includes('penalty cancelled')) return 'events.detail.penaltyCancelled'
   if (d.includes('card upgrade') || d.includes('red card')) return 'events.detail.cardUpgrade'
-  if (d.includes('foul')) return 'events.detail.foul'
-  if (d.includes('argument')) return 'events.detail.argument'
-  if (d.includes('time wasting')) return 'events.detail.timeWasting'
+  if (d.includes('foul') || ['holding', 'tripping', 'pushing', 'tackle', 'roughing'].some(w => d.includes(w))) return 'events.detail.foul'
+  if (d.includes('argument') || d.includes('dissent')) return 'events.detail.argument'
+  if (d.includes('time wasting') || d.includes('delay')) return 'events.detail.timeWasting'
   if (d.includes('handball')) return 'events.detail.handball'
   if (d.includes('unsportsmanlike')) return 'events.detail.unsportsmanlike'
-  if (d.includes('simulation')) return 'events.detail.simulation'
+  if (d.includes('simulation') || d.includes('diving')) return 'events.detail.simulation'
   if (d.includes('violent')) return 'events.detail.violent'
+  if (d.includes('persistent')) return 'events.detail.persistent'
   return null
 }
 
