@@ -14,6 +14,7 @@ import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
+import RecentForm from './RecentForm'
 import PlayerRatings from './PlayerRatings'
 import ForecastSettlement from './ForecastSettlement'
 import { useGoalFlash } from './UseGoalFlash'
@@ -28,6 +29,8 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
+  /** true: yalnızca yöneticiye gösterilen bölümler (API-Football son 5 maç tablosu) açılır; asıl kontrol API'dedir. */
+  showAdminData?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -780,7 +783,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, showAdminData = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -933,10 +936,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <details className="forecast-details" open={detailsOpen}>
             <summary>{t('details.title')}<span className="forecast-details-hint">{t('details.hint')}</span></summary>
             {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
+            {showAdminData && <RecentForm matchId={forecast.match.id} />}
             {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
             {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
             <Lineups lineups={matchLineups(forecast)} />
           </details>
+
 
           <Outcomes f={forecast} />
           {forecast.market && <Market m={forecast.market} />}

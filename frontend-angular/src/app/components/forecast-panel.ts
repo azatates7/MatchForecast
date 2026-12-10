@@ -15,6 +15,7 @@ import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
+import { RecentForm } from '../core/recent-form';
 import { PlayerRatings } from '../core/player-ratings';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
@@ -31,7 +32,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -263,6 +264,8 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
+  /** true: yalnızca yöneticiye gösterilen bölümler (API-Football son 5 maç tablosu) açılır; asıl kontrol API'dedir. */
+  readonly showAdminData = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.

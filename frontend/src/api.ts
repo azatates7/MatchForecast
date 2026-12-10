@@ -5,7 +5,7 @@ import type {
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
-  LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -217,6 +217,10 @@ export const getMatchEvents = (id: number) =>
 // Canlı / bitmiş maçın takım istatistikleri; bitmiş maçta herkese, canlıda yalnızca Admin (diğerlerine 403). Başlamamış maçta 204 → undefined.
 export const getMatchStatistics = (id: number) =>
   request<MatchStatistics | undefined>(`/api/matches/${id}/statistics`)
+
+// İki takımın maç öncesi son 5 maçı (API-Football); yalnızca Admin (diğerlerine 403). Takım numarası yoksa 204 → undefined.
+export const getRecentForm = (id: number) =>
+  request<MatchRecentForm | undefined>(`/api/matches/${id}/recent-form`)
 
 // Bitmiş maçta oyuncu puanları (herkese açık); maç bitmediyse ya da puan henüz yoksa 204 → undefined.
 export const getMatchRatings = (id: number) =>

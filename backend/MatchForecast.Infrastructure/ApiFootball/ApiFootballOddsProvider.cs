@@ -326,8 +326,9 @@ public sealed class ApiFootballOddsProvider(
                 _ when own is { } a && opp is { } b => a > b ? "W" : a < b ? "L" : "D",
                 _ => null
             };
+            var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
             if (res is not null)
-                result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0));
+                result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp));
         }
         return result.OrderByDescending(m => m.Kickoff).ToList();
     }

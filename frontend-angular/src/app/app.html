@@ -216,6 +216,7 @@
               [error]="forecastState().error"
               [canRetry]="!isGuest()"
               [canReanalyze]="isAdmin()"
+              [showAdminData]="isAdmin()"
               [live]="selectedFresh()"
               [fetchedAt]="selectedFetchedAt()"
               [now]="now()"

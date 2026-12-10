@@ -168,6 +168,33 @@ export interface TeamMatchStats {
   expectedGoals: number | null
 }
 
+/**
+ * Takımın oynanmış resmi maçı (backend: TeamRecentMatch; API-Football). result takımın gözünden W/D/L; goalsFor/Against
+ * uzatma dahil. opponent / isHome / goals eski önbellek kayıtlarında null olabilir.
+ */
+export interface TeamRecentMatch {
+  kickoff: string
+  competition: string
+  result: 'W' | 'D' | 'L'
+  fixtureId: number
+  opponent: string | null
+  isHome: boolean | null
+  goalsFor: number | null
+  goalsAgainst: number | null
+}
+
+/** Bir takımın bu maçtan önceki son 5 resmi maçı, en yeni önce. */
+export interface TeamRecentForm {
+  team: string
+  last: TeamRecentMatch[]
+}
+
+/** GET /api/matches/{id}/recent-form: yalnızca Admin (diğerlerine 403). */
+export interface MatchRecentForm {
+  home: TeamRecentForm
+  away: TeamRecentForm
+}
+
 export interface MatchStatistics {
   home: TeamMatchStats
   away: TeamMatchStats

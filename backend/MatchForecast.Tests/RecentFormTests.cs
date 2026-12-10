@@ -38,6 +38,34 @@ public class RecentFormTests
         Assert.Equal((1501, 0), (matches[0].FixtureId, matches[1].FixtureId)); // son maçın kadrosundan teknik direktör için
     }
 
+    // Yöneticiye gösterilen son maçlar için rakip, saha ve skor takımın gözünden okunur.
+    [Fact]
+    public void ParseRecentMatches_ReadsOpponentSideAndScore()
+    {
+        var root = JsonDocument.Parse("""
+            { "response": [
+              { "fixture": { "id": 7, "date": "2026-11-22T19:00:00+03:00", "status": { "short": "FT" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 607, "name": "Konyaspor", "winner": false }, "away": { "id": 645, "name": "Beşiktaş", "winner": true } },
+                "goals": { "home": 2, "away": 4 } }
+            ] }
+            """).RootElement;
+
+        var m = Assert.Single(ApiFootballOddsProvider.ParseRecentMatches(root, 645));
+
+        Assert.Equal(("Konyaspor", (bool?)false, (int?)4, (int?)2, "W"), (m.Opponent, m.IsHome, m.GoalsFor, m.GoalsAgainst, m.Result));
+    }
+
+    // Maç öncesi tablo: maçın kendisi ve sonrası girmez; en yeni 5 maç.
+    [Fact]
+    public void Before_ExcludesThisMatch_AndTakesLastFive()
+    {
+        var recent = new[] { M(30, "W"), M(26, "D"), M(22, "W"), M(18, "L"), M(14, "W"), M(10, "W"), M(6, "L") };
+
+        var form = RecentForm.Before("Beşiktaş", recent, Day(30));
+
+        Assert.Equal(new[] { 26, 22, 18, 14, 10 }, form.Last.Select(m => m.Kickoff.Day));
+    }
+
     [Fact]
     public void Apply_IncludesFinishedMatchItself_AndUsesPreviousMatchForRest()
     {

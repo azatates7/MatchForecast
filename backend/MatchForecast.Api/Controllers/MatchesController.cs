@@ -244,6 +244,29 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Yalnızca Admin: ekranda "Yalnızca admin"
+     * etiketi ve notuyla gösterilir. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli);
+     * ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
+     */
+    [HttpGet("{id:int}/recent-form")]
+    public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, CancellationToken ct)
+    {
+        if (!User.IsInRole(RoleNames.Admin))
+            return Forbid();
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null)
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+        if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
+            return NoContent();
+
+        var home = odds.GetRecentMatchesAsync(homeId, ct);
+        var away = odds.GetRecentMatchesAsync(awayId, ct);
+        return Ok(new MatchRecentForm(
+            RecentForm.Before(match.HomeTeam, await home, match.Kickoff),
+            RecentForm.Before(match.AwayTeam, await away, match.Kickoff)));
+    }
+
+    /*
      * Bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç bitmediyse ya da puan
      * henüz yoksa 204. Önbellek 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
      */

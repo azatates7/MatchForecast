@@ -1,0 +1,37 @@
+@if (data(); as d) {
+  <section class="absences recent-form">
+    <h3 class="section-title">
+      {{ i18n.t('recentForm.title') }}
+      <span class="absence-tag market-admin-tag">{{ i18n.t('market.adminOnly') }}</span>
+    </h3>
+    <p class="absences-note">{{ i18n.t('recentForm.note') }}</p>
+    <div class="absences-grid">
+      @for (form of [d.home, d.away]; track form.team) {
+        <div class="absences-team">
+          <h4>{{ form.team }}</h4>
+          <ng-container *ngTemplateOutlet="rows; context: { $implicit: form.last }" />
+        </div>
+      }
+    </div>
+  </section>
+}
+
+<ng-template #rows let-matches>
+  @if (matches.length === 0) {
+    <p class="jobs-meta">{{ i18n.t('recentForm.empty') }}</p>
+  } @else {
+    <ol class="recent-form-list">
+      @for (m of matches; track m.fixtureId + '-' + m.kickoff) {
+        <li [title]="m.competition">
+          <span class="recent-form-date">{{ day(m.kickoff) }}</span>
+          <span class="recent-form-side" [attr.title]="m.isHome === null ? null : i18n.t(m.isHome ? 'recentForm.vsHome' : 'recentForm.vsAway')">
+            {{ m.isHome === null ? '' : m.isHome ? 'vs' : '@' }}
+          </span>
+          <span class="recent-form-opp">{{ m.opponent ?? m.competition }}</span>
+          <span class="recent-form-score">{{ m.goalsFor !== null && m.goalsAgainst !== null ? m.goalsFor + '-' + m.goalsAgainst : '' }}</span>
+          <span [class]="'form-result is-' + m.result" [title]="resultName(m.result)" [attr.aria-label]="resultName(m.result)">{{ resultLabel(m.result) }}</span>
+        </li>
+      }
+    </ol>
+  }
+</ng-template>

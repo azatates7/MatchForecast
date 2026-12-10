@@ -1287,6 +1287,13 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .absences-team h4 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .absences-team ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .absences-team li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+
+/* Son 5 maç (yalnızca Admin; etiket Piyasa bölümüyle aynı: market-admin-tag): tarih · saha · rakip · skor · sonuç rozeti; en yeni üstte. */
+.recent-form-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.recent-form-list li { display: grid; grid-template-columns: 2.6rem 1.1rem 1fr auto 1.15rem; align-items: center; gap: 0.45rem; font-size: 0.88rem; }
+.recent-form-date, .recent-form-side { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.recent-form-opp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-form-score { font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Oyuncu fotoğrafı: baş harfler her zaman altta; fotoğraf varsa üstünü kaplar, yüklenemezse gizlenir. */
 .absence-photo { position: relative; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-size: 0.68rem; font-weight: 700; }
 .absence-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--surface); }

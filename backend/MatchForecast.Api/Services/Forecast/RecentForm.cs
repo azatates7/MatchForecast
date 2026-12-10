@@ -30,4 +30,15 @@ public static class RecentForm
             ? new TeamForm(team, last5, null, null, null, null, lastDate, lastCompetition)
             : current with { Last5 = last5, LastMatchDate = lastDate, LastMatchCompetition = lastCompetition };
     }
+
+    /// <summary>
+    /// Yöneticiye gösterilen maç öncesi son maçlar: bu maçtan önce oynananlar, en yeni önce.
+    /// Bitmiş maç açılsa da maçın kendisi listeye girmez (maç öncesi tablo).
+    /// </summary>
+    /// <param name="team">Takımın fikstürdeki adı.</param>
+    /// <param name="recent">Takımın oynanmış maçları (API-Football).</param>
+    /// <param name="kickoff">Bu maçın başlama zamanı.</param>
+    /// <returns>Bu maçtan önceki son 5 maç.</returns>
+    public static TeamRecentForm Before(string team, IReadOnlyList<TeamRecentMatch> recent, DateTimeOffset kickoff) =>
+        new(team, recent.Where(m => m.Kickoff < kickoff - SameMatch).OrderByDescending(m => m.Kickoff).Take(5).ToList());
 }
