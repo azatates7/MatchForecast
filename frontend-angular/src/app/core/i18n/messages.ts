@@ -386,9 +386,9 @@ export const tr = {
   'admin.permission.deleteWarning': 'Bu yetki {n} role verilmiş; silinirse bu atamalar da kaldırılır.',
   'admin.permission.deleteHint': 'Onaylamak için anahtarı yazın: {key}',
 
-  'guest.notice': 'Misafir kullanıcı olarak yalnızca bugünün Türkiye Süper Lig maçlarını görüyorsun.',
+  'guest.notice': 'Misafir kullanıcı olarak yalnızca bugünün {league} maçlarını görüyorsun.',
   'guest.signIn': 'Tüm ligleri görmek için giriş yap',
-  'guest.noMatches': 'Şu an gösterilecek Süper Lig maçı yok. Bugün maç oynanmıyor ya da günün maçları tamamlanmış olabilir.',
+  'guest.noMatches': 'Şu an gösterilecek {league} maçı yok. Bugün maç oynanmıyor ya da günün maçları tamamlanmış olabilir.',
 
   'matches.aria': 'Maçlar',
   'matches.search': 'Takım veya lig ara',
@@ -1261,9 +1261,9 @@ export const en: Dict = {
   'admin.permission.deleteWarning': 'This permission is given to {n} roles; deleting it also removes these assignments.',
   'admin.permission.deleteHint': 'Type the key to confirm: {key}',
 
-  'guest.notice': "As a guest you only see today's Turkish Süper Lig matches.",
+  'guest.notice': "As a guest you only see today's {league} matches.",
   'guest.signIn': 'Sign in to see all leagues',
-  'guest.noMatches': "No Süper Lig matches to show right now. There may be no games today, or today's matches have already finished.",
+  'guest.noMatches': "No {league} matches to show right now. There may be no games today, or today's matches have already finished.",
 
   'matches.aria': 'Matches',
   'matches.search': 'Search team or league',

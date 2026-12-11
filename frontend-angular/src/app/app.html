@@ -103,7 +103,7 @@
           @if (isGuest()) {
             <div class="guest-notice" role="note">
               <svg class="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
-              <span>{{ i18n.t('guest.notice') }}</span>
+              <span>{{ i18n.t('guest.notice', { league: guestLeague() }) }}</span>
               <button type="button" class="link-btn" (click)="handleLogout()">{{ i18n.t('guest.signIn') }}</button>
             </div>
           }
@@ -116,7 +116,7 @@
               (input)="query.set($any($event.target).value)"
             />
           }
-          <!-- Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). -->
+          <!-- Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca tek lig döndürür). -->
           @if (!restricted() && isAdmin()) {
             <app-league-filter
               [options]="leagueOptions()"
@@ -176,7 +176,7 @@
             [selectedId]="selectedId()"
             [fetchedAt]="fetchedAt()"
             [now]="now()"
-            [emptyText]="favoritesFilter() ? i18n.t('matches.favoritesEmpty') : pickedFilter() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches') : undefined"
+            [emptyText]="favoritesFilter() ? i18n.t('matches.favoritesEmpty') : pickedFilter() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches', { league: guestLeague() }) : undefined"
             [analyzedIds]="visibleAnalyzed()"
             [showTeamIds]="isAdmin()"
             [favoriteIds]="favoriteMatches()"

@@ -141,6 +141,12 @@ export const pickState = (p: SettledPick): 'hit' | 'miss' | 'pending' => (p.hit 
 
 // Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin
 // aria-label'da). Türkçe büyük harf ("i" → "İ").
+/*
+ * Misafirin görebileceği ligin adı (API /api/me guestLeague: "Turkey / Süper Lig", Türkiye dışından "England / Premier League").
+ * Eski API alanı göndermezse Süper Lig. Mesajlarda {league} olarak kullanılır.
+ */
+export const guestLeagueName = (guestLeague?: string | null) => (guestLeague ?? 'Turkey / Süper Lig').split(' / ').pop() as string
+
 export const userInitials = (name?: string | null) =>
   (name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr')
 

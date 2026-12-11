@@ -1,4 +1,5 @@
 using System.Globalization;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
@@ -36,6 +37,8 @@ public sealed class MeController(AppDbContext db) : ControllerBase
                 && await db.Users.Where(x => x.Id == id).AnyAsync(AdminGuard.IsAdmin, ct);
         }
 
-        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired);
+        var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueKey(GuestAccess.IsAbroad(HttpContext)) : null;
+
+        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague);
     }
 }

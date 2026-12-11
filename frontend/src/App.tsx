@@ -21,7 +21,7 @@ import LanguageToggle from './components/LanguageToggle'
 import AdminPanel from './components/AdminPanel'
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { dayLabel, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './Home'
+import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
@@ -102,7 +102,7 @@ export default function App() {
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   const [meFailed, setMeFailed] = useState(false)
 
-  // Misafir: yalnızca bugünün Süper Lig maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
+  // Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
   const isGuest = me?.roles.includes('Guest') ?? false
   // "Tüm ligler" seçimi yalnızca Admin'e görünür; diğer kullanıcılarda liste hep tüm ligleri gösterir.
   const isAdmin = me?.roles.includes('Admin') ?? false
@@ -282,7 +282,7 @@ export default function App() {
     [searched, leagues])
 
   const pickedCount = useMemo(() => filtered.filter(m => picked.has(m.id)).length, [filtered, picked])
-  // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   const favoritesFilter = onlyFavorites && !restricted
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
@@ -675,7 +675,7 @@ export default function App() {
             {isGuest && (
               <div className="guest-notice" role="note">
                 <svg className="guest-notice-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
-                <span>{t('guest.notice')}</span>
+                <span>{t('guest.notice', { league: guestLeagueName(me?.guestLeague) })}</span>
                 <button type="button" className="link-btn" onClick={handleLogout}>{t('guest.signIn')}</button>
               </div>
             )}
@@ -688,7 +688,7 @@ export default function App() {
                 onChange={e => setQuery(e.target.value)}
               />
             )}
-            {/* Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca Süper Lig döndürür). */}
+            {/* Lig seçimi yalnızca Admin'e (misafirde API zaten yalnızca tek lig döndürür). */}
             {!restricted && isAdmin && (
               <LeagueFilter
                 options={leagueOptions}
@@ -743,7 +743,7 @@ export default function App() {
               onSelect={selectMatch}
               fetchedAt={fetchedAt}
               now={now}
-              emptyText={favoritesFilter ? t('matches.favoritesEmpty') : pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches') : undefined}
+              emptyText={favoritesFilter ? t('matches.favoritesEmpty') : pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches', { league: guestLeagueName(me?.guestLeague) }) : undefined}
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
               favoriteIds={favoriteMatches}

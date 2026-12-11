@@ -28,12 +28,15 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
     private const int MaxPopularCount = 10;
 
-    /// <summary>Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.</summary>
+    // Misafir Türkiye dışından bağlanıyorsa Süper Lig yerine Premier League görür (GuestAccess.IsAbroad).
+    private bool Abroad => GuestAccess.IsAbroad(HttpContext);
+
+    /// <summary>Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.</summary>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken ct)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct)));
+            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct), Abroad));
 
         var day = ParseDate(date);
         if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
@@ -54,7 +57,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         IReadOnlyList<MatchSummary> matches;
         if (GuestAccess.IsGuest(User))
-            matches = GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct));
+            matches = GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct), Abroad);
         else
         {
             var day = ParseDate(date);
@@ -172,7 +175,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var byId = matches.ToDictionary(m => m.Id);
         var eligible = ids.Where(id => byId.TryGetValue(id, out var m)
-                ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m))
+                ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m, Abroad))
                 : !guest)
             .ToList();
         var popular = eligible.Where(id => byId.TryGetValue(id, out var m) && DailyForecastJob.HasPopularTeam(m, popularTeams)).ToHashSet();
@@ -185,7 +188,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetPopular([FromQuery] string? date, [FromQuery] int? count, CancellationToken ct)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(clock.GetIstanbulToday(), ClampCount(count), ct)));
+            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(clock.GetIstanbulToday(), ClampCount(count), ct), Abroad));
 
         var day = ParseDate(date);
         if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
@@ -222,7 +225,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         return Ok(match);
@@ -235,7 +238,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         return Ok(await odds.GetEventsAsync(match, ct));
@@ -251,7 +254,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchStatistics>> GetStatistics(int id, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         var stats = await odds.GetStatisticsAsync(match, ct);
@@ -269,7 +272,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, [FromServices] IWeatherProvider geo, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
@@ -292,7 +295,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         var ratings = await odds.GetPlayerRatingsAsync(match, ct);
@@ -313,7 +316,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchSettlementResponse>> GetSettlement(int id, [FromServices] AppDbContext db, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         if (!MatchStatus.IsFinished(match.Status))
@@ -328,7 +331,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<MatchCoaches>> GetCoaches(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         IReadOnlyList<TeamLineup>? lineups = null;
@@ -356,7 +359,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     public async Task<ActionResult<LeagueStandings>> GetStandings(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(id, ct);
-        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         var standings = await odds.GetStandingsAsync(match, ct);
@@ -394,11 +397,11 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
     public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken ct)
     {
-        // Misafir yalnızca bugünün Süper Lig maçlarını analiz edebilir; diğerleri yokmuş gibi 404 döner (AI çağrılmaz).
+        // Misafir yalnızca bugünün izinli ligindeki (GuestAccess) maçları analiz edebilir; diğerleri yokmuş gibi 404 döner (AI çağrılmaz).
         if (GuestAccess.IsGuest(User))
         {
             var match = await odds.GetMatchAsync(id, ct);
-            if (match is null || !GuestAccess.IsAllowedToday(match))
+            if (match is null || !GuestAccess.IsAllowedToday(match, Abroad))
                 return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         }
 
@@ -501,7 +504,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (GuestAccess.IsGuest(User))
         {
             var match = await odds.GetMatchAsync(id, ct);
-            if (match is null || !GuestAccess.IsAllowedToday(match))
+            if (match is null || !GuestAccess.IsAllowedToday(match, Abroad))
                 return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         }
 

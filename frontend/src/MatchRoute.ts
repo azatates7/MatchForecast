@@ -1,6 +1,6 @@
 /*
  * Maç adresi: #match/<fikstürId>. Bağlantı paylaşılabilir; tarayıcının geri/ileri tuşu seçilen maçlar arasında gezer.
- * Router kullanılmaz; App hashchange'i dinler (#admin ile aynı yapı). Maçı görme yetkisini API denetler (ör. misafir yalnızca bugünün Süper Lig maçlarını açabilir), burası yalnızca adresi okur/yazar.
+ * Router kullanılmaz; App hashchange'i dinler (#admin ile aynı yapı). Maçı görme yetkisini API denetler (ör. misafir yalnızca bugünün izinli ligindeki maçları açabilir), burası yalnızca adresi okur/yazar.
  * Not: frontend-angular/src/app/core/match-route.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
 export const matchHash = (id: number) => `#match/${id}`

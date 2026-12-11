@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { dayLabel, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './core/home';
+import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
@@ -108,8 +108,9 @@ export class App {
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   private readonly meFailed = signal(false);
 
-  // Misafir: yalnızca bugünün Süper Lig maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
+  // Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları, tarih seçimi ve cache temizleme yok (API de aynı kuralları uygular).
   protected readonly isGuest = computed(() => this.me()?.roles.includes('Guest') ?? false);
+  protected readonly guestLeague = computed(() => guestLeagueName(this.me()?.guestLeague));
   // "Tüm ligler" seçimi yalnızca Admin'e görünür; diğer kullanıcılarda liste hep tüm ligleri gösterir.
   protected readonly isAdmin = computed(() => this.me()?.roles.includes('Admin') ?? false);
   // Rol bilgisi gelene kadar misafire kapalı alanlar (tarih okları, cache, lig filtresi) gösterilmez; misafir onları bir an bile görmesin.
@@ -228,7 +229,7 @@ export class App {
   });
 
   protected readonly pickedCount = computed(() => this.filtered().filter(m => this.picked().has(m.id)).length);
-  // Misafir popüler maç filtresini görmez (listesi zaten bugünün Süper Lig maçları; popüler seçimi diğer kullanıcılarınkinden
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden
   // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   protected readonly favoritesFilter = computed(() => this.onlyFavorites() && !this.restricted());
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.

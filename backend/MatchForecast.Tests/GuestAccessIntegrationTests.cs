@@ -23,7 +23,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 
-// Misafir kısıtları API tarafında uygulanır: yalnızca bugünün Süper Lig maçları, cache temizleme yok.
+// Misafir kısıtları API tarafında uygulanır: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları, cache temizleme yok.
 public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly MatchSummary SuperLig =
@@ -61,6 +61,31 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
          */
         odds.Verify(o => o.GetMatchesAsync(It.Is<DateOnly>(d => d != GuestAccess.Today), It.IsAny<CancellationToken>()), Times.Never);
         odds.Verify(o => o.GetMatchesAsync(GuestAccess.Today, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    [Theory]
+    [InlineData("GB", true, "Arsenal")]
+    [InlineData("TR", true, "Galatasaray")]
+    [InlineData("XX", true, "Galatasaray")]
+    [InlineData("GB", false, "Galatasaray")]
+    public async Task GetMatches_Guest_FromAbroad_ReturnsOnlyPremierLeague_WhenCloudflareHeaderIsTrusted(string country, bool trusted, string expected)
+    {
+        var odds = new Mock<IOddsProvider>();
+        odds.Setup(o => o.GetMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([SuperLig, PremierLeague]);
+        // Header'a yalnızca API'ye sadece Cloudflare üzerinden erişiliyorsa güvenilir; yoksa istemci ülkesini kendisi seçebilirdi.
+        var client = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(odds.Object);
+            services.Configure<RateLimitOptions>(o => o.TrustCloudflareHeader = trusted);
+        })).CreateAuthorizedClient(RoleNames.Guest);
+        client.DefaultRequestHeaders.Add(GuestAccess.CountryHeader, country);
+
+        var matches = await client.GetFromJsonAsync<List<MatchSummary>>("/api/matches");
+        var me = await client.GetFromJsonAsync<MeResponse>("/api/me");
+
+        Assert.Equal(expected, Assert.Single(matches!).HomeTeam);
+        Assert.Equal(expected == "Arsenal" ? "England / Premier League" : "Turkey / Süper Lig", me!.GuestLeague);
     }
 
     [Fact]

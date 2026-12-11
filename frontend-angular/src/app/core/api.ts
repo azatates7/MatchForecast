@@ -101,7 +101,7 @@ export async function loginWithGoogle(idToken: string): Promise<TwoFactorChallen
   return finishLogin(await postJson('/api/auth/google', { idToken }))
 }
 
-// Şifresiz misafir girişi: yalnızca bugünün Süper Lig maçları görülür (kısıtlar API'de).
+// Şifresiz misafir girişi: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları görülür (kısıtlar API'de).
 export async function loginAsGuest(): Promise<void> {
   saveSession(await readJson<TokenResponse>(await postJson('/api/auth/guest', {})))
 }

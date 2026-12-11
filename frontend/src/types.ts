@@ -338,6 +338,8 @@ export interface MeResponse {
   email?: string | null
   /** Admin ama 2FA kapalı: yönetim yetkileri 2FA açılana kadar verilmez, kurulum kutusu gösterilir */
   twoFactorRequired?: boolean
+  /** Misafirin görebileceği lig ("Turkey / Süper Lig", Türkiye dışından "England / Premier League"); misafir değilse null */
+  guestLeague?: string | null
 }
 
 /** API ile aynı kural: Admin her yetkiye sahiptir. Yalnızca görünüm içindir; asıl kontrol API'dedir. */
