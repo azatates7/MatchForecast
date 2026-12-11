@@ -231,6 +231,10 @@ export const getMatchRatings = (id: number) =>
 export const getMatchCoaches = (id: number) =>
   request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
+// Analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin; yalnızca Admin (accuracy.view). Kayıt yoksa 204 → undefined.
+export const getSavedForecast = (id: number) =>
+  request<ForecastResult | undefined>(`/api/matches/${id}/forecast/saved`)
+
 // Bitmiş maçta kayıtlı tahminin sonucu (seçenek seçenek tuttu / tutmadı); tahmin ya da skor yoksa 204 → undefined.
 export const getMatchSettlement = (id: number) =>
   request<MatchSettlement | undefined>(`/api/matches/${id}/settlement`)

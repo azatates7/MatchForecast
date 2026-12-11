@@ -4,7 +4,7 @@ namespace MatchForecast.Models.Response;
 /// Oyuncunun bu sezon takımında tüm turnuvalardaki toplam istatistiği (API-Football players?team=&amp;season=).
 /// </summary>
 /// <param name="PlayerId">API-Football oyuncu numarası; eksik oyuncu listesiyle (TeamAbsence.PlayerId) eşlenir.</param>
-/// <param name="Name">Oyuncunun adı (API'nin kısa adı, ör. "A. Şimşir").</param>
+/// <param name="Name">Oyuncunun adı; API'nin kısa adı firstname ile açılır (ör. "A. Şimşir" → "Aykut Şimşir"), açılamazsa kısa ad.</param>
 /// <param name="Appearances">Oynadığı maç sayısı.</param>
 /// <param name="Starts">İlk 11'de başladığı maç sayısı.</param>
 /// <param name="Minutes">Toplam süre (dakika).</param>

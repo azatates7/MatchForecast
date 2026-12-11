@@ -42,7 +42,6 @@ export default function RecentForm({ matchId }: { matchId: number }) {
   return (
     <section className="absences recent-form">
       <h3 className="section-title">{t('recentForm.title')}</h3>
-      <p className="absences-note">{t('recentForm.note')}</p>
       <div className="absences-grid">
         {[data.home, data.away].map(form => (
           <div key={form.team} className="absences-team">

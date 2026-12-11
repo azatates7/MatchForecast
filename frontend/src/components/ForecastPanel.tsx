@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { AbsenceReport, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
-import { createSecondHalf, getMatchCoaches } from '../api'
+import { createSecondHalf, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
@@ -29,6 +29,8 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
+  /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
+  canSeeSaved?: boolean
   /**
    * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
    * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
@@ -598,17 +600,22 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
   )
 }
 
-// Maç yorumunun altı: "İlk yarı Bayern %57 · muhtemel skor 1-0   Maç sonucu Bayern %71 · en olası 2-0" (skor sonuçla uyumlu)
-function PeriodSummaries({ f }: { f: ForecastResult }) {
+/*
+ * Öne çıkan tahmin kartının altında, iki sütunu kaplayan küçük kutu; dönem başına bir parça (skor sonuçla uyumlu):
+ * "İlk Yarı Beraberlik %44 · En Olası 0-0" / "Maç Sonucu Amed %53 · Muhtemel Skor 0-1".
+ */
+function PeriodBox({ f }: { f: ForecastResult }) {
   const { t, pct } = useI18n()
+  const periods = periodSummaries(f)
   const label = (o: 'home' | 'draw' | 'away') => (o === 'home' ? f.match.homeTeam : o === 'away' ? f.match.awayTeam : t('outcome.draw'))
+  if (periods.length === 0) return null
   return (
-    <p className="summary-periods">
-      {periodSummaries(f).map(p => (
-        <span key={p.period} className="summary-period">
-          <span className="summary-period-key">{t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime')}</span>
+    <p className="highlight-periods">
+      {periods.map(p => (
+        <span key={p.period} className="highlight-period">
+          <span className="highlight-period-key">{t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime')}</span>
           <strong>{label(p.outcome)} {pct(p.percent)}</strong>
-          {p.score && <span className="summary-period-score"> · {t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
+          {p.score && <span className="highlight-period-score"> · {t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
         </span>
       ))}
     </p>
@@ -616,7 +623,8 @@ function PeriodSummaries({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor), sağda
+ * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor, altında
+ * kartın altında ilk yarı / maç sonu kutusu), sağda
  * favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
  * katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
  */
@@ -667,6 +675,7 @@ function Highlight({ f }: { f: ForecastResult }) {
           </ul>
         </div>
       )}
+      <PeriodBox f={f} />
     </section>
   )
 }
@@ -729,9 +738,6 @@ function ForecastLoading() {
   )
 }
 
-// Ayrıntılar bölümü geniş ekranda açık, telefonda (≤ 760px, liste çekmecesiyle aynı sınır) kapalı başlar.
-const detailsOpenByDefault = () => !window.matchMedia?.('(max-width: 760px)').matches
-
 // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
 function ShareLink({ id }: { id: number }) {
   const { t } = useI18n()
@@ -749,7 +755,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
   const { t, pct, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -757,7 +763,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   // Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
   // bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
   const [coaches, setCoaches] = useState<MatchCoaches | null>(null)
-  const [detailsOpen] = useState(detailsOpenByDefault)
+  // Analizi kapalı maçta (bitti, 60. dk geçti…) Admin'in istediği kayıtlı son tahmin, maç numarasıyla (maç değişince geçersiz).
+  // f null: kayıt yok; loading: istek sürüyor.
+  const [savedState, setSavedState] = useState<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null)
   const coachMatchId = match?.id
   const started = !!match && match.status !== 'NS' && match.status !== 'TBD'
   useEffect(() => {
@@ -795,11 +803,16 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
     )
   }
 
-  const summary = forecast ? loc(forecast.summary) : ''
   const score = live ? liveScore(match) : null
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
   const closed = analysisClosed(match, now ?? Date.now())
   const retryable = canRetry && !closed
+  const savedFor = savedState?.id === match.id ? savedState : null
+  const saved = closed && savedFor?.f ? savedFor.f : null
+  // Gösterilen tahmin: açık maçta güncel tahmin, kapalı maçta (yalnızca Admin isterse) kayıtlı son tahmin.
+  const shown = closed ? saved : forecast
+  const dateTime = (iso: string) => new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const summary = shown ? loc(shown.summary) : ''
   // Bitmiş maç: saat yerine skor, altında "MS" ve İY skoru (canlı durumundan bağımsız; bağlantıyla açılan maçta da).
   const final = finalScore(match)
   const weather = forecast?.weather ?? null
@@ -877,6 +890,17 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {closed === 'finished' && <PlayerRatings match={match} />}
       {closed === 'finished' && <ForecastSettlement match={match} />}
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
+      {/* Admin: kapalı maçta kayıtlı son tahmin istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). */}
+      {closed && canSeeSaved && (!savedFor || savedFor.loading) && (
+        <button type="button" className="link-btn" disabled={!!savedFor?.loading} onClick={() => {
+          const id = match.id
+          setSavedState({ id, f: null, loading: true })
+          const done = (f: ForecastResult | null) => setSavedState(cur => (cur?.id === id ? { id, f, loading: false } : cur))
+          getSavedForecast(id).then(r => done(r ?? null), () => done(null))
+        }}>{t(savedFor?.loading ? 'forecast.saved.loading' : 'forecast.saved.show')}</button>
+      )}
+      {closed && savedFor && !savedFor.loading && !savedFor.f && <p className="note">{t('forecast.saved.none')}</p>}
+      {closed && saved && <p className="prematch-note">{t('forecast.saved.note', { time: dateTime(saved.generatedAt) })}</p>}
 
       {!closed && forecast && <SecondHalf match={match} forecast={forecast} onUpdate={onForecastUpdate} />}
 
@@ -890,16 +914,16 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         </div>
       )}
 
-      {!closed && forecast && (
+      {shown && (
         <>
-          {forecast.preMatchRefreshAt
-            ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(forecast.preMatchRefreshAt) })}</p>
-            : updatedBeforeMatch(forecast) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(forecast.generatedAt) })}</p>}
+          {!closed && (shown.preMatchRefreshAt
+            ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(shown.preMatchRefreshAt) })}</p>
+            : updatedBeforeMatch(shown) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(shown.generatedAt) })}</p>)}
           {summary && <p className="summary">{summary}</p>}
-          <PeriodSummaries f={forecast} />
-          <Highlight f={forecast} />
+          <Highlight f={shown} />
 
-          <details className="forecast-details" open={detailsOpen}>
+          {/* Maç ayrıntıları kapalı başlar ("Ayrıntılar için tıklayın"); açınca bağlam, son maçlar, hakem, eksikler, kadrolar. */}
+          <details className="forecast-details" key={shown.match.id}>
             <summary>
               <span className="forecast-details-text">
                 <span className="forecast-details-title">{t('details.title')}</span>
@@ -910,20 +934,20 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                 <span className="when-open">{t('details.hide')}</span>
               </span>
             </summary>
-            {forecast.absences && <MatchContext match={forecast.match} report={forecast.absences} />}
-            <RecentForm matchId={forecast.match.id} />
-            {forecast.absences?.referee && <Referee referee={forecast.absences.referee} country={forecast.match.refereeCountry ?? match?.refereeCountry ?? forecast.absences.referee.country} />}
-            {forecast.absences && <Absences match={forecast.match} report={forecast.absences} />}
-            <Lineups lineups={matchLineups(forecast)} />
+            {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
+            <RecentForm matchId={shown.match.id} />
+            {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} />}
+            {shown.absences && <Absences match={shown.match} report={shown.absences} />}
+            <Lineups lineups={matchLineups(shown)} />
           </details>
 
 
-          <Outcomes f={forecast} />
-          {forecast.market && <Market m={forecast.market} />}
+          <Outcomes f={shown} />
+          {shown.market && <Market m={shown.market} />}
 
-          <h3 className="section-title">{t('forecast.top', { n: forecast.predictions.length })}</h3>
+          <h3 className="section-title">{t('forecast.top', { n: shown.predictions.length })}</h3>
           <ol className="picks">
-            {forecast.predictions.map(p => (
+            {shown.predictions.map(p => (
               <li key={`${p.market}-${p.selection}`} className="pick">
                 <span className="pick-rank">{p.rank}</span>
                 <div className="pick-body">
@@ -943,12 +967,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             ))}
           </ol>
 
-          <StatsTable stats={forecast.stats} />
+          <StatsTable stats={shown.stats} />
 
           <footer className="forecast-foot">
-            <span>{t(absenceFootnote(forecast.absences))}</span>
+            <span>{t(absenceFootnote(shown.absences))}</span>
             <span className="forecast-actions">
-              <ShareLink id={forecast.match.id} />
+              <ShareLink id={shown.match.id} />
               {canReanalyze && !closed && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
             </span>
           </footer>

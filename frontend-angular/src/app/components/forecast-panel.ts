@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { ForecastResult, MatchCoaches, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
-import { getMatchCoaches } from '../core/api';
+import { getMatchCoaches, getSavedForecast } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
@@ -118,9 +118,8 @@ export class ForecastPanel {
 
   /*
    * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): favoriyi üstün kılan en belirgin 3 bilgi (veri ve metin core/absences).
-   * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; telefonda (≤ 760px) kapalı başlar.
+   * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; kapalı başlar.
    */
-  protected readonly detailsOpen = !globalThis.matchMedia?.('(max-width: 760px)').matches;
 
   // Öne çıkan tahmin kartı: olasılık halkası (yarıçap, core/home ringDash) ve "Muhtemel skor 2-1 · 10 tahminin en güçlüsü".
   protected readonly ringR = 30;
@@ -233,6 +232,8 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
+  /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
+  readonly canSeeSaved = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.
@@ -244,6 +245,27 @@ export class ForecastPanel {
     return m ? analysisClosed(m, this.now() ?? Date.now()) : null;
   });
   protected readonly retryable = computed(() => this.canRetry() && !this.closed());
+
+  /*
+   * Analizi kapalı maçta Admin'in istediği kayıtlı son tahmin, maç numarasıyla (maç değişince geçersiz); f null: kayıt yok.
+   * Gösterilen tahmin (shown): açık maçta güncel tahmin, kapalı maçta kayıtlı tahmin (istendiyse). React: ForecastPanel savedState.
+   */
+  private readonly savedState = signal<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null);
+  protected readonly savedFor = computed(() => {
+    const s = this.savedState();
+    return s && s.id === this.match()?.id ? s : null;
+  });
+  protected readonly shown = computed(() => (this.closed() ? this.savedFor()?.f ?? null : this.forecast()));
+
+  protected loadSaved(id: number) {
+    this.savedState.set({ id, f: null, loading: true });
+    const done = (f: ForecastResult | null) => this.savedState.update(cur => (cur?.id === id ? { id, f, loading: false } : cur));
+    getSavedForecast(id).then(r => done(r ?? null), () => done(null));
+  }
+
+  protected dateTime(iso: string): string {
+    return new Date(iso).toLocaleString(this.i18n.locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
 
   protected closedNote(c: AnalysisClosed): string {
     return this.i18n.t(`forecast.closed.${c}`);

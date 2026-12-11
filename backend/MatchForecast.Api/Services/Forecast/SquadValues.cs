@@ -8,8 +8,9 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Kulüplerin toplam kadro piyasa değeri (euro), statik dosyadan: Data/squad-values.json (derlemeye gömülü kaynak).
- * - Yalnızca UEFA turnuvalarında (lig adında "UEFA") kullanılır: farklı liglerden takımların genel kalite farkını gösterir.
- *   Değer tahmin prompt'una (form satırı) ve ekrana (takım adının altı, Maç bağlamı) girer. AI / arama çağrısı yok.
+ * - Ekranda (Maç bağlamı) dosyada bulunan her takımda gösterilir.
+ *   Tahmin prompt'una yalnızca UEFA turnuvalarında (lig adında "UEFA") girer: orada farklı liglerden takımların genel kalite farkını gösterir (ForecastPrompt).
+ *   AI / arama çağrısı yok.
  * - Eşleştirme takım adıyla (Normalize): büyük-küçük harf, Türkçe / aksanlı harfler, noktalama, FC / SC / AC gibi ekler
  *   ve yıllar (1899, 05) yok sayılır; API-Football adı farklıysa dosyada aliases'a eklenir. Bulunamayan takımda değer yok.
  * - Dosya elle güncellenir; değişiklik yeniden derleme / dağıtımla gelir. Önbellekteki tahminler gösterilirken de uygulanır
@@ -42,13 +43,11 @@ public static class SquadValues
     public static int Count => Values.Value.Count;
 
     /*
-     * UEFA maçında iki takımın kadro değerini rapordaki form satırlarına yazar; takımın form satırı yoksa yalnızca değeri
-     * taşıyan satır eklenir (ev sahibi önce). UEFA dışı maçta ya da iki takım da dosyada yoksa rapor olduğu gibi döner.
+     * İki takımın kadro değerini rapordaki form satırlarına yazar; takımın form satırı yoksa yalnızca değeri taşıyan satır
+     * eklenir (ev sahibi önce). İki takım da dosyada yoksa rapor olduğu gibi döner.
      */
     public static AbsenceReport? Apply(MatchSummary match, AbsenceReport? report)
     {
-        if (!IsUefaCompetition(match))
-            return report;
         var (home, away) = (Find(match.HomeTeam), Find(match.AwayTeam));
         if (home is null && away is null)
             return report;

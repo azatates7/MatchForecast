@@ -44,13 +44,13 @@ describe('forecastReasons', () => {
       // Alan lideri (az oynasa da) rolüyle ve önce yazılır.
       'FK Jablonec kilit oyuncularından yoksun: T. Sobotka (en çok top kesen), J. Hübschman',
       'Son 5 maçını kazandı',
-      'İç sahada son 4 maçta 3G 1B 0M',
+      'İç sahada son 4 maçta 3 galibiyet, 1 beraberlik', // sıfır olan sonuç yazılmaz
     ]);
     // Eksik Şimşir formdaki oyuncu sayılmaz; sıradaki Onuachu seçilir.
     expect(forecastReasons(forecast({ home: 57, draw: 25, away: 18 }, {
       players: [{ team: 'Trabzonspor', player: 'A. Şimşir', status: 'Injured', playerId: 1 }],
       form: [form('Trabzonspor', 'WDWLW', { keyPlayers: [key(1, 'A. Şimşir', 15, 6, 3), key(2, 'P. Onuachu', 12, 9, 2)] })],
-    })).map(r => reasonText(r, t))).toEqual(['P. Onuachu sezonda 9 gol, 2 asist']);
+    })).map(r => reasonText(r, t))).toEqual(['P. Onuachu (Trabzonspor) sezonda 9 gol, 2 asist']);
   });
 
   it('shows nothing when no data favours the team', () => {
@@ -64,6 +64,16 @@ describe('forecastReasons', () => {
     });
 
     expect(forecastReasons(f).map(r => r.kind)).toEqual(['draws', 'draws', 'formClose']);
+  });
+
+  it('writes the form gap with team names and full words', () => {
+    const f = forecast({ home: 20, draw: 27, away: 53 }, {
+      players: [],
+      form: [form('Trabzonspor', 'LLLWL'), form('FK Jablonec', 'WDWLW')],
+    });
+
+    expect(forecastReasons(f).map(r => reasonText(r, t))).toContain(
+      'Son 5 maç: FK Jablonec 3 galibiyet, 1 beraberlik, 1 mağlubiyet · Trabzonspor 1 galibiyet, 4 mağlubiyet');
   });
 });
 

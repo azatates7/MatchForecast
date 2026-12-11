@@ -113,8 +113,8 @@ public sealed record RefereeInfo(
  * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
  *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce
  *   değilse atılır.
- * - SquadValueEur: kadronun toplam piyasa değeri (euro). Yalnızca UEFA turnuvalarında, statik dosyadan (SquadValues,
- *   Data/squad-values.json); takım dosyada yoksa null.
+ * - SquadValueEur: kadronun toplam piyasa değeri (euro), statik dosyadan (SquadValues, Data/squad-values.json); takım dosyada
+ *   yoksa null. Ekranda her ligde gösterilir, tahmin prompt'una yalnızca UEFA turnuvalarında girer.
  * - Recent: Last5'in maçları (rakip, saha, skor; en yeni önce). API-Football (RecentForm); Gemini formunda ve eski kayıtlarda null.
  *   Prompt'ta harf dizisi yerine "G 3-1 Samsunspor (iç saha)" biçiminde yazılır.
  * - PreviousMeeting: eleme turunda iki takımın aynı turnuvadaki önceki karşılaşması (iki ayaklı eşleşmenin ilk maçı), takımın

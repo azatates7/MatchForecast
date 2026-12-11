@@ -83,12 +83,14 @@ public class ForecastPromptTests
     }
 
     [Fact]
-    public void BuildUser_WritesSquadValue_InMillionEuros()
+    public void BuildUser_WritesSquadValue_InMillionEuros_OnlyForUefa()
     {
         var form = new[] { new TeamForm("Galatasaray", "WWDLW", null, null, null, null, SquadValueEur: 312_500_000) };
-        var prompt = ForecastPrompt.BuildUser(Match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form));
+        var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form);
+        var uefa = Match with { League = "UEFA Champions League", Country = "World" };
 
-        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; kadro piyasa değeri 312,5 milyon €.", Lines(prompt));
+        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G; kadro piyasa değeri 312,5 milyon €.", Lines(ForecastPrompt.BuildUser(uefa, report)));
+        Assert.Contains("- Galatasaray: son 5 maç (en yeni önce) G G B M G.", Lines(ForecastPrompt.BuildUser(Match, report)));
     }
 
     [Fact]

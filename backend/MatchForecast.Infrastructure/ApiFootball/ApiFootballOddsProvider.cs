@@ -542,8 +542,9 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * response[] { player { id, name }, statistics[] { team { id }, games { appearences, lineups, minutes, rating },
-     * goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski
+     * response[] { player { id, name, firstname }, statistics[] { team { id }, games { appearences, lineups, minutes, rating },
+     * goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Kısaltılmış ad firstname ile açılır ("G. Orban" → "Gyula Orban", CoachName).
+     * Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski
      * takımınınkiler sayılmaz). Puan, maç sayısına göre ağırlıklı ortalamadır. Hiç maçı olmayan oyuncu atlanır.
      */
     public static IEnumerable<PlayerSeasonStats> ParsePlayerSeasonStats(JsonElement root, int teamId)
@@ -594,7 +595,7 @@ public sealed class ApiFootballOddsProvider(
                     dribbles += OptionalInt(dr, "success") ?? 0;
             }
             if (apps > 0)
-                yield return new PlayerSeasonStats(id, name.Trim(), apps, starts, minutes, goals, assists,
+                yield return new PlayerSeasonStats(id, CoachName(name, OptionalString(p, "firstname")) ?? name.Trim(), apps, starts, minutes, goals, assists,
                     rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles);
         }
     }

@@ -578,7 +578,10 @@
         },
         {
           "name": "Amedspor",
-          "eur": 31800000
+          "eur": 31800000,
+          "aliases": [
+            "Amed"
+          ]
         },
         {
           "name": "Gaziantep FK",

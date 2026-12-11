@@ -188,12 +188,12 @@ public class RecentFormTests
         Assert.Equal(new[] { TeamRecentMatch.Home, TeamRecentMatch.Bus, TeamRecentMatch.Plane, TeamRecentMatch.Bus, null }, travel);
     }
 
-    // players?team=&season=: yalnızca bu takımın satırları toplanır; puan maç sayısına göre ağırlıklı.
+    // players?team=&season=: yalnızca bu takımın satırları toplanır; puan maç sayısına göre ağırlıklı; kısa ad açılır.
     [Fact]
     public void ParsePlayerSeasonStats_SumsTeamRows_WeightedRating()
     {
         var root = JsonDocument.Parse("""
-            { "response": [ { "player": { "id": 9, "name": "A. Şimşir" }, "statistics": [
+            { "response": [ { "player": { "id": 9, "name": "A. Şimşir", "firstname": "Aykut Can" }, "statistics": [
                 { "team": { "id": 998 }, "games": { "appearences": 10, "lineups": 9, "minutes": 800, "rating": "7.400000" }, "goals": { "total": 4, "assists": 2 },
                   "tackles": { "total": 14, "blocks": 2, "interceptions": 6 }, "dribbles": { "attempts": 20, "success": 11 } },
                 { "team": { "id": 998 }, "games": { "appearences": 5, "lineups": 5, "minutes": 450, "rating": "7.100000" }, "goals": { "total": 2, "assists": null } },
@@ -202,6 +202,7 @@ public class RecentFormTests
 
         var p = Assert.Single(ApiFootballOddsProvider.ParsePlayerSeasonStats(root, 998));
 
+        Assert.Equal("Aykut Şimşir", p.Name); // kısaltılmış ad firstname'in ilk adıyla açılır
         Assert.Equal((15, 14, 1250, 6, 2, (double?)7.3), (p.Appearances, p.Starts, p.Minutes, p.Goals, p.Assists, p.Rating));
         Assert.Equal((14, 6, 11), (p.Tackles, p.Interceptions, p.Dribbles));
     }

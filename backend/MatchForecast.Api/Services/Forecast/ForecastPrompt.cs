@@ -173,7 +173,8 @@ public static class ForecastPrompt
                 if (f.VenueGoalsAgainst is { } ga) goals.Add($"{N(ga)} yedi");
                 parts.Add($"{venue} maç başına {string.Join(", ", goals)}{(f.VenueMatches is { } m ? $" ({m} maç)" : "")}");
             }
-            if (f.SquadValueEur is { } value)
+            // Kadro değeri yalnızca UEFA maçında: lig içinde sıra ve form daha belirleyici, değer yanıltıcı olabilir.
+            if (f.SquadValueEur is { } value && SquadValues.IsUefaCompetition(match))
                 parts.Add($"kadro piyasa değeri {(value / 1_000_000d).ToString("0.#", tr)} milyon €");
             // Yalnızca dinlenme bilgisi olan takım form satırına girmez (o bilgi AppendRest'te).
             if (parts.Count > 0)

@@ -1,7 +1,6 @@
 @if (data(); as d) {
   <section class="absences recent-form">
     <h3 class="section-title">{{ i18n.t('recentForm.title') }}</h3>
-    <p class="absences-note">{{ i18n.t('recentForm.note') }}</p>
     <div class="absences-grid">
       @for (form of [d.home, d.away]; track form.team) {
         <div class="absences-team">

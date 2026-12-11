@@ -387,7 +387,7 @@ public sealed class ForecastService(
      */
     private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
         IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null) =>
-        // UEFA maçlarında kadro değeri statik dosyadan (SquadValues) form satırına eklenir.
+        // Kadro değeri statik dosyadan (SquadValues) form satırına eklenir; prompt'a yalnızca UEFA maçlarında girer.
         SquadValues.Apply(match, ApplyApiForm(match, report, home, away, standings));
 
     private static AbsenceReport? ApplyApiForm(MatchSummary match, AbsenceReport? report,
@@ -665,7 +665,7 @@ public sealed class ForecastService(
 
     // Önbellekteki tahmin kadro değerleri dosyası güncellenmeden önce üretilmiş olabilir: gösterilirken dosyadan uygulanır.
     private static ForecastResult WithSquadValues(ForecastResult cached) =>
-        SquadValues.IsUefaCompetition(cached.Match) ? cached with { Absences = SquadValues.Apply(cached.Match, cached.Absences) } : cached;
+        cached with { Absences = SquadValues.Apply(cached.Match, cached.Absences) };
 
     // "O. Buruk" biçimi: harf + nokta + boşluk ile başlayan ad.
     public static bool IsAbbreviated(string? name) =>

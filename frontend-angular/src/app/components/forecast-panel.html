@@ -1,5 +1,5 @@
 @let m = match();
-@let f = forecast();
+@let f = shown();
 
 @if (!m && (loading() || error())) {
   <!-- Bağlantıyla açılan maç: bilgisi tahminle gelir; o ana kadar yükleniyor/hata mesajı gösterilir. -->
@@ -27,7 +27,7 @@
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
       <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
-      @let teams = sides(m, f);
+      @let teams = sides(m, forecast());
       <h2 class="fixture-board" [attr.aria-label]="m.homeTeam + ' – ' + m.awayTeam">
         @for (t of teams; track $index; let first = $first) {
           <span class="fixture-side">
@@ -43,7 +43,7 @@
               }
             </a>
             <span class="fixture-team-name">{{ t.name }}</span>
-            @if (f || coaches()) {
+            @if (forecast() || coaches()) {
               <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
                 @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
               </span>
@@ -127,6 +127,19 @@
         }
       }
       <p class="note">{{ closedNote(c) }}</p>
+      <!-- Admin: kapalı maçta kayıtlı son tahmin istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). -->
+      @let sv = savedFor();
+      @if (canSeeSaved() && (!sv || sv.loading)) {
+        <button type="button" class="link-btn" [disabled]="!!sv?.loading" (click)="loadSaved(m.id)">
+          {{ i18n.t(sv?.loading ? 'forecast.saved.loading' : 'forecast.saved.show') }}
+        </button>
+      }
+      @if (sv && !sv.loading && !sv.f) {
+        <p class="note">{{ i18n.t('forecast.saved.none') }}</p>
+      }
+      @if (sv?.f; as sf) {
+        <p class="prematch-note">{{ i18n.t('forecast.saved.note', { time: dateTime(sf.generatedAt) }) }}</p>
+      }
     }
 
     @if (closed() ? null : forecast(); as fc) {
@@ -154,28 +167,16 @@
       </div>
     }
 
-    @if (f && !closed()) {
-      @if (f.preMatchRefreshAt) {
+    <!-- Açık maçta güncel tahmin, kapalı maçta (yalnızca Admin isterse) kayıtlı son tahmin (shown). -->
+    @if (f) {
+      @if (!closed() && f.preMatchRefreshAt) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
-      } @else if (updatedBeforeMatch(f)) {
+      } @else if (!closed() && updatedBeforeMatch(f)) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchUpdated', { time: checkedAt(f.generatedAt) }) }}</p>
       }
       @if (i18n.loc(f.summary); as summary) {
         <p class="summary">{{ summary }}</p>
       }
-      <!-- Dönem özetleri: en olası sonuç ve skor -->
-      <p class="summary-periods">
-        @for (p of periodSummaries(f); track p.period) {
-          <span class="summary-period">
-            <span class="summary-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'outcome.firstHalf' : 'outcome.fullTime') }}</span>
-            <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
-            @if (p.score) {
-              <span class="summary-period-score"> · {{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
-            }
-          </span>
-        }
-      </p>
-
       <!--
         Tek kart (paylaşılan alan): solda öne çıkan tahmin (olasılık halkası, muhtemel skor), sağda favorinin gerekçesi ("Juventus neden favori?") simgeli
         en belirgin 3 bilgi; Paylaş başlık satırında. Dar ekranda alt alta. React: ForecastPanel içindeki Highlight.
@@ -223,12 +224,27 @@
               </ul>
             </div>
           }
+          <!-- İlk yarı / maç sonu kutusu: "İlk Yarı Beraberlik %44 · En Olası 0-0", "Maç Sonucu Amed %53 · Muhtemel Skor 0-1" -->
+          @let periods = periodSummaries(f);
+          @if (periods.length > 0) {
+            <p class="highlight-periods">
+              @for (p of periods; track p.period) {
+                <span class="highlight-period">
+                  <span class="highlight-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime') }}</span>
+                  <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
+                  @if (p.score) {
+                    <span class="highlight-period-score"> · {{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
+                  }
+                </span>
+              }
+            </p>
+          }
         </section>
       }
 
 
-      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde (telefonda kapalı başlar). -->
-      <details class="forecast-details" [open]="detailsOpen">
+      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; kapalı başlar ("Ayrıntılar için tıklayın"). -->
+      <details class="forecast-details">
       <summary>
         <span class="forecast-details-text">
           <span class="forecast-details-title">{{ i18n.t('details.title') }}</span>

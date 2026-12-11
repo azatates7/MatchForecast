@@ -3,7 +3,7 @@ using MatchForecast.Models.Response;
 
 namespace MatchForecast.Tests;
 
-// Kadro değerleri statik dosyadan (Data/squad-values.json); yalnızca UEFA maçlarında, ad eşleştirmesiyle.
+// Kadro değerleri statik dosyadan (Data/squad-values.json), ad eşleştirmesiyle; ekranda her ligde, prompt'ta yalnızca UEFA'da.
 public class SquadValuesTests
 {
     private static MatchSummary Uefa(string home, string away) =>
@@ -28,6 +28,7 @@ public class SquadValuesTests
     [InlineData("FC Koln", 154_100_000L)]
     [InlineData("Paris Saint Germain", 1_360_000_000L)]
     [InlineData("Inter", 730_300_000L)]
+    [InlineData("Amed", 31_800_000L)] // API-Football adı; dosyada Amedspor
     [InlineData("LASK Linz", null)] // dosyada yok: değer gösterilmez
     public void Find_MatchesApiFootballNames(string team, long? expected) =>
         Assert.Equal(expected, SquadValues.Find(team));
@@ -40,7 +41,7 @@ public class SquadValuesTests
     }
 
     [Fact]
-    public void Apply_AddsValues_OnlyForUefa_KeepingExistingForm()
+    public void Apply_AddsValues_InAnyCompetition_KeepingExistingForm()
     {
         var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null,
             [new TeamForm("LASK Linz", "WWDLW", 3, null, null, null)]);
@@ -51,8 +52,9 @@ public class SquadValuesTests
         Assert.Equal(("WWDLW", (long?)null), (form[0].Last5, form[0].SquadValueEur)); // LASK dosyada yok
         Assert.Equal(261_000_000L, form[1].SquadValueEur);
 
-        var league = Uefa("Galatasaray", "Fenerbahçe") with { League = "Süper Lig", Country = "Turkey" };
-        Assert.Same(report, SquadValues.Apply(league, report));
+        var league = Uefa("Çorum FK", "Amed") with { League = "Süper Lig", Country = "Turkey" };
+        var leagueForm = SquadValues.Apply(league, null)!.Form!;
+        Assert.Equal(new long?[] { 61_700_000L, 31_800_000L }, leagueForm.Select(f => f.SquadValueEur));
         Assert.Null(SquadValues.Apply(Uefa("LASK Linz", "Sturm Graz"), null)); // iki takım da yok: değişmez
     }
 }

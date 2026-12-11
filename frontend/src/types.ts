@@ -670,7 +670,7 @@ export interface TeamForm {
   venueGoalsAgainst: number | null
   lastMatchDate?: string | null
   lastMatchCompetition?: string | null
-  /** Kadronun toplam piyasa değeri (euro, backend'deki statik liste); yalnızca UEFA turnuvalarında, yoksa null. */
+  /** Kadronun toplam piyasa değeri (euro, backend'deki statik liste); takım listede yoksa null. */
   squadValueEur?: number | null
   /** Bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman) maç öncesi son en çok 5 sonuç, en yeni önce. */
   venueForm?: string | null

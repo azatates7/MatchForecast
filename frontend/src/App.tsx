@@ -778,6 +778,7 @@ export default function App() {
                 onRetry={() => selectedId && analyze(selectedId, true)}
                 canRetry={!isGuest}
                 canReanalyze={isAdmin}
+                canSeeSaved={hasPermission(me, 'accuracy.view')}
                 live={selectedFresh}
                 onForecastUpdate={setForecast}
                 fetchedAt={selectedFetchedAt}

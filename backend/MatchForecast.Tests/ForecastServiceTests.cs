@@ -209,7 +209,11 @@ public class ForecastServiceTests
 
         Assert.Contains("- Inter: L. Martinez (cezalı, Kırmızı kart cezası)", userPrompt);
         Assert.Contains("- Milan: açıklanan eksik yok", userPrompt);
-        Assert.Same(report, result.Absences); // ekranda gösterilmek üzere sonuçta da döner
+        // Ekranda gösterilmek üzere sonuçta da döner; kadro değerleri (SquadValues, her ligde) form satırına eklenir.
+        Assert.Same(report.Players, result.Absences!.Players);
+        Assert.Same(report.Sources, result.Absences.Sources);
+        Assert.Equal(new[] { ("Inter", (long?)730_300_000), ("Milan", 474_350_000) },
+            result.Absences.Form!.Select(f => (f.Team, f.SquadValueEur)));
     }
 
     [Fact]

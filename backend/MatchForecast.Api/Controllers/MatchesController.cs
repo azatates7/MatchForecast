@@ -410,6 +410,26 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(ForViewer(result));
     }
 
+    /// <summary>
+    /// Maçın kayıtlı son tahminini döner (önbellek, yoksa veritabanı); analizi kapalı maçta da (bitti, 60. dk geçti, ertelendi).
+    /// </summary>
+    /// <remarks>
+    /// Yalnızca accuracy.view yetkisi (Admin): normal akışta kapalı maçta eski analiz gösterilmez.
+    /// AI çağrılmaz, günlük hakka sayılmaz. Kayıt yoksa 204.
+    /// </remarks>
+    /// <param name="id">Maç numarası.</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Kayıtlı tahmin ya da 204</returns>
+    [HttpGet("{id:int}/forecast/saved")]
+    [RequirePermission(PermissionKeys.AccuracyView)]
+    public async Task<ActionResult<ForecastResult>> GetSavedForecast(int id, CancellationToken ct)
+    {
+        var saved = await forecastService.GetStoredForecastAsync(id, ct);
+        if (saved is null)
+            return NoContent();
+        return Ok(ForViewer(saved with { Absences = SquadValues.Apply(saved.Match, saved.Absences) }));
+    }
+
     /*
      * Günlük hakka sayılır mı:
      * - Yenileme (yeni analiz üretir) her zaman sayılır.

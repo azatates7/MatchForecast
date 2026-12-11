@@ -239,7 +239,7 @@ export interface TeamContext {
   restDays: number | null
   previousCompetition: string | null
   congested: boolean
-  /** Kadro piyasa değeri (euro); yalnızca UEFA turnuvalarında. */
+  /** Kadro piyasa değeri (euro); dosyada (squad-values.json) bulunan takımlarda. */
   squadValue: number | null
 }
 
@@ -348,7 +348,7 @@ export function shortName(name: string): string {
 }
 
 /**
- * Maç yorumunun altındaki özet: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve o sonuçla uyumlu
+ * Öne çıkan tahmin kartındaki dönem kutusu: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve o sonuçla uyumlu
  * skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
  * Tek skorların en olasısı çoğu zaman sonuçla çelişir: ilk yarıda 0-0 tek başına en olası skordur (~%25-30) ama ev sahibinin
  * kazanma olasılığı 1-0, 2-0, 2-1... skorlarına dağılır ve toplamda daha yüksektir ("Bayern %57 · en olası 0-0"). Bu yüzden
@@ -484,7 +484,7 @@ export type ForecastReason =
   | { kind: 'rivalKeyAbsence'; rival: string; players: AbsentKeyPlayer[]; count: number }
   | { kind: 'streak'; streak: StreakKind; count: number }
   | { kind: 'venueForm'; home: boolean; tally: FormTally; matches: number }
-  | { kind: 'inFormPlayer'; player: string; goals: number; assists: number }
+  | { kind: 'inFormPlayer'; player: string; team: string; goals: number; assists: number }
   | { kind: 'form'; team: FormTally; rival: FormTally }
   | { kind: 'rivalStreak'; rival: string; streak: 'winless' | 'conceding'; count: number }
   | { kind: 'draws'; team: string; draws: number }
@@ -586,7 +586,7 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const star = (fav?.keyPlayers ?? [])
     .filter(p => !outIds.has(p.playerId) && p.goals + p.assists >= T.keyContributions)
     .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
-  if (star) primary.push({ kind: 'inFormPlayer', player: star.name, goals: star.goals, assists: star.assists })
+  if (star) primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
 
   // Genel form farkı (galibiyet serisi zaten anlatıyorsa tekrarlanmaz).
   const favTally = tallyOf(teamName)
@@ -605,9 +605,17 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
-/** Gerekçe maddesinin metni. React ve Angular aynı metni üretir. */
+/**
+ * Gerekçe maddesinin metni. React ve Angular aynı metni üretir.
+ * Form özeti açık yazılır ve sıfır olan sonuç atlanır: "2 galibiyet, 1 beraberlik, 2 mağlubiyet", "1 galibiyet, 4 mağlubiyet".
+ * Oyuncunun takımı adın yanında: "Gyula Orban (Amed) sezonda 12 gol, 4 asist".
+ */
 export function reasonText(r: ForecastReason, t: Translate): string {
-  const tally = (x: FormTally) => t('reasons.formTally', { w: x.w, d: x.d, l: x.l })
+  const tally = (x: FormTally) => [
+    x.w > 0 ? t('reasons.tallyW', { n: x.w }) : null,
+    x.d > 0 ? t('reasons.tallyD', { n: x.d }) : null,
+    x.l > 0 ? t('reasons.tallyL', { n: x.l }) : null
+  ].filter(Boolean).join(', ')
   switch (r.kind) {
     case 'rivalKeyAbsence': {
       // "J. Hübschman (en çok top kesen), T. Sobotka +1"
@@ -621,10 +629,10 @@ export function reasonText(r: ForecastReason, t: Translate): string {
       return t(r.home ? 'reasons.venueHome' : 'reasons.venueAway', { n: r.matches, form: tally(r.tally) })
     case 'inFormPlayer':
       return r.assists > 0
-        ? t('reasons.inFormPlayer', { player: r.player, goals: r.goals, assists: r.assists })
-        : t('reasons.inFormPlayerGoals', { player: r.player, goals: r.goals })
+        ? t('reasons.inFormPlayer', { player: r.player, team: r.team, goals: r.goals, assists: r.assists })
+        : t('reasons.inFormPlayerGoals', { player: r.player, team: r.team, goals: r.goals })
     case 'form':
-      return t('reasons.form', { form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
+      return t('reasons.form', { team: r.team.team, form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
     case 'rivalStreak':
       return t(r.streak === 'winless' ? 'reasons.rivalWinless' : 'reasons.rivalConceding', { rival: r.rival, n: r.count })
     case 'draws':
