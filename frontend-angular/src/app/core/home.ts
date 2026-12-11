@@ -62,10 +62,22 @@ export function initialsHue(name: string): number {
 }
 
 /*
- * Maç listesinde katlanmış ligler: tarayıcıda hatırlanır (yalnızca bu cihaz; sunucuya gitmez). Okunamazsa / yazılamazsa
- * (gizli mod, kota) hepsi açık başlar.
+ * Maç listesinde başlığına tıklanarak açılıp katlanan ligler: tarayıcıda hatırlanır (yalnızca bu cihaz; sunucuya gitmez).
+ * Listede lig varsayılan durumunun tersine döner (leagueOpen). Okunamazsa / yazılamazsa (gizli mod, kota) varsayılan geçerli.
+ * Anahtar eski adıyla kalır: favori ligi olmayan kullanıcıda anlamı aynı (katlanmış lig).
  */
 const COLLAPSED_LEAGUES_KEY = 'matchforecast.collapsedLeagues'
+
+/*
+ * Ligin listede açık olup olmadığı: favori lig yoksa hepsi açık başlar; favori lig varsa favoriler açık, diğerleri katlı başlar.
+ * Kullanıcının başlığa tıklayıp değiştirdiği lig (toggled) varsayılanın tersidir.
+ */
+export const leagueOpen = (league: string, favorites: readonly string[], toggled: ReadonlySet<string>) =>
+  (favorites.length === 0 || favorites.includes(league)) !== toggled.has(league)
+
+/** Lig gruplarının sırası: favori ligler önce (kendi aralarında ve diğerleri mevcut sırayı korur). */
+export const favoriteLeaguesFirst = (favorites: readonly string[]) =>
+  ([a]: [string, unknown], [b]: [string, unknown]) => Number(favorites.includes(b)) - Number(favorites.includes(a))
 
 export function readCollapsedLeagues(): string[] {
   try {
@@ -161,3 +173,47 @@ export function timeZoneNote(now = new Date()): string | null {
 // Uygulama sürümü (alt bilgide "v2.0"). package.json "version" ve backend/Directory.Build.props ile birlikte artırılır.
 export const APP_VERSION = '2.0.0'
 export const appVersionShort = APP_VERSION.split('.').slice(0, 2).join('.')
+
+/*
+ * "Ana ekrana ekle" önerisi: uygulama ana ekrandan açılmamışsa (standalone değil) gösterilir. Android / masaüstü Chrome'da
+ * tarayıcının kurulum penceresi (beforeinstallprompt) açılır; iOS Safari'de bu olay olmadığı için Paylaş → Ana Ekrana Ekle
+ * adımı yazılır. "Şimdi değil" ya da kurulum sonrası INSTALL_SNOOZE_DAYS gün gösterilmez (yalnızca bu cihaz). Sayfa açılır
+ * açılmaz değil, INSTALL_DELAY_MS sonra çıkar (ilk izlenimi bölmesin).
+ */
+const INSTALL_SNOOZED_KEY = 'matchforecast.installSnoozedAt'
+export const INSTALL_SNOOZE_DAYS = 30
+export const INSTALL_DELAY_MS = 20_000
+
+export const isStandalone = () =>
+  globalThis.matchMedia?.('(display-mode: standalone)').matches === true
+  || (globalThis.navigator as { standalone?: boolean } | undefined)?.standalone === true
+
+// iPhone / iPad Safari (iOS'taki Chrome, Firefox ve Edge ana ekrana ekleyemez; onlarda öneri gösterilmez).
+export const isIosSafari = () => {
+  const ua = globalThis.navigator?.userAgent ?? ''
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && (globalThis.navigator?.maxTouchPoints ?? 0) > 1)
+  return ios && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua)
+}
+
+export function installSnoozed(now = Date.now()): boolean {
+  try {
+    const at = Number(localStorage.getItem(INSTALL_SNOOZED_KEY) ?? 0)
+    return at > 0 && now - at < INSTALL_SNOOZE_DAYS * 86_400_000
+  } catch {
+    return false
+  }
+}
+
+export function snoozeInstall(now = Date.now()): void {
+  try {
+    localStorage.setItem(INSTALL_SNOOZED_KEY, String(now))
+  } catch {
+    // Depolama kapalıysa öneri bir sonraki açılışta yine çıkabilir.
+  }
+}
+
+/** Tarayıcının kurulum olayı (Chrome / Edge / Samsung Internet); standart tiplerde yok. */
+export interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}

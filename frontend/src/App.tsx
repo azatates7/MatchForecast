@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
+import InstallPrompt from './components/InstallPrompt'
 import GuestFavoriteNote from './components/GuestFavoriteNote'
 import NotifySettings from './components/NotifySettings'
 import { hasPermission, type MeResponse } from './types'
@@ -751,6 +752,7 @@ export default function App() {
               favoriteGuest={isGuest}
               outcomes={outcomeMap}
               collapsedLeagues={collapsedLeagues}
+              favoriteLeagues={isGuest ? [] : favorites}
               onToggleLeague={toggleLeagueOpen}
               expandAll={query.trim() !== ''}
             />
@@ -790,6 +792,7 @@ export default function App() {
           </section>
         </main>
       )}
+      {loggedIn && <InstallPrompt />}
       <SiteFooter />
     </div>
   )

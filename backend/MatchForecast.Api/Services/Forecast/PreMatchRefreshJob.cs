@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
+using MatchForecast.Api.Services.Push;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
@@ -36,6 +37,8 @@ namespace MatchForecast.Api.Services.Forecast;
  *   kendi DI scope'unda (DbContext iş parçacığı güvenli değil). Aynı maç için kullanıcı isteğiyle yarış ForecastService
  *   kilidiyle önlenir. Sınır, Gemini ve API-Football dakika kotalarını aşmamak içindir.
  * - Hiç maç işlenmeyen taramalar kaydedilmez; işlenenler job_runs'a (Job = "pre-match") yazılır.
+ * - Tahmin değiştiyse (maç sonu favorisi ya da en olası skor; ForecastChange) maçı favorileyenlere "tahmin güncellendi"
+ *   bildirimi gider (kadro bildirimi tercihine bağlı). Bildirim hatası yenilemeyi bozmaz.
  */
 public sealed class PreMatchRefreshJob(
     AppDbContext db,
@@ -113,6 +116,7 @@ public sealed class PreMatchRefreshJob(
 
         var generated = 0;
         var failed = new ConcurrentBag<string>();
+        var changed = new ConcurrentBag<ForecastResult>();
         await Parallel.ForEachAsync(due,
             new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(opt.PreMatchParallelism, 1, 4), CancellationToken = ct },
             async (match, token) =>
@@ -121,8 +125,11 @@ public sealed class PreMatchRefreshJob(
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<ForecastService>().GetForecastAsync(match.Id, refresh: true, token, ForecastInitiators.PreMatch);
+                    var result = await scope.ServiceProvider.GetRequiredService<ForecastService>()
+                        .GetForecastAsync(match.Id, refresh: true, token, ForecastInitiators.PreMatch);
                     Interlocked.Increment(ref generated);
+                    if (result.Previous is { } previous && ForecastChange.Changed(previous, result.Outcomes))
+                        changed.Add(result);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -130,6 +137,8 @@ public sealed class PreMatchRefreshJob(
                     logger.LogWarning(ex, "Pre-match refresh failed for fixture {Id} ({Match})", match.Id, name);
                 }
             });
+
+        await NotifyChangedAsync(changed, ct);
 
         var run = new DailyForecastRunResponse(started, clock.GetLocalNow(), true, null, due.Count, generated, 0, failed.ToList());
         await runs.AddAsync(JobRunNames.PreMatch, run);
@@ -204,4 +213,25 @@ public sealed class PreMatchRefreshJob(
             return false;
         }
     }
+
+    // Tahmini değişen maçların favorileyenlerine bildirim; hata yenilemeyi bozmaz (Warning loglanır).
+    private async Task NotifyChangedAsync(IReadOnlyCollection<ForecastResult> changed, CancellationToken ct)
+    {
+        foreach (var result in changed)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var services = scope.ServiceProvider;
+                await FavoriteNotificationWorker.NotifyForecastChangedAsync(services.GetRequiredService<AppDbContext>(),
+                    services.GetRequiredService<PushNotifier>(), result.Match,
+                    lang => ForecastChange.Message(result.Match, result.Previous!, result.Outcomes, lang), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Forecast change notification failed for fixture {Id}", result.Match.Id);
+            }
+        }
+    }
+
 }

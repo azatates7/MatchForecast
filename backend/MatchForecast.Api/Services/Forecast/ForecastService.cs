@@ -459,12 +459,11 @@ public sealed class ForecastService(
 
             if (RecentForm.NextMatch(next, match) is { } nextMatch)
                 updated = updated with { NextMatch = nextMatch };
-            
+
             if (i >= 0)
                 form[i] = updated;
-            else 
+            else
                 form.Insert(Math.Min(isHome ? 0 : 1, form.Count), updated);
-            
         }
         Set(match.HomeTeam, match.HomeTeamId, home, homeNext, true);
         Set(match.AwayTeam, match.AwayTeamId, away, awayNext, false);
@@ -472,7 +471,7 @@ public sealed class ForecastService(
         var homeIndex = form.FindIndex(f => f.Team == match.HomeTeam);
         if (homeIndex >= 0 && RecentForm.FirstLeg(match, home) is { } firstLeg)
             form[homeIndex] = form[homeIndex] with { PreviousMeeting = firstLeg };
-        
+
         return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
     }
 
@@ -650,8 +649,13 @@ public sealed class ForecastService(
             predictions, _clock.GetLocalNow(), absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
             Weather: conditions);
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
-        if (await cache.GetAsync<ForecastResult>(key) is { SecondHalf: { } secondHalf })
+        var earlier = await cache.GetAsync<ForecastResult>(key);
+        if (earlier is { SecondHalf: { } secondHalf })
             result = result with { SecondHalf = secondHalf };
+
+        // Maç öncesi yenilemede önceki tahmin saklanır (ekranda "tahmin değişti" notu, favorilere bildirim: ForecastChange).
+        if (initiatedBy == ForecastInitiators.PreMatch && (earlier ?? await LoadSavedAsync(fixtureId, ct)) is { } previous)
+            result = result with { Previous = new PreviousForecast(previous.GeneratedAt, previous.Outcomes) };
 
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, _clock.GetLocalNow().DateTime));
         await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));

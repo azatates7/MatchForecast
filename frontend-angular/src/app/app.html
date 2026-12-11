@@ -184,6 +184,7 @@
             [favoriteGuest]="isGuest()"
             [outcomes]="outcomeMap()"
             [collapsedLeagues]="collapsedLeagues()"
+            [favoriteLeagues]="isGuest() ? [] : favorites()"
             [expandAll]="query().trim() !== ''"
             (toggleLeague)="toggleLeagueOpen($event)"
             (select)="selectMatch($event)"
@@ -236,6 +237,7 @@
         </section>
       </main>
     }
+    <app-install-prompt />
     <app-site-footer />
   </div>
 }

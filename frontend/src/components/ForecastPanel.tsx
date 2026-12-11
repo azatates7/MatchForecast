@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
-  accuracyBadge, contextRows, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
+  accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
@@ -849,7 +849,7 @@ function ShareLink({ id }: { id: number }) {
 }
 
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
-  const { t, loc, locale } = useI18n()
+  const { t, loc, locale, pct } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
@@ -1033,6 +1033,10 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           {!closed && (shown.preMatchRefreshAt
             ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(shown.preMatchRefreshAt) })}</p>
             : updatedBeforeMatch(shown) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(shown.generatedAt) })}</p>)}
+          {/* Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse vurgulu, değişmediyse sade not. */}
+          {!closed && forecastChange(shown) && (
+            <p className={`forecast-change${forecastChange(shown)!.changed ? ' is-changed' : ''}`}>{forecastChangeText(shown, t, pct)}</p>
+          )}
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
 

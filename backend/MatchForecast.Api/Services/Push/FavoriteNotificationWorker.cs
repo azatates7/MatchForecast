@@ -192,6 +192,30 @@ public sealed class FavoriteNotificationWorker(
         }
     }
 
+    /// <summary>
+    /// Maç öncesi yenilemede tahmin değiştiyse maçı favorileyen ve kadro bildirimini kapatmamış kullanıcılara bildirim gönderir.
+    /// </summary>
+    /// <remarks>
+    /// Kadro bildirimiyle aynı tercihe bağlıdır (resmi 11'lerle gelen haber). Yenileme maç başına bir kez yapıldığı için bildirim de bir kez gider.
+    /// </remarks>
+    /// <param name="db">Veritabanı (favoriler ve bildirim tercihleri).</param>
+    /// <param name="notifier">Push gönderici; push kapalıysa hiçbir şey göndermez.</param>
+    /// <param name="match">Maç.</param>
+    /// <param name="message">Kullanıcının diline göre bildirim.</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Gönderilen bildirim sayısı (cihaz başına).</returns>
+    public static async Task<int> NotifyForecastChangedAsync(AppDbContext db, PushNotifier notifier, MatchSummary match,
+        Func<string, PushMessage> message, CancellationToken ct)
+    {
+        var userIds = await db.MatchFavorites.Where(f => f.FixtureId == match.Id).Select(f => f.UserId).Distinct().ToListAsync(ct);
+        if (userIds.Count == 0)
+            return 0;
+
+        var muted = await db.Users.Where(u => userIds.Contains(u.Id) && u.LineupNotificationsOff).Select(u => u.Id).ToListAsync(ct);
+
+        return await notifier.NotifyAsync(userIds.Except(muted).ToList(), message, ct);
+    }
+
     public static PushMessage LineupsMessage(MatchSummary match, string lang)
     {
         var time = TimeZoneInfo.ConvertTime(match.Kickoff, IstanbulTime.Zone).ToString("HH:mm", CultureInfo.InvariantCulture);

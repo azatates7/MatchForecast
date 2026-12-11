@@ -13,8 +13,11 @@ export const parseMatchHash = (hash: string): number | null => {
   return id > 0 && id <= 2_147_483_647 ? id : null;
 };
 
-// Paylaşılacak tam adres (ör. https://matchforecast.online/#match/1557485)
-export const matchUrl = (id: number) => `${location.origin}${location.pathname}${matchHash(id)}`;
+/*
+ * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını
+ * görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
+ */
+export const matchUrl = (id: number) => `${location.origin}/m/${id}`;
 
 // Adresi geçmişe yeni kayıt eklemeden değiştirir (otomatik seçimde geri tuşu boş ekrana dönmesin). hashchange tetiklenmez.
 export const replaceHash = (hash: string) => history.replaceState(null, '', hash);

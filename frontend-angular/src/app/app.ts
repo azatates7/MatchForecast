@@ -18,6 +18,7 @@ import { ThemeToggle } from './components/theme-toggle';
 import { LanguageToggle } from './components/language-toggle';
 import { BrandLogo } from './components/brand-logo';
 import { SiteFooter } from './components/site-footer';
+import { InstallPrompt } from './components/install-prompt';
 import { AdminPanel } from './components/admin-panel';
 import { SecurityTab } from './components/admin-security-tab';
 import { canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
@@ -55,7 +56,7 @@ interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, SecurityTab, BrandLogo, SiteFooter, PushNote, GuestFavoriteNote, NotifySettings],
+  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })

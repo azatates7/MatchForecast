@@ -5,7 +5,7 @@ import type { FeaturedOutcome, MatchSummary } from '../core/types';
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
-import { initialsHue, teamInitials, timeZoneNote } from '../core/home';
+import { favoriteLeaguesFirst, initialsHue, leagueOpen, teamInitials, timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
@@ -37,8 +37,10 @@ export class MatchList {
   readonly day = input<string>();
   /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
   readonly outcomes = input<ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>>(new Map());
-  /** Katlanmış ligler (başlık metni); başlığa tıklanınca toggleLeague yayılır (App kaydeder). */
+  /** Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; core/home leagueOpen); tıklanınca toggleLeague yayılır (App kaydeder). */
   readonly collapsedLeagues = input<ReadonlySet<string>>(new Set());
+  /** Kullanıcının favori ligleri ("Ülke / Lig"): listede önce gelir ve açık başlar; favori varsa diğer ligler katlı başlar. */
+  readonly favoriteLeagues = input<readonly string[]>([]);
   /** Arama yapılırken katlanmış ligler de açık gösterilir (sonuç gizlenmesin). */
   readonly expandAll = input(false);
   readonly toggleLeague = output<string>();
@@ -59,7 +61,9 @@ export class MatchList {
   protected readonly groups = computed(() => {
     const day = this.day();
     const carried = (m: MatchSummary) => !!day && m.kickoff.slice(0, 10) < day;
+    // Dünden devam eden maçların ligi en üstte, sonra favori ligler.
     return groupByLeague(this.matches())
+      .sort(favoriteLeaguesFirst(this.favoriteLeagues()))
       .sort((a, b) => Number(b[1].some(carried)) - Number(a[1].some(carried)))
       .map(([league, items]) => ({ league, items }));
   });
@@ -80,7 +84,7 @@ export class MatchList {
 
   // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
   protected isOpen(league: string, items: MatchSummary[]): boolean {
-    return this.expandAll() || !this.collapsedLeagues().has(league) || items.some(m => m.id === this.selectedId());
+    return this.expandAll() || leagueOpen(league, this.favoriteLeagues(), this.collapsedLeagues()) || items.some(m => m.id === this.selectedId());
   }
 
   // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).

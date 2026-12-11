@@ -3,7 +3,7 @@ import type { FeaturedOutcome, MatchSummary } from '../types'
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
-import { initialsHue, teamInitials, timeZoneNote } from '../Home'
+import { favoriteLeaguesFirst, initialsHue, leagueOpen, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -31,8 +31,13 @@ interface Props {
   day?: string
   /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
   outcomes?: ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>
-  /** Katlanmış ligler (başlık metni). onToggleLeague yoksa başlık düz metindir, ligler hep açıktır. */
+  /**
+   * Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; Home.leagueOpen). onToggleLeague yoksa başlık
+   * düz metindir, ligler hep açıktır.
+   */
   collapsedLeagues?: ReadonlySet<string>
+  /** Kullanıcının favori ligleri ("Ülke / Lig"): listede önce gelir ve açık başlar; favori varsa diğer ligler katlı başlar. */
+  favoriteLeagues?: readonly string[]
   onToggleLeague?: (league: string) => void
   /** Arama yapılırken katlanmış ligler de açık gösterilir (sonuç gizlenmesin). */
   expandAll?: boolean
@@ -48,7 +53,7 @@ const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false }: Props) {
+export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false, favoriteLeagues = [] }: Props) {
   const { t, locale, pct } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
@@ -70,7 +75,9 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
 
   // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur. Dünden devam eden maçı
   // olan lig her şeyin üstüne alınır (sıralama kararlı: diğer ligler kendi sırasında kalır).
+  // Dünden devam eden maçların ligi en üstte, sonra favori ligler.
   const groups = groupByLeague(matches)
+    .sort(favoriteLeaguesFirst(favoriteLeagues))
     .sort((a, b) => Number(b[1].some(m => carriedOver(m, day))) - Number(a[1].some(m => carriedOver(m, day))))
   const teamId = (id?: number | null) => showTeamIds && id != null
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
@@ -98,7 +105,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
       {zone && <p className="tz-note">{t('tz.note', { zone })}</p>}
       {groups.map(([league, items]) => {
         // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
-        const open = expandAll || !collapsedLeagues?.has(league) || items.some(m => m.id === selectedId)
+        const open = expandAll || !onToggleLeague || leagueOpen(league, favoriteLeagues, collapsedLeagues ?? new Set()) || items.some(m => m.id === selectedId)
         return (
         <div key={league} className="league">
           <h2 className="league-name">

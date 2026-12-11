@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, forecastReasons, formTip, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, forecastChangeText, forecastReasons, formTip, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -187,5 +187,22 @@ describe('turkishLocative', () => {
     expect(['Amed', 'Galatasaray', 'Göztepe', 'Konyaspor', 'Gaziantep', 'Beşiktaş', 'Çorum FK', 'AC Milan', 'Bayern München', 'Inter', 'Lyon', 'Sevilla FC', 'PSV']
       .map(turkishLocative)).toEqual(["Amed'de", "Galatasaray'da", "Göztepe'de", "Konyaspor'da", "Gaziantep'te", "Beşiktaş'ta",
       "Çorum FK'da", "AC Milan'da", "Bayern München'de", "Inter'de", "Lyon'da", "Sevilla FC'de", "PSV'de"]);
+  });
+});
+
+describe('forecastChangeText', () => {
+  const pct = (n: number) => `%${n}`;
+  const base = (outcomes: Record<string, unknown>, previous: Record<string, unknown> | null) => ({
+    match: { homeTeam: 'Galatasaray', awayTeam: 'Fenerbahçe' }, outcomes, previous: previous && { generatedAt: '2026-12-11T10:00:00Z', outcomes: previous },
+  }) as unknown as ForecastResult;
+
+  it('says whether the starting XIs changed the full-time pick or likely score', () => {
+    const before = { home: 52, draw: 26, away: 22, likelyScores: [{ home: 2, away: 1, percent: 10 }] };
+    const draw = { home: 30, draw: 36, away: 34, likelyScores: [{ home: 1, away: 1, percent: 13 }] };
+    const same = { home: 49, draw: 28, away: 23, likelyScores: [{ home: 2, away: 1, percent: 9 }] };
+
+    expect(forecastChangeText(base(draw, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişti: Galatasaray %52 · 2-1 → Beraberlik %36 · 1-1');
+    expect(forecastChangeText(base(same, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişmedi: Galatasaray %49 · 2-1');
+    expect(forecastChangeText(base(same, null), t, pct)).toBeNull();
   });
 });

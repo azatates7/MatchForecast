@@ -188,6 +188,10 @@
       } @else if (!closed() && updatedBeforeMatch(f)) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchUpdated', { time: checkedAt(f.generatedAt) }) }}</p>
       }
+      <!-- Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse vurgulu, değişmediyse sade not. -->
+      @if (!closed() && forecastChange(f); as change) {
+        <p class="forecast-change" [class.is-changed]="change.changed">{{ changeText(f) }}</p>
+      }
       @if (i18n.loc(f.summary); as summary) {
         <p class="summary">{{ summary }}</p>
       }

@@ -6,7 +6,7 @@ import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/a
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
-  accuracyBadge, contextRows, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare,
+  accuracyBadge, contextRows, formTip, forecastChange, forecastChangeText, picksCollapsible, PICKS_COLLAPSED, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
 } from '../core/absences';
@@ -195,6 +195,11 @@ export class ForecastPanel {
       hasRest: teams.some(c => c.restDays !== null),
       squad: squadShare(home, away),
     };
+  }
+
+  protected readonly forecastChange = forecastChange;
+  protected changeText(f: ForecastResult): string | null {
+    return forecastChangeText(f, this.i18n.t.bind(this.i18n), n => this.i18n.pct(n));
   }
 
   protected formLetter(r: FormResult): string {

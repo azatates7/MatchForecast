@@ -154,6 +154,8 @@ export interface ForecastResult {
   weather?: MatchWeather | null
   // İkinci yarı analizi: devre arasında bir kez üretilir, sonra değişmez; yoksa (veya erişim yoksa) null.
   secondHalf?: SecondHalfForecast | null
+  /** Maç öncesi yenilemeden (resmi 11'le) önceki tahmin; yalnızca o yenilemede doludur ("tahmin değişti" notu). */
+  previous?: { generatedAt: string; outcomes: OutcomeProbabilities } | null
 }
 
 /** Takımın maç istatistikleri (devre arasında alındığında ilk yarınınkiler); sağlayıcının vermediği alan null. */

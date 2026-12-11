@@ -1,7 +1,7 @@
 using MatchForecast.Models.Common;
- 
+
 namespace MatchForecast.Models.Response;
- 
+
 /// <summary>
 /// Bir maçın tahmin sonucu: olasılıklar, beklentiler, en olası tahminler ve maç bilgileri.
 /// </summary>
@@ -35,6 +35,10 @@ namespace MatchForecast.Models.Response;
 /// Alınamadıysa null.
 /// </param>
 /// <param name="SecondHalf">İkinci yarı analizi: devre arasında bir kez üretilir, sonra değişmez; yoksa null.</param>
+/// <param name="Previous">
+/// Maç öncesi yenilemeden (resmi 11'le) önceki tahminin özeti; ekranda "tahmin değişti / değişmedi" notu için.
+/// Yalnızca maç öncesi otomatik yenilemede önceki tahmin varsa dolu; diğer durumlarda null.
+/// </param>
 public sealed record ForecastResult(
     MatchSummary Match,
     LocalizedText Summary,
@@ -48,4 +52,5 @@ public sealed record ForecastResult(
     IReadOnlyList<TeamLineup>? Lineups = null,
     DateTimeOffset? PreMatchRefreshAt = null,
     MatchWeather? Weather = null,
-    SecondHalfForecast? SecondHalf = null);
+    SecondHalfForecast? SecondHalf = null,
+    PreviousForecast? Previous = null);

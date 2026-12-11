@@ -370,6 +370,29 @@ export interface PeriodSummary {
   scoreTop: boolean
 }
 
+/*
+ * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: maç sonu favorisi ya da uyumlu en olası skor (backend ForecastChange
+ * ile aynı kural). Önceki tahmin yoksa null. Metin: "Galatasaray %48 · 2-1 → Beraberlik %34 · 1-1".
+ */
+export function forecastChange(f: ForecastResult): { changed: boolean; before: PeriodSummary; after: PeriodSummary } | null {
+  if (!f.previous) return null
+  const fullTime = (x: ForecastResult) => periodSummaries(x).find(p => p.period === 'fullTime')!
+  const before = fullTime({ ...f, outcomes: f.previous.outcomes })
+  const after = fullTime(f)
+  return { changed: before.outcome !== after.outcome || before.score !== after.score, before, after }
+}
+
+/** Tahmin değişikliği notunun metni (React ve Angular aynı). */
+export function forecastChangeText(f: ForecastResult, t: Translate, pct: (n: number) => string): string | null {
+  const c = forecastChange(f)
+  if (!c) return null
+  const side = (p: PeriodSummary) =>
+    `${p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : t('outcome.draw')} ${pct(p.percent)}${p.score ? ` · ${p.score}` : ''}`
+  return c.changed
+    ? t('forecast.changed', { before: side(c.before), after: side(c.after) })
+    : t('forecast.unchanged', { after: side(c.after) })
+}
+
 export function periodSummaries(f: ForecastResult): PeriodSummary[] {
   const o = f.outcomes
   const pick = (home: number, draw: number, away: number) =>
