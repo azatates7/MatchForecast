@@ -129,7 +129,7 @@ export class App {
   // Başlığına tıklanıp varsayılanın tersine çevrilen ligler; yalnızca sayfa açıkken (leagueOpen). Eski kayıt silinir.
   protected readonly collapsedLeagues = signal<ReadonlySet<string>>((forgetCollapsedLeagues(), new Set()));
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
-  // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (openedOutcomes).
+  // null: yükleniyor. Açılan maçın olasılıkları da eklenir (openedOutcomes).
   protected readonly featured = signal<FeaturedOutcome[] | null>(null);
   private readonly openedOutcomes = signal<ReadonlyMap<number, ForecastResult['outcomes']>>(new Map());
   protected readonly outcomeMap = computed(() => {
@@ -273,10 +273,12 @@ export class App {
     this.collapsedLeagues.set(next);
   }
 
-  // Öne çıkan maç olasılıkları: gün değişince (veya giriş / misafir durumu değişince) yeniden alınır; AI çağırmaz.
+  // Öne çıkan maç olasılıkları: gün değişince (veya giriş durumu değişince) yeniden alınır; AI çağırmaz.
+  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de
+  // görünsün. Ana sayfa kartları misafirde yine gizli (home-panel showFeatured).
   private readonly featuredLoader = effect(onCleanup => {
     const date = this.date();
-    if (!this.loggedIn() || this.isGuest()) {
+    if (!this.loggedIn()) {
       this.featured.set([]);
       return;
     }

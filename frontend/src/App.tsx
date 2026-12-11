@@ -121,7 +121,7 @@ export default function App() {
   // Başlığına tıklanıp varsayılanın tersine çevrilen ligler; yalnızca sayfa açıkken (leagueOpen).
   const [collapsedLeagues, setCollapsedLeagues] = useState<ReadonlySet<string>>(() => { forgetCollapsedLeagues(); return new Set() })
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
-  // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (opened).
+  // null: yükleniyor. Açılan maçın olasılıkları da eklenir (opened).
   const [featured, setFeatured] = useState<FeaturedOutcome[] | null>(null)
   const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<number, ForecastResult['outcomes']>>(() => new Map())
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
@@ -304,8 +304,10 @@ export default function App() {
     return next
   })
 
+  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de
+  // görünsün. Ana sayfa kartları misafirde yine gizli (HomePanel showFeatured).
   useEffect(() => {
-    if (!loggedIn || isGuest) {
+    if (!loggedIn) {
       setFeatured([])
       return
     }
@@ -313,7 +315,7 @@ export default function App() {
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => { if (!cancelled) setFeatured([]) })
     return () => { cancelled = true }
-  }, [date, isGuest, loggedIn])
+  }, [date, loggedIn])
 
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   useEffect(() => {
