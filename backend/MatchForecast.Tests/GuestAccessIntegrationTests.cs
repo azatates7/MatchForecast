@@ -74,11 +74,13 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
         odds.Setup(o => o.GetMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([SuperLig, PremierLeague]);
         // Header'a yalnızca API'ye sadece Cloudflare üzerinden erişiliyorsa güvenilir; yoksa istemci ülkesini kendisi seçebilirdi.
-        var client = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        // Ayar yapılandırmadan verilir (prod'daki gibi), IOptions elle değiştirilmez: RateLimitOptions'ın DI kaydı da sınanır.
+        var client = factory.WithWebHostBuilder(builder =>
         {
-            services.AddSingleton(odds.Object);
-            services.Configure<RateLimitOptions>(o => o.TrustCloudflareHeader = trusted);
-        })).CreateAuthorizedClient(RoleNames.Guest);
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["RateLimiting:TrustCloudflareHeader"] = trusted ? "true" : "false" }));
+            builder.ConfigureTestServices(services => services.AddSingleton(odds.Object));
+        }).CreateAuthorizedClient(RoleNames.Guest);
         client.DefaultRequestHeaders.Add(GuestAccess.CountryHeader, country);
 
         var matches = await client.GetFromJsonAsync<List<MatchSummary>>("/api/matches");

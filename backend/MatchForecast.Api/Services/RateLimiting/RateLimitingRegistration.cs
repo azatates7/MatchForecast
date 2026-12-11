@@ -20,6 +20,9 @@ public static class RateLimitingRegistration
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var rateLimit = configuration.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
+        // IOptions<RateLimitOptions> olarak da kayıtlı: GuestAccess.IsAbroad, CF-IPCountry'ye güvenip güvenmeyeceğini buradan
+        // okur. Kayıt olmazsa IOptions varsayılan değerleri (TrustCloudflareHeader = false) döner ve ülke hiç dikkate alınmaz.
+        services.Configure<RateLimitOptions>(configuration.GetSection(RateLimitOptions.Section));
 
         services.AddRateLimiter(o =>
         {
