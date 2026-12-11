@@ -128,6 +128,10 @@ public sealed record RefereeInfo(
  *   maçla sınırlıdır; skor bilinmiyorsa gol serileri 0.
  * - KeyPlayers: bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve en golcüler; API-Football players).
  *   Gerekçe kartı kilit oyuncu eksiğini ve formdaki oyuncuyu bundan çıkarır. Yoksa null.
+ * - NextMatch: takımın bu maçtan sonraki ilk resmi maçı (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir); yoksa null.
+ * - RestedRegulars: resmi ilk 11 açıklandıysa, takımın sezonda düzenli ilk 11'de başlayan oyuncularından bu 11'de olmayan ve
+ *   eksik listesinde de bulunmayanlar (dinlendirilmiş olabilir; RecentForm.RestedRegulars). Resmi 11 yoksa ya da düzenli
+ *   oyuncular bilinmiyorsa null; boş liste "rotasyon yok" demektir.
  * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(
@@ -149,7 +153,9 @@ public sealed record TeamForm(
     string? Zone = null,
     string? VenueForm = null,
     FormStreaks? Streaks = null,
-    IReadOnlyList<KeyPlayer>? KeyPlayers = null)
+    IReadOnlyList<KeyPlayer>? KeyPlayers = null,
+    TeamNextMatch? NextMatch = null,
+    IReadOnlyList<string>? RestedRegulars = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]

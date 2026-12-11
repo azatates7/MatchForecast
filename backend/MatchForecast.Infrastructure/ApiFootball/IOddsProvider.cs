@@ -36,6 +36,9 @@ public interface IOddsProvider
     // Takımın son oynanmış resmi maçları (en yeni önce; hazırlık maçları hariç), form için. Desteklenmiyorsa boş liste.
     Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct);
 
+    // Takımın oynanacak sonraki resmi maçları (en yakın önce; hazırlık maçları hariç), maçın önceliği için. Desteklenmiyorsa boş liste.
+    Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken ct);
+
     // Takımın oyuncularının bu sezonki toplam istatistiği (tüm turnuvalar); gerekçe kartındaki kilit oyuncu ve oyuncu formu için.
     // Desteklenmiyorsa ya da veri yoksa boş liste.
     Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken ct);

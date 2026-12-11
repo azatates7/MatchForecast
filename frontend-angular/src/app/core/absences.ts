@@ -243,6 +243,10 @@ export interface TeamContext {
   squadValue: number | null
   /** Form rozetlerinin maçları, rozetlerle aynı sırada (en eski solda); maç bilgisi yoksa boş. */
   recent: TeamRecentMatch[]
+  /** Sonraki resmi maça kalan gün, turnuvası ve rakibi; bilinmiyorsa null. */
+  next: { days: number; competition: string; opponent: string | null } | null
+  /** Resmi 11'de olmayan düzenli oyuncular; resmi 11 açıklanmadıysa null. */
+  rested: string[] | null
 }
 
 // Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 → "1" olmasın).
@@ -280,6 +284,8 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         form,
         // Maçlar harflerle birebir eşleşiyorsa rozet ipucunda kullanılır (aynı sıraya çevrilir).
         recent: f.recent && f.recent.length === form.length ? [...f.recent].reverse() : [],
+        next: f.nextMatch ? { days: dayDiff(matchDay, istanbulDay(f.nextMatch.kickoff)), competition: f.nextMatch.competition, opponent: f.nextMatch.opponent } : null,
+        rested: f.restedRegulars ?? null,
         position: f.leaguePosition,
         venueMatches: f.venueMatches,
         goalsFor: f.venueGoalsFor,
@@ -462,6 +468,10 @@ export const REASON_THRESHOLDS = {
   unbeatenStreak: 5,
   scoringStreak: 5,
   rivalWinless: 3,
+  /** Rakip en az bu kadar düzenli oyuncusunu dinlendirdiyse (resmi 11) gerekçe olur. */
+  rivalRotation: 3,
+  /** Rakibin başka turnuvadaki sonraki maçı en çok bu kadar gün sonraysa gerekçe olur. */
+  rivalNextDays: 3,
   rivalConceding: 4,
   /** Saha formu: en az bu kadar maçta, puan oranı (G=3, B=1) en az venueShare. */
   venueMatches: 3,
@@ -490,6 +500,8 @@ export type ForecastReason =
   | { kind: 'rivalStreak'; rival: string; streak: 'winless' | 'conceding'; count: number }
   | { kind: 'draws'; team: string; draws: number }
   | { kind: 'formClose'; team: FormTally; rival: FormTally }
+  | { kind: 'rivalRotation'; rival: string; count: number; players: string[] }
+  | { kind: 'rivalNextMatch'; rival: string; days: number; competition: string }
 
 // 1X2'de en yüksek olasılıklı taraf; team null ise beraberlik. Gerekçe başlığı bunu kullanır.
 export function reasonsFavorite(f: ForecastResult): { side: 'home' | 'draw' | 'away'; team: string | null; pct: number } {
@@ -561,6 +573,10 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   if (rivalKeys.length > 0)
     primary.push({ kind: 'rivalKeyAbsence', rival: rivalName, players: rivalKeys.slice(0, MAX_ABSENT_NAMES), count: rivalKeys.length })
 
+  // Rakibin rotasyonu (resmi 11'de olmayan düzenli oyuncular): maçı önceliklendirmediğinin en güçlü işareti, en başa.
+  if (rival?.restedRegulars && rival.restedRegulars.length >= T.rivalRotation)
+    primary.unshift({ kind: 'rivalRotation', rival: rivalName, count: rival.restedRegulars.length, players: rival.restedRegulars.slice(0, MAX_ABSENT_NAMES) })
+
   // Favorinin serileri: eşiğine göre en güçlüsü (seri / eşik) öne, ikincisi sona. Galibiyet serisi varsa yenilmezlik yazılmaz.
   const s = fav?.streaks
   const streaks: { reason: ForecastReason; strength: number }[] = []
@@ -596,6 +612,13 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
     secondary.push({ kind: 'form', team: favTally, rival: rivalTally })
 
   if (secondStreak) secondary.push(secondStreak)
+
+  // Rakibin birkaç gün sonra başka turnuvada maçı var (önceliği orası olabilir); rotasyon zaten yazıldıysa tekrarlanmaz.
+  const rivalNext = rival?.nextMatch
+  if (rivalNext && rivalNext.competition !== match.league && !primary.some(r => r.kind === 'rivalRotation')) {
+    const days = dayDiff(istanbulDay(match.kickoff), istanbulDay(rivalNext.kickoff))
+    if (days > 0 && days <= T.rivalNextDays) secondary.push({ kind: 'rivalNextMatch', rival: rivalName, days, competition: rivalNext.competition })
+  }
 
   const rs = rival?.streaks
   if (rs && rs.winless >= T.rivalWinless) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'winless', count: rs.winless })
@@ -640,6 +663,10 @@ export function reasonText(r: ForecastReason, t: Translate): string {
       return t('reasons.draws', { team: r.team, n: r.draws })
     case 'formClose':
       return t('reasons.formClose', { team: r.team.team, form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
+    case 'rivalRotation':
+      return t('reasons.rivalRotation', { rival: r.rival, n: r.count, names: r.players.join(', ') + (r.count > r.players.length ? ` +${r.count - r.players.length}` : '') })
+    case 'rivalNextMatch':
+      return t('reasons.rivalNextMatch', { rival: r.rival, n: r.days, competition: r.competition })
   }
 }
 
@@ -668,6 +695,8 @@ export const REASON_ICONS: Record<ForecastReason['kind'], string> = {
   rivalStreak: 'M3 7l6 6 4-4 8 8M15 17h6v-6',
   draws: 'M5 9h14M5 15h14',
   formClose: 'M3 17l6-6 4 4 7-7M14 8h6v6',
+  rivalRotation: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
+  rivalNextMatch: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
 }
 
 /** Maçın yolculuk türü: API'nin verdiği, yoksa iç saha maçında 'home'; deplasmanda mesafe bilinmiyorsa null ("@" gösterilir). */
@@ -752,7 +781,8 @@ export function formTip(result: FormResult, m: TeamRecentMatch | undefined, t: T
 }
 
 /*
- * Maç bağlamı tablosu: satırlarda bilgi, sütunlarda iki takım (ev sahibi solda). Form ve dinlenme satırları bileşende
+ * Maç bağlamı tablosu: satırlarda bilgi, sütunlarda iki takım (ev sahibi solda); sonraki maç satırı (kaç gün sonra, turnuva,
+ * rakip) maçın önceliğini gösterir. Form ve dinlenme satırları bileşende
  * çizilir (rozet, etiket); burada yalnızca metin satırları. İki takımda da değeri olmayan satır çıkmaz; eksik hücre "–".
  * better: o satırda daha iyi olan taraf kalın yazılır (sıra ve yenen golde küçük, atılan golde ve kadro değerinde büyük olan).
  */
@@ -777,6 +807,12 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
     row('context.row.scored', c => (c.goalsFor != null ? { text: num(c.goalsFor) } : null), c => c.goalsFor),
     row('context.row.conceded', c => (c.goalsAgainst != null ? { text: num(c.goalsAgainst) } : null), c => c.goalsAgainst, false),
     row('context.row.squad', c => (c.squadValue != null ? { text: squadValueText(c.squadValue, locale) } : null), c => c.squadValue),
+    row('context.row.rested', c => (c.rested
+      ? { text: c.rested.length === 0 ? t('context.restedNone') : t('context.restedCount', { n: c.rested.length }), sub: c.rested.slice(0, MAX_ABSENT_NAMES).join(', ') + (c.rested.length > MAX_ABSENT_NAMES ? ` +${c.rested.length - MAX_ABSENT_NAMES}` : '') || undefined }
+      : null), c => (c.rested ? c.rested.length : null), false),
+    row('context.row.next', c => (c.next
+      ? { text: t('context.nextDays', { n: c.next.days }), sub: [c.next.competition, c.next.opponent].filter(Boolean).join(' · ') }
+      : null)),
   ].filter((r): r is ContextRow => r !== null)
 }
 

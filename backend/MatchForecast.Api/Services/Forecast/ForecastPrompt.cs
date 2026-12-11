@@ -64,6 +64,13 @@ public static class ForecastPrompt
           hesaba kat (özellikle rakibi 5 gün veya daha fazla dinlendiyse); gol beklentisini en fazla hafifçe ayarla, kadrosu
           geniş takımlarda etkiyi daha az say. Belirgin bir fark varsa ilgili reasoning'de kısaca an. Dinlenme satırı yoksa
           veya bir takımın süresi yazmıyorsa bu konuda varsayım yapma.
+        - Kullanıcı mesajında sonraki maç satırı varsa: birkaç gün (özellikle 3-4 gün) sonra lig zirvesi, derbi ya da daha önemli
+          bir turnuva maçı olan takım bu maçı önceliklendirmeyebilir; rotasyon ve tempo düşüşü olasılığını hafifçe hesaba kat.
+          Sonraki maç bu maçtan daha az önemliyse etkisini sayma. Satır yoksa sonraki maç hakkında varsayım yapma.
+        - Kullanıcı mesajında rotasyon satırı varsa: bu oyuncular sezonun düzenli ilk 11 oyuncularıdır ve resmi 11'de yoklar
+          (sakat ya da cezalı değiller, dinlendirilmişler). 4 veya daha fazla düzenli oyuncusunu dinlendiren takım bu maçı
+          önceliklendirmiyordur: gücünü belirgin biçimde düşür (gol beklentisi, kazanma olasılığı); rakibin lehine say ve ilgili
+          reasoning'de an. 1-3 oyuncuda etkiyi hafif tut.
         - Kullanıcı mesajında stat ve hava satırı varsa: "zorlu koşul" YAZMIYORSA havanın etkisini sayma ve havadan söz etme.
           Zorlu koşul yazıyorsa: yoğun yağmur, kar, fırtına veya sert rüzgârda pas oyunu ve isabet bozulur; toplam gol ve
           korner beklentisini yaklaşık %5-10 düşür (birden çok koşulda en fazla ~%15), ilk yarı golünü de aynı oranda düşür.
@@ -107,6 +114,7 @@ public static class ForecastPrompt
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
         AppendRest(sb, match, absences?.Form);
+        AppendPriority(sb, match, absences?.Form);
         AppendStage(sb, match, absences?.Form);
         AppendReferee(sb, absences?.Referee);
         AppendAbsences(sb, match, absences);
@@ -281,6 +289,37 @@ public static class ForecastPrompt
 
         sb.AppendLine($"Dinlenme (son resmi maçtan bu maça): {string.Join("; ", parts)}.");
         sb.AppendLine();
+    }
+
+    /*
+     * Sonraki maç (maçın önceliği) ve rotasyon (resmi 11'de olmayan düzenli oyuncular), kodda hesaplanır. Bilgisi olmayan takım
+     * yazılmaz; hiçbirinde yoksa satır eklenmez. Ör:
+     * "Sonraki maç (bu maçtan sonra): Sunderland 3 gün sonra Premier League, rakip Newcastle (deplasman); AC Milan 4 gün sonra Serie A."
+     * "Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): Sunderland 6 oyuncu (Roefs, Xhaka, ...); AC Milan yok."
+     */
+    private static void AppendPriority(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamForm>? form)
+    {
+        var matchDay = DateOnly.FromDateTime(match.Kickoff.ToLocalTime().DateTime);
+        var next = (form ?? []).Where(f => f.NextMatch is not null).Select(f =>
+        {
+            var n = f.NextMatch!;
+            var days = DateOnly.FromDateTime(n.Kickoff.ToLocalTime().DateTime).DayNumber - matchDay.DayNumber;
+            var against = n.Opponent is null ? "" : $", rakip {n.Opponent}{(n.IsHome is { } h ? (h ? " (iç saha)" : " (deplasman)") : "")}";
+            return $"{f.Team} {days} gün sonra {n.Competition.Trim()}{against}";
+        }).ToList();
+        if (next.Count > 0)
+            sb.AppendLine($"Sonraki maç (bu maçtan sonra): {string.Join("; ", next)}.");
+
+        var rotation = (form ?? []).Select(f => f.RestedRegulars switch
+            {
+                null => null,
+                { Count: 0 } => $"{f.Team} yok",
+                var rested => $"{f.Team} {rested.Count} oyuncu ({string.Join(", ", rested)})",
+            }).OfType<string>().ToList();
+        if (rotation.Count > 0)
+            sb.AppendLine($"Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): {string.Join("; ", rotation)}.");
+        if (next.Count > 0 || rotation.Count > 0)
+            sb.AppendLine();
     }
 
     /*

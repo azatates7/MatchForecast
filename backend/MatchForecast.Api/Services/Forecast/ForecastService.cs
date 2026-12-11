@@ -339,10 +339,12 @@ public sealed class ForecastService(
             return SquadValues.Apply(match, report);
         var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
+        var homeNext = NextMatchesAsync(match.HomeTeamId, match.Id, ct);
+        var awayNext = NextMatchesAsync(match.AwayTeamId, match.Id, ct);
         var standings = StandingsAsync(match, ct);
         var homePlayers = PlayerStatsAsync(match.HomeTeamId, match, ct);
         var awayPlayers = PlayerStatsAsync(match.AwayTeamId, match, ct);
-        var withForm = ApplyRecentForm(match, report, await home, await away, await standings);
+        var withForm = ApplyRecentForm(match, report, await home, await away, await standings, await homeNext, await awayNext);
         return WithKeyPlayers(match, withForm, await homePlayers, await awayPlayers);
     }
 
@@ -369,6 +371,31 @@ public sealed class ForecastService(
         };
     }
 
+    /*
+     * Resmi 11'de olmayan düzenli oyuncular (RecentForm.RestedRegulars) form satırına yazılır; resmi 11 ya da düzenli oyuncular
+     * bilinmiyorsa satır değişmez. Okumada her seferinde yeniden hesaplanır (resmi 11 sonradan açıklanabilir).
+     */
+    private static AbsenceReport? WithRotation(MatchSummary match, AbsenceReport? report, IReadOnlyList<TeamLineup>? lineups)
+    {
+        if (report?.Form is not { Count: > 0 } form || lineups is not { Count: > 0 })
+            return report;
+        return report with
+        {
+            Form = form.Select(f => RecentForm.RestedRegulars(f, lineups.FirstOrDefault(l => l.Team == f.Team),
+                    report.Players.Where(p => p.Team == f.Team)) is { } rested
+                ? f with { RestedRegulars = rested }
+                : f).ToList()
+        };
+    }
+
+    // Takımın oynanacak sonraki maçları; takım numarası yoksa ya da istek başarısızsa boş (fail-open).
+    private async Task<IReadOnlyList<TeamNextMatch>> NextMatchesAsync(int? teamId, int fixtureId, CancellationToken ct)
+    {
+        if (teamId is not { } id)
+            return [];
+        return await FailOpenAsync(() => odds.GetNextMatchesAsync(id, ct), "next matches", fixtureId) ?? [];
+    }
+
     // Maçın liginin puan durumu (sıra, iç saha / deplasman ortalamaları için); yoksa ya da istek başarısızsa null (fail-open).
     private Task<LeagueStandings?> StandingsAsync(MatchSummary match, CancellationToken ct) =>
         FailOpenAsync(() => odds.GetStandingsAsync(match, ct), "standings", match.Id);
@@ -386,33 +413,43 @@ public sealed class ForecastService(
      * ortalamaları (StandingsForm, puan durumu). Veri yoksa Gemini'nin bulduğu (son 5, son maç) olduğu gibi kalır.
      */
     private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
-        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null) =>
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null,
+        IReadOnlyList<TeamNextMatch>? homeNext = null, IReadOnlyList<TeamNextMatch>? awayNext = null) =>
         // Kadro değeri statik dosyadan (SquadValues) form satırına eklenir; prompt'a yalnızca UEFA maçlarında girer.
-        SquadValues.Apply(match, ApplyApiForm(match, report, home, away, standings));
+        SquadValues.Apply(match, ApplyApiForm(match, report, home, away, standings, homeNext ?? [], awayNext ?? []));
 
     private static AbsenceReport? ApplyApiForm(MatchSummary match, AbsenceReport? report,
-        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings)
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings,
+        IReadOnlyList<TeamNextMatch> homeNext, IReadOnlyList<TeamNextMatch> awayNext)
     {
         if (home.Count == 0 && away.Count == 0 && standings is null)
             return report;
 
         var form = (report?.Form ?? []).ToList();
-        void Set(string team, int? teamId, IReadOnlyList<TeamRecentMatch> recent, bool isHome)
+        void Set(string team, int? teamId, IReadOnlyList<TeamRecentMatch> recent, IReadOnlyList<TeamNextMatch> next, bool isHome)
         {
             var i = form.FindIndex(f => f.Team == team);
             var withRecent = RecentForm.ApplyStreaks(RecentForm.Apply(i >= 0 ? form[i] : null, team, recent, match.Kickoff), team, isHome, recent, match.Kickoff);
             var updated = StandingsForm.Apply(withRecent, team, teamId, standings, isHome);
             if (updated is null)
                 return;
-            if (i >= 0) form[i] = updated;
-            else form.Insert(Math.Min(isHome ? 0 : 1, form.Count), updated);
+
+            if (RecentForm.NextMatch(next, match) is { } nextMatch)
+                updated = updated with { NextMatch = nextMatch };
+            
+            if (i >= 0)
+                form[i] = updated;
+            else 
+                form.Insert(Math.Min(isHome ? 0 : 1, form.Count), updated);
+            
         }
-        Set(match.HomeTeam, match.HomeTeamId, home, true);
-        Set(match.AwayTeam, match.AwayTeamId, away, false);
+        Set(match.HomeTeam, match.HomeTeamId, home, homeNext, true);
+        Set(match.AwayTeam, match.AwayTeamId, away, awayNext, false);
         // Eleme turunda iki ayaklı eşleşmenin ilk maçı (ev sahibinin satırında; prompt "Önceki karşılaşma" olarak yazar).
         var homeIndex = form.FindIndex(f => f.Team == match.HomeTeam);
         if (homeIndex >= 0 && RecentForm.FirstLeg(match, home) is { } firstLeg)
             form[homeIndex] = form[homeIndex] with { PreviousMeeting = firstLeg };
+        
         return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
     }
 
@@ -540,6 +577,10 @@ public sealed class ForecastService(
         var absencesTask = GetAbsencesAsync(match, ct);
         var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
+        var homeNextTask = NextMatchesAsync(match.HomeTeamId, match.Id, ct);
+        var awayNextTask = NextMatchesAsync(match.AwayTeamId, match.Id, ct);
+        var homePlayersTask = PlayerStatsAsync(match.HomeTeamId, match, ct);
+        var awayPlayersTask = PlayerStatsAsync(match.AwayTeamId, match, ct);
         var standingsTask = StandingsAsync(match, ct);
         var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
@@ -549,10 +590,15 @@ public sealed class ForecastService(
         async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, ct);
         var marketTask = GetMarketOddsAsync(fixtureId, ct);
 
-        // Form (son 5 maç, son maç tarihi, sıra, iç saha / deplasman ortalamaları) API-Football'dan; prompt'a da bu girer.
-        var absences = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask, await standingsTask)
-                       ?? AbsenceReport.UnavailableReport();
+        /*
+         * Form (son 5 maç, son maç tarihi, sıra, iç saha / deplasman ortalamaları, sonraki maç) API-Football'dan; prompt'a da bu girer.
+         * Resmi 11 açıklandıysa düzenli oyunculardan 11'de olmayanlar (rotasyon) da form satırına yazılır.
+         */
         var lineups = await lineupsTask;
+        var withForm = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask, await standingsTask,
+            await homeNextTask, await awayNextTask);
+        var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
+                       ?? AbsenceReport.UnavailableReport();
         var conditions = await weatherTask;
         var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions), ct)).Text;
         var response = Parse(raw);
@@ -622,7 +668,7 @@ public sealed class ForecastService(
             result = result with { PreMatchRefreshAt = refreshAt };
 
         if (result.Absences is not null)
-            result = result with { Absences = await WithRecentFormAsync(result.Match, result.Absences, ct) };
+            result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, ct), result.Lineups) };
         // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde
         // yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
         var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(ct)).GetValueOrDefault(result.Match.Id);

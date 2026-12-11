@@ -195,4 +195,23 @@ public class ForecastPromptTests
         Assert.Contains("- Galatasaray: M. Icardi (sakat, Diz sakatlığı)", lines);
         Assert.Contains("- Fenerbahce: açıklanan eksik yok", lines);
     }
+
+    // Sonraki maç ve rotasyon kodda hesaplanıp ayrı satırlara yazılır; bilgisi olmayan takım yazılmaz.
+    [Fact]
+    public void BuildUser_WritesNextMatchAndRotation()
+    {
+        var kickoff = new DateTimeOffset(2026, 12, 10, 21, 0, 0, TimeSpan.FromHours(1));
+        var match = Match with { Kickoff = kickoff, HomeTeam = "AC Milan", AwayTeam = "Sunderland" };
+        var form = new[]
+        {
+            new TeamForm("AC Milan", "WLWLW", null, null, null, null, RestedRegulars: []),
+            new TeamForm("Sunderland", "WDWDL", null, null, null, null,
+                NextMatch: new TeamNextMatch(kickoff.AddDays(3), "Premier League", 9, "Newcastle", false),
+                RestedRegulars: ["Robin Roefs", "Granit Xhaka"]),
+        };
+        var lines = Lines(ForecastPrompt.BuildUser(match, new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, null, form)));
+
+        Assert.Contains("Sonraki maç (bu maçtan sonra): Sunderland 3 gün sonra Premier League, rakip Newcastle (deplasman).", lines);
+        Assert.Contains("Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): AC Milan yok; Sunderland 2 oyuncu (Robin Roefs, Granit Xhaka).", lines);
+    }
 }

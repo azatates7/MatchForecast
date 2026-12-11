@@ -68,6 +68,26 @@ describe('forecastReasons', () => {
     expect(forecastReasons(f).map(r => r.kind)).toEqual(['draws', 'draws', 'formClose']);
   });
 
+  it('puts the rival rotation first and adds the rival next match when there is no rotation', () => {
+    const rested = ['Robin Roefs', 'Granit Xhaka', 'Dan Ballard', 'Enzo Le Fée'];
+    const withRotation = forecast({ home: 55, draw: 25, away: 20 }, {
+      players: [],
+      form: [form('Trabzonspor', 'WWDLW', { streaks: streaks({ wins: 3 }) }), form('FK Jablonec', 'WDWLW', { restedRegulars: rested })],
+    });
+    expect(forecastReasons(withRotation).map(r => reasonText(r, t))[0])
+      .toBe('FK Jablonec her zamanki ilk 11\'inden 4 oyuncuyu dinlendiriyor: Robin Roefs, Granit Xhaka, Dan Ballard +1');
+
+    const withNext = forecast({ home: 55, draw: 25, away: 20 }, {
+      players: [],
+      form: [form('Trabzonspor', 'WWDLW'), form('FK Jablonec', 'WDWLW', {
+        restedRegulars: ['Robin Roefs'],
+        nextMatch: { kickoff: '2026-12-14T17:00:00Z', competition: 'Czech Liga', fixtureId: 9, opponent: 'Sparta', isHome: false },
+      })],
+    });
+    expect(forecastReasons(withNext).map(r => reasonText(r, t)))
+      .toContain('FK Jablonec 3 gün sonra Czech Liga maçına çıkacak; öncelik orası olabilir');
+  });
+
   it('writes the form gap with team names and full words', () => {
     const f = forecast({ home: 20, draw: 27, away: 53 }, {
       players: [],
@@ -128,7 +148,7 @@ describe('pickMarket', () => {
 describe('match context', () => {
   const ctx = (team: string, home: boolean, extra: Partial<TeamContext> = {}): TeamContext => ({
     team, home, form: [], position: null, venueMatches: null, goalsFor: null, goalsAgainst: null, restDays: null,
-    previousCompetition: null, congested: false, squadValue: null, recent: [], ...extra,
+    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, ...extra,
   });
 
   it('builds rows with the better side and skips empty rows', () => {
@@ -139,6 +159,8 @@ describe('match context', () => {
       ['context.row.position', 'away'], ['context.row.venue', null], ['context.row.scored', 'away'],
       ['context.row.conceded', 'home'], ['context.row.squad', 'home'],
     ]);
+    expect(contextRows(ctx('A', true, { next: { days: 3, competition: 'Premier League', opponent: 'Newcastle' } }), undefined, t, 'tr-TR'))
+      .toEqual([{ key: 'context.row.next', home: { text: '3 gün sonra', sub: 'Premier League · Newcastle' }, away: null, better: null }]);
     expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false, { squadValue: 268_000_000 }))?.diff).toBe(17);
     expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false))).toBeNull();
   });

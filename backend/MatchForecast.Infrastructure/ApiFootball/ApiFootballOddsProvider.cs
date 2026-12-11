@@ -287,6 +287,64 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
+     * Takımın oynanacak sonraki 3 maçı (fixtures?team=&next=3): hazırlık maçları ve ertelenmiş / iptal maçlar hariç, en yakın önce.
+     * Maçın önceliği için (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir). Önbellek normal süre
+     * (OddsProvider:CacheMinutes): takım başına bu sürede tek istek.
+     */
+    public async Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken ct)
+    {
+        var key = CacheKeys.TeamNext(teamId);
+        var cached = await cache.GetAsync<List<TeamNextMatch>>(key);
+        if (cached is not null)
+            return cached;
+
+        var tz = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?team={teamId}&next=3&timezone={tz}", ct);
+        var matches = ParseNextMatches(doc.RootElement, teamId);
+        await cache.SetAsync(key, matches, CacheTtl);
+        return matches;
+    }
+
+    /// <summary>
+    /// fixtures?team=&amp;next= cevabından takımın sonraki maçları, takımın gözünden (rakip, iç saha mı), en yakın önce.
+    /// </summary>
+    /// <remarks>
+    /// Hazırlık maçları (lig adında "Friendlies") ile ertelenmiş, iptal ya da hükmen (PST / CANC / ABD / AWD / WO) maçlar atılır.
+    /// </remarks>
+    /// <param name="root">API cevabının kökü.</param>
+    /// <param name="teamId">Takımın API-Football numarası.</param>
+    /// <returns>Sonraki maçlar; cevap boşsa boş liste.</returns>
+    public static List<TeamNextMatch> ParseNextMatches(JsonElement root, int teamId)
+    {
+        var result = new List<TeamNextMatch>();
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return result;
+        foreach (var item in response.EnumerateArray())
+        {
+            if (!item.TryGetProperty("fixture", out var fixture) || !item.TryGetProperty("teams", out var teams))
+                continue;
+            var status = fixture.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.Object ? OptionalString(st, "short") : null;
+            if (status is "PST" or "CANC" or "ABD" or "AWD" or "WO")
+                continue;
+            var league = item.TryGetProperty("league", out var l) && l.ValueKind == JsonValueKind.Object ? OptionalString(l, "name")?.Trim() ?? "" : "";
+            if (league.Contains("Friendlies", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (OptionalString(fixture, "date") is not { } dateText || !DateTimeOffset.TryParse(dateText, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var kickoff))
+                continue;
+
+            int? Id(string side) => teams.TryGetProperty(side, out var t) && t.ValueKind == JsonValueKind.Object ? OptionalInt(t, "id") : null;
+            var side = Id("home") == teamId ? "home" : Id("away") == teamId ? "away" : null;
+            if (side is null)
+                continue;
+            var other = side == "home" ? "away" : "home";
+            var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
+            result.Add(new TeamNextMatch(kickoff, league, OptionalInt(fixture, "id") ?? 0, opponent, side == "home"));
+        }
+        return result.OrderBy(m => m.Kickoff).ToList();
+    }
+
+    /*
      * Sonuç takımın gözünden: önce teams.{taraf}.winner (true / false; uzatma ve penaltıda kazananı da verir), yoksa
      * golleri karşılaştırılır. Hazırlık maçları (lig adında "Friendlies") ve bitmemiş / hükmen / iptal maçlar atılır.
      */

@@ -680,6 +680,22 @@ export interface TeamForm {
   keyPlayers?: KeyPlayer[] | null
   /** last5'in maçları (rakip, saha, skor), en yeni önce; eski kayıtlarda ve yapay zekanın bulduğu formda yok. */
   recent?: TeamRecentMatch[] | null
+  /** Bu maçtan sonraki ilk resmi maç (maçın önceliği); bilinmiyorsa yok. */
+  nextMatch?: TeamNextMatch | null
+  /**
+   * Resmi ilk 11'de olmayan düzenli oyuncular (sakat / cezalı değil, dinlendirilmiş olabilir). Resmi 11 açıklanmadıysa yok;
+   * boş dizi "rotasyon yok" demektir.
+   */
+  restedRegulars?: string[] | null
+}
+
+/** Takımın bu maçtan sonraki ilk resmi maçı (API-Football). */
+export interface TeamNextMatch {
+  kickoff: string
+  competition: string
+  fixtureId: number
+  opponent: string | null
+  isHome: boolean | null
 }
 
 export interface FormStreaks {

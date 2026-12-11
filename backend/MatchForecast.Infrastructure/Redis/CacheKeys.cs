@@ -30,6 +30,7 @@ public static class CacheKeys
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
     public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
     public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
+    public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";
     public static string Events(int fixtureId) => $"events:v1:{fixtureId}";
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma

@@ -98,6 +98,53 @@ public static class RecentForm
     }
 
     private const int MaxRegulars = 11;
+
+    // Düzenli oyuncu: takımın maçlarının en az yarısında (ve en az 3 maçta) ilk 11'de başlamış. Rotasyon en az bu kadar düzenli oyuncuyla ölçülür.
+    private const double RegularShare = 0.5;
+    private const int MinRegularStarts = 3;
+    private const int MinRegulars = 6;
+
+    /// <summary>
+    /// Takımın bu maçtan sonraki ilk resmi maçı (aynı maç ve öncesi sayılmaz).
+    /// </summary>
+    /// <param name="next">Takımın sonraki maçları (API-Football, en yakın önce).</param>
+    /// <param name="match">Bu maç.</param>
+    /// <returns>Sonraki maç; yoksa null.</returns>
+    public static TeamNextMatch? NextMatch(IReadOnlyList<TeamNextMatch> next, MatchSummary match) =>
+        next.Where(m => m.FixtureId != match.Id && m.Kickoff > match.Kickoff + SameMatch).OrderBy(m => m.Kickoff).FirstOrDefault();
+
+    /// <summary>
+    /// Resmi ilk 11'de olmayan düzenli oyuncular (rotasyon): sakat / cezalı listesinde olmayanlar dinlendirilmiş sayılır.
+    /// </summary>
+    /// <remarks>
+    /// Düzenli oyuncu: takımın maçlarının en az yarısında ve en az 3 maçta ilk 11'de başlayan, en çok başlayan 11 oyuncu (KeyPlayers).
+    /// Eşleştirme oyuncu numarasıyla; resmi 11'de numarası bilinen oyuncu 9'dan azsa ya da düzenli oyuncu 6'dan azsa ölçülmez.
+    /// </remarks>
+    /// <param name="form">Takımın form satırı (KeyPlayers).</param>
+    /// <param name="lineup">Takımın bu maçtaki ilk 11'i; yalnızca resmi 11 kullanılır.</param>
+    /// <param name="absences">Takımın eksik oyuncuları (sakat, cezalı, kadroda yok).</param>
+    /// <returns>Dinlendirilen oyuncuların adları (en çok başlayan önce); ölçülemiyorsa null, rotasyon yoksa boş liste.</returns>
+    public static IReadOnlyList<string>? RestedRegulars(TeamForm? form, TeamLineup? lineup, IEnumerable<TeamAbsence> absences)
+    {
+        if (form?.KeyPlayers is not { Count: > 0 } players || lineup is not { Kind: TeamLineup.Official } official)
+            return null;
+        var inXi = official.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet();
+        if (inXi.Count < 9)
+            return null;
+        var regulars = players
+            .Where(p => p.Starts >= Math.Max(MinRegularStarts, p.TeamMatches * RegularShare))
+            .OrderByDescending(p => p.Starts)
+            .Take(MaxRegulars)
+            .ToList();
+        if (regulars.Count < MinRegulars)
+            return null;
+        var absent = absences.Select(a => a.PlayerId).OfType<int>().ToHashSet();
+        var absentNames = absences.Select(a => a.Player).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return regulars
+            .Where(p => !inXi.Contains(p.PlayerId) && !absent.Contains(p.PlayerId) && !absentNames.Contains(p.Name))
+            .Select(p => p.Name)
+            .ToList();
+    }
     private const int MaxScorers = 3;
 
     // Deplasman şehri takımın şehrine en fazla bu kadar uzaksa otobüs, daha uzaksa uçak simgesi gösterilir.

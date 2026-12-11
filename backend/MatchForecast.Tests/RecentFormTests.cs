@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MatchForecast.Models.Common;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Models.Response;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -218,5 +219,61 @@ public class RecentFormTests
 
         Assert.Same(current, RecentForm.Apply(current, "Rizespor", [], Day(30)));
         Assert.Null(RecentForm.Apply(null, "Rizespor", [], Day(30)));
+    }
+
+    // fixtures?team=&next=: takımın gözünden sonraki maçlar; hazırlık ve ertelenmiş maçlar atılır, en yakın önce.
+    [Fact]
+    public void ParseNextMatches_ReadsOpponentAndSide_AndSkipsFriendliesAndPostponed()
+    {
+        var root = JsonDocument.Parse("""
+            { "response": [
+              { "fixture": { "id": 9, "date": "2026-12-17T20:00:00+03:00", "status": { "short": "NS" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 1, "name": "Rizespor" }, "away": { "id": 645, "name": "Galatasaray" } } },
+              { "fixture": { "id": 8, "date": "2026-12-14T19:00:00+03:00", "status": { "short": "NS" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 645, "name": "Galatasaray" }, "away": { "id": 2, "name": "Göztepe" } } },
+              { "fixture": { "id": 7, "date": "2026-12-13T19:00:00+03:00", "status": { "short": "PST" } }, "league": { "name": "Süper Lig" },
+                "teams": { "home": { "id": 645 }, "away": { "id": 3 } } },
+              { "fixture": { "id": 6, "date": "2026-12-12T19:00:00+03:00", "status": { "short": "NS" } }, "league": { "name": "Friendlies Clubs" },
+                "teams": { "home": { "id": 645 }, "away": { "id": 4 } } }
+            ] }
+            """).RootElement;
+
+        var next = ApiFootballOddsProvider.ParseNextMatches(root, 645);
+
+        Assert.Equal(new (int, string?, bool?)[] { (8, "Göztepe", true), (9, "Rizespor", false) }, next.Select(m => (m.FixtureId, m.Opponent, m.IsHome)));
+    }
+
+    // Sonraki maç bu maçtan sonraki ilk maçtır; bu maçın kendisi ve öncesi sayılmaz.
+    [Fact]
+    public void NextMatch_SkipsThisMatchAndEarlierOnes()
+    {
+        var match = new MatchSummary(5, Day(20), "Süper Lig", "Turkey", "Galatasaray", "Fenerbahçe", "NS");
+        var next = new[] { new TeamNextMatch(Day(20), "Süper Lig", 5), new TeamNextMatch(Day(23), "UEFA Europa League", 6, "Lyon", false), new TeamNextMatch(Day(27), "Süper Lig", 7) };
+
+        Assert.Equal(6, RecentForm.NextMatch(next, match)!.FixtureId);
+        Assert.Null(RecentForm.NextMatch([], match));
+    }
+
+    // Rotasyon: resmi 11'de olmayan düzenli oyuncular; sakat / cezalı olanlar ve az başlayanlar sayılmaz.
+    [Fact]
+    public void RestedRegulars_ListsRegularsMissingFromOfficialXi_ExceptAbsentOnes()
+    {
+        // 1..8 düzenli (14 maçın en az yarısında, 7-14 kez ilk 11), 9 ve 10 az başlamış (3 kez).
+        var keyPlayers = Enumerable.Range(1, 10)
+            .Select(i => new KeyPlayer(i, $"Oyuncu {i}", i <= 8 ? 15 - i : 3, 14, 0, 0, null))
+            .ToList();
+        var form = new TeamForm("Sunderland", "WDLWD", null, null, null, null, KeyPlayers: keyPlayers);
+        // 11'de 1, 2, 9, 10 ve numarası bilinen 7 genç oyuncu var; 3..8 yok. 5 sakat.
+        var xi = new[] { 1, 2, 9, 10, 101, 102, 103, 104, 105, 106, 107 }.Select(id => new LineupPlayer($"P{id}", PlayerId: id)).ToList();
+        var lineup = new TeamLineup("Sunderland", "4-3-3", xi, TeamLineup.Official);
+        var injured = new TeamAbsence("Sunderland", "Oyuncu 5", TeamAbsence.Injured, new LocalizedText("Diz", "Knee"), PlayerId: 5);
+
+        Assert.Equal(new[] { "Oyuncu 3", "Oyuncu 4", "Oyuncu 6", "Oyuncu 7", "Oyuncu 8" }, RecentForm.RestedRegulars(form, lineup, [injured]));
+        // Muhtemel 11 ya da düzenli oyuncu bilgisi yoksa ölçülmez.
+        Assert.Null(RecentForm.RestedRegulars(form, lineup with { Kind = TeamLineup.Probable }, []));
+        Assert.Null(RecentForm.RestedRegulars(form with { KeyPlayers = null }, lineup, []));
+        // Düzenli oyuncuların hepsi 11'deyse rotasyon yok (boş liste).
+        var full = Enumerable.Range(1, 11).Select(id => new LineupPlayer($"P{id}", PlayerId: id)).ToList();
+        Assert.Empty(RecentForm.RestedRegulars(form, lineup with { Players = full }, [])!);
     }
 }
