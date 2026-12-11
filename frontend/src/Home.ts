@@ -69,9 +69,13 @@ export function initialsHue(name: string): number {
 const COLLAPSED_LEAGUES_KEY = 'matchforecast.collapsedLeagues'
 
 /*
- * Ligin listede açık olup olmadığı: favori lig yoksa hepsi açık başlar; favori lig varsa favoriler açık, diğerleri katlı başlar.
- * Kullanıcının başlığa tıklayıp değiştirdiği lig (toggled) varsayılanın tersidir.
+ * Ligin listede açık olup olmadığı: listede favori lig yoksa hepsi açık başlar; varsa favoriler açık, diğerleri katlı başlar.
+ * favorites yalnızca listede görünen favori ligler olmalı (listedFavorites): o gün maçı olmayan favori lig yüzünden bütün
+ * ligler katlanmasın. Kullanıcının başlığa tıklayıp değiştirdiği lig (toggled) varsayılanın tersidir.
  */
+export const listedFavorites = (favorites: readonly string[], leagues: readonly string[]) =>
+  favorites.filter(f => leagues.includes(f))
+
 export const leagueOpen = (league: string, favorites: readonly string[], toggled: ReadonlySet<string>) =>
   (favorites.length === 0 || favorites.includes(league)) !== toggled.has(league)
 

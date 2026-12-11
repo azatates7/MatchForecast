@@ -3,7 +3,7 @@ import type { FeaturedOutcome, MatchSummary } from '../types'
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
-import { favoriteLeaguesFirst, initialsHue, leagueOpen, teamInitials, timeZoneNote } from '../Home'
+import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -79,6 +79,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   const groups = groupByLeague(matches)
     .sort(favoriteLeaguesFirst(favoriteLeagues))
     .sort((a, b) => Number(b[1].some(m => carriedOver(m, day))) - Number(a[1].some(m => carriedOver(m, day))))
+  // Yalnızca listede maçı olan favori ligler varsayılanı belirler (yoksa hepsi açık).
+  const shownFavorites = listedFavorites(favoriteLeagues, groups.map(([league]) => league))
   const teamId = (id?: number | null) => showTeamIds && id != null
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
   // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yerine renkli baş harf rozeti (Home.initialsHue).
@@ -105,7 +107,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
       {zone && <p className="tz-note">{t('tz.note', { zone })}</p>}
       {groups.map(([league, items]) => {
         // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
-        const open = expandAll || !onToggleLeague || leagueOpen(league, favoriteLeagues, collapsedLeagues ?? new Set()) || items.some(m => m.id === selectedId)
+        const open = expandAll || !onToggleLeague || leagueOpen(league, shownFavorites, collapsedLeagues ?? new Set()) || items.some(m => m.id === selectedId)
         return (
         <div key={league} className="league">
           <h2 className="league-name">

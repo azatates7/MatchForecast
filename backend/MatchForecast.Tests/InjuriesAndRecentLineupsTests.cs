@@ -114,4 +114,16 @@ public class InjuriesAndRecentLineupsTests
         Assert.Null(RecentLineups.Build("Amed SK", [], []));
         Assert.Equal(11, RecentLineups.Build("Amed SK", recent, [])!.Players.Count);
     }
+
+    [Fact]
+    public void IncludesRuledOut_IsTrueOnlyForProbableXiWithACertainAbsentee()
+    {
+        var probable = Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Kind = TeamLineup.Probable };
+        TeamAbsence[] suspended = [new("Amed SK", "P10", TeamAbsence.Suspended, LocalizedText.Of("Ceza", "Ban"), PlayerId: 10)];
+        TeamAbsence[] doubtful = [new("Amed SK", "P10", TeamAbsence.Doubtful, LocalizedText.Of("Şüpheli", "Doubtful"), PlayerId: 10)];
+
+        Assert.True(RecentLineups.IncludesRuledOut(probable, suspended));
+        Assert.False(RecentLineups.IncludesRuledOut(probable, doubtful));
+        Assert.False(RecentLineups.IncludesRuledOut(probable with { Kind = TeamLineup.Official }, suspended));
+    }
 }

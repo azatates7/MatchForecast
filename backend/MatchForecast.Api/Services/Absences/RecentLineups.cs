@@ -48,6 +48,16 @@ public static class RecentLineups
         return new TeamLineup(team, recent[0].Formation, players, TeamLineup.Probable);
     }
 
+    /// <summary>
+    /// Muhtemel 11'de bu maçta kesin oynamayacak (cezalı, sakat, kadroda yok) bir oyuncu var mı; resmi 11'e bakılmaz.
+    /// </summary>
+    /// <param name="lineup">Takımın 11'i.</param>
+    /// <param name="absences">Maçın eksik oyuncuları (iki takım).</param>
+    /// <returns>Muhtemel 11'de kesin eksik varsa true.</returns>
+    public static bool IncludesRuledOut(TeamLineup lineup, IReadOnlyList<TeamAbsence> absences) =>
+        lineup.Kind == TeamLineup.Probable
+        && absences.Any(a => a.Team == lineup.Team && a.Status != TeamAbsence.Doubtful && lineup.Players.Any(p => Same(a, p)));
+
     private static string Key(LineupPlayer p) => p.PlayerId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? p.Name;
 
     // Eksik oyuncu ile 11'deki oyuncu aynı kişi mi: kadro numarasıyla, yoksa adla (SquadMatcher kuralları).

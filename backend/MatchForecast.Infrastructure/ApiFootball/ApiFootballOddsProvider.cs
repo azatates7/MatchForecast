@@ -36,9 +36,14 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan CoachCacheTtl = TimeSpan.FromDays(1);
     private static readonly TimeSpan LineupCacheTtl = TimeSpan.FromHours(6);
     private static readonly TimeSpan EmptyLineupCacheTtl = TimeSpan.FromMinutes(5);
-    // Eksik oyuncu listesi gün içinde güncellenir (kulüp açıklamaları); boşsa daha sık sorulur.
-    private static readonly TimeSpan InjuryCacheTtl = TimeSpan.FromHours(2);
-    private static readonly TimeSpan EmptyInjuryCacheTtl = TimeSpan.FromMinutes(30);
+    // Bitmiş maçın 11'i değişmez; API'de yoksa da sonradan nadiren eklenir.
+    private static readonly TimeSpan FinishedLineupCacheTtl = TimeSpan.FromHours(24);
+    private static readonly TimeSpan EmptyFinishedLineupCacheTtl = TimeSpan.FromHours(12);
+    // Maçın eksik listesi günde bir yenilenir; boşsa (henüz açıklama yok) 12 saat sonra yeniden sorulur.
+    private static readonly TimeSpan InjuryCacheTtl = TimeSpan.FromHours(24);
+    private static readonly TimeSpan EmptyInjuryCacheTtl = TimeSpan.FromHours(12);
+    // Takımın son maçları (form, dinlenme, yedek 11): günde bir istek.
+    private static readonly TimeSpan RecentMatchesCacheTtl = TimeSpan.FromHours(24);
 
     // Maç olayları: canlıda 60 sn (ekran dakikada bir sorar; maç başına dakikada en fazla 1 API isteği), bitmişte 12 saat.
     private static readonly TimeSpan LiveEventsCacheTtl = TimeSpan.FromSeconds(60);
@@ -225,7 +230,20 @@ public sealed class ApiFootballOddsProvider(
         return surname.Length == 0 ? name : $"{first} {surname}";
     }
 
-    public async Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct)
+    public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct) =>
+        LoadLineupsAsync(fixtureId, LineupCacheTtl, EmptyLineupCacheTtl, ct);
+
+    /// <summary>
+    /// Bitmiş maçın resmi 11'leri; değişmeyecekleri için uzun önbelleklenir (yedek muhtemel 11 için son maçlar).
+    /// Önbellek anahtarı GetLineupsAsync ile aynıdır.
+    /// </summary>
+    /// <param name="fixtureId">Bitmiş maçın API-Football numarası.</param>
+    /// <param name="ct">İptal tokenı.</param>
+    /// <returns>Resmi 11'ler; API'de yoksa boş liste.</returns>
+    public Task<IReadOnlyList<TeamLineup>> GetFinishedLineupsAsync(int fixtureId, CancellationToken ct) =>
+        LoadLineupsAsync(fixtureId, FinishedLineupCacheTtl, EmptyFinishedLineupCacheTtl, ct);
+
+    private async Task<IReadOnlyList<TeamLineup>> LoadLineupsAsync(int fixtureId, TimeSpan ttl, TimeSpan emptyTtl, CancellationToken ct)
     {
         var key = CacheKeys.Lineups(fixtureId);
         var cached = await cache.GetAsync<List<TeamLineup>>(key);
@@ -234,14 +252,14 @@ public sealed class ApiFootballOddsProvider(
 
         using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", ct);
         var lineups = ParseLineups(doc.RootElement);
-        await cache.SetAsync(key, lineups, lineups.Count == 0 ? EmptyLineupCacheTtl : LineupCacheTtl);
+        await cache.SetAsync(key, lineups, lineups.Count == 0 ? emptyTtl : ttl);
 
         return lineups;
     }
 
     /// <summary>
     /// Maça özel eksik oyuncular (/injuries?fixture=); kulüplerin açıkladığı ceza ve sakatlıklar maç gününe doğru eklenir.
-    /// Kayıt yoksa kısa süre önbelleklenir (yeni açıklama kaçmasın).
+    /// 24 saat önbelleklenir; kayıt yoksa 12 saat sonra yeniden sorulur.
     /// </summary>
     /// <param name="fixtureId">Maçın API-Football numarası.</param>
     /// <param name="ct">İptal tokenı.</param>
@@ -334,8 +352,8 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
-     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek normal süre (OddsProvider:CacheMinutes): maç
-     * bitince form en geç bu süre sonra güncellenir; takım başına bu sürede tek istek.
+     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek 24 saat: takım başına günde tek istek; maç
+     * bitince form en geç bu süre sonra güncellenir.
      */
     public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
     {
@@ -347,7 +365,7 @@ public sealed class ApiFootballOddsProvider(
         var tz = Uri.EscapeDataString(_opt.Timezone);
         using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={tz}", ct);
         var matches = ParseRecentMatches(doc.RootElement, teamId);
-        await cache.SetAsync(key, matches, CacheTtl);
+        await cache.SetAsync(key, matches, RecentMatchesCacheTtl);
 
         return matches;
     }

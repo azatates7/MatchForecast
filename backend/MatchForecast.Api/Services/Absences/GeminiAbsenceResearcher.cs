@@ -36,7 +36,8 @@ public interface IAbsenceResearcher
  *   ayrıca taranır ("Ready"). Kadro, ceza ve UEFA listesi bilgisi maç gününe doğru netleştiği için ön bilgi kesin sayılmaz.
  * - Kaynakta açıkça yazmayan oyuncu eklenmez; kesinleşmeyen her durum "Doubtful" (şüpheli) olarak yazılır.
  * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca
- *   eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer.
+ *   eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer. Önbellekteki rapor her
+ *   okunuşta API'nin güncel listesiyle tamamlanır (SupplementAsync): arama günde bir yapılsa da sonradan açıklanan ceza görünür.
  * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11
  *   oluşturulur (RecentLineups).
  * - Sonuç Absences:CacheMinutes kadar önbellekte kalır; başarısız deneme 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
@@ -223,7 +224,7 @@ public sealed class GeminiAbsenceResearcher(
         var key = preliminary ? CacheKeys.AbsencesPreliminary(match.Id) : MatchDayCacheKey(match.Id);
         var cached = await cache.GetAsync<AbsenceReport>(key);
         if (cached is not null)
-            return cached;
+            return await SupplementAsync(match, cached, ct);
 
         if (await MonthlyLimitReachedAsync(opt, ct))
         {
@@ -394,6 +395,37 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /// <summary>
+    /// Önbellekteki rapora API-Football'un güncel eksik listesini ve yedek muhtemel 11'i ekler.
+    /// Arama günde bir yapılır (ücretli); kulüplerin sonradan açıkladığı ceza ve sakatlıklar böylece yeniden analizde ve maç öncesinde de görünür.
+    /// API ve kadro istekleri önbellekli olduğu için ucuzdur; hata olursa rapor olduğu gibi döner (fail-open).
+    /// Yeni bir kesin eksiği içeren muhtemel 11 atılır, yerine son maçlardan 11 kurulur (RecentLineups).
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="report">Önbellekteki rapor</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Tamamlanmış rapor; arama yapılmamış (Pending / Unavailable) raporda değişiklik yok</returns>
+    private async Task<AbsenceReport> SupplementAsync(MatchSummary match, AbsenceReport report, CancellationToken ct)
+    {
+        if (report.State is not (AbsenceReport.Ready or AbsenceReport.Preliminary))
+            return report;
+
+        try
+        {
+            var api = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, ct), match, await LoadSquadsAsync(match, ct));
+            var players = ApiFootballInjuries.Merge(report.Players, api);
+            var lineups = (report.Lineups ?? []).Where(l => !RecentLineups.IncludesRuledOut(l, players)).ToList();
+
+            return report with { Players = players, Lineups = await WithRecentLineupsAsync(match, lineups, players, ct) };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Absences for fixture {FixtureId} could not be supplemented; using the cached report.", match.Id);
+
+            return report;
+        }
+    }
+
+    /// <summary>
     /// Maça özel eksik listesi (API-Football /injuries); Gemini aramasını tamamlar (ApiFootballInjuries).
     /// Hata olursa boş liste (fail-open).
     /// </summary>
@@ -442,7 +474,7 @@ public sealed class GeminiAbsenceResearcher(
                 var xis = new List<TeamLineup>();
                 foreach (var m in recent)
                 {
-                    if ((await squads.GetLineupsAsync(m.FixtureId, ct)).FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { } xi)
+                    if ((await squads.GetFinishedLineupsAsync(m.FixtureId, ct) ?? []).FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { } xi)
                         xis.Add(xi);
                 }
 

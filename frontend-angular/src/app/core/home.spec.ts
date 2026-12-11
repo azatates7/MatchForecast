@@ -1,4 +1,4 @@
-import { codeValue, formatCode, isLongCode } from './home';
+import { codeValue, formatCode, isLongCode, leagueOpen, listedFavorites } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('formatCode', () => {
@@ -16,5 +16,24 @@ describe('formatCode', () => {
     expect(codeValue('A–B–C–D–E–F–G–H')).toBe('ABCDEFGH');
     expect(isLongCode('1–2–3–4–5–6')).toBe(false);
     expect(isLongCode('A–B–C–D–E–F–G')).toBe(true);
+  });
+});
+
+describe('leagueOpen', () => {
+  const leagues = ['Turkey / Süper Lig', 'Spain / La Liga'];
+
+  it('opens every league when no favourite league is in the list', () => {
+    const favorites = listedFavorites(['England / Premier League'], leagues);
+
+    expect(favorites).toEqual([]);
+    expect(leagues.every(l => leagueOpen(l, favorites, new Set()))).toBe(true);
+    expect(leagueOpen('Spain / La Liga', favorites, new Set(['Spain / La Liga']))).toBe(false);
+  });
+
+  it('opens only listed favourites when one is in the list', () => {
+    const favorites = listedFavorites(['Spain / La Liga', 'England / Premier League'], leagues);
+
+    expect(leagueOpen('Spain / La Liga', favorites, new Set())).toBe(true);
+    expect(leagueOpen('Turkey / Süper Lig', favorites, new Set())).toBe(false);
   });
 });

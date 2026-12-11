@@ -5,7 +5,7 @@ import type { FeaturedOutcome, MatchSummary } from '../core/types';
 import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
-import { favoriteLeaguesFirst, initialsHue, leagueOpen, teamInitials, timeZoneNote } from '../core/home';
+import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
@@ -84,8 +84,11 @@ export class MatchList {
 
   // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
   protected isOpen(league: string, items: MatchSummary[]): boolean {
-    return this.expandAll() || leagueOpen(league, this.favoriteLeagues(), this.collapsedLeagues()) || items.some(m => m.id === this.selectedId());
+    return this.expandAll() || leagueOpen(league, this.shownFavorites(), this.collapsedLeagues()) || items.some(m => m.id === this.selectedId());
   }
+
+  // Yalnızca listede maçı olan favori ligler varsayılanı belirler (yoksa hepsi açık).
+  private readonly shownFavorites = computed(() => listedFavorites(this.favoriteLeagues(), this.groups().map(g => g.league)));
 
   // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
   protected odds(m: MatchSummary): Pick<FeaturedOutcome, 'home' | 'draw' | 'away'> | null {
