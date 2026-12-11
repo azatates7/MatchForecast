@@ -4,6 +4,7 @@ import {
   verifyRegistration
 } from '../api'
 import type { TwoFactorChallenge } from '../types'
+import { codeValue, formatCode, isLongCode } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
@@ -177,13 +178,13 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         void run(async () => askCode(await login(userName.trim(), password)), true)
         break
       case 'twoFactor':
-        void run(() => completeTwoFactor(twoFactorToken, code.trim()), true)
+        void run(() => completeTwoFactor(twoFactorToken, codeValue(code)), true)
         break
       case 'register':
         void run(() => sendCode())
         break
       case 'verifyEmail':
-        void run(() => verifyRegistration(pendingEmail, code.trim()), true)
+        void run(() => verifyRegistration(pendingEmail, codeValue(code)), true)
         break
       case 'forgot':
         void run(async () => {
@@ -222,8 +223,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           <>
             <label className="login-field">
               <span>{t('auth.code')}</span>
-              <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus
-                className="code-input" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d(–\d){5}" maxLength={11} required autoFocus
+                className="code-input" value={code} onChange={e => setCode(formatCode(e.target.value, true))} />
             </label>
             <p className={`auth-countdown${clock >= codeExpiresAt ? ' is-expired' : ''}`} role="timer" aria-live="off">
               {clock >= codeExpiresAt ? t('auth.codeExpired') : t('auth.codeExpiresIn', { time: mmss(codeExpiresAt - clock) })}
@@ -234,7 +235,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         {mode === 'twoFactor' && (
           <label className="login-field">
             <span>{t('auth.code')}</span>
-            <input type="text" autoComplete="one-time-code" required autoFocus value={code} onChange={e => setCode(e.target.value)} />
+            <input type="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={15} required autoFocus
+              className={`code-input${isLongCode(code) ? ' is-long' : ''}`} value={code} onChange={e => setCode(formatCode(e.target.value))} />
           </label>
         )}
 

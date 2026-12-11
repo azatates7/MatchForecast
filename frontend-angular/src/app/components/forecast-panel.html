@@ -323,8 +323,8 @@
                           @if (c!.congested) {
                             <span class="absence-tag referee-strict" [title]="i18n.t('context.congestedHint')">{{ i18n.t('context.congested') }}</span>
                           }
-                          @if (c!.previousCompetition) {
-                            <span class="context-sub">{{ i18n.t('context.previous', { name: c!.previousCompetition }) }}</span>
+                          @if (previousText(c!); as previous) {
+                            <span class="context-sub">{{ previous }}</span>
                           }
                         </td>
                       } @else {

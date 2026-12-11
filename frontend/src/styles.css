@@ -240,7 +240,9 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .auth-info { margin: 0; color: var(--pitch); font-size: 0.9rem; }
 /* Kayıt doğrulama kodu: 6 hane, geniş aralıklı; altında geri sayım (süre dolunca hata rengi). */
-.code-input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 1.35rem; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.code-input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+.code-input.is-long { font-size: 1.2rem; letter-spacing: 0.15em; }
+.code-input::placeholder { font-weight: 400; }
 .auth-countdown { margin: -0.35rem 0 0.75rem; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .auth-countdown.is-expired { color: var(--danger); }
 

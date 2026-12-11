@@ -16,8 +16,8 @@
     @if (mode() === 'verifyEmail') {
       <label class="login-field">
         <span>{{ i18n.t('auth.code') }}</span>
-        <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" required autofocus
-          class="code-input" [value]="code()" (input)="setCode($any($event.target).value)" />
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d(–\d){5}" maxlength="11" required autofocus
+          class="code-input" [value]="code()" (input)="setCode($any($event.target), true)" />
       </label>
       <p class="auth-countdown" [class.is-expired]="codeExpired()" role="timer" aria-live="off">
         {{ codeExpired() ? i18n.t('auth.codeExpired') : i18n.t('auth.codeExpiresIn', { time: countdown() }) }}
@@ -27,7 +27,8 @@
     @if (mode() === 'twoFactor') {
       <label class="login-field">
         <span>{{ i18n.t('auth.code') }}</span>
-        <input type="text" autocomplete="one-time-code" required autofocus [value]="code()" (input)="code.set($any($event.target).value)" />
+        <input type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="15" required autofocus
+          class="code-input" [class.is-long]="isLongCode(code())" [value]="code()" (input)="setCode($any($event.target))" />
       </label>
     }
 

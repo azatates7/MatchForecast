@@ -238,6 +238,8 @@ export interface TeamContext {
   goalsAgainst: number | null
   restDays: number | null
   previousCompetition: string | null
+  /** Önceki maçın rakibi ve sahası (true: iç saha); maç bilgisi (recent) yoksa null. */
+  previousMatch?: { opponent: string; home: boolean | null } | null
   congested: boolean
   /** Kadro piyasa değeri (euro); dosyada (squad-values.json) bulunan takımlarda. */
   squadValue: number | null
@@ -247,6 +249,18 @@ export interface TeamContext {
   next: { days: number; competition: string; opponent: string | null } | null
   /** Resmi 11'de olmayan düzenli oyuncular; resmi 11 açıklanmadıysa null. */
   rested: string[] | null
+}
+
+/*
+ * Dinlenme satırının alt yazısı: "(önceki maç: Süper Lig · Samsunspor · Deplasman)". Rakip bilinmiyorsa yalnızca turnuva;
+ * ikisi de yoksa null. Rakip ve saha kendi içinde bölünmez (dar sütunda "İç / saha" diye kırılmasın); satır " · " ayraçlarında kırılır.
+ */
+export function previousMatchText(c: TeamContext, t: Translate): string | null {
+  const keep = (s: string | null | undefined) => s?.replace(/ /g, '\u00a0')
+  const venue = c.previousMatch?.home == null ? null : t(c.previousMatch.home ? 'context.venueHomeShort' : 'context.venueAwayShort')
+  const name = [c.previousCompetition, keep(c.previousMatch?.opponent), keep(venue)].filter(Boolean).join(' · ')
+
+  return name ? t('context.previous', { name }) : null
 }
 
 // Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 → "1" olmasın).
@@ -277,6 +291,8 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
       const rest = f.lastMatchDate ? dayDiff(f.lastMatchDate, matchDay) : null
       const restDays = rest !== null && rest > 0 ? rest : null
       // Backend "en yeni önce" verir; ekranda Maçkolik / FotMob gibi en eski solda, en son maç sağda gösterilir.
+      // Önceki maç: son 5 maç içinden tarihi LastMatchDate ile aynı olan (backend ikisini aynı maçtan doldurur).
+      const previous = restDays !== null ? (f.recent ?? []).find(m => istanbulDay(m.kickoff) === f.lastMatchDate) : undefined
       const form = (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse()
       return {
         team: f.team,
@@ -292,6 +308,7 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         goalsAgainst: f.venueGoalsAgainst,
         restDays,
         previousCompetition: restDays !== null ? f.lastMatchCompetition ?? null : null,
+        previousMatch: previous?.opponent ? { opponent: previous.opponent, home: previous.isHome } : null,
         congested: restDays !== null && restDays <= CONGESTED_DAYS,
         squadValue: f.squadValueEur ?? null
       }

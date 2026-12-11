@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
-  accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
+  accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
@@ -324,7 +324,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
     ? <td>
         {t('context.days', { n: c.restDays })}
         {c.congested && <> <span className="absence-tag referee-strict" title={t('context.congestedHint')}>{t('context.congested')}</span></>}
-        {c.previousCompetition && <span className="context-sub">{t('context.previous', { name: c.previousCompetition })}</span>}
+        {previousMatchText(c, t) && <span className="context-sub">{previousMatchText(c, t)}</span>}
       </td>
     : <td className="context-muted">–</td>)
 

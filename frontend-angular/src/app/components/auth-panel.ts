@@ -9,6 +9,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import type { MessageKey } from '../core/i18n/messages';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
+import { codeValue, formatCode, isLongCode } from '../core/home';
 
 type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor';
 
@@ -151,8 +152,14 @@ export class AuthPanel implements OnInit {
     this.state.set({ loading: false });
   }
 
-  protected setCode(value: string) {
-    this.code.set(value.replace(/\D/g, ''));
+  protected readonly isLongCode = isLongCode;
+
+  // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6" / "A–B–C–D–E–F–G–H"). Biçimli değer önceki değerle aynıysa (ör. ayraç silindi)
+  // sinyal değişmez ve [value] alanı güncellemez; bu yüzden alan da doğrudan yazılır.
+  protected setCode(input: HTMLInputElement, digitsOnly = false) {
+    const value = formatCode(input.value, digitsOnly);
+    input.value = value;
+    this.code.set(value);
   }
 
   protected switchTo(mode: Mode, info?: string) {
@@ -171,13 +178,13 @@ export class AuthPanel implements OnInit {
         void this.run(async () => this.askCode(await login(this.userName().trim(), this.password())), true);
         break;
       case 'twoFactor':
-        void this.run(() => completeTwoFactor(this.twoFactorToken(), this.code().trim()), true);
+        void this.run(() => completeTwoFactor(this.twoFactorToken(), codeValue(this.code())), true);
         break;
       case 'register':
         void this.run(() => this.sendCode());
         break;
       case 'verifyEmail':
-        void this.run(() => verifyRegistration(this.pendingEmail(), this.code().trim()), true);
+        void this.run(() => verifyRegistration(this.pendingEmail(), codeValue(this.code())), true);
         break;
       case 'forgot':
         void this.run(async () => {

@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, forecastChangeText, forecastReasons, formTip, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -204,5 +204,21 @@ describe('forecastChangeText', () => {
     expect(forecastChangeText(base(draw, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişti: Galatasaray %52 · 2-1 → Beraberlik %36 · 1-1');
     expect(forecastChangeText(base(same, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişmedi: Galatasaray %49 · 2-1');
     expect(forecastChangeText(base(same, null), t, pct)).toBeNull();
+  });
+});
+
+describe('previousMatchText', () => {
+  const ctx = (extra: Partial<TeamContext>): TeamContext => ({
+    team: 'Galatasaray', home: true, form: [], position: null, venueMatches: null, goalsFor: null, goalsAgainst: null, restDays: null,
+    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, ...extra,
+  });
+
+  it('names the competition, opponent and venue of the previous match', () => {
+    const base = ctx({ restDays: 5, previousCompetition: 'Süper Lig' });
+
+    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: false } }, t)).toBe('(önceki maç: Süper Lig · Samsunspor · Deplasman)');
+    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: true } }, t)).toBe('(önceki maç: Süper Lig · Samsunspor · İç\u00a0saha)');
+    expect(previousMatchText(base, t)).toBe('(önceki maç: Süper Lig)');
+    expect(previousMatchText(ctx({ restDays: 5 }), t)).toBeNull();
   });
 });

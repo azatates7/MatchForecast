@@ -223,3 +223,21 @@ export interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
+
+/*
+ * Doğrulama kodu alanının görünümü: her karakterin arasında ayraç, "1–2–3–4–5–6" (6 haneli e-posta / authenticator kodu)
+ * veya "A–B–C–D–E–F–G–H" (8 karakterlik 2FA kurtarma kodu). Yazılan / yapıştırılan metindeki harf ve rakam dışındaki her şey
+ * atılır, ayraç kendiliğinden eklenir. API'ye codeValue ile yalnızca harf ve rakamlar gönderilir (backend kurtarma kodunu
+ * zaten bu şekilde normalleştirir). Uzun (kurtarma) kod alana sığsın diye daha küçük yazılır (isLongCode, .code-input.is-long).
+ */
+export const CODE_SEPARATOR = '–'
+
+export function formatCode(raw: string, digitsOnly = false): string {
+  const clean = raw.toUpperCase().replace(digitsOnly ? /\D/g : /[^0-9A-Z]/g, '')
+
+  return clean.slice(0, /^\d*$/.test(clean) ? 6 : 8).split('').join(CODE_SEPARATOR)
+}
+
+export const codeValue = (formatted: string) => formatted.replace(/[^0-9A-Z]/gi, '')
+
+export const isLongCode = (formatted: string) => codeValue(formatted).length > 6
