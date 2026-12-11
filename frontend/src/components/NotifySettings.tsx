@@ -88,7 +88,6 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" />
         </svg>
-        {count > 0 && <span className="notify-badge" aria-hidden="true">{count}</span>}
       </button>
       {open && (
         <div className="notify-panel" role="dialog" aria-label={t('notify.title')}>

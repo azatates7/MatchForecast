@@ -1040,17 +1040,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
 
-          {/* Maç ayrıntıları kapalı başlar ("Ayrıntılar için tıklayın"); açınca bağlam, son maçlar, hakem, eksikler, kadrolar. */}
-          <details className="forecast-details" key={`details-${shown.match.id}`}>
+          {/* Maç ayrıntıları açık başlar (bağlam, son maçlar, hakem, eksikler, kadrolar); başlığa tıklanınca katlanır, sağdaki ok yönü gösterir. */}
+          <details className="forecast-details" key={`details-${shown.match.id}`} open>
             <summary>
               <span className="forecast-details-text">
                 <span className="forecast-details-title">{t('details.title')}</span>
                 <span className="forecast-details-hint">{t('details.hint')}</span>
               </span>
-              <span className="forecast-details-toggle">
-                <span className="when-closed">{t('details.show')}</span>
-                <span className="when-open">{t('details.hide')}</span>
-              </span>
+              <span className="forecast-details-toggle" aria-hidden="true" />
             </summary>
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
             <RecentForm matchId={shown.match.id} />

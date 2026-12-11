@@ -20,14 +20,12 @@ type Status = 'idle' | 'saved' | 'failed';
   template: `
     @let count = pending()?.length ?? 0;
     <button type="button" class="cache-btn notify-btn" [attr.aria-expanded]="open()" aria-haspopup="dialog"
-      [title]="i18n.t('notify.open')" [attr.aria-label]="count > 0 ? i18n.t('notify.open') + ' · ' + i18n.t('notify.badge', { n: count }) : i18n.t('notify.open')"
+      [title]="count > 0 ? i18n.t('notify.open') + ' · ' + i18n.t('notify.badge', { n: count }) : i18n.t('notify.open')"
+      [attr.aria-label]="count > 0 ? i18n.t('notify.open') + ' · ' + i18n.t('notify.badge', { n: count }) : i18n.t('notify.open')"
       (click)="toggle()">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" />
       </svg>
-      @if (count > 0) {
-        <span class="notify-badge" aria-hidden="true">{{ count }}</span>
-      }
     </button>
     @if (open()) {
       @let s = settings();

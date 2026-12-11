@@ -266,17 +266,14 @@
       }
 
 
-      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; kapalı başlar ("Ayrıntılar için tıklayın"). -->
-      <details class="forecast-details">
+      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; açık başlar, sağdaki ok katlayıp açmayı gösterir. -->
+      <details class="forecast-details" open>
       <summary>
         <span class="forecast-details-text">
           <span class="forecast-details-title">{{ i18n.t('details.title') }}</span>
           <span class="forecast-details-hint">{{ i18n.t('details.hint') }}</span>
         </span>
-        <span class="forecast-details-toggle">
-          <span class="when-closed">{{ i18n.t('details.show') }}</span>
-          <span class="when-open">{{ i18n.t('details.hide') }}</span>
-        </span>
+        <span class="forecast-details-toggle" aria-hidden="true"></span>
       </summary>
 
       <!--

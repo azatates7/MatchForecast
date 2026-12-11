@@ -10,6 +10,7 @@ import UsageTab from './admin/UsageTab'
 import AccuracyTab from './admin/AccuracyTab'
 import KafkaTab from './admin/KafkaTab'
 import JobsTab from './admin/JobsTab'
+import CacheTab from './admin/CacheTab'
 import MatchInfoTab from './admin/MatchInfoTab'
 import SecurityTab from './admin/SecurityTab'
 
@@ -67,6 +68,7 @@ export default function AdminPanel({ me, tab }: Props) {
           : active.id === 'accuracy' ? <AccuracyTab />
           : active.id === 'kafka' ? <KafkaTab />
           : active.id === 'jobs' ? <JobsTab />
+          : active.id === 'cache' ? <CacheTab />
           : active.id === 'matches' ? <MatchInfoTab />
           : active.id === 'security' ? <SecurityTab />
           : active.id === 'permissions' ? <PermissionsTab />

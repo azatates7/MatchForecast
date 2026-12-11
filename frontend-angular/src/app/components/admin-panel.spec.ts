@@ -31,10 +31,11 @@ describe('admin-view', () => {
 
   it('shows tabs by permission', () => {
     expect(visibleAdminTabs(admin).map(x => x.id)).toEqual(
-      ['users', 'roles', 'groups', 'permissions', 'usage', 'accuracy', 'kafka', 'jobs', 'matches', 'security']);
+      ['users', 'roles', 'groups', 'permissions', 'usage', 'accuracy', 'kafka', 'jobs', 'cache', 'matches', 'security']);
     // Güvenlik sekmesi yetki istemez; paneli açabilen herkese eklenir.
     expect(visibleAdminTabs(permissionManager).map(x => x.id)).toEqual(['permissions', 'security']);
-    expect(canOpenAdmin({ ...permissionManager, permissions: ['cache.clear'] })).toBe(false);
+    // Önbellek sekmesi cache.clear ister (önbelleği silme üst bardan buraya taşındı).
+    expect(visibleAdminTabs({ ...permissionManager, permissions: ['cache.clear'] }).map(x => x.id)).toEqual(['cache', 'security']);
     expect(canOpenAdmin(null)).toBe(false);
     // Maç bilgileri sekmesi matches.manage ister.
     expect(visibleAdminTabs({ ...permissionManager, permissions: ['matches.manage'] }).map(x => x.id)).toEqual(['matches', 'security']);

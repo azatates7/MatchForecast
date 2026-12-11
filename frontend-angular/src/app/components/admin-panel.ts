@@ -10,6 +10,7 @@ import { UsageTab } from './admin-usage-tab';
 import { AccuracyTab } from './admin-accuracy-tab';
 import { KafkaTab } from './admin-kafka-tab';
 import { JobsTab } from './admin-jobs-tab';
+import { CacheTab } from './admin-cache-tab';
 import { MatchInfoTab } from './admin-match-info-tab';
 import { SecurityTab } from './admin-security-tab';
 
@@ -21,7 +22,7 @@ import { SecurityTab } from './admin-security-tab';
  */
 @Component({
   selector: 'app-admin-panel',
-  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab, MatchInfoTab, SecurityTab],
+  imports: [UsersTab, RolesTab, GroupsTab, PermissionsTab, UsageTab, AccuracyTab, KafkaTab, JobsTab, CacheTab, MatchInfoTab, SecurityTab],
   templateUrl: './admin-panel.html',
 })
 export class AdminPanel {

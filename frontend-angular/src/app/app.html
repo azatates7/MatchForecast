@@ -14,17 +14,30 @@
       </h1>
       <ng-container [ngTemplateOutlet]="dateNav" />
       <div class="cache-actions">
-        @if (cacheState().message) {
-          <span [class]="cacheState().error ? 'cache-msg cache-msg-error' : 'cache-msg'" role="status">{{ cacheState().message }}</span>
+        <!--
+          Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
+          Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
+        -->
+        @if (!showAdmin() && liveCount() > 0) {
+          <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"
+            [title]="i18n.t('top.liveHint')" (click)="toggleLiveShortcut()">
+            <i aria-hidden="true"></i>{{ i18n.t('top.live', { n: liveCount() }) }}
+          </button>
         }
-        <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). Telefonda üst barda kalan tek simge. -->
+        @if (!showAdmin() && !restricted() && favoritesCount() > 0) {
+          <button type="button" class="top-chip fav-chip" [class.is-active]="favoritesFilter()" [attr.aria-pressed]="favoritesFilter()"
+            [title]="i18n.t('top.favoritesHint')" (click)="toggleFavoritesShortcut()">
+            <b aria-hidden="true">★</b>{{ favoritesCount() }}<span class="top-chip-label">{{ i18n.t('top.favorites') }}</span>
+          </button>
+        }
+        <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). -->
         @if (me() && !restricted() && !showAdmin()) {
           <app-notify-settings [favoriteIds]="favoriteMatches()" (openMatchId)="selectMatch($event)" (removeFavorite)="unfavorite($event)" />
         }
         <!--
-          Hesap menüsü: masaüstünde içerik üst barda yan yana (display: contents; sıra CSS order ile korunur). Telefonda
-          (≤ 760px) yalnızca baş harfli yuvarlak düğme görünür; dokununca ad / e-posta, Yönetim, Önbelleği Sil, dil, tema ve
-          Çıkış alttan açılan panelde. Arka plana dokunmak, Esc ya da paneldeki bir eylem paneli kapatır.
+          Hesap menüsü: baş harfli yuvarlak düğme; tıklanınca ad / e-posta, Yönetim, dil, tema ve Çıkış (masaüstünde düğmenin
+          altında, telefonda alttan panel). Arka plana tıklamak, Esc ya da menüdeki bir eylem menüyü kapatır.
+          Önbelleği silme Yönetim › Önbellek sekmesindedir.
         -->
         <button type="button" class="cache-btn profile-btn" [attr.aria-expanded]="menuOpen()" aria-controls="top-menu"
           [attr.aria-label]="i18n.t('menu.open')" [title]="i18n.t('menu.open')" (click)="menuOpen.set(!menuOpen())">
@@ -45,11 +58,6 @@
         @if (canAdmin()) {
           <button type="button" class="cache-btn" (click)="showAdmin() ? backToMatches() : openAdmin()">
             {{ i18n.t(showAdmin() ? 'admin.back' : 'admin.open') }}
-          </button>
-        }
-        @if (canClearCache() && !showAdmin()) {
-          <button type="button" class="cache-btn" (click)="handleClearCache()" [disabled]="cacheState().clearing">
-            {{ i18n.t(cacheState().clearing ? 'cache.clearing' : 'cache.clear') }}
           </button>
         }
         <div class="top-menu-prefs">
@@ -169,7 +177,7 @@
             <app-guest-favorite-note (closed)="guestFavNote.set(false)" (signUp)="signUp()" />
           }
           <app-match-list
-            [matches]="shown()"
+            [matches]="listedMatches()"
             [day]="date()"
             [loading]="matchesState().loading"
             [error]="matchesState().error"

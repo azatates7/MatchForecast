@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import InstallPrompt from './components/InstallPrompt'
@@ -18,7 +18,8 @@ import LeagueFilter from './components/LeagueFilter'
 import ThemeToggle from './components/ThemeToggle'
 import BrandLogo from './components/BrandLogo'
 import LanguageToggle from './components/LanguageToggle'
-import AdminPanel from './components/AdminPanel'
+// Yönetim paneli ayrı bir parça olarak yalnızca açıldığında indirilir: paneli görmeyen kullanıcılar bu kodu yüklemez.
+const AdminPanel = lazy(() => import('./components/AdminPanel'))
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './Home'
@@ -33,8 +34,6 @@ const CLOCK_TICK_MS = 30_000
 // Listede olmayan seçili maçın (bitince listeden düşen / başka günden açılan) canlıyken yenilenme aralığı.
 // Sunucu tek maçı canlıda 1 dk önbellekte tutar; maç başına dakikada en fazla bir API-Football isteği olur.
 const CURRENT_REFRESH_MS = 60_000
-// Cache temizleme sonucunun ekranda kalma süresi
-const CACHE_MSG_MS = 4_000
 
 const toIsoDate = (d: Date) => {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -95,9 +94,9 @@ export default function App() {
   const [matchesState, setMatchesState] = useState<{ loading: boolean; error?: string }>({ loading: true })
 
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [liveOnly, setLiveOnly] = useState(false)
   const [forecast, setForecast] = useState<ForecastResult | null>(null)
   const [forecastState, setForecastState] = useState<{ loading: boolean; error?: string }>({ loading: false })
-  const [cacheState, setCacheState] = useState<{ clearing: boolean; message?: string; error?: boolean }>({ clearing: false })
   const [me, setMe] = useState<MeResponse | null>(null)
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   const [meFailed, setMeFailed] = useState(false)
@@ -108,8 +107,6 @@ export default function App() {
   const isAdmin = me?.roles.includes('Admin') ?? false
   // Rol bilgisi gelene kadar misafire kapalı alanlar (tarih okları, cache, lig filtresi) gösterilmez; misafir onları bir an bile görmesin.
   const restricted = isGuest || (me === null && !meFailed)
-  // Önbelleği Sil yalnızca cache.clear yetkisi olana görünür (Admin dahil; API de aynı yetkiyi ister).
-  const canClearCache = hasPermission(me, 'cache.clear')
   // Fikstür ID'leri yalnızca Admin'e gösterilir (API-Football'da maçı sorgulamak, log ve Redis anahtarlarını bulmak için).
   // Tarih seçimi: matches.any-date yetkisi (Admin dahil) yoksa yalnızca bugün ve yarın (API de aynı kuralı uygular).
   const anyDate = hasPermission(me, 'matches.any-date')
@@ -294,6 +291,11 @@ export default function App() {
     () => (favoritesFilter ? filtered.filter(m => favoriteMatches.has(m.id))
       : pickedFilter ? filtered.filter(m => picked.has(m.id) || favoriteMatches.has(m.id)) : filtered),
     [filtered, picked, pickedFilter, favoritesFilter, favoriteMatches])
+  // Üst bardaki "Canlı" kısayolu: listede görünen (filtrelere uyan) canlı maçlar; seçilince liste yalnızca onları gösterir.
+  // Canlı maç kalmayınca süzgeç kendiliğinden kalkar.
+  const liveCount = useMemo(() => shown.filter(isLive).length, [shown])
+  const liveFilter = liveOnly && liveCount > 0
+  const listedMatches = useMemo(() => (liveFilter ? shown.filter(isLive) : shown), [shown, liveFilter])
 
   const toggleLeagueOpen = (league: string) => setCollapsedLeagues(prev => {
     const next = new Set(prev)
@@ -487,25 +489,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, routeMatchId, adminRoute.admin, routeWaiting])
 
-  // Cache silindikten sonra maç listesi API'den taze çekilir; ekrandaki tahmin korunur, sonraki analiz AI'dan yeniden üretilir.
-  const handleClearCache = async () => {
-    setCacheState({ clearing: true })
-    try {
-      const { deletedKeys } = await clearCache()
-      setCacheState({ clearing: false, message: t('cache.cleared', { n: deletedKeys }) })
-      loadMatches(false)
-    } catch (e) {
-      setCacheState({ clearing: false, message: (e as Error).message, error: true })
-    }
-  }
-
-  // Bilgi mesajı birkaç saniye sonra kaybolur
-  useEffect(() => {
-    if (!cacheState.message) return
-    const timer = setTimeout(() => setCacheState(s => ({ clearing: s.clearing })), CACHE_MSG_MS)
-    return () => clearTimeout(timer)
-  }, [cacheState.message])
-
   // Admin 2FA'yı açtı: yeni token Admin rolünü ve yetkileri taşır; me yenilenince kutu kapanır, Yönetim düğmesi çıkar.
   const finishTwoFactor = async () => {
     await renewSession()
@@ -607,18 +590,34 @@ export default function App() {
         </h1>
         {dateNav}
         <div className="cache-actions">
-          {cacheState.message && (
-            <span className={cacheState.error ? 'cache-msg cache-msg-error' : 'cache-msg'} role="status">{cacheState.message}</span>
+          {/*
+            Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
+            Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
+          */}
+          {!showAdmin && liveCount > 0 && (
+            <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
+              title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
+              <i aria-hidden="true" />{t('top.live', { n: liveCount })}
+            </button>
           )}
-          {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). Telefonda üst barda kalan tek simge. */}
+          {!showAdmin && !restricted && favoritesCount > 0 && (
+            <button type="button" className={`top-chip fav-chip${favoritesFilter ? ' is-active' : ''}`} aria-pressed={favoritesFilter}
+              title={t('top.favoritesHint')} onClick={() => {
+                setOnlyFavorites(!favoritesFilter)
+                if (!favoritesFilter) { setOnlyPicked(false); setListOpen(true) }
+              }}>
+              <b aria-hidden="true">★</b>{favoritesCount}<span className="top-chip-label">{t('top.favorites')}</span>
+            </button>
+          )}
+          {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). */}
           {me && !restricted && !showAdmin && (
             <NotifySettings favoriteIds={favoriteMatches} onOpenMatch={selectMatch}
               onRemoveFavorite={id => { if (favoriteMatches.has(id)) toggleFavoriteMatch(id) }} />
           )}
           {/*
-            Hesap menüsü: masaüstünde içerik üst barda yan yana (display: contents; sıra CSS order ile korunur). Telefonda
-            (≤ 760px) yalnızca baş harfli yuvarlak düğme görünür; dokununca ad / e-posta, Yönetim, Önbelleği Sil, dil, tema ve
-            Çıkış alttan açılan panelde. Arka plana dokunmak, Esc ya da paneldeki bir eylem paneli kapatır.
+            Hesap menüsü: baş harfli yuvarlak düğme; tıklanınca ad / e-posta, Yönetim, dil, tema ve Çıkış (masaüstünde düğmenin
+            altında, telefonda alttan panel). Arka plana tıklamak, Esc ya da menüdeki bir eylem menüyü kapatır.
+            Önbelleği silme Yönetim › Önbellek sekmesindedir.
           */}
           <button type="button" className="cache-btn profile-btn" aria-expanded={menuOpen} aria-controls="top-menu"
             aria-label={t('menu.open')} title={t('menu.open')} onClick={() => setMenuOpen(v => !v)}>
@@ -636,11 +635,6 @@ export default function App() {
           {canAdmin && (
             <button type="button" className="cache-btn" onClick={showAdmin ? backToMatches : openAdmin}>
               {t(showAdmin ? 'admin.back' : 'admin.open')}
-            </button>
-          )}
-          {canClearCache && !showAdmin && (
-            <button type="button" className="cache-btn" onClick={handleClearCache} disabled={cacheState.clearing}>
-              {t(cacheState.clearing ? 'cache.clearing' : 'cache.clear')}
             </button>
           )}
           <div className="top-menu-prefs">
@@ -667,7 +661,7 @@ export default function App() {
         </section>
       )}
 
-      {showAdmin && me ? <AdminPanel me={me} tab={adminRoute.tab} /> : (
+      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} /></Suspense> : (
         <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
           <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>
@@ -736,7 +730,7 @@ export default function App() {
             {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
             <MatchList
               day={date}
-              matches={shown}
+              matches={listedMatches}
               loading={matchesState.loading}
               error={matchesState.error}
               selectedId={selectedId}

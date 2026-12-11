@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild, HostListener, type ElementRef } from '@angular/core';
-import { addFavoriteLeague, addFavoriteMatch, clearCache, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
+import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
 import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './core/home';
@@ -32,8 +32,6 @@ const CLOCK_TICK_MS = 30_000;
 // Listede olmayan seçili maçın (bitince listeden düşen / başka günden açılan) canlıyken yenilenme aralığı.
 // Sunucu tek maçı canlıda 1 dk önbellekte tutar; maç başına dakikada en fazla bir API-Football isteği olur.
 const CURRENT_REFRESH_MS = 60_000;
-// Cache temizleme sonucunun ekranda kalma süresi
-const CACHE_MSG_MS = 4_000;
 
 const toIsoDate = (d: Date) => {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -52,7 +50,6 @@ const shiftDate = (iso: string, days: number) => {
 const leagueKey = (m: MatchSummary) => `${m.country} / ${m.league}`;
 
 interface LoadState { loading: boolean; error?: string }
-interface CacheState { clearing: boolean; message?: string; error?: boolean }
 
 @Component({
   selector: 'app-root',
@@ -91,7 +88,6 @@ export class App {
   protected readonly selectedId = signal<number | null>(null);
   protected readonly forecast = signal<ForecastResult | null>(null);
   protected readonly forecastState = signal<LoadState>({ loading: false });
-  protected readonly cacheState = signal<CacheState>({ clearing: false });
   protected readonly me = signal<MeResponse | null>(null);
   // Telefondaki hesap menüsü (üst bar) ve baş harfler.
   protected readonly menuOpen = signal(false);
@@ -115,8 +111,6 @@ export class App {
   protected readonly isAdmin = computed(() => this.me()?.roles.includes('Admin') ?? false);
   // Rol bilgisi gelene kadar misafire kapalı alanlar (tarih okları, cache, lig filtresi) gösterilmez; misafir onları bir an bile görmesin.
   protected readonly restricted = computed(() => this.isGuest() || (this.me() === null && !this.meFailed()));
-  // Önbelleği Sil yalnızca cache.clear yetkisi olana görünür (Admin dahil; API de aynı yetkiyi ister).
-  protected readonly canClearCache = computed(() => hasPermission(this.me(), 'cache.clear'));
   // Fikstür ID'leri yalnızca Admin'e gösterilir (API-Football'da maçı sorgulamak, log ve Redis anahtarlarını bulmak için).
   // Tarih seçimi: matches.any-date yetkisi (Admin dahil) yoksa yalnızca bugün ve yarın (API de aynı kuralı uygular).
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
@@ -240,6 +234,12 @@ export class App {
   protected readonly shown = computed(() =>
     this.favoritesFilter() ? this.filtered().filter(m => this.favoriteMatches().has(m.id))
       : this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
+  // Üst bardaki "Canlı" kısayolu: listede görünen (filtrelere uyan) canlı maçlar; seçilince liste yalnızca onları gösterir.
+  // Canlı maç kalmayınca süzgeç kendiliğinden kalkar.
+  protected readonly liveOnly = signal(false);
+  protected readonly liveCount = computed(() => this.shown().filter(isLive).length);
+  protected readonly liveFilter = computed(() => this.liveOnly() && this.liveCount() > 0);
+  protected readonly listedMatches = computed(() => (this.liveFilter() ? this.shown().filter(isLive) : this.shown()));
 
   protected togglePicked() {
     if (!this.isAdmin() && this.pickedFilter()) return; // üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
@@ -251,6 +251,19 @@ export class App {
     const on = !this.favoritesFilter();
     this.onlyFavorites.set(on);
     if (on) this.onlyPicked.set(false);
+  }
+
+  // Üst bar kısayolları: süzgeci açınca telefonda maç listesi çekmecesi de açılır; tekrar tıklamak süzgeci kaldırır.
+  protected toggleLiveShortcut() {
+    const on = !this.liveFilter();
+    this.liveOnly.set(on);
+    if (on) this.listOpen.set(true);
+  }
+
+  protected toggleFavoritesShortcut() {
+    const on = !this.favoritesFilter();
+    this.toggleFavorites();
+    if (on) this.listOpen.set(true);
   }
 
   protected toggleLeagueOpen(league: string) {
@@ -444,13 +457,6 @@ export class App {
       const refresh = setInterval(() => this.loadMatches(this.date(), true, () => cancelled), LIVE_REFRESH_MS);
       const tick = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
       onCleanup(() => { cancelled = true; clearInterval(refresh); clearInterval(tick); });
-    });
-
-    // Bilgi mesajı birkaç saniye sonra kaybolur
-    effect(onCleanup => {
-      if (!this.cacheState().message) return;
-      const timer = setTimeout(() => this.cacheState.update(s => ({ clearing: s.clearing })), CACHE_MSG_MS);
-      onCleanup(() => clearTimeout(timer));
     });
   }
 
@@ -671,17 +677,5 @@ export class App {
   protected retry() {
     const id = this.selectedId();
     if (id) this.analyze(id, true);
-  }
-
-  // Cache silindikten sonra maç listesi API'den taze çekilir; ekrandaki tahmin korunur, sonraki analiz AI'dan yeniden üretilir.
-  protected async handleClearCache() {
-    this.cacheState.set({ clearing: true });
-    try {
-      const { deletedKeys } = await clearCache();
-      this.cacheState.set({ clearing: false, message: this.i18n.t('cache.cleared', { n: deletedKeys }) });
-      this.loadMatches(this.date(), false);
-    } catch (e) {
-      this.cacheState.set({ clearing: false, message: (e as Error).message, error: true });
-    }
   }
 }
