@@ -1,4 +1,6 @@
-import { forecastReasons, reasonText, shareText, travelOf } from './absences';
+import { accuracyBadge, contextRows, forecastReasons, formTip, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { pickMarket } from './market';
+import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
 import type { ForecastResult } from './types';
 
@@ -50,7 +52,7 @@ describe('forecastReasons', () => {
     expect(forecastReasons(forecast({ home: 57, draw: 25, away: 18 }, {
       players: [{ team: 'Trabzonspor', player: 'A. Şimşir', status: 'Injured', playerId: 1 }],
       form: [form('Trabzonspor', 'WDWLW', { keyPlayers: [key(1, 'A. Şimşir', 15, 6, 3), key(2, 'P. Onuachu', 12, 9, 2)] })],
-    })).map(r => reasonText(r, t))).toEqual(['P. Onuachu (Trabzonspor) sezonda 9 gol, 2 asist']);
+    })).map(r => reasonText(r, t))).toEqual(["Trabzonspor'da P. Onuachu formda, sezonda 9 gol ve 2 asist katkısı var."]);
   });
 
   it('shows nothing when no data favours the team', () => {
@@ -102,5 +104,66 @@ describe('shareText', () => {
     // Yayıncı varsa saatten sonra yazılır.
     expect(shareText({ ...f, absences: { broadcast: 'TRT 1' } } as unknown as ForecastResult, t, 'tr-TR', now))
       .toBe('AC Milan – Sunderland Bugün 22:45 TRT 1');
+  });
+});
+
+// Tahmin listesindeki piyasa satırı: doğrudan seçenekte oran, tümleyende ve Çifte Şans'ta yalnızca olasılık.
+describe('pickMarket', () => {
+  const market = { bookmakers: 11, marketWeightPercent: 35, lines: [
+    { key: 'home', model: 52, market: 47.8, blended: 50.5, averageOdd: 1.98 },
+    { key: 'draw', model: 24, market: 25.6, blended: 24.6, averageOdd: 3.7 },
+    { key: 'over25', model: 56, market: 61.2, blended: 57.8, averageOdd: 1.55 },
+  ] } as MarketComparison;
+  const pick = (market: string, selection: string, confidence: number) => ({ market, selection, confidence }) as Prediction;
+
+  it('maps predictions to market lines', () => {
+    expect(pickMarket(pick('Match Winner', 'Home', 52), market)).toEqual({ market: 48, odd: 1.98, diff: 4 });
+    expect(pickMarket(pick('Goals Over/Under', 'Under 2.5', 40), market)).toEqual({ market: 39, odd: null, diff: 1 });
+    expect(pickMarket(pick('Double Chance', 'Home/Draw', 76), market)).toEqual({ market: 73, odd: null, diff: 3 });
+    expect(pickMarket(pick('Yellow Cards Over/Under', 'Over 4.5', 55), market)).toBeNull();
+    expect(pickMarket(pick('Match Winner', 'Home', 52), null)).toBeNull();
+  });
+});
+
+describe('match context', () => {
+  const ctx = (team: string, home: boolean, extra: Partial<TeamContext> = {}): TeamContext => ({
+    team, home, form: [], position: null, venueMatches: null, goalsFor: null, goalsAgainst: null, restDays: null,
+    previousCompetition: null, congested: false, squadValue: null, recent: [], ...extra,
+  });
+
+  it('builds rows with the better side and skips empty rows', () => {
+    const rows = contextRows(ctx('Çorum FK', true, { position: 11, goalsFor: 1, goalsAgainst: 1.67, squadValue: 61_700_000 }),
+      ctx('Amed', false, { position: 4, goalsFor: 1.83, goalsAgainst: 2, squadValue: 31_800_000 }), t, 'tr-TR');
+
+    expect(rows.map(r => [r.key, r.better])).toEqual([
+      ['context.row.position', 'away'], ['context.row.venue', null], ['context.row.scored', 'away'],
+      ['context.row.conceded', 'home'], ['context.row.squad', 'home'],
+    ]);
+    expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false, { squadValue: 268_000_000 }))?.diff).toBe(17);
+    expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false))).toBeNull();
+  });
+
+  it('writes the form badge tip from the match', () => {
+    const m = { kickoff: '2026-12-07T16:00:00Z', competition: 'Süper Lig', result: 'W' as const, fixtureId: 1, opponent: 'Samsunspor', isHome: true, goalsFor: 3, goalsAgainst: 1 };
+    expect(formTip('W', m, t, 'tr-TR')).toBe('Samsunspor 3-1\n07/12 · İç saha · Süper Lig');
+    expect(formTip('L', undefined, t, 'tr-TR')).toBe('Yenilgi');
+  });
+});
+
+describe('accuracyBadge', () => {
+  const summary = { days: 30, picks: 412, pickHitRate: 58.3, recent: [], markets: [{ market: 'Match Winner', label: { tr: '', en: '' }, picks: 96, hitRate: 61.5 }] } as AccuracySummary;
+
+  it('uses the market rate when known, otherwise the overall rate', () => {
+    expect(accuracyBadge(summary, { market: 'Match Winner' } as Prediction)).toEqual({ kind: 'market', rate: 62, picks: 96, days: 30 });
+    expect(accuracyBadge(summary, { market: 'Both Teams Score' } as Prediction)).toEqual({ kind: 'all', rate: 58, picks: 412, days: 30 });
+    expect(accuracyBadge({ ...summary, pickHitRate: null, markets: [] }, { market: 'X' } as Prediction)).toBeNull();
+  });
+});
+
+describe('turkishLocative', () => {
+  it('adds the locative suffix with vowel harmony, hard consonants and abbreviations', () => {
+    expect(['Amed', 'Galatasaray', 'Göztepe', 'Konyaspor', 'Gaziantep', 'Beşiktaş', 'Çorum FK', 'AC Milan', 'Bayern München', 'Inter', 'Lyon', 'Sevilla FC', 'PSV']
+      .map(turkishLocative)).toEqual(["Amed'de", "Galatasaray'da", "Göztepe'de", "Konyaspor'da", "Gaziantep'te", "Beşiktaş'ta",
+      "Çorum FK'da", "AC Milan'da", "Bayern München'de", "Inter'de", "Lyon'da", "Sevilla FC'de", "PSV'de"]);
   });
 });

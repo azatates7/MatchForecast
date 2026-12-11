@@ -1,16 +1,17 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import type { AbsenceReport, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
-import { createSecondHalf, getMatchCoaches, getSavedForecast } from '../api'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import type { AbsenceReport, AccuracySummary, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
+import { createSecondHalf, getAccuracySummary, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
 import {
-  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  hasFormLine, expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
+  ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
+  expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
+  accuracyBadge, contextRows, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { ringDash } from '../Home'
-import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../Market'
+import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
@@ -302,75 +303,86 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları) ve dinlenme süresi. API-Football'dan
- * (son maçlar, puan durumu) gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+ * Maç bağlamı: iki sütunlu tablo (ev sahibi solda); satırlarda lig sırası, form (rozetin ipucunda maç), saha ve gol ortalamaları,
+ * kadro değeri, dinlenme. Altında iki takımın değeri biliniyorsa kadro değeri çubuğu. API-Football ve statik kadro değeri
+ * listesinden gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz. Angular karşılığı: forecast-panel.html (match-context).
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
-  const { t, locale } = useI18n()
+  const { t, locale, pct } = useI18n()
   const teams = teamContexts(report, match)
   if (teams.length === 0) return null
-  const formTeams = teams.filter(hasFormLine)
-  const restTeams = teams.filter(c => c.restDays !== null)
-  const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
-
-  const details = (c: TeamContext) => {
-    const parts: string[] = []
-    if (c.position !== null) parts.push(t('context.position', { n: c.position }))
-    if (c.goalsFor !== null || c.goalsAgainst !== null) {
-      const goals = [
-        c.goalsFor !== null ? t('context.scored', { n: num(c.goalsFor) }) : null,
-        c.goalsAgainst !== null ? t('context.conceded', { n: num(c.goalsAgainst) }) : null
-      ].filter(Boolean).join(' / ')
-      const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : ''
-      parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`)
-    }
-    if (c.squadValue !== null) parts.push(t('context.squadValue', { value: squadValueText(c.squadValue, locale) }))
-    return parts.join(' · ')
-  }
+  const home = teams.find(c => c.home)
+  const away = teams.find(c => !c.home)
+  const rows = contextRows(home, away, t, locale)
+  const squad = squadShare(home, away)
+  const hasForm = teams.some(c => c.form.length > 0)
+  const hasRest = teams.some(c => c.restDays !== null)
+  const cell = (c: ContextCell | null, better: boolean) => (c
+    ? <td className={better ? 'is-better' : undefined}>{c.text}{c.sub && <span className="context-sub">{c.sub}</span>}</td>
+    : <td className="context-muted">–</td>)
+  const rest = (c: TeamContext | undefined) => (c?.restDays != null
+    ? <td>
+        {t('context.days', { n: c.restDays })}
+        {c.congested && <> <span className="absence-tag referee-strict" title={t('context.congestedHint')}>{t('context.congested')}</span></>}
+        {c.previousCompetition && <span className="context-sub">{t('context.previous', { name: c.previousCompetition })}</span>}
+      </td>
+    : <td className="context-muted">–</td>)
 
   return (
     <section className="match-context">
       <h3 className="section-title">{t('context.title')}</h3>
       <div className="context-card">
-        {formTeams.length > 0 && (
-          <div className="context-row">
-            <span className="context-key">{t('context.form')}</span>
-            <div>
-              {formTeams.map(c => (
-                <p key={c.team} className="context-team">
-                  <span className="context-team-name">{c.team}</span>
-                  {c.form.length > 0 && (
-                    <span className="form-results" title={t('context.formHint')}>
-                      {c.form.map((r, i) => (
-                        <span key={i} className={`form-result is-${r}`} title={t(FORM_NAME[r])} aria-label={t(FORM_NAME[r])}>{t(FORM_LABEL[r])}</span>
-                      ))}
-                    </span>
-                  )}
-                  {details(c) && (
-                    <span className="context-muted">{details(c)}</span>
-                  )}
-                </p>
-              ))}
+        <table className="context-table">
+          <thead>
+            <tr><th scope="col"><span className="sr-only">{t('context.title')}</span></th><th scope="col">{match.homeTeam}</th><th scope="col">{match.awayTeam}</th></tr>
+          </thead>
+          <tbody>
+            {rows.filter(r => r.key === 'context.row.position').map(r => (
+              <tr key={r.key}><th scope="row">{t(r.key)}</th>{cell(r.home, r.better === 'home')}{cell(r.away, r.better === 'away')}</tr>
+            ))}
+            {hasForm && (
+              <tr>
+                <th scope="row" title={t('context.formHint')}>{t('context.form')}</th>
+                {[home, away].map((c, i) => <td key={i}>{c?.form.length ? <FormBadges c={c} /> : <span className="context-muted">–</span>}</td>)}
+              </tr>
+            )}
+            {rows.filter(r => r.key !== 'context.row.position').map(r => (
+              <tr key={r.key}><th scope="row">{t(r.key)}</th>{cell(r.home, r.better === 'home')}{cell(r.away, r.better === 'away')}</tr>
+            ))}
+            {hasRest && <tr><th scope="row">{t('context.rest')}</th>{rest(home)}{rest(away)}</tr>}
+          </tbody>
+        </table>
+        {squad && home && away && (
+          <div className="squad-bar">
+            <div className="squad-bar-legend">
+              <span><strong>{home.team}</strong> {squadValueText(home.squadValue!, locale)}</span>
+              <span>{squadValueText(away.squadValue!, locale)} <strong>{away.team}</strong></span>
             </div>
-          </div>
-        )}
-        {restTeams.length > 0 && (
-          <div className="context-row">
-            <span className="context-key">{t('context.rest')}</span>
-            <div>
-              {restTeams.map((c, i) => (
-                <Fragment key={c.team}>
-                  {i > 0 && <span className="context-muted"> · </span>}
-                  {c.team} <strong>{t('context.days', { n: c.restDays ?? 0 })}</strong>
-                  {c.previousCompetition && <span className="context-muted"> {t('context.previous', { name: c.previousCompetition })}</span>}
-                  {c.congested && <> <span className="absence-tag referee-strict" title={t('context.congestedHint')}>{t('context.congested')}</span></>}
-                </Fragment>
-              ))}
+            <div className="squad-bar-track" role="img" aria-label={`${t('context.row.squad')}: ${home.team} ${squadValueText(home.squadValue!, locale)}, ${away.team} ${squadValueText(away.squadValue!, locale)}`}>
+              <span className="squad-bar-home" style={{ flexGrow: squad.homeShare }} />
+              <span className="squad-bar-away" style={{ flexGrow: 100 - squad.homeShare }} />
             </div>
+            {squad.diff > 0 && <p className="squad-bar-note">{t('context.squadDiff', { team: squad.richer, p: pct(squad.diff) })}</p>}
           </div>
         )}
       </div>
     </section>
+  )
+}
+
+/*
+ * Form rozetleri (en eski solda); her rozet odaklanabilir, üzerine gelince ya da dokununca ipucunda maçın rakibi, skoru, tarihi,
+ * sahası ve turnuvası (formTip). Maç bilgisi yoksa yalnızca sonucun adı.
+ */
+function FormBadges({ c }: { c: TeamContext }) {
+  const { t, locale } = useI18n()
+  return (
+    <span className="form-results">
+      {c.form.map((r, i) => {
+        const tip = formTip(r, c.recent[i], t, locale)
+        return <span key={i} className={`form-result is-${r}`} data-tip={tip} aria-label={tip} tabIndex={0}>{t(FORM_LABEL[r])}</span>
+      })}
+    </span>
   )
 }
 
@@ -565,6 +577,17 @@ function PlayerPhoto({ name, playerId, initials, photo }: { name: string; player
   )
 }
 
+// Sabit başlıktaki küçük logo: baş harfler, üstünde logo (yüklenemezse gizlenir).
+function StickyLogo({ name, teamId }: { name: string; teamId?: number | null }) {
+  const logo = teamLogo(teamId)
+  return (
+    <span className="fixture-sticky-logo">
+      {playerInitials(name)}
+      {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+    </span>
+  )
+}
+
 /*
  * Başlıktaki takım sütunu: logo (yoksa baş harfler) + lig sırası rozeti, takım adı, teknik direktör ve son 5 maç.
  * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
@@ -589,13 +612,7 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
           {coach ?? <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
         </span>
       )}
-      {!!context?.form.length && (
-        <span className="form-results" title={t('fixture.formTitle')}>
-          {context.form.map((r, i) => (
-            <span key={i} className={`form-result is-${r}`} title={t(FORM_NAME[r])}>{t(FORM_LABEL[r])}</span>
-          ))}
-        </span>
-      )}
+      {!!context?.form.length && <FormBadges c={context} />}
     </span>
   )
 }
@@ -630,8 +647,22 @@ function PeriodBox({ f }: { f: ForecastResult }) {
  */
 const RING_R = 30
 
+// İsabet özeti (ana sayfa şeridiyle aynı uç) sayfa başına bir kez okunur; backend 1 saat önbellekte tutar. Hata: rozet yok.
+let accuracyRequest: Promise<AccuracySummary | null> | null = null
+function useAccuracySummary(): AccuracySummary | null {
+  const [summary, setSummary] = useState<AccuracySummary | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    accuracyRequest ??= getAccuracySummary().catch(() => null)
+    accuracyRequest.then(s => { if (!cancelled) setSummary(s) })
+    return () => { cancelled = true }
+  }, [])
+  return summary
+}
+
 function Highlight({ f }: { f: ForecastResult }) {
   const { t, loc, pct } = useI18n()
+  const accuracy = accuracyBadge(useAccuracySummary(), f.predictions[0])
   const reasons = forecastReasons(f)
   const top = f.predictions[0]
   const score = shareScore(f)
@@ -657,6 +688,11 @@ function Highlight({ f }: { f: ForecastResult }) {
               {[score ? t('highlight.score', { score }) : null, f.predictions.length > 1 ? t('highlight.ofN', { n: f.predictions.length }) : null]
                 .filter(Boolean).join(' · ')}
             </p>
+            {accuracy && (
+              <p className="highlight-accuracy" title={t('highlight.accuracyHint', { n: accuracy.picks, days: accuracy.days })}>
+                ✓ {t(accuracy.kind === 'market' ? 'highlight.accuracyMarket' : 'highlight.accuracyAll', { p: pct(accuracy.rate), days: accuracy.days })}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -677,6 +713,63 @@ function Highlight({ f }: { f: ForecastResult }) {
       )}
       <PeriodBox f={f} />
     </section>
+  )
+}
+
+/*
+ * En olası tahminler: uzun listede ilk 3 görünür, kalanı "Tümünü göster" ile açılır (maç değişince yeniden kapanır).
+ * Piyasa verisi varsa (forecast.market yetkisi) her tahminin altında piyasa oranı / olasılığı ve modelle farkı (pickMarket).
+ */
+function Picks({ f }: { f: ForecastResult }) {
+  const { t, loc, pct, locale } = useI18n()
+  const [all, setAll] = useState(false)
+  const collapsible = picksCollapsible(f.predictions.length)
+  const shown = collapsible && !all ? f.predictions.slice(0, PICKS_COLLAPSED) : f.predictions
+  const odd = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const anyMarket = f.predictions.some(p => pickMarket(p, f.market))
+  return (
+    <>
+      <h3 className="section-title">{t('forecast.top', { n: f.predictions.length })}</h3>
+      <ol className="picks">
+        {shown.map(p => {
+          const m = pickMarket(p, f.market)
+          return (
+            <li key={`${p.market}-${p.selection}`} className="pick">
+              <span className="pick-rank">{p.rank}</span>
+              <div className="pick-body">
+                <div className="pick-line">
+                  <h3 className="pick-label">{loc(p.label)}</h3>
+                </div>
+                <div className="meter" role="img" aria-label={t('forecast.probabilityAria', { p: pct(p.confidence) })}>
+                  <span className="meter-fill" style={{ width: `${p.confidence}%` }} />
+                </div>
+                <p className="meter-legend">
+                  <span>{t('forecast.probability', { p: pct(p.confidence) })}</span>
+                </p>
+                {m && (
+                  <p className="pick-market">
+                    {m.odd != null
+                      ? <>{t('market.pickOddLabel')} <strong>{odd(m.odd)}</strong> · {t('market.pickProb', { p: pct(m.market) })}</>
+                      : t('market.pickProbOnly', { p: pct(m.market) })}
+                    <span className={`pick-market-tag${Math.abs(m.diff) < MARKET_AGREEMENT ? '' : m.diff > 0 ? ' is-up' : ' is-down'}`}>
+                      {Math.abs(m.diff) < MARKET_AGREEMENT ? t('market.pickAgree') : t('market.pickDiff', { n: `${m.diff > 0 ? '+' : '−'}${Math.abs(m.diff)}` })}
+                    </span>
+                  </p>
+                )}
+
+                {loc(p.reasoning) && <p className="pick-reason">{loc(p.reasoning)}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      {collapsible && (
+        <button type="button" className="link-btn picks-toggle" aria-expanded={all} onClick={() => setAll(v => !v)}>
+          {all ? t('forecast.showLess') : t('forecast.showAll', { n: f.predictions.length })}
+        </button>
+      )}
+      {anyMarket && f.market && <p className="stats-note">{t('market.pickNote', { n: f.market.bookmakers })}</p>}
+    </>
   )
 }
 
@@ -756,7 +849,7 @@ function ShareLink({ id }: { id: number }) {
 }
 
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
-  const { t, pct, loc, locale } = useI18n()
+  const { t, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
@@ -767,6 +860,17 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   // f null: kayıt yok; loading: istek sürüyor.
   const [savedState, setSavedState] = useState<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null)
   const coachMatchId = match?.id
+  // Telefonda maç başlığı ekrandan çıkınca üstte küçük sabit başlık gösterilir (CSS yalnızca ≤ 760px'te görünür kılar).
+  const headRef = useRef<HTMLElement>(null)
+  const [stuck, setStuck] = useState(false)
+  const hasMatch = !!match
+  useEffect(() => {
+    const el = headRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => { io.disconnect(); setStuck(false) }
+  }, [hasMatch, coachMatchId])
   const started = !!match && match.status !== 'NS' && match.status !== 'TBD'
   useEffect(() => {
     if (coachMatchId === undefined) return
@@ -821,7 +925,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
   return (
     <article className="forecast">
-      <header className="fixture-head">
+      <header className="fixture-head" ref={headRef}>
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
         <p className="fixture-league">{match.league}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
@@ -878,6 +982,16 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           </p>
         )}
       </header>
+      {stuck && (
+        <div className="fixture-sticky" aria-hidden="true">
+          <span className="fixture-sticky-team"><StickyLogo name={match.homeTeam} teamId={match.homeTeamId} /><span>{match.homeTeam}</span></span>
+          <span className="fixture-sticky-center">
+            <strong>{final ? `${final[0]} – ${final[1]}` : score ? `${score[0]} – ${score[1]}` : time(match.kickoff)}</strong>
+            <small>{final ? finishedLabel(match) : score ? minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now()) : 'key' in day ? t(day.key) : day.text}</small>
+          </span>
+          <span className="fixture-sticky-team is-away"><span>{match.awayTeam}</span><StickyLogo name={match.awayTeam} teamId={match.awayTeamId} /></span>
+        </div>
+      )}
 
       {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
@@ -923,7 +1037,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <Highlight f={shown} />
 
           {/* Maç ayrıntıları kapalı başlar ("Ayrıntılar için tıklayın"); açınca bağlam, son maçlar, hakem, eksikler, kadrolar. */}
-          <details className="forecast-details" key={shown.match.id}>
+          <details className="forecast-details" key={`details-${shown.match.id}`}>
             <summary>
               <span className="forecast-details-text">
                 <span className="forecast-details-title">{t('details.title')}</span>
@@ -945,27 +1059,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <Outcomes f={shown} />
           {shown.market && <Market m={shown.market} />}
 
-          <h3 className="section-title">{t('forecast.top', { n: shown.predictions.length })}</h3>
-          <ol className="picks">
-            {shown.predictions.map(p => (
-              <li key={`${p.market}-${p.selection}`} className="pick">
-                <span className="pick-rank">{p.rank}</span>
-                <div className="pick-body">
-                  <div className="pick-line">
-                    <h3 className="pick-label">{loc(p.label)}</h3>
-                  </div>
-                  <div className="meter" role="img" aria-label={t('forecast.probabilityAria', { p: pct(p.confidence) })}>
-                    <span className="meter-fill" style={{ width: `${p.confidence}%` }} />
-                  </div>
-                  <p className="meter-legend">
-                    <span>{t('forecast.probability', { p: pct(p.confidence) })}</span>
-                  </p>
-
-                  {loc(p.reasoning) && <p className="pick-reason">{loc(p.reasoning)}</p>}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <Picks key={`picks-${shown.match.id}`} f={shown} />
 
           <StatsTable stats={shown.stats} />
 

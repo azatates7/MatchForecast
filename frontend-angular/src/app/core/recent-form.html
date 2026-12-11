@@ -5,7 +5,8 @@
       @for (form of [d.home, d.away]; track form.team) {
         <div class="absences-team">
           <h4>{{ form.team }}</h4>
-          <ng-container *ngTemplateOutlet="rows; context: { $implicit: form.last }" />
+          <!-- API en yeni önce verir; en eski üstte, en yeni en altta gösterilir (form rozetleriyle aynı yön). -->
+          <ng-container *ngTemplateOutlet="rows; context: { $implicit: form.last.slice().reverse() }" />
         </div>
       }
     </div>

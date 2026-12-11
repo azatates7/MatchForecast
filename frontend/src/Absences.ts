@@ -1,6 +1,6 @@
 import type {
   AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeInfo, StatProjection, TeamAbsence,
-  TeamForm, TeamLineup, KeyPlayer, KeyPlayerRole
+  TeamForm, TeamLineup, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
 } from './types'
 import type { MessageKey } from './i18n/messages'
 
@@ -241,6 +241,8 @@ export interface TeamContext {
   congested: boolean
   /** Kadro piyasa değeri (euro); dosyada (squad-values.json) bulunan takımlarda. */
   squadValue: number | null
+  /** Form rozetlerinin maçları, rozetlerle aynı sırada (en eski solda); maç bilgisi yoksa boş. */
+  recent: TeamRecentMatch[]
 }
 
 // Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 → "1" olmasın).
@@ -270,11 +272,14 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
     .map((f: TeamForm): TeamContext => {
       const rest = f.lastMatchDate ? dayDiff(f.lastMatchDate, matchDay) : null
       const restDays = rest !== null && rest > 0 ? rest : null
+      // Backend "en yeni önce" verir; ekranda Maçkolik / FotMob gibi en eski solda, en son maç sağda gösterilir.
+      const form = (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse()
       return {
         team: f.team,
         home: f.team === match.homeTeam,
-        // Backend "en yeni önce" verir; ekranda Maçkolik / FotMob gibi en eski solda, en son maç sağda gösterilir.
-        form: (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse(),
+        form,
+        // Maçlar harflerle birebir eşleşiyorsa rozet ipucunda kullanılır (aynı sıraya çevrilir).
+        recent: f.recent && f.recent.length === form.length ? [...f.recent].reverse() : [],
         position: f.leaguePosition,
         venueMatches: f.venueMatches,
         goalsFor: f.venueGoalsFor,
@@ -289,10 +294,6 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
       || c.squadValue !== null)
     .sort((a, b) => Number(b.home) - Number(a.home))
 }
-
-// Formu olan takımlar (form satırı) ve dinlenme bilgisi olan takımlar (dinlenme satırı) ayrı gösterilir.
-export const hasFormLine = (c: TeamContext) =>
-  c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.squadValue !== null
 
 /** Bir takımın gösterilecek ilk 11'i: resmi açıklandıysa resmi, yoksa muhtemel; ikisi de yoksa kind null ve liste boş. */
 export interface LineupView {
@@ -608,7 +609,7 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 /**
  * Gerekçe maddesinin metni. React ve Angular aynı metni üretir.
  * Form özeti açık yazılır ve sıfır olan sonuç atlanır: "2 galibiyet, 1 beraberlik, 2 mağlubiyet", "1 galibiyet, 4 mağlubiyet".
- * Oyuncunun takımı adın yanında: "Gyula Orban (Amed) sezonda 12 gol, 4 asist".
+ * Formdaki oyuncu takımıyla: "Amed'de Gift Orban formda, sezonda 12 gol ve 4 asist katkısı var." (bulunma eki: turkishLocative).
  */
 export function reasonText(r: ForecastReason, t: Translate): string {
   const tally = (x: FormTally) => [
@@ -629,8 +630,8 @@ export function reasonText(r: ForecastReason, t: Translate): string {
       return t(r.home ? 'reasons.venueHome' : 'reasons.venueAway', { n: r.matches, form: tally(r.tally) })
     case 'inFormPlayer':
       return r.assists > 0
-        ? t('reasons.inFormPlayer', { player: r.player, team: r.team, goals: r.goals, assists: r.assists })
-        : t('reasons.inFormPlayerGoals', { player: r.player, team: r.team, goals: r.goals })
+        ? t('reasons.inFormPlayer', { player: r.player, team: r.team, teamIn: turkishLocative(r.team), goals: r.goals, assists: r.assists })
+        : t('reasons.inFormPlayerGoals', { player: r.player, team: r.team, teamIn: turkishLocative(r.team), goals: r.goals })
     case 'form':
       return t('reasons.form', { team: r.team.team, form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
     case 'rivalStreak':
@@ -737,3 +738,88 @@ export type LoadingStep = (typeof LOADING_STEPS)[number]['key']
 
 export const loadingStepIndex = (elapsedMs: number) =>
   LOADING_STEPS.reduce((index, step, i) => (elapsedMs >= step.afterMs ? i : index), 0)
+
+/*
+ * Form rozetinin ipucu (üzerine gelince / dokununca): "Samsunspor 3-1" ve altında "07/12 · İç saha · Süper Lig".
+ * Maç bilgisi yoksa yalnızca sonucun adı (Galibiyet…). Satırlar \n ile ayrılır (CSS white-space: pre-line).
+ */
+export function formTip(result: FormResult, m: TeamRecentMatch | undefined, t: Translate, locale: string): string {
+  if (!m) return t(FORM_NAME[result])
+  const score = m.goalsFor != null && m.goalsAgainst != null ? `${m.goalsFor}-${m.goalsAgainst}` : t(FORM_NAME[result])
+  const venue = m.isHome == null ? null : t(m.isHome ? 'context.venueHomeShort' : 'context.venueAwayShort')
+  const day = new Date(m.kickoff).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+  return [`${m.opponent ?? t(FORM_NAME[result])} ${m.opponent ? score : ''}`.trim(), [day, venue, m.competition].filter(Boolean).join(' · ')].join('\n')
+}
+
+/*
+ * Maç bağlamı tablosu: satırlarda bilgi, sütunlarda iki takım (ev sahibi solda). Form ve dinlenme satırları bileşende
+ * çizilir (rozet, etiket); burada yalnızca metin satırları. İki takımda da değeri olmayan satır çıkmaz; eksik hücre "–".
+ * better: o satırda daha iyi olan taraf kalın yazılır (sıra ve yenen golde küçük, atılan golde ve kadro değerinde büyük olan).
+ */
+export interface ContextCell { text: string; sub?: string }
+export interface ContextRow { key: MessageKey; home: ContextCell | null; away: ContextCell | null; better: 'home' | 'away' | null }
+
+export function contextRows(home: TeamContext | undefined, away: TeamContext | undefined, t: Translate, locale: string): ContextRow[] {
+  const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
+  const better = (h: number | null | undefined, a: number | null | undefined, higher: boolean): 'home' | 'away' | null =>
+    h == null || a == null || h === a ? null : (h > a) === higher ? 'home' : 'away'
+  const row = (key: MessageKey, cell: (c: TeamContext) => ContextCell | null, value?: (c: TeamContext) => number | null, higher = true): ContextRow | null => {
+    const h = home ? cell(home) : null
+    const a = away ? cell(away) : null
+    if (!h && !a) return null
+    return { key, home: h, away: a, better: value ? better(home && value(home), away && value(away), higher) : null }
+  }
+  return [
+    row('context.row.position', c => (c.position != null ? { text: rankLabel(c.position, locale) } : null), c => c.position, false),
+    row('context.row.venue', c => (c.goalsFor != null || c.goalsAgainst != null
+      ? { text: t(c.home ? 'context.venueHomeShort' : 'context.venueAwayShort'), sub: c.venueMatches != null ? t('context.venueMatches', { n: c.venueMatches }) : undefined }
+      : null)),
+    row('context.row.scored', c => (c.goalsFor != null ? { text: num(c.goalsFor) } : null), c => c.goalsFor),
+    row('context.row.conceded', c => (c.goalsAgainst != null ? { text: num(c.goalsAgainst) } : null), c => c.goalsAgainst, false),
+    row('context.row.squad', c => (c.squadValue != null ? { text: squadValueText(c.squadValue, locale) } : null), c => c.squadValue),
+  ].filter((r): r is ContextRow => r !== null)
+}
+
+/*
+ * Kadro değeri çubuğu: iki takımın değeri biliniyorsa ev sahibinin payı (%) ve değerli olanın farkı ("%17 daha değerli",
+ * büyük / küçük - 1). Biri eksikse null (çubuk çizilmez, değer tabloda kalır).
+ */
+export function squadShare(home: TeamContext | undefined, away: TeamContext | undefined): { homeShare: number; richer: string; diff: number } | null {
+  const h = home?.squadValue, a = away?.squadValue
+  if (!home || !away || h == null || a == null || h <= 0 || a <= 0) return null
+  const [big, small, richer] = h >= a ? [h, a, home.team] : [a, h, away.team]
+  return { homeShare: (h / (h + a)) * 100, richer, diff: Math.round((big / small - 1) * 100) }
+}
+
+/** Tahmin listesi kısaltılınca görünen tahmin sayısı; liste en az bundan 2 fazlaysa kısaltılır (tek tahmin gizlenmesin). */
+export const PICKS_COLLAPSED = 3
+export const picksCollapsible = (count: number) => count >= PICKS_COLLAPSED + 2
+
+/*
+ * Öne çıkan tahminin isabet rozeti (ana sayfa isabet özetinden, son 30 gün): tahminin pazarı özetteki pazarlardaysa o pazarın
+ * isabeti ("Benzer tahminlerde"), değilse genel isabet. Özet yoksa ya da örnek azsa (oran null) rozet yok.
+ */
+export function accuracyBadge(summary: AccuracySummary | null | undefined, top: Prediction | undefined):
+  { kind: 'market' | 'all'; rate: number; picks: number; days: number } | null {
+  if (!summary || !top) return null
+  const market = summary.markets.find(m => m.market === top.market && m.hitRate != null)
+  if (market) return { kind: 'market', rate: Math.round(market.hitRate!), picks: market.picks, days: summary.days }
+  return summary.pickHitRate != null ? { kind: 'all', rate: Math.round(summary.pickHitRate), picks: summary.picks, days: summary.days } : null
+}
+
+/*
+ * Takım adına Türkçe bulunma eki (kesme işaretiyle): "Amed'de", "Galatasaray'da", "Göztepe'de", "Konyaspor'da", "Çorum FK'da".
+ * Ünlü uyumu son ünlüye göre (a ı o u → a, e i ö ü → e); sert ünsüzle (ç f h k p s ş t) biten adda d → t ("Gaziantep'te").
+ * Son sözcük kısaltmaysa (FK, SK, FC) harfin okunuşu esas alınır: k "ka" (FK'da), diğerleri "-e" ile okunur (FC'de).
+ */
+export function turkishLocative(name: string): string {
+  const word = name.trim().split(/\s+/).pop() ?? ''
+  const isAbbr = word.length > 1 && word === word.toLocaleUpperCase('tr-TR') && /\p{L}/u.test(word)
+  if (isAbbr) return `${name}'${word.endsWith('K') ? 'da' : 'de'}`
+  const lower = word.toLocaleLowerCase('tr-TR')
+  const vowel = [...lower].reverse().find(c => 'aıoueiöü'.includes(c))
+  const back = vowel ? 'aıou'.includes(vowel) : true
+  const last = lower.at(-1) ?? ''
+  const hard = 'çfhkpsşt'.includes(last)
+  return `${name}'${hard ? 't' : 'd'}${back ? 'a' : 'e'}`
+}

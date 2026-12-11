@@ -23,7 +23,7 @@
   </div>
 } @else {
   <article class="forecast">
-    <header class="fixture-head">
+    <header class="fixture-head" #fixtureHead>
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
       <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
@@ -48,12 +48,8 @@
                 @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
               </span>
             }
-            @if (t.form.length) {
-              <span class="form-results" [title]="i18n.t('fixture.formTitle')">
-                @for (r of t.form; track $index) {
-                  <span [class]="'form-result is-' + r" [title]="i18n.t(formName[r])">{{ i18n.t(formLabel[r]) }}</span>
-                }
-              </span>
+            @if (t.context?.form?.length) {
+              <ng-container *ngTemplateOutlet="formBadges; context: { c: t.context }" />
             }
           </span>
           <!-- Ev sahibi sütunundan sonra orta sütun: saat ve gün (canlıda skor) -->
@@ -104,6 +100,24 @@
         </p>
       }
     </header>
+    <!-- Telefonda maç başlığı ekrandan çıkınca üstte küçük sabit başlık (CSS yalnızca ≤ 760px'te gösterir). React: ForecastPanel stuck. -->
+    @if (stuck()) {
+      @let st = sides(m, forecast());
+      <div class="fixture-sticky" aria-hidden="true">
+        <span class="fixture-sticky-team">
+          <span class="fixture-sticky-logo">{{ st[0].initials }}@if (st[0].logo) {<img [src]="st[0].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
+          <span>{{ m.homeTeam }}</span>
+        </span>
+        <span class="fixture-sticky-center">
+          <strong>{{ stickyMain(m) }}</strong>
+          <small>{{ stickySub(m) }}</small>
+        </span>
+        <span class="fixture-sticky-team is-away">
+          <span>{{ m.awayTeam }}</span>
+          <span class="fixture-sticky-logo">{{ st[1].initials }}@if (st[1].logo) {<img [src]="st[1].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
+        </span>
+      </div>
+    }
 
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
     <app-match-events [match]="m" />
@@ -204,6 +218,11 @@
               <div>
                 <p class="highlight-pick">{{ i18n.loc(top.label) }}</p>
                 <p class="highlight-meta">{{ highlightMeta(f) }}</p>
+                @if (accuracy(top); as acc) {
+                  <p class="highlight-accuracy" [title]="i18n.t('highlight.accuracyHint', { n: acc.picks, days: acc.days })">
+                    ✓ {{ i18n.t(acc.kind === 'market' ? 'highlight.accuracyMarket' : 'highlight.accuracyAll', { p: i18n.pct(acc.rate), days: acc.days }) }}
+                  </p>
+                }
               </div>
             </div>
           }
@@ -256,50 +275,76 @@
         </span>
       </summary>
 
+      <!--
+        Maç bağlamı: iki sütunlu tablo (ev sahibi solda); lig sırası, form (rozet ipucunda maç), saha ve gol ortalamaları, kadro değeri,
+        dinlenme; altında iki takımın değeri biliniyorsa kadro değeri çubuğu. React: ForecastPanel MatchContext.
+      -->
       @let ctx = context(f);
-      @if (ctx.any) {
+      @if (ctx) {
         <section class="match-context">
           <h3 class="section-title">{{ i18n.t('context.title') }}</h3>
           <div class="context-card">
-            @if (ctx.form.length > 0) {
-              <div class="context-row">
-                <span class="context-key">{{ i18n.t('context.form') }}</span>
-                <div>
-                  @for (c of ctx.form; track c.team) {
-                    <p class="context-team">
-                      <span class="context-team-name">{{ c.team }}</span>
-                      @if (c.form.length > 0) {
-                        <span class="form-results" [title]="i18n.t('context.formHint')">
-                          @for (r of c.form; track $index) {
-                            <span [class]="'form-result is-' + r" [title]="i18n.t(formName[r])" [attr.aria-label]="i18n.t(formName[r])">{{ i18n.t(formLabel[r]) }}</span>
+            <table class="context-table">
+              <thead>
+                <tr><th scope="col"><span class="sr-only">{{ i18n.t('context.title') }}</span></th><th scope="col">{{ f.match.homeTeam }}</th><th scope="col">{{ f.match.awayTeam }}</th></tr>
+              </thead>
+              <tbody>
+                @for (r of ctx.top; track r.key) {
+                  <ng-container *ngTemplateOutlet="contextRow; context: { r }" />
+                }
+                @if (ctx.hasForm) {
+                  <tr>
+                    <th scope="row" [title]="i18n.t('context.formHint')">{{ i18n.t('context.form') }}</th>
+                    @for (c of [ctx.home, ctx.away]; track $index) {
+                      <td>
+                        @if (c?.form?.length) {
+                          <ng-container *ngTemplateOutlet="formBadges; context: { c }" />
+                        } @else {
+                          <span class="context-muted">–</span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+                @for (r of ctx.rest; track r.key) {
+                  <ng-container *ngTemplateOutlet="contextRow; context: { r }" />
+                }
+                @if (ctx.hasRest) {
+                  <tr>
+                    <th scope="row">{{ i18n.t('context.rest') }}</th>
+                    @for (c of [ctx.home, ctx.away]; track $index) {
+                      @if (c?.restDays != null) {
+                        <td>
+                          {{ i18n.t('context.days', { n: c!.restDays! }) }}
+                          @if (c!.congested) {
+                            <span class="absence-tag referee-strict" [title]="i18n.t('context.congestedHint')">{{ i18n.t('context.congested') }}</span>
                           }
-                        </span>
+                          @if (c!.previousCompetition) {
+                            <span class="context-sub">{{ i18n.t('context.previous', { name: c!.previousCompetition }) }}</span>
+                          }
+                        </td>
+                      } @else {
+                        <td class="context-muted">–</td>
                       }
-                      @if (contextDetails(c); as details) {
-                        <span class="context-muted">{{ details }}</span>
-                      }
-                    </p>
-                  }
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (ctx.squad && ctx.home && ctx.away) {
+              <div class="squad-bar">
+                <div class="squad-bar-legend">
+                  <span><strong>{{ ctx.home.team }}</strong> {{ squadText(ctx.home.squadValue!) }}</span>
+                  <span>{{ squadText(ctx.away.squadValue!) }} <strong>{{ ctx.away.team }}</strong></span>
                 </div>
-              </div>
-            }
-            @if (ctx.rest.length > 0) {
-              <div class="context-row">
-                <span class="context-key">{{ i18n.t('context.rest') }}</span>
-                <div>
-                  @for (c of ctx.rest; track c.team; let i = $index) {
-                    @if (i > 0) {
-                      <span class="context-muted"> · </span>
-                    }
-                    {{ c.team }} <strong>{{ i18n.t('context.days', { n: c.restDays ?? 0 }) }}</strong>
-                    @if (c.previousCompetition) {
-                      <span class="context-muted"> {{ i18n.t('context.previous', { name: c.previousCompetition }) }}</span>
-                    }
-                    @if (c.congested) {
-                      <span class="absence-tag referee-strict" [title]="i18n.t('context.congestedHint')">{{ i18n.t('context.congested') }}</span>
-                    }
-                  }
+                <div class="squad-bar-track" role="img"
+                  [attr.aria-label]="i18n.t('context.row.squad') + ': ' + ctx.home.team + ' ' + squadText(ctx.home.squadValue!) + ', ' + ctx.away.team + ' ' + squadText(ctx.away.squadValue!)">
+                  <span class="squad-bar-home" [style.flex-grow]="ctx.squad.homeShare"></span>
+                  <span class="squad-bar-away" [style.flex-grow]="100 - ctx.squad.homeShare"></span>
                 </div>
+                @if (ctx.squad.diff > 0) {
+                  <p class="squad-bar-note">{{ i18n.t('context.squadDiff', { team: ctx.squad.richer, p: i18n.pct(ctx.squad.diff) }) }}</p>
+                }
               </div>
             }
           </div>
@@ -620,9 +665,11 @@
         </section>
       }
 
+      <!-- En olası tahminler: uzun listede ilk 3, kalanı "Tümünü göster" ile; piyasa verisi varsa her tahminin altında piyasa satırı. React: Picks. -->
+      @let collapsible = picksCollapsible(f.predictions.length);
       <h3 class="section-title">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
       <ol class="picks">
-        @for (p of f.predictions; track p.market + '-' + p.selection) {
+        @for (p of (collapsible && !picksOpen() ? f.predictions.slice(0, picksCollapsed) : f.predictions); track p.market + '-' + p.selection) {
           <li class="pick">
             <span class="pick-rank">{{ p.rank }}</span>
             <div class="pick-body">
@@ -635,6 +682,18 @@
               <p class="meter-legend">
                 <span>{{ i18n.t('forecast.probability', { p: i18n.pct(p.confidence) }) }}</span>
               </p>
+              @if (pickMarket(p, f.market); as pm) {
+                <p class="pick-market">
+                  @if (pm.odd != null) {
+                    {{ i18n.t('market.pickOddLabel') }} <strong>{{ oddText(pm.odd) }}</strong> · {{ i18n.t('market.pickProb', { p: i18n.pct(pm.market) }) }}
+                  } @else {
+                    {{ i18n.t('market.pickProbOnly', { p: i18n.pct(pm.market) }) }}
+                  }
+                  <span class="pick-market-tag" [class.is-up]="pm.diff >= marketAgreement" [class.is-down]="pm.diff <= -marketAgreement">
+                    {{ marketTag(pm.diff) }}
+                  </span>
+                </p>
+              }
 
               @if (i18n.loc(p.reasoning); as reason) {
                 <p class="pick-reason">{{ reason }}</p>
@@ -643,6 +702,14 @@
           </li>
         }
       </ol>
+      @if (collapsible) {
+        <button type="button" class="link-btn picks-toggle" [attr.aria-expanded]="picksOpen()" (click)="picksOpen.set(!picksOpen())">
+          {{ picksOpen() ? i18n.t('forecast.showLess') : i18n.t('forecast.showAll', { n: f.predictions.length }) }}
+        </button>
+      }
+      @if (f.market && hasPickMarket(f)) {
+        <p class="stats-note">{{ i18n.t('market.pickNote', { n: f.market.bookmakers }) }}</p>
+      }
 
       <app-stats-table [stats]="f.stats" />
 
@@ -668,4 +735,32 @@
   } @else {
     {{ yesLabel }} {{ i18n.pct(yes) }} · <strong>{{ noLabel }} {{ i18n.pct(100 - yes) }}</strong>
   }
+</ng-template>
+
+<!--
+  Form rozetleri (en eski solda); her rozet odaklanabilir, üzerine gelince ya da dokununca ipucunda maçın rakibi, skoru, tarihi,
+  sahası ve turnuvası (core/absences formTip). React: ForecastPanel FormBadges.
+-->
+<ng-template #formBadges let-c="c">
+  <span class="form-results">
+    @for (r of c.form; track $index) {
+      @let tip = formTip(r, c.recent[$index]);
+      <span [class]="'form-result is-' + r" [attr.data-tip]="tip" [attr.aria-label]="tip" tabindex="0">{{ formLetter(r) }}</span>
+    }
+  </span>
+</ng-template>
+
+<!-- Maç bağlamı tablosunun metin satırı; daha iyi değer kalın, eksik hücre "–". -->
+<ng-template #contextRow let-r="r">
+  <tr>
+    <th scope="row">{{ i18n.t(r.key) }}</th>
+    @for (side of ['home', 'away']; track side) {
+      @let cell = side === 'home' ? r.home : r.away;
+      @if (cell) {
+        <td [class.is-better]="r.better === side">{{ cell.text }}@if (cell.sub) {<span class="context-sub">{{ cell.sub }}</span>}</td>
+      } @else {
+        <td class="context-muted">–</td>
+      }
+    }
+  </tr>
 </ng-template>

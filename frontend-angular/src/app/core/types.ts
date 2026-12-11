@@ -678,6 +678,8 @@ export interface TeamForm {
   streaks?: FormStreaks | null
   /** Bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve golcüler). */
   keyPlayers?: KeyPlayer[] | null
+  /** last5'in maçları (rakip, saha, skor), en yeni önce; eski kayıtlarda ve yapay zekanın bulduğu formda yok. */
+  recent?: TeamRecentMatch[] | null
 }
 
 export interface FormStreaks {

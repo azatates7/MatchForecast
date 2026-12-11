@@ -1,17 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { ForecastResult, MatchCoaches, MatchSummary, MatchWeather, ScoreChance } from '../core/types';
-import { getMatchCoaches, getSavedForecast } from '../core/api';
+import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, Prediction, ScoreChance } from '../core/types';
+import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/api';
 import {
-  ABSENCE_LABEL, FORM_LABEL, FORM_NAME, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  countryLabel, flagUrl, hasFormLine, refereeStats, sourceLabel, teamContexts, type Absence, type TeamContext,
+  ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
+  countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
+  accuracyBadge, contextRows, formTip, picksCollapsible, PICKS_COLLAPSED, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { ringDash } from '../core/home';
-import { MARKET_DIVERGENCE, MARKET_LABEL, isDivergent } from '../core/market';
+import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
@@ -63,7 +64,7 @@ export class ForecastPanel {
         logo: teamLogo(teamId),
         initials: playerInitials(name),
         rank: c?.position != null ? rankLabel(c.position, this.i18n.locale()) : null,
-        form: c?.form ?? [],
+        context: c ?? null,
         coach,
       };
     };
@@ -179,29 +180,92 @@ export class ForecastPanel {
    * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları; API-Football) ve dinlenme süresi. Eksik oyuncu
    * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
    */
-  protected readonly formLabel = FORM_LABEL;
-  protected readonly formName = FORM_NAME;
 
   protected context(f: ForecastResult) {
     const teams = teamContexts(f.absences, f.match);
-    return { any: teams.length > 0, form: teams.filter(hasFormLine), rest: teams.filter(c => c.restDays !== null) };
+    if (teams.length === 0) return null;
+    const home = teams.find(c => c.home);
+    const away = teams.find(c => !c.home);
+    const rows = contextRows(home, away, this.i18n.t.bind(this.i18n), this.i18n.locale());
+    return {
+      home, away,
+      top: rows.filter(r => r.key === 'context.row.position'),
+      rest: rows.filter(r => r.key !== 'context.row.position'),
+      hasForm: teams.some(c => c.form.length > 0),
+      hasRest: teams.some(c => c.restDays !== null),
+      squad: squadShare(home, away),
+    };
   }
 
-  protected contextDetails(c: TeamContext): string {
-    const t = this.i18n.t.bind(this.i18n);
-    const num = (n: number) => n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 2 });
-    const parts: string[] = [];
-    if (c.position !== null) parts.push(t('context.position', { n: c.position }));
-    if (c.goalsFor !== null || c.goalsAgainst !== null) {
-      const goals = [
-        c.goalsFor !== null ? t('context.scored', { n: num(c.goalsFor) }) : null,
-        c.goalsAgainst !== null ? t('context.conceded', { n: num(c.goalsAgainst) }) : null,
-      ].filter(Boolean).join(' / ');
-      const matches = c.venueMatches !== null ? ` ${t('context.venueMatches', { n: c.venueMatches })}` : '';
-      parts.push(`${t(c.home ? 'context.venueHome' : 'context.venueAway')} ${goals}${matches}`);
-    }
-    if (c.squadValue !== null) parts.push(t('context.squadValue', { value: squadValueText(c.squadValue, this.i18n.locale()) }));
-    return parts.join(' · ');
+  protected formLetter(r: FormResult): string {
+    return this.i18n.t(FORM_LABEL[r]);
+  }
+
+  protected formTip(r: FormResult, m: TeamContext['recent'][number] | undefined): string {
+    return formTip(r, m, this.i18n.t.bind(this.i18n), this.i18n.locale());
+  }
+
+  protected squadText(eur: number): string {
+    return squadValueText(eur, this.i18n.locale());
+  }
+
+  // En olası tahminler: uzun listede ilk 3 (maç değişince yeniden kapanır, matchReset); piyasa satırı (forecast.market yetkisi).
+  protected readonly picksCollapsible = picksCollapsible;
+  protected readonly picksCollapsed = PICKS_COLLAPSED;
+  protected readonly picksOpen = signal(false);
+  protected readonly pickMarket = pickMarket;
+  protected readonly marketAgreement = MARKET_AGREEMENT;
+  protected hasPickMarket(f: ForecastResult): boolean {
+    return f.predictions.some(p => pickMarket(p, f.market) !== null);
+  }
+  protected oddText(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  protected marketTag(diff: number): string {
+    return Math.abs(diff) < MARKET_AGREEMENT
+      ? this.i18n.t('market.pickAgree')
+      : this.i18n.t('market.pickDiff', { n: `${diff > 0 ? '+' : '−'}${Math.abs(diff)}` });
+  }
+
+  // İsabet rozeti: ana sayfa isabet özeti sayfa başına bir kez okunur (backend 1 saat önbellekte tutar); hata: rozet yok.
+  private static accuracyRequest: Promise<AccuracySummary | null> | null = null;
+  private readonly accuracySummary = signal<AccuracySummary | null>(null);
+  protected accuracy(top: Prediction | undefined) {
+    return accuracyBadge(this.accuracySummary(), top);
+  }
+
+  constructor() {
+    ForecastPanel.accuracyRequest ??= getAccuracySummary().catch(() => null);
+    ForecastPanel.accuracyRequest.then(s => this.accuracySummary.set(s));
+  }
+
+  // Maç değişince tahmin listesi yeniden kısalır.
+  private readonly picksReset = effect(() => {
+    this.match()?.id;
+    this.picksOpen.set(false);
+  });
+
+  /*
+   * Telefonda sabit başlık: maç başlığı ekranın üstünden çıkınca görünür (CSS yalnızca ≤ 760px'te gösterir).
+   * Başlık maç değişince yeniden çizildiği için gözlemci her başlık öğesine yeniden bağlanır.
+   */
+  private readonly fixtureHead = viewChild<ElementRef<HTMLElement>>('fixtureHead');
+  protected readonly stuck = signal(false);
+  private readonly stickyObserver = effect(onCleanup => {
+    const el = this.fixtureHead()?.nativeElement;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => this.stuck.set(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    onCleanup(() => { io.disconnect(); this.stuck.set(false); });
+  });
+
+  protected stickyMain(m: MatchSummary): string {
+    const f = finalScore(m) ?? this.score(m);
+    return f ? `${f[0]} – ${f[1]}` : this.checkedAt(m.kickoff);
+  }
+
+  protected stickySub(m: MatchSummary): string {
+    return finalScore(m) ? this.finished(m) : this.score(m) ? this.minute(m) : this.kickoffDayLabel(m);
   }
 
   protected refereeNum(n: number): string {

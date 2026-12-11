@@ -6,7 +6,7 @@ import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from
 
 /*
  * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5
- * resmi maçı (tarih, saha, rakip, skor, sonuç). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
+ * resmi maçı (tarih, saha, rakip, skor, sonuç); en eski üstte, en yeni en altta (form rozetleriyle aynı yön: eskiden yeniye). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
  * Angular karşılığı: recent-form.ts
  */
 export default function RecentForm({ matchId }: { matchId: number }) {
@@ -27,7 +27,7 @@ export default function RecentForm({ matchId }: { matchId: number }) {
     ? <p className="jobs-meta">{t('recentForm.empty')}</p>
     : (
       <ol className="recent-form-list">
-        {matches.map(m => (
+        {[...matches].reverse().map(m => (
           <li key={`${m.fixtureId}-${m.kickoff}`} title={m.competition}>
             <span className="recent-form-date">{day(m.kickoff)}</span>
             <TravelIcon m={m} />
