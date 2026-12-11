@@ -42,6 +42,7 @@ public sealed class PushNotifier(AppDbContext db, IPushSender sender, TimeProvid
             }
         }
         await db.SaveChangesAsync(ct);
+
         return sent;
     }
 }

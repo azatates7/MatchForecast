@@ -34,6 +34,7 @@ public sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, IOp
             BearerFormat = "JWT",
             Description = "GET /api/auth/token ile aldığınız accessToken değeri."
         };
+
         return Task.CompletedTask;
     }
 
@@ -53,6 +54,7 @@ public sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, IOp
 
         operation.Responses ??= new OpenApiResponses();
         operation.Responses.TryAdd("401", new OpenApiResponse { Description = "Unauthorized — geçerli Bearer token gerekli." });
+
         return Task.CompletedTask;
     }
 }

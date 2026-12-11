@@ -20,6 +20,7 @@ public static class PredictionSettler
     {
         if (r.HomeGoals is not { } h || r.AwayGoals is not { } a)
             return null;
+
         int? hh = r.HalfTimeHomeGoals, ha = r.HalfTimeAwayGoals;
 
         return market switch
@@ -58,6 +59,7 @@ public static class PredictionSettler
         var parts = selection.Split(' ', 2);
         if (parts.Length != 2 || !decimal.TryParse(parts[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var line))
             return null;
+
         return parts[0] switch { "Over" => value > line, "Under" => value < line, _ => null };
     }
 }
@@ -133,6 +135,7 @@ public static class AccuracyReportBuilder
                 pending++;
                 continue;
             }
+
             if (VoidStatuses.Contains(r.Status) || r.HomeGoals is null || r.AwayGoals is null)
             {
                 voided++;
@@ -184,6 +187,7 @@ public static class AccuracyReportBuilder
             .Select(x =>
             {
                 var groupPicks = x.list.SelectMany(e => e.Picks).ToList();
+
                 return new AccuracyGroupResponse(x.Item1, x.list.Count, x.list.Count(e => e.ResultHit),
                     Rate(x.list.Count(e => e.ResultHit), x.list.Count),
                     groupPicks.Count, groupPicks.Count(p => p.Hit), Rate(groupPicks.Count(p => p.Hit), groupPicks.Count));
@@ -207,6 +211,7 @@ public static class AccuracyReportBuilder
             .Select(g =>
             {
                 var dayPicks = g.SelectMany(e => e.Picks).ToList();
+
                 return new AccuracyDayResponse(g.Key, dayPicks.Count, dayPicks.Count(p => p.Hit), Rate(dayPicks.Count(p => p.Hit), dayPicks.Count));
             })
             .ToList();
@@ -242,6 +247,7 @@ public static class AccuracyReportBuilder
         var hadAbsences = stored.Absences?.State is { } state
                           && (state.Equals(AbsenceReport.Ready, StringComparison.OrdinalIgnoreCase)
                               || state.Equals(AbsenceReport.Preliminary, StringComparison.OrdinalIgnoreCase));
+
         return new Evaluated(f, r, predicted, probability, predicted == actual, brier, picks, unsettled, hadAbsences);
     }
 

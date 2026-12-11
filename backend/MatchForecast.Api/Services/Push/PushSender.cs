@@ -50,6 +50,7 @@ public sealed class WebPushSender(HttpClient http, IOptions<PushOptions> options
         try
         {
             await _client.SendNotificationAsync(target, JsonSerializer.Serialize(message, JsonOpts), settings, ct);
+
             return PushSendResult.Sent;
         }
         catch (WebPushException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
@@ -59,6 +60,7 @@ public sealed class WebPushSender(HttpClient http, IOptions<PushOptions> options
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Push notification could not be sent to subscription {Id}.", subscription.Id);
+
             return PushSendResult.Failed;
         }
     }

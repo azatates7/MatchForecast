@@ -27,6 +27,7 @@ public class ForecastDailyLimitTests
         Add("scheduler", 4, today, ForecastRequestKind.Generated);  // gece işi: kullanıcıya sayılmaz
         Add("veli", 5, today, ForecastRequestKind.View);
         db.SaveChanges();
+
         return db;
     }
 

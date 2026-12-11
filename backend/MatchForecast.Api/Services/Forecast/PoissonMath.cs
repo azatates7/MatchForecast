@@ -13,23 +13,31 @@ public static class PoissonMath
     // P(X = k), faktöriyel taşmasın diye çarpımla hesaplanır.
     public static double Pmf(double lambda, int k)
     {
-        if (k < 0) return 0;
+        if (k < 0)
+            return 0;
+
         var p = Math.Exp(-lambda);
         for (var i = 1; i <= k; i++)
             p *= lambda / i;
+
         return p;
     }
 
     // P(X <= k)
     public static double Cdf(double lambda, int k)
     {
-        if (k < 0) return 0;
+        if (k < 0)
+            return 0;
+
         double sum = 0, p = Math.Exp(-lambda);
         for (var i = 0; i <= k; i++)
         {
-            if (i > 0) p *= lambda / i;
+            if (i > 0)
+                p *= lambda / i;
+
             sum += p;
         }
+
         return Math.Min(sum, 1);
     }
 
@@ -42,10 +50,14 @@ public static class PoissonMath
         double sum = 0, p = Math.Exp(-lambda);
         for (var k = 0; k < 200; k++)
         {
-            if (k > 0) p *= lambda / k;
+            if (k > 0)
+                p *= lambda / k;
+
             sum += p;
-            if (sum >= probability) return k;
+            if (sum >= probability)
+                return k;
         }
+
         return 200;
     }
 
@@ -59,13 +71,17 @@ public static class PoissonMath
             for (var a = 0; a <= MaxGoals; a++)
             {
                 var p = ph * Pmf(awayLambda, a);
-                if (h > a) home += p;
-                else if (h == a) draw += p;
-                else away += p;
+                if (h > a)
+                    home += p;
+                else if (h == a)
+                    draw += p;
+                else
+                    away += p;
             }
         }
 
         var total = home + draw + away;
+
         return (home / total, draw / total, away / total);
     }
 
@@ -82,6 +98,7 @@ public static class PoissonMath
         int[] r = [ToPercent(values.A), ToPercent(values.B), ToPercent(values.C)];
         var largest = Array.IndexOf(r, r.Max());
         r[largest] += 100 - r.Sum();
+
         return (r[0], r[1], r[2]);
     }
 }

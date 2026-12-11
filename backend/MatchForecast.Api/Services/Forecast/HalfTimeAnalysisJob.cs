@@ -43,9 +43,11 @@ public sealed class HalfTimeAnalysisJob(
         var opt = options.Value;
         if (!opt.SecondHalf)
             return;
+
         var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
         if (!running.Acquired)
             return;
+
         try
         {
             foreach (var id in await HalfTimeMatchesAsync(ct))
@@ -53,6 +55,7 @@ public sealed class HalfTimeAnalysisJob(
                 // Redis yoksa veritabanı kilidi (DistributedLock); ikisi de yoksa maç atlanır.
                 if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                     continue;
+
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();

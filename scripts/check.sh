@@ -12,6 +12,7 @@ step() { printf '\n\033[1;34m== %s\033[0m\n' "$1"; }
 step "Paylaşılan dosyalar (React <-> Angular)"
 bash scripts/check-shared.sh
 python3 scripts/question-spacing.py   # soru işaretinden önce boşluk (yorumlar ve arayüz metinleri) #Kontrol sonrası devreye alınmalı
+###python3 scripts/csharp-layout.py      # C# if / else / return satır düzeni (düzeltmek için --apply) #Kontrol sonrası devreye alınmalı
 
 step "React: tsc + vite build"
 (cd frontend && npm ci --ignore-scripts --no-audit --no-fund && npm run build)

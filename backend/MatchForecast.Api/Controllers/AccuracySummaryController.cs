@@ -38,6 +38,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
 
         var summary = Summarize(await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, ct));
         await cache.SetAsync(CacheKey, summary, CacheTtl);
+
         return summary;
     }
 
@@ -54,6 +55,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
             .Take(MarketCount)
             .Select(m => new AccuracySummaryMarket(m.Market, m.Label, m.Picks, m.HitRate))
             .ToList();
+
         return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent, Trend(report), Calibration(report));
     }
 
@@ -61,6 +63,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public static IReadOnlyList<AccuracyDayResponse> Trend(AccuracyReportResponse report)
     {
         var byDate = (report.Daily ?? []).ToDictionary(d => d.Date);
+
         return Enumerable.Range(0, TrendDays)
             .Select(i => report.To.AddDays(i - TrendDays + 1))
             .Select(date => byDate.TryGetValue(date, out var d)

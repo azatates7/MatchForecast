@@ -64,12 +64,14 @@ public class LoggingMiddleware
         if (request.Path.StartsWithSegments("/healthz"))
         {
             await _next(context);
+
             return;
         }
 
         if (request.HasFormContentType && request.ContentType?.Contains("multipart/", StringComparison.OrdinalIgnoreCase) == true)
         {
             await _next(context);
+
             return;
         }
 
@@ -145,6 +147,7 @@ public class LoggingMiddleware
         {
             var node = JsonNode.Parse(json);
             ReformatNode(node);
+
             return node?.ToJsonString(RedactSerializerOptions) ?? json; ;
         }
         catch (JsonException)

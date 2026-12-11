@@ -68,6 +68,7 @@ public static class Telemetry
 
         // NLog dosya / konsol loglarını etkilemez: filtre yalnızca OpenTelemetry log sağlayıcısına uygulanır.
         builder.Logging.AddFilter<OpenTelemetryLoggerProvider>(category: null, LogLevel.Warning);
+
         return builder;
     }
 
@@ -75,6 +76,7 @@ public static class Telemetry
     public static double SampleRatio(string? value = null)
     {
         value ??= Environment.GetEnvironmentVariable("OTEL_TRACES_SAMPLER_ARG");
+
         return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) ? Math.Clamp(ratio, 0, 1) : 1;
     }
 }

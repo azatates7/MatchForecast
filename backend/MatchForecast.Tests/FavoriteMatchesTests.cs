@@ -144,7 +144,9 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         {
             if (GoneEndpoints.Contains(subscription.Endpoint))
                 return Task.FromResult(PushSendResult.Gone);
+
             Sent.Add((subscription.Endpoint, message));
+
             return Task.FromResult(PushSendResult.Sent);
         }
     }
@@ -179,6 +181,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         odds.Setup(o => o.GetMatchAsync(900, It.IsAny<CancellationToken>())).ReturnsAsync(match);
         odds.Setup(o => o.GetLineupsAsync(900, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Enumerable.Range(0, lineups).Select(i => new TeamLineup($"T{i}", "4-4-2", [], TeamLineup.Official)).ToList());
+
         return odds;
     }
 

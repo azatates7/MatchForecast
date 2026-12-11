@@ -53,10 +53,12 @@ public sealed class WikidataRefereePhotoProvider(
             // Geçici hata: önbelleğe yazılmaz, bir sonraki görüntülemede yeniden denenir.
             // ExecutionRejectedException: dayanıklılık hattının zaman aşımı (TimeoutRejectedException) ve açık devre (BrokenCircuitException).
             logger.LogWarning(ex, "Referee photo lookup failed for {Referee}.", name);
+
             return null;
         }
 
         await cache.SetAsync(key, new CachedPhoto(photo), photo is null ? NotFoundTtl : FoundTtl);
+
         return photo;
     }
 
@@ -67,12 +69,14 @@ public sealed class WikidataRefereePhotoProvider(
         using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
         if (!doc.RootElement.TryGetProperty("search", out var results))
             return null;
+
         foreach (var r in results.EnumerateArray())
         {
             var description = r.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
             if (IsRefereeDescription(description) && r.TryGetProperty("id", out var id))
                 return id.GetString();
         }
+
         return null;
     }
 
@@ -80,6 +84,7 @@ public sealed class WikidataRefereePhotoProvider(
     {
         var url = $"{Api}?action=wbgetentities&format=json&props=claims&ids={Uri.EscapeDataString(id)}";
         using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+
         return ParseImage(doc.RootElement, id);
     }
 
@@ -93,7 +98,9 @@ public sealed class WikidataRefereePhotoProvider(
     {
         if (!root.TryGetProperty("entities", out var entities) || !entities.TryGetProperty(id, out var entity)
             || !entity.TryGetProperty("claims", out var claims) || !claims.TryGetProperty("P18", out var images))
+
             return null;
+
         foreach (var claim in images.EnumerateArray())
         {
             if (claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var dv)
@@ -101,11 +108,13 @@ public sealed class WikidataRefereePhotoProvider(
                 && v.GetString() is { Length: > 0 } file)
             {
                 var name = file.Replace(' ', '_');
+
                 return new RefereePhoto(
                     $"https://commons.wikimedia.org/wiki/Special:FilePath/{Uri.EscapeDataString(name)}?width=160",
                     $"https://commons.wikimedia.org/wiki/File:{Uri.EscapeDataString(name)}");
             }
         }
+
         return null;
     }
 

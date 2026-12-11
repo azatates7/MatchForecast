@@ -23,6 +23,7 @@ public static class ForecastSettlement
         var json = await db.Forecasts.AsNoTracking().Where(f => f.FixtureId == match.Id).Select(f => f.ResultJson).FirstOrDefaultAsync(ct);
         if (string.IsNullOrEmpty(json))
             return null;
+
         ForecastResult? forecast;
         try
         {
@@ -36,6 +37,7 @@ public static class ForecastSettlement
             return null;
 
         var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, ct) ?? FromMatch(match);
+
         return result is null ? null : Build(forecast, result);
     }
 

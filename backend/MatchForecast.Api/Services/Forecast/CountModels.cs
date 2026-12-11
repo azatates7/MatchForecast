@@ -23,6 +23,7 @@ public sealed class CountDistribution
         double sum = 0;
         for (var i = Math.Max(0, k + 1); i < _pmf.Length; i++)
             sum += _pmf[i];
+
         return Math.Clamp(sum, 0, 1);
     }
 
@@ -33,8 +34,10 @@ public sealed class CountDistribution
         for (var k = 0; k < _pmf.Length; k++)
         {
             sum += _pmf[k];
-            if (sum >= probability - 1e-12) return k;
+            if (sum >= probability - 1e-12)
+                return k;
         }
+
         return _pmf.Length - 1;
     }
 
@@ -51,6 +54,7 @@ public sealed class CountDistribution
             return Poisson(mean);
 
         var q = r / (r + mean); // "başarı" olasılığı
+
         return new(Table(mean, k => NbPmf(k, r, q), extraSpread: Math.Sqrt(mean + mean * mean / r)));
     }
 
@@ -60,6 +64,7 @@ public sealed class CountDistribution
         var p = Math.Pow(q, r);
         for (var i = 1; i <= k; i++)
             p *= (i - 1 + r) / i * (1 - q);
+
         return p;
     }
 
@@ -68,6 +73,7 @@ public sealed class CountDistribution
     {
         var sd = extraSpread ?? Math.Sqrt(Math.Max(mean, 0));
         var max = (int)Math.Ceiling(Math.Max(mean, 0) + 12 * sd + 10);
+
         return Enumerable.Range(0, max + 1).Select(pmf).ToArray();
     }
 }
@@ -112,6 +118,7 @@ public sealed class ScoreMatrix
     {
         var all = new List<(int Home, int Away, double P)>();
         Each((h, a, p) => all.Add((h, a, p)));
+
         return all.OrderByDescending(x => x.P).ThenBy(x => x.Home + x.Away).Take(count).ToList();
     }
 
@@ -120,10 +127,14 @@ public sealed class ScoreMatrix
         double home = 0, draw = 0, away = 0;
         Each((h, a, p) =>
         {
-            if (h > a) home += p;
-            else if (h == a) draw += p;
-            else away += p;
+            if (h > a)
+                home += p;
+            else if (h == a)
+                draw += p;
+            else
+                away += p;
         });
+
         return (home, draw, away);
     }
 
@@ -131,6 +142,7 @@ public sealed class ScoreMatrix
     {
         double sum = 0;
         Each((h, a, p) => { if (h > 0 && a > 0) sum += p; });
+
         return sum;
     }
 
@@ -140,6 +152,7 @@ public sealed class ScoreMatrix
         var n = PoissonMath.MaxGoals;
         var pmf = new double[2 * n + 1];
         Each((h, a, p) => pmf[h + a] += p);
+
         return new CountDistribution(pmf);
     }
 

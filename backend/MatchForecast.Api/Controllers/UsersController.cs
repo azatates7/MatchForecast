@@ -51,6 +51,7 @@ public sealed class UsersController(
     public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken ct)
     {
         var users = await db.Users.AsNoTracking().OrderBy(x => x.Id).Select(ToResponse).ToListAsync(ct);
+
         return await WithPermissionsAsync(users, ct);
     }
 
@@ -83,6 +84,7 @@ public sealed class UsersController(
         await db.SaveChangesAsync(ct); // Id ve CreatedAt veritabanından geri okunur.
 
         var response = await db.Users.AsNoTracking().Where(x => x.Id == user.Id).Select(ToResponse).FirstAsync(ct);
+
         return CreatedAtAction(nameof(Get), new { id = user.Id }, response); // Yeni kullanıcının rolü/yetkisi yok.
     }
 
@@ -98,6 +100,7 @@ public sealed class UsersController(
         {
             if (id == User.GetUserId())
                 return Refuse(Lang.T("Kendi hesabınızı pasife alamazsınız.", "You cannot deactivate your own account."));
+
             if (await CheckAdminLossAsync(id, ct) is { } refused)
                 return refused;
         }
@@ -137,6 +140,7 @@ public sealed class UsersController(
         user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
+
         return NoContent();
     }
 
@@ -155,6 +159,7 @@ public sealed class UsersController(
         user.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
         await auth.RevokeAllAsync(user.Id, ct);
+
         return NoContent();
     }
 
@@ -165,6 +170,7 @@ public sealed class UsersController(
     {
         var updated = await db.Users.Where(x => x.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedLoginCount, 0).SetProperty(x => x.LockoutEndAt, (DateTime?)null), ct);
+
         return updated == 0 ? NotFound() : NoContent();
     }
 
@@ -175,10 +181,12 @@ public sealed class UsersController(
     {
         if (id == User.GetUserId())
             return Refuse(Lang.T("Kendi hesabınızı silemezsiniz.", "You cannot delete your own account."));
+
         if (await CheckAdminLossAsync(id, ct) is { } refused)
             return refused;
 
         var deleted = await db.Users.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+
         return deleted == 0 ? NotFound() : NoContent();
     }
 
@@ -245,6 +253,7 @@ public sealed class UsersController(
     private async Task<List<UserResponse>> WithPermissionsAsync(List<UserResponse> users, CancellationToken ct)
     {
         var permissions = await permissionResolver.ForUsersAsync(users.Select(x => x.Id).ToList(), ct);
+
         return users.Select(x => x with { Permissions = permissions[x.Id] }).ToList();
     }
 
@@ -253,6 +262,7 @@ public sealed class UsersController(
     {
         if (!await adminGuard.IsAdminAsync(userId, ct))
             return null;
+
         return await adminGuard.CheckLossAsync([userId], User.GetUserId(), ct) is { } error ? Refuse(error) : null;
     }
 

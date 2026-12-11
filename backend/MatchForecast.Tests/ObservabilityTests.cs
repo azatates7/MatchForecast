@@ -36,6 +36,7 @@ public class ObservabilityTests(WebApplicationFactory<Program> factory) : IClass
         listener.SetMeasurementEventCallback<long>((i, v, tags, _) => Add(i, v, tags));
         listener.SetMeasurementEventCallback<int>((i, v, tags, _) => Add(i, v, tags));
         listener.Start();
+
         return (listener, items);
     }
 

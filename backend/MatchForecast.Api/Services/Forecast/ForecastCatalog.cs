@@ -58,6 +58,7 @@ public static class ForecastCatalog
             {
                 // Türkçe kültürde "1,5" yazılmasın diye kültürden bağımsız biçim.
                 var text = line.ToString(CultureInfo.InvariantCulture);
+
                 return new (string, LocalizedText, Func<MatchProjection, double?>)[]
                 {
                     ($"Over {text}", L($"{trPrefix}{text} Üst", $"{enPrefix}Over {text}"),

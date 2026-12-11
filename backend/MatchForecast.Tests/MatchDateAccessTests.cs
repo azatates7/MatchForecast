@@ -35,6 +35,7 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", roles);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+
         return (client, testFactory.Services);
     }
 

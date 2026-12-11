@@ -63,8 +63,10 @@ public sealed class ApiFootballQuotaTracker(
     {
         if (warnPercent <= 0 || limit <= 0)
             return null;
+
         if (remaining <= 0)
             return "empty";
+
         return remaining * 100 <= limit * warnPercent ? "low" : null;
     }
 
@@ -148,12 +150,14 @@ public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, Api
             }
             else
                 error = $"HTTP {(int)res.StatusCode}";
+
             requestLog.Record(request.RequestUri, (int)res.StatusCode, error, Elapsed(started), remaining, DateTime.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "API-Football request could not be logged.");
         }
+
         return res;
     }
 

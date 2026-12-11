@@ -16,6 +16,7 @@ public class OllamaForecastClientTests
     {
         var http = new HttpClient(new StubHandler(responder, captureBody)) { BaseAddress = new Uri("http://localhost:11434/") };
         var options = Options.Create(new AiOptions { MaxTokens = 1234, Ollama = new OllamaOptions { Model = "test-model", ContextLength = 8192 } });
+
         return new OllamaForecastClient(http, options, NullLogger<OllamaForecastClient>.Instance);
     }
 
@@ -94,6 +95,7 @@ public class OllamaForecastClientTests
         {
             if (captureBody is not null && request.Content is not null)
                 captureBody(await request.Content.ReadAsStringAsync(ct));
+
             return responder(request);
         }
     }

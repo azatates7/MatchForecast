@@ -49,6 +49,7 @@ public sealed class OpenMeteoWeatherProvider(
         var opt = options.Value;
         if (!opt.Enabled || string.IsNullOrWhiteSpace(match.VenueCity))
             return null;
+
         var kickoff = match.Kickoff.ToUniversalTime();
         if (kickoff > _clock.GetUtcNow().AddDays(ForecastDays))
             return null;
@@ -73,11 +74,13 @@ public sealed class OpenMeteoWeatherProvider(
             var weather = Parse(doc.RootElement, match.VenueCity!, opt);
             if (weather is not null)
                 await cache.SetAsync(key, weather, WeatherTtl);
+
             return weather;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Weather could not be loaded for fixture {FixtureId} ({City}).", match.Id, match.VenueCity);
+
             return null;
         }
     }
@@ -88,11 +91,13 @@ public sealed class OpenMeteoWeatherProvider(
         {
             if (await GeocodeAsync(fromCity, "", ct) is not { } a || await GeocodeAsync(toCity, "", ct) is not { } b)
                 return null;
+
             return HaversineKm(a.Latitude, a.Longitude, b.Latitude, b.Longitude);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Distance between {From} and {To} could not be calculated.", fromCity, toCity);
+
             return null;
         }
     }
@@ -111,6 +116,7 @@ public sealed class OpenMeteoWeatherProvider(
         var dLat = Rad(lat2 - lat1);
         var dLon = Rad(lon2 - lon1);
         var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) + Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+
         return 2 * 6371 * Math.Asin(Math.Sqrt(h));
     }
 
@@ -126,6 +132,7 @@ public sealed class OpenMeteoWeatherProvider(
         var point = PickPlace(doc.RootElement, country);
         if (point is not null)
             await cache.SetAsync(key, point, GeoTtl);
+
         return point;
     }
 
@@ -149,11 +156,13 @@ public sealed class OpenMeteoWeatherProvider(
     {
         if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
             return null;
+
         var names = CountryAliases.TryGetValue(country, out var a) ? a : [country.Replace('-', ' ')];
         var chosen = results.EnumerateArray().FirstOrDefault(r =>
             r.TryGetProperty("country", out var c) && names.Contains(c.GetString(), StringComparer.OrdinalIgnoreCase));
         if (chosen.ValueKind != JsonValueKind.Object)
             chosen = results[0];
+
         return new GeoPoint(chosen.GetProperty("latitude").GetDouble(), chosen.GetProperty("longitude").GetDouble());
     }
 
@@ -162,17 +171,20 @@ public sealed class OpenMeteoWeatherProvider(
     {
         if (!root.TryGetProperty("hourly", out var hourly) || hourly.ValueKind != JsonValueKind.Object)
             return null;
+
         double? First(string name) =>
             hourly.TryGetProperty(name, out var arr) && arr.ValueKind == JsonValueKind.Array && arr.GetArrayLength() > 0
             && arr[0].ValueKind == JsonValueKind.Number ? arr[0].GetDouble() : null;
 
         if (First("temperature_2m") is not { } temp || First("weather_code") is not { } code)
             return null;
+
         var precipitation = First("precipitation") ?? 0;
         var snowfall = First("snowfall") ?? 0;
         var wind = First("wind_speed_10m") ?? 0;
         var gusts = First("wind_gusts_10m");
         var wmo = (int)code;
+
         return new MatchWeather(city, Math.Round(temp, 1), Math.Round(precipitation, 1), Math.Round(wind), gusts is { } g ? Math.Round(g) : null,
             wmo, Conditions(temp, precipitation, snowfall, wind, gusts, wmo, opt));
     }
@@ -186,16 +198,20 @@ public sealed class OpenMeteoWeatherProvider(
         var list = new List<string>();
         if (wmo is >= 95 and <= 99)
             list.Add(MatchWeatherConditions.Storm);
+
         if (snowfall > 0 || wmo is >= 71 and <= 77 or 85 or 86)
             list.Add(MatchWeatherConditions.Snow);
         else if (precipitation >= opt.HeavyRainMm || wmo is 65 or 67 or 82)
             list.Add(MatchWeatherConditions.HeavyRain);
+
         if (wind >= opt.StrongWindKmh || gusts >= opt.StrongGustKmh)
             list.Add(MatchWeatherConditions.Wind);
+
         if (temp >= opt.HeatC)
             list.Add(MatchWeatherConditions.Heat);
         else if (temp <= opt.ColdC)
             list.Add(MatchWeatherConditions.Cold);
+
         return list;
     }
 }

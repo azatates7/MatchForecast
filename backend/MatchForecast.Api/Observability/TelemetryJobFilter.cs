@@ -37,6 +37,7 @@ public sealed class TelemetryJobFilter : IServerFilter
                 activity.SetStatus(ActivityStatusCode.Error, context.Exception!.Message);
                 activity.AddException(context.Exception);
             }
+
             activity.Dispose();
         }
     }

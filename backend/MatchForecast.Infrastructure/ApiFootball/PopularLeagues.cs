@@ -82,8 +82,10 @@ public static class PopularLeagues
         {
             if (string.Equals(match.Country, country, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(match.League, league, StringComparison.OrdinalIgnoreCase))
+
                 return rank;
         }
+
         return null;
     }
 }

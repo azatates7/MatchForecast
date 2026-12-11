@@ -51,6 +51,7 @@ public sealed class AiOptions
             "ollama" => Ollama.Model,
             _ => string.Empty
         };
+
         return (provider, model);
     }
 

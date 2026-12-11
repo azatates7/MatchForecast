@@ -24,12 +24,14 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var settings = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new NotificationSettings(!u.LineupNotificationsOff, !u.KickoffNotificationsOff))
             .FirstOrDefaultAsync(ct);
         if (settings is null)
             return NotFound();
+
         return settings;
     }
 
@@ -38,6 +40,7 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user is null)
             return NotFound();
@@ -45,6 +48,7 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
         user.LineupNotificationsOff = !request.Lineups;
         user.KickoffNotificationsOff = !request.Kickoff;
         await db.SaveChangesAsync(ct);
+
         return new NotificationSettings(request.Lineups, request.Kickoff);
     }
 }

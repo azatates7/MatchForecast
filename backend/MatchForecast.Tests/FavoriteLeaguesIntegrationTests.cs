@@ -22,6 +22,7 @@ public class FavoriteLeaguesIntegrationTests(WebApplicationFactory<Program> fact
         var client = testFactory.CreateClient();
         var token = testFactory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(userId, $"user{userId}", roles);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+
         return client;
     }
 

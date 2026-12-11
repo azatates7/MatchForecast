@@ -40,6 +40,7 @@ public sealed class TransfermarktImportJob(
         if (teams.Count == 0 && players.Count == 0)
         {
             logger.LogError("Transfermarkt import read no rows; existing links are kept. Check Transfermarkt:TeamsCsvUrl / PeopleCsvUrl.");
+
             return;
         }
 
@@ -67,11 +68,13 @@ public sealed class TransfermarktImportJob(
             var links = Parse(reader, kind, now);
             if (links.Count == 0)
                 logger.LogWarning("Transfermarkt import: no usable rows in {Url} (missing key_api_football / key_transfermarkt columns?).", url);
+
             return links;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Transfermarkt import: {Url} could not be read.", url);
+
             return [];
         }
     }
@@ -88,6 +91,7 @@ public sealed class TransfermarktImportJob(
         using var rows = ReadRecords(reader).GetEnumerator();
         if (!rows.MoveNext())
             return [];
+
         var header = rows.Current.Select(h => h.Trim().TrimStart('﻿')).ToList();
         int apiCol = header.IndexOf("key_api_football"), tmCol = header.IndexOf("key_transfermarkt"),
             nameCol = header.IndexOf("name"), typeCol = header.IndexOf("type");
@@ -103,13 +107,17 @@ public sealed class TransfermarktImportJob(
             string Col(int i) => i >= 0 && i < r.Count ? r[i].Trim() : "";
             if (kind == TransfermarktLinkKinds.Player && typeCol >= 0 && !Col(typeCol).Equals("player", StringComparison.OrdinalIgnoreCase))
                 continue;
+
             if (!int.TryParse(Col(tmCol), NumberStyles.None, CultureInfo.InvariantCulture, out var tmId) || tmId <= 0)
                 continue;
+
             if (!int.TryParse(Col(apiCol), NumberStyles.None, CultureInfo.InvariantCulture, out var apiId) || apiId <= 0)
                 apiId = 0;
+
             // Oyuncu yalnızca numarasıyla bulunur; numarasız oyuncu işe yaramaz. Kulüp adla da bulunabilir.
             if (apiId == 0 ? kind == TransfermarktLinkKinds.Player : !seen.Add(apiId))
                 continue;
+
             var name = Col(nameCol);
             name = name.Length > 200 ? name[..200] : name;
             if (kind != TransfermarktLinkKinds.Team)
@@ -124,6 +132,7 @@ public sealed class TransfermarktImportJob(
                 // Sayısal kimlikler (ör. kicker'da bazen numara) ad değildir; atlanır.
                 if (alias.Length == 0 || alias.All(char.IsAsciiDigit))
                     continue;
+
                 var key = TransfermarktLinks.NameKey(alias);
                 if (key.Length >= 3 && !keys.Contains(key))
                     keys.Add(key);
@@ -134,6 +143,7 @@ public sealed class TransfermarktImportJob(
                     Kind = kind, ApiFootballId = i == 0 ? apiId : 0, TransfermarktId = tmId, Name = name, NameKey = keys[i], ImportedAt = now
                 });
         }
+
         return result;
     }
 
@@ -156,11 +166,15 @@ public sealed class TransfermarktImportJob(
                 if (ch == '"')
                 {
                     if (reader.Peek() == '"') { field.Append('"'); reader.Read(); }
-                    else quoted = false;
+                    else
+                        quoted = false;
                 }
-                else field.Append(ch);
+                else
+                    field.Append(ch);
+
                 continue;
             }
+
             switch (ch)
             {
                 case '"': quoted = true; break;

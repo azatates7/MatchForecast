@@ -21,6 +21,7 @@ public sealed class CacheController(IRedisCacheService cache) : ControllerBase
     public async Task<ActionResult<CacheClearResponse>> Clear()
     {
         var deleted = await cache.ClearAsync();
+
         return Ok(new CacheClearResponse(deleted));
     }
 }

@@ -44,6 +44,7 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
     {
         if (fixtureIds.Count == 0)
             return [];
+
         if (fixtureIds.Count > MaxIdsPerRequest)
             throw new ArgumentException($"API-Football accepts at most {MaxIdsPerRequest} ids per request.", nameof(fixtureIds));
 
@@ -71,6 +72,7 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
         var score = item.TryGetProperty("score", out var s) ? s : default;
         var status = fixture.GetProperty("status").GetProperty("short").GetString() ?? "";
         var regularTime = status is "FT";
+
         return new FixtureResult(
             fixture.GetProperty("id").GetInt32(),
             status,
@@ -88,9 +90,12 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
     {
         if (!item.TryGetProperty("statistics", out var stats) || stats.ValueKind != JsonValueKind.Array || stats.GetArrayLength() == 0)
             return null;
+
         if (!item.TryGetProperty("teams", out var teams) || !teams.TryGetProperty(side, out var team)
             || !team.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.Number)
+
             return null;
+
         var teamId = idEl.GetInt32();
 
         foreach (var entry in stats.EnumerateArray())
@@ -98,13 +103,17 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
             if (!entry.TryGetProperty("team", out var t) || !t.TryGetProperty("id", out var tid)
                 || tid.ValueKind != JsonValueKind.Number || tid.GetInt32() != teamId)
                 continue;
+
             if (!entry.TryGetProperty("statistics", out var list) || list.ValueKind != JsonValueKind.Array)
                 return null;
+
             foreach (var stat in list.EnumerateArray())
             {
                 if (stat.TryGetProperty("type", out var type) && type.GetString() == "Yellow Cards")
                 {
-                    if (!stat.TryGetProperty("value", out var v)) return null;
+                    if (!stat.TryGetProperty("value", out var v))
+                        return null;
+
                     return v.ValueKind switch
                     {
                         JsonValueKind.Number => v.GetInt32(),
@@ -114,8 +123,10 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
                     };
                 }
             }
+
             return null; // takımın istatistiği var ama sarı kart satırı yok
         }
+
         return null;
     }
 

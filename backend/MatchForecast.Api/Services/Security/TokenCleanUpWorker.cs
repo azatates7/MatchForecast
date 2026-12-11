@@ -70,6 +70,7 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
         db.RefreshTokens.RemoveRange(refresh);
         db.PasswordResetTokens.RemoveRange(reset);
         await db.SaveChangesAsync(ct);
+
         return (refresh.Count, reset.Count);
     }
 
@@ -87,6 +88,7 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
         db.PendingRegistrations.RemoveRange(r);
         db.Locks.RemoveRange(l);
         await db.SaveChangesAsync(ct);
+
         return (r.Count, l.Count);
     }
 }

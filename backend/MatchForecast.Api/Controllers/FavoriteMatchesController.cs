@@ -42,6 +42,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var prefs = await db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => new { u.LineupNotificationsOff, u.KickoffNotificationsOff })
             .FirstOrDefaultAsync(ct);
@@ -55,6 +56,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
             .ToListAsync(ct);
 
         static string Status(DateTime? notifiedAt, bool off) => notifiedAt is not null ? Sent : off ? Off : Pending;
+
         return rows
             .Select(x => new PendingFavorite(x.FixtureId, x.HomeTeam, x.AwayTeam,
                 new DateTimeOffset(DateTime.SpecifyKind(x.Kickoff, DateTimeKind.Unspecified), IstanbulTime.Zone.GetUtcOffset(x.Kickoff)),
@@ -72,15 +74,18 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         if (await db.MatchFavorites.AnyAsync(x => x.UserId == userId && x.FixtureId == fixtureId, ct))
             return await ListAsync(userId, ct);
 
         var match = await odds.GetMatchAsync(fixtureId, ct);
         if (match is null)
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         if (MatchStatus.IsFinished(match.Status))
             return Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: Lang.T("Bitmiş ya da ertelenmiş maç favorilere eklenemez.", "A finished or postponed match cannot be added to favourites."));
+
         if (await db.MatchFavorites.CountAsync(x => x.UserId == userId && x.Kickoff >= Since(), ct) >= MaxFavorites)
             return Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: Lang.T($"En fazla {MaxFavorites} favori maç eklenebilir.", $"You can add at most {MaxFavorites} favourite matches."));
@@ -94,6 +99,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
             AwayTeam = Trim(match.AwayTeam)
         });
         await db.SaveChangesAsync(ct);
+
         return await ListAsync(userId, ct);
     }
 
@@ -102,12 +108,14 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var existing = await db.MatchFavorites.FirstOrDefaultAsync(x => x.UserId == userId && x.FixtureId == fixtureId, ct);
         if (existing is not null)
         {
             db.MatchFavorites.Remove(existing);
             await db.SaveChangesAsync(ct);
         }
+
         return await ListAsync(userId, ct);
     }
 
@@ -119,6 +127,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     private Task<List<int>> ListAsync(int userId, CancellationToken ct)
     {
         var since = Since();
+
         return db.MatchFavorites.AsNoTracking()
             .Where(x => x.UserId == userId && x.Kickoff >= since)
             .OrderBy(x => x.Kickoff)

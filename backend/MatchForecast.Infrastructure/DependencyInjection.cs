@@ -38,6 +38,7 @@ public static class DependencyInjection
         AddRedis(services, configuration);
         AddKafka(services, configuration);
         AddExternalData(services, configuration);
+
         return services;
     }
 
@@ -161,6 +162,7 @@ public static class DependencyInjection
             config.AbortOnConnectFail = false;
             // Bağlantı yokken komutlar kuyrukta beklemesin, hemen hata versin (servis bunu cache miss sayar).
             config.BacklogPolicy = BacklogPolicy.FailFast;
+
             return ConnectionMultiplexer.Connect(config);
         });
         services.AddSingleton<IRedisCacheService, RedisCacheService>();
@@ -185,6 +187,7 @@ public static class DependencyInjection
 
         if (!configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}"))
             return;
+
         // Producer thread-safe ve pahalı; uygulama boyunca tek instance. Container kapanırken dispose edilir.
         services.AddSingleton<Confluent.Kafka.IProducer<int, string>>(sp => KafkaClientFactory.CreateProducer(
             sp.GetRequiredService<IOptions<KafkaOptions>>().Value,

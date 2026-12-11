@@ -80,6 +80,7 @@ public sealed class StartupNotificationService(
         sb.AppendLine($"AI sağlayıcı: {aiOptions.Value.Provider}");
         sb.AppendLine($".NET        : {Environment.Version}");
         sb.AppendLine($"TraceId     : {traceId}");
+
         return sb.ToString();
     }
 }

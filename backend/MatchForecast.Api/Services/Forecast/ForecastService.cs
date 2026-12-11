@@ -87,12 +87,15 @@ public sealed class ForecastService(
                 var lease = await _locks.AcquireAsync(key, FixtureLockTtl, failOpen: true, ct);
                 if (lease.Acquired)
                     return new FixtureLock(_locks, key, lease, gate);
+
                 if (_clock.GetUtcNow() >= waitUntil)
                 {
                     logger.LogWarning("Fixture {FixtureId} lock is still held after {Wait}; continuing without the distributed lock.",
                         fixtureId, FixtureLockTtl);
+
                     return new FixtureLock(_locks, key, LockLease.Unlocked, gate);
                 }
+
                 await Task.Delay(FixtureLockPoll, ct);
             }
         }
@@ -178,7 +181,9 @@ public sealed class ForecastService(
     {
         if (refereePhotos is null || result.Absences?.Referee is not { Photo: null } referee)
             return result;
+
         var photo = await refereePhotos.GetAsync(referee.Name, ct);
+
         return photo is null
             ? result
             : result with { Absences = result.Absences with { Referee = referee with { Photo = photo.Url, PhotoSource = photo.SourcePage } } };
@@ -206,6 +211,7 @@ public sealed class ForecastService(
             {
                 await EnsureOpenAsync(cached.Match, ct);
                 AppMetrics.ForecastServed(fromCache is not null ? AppMetrics.FromCache : AppMetrics.FromSaved);
+
                 return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
             }
         }
@@ -221,12 +227,14 @@ public sealed class ForecastService(
                 {
                     await EnsureOpenAsync(cached.Match, ct);
                     AppMetrics.ForecastServed(AppMetrics.FromCache);
+
                     return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
                 }
             }
 
             var generated = await GenerateAsync(fixtureId, key, ct, initiatedBy);
             AppMetrics.ForecastServed(AppMetrics.Generated);
+
             return generated;
         }
         finally
@@ -256,18 +264,23 @@ public sealed class ForecastService(
         var status = match.Status?.ToUpperInvariant();
         if (status is "PST" or "CANC" or "ABD")
             return ClosedCancelled;
+
         if (status is "INT" or "SUSP")
             return ClosedSuspended;
+
         if (MatchStatus.IsFinished(status) || MatchStatus.IsStaleNotStarted(status, match.Kickoff, now))
             return ClosedFinished;
+
         if (status is "ET" or "BT" or "P")
             return ClosedLate;
+
         if (status == "2H")
         {
             var minute = match.Elapsed ?? (int)(now - match.Kickoff).TotalMinutes - 15;
             if (minute > 60)
                 return ClosedLate;
         }
+
         return null;
     }
 
@@ -293,6 +306,7 @@ public sealed class ForecastService(
         var now = _clock.GetLocalNow();
         if (ClosedReason(cachedMatch, now) is { } known)
             throw Closed(cachedMatch, known);
+
         if (now - cachedMatch.Kickoff < TimeSpan.FromMinutes(60))
             return;
 
@@ -304,6 +318,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Current status for fixture {FixtureId} could not be checked.", cachedMatch.Id);
+
             return;
         }
         if (current is not null && ClosedReason(current, now) is { } reason)
@@ -324,6 +339,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Saved forecast for fixture {FixtureId} could not be loaded.", fixtureId);
+
             return null;
         }
     }
@@ -337,6 +353,7 @@ public sealed class ForecastService(
     {
         if (match.HomeTeamId is null || match.AwayTeamId is null)
             return SquadValues.Apply(match, report);
+
         var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
         var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
         var homeNext = NextMatchesAsync(match.HomeTeamId, match.Id, ct);
@@ -345,6 +362,7 @@ public sealed class ForecastService(
         var homePlayers = PlayerStatsAsync(match.HomeTeamId, match, ct);
         var awayPlayers = PlayerStatsAsync(match.AwayTeamId, match, ct);
         var withForm = ApplyRecentForm(match, report, await home, await away, await standings, await homeNext, await awayNext);
+
         return WithKeyPlayers(match, withForm, await homePlayers, await awayPlayers);
     }
 
@@ -353,6 +371,7 @@ public sealed class ForecastService(
     {
         if (teamId is not { } id || match.Season is not { } season)
             return [];
+
         return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, ct), "player stats", match.Id) ?? [];
     }
 
@@ -362,6 +381,7 @@ public sealed class ForecastService(
     {
         if (report?.Form is not { Count: > 0 } form || (home.Count == 0 && away.Count == 0))
             return report;
+
         return report with
         {
             Form = form.Select(f =>
@@ -379,6 +399,7 @@ public sealed class ForecastService(
     {
         if (report?.Form is not { Count: > 0 } form || lineups is not { Count: > 0 })
             return report;
+
         return report with
         {
             Form = form.Select(f => RecentForm.RestedRegulars(f, lineups.FirstOrDefault(l => l.Team == f.Team),
@@ -393,6 +414,7 @@ public sealed class ForecastService(
     {
         if (teamId is not { } id)
             return [];
+
         return await FailOpenAsync(() => odds.GetNextMatchesAsync(id, ct), "next matches", fixtureId) ?? [];
     }
 
@@ -405,6 +427,7 @@ public sealed class ForecastService(
     {
         if (teamId is not { } id)
             return [];
+
         return await FailOpenAsync(() => odds.GetRecentMatchesAsync(id, ct), "form", fixtureId) ?? [];
     }
 
@@ -487,6 +510,7 @@ public sealed class ForecastService(
                     : Lang.T("İkinci yarı analizi yalnızca devre arasında üretilir; bu maç için üretilmedi.",
                         "Second-half analysis is only produced at half-time; it was not produced for this match."),
                     StatusCodes.Status409Conflict);
+
             if (baseline is null)
                 throw new ForecastException(Lang.T(
                     "Bu maçın maç öncesi analizi yok; ikinci yarı analizi bunun üzerine kurulur.",
@@ -514,6 +538,7 @@ public sealed class ForecastService(
             var result = baseline with { SecondHalf = secondHalf };
             await cache.SetAsync(key, result, TimeSpan.FromMinutes(Math.Max(1, aiOptions.Value.CacheMinutes)));
             await SaveAsync(result, ForecastRequestInfo.New(initiatedBy, ForecastRequestKind.SecondHalf));
+
             return result;
         }
         finally
@@ -532,6 +557,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Optional data ({What}) for fixture {FixtureId} could not be loaded.", what, fixtureId);
+
             return default;
         }
     }
@@ -544,6 +570,7 @@ public sealed class ForecastService(
     {
         if (ForecastInitiators.IsJob(initiatedBy))
             return cached;
+
         try
         {
             await store.SaveViewAsync(new ForecastView(cached.Match.Id, cached.Match.Kickoff), ForecastRequestInfo.New(initiatedBy),
@@ -553,6 +580,7 @@ public sealed class ForecastService(
         {
             logger.LogWarning(ex, "Forecast view for fixture {FixtureId} could not be recorded.", cached.Match.Id);
         }
+
         return cached;
     }
 
@@ -624,8 +652,10 @@ public sealed class ForecastService(
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
         if (await cache.GetAsync<ForecastResult>(key) is { SecondHalf: { } secondHalf })
             result = result with { SecondHalf = secondHalf };
+
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, _clock.GetLocalNow().DateTime));
         await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));
+
         return result;
     }
 
@@ -669,11 +699,13 @@ public sealed class ForecastService(
 
         if (result.Absences is not null)
             result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, ct), result.Lineups) };
+
         // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde
         // yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
         var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(ct)).GetValueOrDefault(result.Match.Id);
         if (result.Absences is not null && (manual ?? result.Absences.Broadcast) is { } channel)
             result = result with { Absences = result.Absences with { Broadcast = GeminiAbsenceResearcher.BroadcasterName(channel) } };
+
         return result;
     }
 
@@ -683,6 +715,7 @@ public sealed class ForecastService(
         var untilKickoff = match.Kickoff - now;
         if (untilKickoff > TimeSpan.FromMinutes(Math.Max(1, forecastOptions.Value.PreMatchMinutes)) || untilKickoff < TimeSpan.FromHours(-3))
             return [];
+
         try
         {
             return await odds.GetLineupsAsync(match.Id, ct) ?? [];
@@ -690,6 +723,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded.", match.Id);
+
             return [];
         }
     }
@@ -706,6 +740,7 @@ public sealed class ForecastService(
             return cached;
 
         var fresh = await GetCoachesAsync(cached.Match, cached.Lineups, ct);
+
         return fresh is null ? cached : cached with { Coaches = new MatchCoaches(fresh.Home ?? coaches.Home, fresh.Away ?? coaches.Away) };
     }
 
@@ -735,6 +770,7 @@ public sealed class ForecastService(
         {
             if (teamId is null)
                 return null;
+
             try
             {
                 return await odds.GetCoachAsync(teamId.Value, ct);
@@ -742,6 +778,7 @@ public sealed class ForecastService(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Coach of team {TeamId} could not be loaded.", teamId);
+
                 return null;
             }
         }
@@ -750,15 +787,18 @@ public sealed class ForecastService(
         {
             if (teamId is null)
                 return null;
+
             try
             {
                 var last = (await odds.GetRecentMatchesAsync(teamId.Value, ct))
                     .FirstOrDefault(m => m.FixtureId > 0 && m.FixtureId != match.Id && m.Kickoff < match.Kickoff);
+
                 return last is null ? null : CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, ct), team);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Coach of team {TeamId} from its last match could not be loaded.", teamId);
+
                 return null;
             }
         }
@@ -766,12 +806,14 @@ public sealed class ForecastService(
         async Task<string?> Resolve(string? lineupCoach, int? teamId, string team)
         {
             var coach = lineupCoach ?? await LastMatchCoach(teamId, team);
+
             return coach is not null && !IsAbbreviated(coach) ? coach : CoachLineups.Prefer(coach, await Coach(teamId));
         }
 
         var homeTask = Resolve(fromLineups.Home, match.HomeTeamId, match.HomeTeam);
         var awayTask = Resolve(fromLineups.Away, match.AwayTeamId, match.AwayTeam);
         var (home, away) = (await homeTask, await awayTask);
+
         return home is null && away is null ? null : new MatchCoaches(home, away);
     }
 
@@ -780,6 +822,7 @@ public sealed class ForecastService(
     {
         if (!forecastOptions.Value.MarketComparison)
             return null;
+
         try
         {
             return await odds.GetMarketOddsAsync(fixtureId, ct);
@@ -787,6 +830,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Market odds for fixture {FixtureId} could not be loaded; forecasting without market comparison.", fixtureId);
+
             return null;
         }
     }
@@ -801,6 +845,7 @@ public sealed class ForecastService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Absences for fixture {FixtureId} could not be loaded; forecasting without them.", match.Id);
+
             return AbsenceReport.UnavailableReport();
         }
     }
@@ -830,6 +875,7 @@ public sealed class ForecastService(
             var refresh = TimeSpan.FromMinutes(absenceOptions.Value.CacheMinutes);
             ttl = refresh < ttl ? refresh : ttl;
         }
+
         return ttl < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : ttl;
     }
 
@@ -847,6 +893,7 @@ public sealed class ForecastService(
         {
             var completion = await ai.CompleteAsync(systemPrompt, userPrompt, ct);
             await RecordUsageAsync(fixtureId, purpose, completion, null, started);
+
             return completion;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

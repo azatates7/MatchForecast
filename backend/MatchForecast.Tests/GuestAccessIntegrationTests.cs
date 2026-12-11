@@ -155,6 +155,7 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
             var client = testFactory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
             client.DefaultRequestHeaders.Add(TestClientIpStartupFilter.Header, ip);
+
             return client;
         }
 
@@ -186,6 +187,7 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
     {
         var response = await client.PostAsync("/api/auth/guest", null);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
         return (await response.Content.ReadFromJsonAsync<TokenResponse>())!;
     }
 
@@ -204,6 +206,7 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
             {
                 if (context.Request.Headers.TryGetValue(Header, out var ip))
                     context.Connection.RemoteIpAddress = IPAddress.Parse(ip.ToString());
+
                 await nextMiddleware(context);
             });
             next(app);

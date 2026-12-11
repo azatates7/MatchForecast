@@ -22,6 +22,7 @@ public class ApiFootballQuotaTests
     {
         var env = new Mock<IHostEnvironment>();
         env.Setup(e => e.EnvironmentName).Returns("Testing");
+
         return new ApiFootballQuotaTracker(_cache, _email,
             Options.Create(new OddsProviderOptions { QuotaWarnPercent = 20 }),
             Options.Create(new SmtpOptions { Enabled = smtpEnabled, AdminEmails = ["admin@test.local"] }),
@@ -96,6 +97,7 @@ public class ApiFootballQuotaTests
                 var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
                 res.Headers.Add(ApiFootballQuotaTracker.LimitHeader, "100");
                 res.Headers.Add(ApiFootballQuotaTracker.RemainingHeader, "42");
+
                 return res;
             })
         };

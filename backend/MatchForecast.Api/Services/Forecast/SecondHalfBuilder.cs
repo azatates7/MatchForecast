@@ -26,9 +26,11 @@ public static class SecondHalfBuilder
         var end = raw.LastIndexOf('}');
         if (start < 0 || end <= start)
             throw new JsonException("Second-half response has no JSON object.");
+
         var response = JsonSerializer.Deserialize<AiResponse>(raw[start..(end + 1)], JsonOpts) ?? throw new JsonException("Empty second-half response.");
         if (response.HomeGoals is null || response.AwayGoals is null)
             throw new JsonException("Second-half response has no goal expectations.");
+
         return response;
     }
 
@@ -48,10 +50,15 @@ public static class SecondHalfBuilder
         foreach (var (h, a, p) in cells)
         {
             int fh = htHome + h, fa = htAway + a;
-            if (fh > fa) finalHome += p;
-            else if (fh == fa) finalDraw += p;
-            else finalAway += p;
-            if (fh > 0 && fa > 0) btts += p;
+            if (fh > fa)
+                finalHome += p;
+            else if (fh == fa)
+                finalDraw += p;
+            else
+                finalAway += p;
+
+            if (fh > 0 && fa > 0)
+                btts += p;
         }
 
         var likely = cells.OrderByDescending(c => c.P).ThenBy(c => c.Home + c.Away).Take(3)
@@ -62,6 +69,7 @@ public static class SecondHalfBuilder
 
         var cornersLine = Line(corners);
         var yellowLine = Line(yellow);
+
         return new SecondHalfForecast(
             now, htHome, htAway,
             Math.Round(home, 2), Math.Round(away, 2),

@@ -108,6 +108,7 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
     private static string SentCode(WebApplicationFactory<Program> testFactory, string email)
     {
         var mail = ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent.Last(m => m.To == email && Regex.IsMatch(m.Subject, @"\d{6}"));
+
         return Regex.Match(mail.Subject, @"\d{6}").Value;
     }
 

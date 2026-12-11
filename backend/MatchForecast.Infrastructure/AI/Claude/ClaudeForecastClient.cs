@@ -46,6 +46,7 @@ public sealed class ClaudeForecastClient(
             .Select(b => b.GetProperty("text").GetString()));
 
         var usage = doc.RootElement.TryGetProperty("usage", out var u) ? u : default;
+
         return new AiCompletion(text, AiCompletion.ReadInt(usage, "input_tokens"), AiCompletion.ReadInt(usage, "output_tokens"));
     }
 }

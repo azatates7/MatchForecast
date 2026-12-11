@@ -67,6 +67,7 @@ public sealed class GroqForecastClient(
         }
 
         var usage = doc.RootElement.TryGetProperty("usage", out var u) ? u : default;
+
         return new AiCompletion(text, AiCompletion.ReadInt(usage, "prompt_tokens"), AiCompletion.ReadInt(usage, "completion_tokens"));
     }
 
@@ -75,6 +76,7 @@ public sealed class GroqForecastClient(
     {
         if (!model.Contains("gpt-oss", StringComparison.OrdinalIgnoreCase))
             return null;
+
         return level?.Trim().ToLowerInvariant() switch
         {
             "minimal" or "low" => "low",

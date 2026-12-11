@@ -17,6 +17,7 @@ public class EmailErrorNotifierTests
     {
         var options = Options.Create(new SmtpOptions { Enabled = enabled, AdminEmails = ["admin@example.com"], ThrottleMinutes = 10 });
         var env = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == "Test");
+
         return new EmailErrorNotifier(_sender.Object, options, env, NullLogger<EmailErrorNotifier>.Instance);
     }
 

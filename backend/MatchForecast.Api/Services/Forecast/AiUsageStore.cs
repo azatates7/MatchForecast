@@ -99,12 +99,14 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
 
         var free = Math.Max(0, opt.FreeSearchesPerMonth);
         var billable = Math.Max(0, usedThisMonth + queries - free) - Math.Max(0, usedThisMonth - free);
+
         return Math.Round(billable * opt.SearchPricePer1K / 1000m, 6);
     }
 
     public Task<int> SearchQueriesThisMonthAsync(CancellationToken ct)
     {
         var now = _clock.GetLocalNow().DateTime;
+
         return SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), ct);
     }
 

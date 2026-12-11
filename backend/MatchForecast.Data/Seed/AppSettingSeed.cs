@@ -33,6 +33,7 @@ public static class AppSettingSeeder
             .Select(x =>
             {
                 var isSecret = secretKeys.Contains(x.Key);
+
                 return new AppSetting
                 {
                     Key = x.Key,
@@ -50,6 +51,7 @@ public static class AppSettingSeeder
 
         db.AppSettings.AddRange(missing);
         await db.SaveChangesAsync(ct);
+
         return missing.Select(x => x.Key).ToList();
     }
 }

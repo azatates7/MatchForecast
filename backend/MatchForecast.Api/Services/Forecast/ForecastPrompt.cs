@@ -121,6 +121,7 @@ public static class ForecastPrompt
         AppendLineups(sb, match, officialLineups is { Count: > 0 } ? officialLineups : absences?.Lineups);
         sb.AppendLine();
         sb.AppendLine("Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
+
         return sb.ToString();
     }
 
@@ -133,6 +134,7 @@ public static class ForecastPrompt
     {
         if (match.VenueName is { } venue)
             sb.AppendLine($"Stat: {venue}{(match.VenueCity is { } city ? $" ({city})" : "")}");
+
         if (weather is null)
             return;
 
@@ -172,18 +174,26 @@ public static class ForecastPrompt
                 parts.Add($"son {recent.Count} maç (en yeni önce) {string.Join(", ", recent.Select(m => RecentLine(m, match.League)))}");
             else if (f.Last5 is { } l5)
                 parts.Add($"son {l5.Length} maç (en yeni önce) {string.Join(' ', l5.Select(Letter))}");
+
             if (f.LeaguePosition is { } pos)
                 parts.Add($"ligde {pos}. sıra");
+
             if (f.VenueGoalsFor is not null || f.VenueGoalsAgainst is not null)
             {
                 var goals = new List<string>();
-                if (f.VenueGoalsFor is { } gf) goals.Add($"{N(gf)} gol attı");
-                if (f.VenueGoalsAgainst is { } ga) goals.Add($"{N(ga)} yedi");
+                if (f.VenueGoalsFor is { } gf)
+                    goals.Add($"{N(gf)} gol attı");
+
+                if (f.VenueGoalsAgainst is { } ga)
+                    goals.Add($"{N(ga)} yedi");
+
                 parts.Add($"{venue} maç başına {string.Join(", ", goals)}{(f.VenueMatches is { } m ? $" ({m} maç)" : "")}");
             }
+
             // Kadro değeri yalnızca UEFA maçında: lig içinde sıra ve form daha belirleyici, değer yanıltıcı olabilir.
             if (f.SquadValueEur is { } value && SquadValues.IsUefaCompetition(match))
                 parts.Add($"kadro piyasa değeri {(value / 1_000_000d).ToString("0.#", tr)} milyon €");
+
             // Yalnızca dinlenme bilgisi olan takım form satırına girmez (o bilgi AppendRest'te).
             if (parts.Count > 0)
                 lines.Add($"- {f.Team}: {string.Join("; ", parts)}.");
@@ -210,9 +220,12 @@ public static class ForecastPrompt
         var details = new List<string>();
         if (m.IsHome is { } home)
             details.Add(home ? "iç saha" : "deplasman");
+
         if (!string.Equals(m.Competition, league, StringComparison.OrdinalIgnoreCase) && m.Competition.Length > 0)
             details.Add(m.Competition);
+
         var text = $"{Letter(m.Result[0])} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}";
+
         return details.Count > 0 ? $"{text} ({string.Join(", ", details)})" : text;
     }
 
@@ -232,6 +245,7 @@ public static class ForecastPrompt
         var lines = new List<string>();
         if (match.Round is { Length: > 0 } round)
             lines.Add($"Turnuva aşaması: {round}.");
+
         if (form?.FirstOrDefault(f => f.Team == match.HomeTeam)?.PreviousMeeting is { GoalsFor: { } gf, GoalsAgainst: { } ga } leg)
         {
             var days = (match.Kickoff - leg.Kickoff).Days;
@@ -246,23 +260,28 @@ public static class ForecastPrompt
             var parts = new List<string> { $"{f.Played} maçta {f.Points} puan" };
             if (f.PointsToLeader is { } toLeader)
                 parts.Add(toLeader == 0 ? "lider" : $"lidere {toLeader} puan geride");
+
             if (f.RelegationMargin is { } margin)
                 parts.Add(margin >= 0
                     ? $"küme düşme bölgesinin {margin} puan üstünde"
                     : $"küme düşme bölgesinde, güvenli sıranın {-margin} puan gerisinde");
+
             if (f.Zone is { } zone)
                 parts.Add($"tablodaki bölge: {zone}");
+
             return $"- {f.Team}: {string.Join("; ", parts)}.";
         }).ToList();
 
         if (lines.Count == 0 && goals.Count == 0)
             return;
+
         lines.ForEach(l => sb.AppendLine(l));
         if (goals.Count > 0)
         {
             sb.AppendLine("Puan durumu ve hedefler (API-Football):");
             goals.ForEach(l => sb.AppendLine(l));
         }
+
         sb.AppendLine();
     }
 
@@ -279,6 +298,7 @@ public static class ForecastPrompt
             .Select(f =>
             {
                 var days = matchDay.DayNumber - f.LastMatchDate!.Value.DayNumber;
+
                 return string.IsNullOrWhiteSpace(f.LastMatchCompetition)
                     ? $"{f.Team} {days} gün"
                     : $"{f.Team} {days} gün (önceki maç: {f.LastMatchCompetition.Trim()})";
@@ -305,6 +325,7 @@ public static class ForecastPrompt
             var n = f.NextMatch!;
             var days = DateOnly.FromDateTime(n.Kickoff.ToLocalTime().DateTime).DayNumber - matchDay.DayNumber;
             var against = n.Opponent is null ? "" : $", rakip {n.Opponent}{(n.IsHome is { } h ? (h ? " (iç saha)" : " (deplasman)") : "")}";
+
             return $"{f.Team} {days} gün sonra {n.Competition.Trim()}{against}";
         }).ToList();
         if (next.Count > 0)
@@ -318,6 +339,7 @@ public static class ForecastPrompt
             }).OfType<string>().ToList();
         if (rotation.Count > 0)
             sb.AppendLine($"Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): {string.Join("; ", rotation)}.");
+
         if (next.Count > 0 || rotation.Count > 0)
             sb.AppendLine();
     }
@@ -330,22 +352,32 @@ public static class ForecastPrompt
     {
         if (r is null || (r.YellowPerMatch is null && r.RedPerMatch is null && r.PenaltiesPerMatch is null
                           && r.FoulsPerMatch is null && string.IsNullOrWhiteSpace(r.Style?.Tr)))
+
             return;
 
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         string N(double v) => v.ToString("0.0#", tr);
         var stats = new List<string>();
-        if (r.YellowPerMatch is { } y) stats.Add($"{N(y)} sarı");
-        if (r.RedPerMatch is { } red) stats.Add($"{N(red)} kırmızı");
-        if (r.PenaltiesPerMatch is { } p) stats.Add($"{N(p)} penaltı");
-        if (r.FoulsPerMatch is { } f) stats.Add($"{N(f)} faul");
+        if (r.YellowPerMatch is { } y)
+            stats.Add($"{N(y)} sarı");
+
+        if (r.RedPerMatch is { } red)
+            stats.Add($"{N(red)} kırmızı");
+
+        if (r.PenaltiesPerMatch is { } p)
+            stats.Add($"{N(p)} penaltı");
+
+        if (r.FoulsPerMatch is { } f)
+            stats.Add($"{N(f)} faul");
 
         var line = new StringBuilder($"Hakem: {r.Name}");
         if (stats.Count > 0)
             line.Append($" — maç başına {string.Join(", ", stats)}{(r.Matches is { } m ? $" ({m} maç)" : "")}");
+
         line.Append('.');
         if (!string.IsNullOrWhiteSpace(r.Style?.Tr))
             line.Append($" Tarz: {r.Style!.Tr.Trim().TrimEnd('.')}.");
+
         sb.AppendLine(line.ToString());
         sb.AppendLine();
     }
@@ -356,6 +388,7 @@ public static class ForecastPrompt
         {
             case AbsenceReport.Pending:
                 sb.AppendLine("Eksik oyuncular: henüz netleşmedi (maç günü açıklanır).");
+
                 return;
             case AbsenceReport.Ready:
                 sb.AppendLine("Eksik oyuncular (maç günü resmi açıklamalar):");
@@ -365,6 +398,7 @@ public static class ForecastPrompt
                 break;
             default:
                 sb.AppendLine("Eksik oyuncular: bilgi alınamadı.");
+
                 return;
         }
 
@@ -382,6 +416,7 @@ public static class ForecastPrompt
     {
         if (lineups is null || lineups.Count == 0)
             return;
+
         var lines = new[] { match.HomeTeam, match.AwayTeam }
             .Select(team => lineups.FirstOrDefault(l => l.Team == team))
             .OfType<TeamLineup>()
@@ -389,6 +424,7 @@ public static class ForecastPrompt
             .ToList();
         if (lines.Count == 0)
             return;
+
         sb.AppendLine("İlk 11:");
         lines.ForEach(l => sb.AppendLine(l));
     }
@@ -411,6 +447,7 @@ public static class ForecastPrompt
             SquadPlayer.Attacker => "forvet, ",
             _ => ""
         };
+
         return string.IsNullOrWhiteSpace(p.Reason.Tr) ? $"{p.Player} ({position}{status})" : $"{p.Player} ({position}{status}, {p.Reason.Tr})";
     }
 }

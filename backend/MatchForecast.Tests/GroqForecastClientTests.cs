@@ -20,6 +20,7 @@ public class GroqForecastClientTests
             MaxTokens = 1234,
             Groq = new AiProviderOptions { ApiKey = apiKey, Model = model, ThinkingLevel = "low", MaxTokens = groqMaxTokens }
         });
+
         return new GroqForecastClient(http, options, NullLogger<GroqForecastClient>.Instance);
     }
 
@@ -115,6 +116,7 @@ public class GroqForecastClientTests
         {
             if (capture is not null)
                 capture(request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+
             return responder(request);
         }
     }

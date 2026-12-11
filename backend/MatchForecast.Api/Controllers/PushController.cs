@@ -39,8 +39,10 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         if (!options.Value.Enabled)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Bildirimler kapalı.", "Notifications are disabled."));
+
         if (!Valid(request))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Geçersiz abonelik.", "Invalid subscription."));
 
@@ -51,11 +53,13 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
             row = new UserPushSubscription { Endpoint = endpoint };
             db.PushSubscriptions.Add(row);
         }
+
         row.UserId = userId;
         row.P256dh = request.P256dh!.Trim();
         row.Auth = request.Auth!.Trim();
         row.Language = request.Language?.StartsWith("en", StringComparison.OrdinalIgnoreCase) == true ? "en" : "tr";
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -64,6 +68,7 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var key = endpoint?.Trim();
         var row = await db.PushSubscriptions.FirstOrDefaultAsync(x => x.UserId == userId && x.Endpoint == key, ct);
         if (row is not null)
@@ -71,6 +76,7 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
             db.PushSubscriptions.Remove(row);
             await db.SaveChangesAsync(ct);
         }
+
         return NoContent();
     }
 
@@ -79,9 +85,11 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
+
         var sent = await notifier.NotifyAsync([userId], lang => lang == "en"
             ? new PushMessage("MatchForecast", "Notifications are on. You'll be notified about your favourite matches.", "/", "test")
             : new PushMessage("MatchForecast", "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.", "/", "test"), ct);
+
         return new TestResponse(sent);
     }
 

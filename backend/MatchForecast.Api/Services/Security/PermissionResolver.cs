@@ -33,6 +33,7 @@ public sealed class PermissionResolver(AppDbContext db)
         var allKeys = adminIds.Count > 0 ? await db.Permissions.Select(p => p.Key).ToListAsync(ct) : [];
 
         var assigned = direct.Concat(viaGroups).ToLookup(x => x.UserId, x => x.Key);
+
         return userIds.Distinct().ToDictionary(
             id => id,
             id => (adminIds.Contains(id) ? allKeys : assigned[id]).Distinct().Order(StringComparer.Ordinal).ToList());

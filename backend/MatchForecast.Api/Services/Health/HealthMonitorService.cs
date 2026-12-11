@@ -41,6 +41,7 @@ public sealed class HealthStateTracker(int consecutiveChecks)
             else
                 _candidate[name] = (status, count);
         }
+
         return changes;
     }
 }
@@ -133,10 +134,12 @@ public sealed class HealthMonitorService(
         sb.AppendLine($"Sunucu  : {Environment.MachineName}");
         if (!string.IsNullOrWhiteSpace(change.Description))
             sb.AppendLine($"Açıklama: {change.Description}");
+
         sb.AppendLine();
         sb.AppendLine(change.To == HealthStatus.Healthy
             ? "Bileşen yeniden sağlıklı."
             : "Ayrıntılar API loglarında. Bileşen düzelince ayrıca bilgi verilir; aynı sorun için tekrar mail gönderilmez.");
+
         return sb.ToString();
     }
 

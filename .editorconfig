@@ -47,8 +47,11 @@ dotnet_style_qualification_for_field = false:suggestion
 dotnet_style_qualification_for_property = false:suggestion
 dotnet_style_qualification_for_method = false:suggestion
 
-# Tek satırlık if gövdesinde süslü parantez zorunlu değil
+# Tek satırlık if gövdesinde süslü parantez zorunlu değil; ama gövde if ile aynı satırda yazılmaz (scripts/csharp-layout.py)
 csharp_prefer_braces = when_multiline:silent
+csharp_preserve_single_line_statements = false
+# Bloktan (if / else ...) sonra gelen deyimden önce boş satır (IDE2003; IDE uyarır, check.sh betikle denetler)
+dotnet_style_allow_statement_immediately_after_block_experimental = false:suggestion
 
 # Gereksiz using (IDE0005)
 dotnet_diagnostic.IDE0005.severity = suggestion

@@ -64,6 +64,7 @@ public sealed class ForecastRequestRetentionWorker(
         var rows = await old.ToListAsync(ct);
         db.ForecastRequests.RemoveRange(rows);
         await db.SaveChangesAsync(ct);
+
         return rows.Count;
     }
 }

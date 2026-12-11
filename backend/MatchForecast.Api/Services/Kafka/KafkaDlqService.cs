@@ -59,6 +59,7 @@ public sealed class KafkaDlqService(
                 dismissed++;
                 continue;
             }
+
             messages.Add(ToResponse(r, await cache.GetAsync<DateTimeOffset?>(ReplayKey(r.Partition.Value, r.Offset.Value))));
         }
 
@@ -66,6 +67,7 @@ public sealed class KafkaDlqService(
         var visibleTotal = total - dismissed;
         var unlisted = Math.Max(0, total - records.Count);
         var pending = messages.Count(m => m.ReplayedAt is null) + unlisted;
+
         return new KafkaDlqReportResponse(true, Opt.ForecastGeneratedDlqTopic, visibleTotal, pending, unlisted > 0, messages);
     }
 
@@ -84,6 +86,7 @@ public sealed class KafkaDlqService(
         var targets = await Task.Run(() =>
         {
             using var consumer = CreateReader();
+
             return Partitions()
                 .Select(p => (Tp: p, W: consumer.QueryWatermarkOffsets(p, TimeSpan.FromSeconds(5))))
                 .Where(x => x.W.High.Value > x.W.Low.Value)
@@ -96,6 +99,7 @@ public sealed class KafkaDlqService(
         await admin.DeleteRecordsAsync(targets.Select(x => new TopicPartitionOffset(x.Tp, x.W.High)));
         var deleted = (int)targets.Sum(x => x.W.High.Value - x.W.Low.Value);
         logger.LogWarning("DLQ purged from the admin panel: {Count} messages deleted.", deleted);
+
         return deleted;
     }
 
@@ -126,6 +130,7 @@ public sealed class KafkaDlqService(
             // Silinen (gizlenen) kayıtlar yeniden işlenmez ve sayılmaz.
             if (await cache.ExistsAsync(DismissKey(r.Partition.Value, r.Offset.Value)))
                 continue;
+
             if (await cache.ExistsAsync(ReplayKey(r.Partition.Value, r.Offset.Value)))
                 skipped++;
             else if (await ProduceAsync(r, ct))
@@ -133,6 +138,7 @@ public sealed class KafkaDlqService(
             else
                 failed++;
         }
+
         return new KafkaDlqReplayResponse(replayed, skipped, failed);
     }
 
@@ -144,6 +150,7 @@ public sealed class KafkaDlqService(
             foreach (var h in original)
                 if (h.Key != KafkaClientFactory.ErrorHeader)
                     headers.Add(h.Key, h.GetValueBytes());
+
         headers.Add(ReplayedFromHeader, Encoding.UTF8.GetBytes(record.TopicPartitionOffset.ToString()));
 
         try
@@ -156,11 +163,13 @@ public sealed class KafkaDlqService(
             }, ct);
             await cache.SetAsync(ReplayKey(record.Partition.Value, record.Offset.Value), (DateTimeOffset?)DateTimeOffset.Now, ReplayMarkTtl);
             logger.LogInformation("DLQ message {Offset} replayed to {Topic}.", record.TopicPartitionOffset, Opt.ForecastGeneratedTopic);
+
             return true;
         }
         catch (Exception ex) when (ex is ProduceException<int, string> or KafkaException)
         {
             logger.LogError(ex, "DLQ message {Offset} could not be replayed.", record.TopicPartitionOffset);
+
             return false;
         }
     }
@@ -197,13 +206,16 @@ public sealed class KafkaDlqService(
             var r = consumer.Consume(TimeSpan.FromMilliseconds(500));
             if (r is null)
                 continue;
+
             if (!r.IsPartitionEOF && r.Message is not null)
                 records.Add(r);
+
             if (r.IsPartitionEOF || r.Offset.Value + 1 >= ends.GetValueOrDefault(r.Partition.Value))
                 ends.Remove(r.Partition.Value);
         }
 
         var latest = records.OrderByDescending(r => r.Message.Timestamp.UnixTimestampMs).Take(max).ToList();
+
         return (latest, total);
     }
 
@@ -217,9 +229,11 @@ public sealed class KafkaDlqService(
             var r = consumer.Consume(TimeSpan.FromMilliseconds(500));
             if (r is null)
                 continue;
+
             // İstenen offset silinmişse (saklama süresi) consumer daha ileriden başlar: kayıt yok sayılır.
             return r.IsPartitionEOF || r.Offset.Value != offset ? null : r;
         }
+
         return null;
     }
 
@@ -229,6 +243,7 @@ public sealed class KafkaDlqService(
         var topic = admin.GetMetadata(Opt.ForecastGeneratedDlqTopic, TimeSpan.FromSeconds(5)).Topics.FirstOrDefault();
         if (topic is null || topic.Error.IsError)
             return [];
+
         return topic.Partitions.Select(p => new TopicPartition(Opt.ForecastGeneratedDlqTopic, p.PartitionId)).ToList();
     }
 
@@ -251,6 +266,7 @@ public sealed class KafkaDlqService(
         var headers = r.Message.Headers;
         var error = headers is not null && headers.TryGetLastBytes(KafkaClientFactory.ErrorHeader, out var e) ? Encoding.UTF8.GetString(e) : null;
         var (match, kickoff, preview) = Describe(r.Message.Value);
+
         return new KafkaDlqMessageResponse(
             r.Partition.Value,
             r.Offset.Value,
@@ -268,11 +284,13 @@ public sealed class KafkaDlqService(
         try
         {
             var forecast = ForecastPersistenceConsumer.Deserialize(value ?? "");
+
             return ($"{forecast.Match.HomeTeam} – {forecast.Match.AwayTeam}", forecast.Match.Kickoff, null);
         }
         catch (JsonException)
         {
             var text = value ?? "";
+
             return (null, null, text.Length > PreviewLength ? text[..PreviewLength] + "…" : text);
         }
     }

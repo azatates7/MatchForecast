@@ -73,7 +73,9 @@ public sealed class PreMatchRefreshJob(
     {
         if (MatchStatus.IsLive(match.Status) || MatchStatus.IsFinished(match.Status))
             return false;
+
         var left = match.Kickoff - now;
+
         return left >= MinLead && left <= TimeSpan.FromMinutes(Math.Max(1, preMatchMinutes));
     }
 
@@ -87,9 +89,11 @@ public sealed class PreMatchRefreshJob(
         var opt = options.Value;
         if (!opt.PreMatchRefresh)
             return;
+
         var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
         if (!running.Acquired)
             return;
+
         try
         {
             await RefreshDueAsync(opt, ct);
@@ -157,17 +161,21 @@ public sealed class PreMatchRefreshJob(
             {
                 if (await odds.GetMatchAsync(id, ct) is not { } match || !IsDue(match, now, preMatchMinutes))
                     continue;
+
                 if (!IsLastLineupCheck(match, now))
                 {
                     if (!(await locks.AcquireAsync(FirstCheckKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                         continue;
+
                     if (await LineupsReadyAsync(id, ct) && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                         due.Add(match);
+
                     continue;
                 }
 
                 if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
                     continue;
+
                 if (await LineupsReadyAsync(id, ct))
                     due.Add(match);
                 else
@@ -178,6 +186,7 @@ public sealed class PreMatchRefreshJob(
                 logger.LogWarning(ex, "Pre-match refresh: fixture {Id} could not be loaded; skipped.", id);
             }
         }
+
         return due;
     }
 
@@ -191,6 +200,7 @@ public sealed class PreMatchRefreshJob(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Pre-match refresh: lineups of fixture {Id} could not be loaded.", fixtureId);
+
             return false;
         }
     }

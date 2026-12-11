@@ -90,6 +90,7 @@ public sealed class KafkaForecastPublisher(
             message.Headers.Add(KafkaClientFactory.RequestedAtHeader, Encoding.UTF8.GetBytes(request.RequestedAt.ToString("O")));
             message.Headers.Add(KafkaClientFactory.RequestKindHeader, Encoding.UTF8.GetBytes(request.Kind.ToString()));
         }
+
         return message;
     }
 }

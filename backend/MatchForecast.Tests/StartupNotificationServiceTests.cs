@@ -21,6 +21,7 @@ public class StartupNotificationServiceTests
         var lifetime = Mock.Of<IHostApplicationLifetime>(l => l.ApplicationStarted == _started.Token);
         var env = Mock.Of<IHostEnvironment>(e => e.EnvironmentName == "Test");
         var server = Mock.Of<IServer>(s => s.Features == new FeatureCollection());
+
         return new StartupNotificationService(_sender.Object, smtp, Options.Create(new AiOptions()), lifetime, env, server,
             NullLogger<StartupNotificationService>.Instance);
     }

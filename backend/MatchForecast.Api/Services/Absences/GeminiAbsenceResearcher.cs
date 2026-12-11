@@ -221,6 +221,7 @@ public sealed class GeminiAbsenceResearcher(
             // Sınır dolu: her istekte DB'ye sorulmasın diye kısa süre önbelleğe alınır (başarısızlıkla aynı süre).
             var limited = AbsenceReport.UnavailableReport();
             await cache.SetAsync(key, limited, FailureCacheTtl);
+
             return limited;
         }
 
@@ -249,6 +250,7 @@ public sealed class GeminiAbsenceResearcher(
 
         await RecordUsageAsync(match.Id, model, usage, Stopwatch.GetElapsedTime(started));
         await cache.SetAsync(key, report, ttl);
+
         return report;
     }
 
@@ -285,6 +287,7 @@ public sealed class GeminiAbsenceResearcher(
     {
         if (opt.MonthlySearchLimit <= 0)
             return false;
+
         try
         {
             var used = await usageStore.SearchQueriesThisMonthAsync(ct);
@@ -293,11 +296,13 @@ public sealed class GeminiAbsenceResearcher(
 
             logger.LogWarning("Absence search skipped: monthly Google search limit reached ({Used}/{Limit}). Absences:MonthlySearchLimit",
                 used, opt.MonthlySearchLimit);
+
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Monthly search count could not be read; searching anyway.");
+
             return false;
         }
     }
@@ -390,6 +395,7 @@ public sealed class GeminiAbsenceResearcher(
         {
             if (id is null || result.ContainsKey(team))
                 continue;
+
             try
             {
                 var squad = await squads.GetSquadAsync(id.Value, ct);
@@ -401,6 +407,7 @@ public sealed class GeminiAbsenceResearcher(
                 logger.LogWarning(ex, "Squad of team {TeamId} could not be loaded; absences of fixture {FixtureId} are listed by name only.", id, match.Id);
             }
         }
+
         return result;
     }
 
@@ -414,10 +421,12 @@ public sealed class GeminiAbsenceResearcher(
     {
         if (teamSquads.Count == 0)
             return "";
+
         var sb = new StringBuilder("Kadrolar (eksik oyuncunun playerId alanı için; id: ad):");
         foreach (var (team, squad) in teamSquads)
             sb.Append('\n').Append(team).Append(": ")
                 .Append(string.Join("; ", squad.Take(MaxSquadInPrompt).Select(p => $"{p.Id}: {p.Name}")));
+
         return sb.ToString();
     }
 
@@ -460,6 +469,7 @@ public sealed class GeminiAbsenceResearcher(
                             && !(p.TryGetProperty("thought", out var t) && t.ValueKind == JsonValueKind.True))
                 .Select(p => p.GetProperty("text").GetString()))
             : "";
+
         return (candidate, text);
     }
 
@@ -473,6 +483,7 @@ public sealed class GeminiAbsenceResearcher(
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             logger.LogWarning(ex, "Probable lineups for fixture {FixtureId} could not be parsed; ignored.", match.Id);
+
             return [];
         }
     }
@@ -528,6 +539,7 @@ public sealed class GeminiAbsenceResearcher(
             var formation = e.TryGetProperty("formation", out var f) && f.ValueKind == JsonValueKind.String ? NormalizeFormation(f.GetString()) : null;
             result.Add(new TeamLineup(team, formation, players, TeamLineup.Probable));
         }
+
         return result.OrderBy(l => l.Team == match.HomeTeam ? 0 : 1).ToList();
     }
 
@@ -541,7 +553,9 @@ public sealed class GeminiAbsenceResearcher(
         var parts = s?.Trim().Split('-');
         if (parts is null || parts.Length is < 2 or > 5)
             return null;
+
         var nums = parts.Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).ToList();
+
         return nums.All(n => n is >= 1 and <= 6) && nums.Sum() == 10 ? string.Join('-', nums) : null;
     }
 
@@ -554,6 +568,7 @@ public sealed class GeminiAbsenceResearcher(
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             logger.LogWarning(ex, "Team form for fixture {FixtureId} could not be parsed; ignored.", match.Id);
+
             return [];
         }
     }
@@ -652,6 +667,7 @@ public sealed class GeminiAbsenceResearcher(
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             logger.LogWarning(ex, "Referee info for fixture {FixtureId} could not be parsed; ignored.", match.Id);
+
             return match.Referee is null ? null : new RefereeInfo(match.Referee, null, null, null, null, null, null, null);
         }
     }
@@ -675,6 +691,7 @@ public sealed class GeminiAbsenceResearcher(
         var name = officialName ?? foundName;
         if (name is null)
             return null;
+
         // Model başka bir hakem bulduysa onun istatistikleri ve VAR bilgisi de güvenilmez sayılır.
         if (obj is null || !sameReferee)
             return new RefereeInfo(name, null, null, null, null, null, null, null);
@@ -686,6 +703,7 @@ public sealed class GeminiAbsenceResearcher(
 
         var yellow = InRange(obj.YellowPerMatch, 0, 12);
         var style = LocalizedText.Of(obj.Style, obj.StyleEn);
+
         return new RefereeInfo(
             name,
             obj.Matches is >= 1 and <= 200 ? (int)Math.Round(obj.Matches.Value) : null,
@@ -711,8 +729,10 @@ public sealed class GeminiAbsenceResearcher(
         var s = value?.Trim();
         if (string.IsNullOrEmpty(s) || s.Length > 60 || !s.Any(char.IsLetter) || s.Any(char.IsDigit))
             return null;
+
         if (s.Equals("null", StringComparison.OrdinalIgnoreCase) || SamePerson(s, referee))
             return null;
+
         return s;
     }
 
@@ -731,6 +751,7 @@ public sealed class GeminiAbsenceResearcher(
             .Split([' ', '.', '-', '\''], StringSplitOptions.RemoveEmptyEntries)
             .Where(t => t.Length >= 3)
             .ToHashSet();
+
         return Tokens(a).Overlaps(Tokens(b));
     }
 
@@ -741,6 +762,7 @@ public sealed class GeminiAbsenceResearcher(
         foreach (var c in d)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
                 sb.Append(char.ToLowerInvariant(c));
+
         return sb.ToString();
     }
 
@@ -757,8 +779,10 @@ public sealed class GeminiAbsenceResearcher(
         {
             var x = AiCompletion.ReadInt(u, a);
             var y = AiCompletion.ReadInt(u, b);
+
             return x is null && y is null ? null : (x ?? 0) + (y ?? 0);
         }
+
         return new AiCompletion("", Sum("promptTokenCount", "toolUsePromptTokenCount"), Sum("candidatesTokenCount", "thoughtsTokenCount"));
     }
 
@@ -847,6 +871,7 @@ public sealed class GeminiAbsenceResearcher(
     {
         if (string.IsNullOrWhiteSpace(team))
             return null;
+
         var t = team.Trim();
         foreach (var name in new[] { match.HomeTeam, match.AwayTeam })
             if (string.Equals(t, name, StringComparison.OrdinalIgnoreCase))
@@ -854,6 +879,7 @@ public sealed class GeminiAbsenceResearcher(
         foreach (var name in new[] { match.HomeTeam, match.AwayTeam })
             if (t.Contains(name, StringComparison.OrdinalIgnoreCase) || name.Contains(t, StringComparison.OrdinalIgnoreCase))
                 return name;
+
         return null;
     }
 
@@ -881,6 +907,7 @@ public sealed class GeminiAbsenceResearcher(
         if (!candidate.TryGetProperty("groundingMetadata", out var meta)
             || !meta.TryGetProperty("groundingChunks", out var chunks)
             || chunks.ValueKind != JsonValueKind.Array)
+
             return [];
 
         return chunks.EnumerateArray()
@@ -915,6 +942,7 @@ public sealed class GeminiAbsenceResearcher(
             { ValueKind: JsonValueKind.String } s when double.TryParse(s.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
             _ => null
         };
+
         return value is { } v && double.IsFinite(v) ? (int)Math.Round(Math.Clamp(v, 0, 100)) : null;
     }
 
@@ -945,7 +973,9 @@ public sealed class GeminiAbsenceResearcher(
         var s = raw?.Trim();
         if (string.IsNullOrEmpty(s) || s.Length is < 2 or > 40 || s.Contains('\n') || !s.Any(char.IsLetter))
             return null;
+
         string[] unknown = ["null", "none", "unknown", "bilinmiyor", "belli değil", "yok", "n/a"];
+
         return unknown.Contains(s, StringComparer.OrdinalIgnoreCase) ? null : BroadcasterName(s);
     }
 
@@ -983,6 +1013,7 @@ public sealed class GeminiAbsenceResearcher(
 
         var lower = part.ToLowerInvariant();
         var first = lower.IndexOf(lower.First(char.IsLetter));
+
         return lower[..first] + char.ToUpperInvariant(lower[first]) + lower[(first + 1)..];
     }
 

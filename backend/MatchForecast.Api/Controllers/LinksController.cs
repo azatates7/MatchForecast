@@ -30,6 +30,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
     {
         if (kind is not (TransfermarktLinkKinds.Team or TransfermarktLinkKinds.Player))
             return NotFound();
+
         name = name?.Trim() is { Length: > 0 } n ? (n.Length > MaxNameLength ? n[..MaxNameLength] : n) : null;
 
         var link = await db.TransfermarktLinks.AsNoTracking()
@@ -39,8 +40,10 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         // Adreste Transfermarkt'taki ad kullanılır ("Coventry" → "coventry-city"); kayıtta ad yoksa gelen ad.
         if (link is not null)
             return Redirect(TransfermarktLinks.ProfileUrl(kind, link.TransfermarktId, link.Name.Length > 0 ? link.Name : name, lang));
+
         if (kind == TransfermarktLinkKinds.Team && name is not null && await FindTeamByNameAsync(name, ct) is { } team)
             return Redirect(TransfermarktLinks.ProfileUrl(kind, team.TransfermarktId, team.Name, lang));
+
         return Redirect(TransfermarktLinks.SearchUrl(name, lang));
     }
 
@@ -50,6 +53,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         foreach (var key in TransfermarktLinks.NameKeys(name))
             if (await FindTeamByKeyAsync(key, ct) is { } found)
                 return found;
+
         return null;
     }
 
@@ -58,12 +62,14 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
     {
         if (key.Length < 3)
             return null;
+
         var prefix = key + " ";
         var candidates = await db.TransfermarktLinks.AsNoTracking()
             .Where(x => x.Kind == TransfermarktLinkKinds.Team && (x.NameKey == key || x.NameKey.StartsWith(prefix)))
             .Select(x => new { x.NameKey, x.TransfermarktId, x.Name })
             .Take(200)
             .ToListAsync(ct);
+
         return TransfermarktLinks.PickTeam(candidates.Select(c => (c.NameKey, c.TransfermarktId)), key) is { } id
             ? (id, candidates.First(c => c.TransfermarktId == id).Name)
             : null;
@@ -86,7 +92,9 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
     {
         if (services.GetService<IBackgroundJobClient>() is not { } jobs)
             return Conflict();
+
         jobs.Enqueue<TransfermarktImportJob>(j => j.RunAsync(CancellationToken.None));
+
         return Accepted();
     }
 }

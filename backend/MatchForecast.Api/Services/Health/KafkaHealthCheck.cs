@@ -16,6 +16,7 @@ public sealed class KafkaHealthCheck(IProducer<int, string> producer) : IHealthC
             using var admin = new DependentAdminClientBuilder(producer.Handle).Build();
             // GetMetadata senkron ve bloklayıcı; istek thread'ini tutmasın.
             var metadata = await Task.Run(() => admin.GetMetadata(TimeSpan.FromSeconds(2)), cancellationToken);
+
             return metadata.Brokers.Count > 0
                 ? HealthCheckResult.Healthy($"{metadata.Brokers.Count} broker.")
                 : HealthCheckResult.Degraded("Kafka broker bulunamadı; tahminler doğrudan veritabanına yazılıyor.");

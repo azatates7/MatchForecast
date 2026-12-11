@@ -24,6 +24,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     public async Task<ActionResult<AuthConfigResponse>> GetConfig(CancellationToken ct)
     {
         var clientId = authOptions.Value.GoogleClientId;
+
         return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(ct));
     }
 
@@ -49,15 +50,19 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     {
         if (outcome.Token is not null)
             return Ok(outcome.Token);
+
         if (outcome.Challenge is not null)
             return Ok(outcome.Challenge);
+
         if (outcome.LockedUntil is { } until)
         {
             var at = until.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
             return Problem(statusCode: StatusCodes.Status423Locked, detail: Lang.T(
                 $"Çok fazla hatalı deneme yapıldı. Hesap {at}'e kadar kilitlendi; sonra tekrar deneyin.",
                 $"Too many failed attempts. The account is locked until {at}; try again later."));
         }
+
         return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: failedMessage);
     }
 
@@ -123,6 +128,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     {
         var googleUser = await google.ValidateAsync(request.IdToken, ct);
         var outcome = googleUser is null ? LoginOutcome.Failed : await auth.GoogleLoginAsync(googleUser, ct);
+
         return ToResult(outcome, Lang.T("Google ile giriş yapılamadı.", "Google sign-in failed."));
     }
 
@@ -132,6 +138,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
     {
         await auth.RequestPasswordResetAsync(request.Email, ct);
+
         return NoContent();
     }
 
@@ -151,6 +158,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     public async Task<IActionResult> Revoke(RefreshTokenRequest request, CancellationToken ct)
     {
         await auth.RevokeAsync(request.RefreshToken, ct);
+
         return NoContent();
     }
 }

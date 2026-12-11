@@ -66,6 +66,7 @@ public class GeminiAbsenceResearcherTests
         var researcher = new GeminiAbsenceResearcher(http, new InMemoryRedisCacheService(), Options.Create(ai),
             Options.Create(new AbsencesOptions { Enabled = enabled, CacheMinutes = 240, PreliminaryDaysAhead = preliminaryDaysAhead }), _usage.Object, _links.Object,
             _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance);
+
         return (researcher, bodies);
     }
 
@@ -283,6 +284,7 @@ public class GeminiAbsenceResearcherTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+
             return responder();
         }
     }

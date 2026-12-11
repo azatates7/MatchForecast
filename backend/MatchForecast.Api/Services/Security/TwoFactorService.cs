@@ -32,6 +32,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
         var expires = now.AddMinutes(Math.Max(1, authOptions.Value.TwoFactorChallengeMinutes));
         var payload = $"{user.Id.ToString(CultureInfo.InvariantCulture)}:{expires.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}";
         var token = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload)) + "." + Base64Url.EncodeToString(Sign(payload));
+
         return new TwoFactorChallengeResponse(true, token, expires);
     }
 
@@ -41,6 +42,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
         var parts = token?.Split('.');
         if (parts is not { Length: 2 })
             return null;
+
         try
         {
             var payload = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(parts[0]));
@@ -53,7 +55,9 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
                 || !int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
                 || !long.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var expires)
                 || now.ToUnixTimeSeconds() > expires)
+
                 return null;
+
             return userId;
         }
         catch (FormatException)
@@ -65,6 +69,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
     private byte[] Sign(string payload)
     {
         var key = SHA256.HashData(Encoding.UTF8.GetBytes("2fa-challenge:" + jwtOptions.Value.SecretKey));
+
         return HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(payload));
     }
 
@@ -83,8 +88,10 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
         if (step is not null)
         {
             user.TwoFactorLastUsedStep = step;
+
             return true;
         }
+
         return requireEnabled && TryUseRecoveryCode(user, code);
     }
 
@@ -100,6 +107,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
             return false;
 
         user.TwoFactorRecoveryCodes = string.Join(';', hashes);
+
         return true;
     }
 
@@ -124,6 +132,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
 
         var base32 = Totp.ToBase32(secret);
         var grouped = string.Join(' ', Enumerable.Range(0, (base32.Length + 3) / 4).Select(i => base32.Substring(i * 4, Math.Min(4, base32.Length - i * 4))));
+
         return new TwoFactorSetupResponse(grouped, uri, "data:image/png;base64," + Convert.ToBase64String(png));
     }
 
@@ -132,7 +141,9 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
     {
         if (user.TwoFactorEnabled || !VerifyCode(user, code, now, requireEnabled: false))
             return null;
+
         user.TwoFactorEnabled = true;
+
         return NewRecoveryCodes(user);
     }
 
@@ -149,6 +160,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
     {
         var codes = Enumerable.Range(0, RecoveryCodeCount).Select(_ => NewRecoveryCode()).ToList();
         user.TwoFactorRecoveryCodes = string.Join(';', codes.Select(c => HashRecoveryCode(NormalizeRecoveryCode(c))));
+
         return codes;
     }
 
@@ -158,6 +170,7 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
     private static string NewRecoveryCode()
     {
         var chars = Enumerable.Range(0, 8).Select(_ => RecoveryAlphabet[RandomNumberGenerator.GetInt32(RecoveryAlphabet.Length)]).ToArray();
+
         return new string(chars, 0, 4) + "-" + new string(chars, 4, 4);
     }
 

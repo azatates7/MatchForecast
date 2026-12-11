@@ -98,6 +98,7 @@ public sealed class DailyForecastJob(
                             ForecastInitiators.SchedulerRun(triggeredBy));
                         generated++;
                     }
+
                     picked.Add(match.Id);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -138,11 +139,14 @@ public sealed class DailyForecastJob(
         var existing = await cache.GetAsync<ForecastResult>(key);
         if (existing is null)
             return false;
+
         if (existing.Absences?.State == AbsenceReport.Ready)
             return true;
+
         await cache.RemoveAsync(key);
         logger.LogInformation("Daily forecast: earlier forecast of fixture {Id} (absences: {State}) replaced with match-day data.",
             fixtureId, existing.Absences?.State ?? "none");
+
         return false;
     }
 
@@ -168,6 +172,7 @@ public sealed class DailyForecastJob(
             .OrderBy(m => PopularLeagues.Rank(m))
             .ThenBy(m => m.Kickoff)
             .Take(popularCount);
+
         return superLig.Concat(popular).DistinctBy(m => m.Id).ToList();
     }
 

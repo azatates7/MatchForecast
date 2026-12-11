@@ -39,6 +39,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
     public async Task<ActionResult<RoleResponse>> Get(int id, CancellationToken ct)
     {
         var role = await db.Roles.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+
         return role is null ? NotFound() : role;
     }
 
@@ -55,6 +56,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
         await db.SaveChangesAsync(ct);
 
         var response = await db.Roles.AsNoTracking().Where(x => x.Id == role.Id).Select(ToResponse).FirstAsync(ct);
+
         return CreatedAtAction(nameof(Get), new { id = role.Id }, response);
     }
 
@@ -71,8 +73,10 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
         {
             if (role.IsSystem)
                 return Refuse(Lang.T("Sistem rollerinin adı değiştirilemez.", "System roles cannot be renamed."));
+
             if (await NameTakenAsync(name, exceptId: id, ct))
                 return DuplicateName();
+
             role.Name = name;
         }
 
@@ -96,6 +100,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (role is null)
             return NotFound();
+
         if (role.IsSystem)
             return Refuse(Lang.T("Sistem rolleri silinemez.", "System roles cannot be deleted."));
 
@@ -118,6 +123,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
         var role = await db.Roles.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (role is null)
             return NotFound();
+
         if (role.Name == RoleNames.Admin)
             return Refuse(Lang.T("Admin rolü tüm yetkilere sahiptir; yetkileri düzenlenemez.", "The Admin role has every permission; its permissions cannot be edited."));
 
@@ -140,6 +146,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
     private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken ct)
     {
         var lower = name.ToLowerInvariant();
+
         return db.Roles.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, ct);
     }
 

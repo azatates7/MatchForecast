@@ -46,6 +46,7 @@ public static class DependencyInjection
         AddJobs(services, configuration, environment);
         AddBackgroundWorkers(services, configuration);
         services.AddApiRateLimiting(configuration);
+
         return services;
     }
 

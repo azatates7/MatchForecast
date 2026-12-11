@@ -40,6 +40,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider c
         claims.AddRange(roleList.Select(role => new Claim(RoleClaimType, role)));
         if (roleList.Contains(RoleNames.Admin))
             claims.Add(new Claim(TwoFactorClaimType, "1"));
+
         claims.AddRange((permissions ?? []).Select(permission => new Claim(PermissionClaimType, permission)));
 
         var token = Handler.CreateToken(new SecurityTokenDescriptor

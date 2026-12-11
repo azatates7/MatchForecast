@@ -71,6 +71,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     public async Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct)
     {
         var json = await db.Forecasts.AsNoTracking().Where(x => x.FixtureId == fixtureId).Select(x => x.ResultJson).FirstOrDefaultAsync(ct);
+
         return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
     }
 
@@ -78,6 +79,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     {
         if (!await AddRequestAsync(request, view.FixtureId, view.Kickoff, ForecastRequestKind.View, ct))
             return;
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -97,6 +99,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     {
         if (await db.ForecastRequests.AnyAsync(x => x.UniqueId == request.UniqueId, ct))
             return false;
+
         var settled = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
         db.ForecastRequests.Add(new ForecastRequest
         {
@@ -108,6 +111,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
             MatchStartDate = TimeZoneInfo.ConvertTime(kickoff, Istanbul).DateTime,
             MatchResultScore = settled is null ? null : ResultScore(settled)
         });
+
         return true;
     }
 

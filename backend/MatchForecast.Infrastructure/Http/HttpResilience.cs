@@ -50,6 +50,7 @@ public static class HttpResilience
 
             ConfigureBreaker(o, attemptTimeout);
         });
+
         return builder.ConfigureHttpClient(c => c.Timeout = total + TimeSpan.FromSeconds(5));
     }
 

@@ -26,6 +26,7 @@ public static class DailyForecastSchedule
         var parts = cron?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts is not { Length: 5 } || parts[2] != "*" || parts[3] != "*" || parts[4] != "*")
             return null;
+
         return int.TryParse(parts[0], out var minute) && int.TryParse(parts[1], out var hour)
                && minute is >= 0 and < 60 && hour is >= 0 and < 24
             ? new TimeOnly(hour, minute)
@@ -53,6 +54,7 @@ public static class DailyForecastSchedule
         var times = ParseTimes(options.Times);
         if (times.Count > 0)
             return times;
+
         return TimeOf(options.Cron) is { } t ? [t] : [];
     }
 
@@ -81,6 +83,7 @@ public static class DailyForecastSchedule
     public static IReadOnlyList<RecurringJobDto> ReadJobs(JobStorage storage)
     {
         using var connection = storage.GetConnection();
+
         return connection.GetRecurringJobs()
             .Where(j => j.Id == LegacyJobId || j.Id.StartsWith(JobIdPrefix + "-", StringComparison.Ordinal))
             .ToList();

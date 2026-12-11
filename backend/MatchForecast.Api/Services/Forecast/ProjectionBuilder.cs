@@ -70,8 +70,10 @@ public static class ProjectionBuilder
             if (value?.Expected is not double expected || double.IsNaN(expected) || double.IsInfinity(expected))
             {
                 logger.LogWarning("AI response has no valid expected value for {Metric}; metric skipped.", metric);
+
                 return;
             }
+
             lambdas[metric] = Math.Round(Math.Clamp(expected, 0, max), 2);
             reasons[metric] = LocalizedText.Of(value.Reasoning, value.ReasoningEn);
         }
@@ -128,10 +130,13 @@ public static class ProjectionBuilder
 
         if (lambdas.TryGetValue(StatMetric.Corners, out var corners))
             distributions[StatMetric.Corners] = CountDistribution.NegativeBinomial(corners, opt.CornersDispersion);
+
         if (lambdas.TryGetValue(StatMetric.YellowCards, out var yellow))
             distributions[StatMetric.YellowCards] = CountDistribution.NegativeBinomial(yellow, opt.YellowCardsDispersion);
+
         if (lambdas.TryGetValue(StatMetric.RedCards, out var red))
             distributions[StatMetric.RedCards] = CountDistribution.Poisson(red);
+
         if (lambdas.TryGetValue(StatMetric.Penalties, out var penalties))
             distributions[StatMetric.Penalties] = CountDistribution.Poisson(penalties);
 
@@ -165,6 +170,7 @@ public static class ProjectionBuilder
             .Select(line =>
             {
                 var over = PoissonMath.ToPercent(dist.Over(line));
+
                 return new LineProbability(line, over, 100 - over);
             })
             .ToList();
@@ -183,6 +189,7 @@ public static class ProjectionBuilder
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
         var en = System.Globalization.CultureInfo.InvariantCulture;
+
         return new LocalizedText(
             string.Format(tr, "Toplam gol beklentisinden ({0:0.0#}) ilk yarı beklentisi ({1:0.0#}) çıkarılarak hesaplandı.", total, firstHalf),
             string.Format(en, "Total goal expectation ({0:0.0#}) minus the first-half expectation ({1:0.0#}).", total, firstHalf));

@@ -77,6 +77,7 @@ public sealed class DailyForecastCatchUpService(
 
         var scheduledLocal = local.Date + time.ToTimeSpan();
         var scheduled = new DateTimeOffset(scheduledLocal, tz.GetUtcOffset(scheduledLocal));
+
         return latestStart is { } start && start >= scheduled - Tolerance ? null : scheduled;
     }
 }

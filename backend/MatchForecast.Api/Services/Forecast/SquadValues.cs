@@ -57,6 +57,7 @@ public static class SquadValues
         {
             if (eur is null)
                 return;
+
             var i = form.FindIndex(f => f.Team == team);
             if (i >= 0)
                 form[i] = form[i] with { SquadValueEur = eur };
@@ -65,6 +66,7 @@ public static class SquadValues
         }
         Set(match.HomeTeam, home, true);
         Set(match.AwayTeam, away, false);
+
         return (report ?? AbsenceReport.UnavailableReport()) with { Form = form };
     }
 
@@ -76,11 +78,13 @@ public static class SquadValues
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
                 continue;
+
             sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
         }
         var words = sb.ToString()
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(w => !Noise.Contains(w) && !w.All(char.IsDigit));
+
         return string.Join(' ', words);
     }
 
@@ -94,6 +98,7 @@ public static class SquadValues
         foreach (var team in root.Leagues.SelectMany(l => l.Teams))
             foreach (var name in (team.Aliases ?? []).Prepend(team.Name))
                 map.TryAdd(Normalize(name), team.Eur);
+
         return map;
     }
 }

@@ -20,6 +20,7 @@ public class MarketComparisonTests
         if (over is not null)
             bets += ", { \"id\": 5, \"name\": \"Goals Over/Under\", \"values\": [ { \"value\": \"Over 1.5\", \"odd\": \"1.20\" }, "
                     + $"{{ \"value\": \"Over 2.5\", \"odd\": \"{over}\" }}, {{ \"value\": \"Under 2.5\", \"odd\": \"{under}\" }} ] }}";
+
         return "{ \"id\": 8, \"name\": \"Bet365\", \"bets\": [ " + bets + " ] }";
     }
 

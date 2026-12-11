@@ -60,6 +60,7 @@ public static class RecentForm
             Winless: Streak(m => m.Result != "W"),
             Conceding: Streak(m => m.GoalsAgainst > 0));
         var form = current ?? new TeamForm(team, null, null, null, null, null);
+
         return form with { VenueForm = venue.Length > 0 ? venue : null, Streaks = streaks };
     }
 
@@ -74,6 +75,7 @@ public static class RecentForm
     {
         if (stats.Count == 0)
             return null;
+
         var teamMatches = stats.Max(s => s.Appearances);
         var leaders = new Dictionary<int, List<string>>();
         void Lead(string role, Func<PlayerSeasonStats, int> value)
@@ -91,6 +93,7 @@ public static class RecentForm
         var regulars = stats.Where(s => s.Starts > 0).OrderByDescending(s => s.Starts).ThenByDescending(s => s.Minutes).Take(MaxRegulars);
         var scorers = stats.Where(s => s.Goals + s.Assists > 0).OrderByDescending(s => s.Goals + s.Assists).ThenByDescending(s => s.Goals).Take(MaxScorers);
         var leading = stats.Where(s => leaders.ContainsKey(s.PlayerId));
+
         return regulars.Concat(scorers).Concat(leading).DistinctBy(s => s.PlayerId)
             .Select(s => new KeyPlayer(s.PlayerId, s.Name, s.Starts, teamMatches, s.Goals, s.Assists, s.Rating,
                 leaders.TryGetValue(s.PlayerId, out var roles) ? roles : null))
@@ -128,9 +131,11 @@ public static class RecentForm
     {
         if (form?.KeyPlayers is not { Count: > 0 } players || lineup is not { Kind: TeamLineup.Official } official)
             return null;
+
         var inXi = official.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet();
         if (inXi.Count < 9)
             return null;
+
         var regulars = players
             .Where(p => p.Starts >= Math.Max(MinRegularStarts, p.TeamMatches * RegularShare))
             .OrderByDescending(p => p.Starts)
@@ -138,8 +143,10 @@ public static class RecentForm
             .ToList();
         if (regulars.Count < MinRegulars)
             return null;
+
         var absent = absences.Select(a => a.PlayerId).OfType<int>().ToHashSet();
         var absentNames = absences.Select(a => a.Player).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         return regulars
             .Where(p => !inXi.Contains(p.PlayerId) && !absent.Contains(p.PlayerId) && !absentNames.Contains(p.Name))
             .Select(p => p.Name)
@@ -176,8 +183,10 @@ public static class RecentForm
                 travel = string.Equals(city, homeCity, StringComparison.OrdinalIgnoreCase) ? TeamRecentMatch.Bus
                     : await distanceKm(homeCity, city) is { } km ? (km <= BusDistanceKm ? TeamRecentMatch.Bus : TeamRecentMatch.Plane)
                     : null;
+
             matches.Add(m with { Travel = travel });
         }
+
         return form with { Last = matches };
     }
 
@@ -195,6 +204,7 @@ public static class RecentForm
     {
         if (!IsKnockout(match.Round))
             return null;
+
         return homeRecent
             .Where(m => m.Kickoff < match.Kickoff - SameMatch && m.Kickoff > match.Kickoff - FirstLegWindow
                         && string.Equals(m.Opponent, match.AwayTeam, StringComparison.OrdinalIgnoreCase)

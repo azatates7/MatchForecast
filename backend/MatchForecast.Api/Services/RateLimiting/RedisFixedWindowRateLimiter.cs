@@ -46,6 +46,7 @@ public sealed class RedisFixedWindowRateLimiter(
     {
         if (disposing)
             _fallback.Dispose();
+
         base.Dispose(disposing);
     }
 
@@ -64,9 +65,12 @@ public sealed class RedisFixedWindowRateLimiter(
             if (retryAfter is { } value && metadataName == MetadataName.RetryAfter.Name)
             {
                 metadata = value;
+
                 return true;
             }
+
             metadata = null;
+
             return false;
         }
     }

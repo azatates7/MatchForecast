@@ -298,6 +298,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
             absences = absences is null ? null : new { state = absences }
         });
         var kickoff = Kickoff.AddHours(id);
+
         return new AccuracyForecast(id, kickoff, "Süper Lig", $"Ev{id}", $"Dep{id}",
             generatedAfterKickoff ? kickoff.AddMinutes(30) : kickoff.AddHours(-3), json);
     }
@@ -314,6 +315,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         public Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct)
         {
             Requested.AddRange(fixtureIds);
+
             return Task.FromResult<IReadOnlyList<FixtureResult>>(results.Where(r => fixtureIds.Contains(r.FixtureId)).ToList());
         }
     }

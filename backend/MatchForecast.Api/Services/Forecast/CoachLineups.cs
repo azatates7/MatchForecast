@@ -13,8 +13,10 @@ public static class CoachLineups
     {
         if (lineups is not { Count: > 0 })
             return new MatchCoaches(null, null);
+
         var home = Find(lineups, match.HomeTeam) ?? (lineups.Count == 2 ? lineups[0] : null);
         var away = Find(lineups, match.AwayTeam) ?? (lineups.Count == 2 ? lineups[1] : null);
+
         return new MatchCoaches(Clean(home?.Coach), Clean(away?.Coach));
     }
 
@@ -30,7 +32,9 @@ public static class CoachLineups
     {
         if (lineupCoach is null)
             return registered;
+
         var surname = lineupCoach[(lineupCoach.LastIndexOf(' ') + 1)..];
+
         return registered is not null && registered.EndsWith(" " + surname, StringComparison.OrdinalIgnoreCase)
             ? registered
             : lineupCoach;

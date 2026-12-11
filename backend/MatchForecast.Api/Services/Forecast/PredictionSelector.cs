@@ -40,6 +40,7 @@ public static class PredictionSelector
         {
             if (chosen.Count == opt.PredictionCount)
                 break;
+
             if (usedGroups.Add(c.Option.Group))
                 chosen.Add((c.Option, c.Percent));
         }

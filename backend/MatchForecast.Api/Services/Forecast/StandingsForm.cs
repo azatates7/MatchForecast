@@ -23,6 +23,7 @@ public static class StandingsForm
         var venue = home ? row.Home : row.Away;
         double? Avg(int goals) => venue is { Played: > 0 } v ? Math.Round((double)goals / v.Played, 2) : null;
         var form = current ?? new TeamForm(team, null, null, null, null, null);
+
         return form with
         {
             LeaguePosition = row.Rank,
@@ -50,6 +51,7 @@ public static class StandingsForm
         var first = ordered.FindIndex(r => r.Description?.Contains("Relegation", StringComparison.OrdinalIgnoreCase) == true);
         if (first <= 0)
             return null;
+
         return row.Rank < ordered[first].Rank
             ? row.Points - ordered[first].Points
             : row.Points - ordered[first - 1].Points;

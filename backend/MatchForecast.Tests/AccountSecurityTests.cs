@@ -63,6 +63,7 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
     private static TwoFactorService Service(string jwtKey = "matchforecast-test-secret-key-32-bytes-min!")
     {
         var services = new ServiceCollection().AddSingleton(Crypto).BuildServiceProvider();
+
         return new TwoFactorService(services, Options.Create(new JwtOptions { SecretKey = jwtKey }), Options.Create(new AuthOptions()));
     }
 

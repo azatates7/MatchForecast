@@ -48,6 +48,7 @@ public sealed class AesGcmAppSettingsCrypto : IAppSettingsCrypto
 
         using var aes = new AesGcm(_key, TagSize);
         aes.Encrypt(nonce, plain, output.AsSpan(NonceSize + TagSize), output.AsSpan(NonceSize, TagSize));
+
         return Convert.ToBase64String(output);
     }
 
@@ -58,6 +59,7 @@ public sealed class AesGcmAppSettingsCrypto : IAppSettingsCrypto
 
         using var aes = new AesGcm(_key, TagSize);
         aes.Decrypt(data.AsSpan(0, NonceSize), data.AsSpan(NonceSize + TagSize), data.AsSpan(NonceSize, TagSize), plain);
+
         return Encoding.UTF8.GetString(plain);
     }
 }

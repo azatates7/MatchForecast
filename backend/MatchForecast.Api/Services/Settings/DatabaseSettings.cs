@@ -51,6 +51,7 @@ public static class DatabaseSettings
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             logger.Warn("ConnectionStrings:Supabase boş; ayarlar yalnızca appsettings.json / user-secrets / env'den okunuyor.");
+
             return null;
         }
 
@@ -84,6 +85,7 @@ public static class DatabaseSettings
             new KeyValuePair<string, string?>(s.Key, s.IsEncrypted ? crypto.Decrypt(s.Value) : s.Value)));
 
         logger.Info("{Count} ayar veritabanından yüklendi ({Environment}).", settings.Count, environment);
+
         return crypto;
     }
 }

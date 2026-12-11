@@ -80,6 +80,7 @@ public static class SecondHalfPrompt
         {
             sb.AppendLine("İlk yarı istatistikleri alınamadı; skor, olaylar ve maç öncesi tahmine dayan.");
         }
+
         sb.AppendLine();
 
         var first = events.Where(e => e.Minute <= 45).ToList();
@@ -97,6 +98,7 @@ public static class SecondHalfPrompt
                 sb.AppendLine($"- {minute}' {team}: {EventText(e)}{(e.Player is { } p ? $" ({p})" : "")}");
             }
         }
+
         return sb.ToString();
     }
 

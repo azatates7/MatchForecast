@@ -36,6 +36,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
     public async Task<ActionResult<GroupResponse>> Get(int id, CancellationToken ct)
     {
         var group = await db.Groups.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+
         return group is null ? NotFound() : group;
     }
 
@@ -52,6 +53,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
         await db.SaveChangesAsync(ct);
 
         var response = await db.Groups.AsNoTracking().Where(x => x.Id == group.Id).Select(ToResponse).FirstAsync(ct);
+
         return CreatedAtAction(nameof(Get), new { id = group.Id }, response);
     }
 
@@ -167,6 +169,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
     private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken ct)
     {
         var lower = name.ToLowerInvariant();
+
         return db.Groups.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, ct);
     }
 

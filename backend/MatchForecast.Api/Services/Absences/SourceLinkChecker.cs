@@ -26,6 +26,7 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
     {
         var checks = sources.Select(async s => (Source: s, Ok: await IsReachableAsync(s.Url, ct)));
         var results = await Task.WhenAll(checks);
+
         return results.Where(r => r.Ok).Select(r => r.Source).ToList();
     }
 
@@ -35,17 +36,20 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
             || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
             || !uri.IsDefaultPort
             || !string.IsNullOrEmpty(uri.UserInfo))
+
             return false;
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+
             return response.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.Gone);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogDebug(ex, "Absence source {Url} is not reachable; it is not shown.", url);
+
             return false;
         }
     }
@@ -61,6 +65,7 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
         try
         {
             await socket.ConnectAsync(new IPEndPoint(addresses[0], context.DnsEndPoint.Port), ct);
+
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch
@@ -78,6 +83,7 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
         if (ip.AddressFamily == AddressFamily.InterNetwork)
         {
             var b = ip.GetAddressBytes();
+
             return !(b[0] == 0                                     // 0.0.0.0/8
                      || b[0] == 10                                  // 10/8
                      || b[0] == 127                                 // loopback
@@ -93,6 +99,7 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
         if (ip.AddressFamily == AddressFamily.InterNetworkV6)
         {
             var b = ip.GetAddressBytes();
+
             return !(IPAddress.IPv6Loopback.Equals(ip)
                      || IPAddress.IPv6None.Equals(ip)
                      || ip.IsIPv6LinkLocal

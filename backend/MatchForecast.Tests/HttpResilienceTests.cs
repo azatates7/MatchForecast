@@ -50,6 +50,7 @@ public class HttpResilienceTests
         var services = new ServiceCollection();
         var builder = services.AddHttpClient("test").ConfigurePrimaryHttpMessageHandler(() => stub);
         configure(builder);
+
         return services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>().CreateClient("test");
     }
 
@@ -63,6 +64,7 @@ public class HttpResilienceTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var index = Interlocked.Increment(ref _calls) - 1;
+
             return Task.FromResult(new HttpResponseMessage(statuses[Math.Min(index, statuses.Length - 1)]));
         }
     }

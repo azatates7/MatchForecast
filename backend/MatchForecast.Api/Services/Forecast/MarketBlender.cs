@@ -38,11 +38,13 @@ public static class MarketBlender
     {
         if (projection.FirstHalf is not { } model || odds is not { FirstHalfHome: { } h, FirstHalfDraw: { } d, FirstHalfAway: { } a } || weight <= 0)
             return projection;
+
         double Mix(double m, MarketPrice p) => (1 - weight) * m + weight * p.Probability;
         var (home, draw, away) = (Mix(model.Home, h), Mix(model.Draw, d), Mix(model.Away, a));
         var total = home + draw + away;
         var blended = (home / total, draw / total, away / total);
         var (ph, pd, pa) = PoissonMath.ToPercents(blended);
+
         return projection with
         {
             FirstHalf = blended,
@@ -54,6 +56,7 @@ public static class MarketBlender
     {
         if (model is not { } m || market is null)
             return;
+
         var blended = (1 - weight) * m + weight * market.Probability;
         lines.Add(new MarketLine(key, Percent(m), Percent(market.Probability), Percent(blended), market.AverageOdd));
     }

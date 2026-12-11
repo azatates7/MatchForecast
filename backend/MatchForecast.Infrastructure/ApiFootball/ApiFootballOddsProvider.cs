@@ -67,6 +67,7 @@ public sealed class ApiFootballOddsProvider(
         // bu sürede başlayan maçlar listede "NS" kalıyordu.
         var now = _clock.GetLocalNow();
         await cache.SetAsync(key, list, list.Count == 0 ? CacheTtl : list.Min(m => MatchCacheTtl(m, now)));
+
         return list;
     }
 
@@ -96,6 +97,7 @@ public sealed class ApiFootballOddsProvider(
 
         var match = ParseFixture(items[0]);
         await cache.SetAsync(key, match, MatchCacheTtl(match, _clock.GetLocalNow()));
+
         return match;
     }
 
@@ -108,9 +110,11 @@ public sealed class ApiFootballOddsProvider(
     {
         if (MatchStatus.IsFinished(match.Status))
             return CacheTtl;
+
         var untilKickoff = match.Kickoff - now;
         if (MatchStatus.IsLive(match.Status) || untilKickoff <= LiveCacheTtl)
             return LiveCacheTtl;
+
         return untilKickoff < CacheTtl ? untilKickoff : CacheTtl;
     }
 
@@ -125,6 +129,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"odds?fixture={fixtureId}", ct);
         var odds = MarketOddsParser.Parse(doc.RootElement);
         await cache.SetAsync(key, odds, OddsCacheTtl);
+
         return odds.Bookmakers == 0 ? null : odds;
     }
 
@@ -138,6 +143,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"players/squads?team={teamId}", ct);
         var squad = ParseSquad(doc.RootElement);
         await cache.SetAsync(key, squad, squad.Count == 0 ? EmptySquadCacheTtl : SquadCacheTtl);
+
         return squad;
     }
 
@@ -151,6 +157,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"coachs?team={teamId}", ct);
         var name = ParseCoach(doc.RootElement, teamId);
         await cache.SetAsync(key, new CachedCoach(name), name is null ? EmptySquadCacheTtl : CoachCacheTtl);
+
         return name;
     }
 
@@ -190,6 +197,7 @@ public sealed class ApiFootballOddsProvider(
             if (start is not null && (best.Name is null || string.CompareOrdinal(start, best.Start) > 0))
                 best = (name, start);
         }
+
         return best.Name;
     }
 
@@ -210,6 +218,7 @@ public sealed class ApiFootballOddsProvider(
             return name;
 
         var surname = name[(dot + 2)..].Trim();
+
         return surname.Length == 0 ? name : $"{first} {surname}";
     }
 
@@ -223,6 +232,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", ct);
         var lineups = ParseLineups(doc.RootElement);
         await cache.SetAsync(key, lineups, lineups.Count == 0 ? EmptyLineupCacheTtl : LineupCacheTtl);
+
         return lineups;
     }
 
@@ -239,22 +249,26 @@ public sealed class ApiFootballOddsProvider(
             var team = t.TryGetProperty("team", out var te) && te.ValueKind == JsonValueKind.Object ? OptionalString(te, "name") : null;
             if (string.IsNullOrWhiteSpace(team) || !t.TryGetProperty("startXI", out var xi) || xi.ValueKind != JsonValueKind.Array)
                 continue;
+
             var players = xi.EnumerateArray()
                 .Select(x => x.TryGetProperty("player", out var p) && p.ValueKind == JsonValueKind.Object ? p : default)
                 .Where(p => p.ValueKind == JsonValueKind.Object && OptionalString(p, "name") is { Length: > 0 })
                 .Select(p =>
                 {
                     var id = OptionalInt(p, "id");
+
                     return new LineupPlayer(OptionalString(p, "name")!.Trim(), OptionalInt(p, "number"), LineupPosition(OptionalString(p, "pos")),
                         id, id is { } i ? $"https://media.api-sports.io/football/players/{i}.png" : null);
                 })
                 .ToList();
             if (players.Count != 11)
                 continue;
+
             var coach = t.TryGetProperty("coach", out var c) && c.ValueKind == JsonValueKind.Object ? OptionalString(c, "name")?.Trim() : null;
             result.Add(new TeamLineup(team.Trim(), OptionalString(t, "formation")?.Trim(), players, TeamLineup.Official,
                 string.IsNullOrEmpty(coach) ? null : coach));
         }
+
         return result;
     }
 
@@ -283,6 +297,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={tz}", ct);
         var matches = ParseRecentMatches(doc.RootElement, teamId);
         await cache.SetAsync(key, matches, CacheTtl);
+
         return matches;
     }
 
@@ -302,6 +317,7 @@ public sealed class ApiFootballOddsProvider(
         using var doc = await GetAsync($"fixtures?team={teamId}&next=3&timezone={tz}", ct);
         var matches = ParseNextMatches(doc.RootElement, teamId);
         await cache.SetAsync(key, matches, CacheTtl);
+
         return matches;
     }
 
@@ -319,16 +335,20 @@ public sealed class ApiFootballOddsProvider(
         var result = new List<TeamNextMatch>();
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
             return result;
+
         foreach (var item in response.EnumerateArray())
         {
             if (!item.TryGetProperty("fixture", out var fixture) || !item.TryGetProperty("teams", out var teams))
                 continue;
+
             var status = fixture.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.Object ? OptionalString(st, "short") : null;
             if (status is "PST" or "CANC" or "ABD" or "AWD" or "WO")
                 continue;
+
             var league = item.TryGetProperty("league", out var l) && l.ValueKind == JsonValueKind.Object ? OptionalString(l, "name")?.Trim() ?? "" : "";
             if (league.Contains("Friendlies", StringComparison.OrdinalIgnoreCase))
                 continue;
+
             if (OptionalString(fixture, "date") is not { } dateText || !DateTimeOffset.TryParse(dateText, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None, out var kickoff))
                 continue;
@@ -337,10 +357,12 @@ public sealed class ApiFootballOddsProvider(
             var side = Id("home") == teamId ? "home" : Id("away") == teamId ? "away" : null;
             if (side is null)
                 continue;
+
             var other = side == "home" ? "away" : "home";
             var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
             result.Add(new TeamNextMatch(kickoff, league, OptionalInt(fixture, "id") ?? 0, opponent, side == "home"));
         }
+
         return result.OrderBy(m => m.Kickoff).ToList();
     }
 
@@ -353,17 +375,21 @@ public sealed class ApiFootballOddsProvider(
         var result = new List<TeamRecentMatch>();
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
             return result;
+
         foreach (var item in response.EnumerateArray())
         {
             if (!item.TryGetProperty("fixture", out var fixture) || !item.TryGetProperty("teams", out var teams)
                 || !item.TryGetProperty("goals", out var goals))
                 continue;
+
             var status = fixture.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.Object ? OptionalString(st, "short") : null;
             if (status is not ("FT" or "AET" or "PEN"))
                 continue;
+
             var league = item.TryGetProperty("league", out var l) && l.ValueKind == JsonValueKind.Object ? OptionalString(l, "name")?.Trim() ?? "" : "";
             if (league.Contains("Friendlies", StringComparison.OrdinalIgnoreCase))
                 continue;
+
             if (OptionalString(fixture, "date") is not { } dateText || !DateTimeOffset.TryParse(dateText, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None, out var kickoff))
                 continue;
@@ -372,6 +398,7 @@ public sealed class ApiFootballOddsProvider(
             var side = Id("home") == teamId ? "home" : Id("away") == teamId ? "away" : null;
             if (side is null)
                 continue;
+
             var other = side == "home" ? "away" : "home";
 
             var winner = teams.GetProperty(side).TryGetProperty("winner", out var w) && w.ValueKind is JsonValueKind.True or JsonValueKind.False
@@ -389,6 +416,7 @@ public sealed class ApiFootballOddsProvider(
                 result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp,
                     VenueText(fixture, "city")));
         }
+
         return result.OrderByDescending(m => m.Kickoff).ToList();
     }
 
@@ -411,6 +439,7 @@ public sealed class ApiFootballOddsProvider(
         var stats = ParseStatistics(doc.RootElement, match);
         if (stats is not null)
             await cache.SetAsync(key, stats, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
+
         return stats;
     }
 
@@ -423,12 +452,14 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
             return null;
+
         var teams = response.EnumerateArray().ToList();
         int? TeamId(JsonElement t) => t.TryGetProperty("team", out var team) && team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
         var home = match.HomeTeamId is { } h ? teams.FirstOrDefault(t => TeamId(t) == h) : default;
         var away = match.AwayTeamId is { } a ? teams.FirstOrDefault(t => TeamId(t) == a) : default;
         if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
             (home, away) = (teams[0], teams[1]);
+
         return new MatchStatistics(TeamStats(home), TeamStats(away));
     }
 
@@ -442,6 +473,7 @@ public sealed class ApiFootballOddsProvider(
 
         int? Int(string name) => values.TryGetValue(name, out var v) && v is { } d ? (int)Math.Round(d) : null;
         double? Dbl(string name) => values.TryGetValue(name, out var v) ? v : null;
+
         return new TeamMatchStats(Int("Total Shots"), Int("Shots on Goal"), Int("Ball Possession"), Int("Corner Kicks"),
             Int("Yellow Cards"), Int("Red Cards"), Int("Fouls"), Dbl("expected_goals"));
     }
@@ -479,6 +511,7 @@ public sealed class ApiFootballOddsProvider(
         var ratings = ParsePlayerRatings(doc.RootElement, match, lineups);
         if (ratings is not null && match.Season is { } season)
             ratings = await WithFullNamesAsync(ratings, match, season, ct);
+
         if (ratings is not null)
         {
             try { ratings = ApplyEvents(ratings, await GetEventsAsync(match, ct)); }
@@ -487,7 +520,9 @@ public sealed class ApiFootballOddsProvider(
                 logger.LogWarning(ex, "Events for fixture {FixtureId} could not be loaded; substitution marks are skipped.", match.Id);
             }
         }
+
         await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
+
         return ratings;
     }
 
@@ -504,8 +539,11 @@ public sealed class ApiFootballOddsProvider(
         {
             if (e.Type == MatchEventTypes.Substitution)
             {
-                if (e.RelatedId is { } outId) off.TryAdd(outId, e.Minute);
-                if (e.PlayerId is { } inId) on.TryAdd(inId, e.Minute);
+                if (e.RelatedId is { } outId)
+                    off.TryAdd(outId, e.Minute);
+
+                if (e.PlayerId is { } inId)
+                    on.TryAdd(inId, e.Minute);
             }
             else if (e.Type is MatchEventTypes.RedCard or MatchEventTypes.SecondYellow && e.PlayerId is { } redId)
                 sentOff.Add(redId);
@@ -521,6 +559,7 @@ public sealed class ApiFootballOddsProvider(
                 SentOff = p.SentOff || sentOff.Contains(id)
             })
             .ToList();
+
         return ratings with { Home = Mark(ratings.Home), Away = Mark(ratings.Away) };
     }
 
@@ -531,17 +570,21 @@ public sealed class ApiFootballOddsProvider(
         {
             if (teamId is not { } id || !players.Any(p => p.PlayerId is not null))
                 return players;
+
             try
             {
                 var names = await GetPlayerNamesAsync(id, season, ct);
+
                 return players.Select(p => p.PlayerId is { } pid && names.TryGetValue(pid, out var full) ? p with { Name = full } : p).ToList();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Player names for team {TeamId} could not be loaded; abbreviated names are kept.", id);
+
                 return players;
             }
         }
+
         return ratings with { Home = await Expand(ratings.Home, match.HomeTeamId), Away = await Expand(ratings.Away, match.AwayTeamId) };
     }
 
@@ -569,6 +612,7 @@ public sealed class ApiFootballOddsProvider(
                 break;
         }
         await cache.SetAsync(key, names, names.Count == 0 ? TimeSpan.FromDays(1) : SquadCacheTtl);
+
         return names;
     }
 
@@ -596,6 +640,7 @@ public sealed class ApiFootballOddsProvider(
                 break;
         }
         await cache.SetAsync(key, stats, stats.Count == 0 ? TimeSpan.FromDays(1) : TimeSpan.FromHours(12));
+
         return stats;
     }
 
@@ -609,6 +654,7 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
             yield break;
+
         foreach (var item in response.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("player", out var p) || p.ValueKind != JsonValueKind.Object
@@ -624,6 +670,7 @@ public sealed class ApiFootballOddsProvider(
                 if (s.ValueKind != JsonValueKind.Object || !s.TryGetProperty("team", out var t) || t.ValueKind != JsonValueKind.Object
                     || OptionalInt(t, "id") != teamId)
                     continue;
+
                 var games = s.TryGetProperty("games", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
                 var goalStats = s.TryGetProperty("goals", out var gl) && gl.ValueKind == JsonValueKind.Object ? gl : default;
                 var played = games.ValueKind == JsonValueKind.Object ? OptionalInt(games, "appearences") ?? 0 : 0;
@@ -639,16 +686,19 @@ public sealed class ApiFootballOddsProvider(
                         rated += played;
                     }
                 }
+
                 if (goalStats.ValueKind == JsonValueKind.Object)
                 {
                     goals += OptionalInt(goalStats, "total") ?? 0;
                     assists += OptionalInt(goalStats, "assists") ?? 0;
                 }
+
                 if (s.TryGetProperty("tackles", out var tk) && tk.ValueKind == JsonValueKind.Object)
                 {
                     tackles += OptionalInt(tk, "total") ?? 0;
                     interceptions += OptionalInt(tk, "interceptions") ?? 0;
                 }
+
                 if (s.TryGetProperty("dribbles", out var dr) && dr.ValueKind == JsonValueKind.Object)
                     dribbles += OptionalInt(dr, "success") ?? 0;
             }
@@ -663,10 +713,12 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
             yield break;
+
         foreach (var item in response.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("player", out var p) || p.ValueKind != JsonValueKind.Object)
                 continue;
+
             if (OptionalInt(p, "id") is { } id && CoachName(OptionalString(p, "name"), OptionalString(p, "firstname")) is { } name)
                 yield return (id, name);
         }
@@ -685,14 +737,17 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
             return null;
+
         var teams = response.EnumerateArray().ToList();
         int? TeamId(JsonElement t) => t.TryGetProperty("team", out var team) && team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
         var home = match.HomeTeamId is { } h ? teams.FirstOrDefault(t => TeamId(t) == h) : default;
         var away = match.AwayTeamId is { } a ? teams.FirstOrDefault(t => TeamId(t) == a) : default;
         if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
             (home, away) = (teams[0], teams[1]);
+
         var (homePlayers, homeFormation) = Ordered(TeamRatings(home), lineups?.FirstOrDefault(l => l.Team == match.HomeTeam));
         var (awayPlayers, awayFormation) = Ordered(TeamRatings(away), lineups?.FirstOrDefault(l => l.Team == match.AwayTeam));
+
         return homePlayers.Count == 0 && awayPlayers.Count == 0
             ? null
             : new MatchPlayerRatings(homePlayers, awayPlayers, homeFormation, awayFormation);
@@ -717,6 +772,7 @@ public sealed class ApiFootballOddsProvider(
         starters = fromLineup ? starters.OrderBy(p => order[p.PlayerId!.Value]) : starters.OrderBy(p => PositionRank(p.Position));
         var subs = players.Where(p => !IsStarter(p)).Select(p => p with { Substitute = true })
             .OrderByDescending(p => p.Minutes ?? 0).ThenBy(p => PositionRank(p.Position));
+
         return (starters.Concat(subs).ToList(), fromLineup ? lineup!.Formation : null);
     }
 
@@ -734,12 +790,14 @@ public sealed class ApiFootballOddsProvider(
         var list = new List<PlayerRating>();
         if (!team.TryGetProperty("players", out var players) || players.ValueKind != JsonValueKind.Array)
             return list;
+
         foreach (var p in players.EnumerateArray())
         {
             var player = p.TryGetProperty("player", out var pl) && pl.ValueKind == JsonValueKind.Object ? pl : default;
             var stats = p.TryGetProperty("statistics", out var st) && st.ValueKind == JsonValueKind.Array && st.GetArrayLength() > 0 ? st[0] : default;
             if (player.ValueKind != JsonValueKind.Object || stats.ValueKind != JsonValueKind.Object)
                 continue;
+
             var games = stats.TryGetProperty("games", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
             var goals = stats.TryGetProperty("goals", out var gl) && gl.ValueKind == JsonValueKind.Object ? gl : default;
             var name = OptionalString(player, "name");
@@ -748,14 +806,17 @@ public sealed class ApiFootballOddsProvider(
             var rating = games.ValueKind == JsonValueKind.Object && games.TryGetProperty("rating", out var r) ? StatNumber(r) : null;
             if (rating is <= 0)
                 rating = null;
+
             if (string.IsNullOrWhiteSpace(name) || games.ValueKind != JsonValueKind.Object || rating is null && OptionalInt(games, "minutes") is not > 0)
                 continue;
+
             bool Flag(string field) => games.TryGetProperty(field, out var f) && f.ValueKind == JsonValueKind.True;
             list.Add(new PlayerRating(OptionalInt(player, "id"), name, OptionalString(player, "photo"), RatingPosition(OptionalString(games, "position")),
                 OptionalInt(games, "number"), OptionalInt(games, "minutes"), rating is { } value ? Math.Round(value, 1) : null, Flag("substitute"), Flag("captain"),
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "total") ?? 0 : 0,
                 goals.ValueKind == JsonValueKind.Object ? OptionalInt(goals, "assists") ?? 0 : 0));
         }
+
         return list;
     }
 
@@ -771,6 +832,7 @@ public sealed class ApiFootballOddsProvider(
             await cache.RemoveAsync(CacheKeys.Fixture(match.Id));
             match = await GetMatchAsync(match.Id, ct) ?? match;
         }
+
         if (match.LeagueId is not { } league || match.Season is not { } season)
             return null;
 
@@ -782,6 +844,7 @@ public sealed class ApiFootballOddsProvider(
             cached = ParseStandingGroups(doc.RootElement);
             await cache.SetAsync(key, cached, StandingsCacheTtl);
         }
+
         return PickGroup(cached, match);
     }
 
@@ -796,7 +859,9 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() == 0
             || !response[0].TryGetProperty("league", out var league) || league.ValueKind != JsonValueKind.Object)
+
             return new CachedStandings("", []);
+
         var groups = new List<StandingGroup>();
         if (league.TryGetProperty("standings", out var standings) && standings.ValueKind == JsonValueKind.Array)
             foreach (var group in standings.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.Array))
@@ -805,6 +870,7 @@ public sealed class ApiFootballOddsProvider(
                 if (rows.Count > 0)
                     groups.Add(new StandingGroup(group.EnumerateArray().Select(e => OptionalString(e, "group")).FirstOrDefault(x => x is not null), rows));
             }
+
         return new CachedStandings(OptionalString(league, "name") ?? "", groups);
     }
 
@@ -812,7 +878,9 @@ public sealed class ApiFootballOddsProvider(
     {
         if (e.ValueKind != JsonValueKind.Object || OptionalInt(e, "rank") is not { } rank
             || !e.TryGetProperty("team", out var team) || team.ValueKind != JsonValueKind.Object || OptionalString(team, "name") is not { } name)
+
             return null;
+
         var all = e.TryGetProperty("all", out var a) && a.ValueKind == JsonValueKind.Object ? a : default;
         var goals = all.ValueKind == JsonValueKind.Object && all.TryGetProperty("goals", out var g) && g.ValueKind == JsonValueKind.Object ? g : default;
         int Num(JsonElement parent, string field) => parent.ValueKind == JsonValueKind.Object ? OptionalInt(parent, field) ?? 0 : 0;
@@ -820,9 +888,12 @@ public sealed class ApiFootballOddsProvider(
         {
             if (!e.TryGetProperty(field, out var v) || v.ValueKind != JsonValueKind.Object || OptionalInt(v, "played") is not { } played)
                 return null;
+
             var vg = v.TryGetProperty("goals", out var x) && x.ValueKind == JsonValueKind.Object ? x : default;
+
             return new VenueRecord(played, Num(vg, "for"), Num(vg, "against"));
         }
+
         return new StandingRow(rank, OptionalInt(team, "id"), name, OptionalString(team, "logo"),
             Num(all, "played"), Num(all, "win"), Num(all, "draw"), Num(all, "lose"), Num(goals, "for"), Num(goals, "against"),
             OptionalInt(e, "goalsDiff") ?? 0, OptionalInt(e, "points") ?? 0,
@@ -846,9 +917,11 @@ public sealed class ApiFootballOddsProvider(
         {
             if (m.HomeGoals is not { } hg || m.AwayGoals is not { } ag)
                 continue;
+
             int home = Index(m.HomeTeamId, m.HomeTeam), away = Index(m.AwayTeamId, m.AwayTeam);
             if (home < 0 || away < 0 || home == away)
                 continue;
+
             rows[home] = WithResult(rows[home], hg, ag, m.AwayTeam, m.Elapsed);
             rows[away] = WithResult(rows[away], ag, hg, m.HomeTeam, m.Elapsed);
             applied = true;
@@ -861,6 +934,7 @@ public sealed class ApiFootballOddsProvider(
             .OrderByDescending(r => r.Points).ThenByDescending(r => r.GoalsDiff).ThenByDescending(r => r.GoalsFor).ThenBy(r => r.Rank)
             .Select((r, i) => r with { Rank = i + 1, Description = zones.GetValueOrDefault(i + 1), RankChange = r.Rank - (i + 1) })
             .ToList();
+
         return standings with { Rows = ordered, Live = true };
     }
 
@@ -893,7 +967,9 @@ public sealed class ApiFootballOddsProvider(
         var group = standings.Groups.FirstOrDefault(Has) ?? standings.Groups.FirstOrDefault();
         if (group is null || group.Rows.Count < 2)
             return null;
+
         var name = group.Name is { } n && !RepeatsLeague(n, standings.League) ? n : null;
+
         return new LeagueStandings(standings.League, name, group.Rows);
     }
 
@@ -910,6 +986,7 @@ public sealed class ApiFootballOddsProvider(
         static HashSet<string> Words(string s) =>
             s.Split([' ', '-', '/'], StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()).ToHashSet();
         var words = Words(group);
+
         return words.Count > 0 && words.IsSubsetOf(Words(league));
     }
 
@@ -945,8 +1022,10 @@ public sealed class ApiFootballOddsProvider(
                 logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; substitutions use the default order.", match.Id);
             }
         }
+
         var events = ParseEvents(doc.RootElement, match, lineups);
         await cache.SetAsync(key, events, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
+
         return events;
     }
 
@@ -985,6 +1064,7 @@ public sealed class ApiFootballOddsProvider(
                 var side = teamId is not null && match.HomeTeamId is not null
                     ? teamId == match.HomeTeamId ? "home" : teamId == match.AwayTeamId ? "away" : null
                     : teamName == match.HomeTeam ? "home" : teamName == match.AwayTeam ? "away" : null;
+
                 return (x.index, Elapsed: time.ValueKind == JsonValueKind.Object ? OptionalInt(time, "elapsed") : null,
                     Extra: time.ValueKind == JsonValueKind.Object ? OptionalInt(time, "extra") : null, Side: side,
                     Type: OptionalString(x.e, "type") ?? "", Detail: OptionalString(x.e, "detail") ?? "",
@@ -1023,8 +1103,12 @@ public sealed class ApiFootballOddsProvider(
                     var pitch = onPitch[side];
                     bool playerOn = x.Player.Id is { } pid && pitch.Contains(pid), assistOn = x.Assist.Id is { } aid && pitch.Contains(aid);
                     var (playerIn, playerOut) = assistOn && !playerOn ? (x.Player, x.Assist) : (x.Assist, x.Player);
-                    if (playerOut.Id is { } outId) pitch.Remove(outId);
-                    if (playerIn.Id is { } inId) pitch.Add(inId);
+                    if (playerOut.Id is { } outId)
+                        pitch.Remove(outId);
+
+                    if (playerIn.Id is { } inId)
+                        pitch.Add(inId);
+
                     events.Add(new MatchEvent(minute, x.Extra, side, MatchEventTypes.Substitution, playerIn.Name, playerIn.Id, playerOut.Name, playerOut.Id));
                     break;
                 case "var":
@@ -1032,6 +1116,7 @@ public sealed class ApiFootballOddsProvider(
                     break;
             }
         }
+
         return WithScores(events, match);
     }
 
@@ -1052,20 +1137,25 @@ public sealed class ApiFootballOddsProvider(
                 if (e.Type is MatchEventTypes.Goal or MatchEventTypes.PenaltyGoal or MatchEventTypes.OwnGoal)
                 {
                     var forHome = e.Side == "home" ^ (e.Type == MatchEventTypes.OwnGoal && ownGoalForOpponent);
-                    if (forHome) home++; else away++;
+                    if (forHome)
+                        home++; else away++;
+
                     result.Add(e with { Score = $"{home}-{away}" });
                 }
                 else
                     result.Add(e);
             }
             final = (home, away);
+
             return result;
         }
 
         var forOpponent = Apply(true, out var finalA);
         if (match.HomeGoals is not { } h || match.AwayGoals is not { } w || finalA == (h, w))
             return forOpponent;
+
         var forOwnTeam = Apply(false, out var finalB);
+
         return finalB == (h, w) ? forOwnTeam : forOpponent;
     }
 
@@ -1106,9 +1196,11 @@ public sealed class ApiFootballOddsProvider(
     {
         if (string.IsNullOrEmpty(text) || text.IndexOfAny(MojibakeMarkers) < 0 || text.Any(c => c > 0xFF))
             return text;
+
         try
         {
             var repaired = StrictUtf8.GetString(System.Text.Encoding.Latin1.GetBytes(text));
+
             return repaired.Length < text.Length ? repaired : text;
         }
         catch (System.Text.DecoderFallbackException)
@@ -1137,6 +1229,7 @@ public sealed class ApiFootballOddsProvider(
             logger.LogWarning("API-Football error for {Path}: {Errors}", path, msg);
             throw known ?? new ForecastException(Lang.T($"API-Football hatası: {msg}", $"API-Football error: {msg}"));
         }
+
         return doc;
     }
 
@@ -1151,21 +1244,25 @@ public sealed class ApiFootballOddsProvider(
     {
         if (errors.ValueKind != JsonValueKind.Object)
             return null;
+
         if (errors.TryGetProperty("plan", out _))
             return new ForecastException(Lang.T(
                 "Bu tarihin maçları API-Football planında açık değil; yalnızca yakın tarihler görüntülenebilir.",
                 "Matches for this date are not available on the API-Football plan; only nearby dates can be viewed."),
                 StatusCodes.Status400BadRequest);
+
         if (errors.TryGetProperty("requests", out _))
             return new ForecastException(Lang.T(
                 "API-Football günlük istek kotası doldu; maç listesi kota yenilenince tekrar alınabilir.",
                 "The API-Football daily request quota is exhausted; matches can be loaded again once it resets."),
                 StatusCodes.Status429TooManyRequests);
+
         if (errors.TryGetProperty("rateLimit", out _))
             return new ForecastException(Lang.T(
                 "API-Football'a kısa sürede çok fazla istek gönderildi; biraz sonra tekrar deneyin.",
                 "Too many requests were sent to API-Football in a short time; please try again shortly."),
                 StatusCodes.Status429TooManyRequests);
+
         return null;
     }
 
@@ -1187,6 +1284,7 @@ public sealed class ApiFootballOddsProvider(
         // İlk yarı skoru: score.halftime (ilk yarı bitmeden null).
         var halftime = item.TryGetProperty("score", out var sc) && sc.ValueKind == JsonValueKind.Object
                        && sc.TryGetProperty("halftime", out var ht) && ht.ValueKind == JsonValueKind.Object ? ht : default;
+
         return new MatchSummary(
             fixture.GetProperty("id").GetInt32(),
             DateTimeOffset.Parse(fixture.GetProperty("date").GetString()!, CultureInfo.InvariantCulture),
@@ -1217,10 +1315,13 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!fixture.TryGetProperty("venue", out var v) || v.ValueKind != JsonValueKind.Object
             || !v.TryGetProperty(field, out var f) || f.ValueKind != JsonValueKind.String)
+
             return null;
+
         var text = f.GetString()!.Trim();
         if (field == "city")
             text = text.Split(',', 2)[0].Trim();
+
         return text.Length == 0 ? null : text;
     }
 
@@ -1229,7 +1330,9 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!fixture.TryGetProperty("referee", out var r) || r.ValueKind != JsonValueKind.String)
             return null;
+
         var name = r.GetString()!.Split(',', 2)[0].Trim();
+
         return name.Length == 0 ? null : name;
     }
 
@@ -1238,7 +1341,9 @@ public sealed class ApiFootballOddsProvider(
     {
         if (!fixture.TryGetProperty("referee", out var r) || r.ValueKind != JsonValueKind.String)
             return null;
+
         var parts = r.GetString()!.Split(',', 2);
+
         return parts.Length == 2 ? CountryCodes.FromName(parts[1]) : null;
     }
 

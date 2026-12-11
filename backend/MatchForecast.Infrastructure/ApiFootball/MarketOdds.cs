@@ -48,6 +48,7 @@ public static class MarketOddsParser
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() == 0)
             return MarketOdds.Empty;
+
         if (!response[0].TryGetProperty("bookmakers", out var bookmakers) || bookmakers.ValueKind != JsonValueKind.Array)
             return MarketOdds.Empty;
 
@@ -91,9 +92,12 @@ public static class MarketOddsParser
                 v.TryGetProperty("value", out var name) && string.Equals(name.ToString(), names[i], StringComparison.OrdinalIgnoreCase));
             if (match.ValueKind != JsonValueKind.Object || !match.TryGetProperty("odd", out var oddEl)
                 || !double.TryParse(oddEl.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var odd) || odd <= 1)
+
                 return null;
+
             odds[i] = odd;
         }
+
         return odds;
     }
 
@@ -106,7 +110,9 @@ public static class MarketOddsParser
 
         public void Add(double[]? odds)
         {
-            if (odds is null) return;
+            if (odds is null)
+                return;
+
             var implied = odds.Select(o => 1 / o).ToArray();
             var total = implied.Sum();
             for (var i = 0; i < odds.Length; i++)

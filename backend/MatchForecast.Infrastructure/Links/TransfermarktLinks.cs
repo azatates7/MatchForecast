@@ -51,6 +51,7 @@ public static class TransfermarktLinks
         var plain = NameKey(name);
         var german = NameKey((name ?? "").Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue")
             .Replace("Ä", "Ae").Replace("Ö", "Oe").Replace("Ü", "Ue").Replace("ß", "ss"));
+
         return german == plain ? [plain] : [plain, german];
     }
 
@@ -64,12 +65,14 @@ public static class TransfermarktLinks
     {
         if (key.Length < 3)
             return null;
+
         var list = candidates.ToList();
         var exact = list.Where(c => c.NameKey == key).ToList();
         var pool = exact.Count > 0
             ? exact
             : list.Where(c => c.NameKey.StartsWith(key + " ", StringComparison.Ordinal)
                               && !c.NameKey[(key.Length + 1)..].Split(' ').Any(NotFirstTeam.Contains)).ToList();
+
         return pool.Count == 0 ? null : pool.Min(c => c.TransfermarktId);
     }
 
@@ -82,12 +85,14 @@ public static class TransfermarktLinks
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
                 continue;
+
             if (char.IsAsciiLetterOrDigit(c))
                 sb.Append(char.ToLowerInvariant(c));
             else if (sb.Length > 0 && sb[^1] != '-')
                 sb.Append('-');
         }
         var slug = sb.ToString().Trim('-');
+
         return slug.Length == 0 ? "-" : slug;
     }
 }

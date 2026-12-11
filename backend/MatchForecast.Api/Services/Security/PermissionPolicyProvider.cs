@@ -31,6 +31,7 @@ public static class PermissionPolicy
     {
         if (user.IsInRole(RoleNames.Admin))
             return user.HasClaim(c => c.Type == JwtTokenService.TwoFactorClaimType);
+
         return user.HasClaim(JwtTokenService.PermissionClaimType, key);
     }
 

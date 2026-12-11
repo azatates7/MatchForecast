@@ -36,6 +36,7 @@ public static class MatchDay
     public static (DateTime From, DateTime To) RunWindow(DateOnly day)
     {
         var start = day.ToDateTime(TimeOnly.MinValue) - Lead;
+
         return (start, start.AddDays(1));
     }
 
@@ -58,6 +59,7 @@ public static class MatchDay
         var at = now ?? IstanbulTime.Now;
         if (!IsCarryOverWindow(day, at))
             return [];
+
         try
         {
             return (await odds.GetMatchesAsync(day.AddDays(-1), ct)).Where(m => IsCarriedOver(m, at)).ToList();
@@ -76,7 +78,9 @@ public static class MatchDay
         var carried = await CarriedOverAsync(odds, day, ct, now);
         if (carried.Count == 0)
             return list;
+
         var ids = list.Select(m => m.Id).ToHashSet();
+
         return [.. carried.Where(m => !ids.Contains(m.Id)), .. list];
     }
 }

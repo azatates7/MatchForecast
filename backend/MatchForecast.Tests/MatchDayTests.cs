@@ -21,6 +21,7 @@ public class MatchDayTests
         var odds = new Mock<IOddsProvider>();
         odds.Setup(o => o.GetMatchesAsync(Yesterday, It.IsAny<CancellationToken>())).ReturnsAsync(yesterday);
         odds.Setup(o => o.GetMatchesAsync(Today, It.IsAny<CancellationToken>())).ReturnsAsync(today);
+
         return odds;
     }
 

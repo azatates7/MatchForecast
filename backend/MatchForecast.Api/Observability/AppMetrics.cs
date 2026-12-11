@@ -41,8 +41,10 @@ public static class AppMetrics
         AiDuration.Record(duration.TotalSeconds, p, new("purpose", purpose), new("outcome", success ? "ok" : "error"));
         if (inputTokens is > 0)
             AiTokens.Add(inputTokens.Value, p, new("direction", "input"));
+
         if (outputTokens is > 0)
             AiTokens.Add(outputTokens.Value, p, new("direction", "output"));
+
         if (costUsd > 0)
             AiCost.Add((double)costUsd, p);
     }

@@ -49,6 +49,7 @@ public class GoogleIdTokenValidator(IOptions<AuthOptions> options)
             return null;
 
         var emailVerified = string.Equals(Claim("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
+
         return new GoogleUser(subject, email, emailVerified, Claim("name"));
     }
 }

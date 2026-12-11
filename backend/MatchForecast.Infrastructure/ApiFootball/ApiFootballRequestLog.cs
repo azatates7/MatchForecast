@@ -46,11 +46,14 @@ public sealed class ApiFootballRequestLog
         var at = body.IndexOf("\"errors\":"u8);
         if (at < 0)
             return null;
+
         var rest = body[(at + 9)..].TrimStart(" \t\r\n"u8);
         if (rest.StartsWith("[]"u8) || rest.StartsWith("{}"u8) || rest.Length == 0)
             return null;
+
         var end = rest.IndexOfAny("]}"u8);
         var value = end < 0 ? rest : rest[..(end + 1)];
+
         return Encoding.UTF8.GetString(value[..Math.Min(value.Length, MaxText)]);
     }
 }
@@ -89,6 +92,7 @@ public sealed class ApiFootballRequestLogWriter(ApiFootballRequestLog log, IServ
     {
         if (batch.Count == 0)
             return;
+
         try
         {
             using var scope = scopes.CreateScope();

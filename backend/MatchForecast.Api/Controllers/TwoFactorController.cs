@@ -34,12 +34,14 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
     {
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
+
         if (user.TwoFactorEnabled)
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
                 "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again."));
 
         var setup = twoFactor.Setup(user);
         await db.SaveChangesAsync(ct);
+
         return setup;
     }
 
@@ -55,6 +57,7 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
             return InvalidCode();
 
         await db.SaveChangesAsync(ct);
+
         return new TwoFactorRecoveryCodesResponse(codes);
     }
 
@@ -64,16 +67,19 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
     {
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
+
         // Admin için 2FA zorunlu; kapatılamaz. (Telefonu kaybeden Admin'in 2FA'sını başka bir yönetici sıfırlar.)
         if (await db.Users.Where(x => x.Id == user.Id).AnyAsync(AdminGuard.IsAdmin, ct))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                 "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
                 "Two-step verification is mandatory for admin accounts and cannot be turned off."));
+
         if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
 
         TwoFactorService.Disable(user);
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -83,11 +89,13 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
     {
         if (await CurrentUserAsync(ct) is not { } user)
             return NotFound();
+
         if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
 
         var codes = TwoFactorService.NewRecoveryCodes(user);
         await db.SaveChangesAsync(ct);
+
         return new TwoFactorRecoveryCodesResponse(codes);
     }
 

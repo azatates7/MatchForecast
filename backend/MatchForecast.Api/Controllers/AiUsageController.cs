@@ -105,6 +105,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
 
         var requests = endpoints.Sum(x => x.Requests);
         var average = requests == 0 ? 0 : (int)Math.Round(endpoints.Sum(x => (double)x.AverageDurationMs * x.Requests) / requests);
+
         return new ApiFootballRequestsResponse(requests, endpoints.Sum(x => x.Failures), average, endpoints, daily, recent);
     }
 }

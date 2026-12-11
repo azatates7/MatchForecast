@@ -41,6 +41,7 @@ public sealed class FavoriteNotificationWorker(
         if (!options.Value.Enabled)
         {
             logger.LogInformation("Favori maç bildirimleri kapalı (Push:PublicKey / Push:PrivateKey boş).");
+
             return;
         }
 
@@ -66,6 +67,7 @@ public sealed class FavoriteNotificationWorker(
             var lease = await locks.AcquireAsync(CacheKeys.FavoriteNotifyRunning, RunningTtl, failOpen: true, ct);
             if (!lease.Acquired)
                 return;
+
             try
             {
                 var sent = await ScanAsync(services.GetRequiredService<AppDbContext>(), services.GetRequiredService<IOddsProvider>(),
@@ -161,6 +163,7 @@ public sealed class FavoriteNotificationWorker(
         var sent = 0;
         foreach (var o in outgoing)
             sent += await notifier.NotifyAsync(o.UserIds, o.Message, ct);
+
         return sent;
     }
 
@@ -184,6 +187,7 @@ public sealed class FavoriteNotificationWorker(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Favorite notifications: lineups of fixture {Id} could not be loaded.", fixtureId);
+
             return false;
         }
     }
@@ -192,6 +196,7 @@ public sealed class FavoriteNotificationWorker(
     {
         var time = TimeZoneInfo.ConvertTime(match.Kickoff, IstanbulTime.Zone).ToString("HH:mm", CultureInfo.InvariantCulture);
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
+
         return En(lang)
             ? new PushMessage("Lineups announced", $"{teams}: starting XIs are out. Kick-off {time}.", Url(match), $"match-{match.Id}-lineups")
             : new PushMessage("Kadrolar açıklandı", $"{teams}: ilk 11'ler belli oldu. Başlama {time}.", Url(match), $"match-{match.Id}-lineups");
@@ -200,6 +205,7 @@ public sealed class FavoriteNotificationWorker(
     public static PushMessage KickoffMessage(MatchSummary match, string lang)
     {
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
+
         return En(lang)
             ? new PushMessage("Kick-off", $"{teams} has started.", Url(match), $"match-{match.Id}-kickoff")
             : new PushMessage("Maç başladı", $"{teams} maçı başladı.", Url(match), $"match-{match.Id}-kickoff");

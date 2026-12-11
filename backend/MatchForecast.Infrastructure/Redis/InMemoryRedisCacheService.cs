@@ -17,12 +17,14 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
     public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null)
     {
         _store[key] = JsonSerializer.Serialize(value);
+
         return Task.CompletedTask;
     }
 
     public Task RemoveAsync(string key)
     {
         _store.TryRemove(key, out _);
+
         return Task.CompletedTask;
     }
 
@@ -34,12 +36,14 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
     public Task<LockHandle> AcquireLockAsync(string key, TimeSpan ttl)
     {
         var token = Guid.NewGuid().ToString("N");
+
         return Task.FromResult(_store.TryAdd(key, JsonSerializer.Serialize(token)) ? new LockHandle(true, token) : LockHandle.Busy);
     }
 
     public Task ReleaseLockAsync(string key, string token)
     {
         _store.TryRemove(new KeyValuePair<string, string>(key, JsonSerializer.Serialize(token)));
+
         return Task.CompletedTask;
     }
 
@@ -48,6 +52,7 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
         lock (_sets)
         {
             (bool Contains, long Count)? info = _sets.TryGetValue(key, out var set) ? (set.Contains(member), (long)set.Count) : (false, 0L);
+
             return Task.FromResult(info);
         }
     }
@@ -58,8 +63,10 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
         {
             if (!_sets.TryGetValue(key, out var set))
                 _sets[key] = set = new HashSet<string>();
+
             set.Add(member);
         }
+
         return Task.CompletedTask;
     }
 
@@ -70,6 +77,7 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
             var now = DateTimeOffset.UtcNow;
             var entry = _windows.TryGetValue(key, out var e) && e.ResetAt > now ? e : (0, now + window);
             _windows[key] = entry = (entry.Count + 1, entry.ResetAt);
+
             return Task.FromResult<(long Count, TimeSpan Remaining)?>((entry.Count, entry.ResetAt - now));
         }
     }
@@ -79,6 +87,7 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
         long count = _store.Count + _sets.Count;
         _store.Clear();
         lock (_sets) _sets.Clear();
+
         return Task.FromResult(count);
     }
 }

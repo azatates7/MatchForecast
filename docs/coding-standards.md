@@ -55,6 +55,26 @@ public sealed class GeminiAbsenceResearcher(...)
 - Dosya kapsamlı namespace: `namespace MatchForecast.Api.Services.Forecast;`
 - `using`: `System` önce, alfabetik; gereksiz `using` bırakılmaz.
 - Süslü parantez yeni satırda (Allman); tek satırlık `if` gövdesinde süslü parantez zorunlu değil.
+- **if / else / return yazımı** (`scripts/csharp-layout.py` denetler, `--apply` mevcut kodu düzeltir; `check.sh` çalıştırır):
+  - `if`, `else if` ve `else` gövdesi kendi satırındadır: `if (x) return;` yazılmaz.
+  - `if` / `else` zinciri bittikten sonra aynı girintide başka bir deyim geliyorsa araya bir boş satır konur.
+  - `return`'den önce aynı girintide başka bir deyim varsa araya bir boş satır konur (bloğun ilk satırıysa, öncesinde yorum
+    ya da `case` etiketi varsa ve tek satırlık `if` / `else` gövdesiyse konmaz).
+
+  ```csharp
+  if (updated is null)
+      return;
+
+  if (RecentForm.NextMatch(next, match) is { } nextMatch)
+      updated = updated with { NextMatch = nextMatch };
+
+  if (i >= 0)
+      form[i] = updated;
+  else
+      form.Insert(0, updated);
+
+  return form;
+  ```
 - Satır sonunda boşluk yok, dosya sonunda yeni satır var, girinti 4 boşluk (frontend ve yapılandırma 2).
 - Adlandırma: private alan `_camelCase`, sabit ve `static readonly` `PascalCase`, async metot `...Async`
   (controller eylemleri ve testler hariç).

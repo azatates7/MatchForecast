@@ -127,6 +127,7 @@ public sealed class ForecastPersistenceConsumer(
         {
             logger.LogError(ex, "Invalid forecast message at {Offset}; moving to DLQ.", result.TopicPartitionOffset);
             await SendToDlqAsync(result, ex, ct);
+
             return;
         }
 
@@ -135,6 +136,7 @@ public sealed class ForecastPersistenceConsumer(
             try
             {
                 await persist();
+
                 return;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -143,6 +145,7 @@ public sealed class ForecastPersistenceConsumer(
                 {
                     logger.LogError(ex, "Forecast message for fixture {FixtureId} could not be saved after {Attempts} attempts; moving to DLQ.", fixtureId, attempt);
                     await SendToDlqAsync(result, ex, ct);
+
                     return;
                 }
 
@@ -156,6 +159,7 @@ public sealed class ForecastPersistenceConsumer(
     {
         var view = JsonSerializer.Deserialize<ForecastView>(json, KafkaClientFactory.JsonOptions)
                    ?? throw new JsonException("Empty forecast view message.");
+
         return view.FixtureId > 0 ? view : throw new JsonException("Forecast view message has no fixture id.");
     }
 
@@ -186,9 +190,11 @@ public sealed class ForecastPersistenceConsumer(
         string? Read(string name) => headers is not null && headers.TryGetLastBytes(name, out var b) ? Encoding.UTF8.GetString(b) : null;
         if (!Guid.TryParse(Read(KafkaClientFactory.RequestIdHeader), out var id))
             return null;
+
         var at = DateTimeOffset.TryParse(Read(KafkaClientFactory.RequestedAtHeader), System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.RoundtripKind, out var parsed) ? parsed : DateTimeOffset.Now;
         var kind = Enum.TryParse<ForecastRequestKind>(Read(KafkaClientFactory.RequestKindHeader), out var k) ? k : ForecastRequestKind.Generated;
+
         return new ForecastRequestInfo(id, Read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at, kind);
     }
 
@@ -240,6 +246,7 @@ public sealed class ForecastPersistenceConsumer(
                         new TopicSpecification { Name = _opt.ForecastGeneratedDlqTopic, NumPartitions = 1, ReplicationFactor = _opt.TopicReplicationFactor }
                     ],
                     new CreateTopicsOptions { RequestTimeout = TimeSpan.FromSeconds(10) });
+
                 return;
             }
             catch (CreateTopicsException ex) when (ex.Results.All(r => r.Error.Code is ErrorCode.NoError or ErrorCode.TopicAlreadyExists))
@@ -259,6 +266,7 @@ public sealed class ForecastPersistenceConsumer(
     {
         if (result is null)
             return;
+
         try
         {
             consumer.Seek(result.TopicPartitionOffset);

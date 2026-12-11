@@ -14,6 +14,7 @@ public sealed class RedisHealthCheck(IConnectionMultiplexer redis) : IHealthChec
         try
         {
             var latency = await redis.GetDatabase().PingAsync();
+
             return HealthCheckResult.Healthy($"Ping {latency.TotalMilliseconds:0} ms.");
         }
         catch (Exception ex)

@@ -68,11 +68,13 @@ public sealed class RedisCacheService(
         try
         {
             var value = await Database.StringGetAsync(Prefixed(key));
+
             return value.HasValue ? JsonSerializer.Deserialize<T>(value.ToString()) : default;
         }
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis read failed for key {Key}; falling back to source.", key);
+
             return default;
         }
     }
@@ -103,6 +105,7 @@ public sealed class RedisCacheService(
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis exists check failed for key {Key}.", key);
+
             return false;
         }
     }
@@ -116,6 +119,7 @@ public sealed class RedisCacheService(
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis lock failed for key {Key}.", key);
+
             return false;
         }
     }
@@ -131,6 +135,7 @@ public sealed class RedisCacheService(
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis lock acquire failed for key {Key}; continuing without it.", key);
+
             return LockHandle.Unavailable;
         }
     }
@@ -154,11 +159,13 @@ public sealed class RedisCacheService(
             var db = Database;
             var contains = db.SetContainsAsync(Prefixed(key), member);
             var count = db.SetLengthAsync(Prefixed(key));
+
             return (await contains, await count);
         }
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis set read failed for key {Key}.", key);
+
             return null;
         }
     }
@@ -200,7 +207,9 @@ public sealed class RedisCacheService(
             await foreach (var key in server.KeysAsync(database.Database, pattern, ScanPageSize))
             {
                 batch.Add(key);
-                if (batch.Count < ScanPageSize) continue;
+                if (batch.Count < ScanPageSize)
+                    continue;
+
                 deleted += await database.KeyDeleteAsync(batch.ToArray());
                 batch.Clear();
             }
@@ -210,6 +219,7 @@ public sealed class RedisCacheService(
         }
 
         logger.LogInformation("Cache cleared: {Count} keys deleted with pattern {Pattern}.", deleted, pattern);
+
         return deleted;
     }
 
@@ -226,11 +236,13 @@ public sealed class RedisCacheService(
             var result = (RedisResult[])(await Database.ScriptEvaluateAsync(IncrementWindowScript,
                 [(RedisKey)("ratelimit:" + _opt.InstanceName + key)], [(long)window.TotalMilliseconds]))!;
             var ttl = (long)result[1];
+
             return ((long)result[0], ttl > 0 ? TimeSpan.FromMilliseconds(ttl) : window);
         }
         catch (Exception ex) when (IsCacheFailure(ex))
         {
             logger.LogWarning(ex, "Redis rate limit counter failed for key {Key}; falling back to in-process limiter.", key);
+
             return null;
         }
     }

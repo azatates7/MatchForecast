@@ -17,6 +17,7 @@ public static class SquadMatcher
     {
         if (squad.Count == 0)
             return null;
+
         if (playerId is { } id && squad.FirstOrDefault(p => p.Id == id) is { } byId)
             return byId;
 
@@ -32,12 +33,14 @@ public static class SquadMatcher
         var candidates = squad.Where(p => Tokens(p.Name) is { Length: > 0 } t && t[^1] == surname).ToList();
         if (candidates.Count > 1)
             candidates = candidates.Where(p => Tokens(p.Name)[0][0] == name[0][0]).ToList();
+
         if (candidates.Count == 1)
             return candidates[0];
 
         // Tek adla anılan oyuncular (ör. "Talisca", "Gabriel Sara" → kadroda "Sara") için: adın herhangi bir parçası
         // kadrodaki tek parçalı ada eşitse ve bu tek aday ise.
         var single = squad.Where(p => Tokens(p.Name) is { Length: 1 } t && name.Contains(t[0]) && t[0].Length >= 4).ToList();
+
         return single.Count == 1 ? single[0] : null;
     }
 
@@ -57,6 +60,7 @@ public static class SquadMatcher
         foreach (var c in d)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
                 sb.Append(char.ToLowerInvariant(c));
+
         return sb.ToString();
     }
 }

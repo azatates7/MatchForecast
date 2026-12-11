@@ -30,12 +30,14 @@ public static class ApiFootballMetrics
     private static IEnumerable<Measurement<int>> ObserveRemaining()
     {
         var value = Volatile.Read(ref _remaining);
+
         return value < 0 ? [] : [new Measurement<int>(value)];
     }
 
     private static IEnumerable<Measurement<int>> ObserveLimit()
     {
         var value = Volatile.Read(ref _limit);
+
         return value < 0 ? [] : [new Measurement<int>(value)];
     }
 }

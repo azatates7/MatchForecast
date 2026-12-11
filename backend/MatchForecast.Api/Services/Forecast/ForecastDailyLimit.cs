@@ -51,7 +51,9 @@ public sealed class ForecastDailyLimit(
     // Maç açılabilir mi: muafsa, bugün zaten açılmışsa veya hak varsa true.
     public async Task<bool> CanOpenAsync(ClaimsPrincipal user, int fixtureId)
     {
-        if (IsExempt(user)) return true;
+        if (IsExempt(user))
+            return true;
+
         var info = await cache.SetInfoAsync(Key(user), Member(fixtureId));
         if (info is { } i)
             return i.Contains || i.Count < Limit;
@@ -60,16 +62,19 @@ public sealed class ForecastDailyLimit(
         var userName = user.Identity?.Name;
         if (string.IsNullOrEmpty(userName))
             return false;
+
         try
         {
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
             return await CanOpenFromLogAsync(db, userName, fixtureId, Limit, clock.GetIstanbulToday(), CancellationToken.None);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Daily limit could not be checked (Redis and database unavailable); fixture {FixtureId} blocked for {User}.",
                 fixtureId, userName);
+
             return false;
         }
     }
@@ -84,6 +89,7 @@ public sealed class ForecastDailyLimit(
             .Select(x => x.FixtureId)
             .Distinct()
             .ToListAsync(ct);
+
         return opened.Contains(fixtureId) || opened.Count < limit;
     }
 

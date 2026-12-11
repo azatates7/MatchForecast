@@ -27,6 +27,7 @@ public class MatchInfoTests(WebApplicationFactory<Program> factory) : IClassFixt
         var match = new MatchSummary(FixtureId, DateTimeOffset.Now, "UEFA Champions League", "World", "Arsenal", "Real Madrid", "NS");
         var mockOdds = new Mock<IOddsProvider>();
         mockOdds.Setup(o => o.GetMatchAsync(FixtureId, It.IsAny<CancellationToken>())).ReturnsAsync(match);
+
         return factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)));
     }
 

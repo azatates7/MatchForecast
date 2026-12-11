@@ -30,6 +30,7 @@ public static class PasswordGenerator
         for (var i = 4; i < length; i++) chars[i] = Pick(All);
 
         RandomNumberGenerator.Shuffle(chars.AsSpan());
+
         return new string(chars);
     }
 

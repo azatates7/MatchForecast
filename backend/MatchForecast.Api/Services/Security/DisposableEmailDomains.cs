@@ -23,17 +23,21 @@ public static class DisposableEmailDomains
         var at = email.LastIndexOf('@');
         if (at < 0)
             return false;
+
         var domain = email[(at + 1)..].Trim().TrimEnd('.');
         // Alt alan adları: "a.b.mailinator.com" → "b.mailinator.com" → "mailinator.com".
         while (domain.Length > 0)
         {
             if (Domains.Contains(domain))
                 return true;
+
             var dot = domain.IndexOf('.');
             if (dot < 0)
                 return false;
+
             domain = domain[(dot + 1)..];
         }
+
         return false;
     }
 }

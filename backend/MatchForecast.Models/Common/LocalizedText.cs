@@ -13,6 +13,7 @@ public sealed record LocalizedText(string Tr, string En)
     {
         var t = tr?.Trim() ?? "";
         var e = en?.Trim() ?? "";
+
         return new LocalizedText(t.Length > 0 ? t : e, e.Length > 0 ? e : t);
     }
 }

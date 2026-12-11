@@ -66,6 +66,7 @@ public static class RateLimitingRegistration
                 return new ValueTask(Results.Problem(detail: detail, statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(http));
             };
         });
+
         return services;
     }
 

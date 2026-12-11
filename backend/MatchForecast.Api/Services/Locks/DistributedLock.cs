@@ -34,20 +34,24 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
         var redis = await cache.AcquireLockAsync(key, ttl);
         if (!redis.Acquired)
             return LockLease.Busy;
+
         if (redis.Token is not null)
             return new LockLease(true, redis.Token, LockStore.Redis);
 
         // Redis'e ulaşılamadı (AcquireLockAsync fail-open döndü): veritabanı kilidi.
         if (scopes is null)
             return failOpen ? LockLease.Unlocked : LockLease.Busy;
+
         try
         {
             var token = await TryDatabaseAsync(key, ttl, ct);
+
             return token is null ? LockLease.Busy : new LockLease(true, token, LockStore.Database);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger?.LogWarning(ex, "Database lock for {Key} could not be taken (Redis is unavailable too).", key);
+
             return failOpen ? LockLease.Unlocked : LockLease.Busy;
         }
     }
@@ -57,13 +61,17 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
     {
         if (!lease.Acquired || lease.Token is null)
             return;
+
         if (lease.Store == LockStore.Redis)
         {
             await cache.ReleaseLockAsync(key, lease.Token);
+
             return;
         }
+
         if (scopes is null)
             return;
+
         try
         {
             await using var scope = scopes.CreateAsyncScope();
@@ -71,6 +79,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
             var row = await db.Locks.FirstOrDefaultAsync(x => x.Key == key && x.Token == lease.Token);
             if (row is null)
                 return;
+
             db.Locks.Remove(row);
             await db.SaveChangesAsync();
         }
@@ -102,6 +111,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
         try
         {
             await db.SaveChangesAsync(ct);
+
             return token;
         }
         catch (DbUpdateException)

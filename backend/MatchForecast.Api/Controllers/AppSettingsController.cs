@@ -49,6 +49,7 @@ public async Task<ActionResult<AppSettingResponse>> Get(
         return NotFound();
 
     var response = ToResponse(setting);
+
     return reveal && setting.IsEncrypted
         ? response with { Value = crypto.Decrypt(setting.Value) }
         : response;
@@ -73,6 +74,7 @@ public async Task<ActionResult<AppSettingResponse>> Get(
         setting.UpdatedAt = clock.GetLocalNow().DateTime;
         setting.UpdatedBy = User.Identity?.Name;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -83,6 +85,7 @@ public async Task<ActionResult<AppSettingResponse>> Get(
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var deleted = await db.AppSettings.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+
         return deleted == 0 ? NotFound() : NoContent();
     }
 

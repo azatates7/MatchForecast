@@ -32,11 +32,13 @@ public sealed class MatchOverrideStore(IServiceScopeFactory scopes, IRedisCacheS
                 .Where(x => x.Broadcast != null && x.Broadcast != "")
                 .ToDictionaryAsync(x => x.FixtureId, x => x.Broadcast!, ct);
             await cache.SetAsync(CacheKeys.MatchOverrides, map, CacheTtl);
+
             return map;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Match overrides could not be read; detected values are used.");
+
             return new Dictionary<int, string>();
         }
     }

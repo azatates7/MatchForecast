@@ -29,6 +29,7 @@ public static class Totp
         var hash = HMACSHA1.HashData(secret, counter);
         var offset = hash[^1] & 0x0F;
         var binary = ((hash[offset] & 0x7F) << 24) | (hash[offset + 1] << 16) | (hash[offset + 2] << 8) | hash[offset + 3];
+
         return (binary % 1_000_000).ToString("D6");
     }
 
@@ -44,9 +45,11 @@ public static class Totp
         {
             if (lastUsedStep is { } used && step <= used)
                 continue;
+
             if (CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Code(secret, step)), Encoding.ASCII.GetBytes(normalized)))
                 return step;
         }
+
         return null;
     }
 
@@ -66,6 +69,7 @@ public static class Totp
         }
         if (bits > 0)
             sb.Append(Base32Alphabet[(buffer << (5 - bits)) & 31]);
+
         return sb.ToString();
     }
 

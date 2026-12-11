@@ -71,10 +71,12 @@ public sealed class EmailErrorNotifier(
         if (_lastSent.TryGetValue(key, out var last) && now - last < window)
         {
             logger.LogInformation("Error notification throttled (same error within {Minutes} min). Key: {Key}", _opt.ThrottleMinutes, key);
+
             return false;
         }
 
         _lastSent[key] = now;
+
         return true;
     }
 
@@ -108,6 +110,7 @@ public sealed class EmailErrorNotifier(
         sb.AppendLine(string.IsNullOrWhiteSpace(n.StackTrace) ? "(yok)" : n.StackTrace);
         sb.AppendLine();
         sb.AppendLine($"Not: Aynı hata {_opt.ThrottleMinutes} dk içinde tekrar ederse yeni mail gönderilmez; ayrıntılar log dosyasındadır (TraceId ile aranabilir).");
+
         return sb.ToString();
     }
 }

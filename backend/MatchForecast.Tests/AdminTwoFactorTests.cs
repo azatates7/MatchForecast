@@ -40,8 +40,10 @@ public class AdminTwoFactorTests(WebApplicationFactory<Program> factory) : IClas
             admin.TwoFactorEnabled = true;
             admin.TwoFactorSecret = Crypto.Encrypt(Convert.ToBase64String(secret));
         }
+
         db.Users.Add(admin);
         await db.SaveChangesAsync();
+
         return admin.Id;
     }
 

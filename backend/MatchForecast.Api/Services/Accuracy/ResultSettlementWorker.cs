@@ -40,6 +40,7 @@ public sealed class ResultSettlementWorker(
         if (!opt.Enabled || string.IsNullOrWhiteSpace(oddsOptions.Value.ApiKey))
         {
             logger.LogInformation("Maç sonucu toplama kapalı (Accuracy:Enabled veya OddsProvider:ApiKey).");
+
             return;
         }
 
@@ -70,6 +71,7 @@ public sealed class ResultSettlementWorker(
                 options.Value, clock.GetLocalNow().DateTime, ct);
             if (requested > 0)
                 logger.LogInformation("Maç sonucu toplama: {Requested} maç soruldu, {Saved} sonuç kaydedildi.", requested, saved);
+
             if (saved > 0)
                 await scope.ServiceProvider.GetRequiredService<IRedisCacheService>().RemoveAsync(CacheKeys.HomeAccuracy);
         }

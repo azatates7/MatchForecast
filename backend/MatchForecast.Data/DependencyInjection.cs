@@ -19,6 +19,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Ayarlar veritabanından yüklenmedi (bağlantı veya AppSettings:EncryptionKey eksik)."));
 
         services.AddDbContext<AppDbContext>(o => AppDbContext.UseDatabase(o, connectionString));
+
         return services;
     }
 }

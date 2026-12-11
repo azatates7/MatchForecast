@@ -60,12 +60,14 @@ public sealed class AdminGuard(AppDbContext db)
     {
         if (losing.Count == 0)
             return null;
+
         if (currentUserId is { } me && losing.Contains(me))
             return SelfLossMessage;
 
         var anyAdminRemains = await db.Users
             .Where(u => u.IsActive && !losing.Contains(u.Id))
             .AnyAsync(IsAdmin, ct);
+
         return anyAdminRemains ? null : LastAdminMessage;
     }
 }

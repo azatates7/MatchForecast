@@ -37,6 +37,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
     public async Task<ActionResult<PermissionResponse>> Get(int id, CancellationToken ct)
     {
         var permission = await db.Permissions.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+
         return permission is null ? NotFound() : permission;
     }
 
@@ -59,6 +60,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
         await db.SaveChangesAsync(ct);
 
         var response = await db.Permissions.AsNoTracking().Where(x => x.Id == permission.Id).Select(ToResponse).FirstAsync(ct);
+
         return CreatedAtAction(nameof(Get), new { id = permission.Id }, response);
     }
 
@@ -76,8 +78,10 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
                 return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                     "Sistem yetkilerinin anahtarı değiştirilemez; kod bu anahtarı kontrol ediyor.",
                     "The key of a system permission cannot be changed; the code checks this key."));
+
             if (await db.Permissions.AnyAsync(x => x.Key == key, ct))
                 return DuplicateKey();
+
             permission.Key = key;
         }
 
@@ -86,6 +90,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
         permission.Description = request.Description;
         permission.UpdatedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 
@@ -98,12 +103,14 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
         var permission = await db.Permissions.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (permission is null)
             return NotFound();
+
         if (permission.IsSystem)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                 "Sistem yetkileri silinemez.", "System permissions cannot be deleted."));
 
         db.Permissions.Remove(permission);
         await db.SaveChangesAsync(ct);
+
         return NoContent();
     }
 

@@ -21,6 +21,7 @@ public class ScaleOutTests
         cache.Setup(c => c.AcquireLockAsync(It.IsAny<string>(), It.IsAny<TimeSpan>())).ReturnsAsync(LockHandle.Unavailable);
         cache.Setup(c => c.IncrementWindowAsync(It.IsAny<string>(), It.IsAny<TimeSpan>()))
             .ReturnsAsync(((long Count, TimeSpan Remaining)?)null);
+
         return cache;
     }
 

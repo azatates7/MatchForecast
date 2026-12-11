@@ -13,6 +13,7 @@ public static class GeminiThinking
         var config = new Dictionary<string, object> { ["maxOutputTokens"] = maxOutputTokens };
         if (!string.IsNullOrWhiteSpace(thinkingLevel))
             config["thinkingConfig"] = new Dictionary<string, object> { ["thinkingLevel"] = thinkingLevel.Trim().ToLowerInvariant() };
+
         return config;
     }
 }

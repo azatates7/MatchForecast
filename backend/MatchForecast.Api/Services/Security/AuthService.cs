@@ -58,6 +58,7 @@ public sealed partial class AuthService(
         if (user?.PasswordHash is null)
         {
             hasher.VerifyHashedPassword(new User(), DummyPasswordHash, password);
+
             return LoginOutcome.Failed;
         }
 
@@ -65,12 +66,14 @@ public sealed partial class AuthService(
         if (LockedUntil(user) is { } lockedUntil)
         {
             hasher.VerifyHashedPassword(new User(), DummyPasswordHash, password);
+
             return new LoginOutcome(LockedUntil: lockedUntil);
         }
 
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, password);
         if (result == PasswordVerificationResult.Failed)
             return await RegisterFailureAsync(user, ct);
+
         if (!user.IsActive)
             return LoginOutcome.Failed;
 
@@ -93,6 +96,7 @@ public sealed partial class AuthService(
         var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
         if (user is null || !user.IsActive || !user.TwoFactorEnabled)
             return LoginOutcome.Failed;
+
         if (LockedUntil(user) is { } lockedUntil)
             return new LoginOutcome(LockedUntil: lockedUntil);
 
@@ -101,6 +105,7 @@ public sealed partial class AuthService(
 
         ResetFailures(user);
         user.LastLoginAt = clock.GetLocalNow().DateTime;
+
         return new LoginOutcome(await IssueTokensAsync(user, ct));
     }
 
@@ -110,11 +115,13 @@ public sealed partial class AuthService(
         if (user.TwoFactorEnabled)
         {
             await db.SaveChangesAsync(ct);
+
             return new LoginOutcome(Challenge: twoFactor.CreateChallenge(user, clock.GetLocalNow()));
         }
 
         ResetFailures(user);
         user.LastLoginAt = clock.GetLocalNow().DateTime;
+
         return new LoginOutcome(await IssueTokensAsync(user, ct));
     }
 
@@ -138,7 +145,9 @@ public sealed partial class AuthService(
             logger.LogWarning("User {UserId} locked out until {Until} after {Count} failed sign-in attempts.",
                 user.Id, lockedUntil, opt.MaxFailedLoginAttempts);
         }
+
         await db.SaveChangesAsync(ct);
+
         return lockedUntil is null ? LoginOutcome.Failed : new LoginOutcome(LockedUntil: lockedUntil);
     }
 
@@ -159,6 +168,7 @@ public sealed partial class AuthService(
             return null;
 
         guest.LastLoginAt = clock.GetLocalNow().DateTime;
+
         return await IssueTokensAsync(guest, ct);
     }
 
@@ -182,11 +192,13 @@ public sealed partial class AuthService(
             if (await db.UserRoles.AnyAsync(x => x.UserId == stored.UserId && x.Role.Name == RoleNames.Guest, ct))
             {
                 logger.LogInformation("Misafir hesabında iptal edilmiş refresh token tekrar kullanıldı; yalnızca bu istek reddedildi.");
+
                 return null;
             }
 
             logger.LogWarning("İptal edilmiş refresh token tekrar kullanıldı; kullanıcının tüm oturumları kapatılıyor. UserId: {UserId}", stored.UserId);
             await RevokeAllAsync(stored.UserId, ct);
+
             return null;
         }
 
@@ -194,6 +206,7 @@ public sealed partial class AuthService(
             return null;
 
         stored.RevokedAt = clock.GetLocalNow().DateTime;
+
         return await IssueTokensAsync(stored.User, ct, replaced: stored);
     }
 
@@ -253,6 +266,7 @@ public sealed partial class AuthService(
         var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
         if (pending is null)
             db.PendingRegistrations.Add(pending = new PendingRegistration { Email = email });
+
         pending.UserName = userName;
         pending.DisplayName = displayName;
         pending.PasswordHash = hasher.HashPassword(new User { UserName = userName }, request.Password);
@@ -269,6 +283,7 @@ public sealed partial class AuthService(
             // Aynı e-postayla eşzamanlı iki başlatma; kod gönderilmez (doğrulama zaten başarısız olurdu).
             logger.LogWarning(ex, "Bekleyen kayıt yazılamadı. UserName: {UserName}", userName);
             db.ChangeTracker.Clear();
+
             return (null, Lang.T("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.", "Sign-up is unavailable right now; please try again later."), false);
         }
 
@@ -298,6 +313,7 @@ public sealed partial class AuthService(
             logger.LogError(ex, "Kayıt doğrulama e-postası gönderilemedi. UserName: {UserName}", userName);
             db.PendingRegistrations.Remove(pending);
             await db.SaveChangesAsync(CancellationToken.None);
+
             return (null, Lang.T("Doğrulama e-postası gönderilemedi; e-posta adresini kontrol edip tekrar deneyin.",
                 "The verification e-mail could not be sent; check the address and try again."), false);
         }
@@ -321,11 +337,14 @@ public sealed partial class AuthService(
             {
                 db.PendingRegistrations.Remove(pending);
                 await db.SaveChangesAsync(ct);
+
                 return (null, Lang.T("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
                     "Too many wrong attempts. Please submit the sign-up form again."));
             }
+
             pending.Attempts = attempts;
             await db.SaveChangesAsync(ct);
+
             return (null, Lang.T($"Kod hatalı. Kalan deneme: {RegistrationMaxAttempts - attempts}.",
                 $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}."));
         }
@@ -360,10 +379,12 @@ public sealed partial class AuthService(
              * 500 yerine diğer çakışmalarla aynı 409 mesajı döner. Başarısız ekleme scope'ta kalmasın diye temizlenir.
              */
             db.ChangeTracker.Clear();
+
             return (null, await TakenErrorAsync(pending.UserName, pending.Email, ct) ?? UserNameTaken);
         }
 
         SendWelcomeEmail(user, viaGoogle: false);
+
         return (await IssueTokensAsync(user, ct), null);
     }
 
@@ -376,6 +397,7 @@ public sealed partial class AuthService(
     {
         if (string.IsNullOrWhiteSpace(user.Email))
             return;
+
         var english = Lang.IsEnglish;
         var name = WebUtility.HtmlEncode(user.DisplayName ?? user.UserName);
         var userName = WebUtility.HtmlEncode(user.UserName);
@@ -479,6 +501,7 @@ public sealed partial class AuthService(
         await db.SaveChangesAsync(ct); // Yeni kullanıcıysa Id oluşsun.
         if (created && user.IsActive)
             SendWelcomeEmail(user, viaGoogle: true);
+
         // Google girişi şifre kilidine takılmaz (şifre denemesi değil), ama 2FA açıksa kod yine istenir.
         return await FirstFactorPassedAsync(user, ct);
     }
@@ -555,6 +578,7 @@ public sealed partial class AuthService(
 
         await db.SaveChangesAsync(ct);
         await RevokeAllAsync(reset.UserId, ct);
+
         return true;
     }
 
@@ -582,6 +606,7 @@ public sealed partial class AuthService(
         var baseName = InvalidUserNameChars().Replace(email.Split('@')[0], "");
         if (baseName.Length < 3)
             baseName = "user";
+
         baseName = baseName[..Math.Min(baseName.Length, 40)];
 
         var userName = baseName;
@@ -591,6 +616,7 @@ public sealed partial class AuthService(
         var user = new User { UserName = userName, Email = email, DisplayName = google.Name };
         await AddDefaultRoleAsync(user, ct);
         db.Users.Add(user);
+
         return user;
     }
 

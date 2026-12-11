@@ -41,6 +41,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
         var result = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
+
         return Ok(result);
     }
 
@@ -59,10 +60,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             var day = ParseDate(date);
             if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
                 return DateNotAllowed();
+
             matches = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
         }
 
         var checks = await Task.WhenAll(matches.Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
+
         return Ok(checks.Where(x => x.Exists).Select(x => x.Id).ToList());
     }
 
@@ -90,6 +93,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         if (await PickedAsync(date, runs, db, ct) is not { } picked)
             return DateNotAllowed();
+
         // Popüler takımın maçları önce alınır: MaxFeatured sınırına takılmasınlar.
         var ids = picked.Ids.OrderBy(id => picked.PopularTeamFixtures.Contains(id) ? 0 : 1).ToList();
 
@@ -109,6 +113,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                     FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest));
                 await cache.SetAsync(CacheKeys.FeaturedOutcome(top[i]), outcome, FeaturedCacheTtl);
             }
+
             if (outcome is not null)
                 outcomes.Add(outcome with
                 {
@@ -118,6 +123,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                         ? GeminiAbsenceResearcher.BroadcasterName(channel) : null
                 });
         }
+
         return Ok(outcomes);
     }
 
@@ -148,8 +154,10 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             var yesterdayPicked = (await runs.LatestPickedAsync(day.AddDays(-1), ct)).ToHashSet();
             ids = [.. carried.Select(m => m.Id).Where(yesterdayPicked.Contains).Except(ids), .. ids];
         }
+
         if (ids.Count == 0)
             return new PickedMatches(ids, new HashSet<int>());
+
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
@@ -168,6 +176,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 : !guest)
             .ToList();
         var popular = eligible.Where(id => byId.TryGetValue(id, out var m) && DailyForecastJob.HasPopularTeam(m, popularTeams)).ToHashSet();
+
         return new PickedMatches(eligible, popular);
     }
 
@@ -183,6 +192,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return DateNotAllowed();
 
         var result = await odds.GetPopularMatchesAsync(day, ClampCount(count), ct);
+
         return Ok(result);
     }
 
@@ -199,6 +209,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return DateNotAllowed();
 
         var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct, Initiator);
+
         return Ok(result.Select(ForViewer).ToList());
     }
 
@@ -213,6 +224,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         return Ok(match);
     }
 
@@ -225,6 +237,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         return Ok(await odds.GetEventsAsync(match, ct));
     }
 
@@ -240,7 +253,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         var stats = await odds.GetStatisticsAsync(match, ct);
+
         return stats is null ? NoContent() : Ok(stats);
     }
 
@@ -256,12 +271,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
             return NoContent();
 
         var home = await odds.GetRecentMatchesAsync(homeId, ct);
         var away = await odds.GetRecentMatchesAsync(awayId, ct);
         Task<double?> Distance(string from, string to) => geo.DistanceKmAsync(from, to, ct);
+
         return Ok(new MatchRecentForm(
             await RecentForm.WithTravelAsync(RecentForm.Before(match.HomeTeam, home, match.Kickoff), home, match.VenueCity, Distance),
             await RecentForm.WithTravelAsync(RecentForm.Before(match.AwayTeam, away, match.Kickoff), away, null, Distance)));
@@ -277,7 +294,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         var ratings = await odds.GetPlayerRatingsAsync(match, ct);
+
         return ratings is null ? NoContent() : Ok(ratings);
     }
 
@@ -296,9 +315,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         if (!MatchStatus.IsFinished(match.Status))
             return NoContent();
+
         var settlement = await ForecastSettlement.LoadAsync(db, match, ct);
+
         return settlement is null ? NoContent() : Ok(settlement);
     }
 
@@ -319,6 +341,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             {
                 logger.LogWarning(ex, "Lineups for the coaches of fixture {FixtureId} could not be loaded.", id);
             }
+
         return await forecastService.GetCoachesAsync(match, lineups, ct) is { } coaches ? Ok(coaches) : NoContent();
     }
 
@@ -335,6 +358,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var match = await odds.GetMatchAsync(id, ct);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
         var standings = await odds.GetStandingsAsync(match, ct);
         if (standings is null)
             return NoContent();
@@ -351,6 +375,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 foreach (var day in new[] { clock.GetIstanbulToday(), IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
                     league.AddRange((await odds.GetMatchesAsync(day, ct)).Where(m =>
                         m.LeagueId == leagueId && (m.Season is null || current.Season is null || m.Season == current.Season)));
+
             league.Add(current);
             standings = ApiFootballOddsProvider.ApplyLive(standings, league);
         }
@@ -358,6 +383,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         {
             logger.LogWarning(ex, "Live scores could not be applied to the standings of fixture {FixtureId}.", id);
         }
+
         return Ok(standings);
     }
 
@@ -382,6 +408,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (counted && !await dailyLimit.CanOpenAsync(User, id))
         {
             AppMetrics.DailyLimitHit();
+
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: Lang.T(
                 $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
                 $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
@@ -400,13 +427,16 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             // çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
             if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
                 await dailyLimit.RecordAsync(User, id);
+
             throw;
         }
         if (counted)
             await dailyLimit.RecordAsync(User, id);
+
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
         result = await forecastService.WithLiveDetailsAsync(result,
             HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
+
         return Ok(ForViewer(result));
     }
 
@@ -427,6 +457,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var saved = await forecastService.GetStoredForecastAsync(id, ct);
         if (saved is null)
             return NoContent();
+
         return Ok(ForViewer(saved with { Absences = SquadValues.Apply(saved.Match, saved.Absences) }));
     }
 
@@ -442,11 +473,15 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         if (dailyLimit.IsExempt(User))
             return false;
+
         if (refresh)
             return true;
+
         if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
             return false;
+
         var match = await odds.GetMatchAsync(id, ct);
+
         return match is not null && ForecastService.ClosedReason(match, clock.GetLocalNow()) is null;
     }
 
@@ -462,6 +497,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (!CanSeeSecondHalf())
             return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T(
                 "İkinci yarı analizi için yetkin yok.", "You do not have access to the second-half analysis."));
+
         if (GuestAccess.IsGuest(User))
         {
             var match = await odds.GetMatchAsync(id, ct);
@@ -472,6 +508,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var result = await forecastService.GetSecondHalfAsync(id, Initiator, ct);
         result = await forecastService.WithLiveDetailsAsync(result,
             HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
+
         return Ok(ForViewer(result));
     }
 
@@ -487,8 +524,10 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         if (result.Market is not null && !PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket))
             result = result with { Market = null };
+
         if (result.SecondHalf is not null && !CanSeeSecondHalf())
             result = result with { SecondHalf = null };
+
         return result;
     }
 

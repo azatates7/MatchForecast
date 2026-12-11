@@ -54,6 +54,7 @@ public sealed class MatchInfoController(
 
         var saved = await db.MatchOverrides.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
         var detected = (await forecasts.GetStoredForecastAsync(fixtureId, ct))?.Absences?.Broadcast;
+
         return saved is null
             ? new MatchInfoResponse(fixtureId, Label(match), match.League, match.Kickoff, null, Normalize(detected), null, null)
             : ToResponse(saved, Normalize(detected));
@@ -78,6 +79,7 @@ public sealed class MatchInfoController(
                 await overrides.InvalidateAsync();
                 logger.LogInformation("Match info override {FixtureId} cleared by {User}", fixtureId, User.Identity?.Name);
             }
+
             return await Get(fixtureId, ct);
         }
 
@@ -86,6 +88,7 @@ public sealed class MatchInfoController(
             saved = new MatchOverride { FixtureId = fixtureId };
             db.MatchOverrides.Add(saved);
         }
+
         saved.MatchLabel = Label(match);
         saved.League = match.League;
         saved.Kickoff = TimeZoneInfo.ConvertTime(match.Kickoff, IstanbulTime.Zone).DateTime;
@@ -95,6 +98,7 @@ public sealed class MatchInfoController(
         await db.SaveChangesAsync(ct);
         await overrides.InvalidateAsync();
         logger.LogInformation("Match info override {FixtureId} set (broadcast {Broadcast}) by {User}", fixtureId, broadcast, saved.UpdatedBy);
+
         return await Get(fixtureId, ct);
     }
 
@@ -105,10 +109,12 @@ public sealed class MatchInfoController(
         var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
         if (saved is null)
             return NotFound();
+
         db.MatchOverrides.Remove(saved);
         await db.SaveChangesAsync(ct);
         await overrides.InvalidateAsync();
         logger.LogInformation("Match info override {FixtureId} removed by {User}", fixtureId, User.Identity?.Name);
+
         return NoContent();
     }
 

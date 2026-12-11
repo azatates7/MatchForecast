@@ -44,6 +44,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
             .OrderByDescending(x => x.StartedAt)
             .Take(count)
             .ToListAsync(ct);
+
         return rows.Select(x => new DailyForecastRunResponse(
             FromIstanbul(x.StartedAt), FromIstanbul(x.FinishedAt), x.Force, x.TriggeredBy,
             x.Total, x.Generated, x.AlreadyCached, x.Failed, x.FixtureIds)).ToList();
@@ -59,6 +60,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
         {
             // 23:45 çalışması ertesi günün seçimidir (MatchDay): pencere günün 00:00'ından Lead önce başlar.
             var (from, to) = MatchDay.RunWindow(day);
+
             return await db.JobRunDetails.AsNoTracking()
                 .Where(x => x.Job == JobRunNames.DailyForecasts && x.StartedAt >= from && x.StartedAt < to)
                 .OrderByDescending(x => x.StartedAt)
@@ -68,6 +70,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Picked matches for {Day} could not be read.", day);
+
             return [];
         }
     }
@@ -79,6 +82,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
     private static DateTimeOffset FromIstanbul(DateTime local)
     {
         var unspecified = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+
         return new DateTimeOffset(unspecified, IstanbulTime.Zone.GetUtcOffset(unspecified));
     }
 }
