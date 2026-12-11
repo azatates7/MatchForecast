@@ -43,6 +43,25 @@ public class DailyForecastJobTests
         Assert.False(DailyForecastJob.HasPopularTeam(TeamMatch(5, "Süper Lig", 645, 611), null));
     }
 
+    // "Günün popüler maçları"na seçimde olmasa da eklenen maçlar: o günün kontenjansız maçları, durumdan bağımsız, saat sırasıyla.
+    [Fact]
+    public void DomesticOfDay_IncludesStartedAndFinishedDomesticMatchesOfThatDayOnly()
+    {
+        var all = new[]
+        {
+            Match(1, "Süper Lig", "Turkey", hour: 22, status: "NS"),
+            Match(2, "Süper Lig", "Turkey", hour: 20, status: "FT"),       // biten maç da kalır (Çorum – Amed)
+            Match(3, "Süper Lig", "Turkey", hour: 21, status: "2H"),       // devam eden maç
+            Match(4, "Süper Lig", "Turkey", hour: -1, status: "FT"),       // önceki gün: alınmaz
+            Match(5, "Premier League", "England", hour: 18),               // kontenjanlı lig: seçime bağlı, eklenmez
+            TeamMatch(6, "Copa Federación", homeId: 900, awayId: 541, hour: 19),
+        };
+
+        var ids = DailyForecastJob.DomesticOfDay(all, Today, new HashSet<int> { 541 }).Select(m => m.Id);
+
+        Assert.Equal(new[] { 6, 2, 3, 1 }, ids);
+    }
+
     // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.
     [Fact]
     public void SelectTargets_IncludesPopularTeamMatches_OutsidePopularCount()

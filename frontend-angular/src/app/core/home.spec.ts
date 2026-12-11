@@ -1,4 +1,4 @@
-import { codeValue, formatCode, isLongCode, leagueOpen, listedFavorites } from './home';
+import { codeValue, formatCode, isLongCode, leagueOpen, listedFavorites, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('formatCode', () => {
@@ -35,5 +35,14 @@ describe('leagueOpen', () => {
 
     expect(leagueOpen('Spain / La Liga', favorites, new Set())).toBe(true);
     expect(leagueOpen('Turkey / Süper Lig', favorites, new Set())).toBe(false);
+  });
+});
+
+describe('titleCase', () => {
+  it('capitalises every word for the severe weather badge', () => {
+    expect(titleCase('aşırı soğuk', 'tr')).toBe('Aşırı Soğuk');
+    expect(titleCase('sert rüzgâr, yoğun yağmur', 'tr')).toBe('Sert Rüzgâr, Yoğun Yağmur');
+    expect(titleCase('ıslak zemin, iç saha', 'tr')).toBe('Islak Zemin, İç Saha');
+    expect(titleCase('extreme cold', 'en')).toBe('Extreme Cold');
   });
 });

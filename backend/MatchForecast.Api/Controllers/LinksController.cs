@@ -1,5 +1,6 @@
 using Hangfire;
 using MatchForecast.Infrastructure.Links;
+using MatchForecast.Api.Services;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -14,7 +15,8 @@ namespace MatchForecast.Api.Controllers;
  * Dış bağlantılar.
  * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla
  *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam);
- *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir.
+ *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json,
+ *   ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir
  *   (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
@@ -28,10 +30,18 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
     [HttpGet("api/links/transfermarkt/{kind}/{id:int}")]
     public async Task<IActionResult> Transfermarkt(string kind, int id, [FromQuery] string? name, [FromQuery] string? lang, CancellationToken ct)
     {
-        if (kind is not (TransfermarktLinkKinds.Team or TransfermarktLinkKinds.Player))
+        if (kind is not (TransfermarktLinkKinds.Team or TransfermarktLinkKinds.Player or TransfermarktLinkKinds.Coach))
             return NotFound();
 
         name = name?.Trim() is { Length: > 0 } n ? (n.Length > MaxNameLength ? n[..MaxNameLength] : n) : null;
+
+        if (kind == TransfermarktLinkKinds.Coach)
+            return Redirect(ManualNames.CoachTransfermarktId(name) is { } coachId
+                ? TransfermarktLinks.ProfileUrl(kind, coachId, name, lang)
+                : TransfermarktLinks.SearchUrl(name, lang));
+
+        if (kind == TransfermarktLinkKinds.Team && ManualNames.FindTeam(id, name) is { } manual)
+            return Redirect(TransfermarktLinks.ProfileUrl(kind, manual.TransfermarktId, manual.TransfermarktName, lang));
 
         var link = await db.TransfermarktLinks.AsNoTracking()
             .Where(x => x.Kind == kind && x.ApiFootballId == id)
@@ -57,7 +67,12 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         return null;
     }
 
-    // Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
+    /*
+     * Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
+     * Tam eşleşen önce, sonra Transfermarkt numarası küçükten büyüğe sıralanıp sınırlanır: aday 200'den fazlaysa bile
+     * PickTeam'in aradığı kulüpler (tam eşleşen, numarası en küçük) listede kalır ve sonuç her seferinde aynı olur.
+     * (Sırasız Take EF Core'da RowLimitingOperationWithoutOrderByWarning uyarısı verir.)
+     */
     private async Task<(int TransfermarktId, string Name)?> FindTeamByKeyAsync(string key, CancellationToken ct)
     {
         if (key.Length < 3)
@@ -66,6 +81,8 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         var prefix = key + " ";
         var candidates = await db.TransfermarktLinks.AsNoTracking()
             .Where(x => x.Kind == TransfermarktLinkKinds.Team && (x.NameKey == key || x.NameKey.StartsWith(prefix)))
+            .OrderByDescending(x => x.NameKey == key)
+            .ThenBy(x => x.TransfermarktId)
             .Select(x => new { x.NameKey, x.TransfermarktId, x.Name })
             .Take(200)
             .ToListAsync(ct);

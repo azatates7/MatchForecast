@@ -5,7 +5,8 @@ using MatchForecast.Data.Entity;
 namespace MatchForecast.Infrastructure.Links;
 
 /*
- * Transfermarkt adresleri. Profil: "/{ad}/profil/spieler/{id}" (oyuncu), "/{ad}/startseite/verein/{id}" (kulüp);
+ * Transfermarkt adresleri. Profil: "/{ad}/profil/spieler/{id}" (oyuncu), "/{ad}/startseite/verein/{id}" (kulüp),
+ * "/{ad}/profil/trainer/{id}" (teknik direktör);
  * sayfayı belirleyen numaradır, ad kısmı okunurluk içindir. Eşleşme yoksa hızlı arama sayfası.
  * Dil: İngilizce arayüzde transfermarkt.com, diğerlerinde transfermarkt.com.tr.
  */
@@ -14,10 +15,12 @@ public static class TransfermarktLinks
     public static string Host(string? lang) =>
         lang is not null && lang.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "www.transfermarkt.com" : "www.transfermarkt.com.tr";
 
-    public static string ProfileUrl(string kind, int transfermarktId, string? name, string? lang) =>
-        kind == TransfermarktLinkKinds.Team
-            ? $"https://{Host(lang)}/{Slug(name)}/startseite/verein/{transfermarktId}"
-            : $"https://{Host(lang)}/{Slug(name)}/profil/spieler/{transfermarktId}";
+    public static string ProfileUrl(string kind, int transfermarktId, string? name, string? lang) => kind switch
+    {
+        TransfermarktLinkKinds.Team => $"https://{Host(lang)}/{Slug(name)}/startseite/verein/{transfermarktId}",
+        TransfermarktLinkKinds.Coach => $"https://{Host(lang)}/{Slug(name)}/profil/trainer/{transfermarktId}",
+        _ => $"https://{Host(lang)}/{Slug(name)}/profil/spieler/{transfermarktId}"
+    };
 
     public static string SearchUrl(string? name, string? lang) =>
         $"https://{Host(lang)}/schnellsuche/ergebnis/schnellsuche?query={Uri.EscapeDataString(name?.Trim() ?? "")}";

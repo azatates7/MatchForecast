@@ -143,7 +143,8 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
 
         var mapped = await client.GetAsync("/api/links/transfermarkt/team/987645?lang=tr");
         var unmapped = await client.GetAsync("/api/links/transfermarkt/player/987001?name=Leif%20Davis&lang=en");
-        var badKind = await client.GetAsync("/api/links/transfermarkt/coach/1");
+        // "coach" artık geçerli (hoca adı → profil / arama, ManualNamesTests); bilinmeyen tür 404.
+        var badKind = await client.GetAsync("/api/links/transfermarkt/referee/1");
 
         Assert.Equal(HttpStatusCode.Redirect, mapped.StatusCode);
         Assert.Equal("https://www.transfermarkt.com.tr/galatasaray/startseite/verein/141", mapped.Headers.Location!.AbsoluteUri);

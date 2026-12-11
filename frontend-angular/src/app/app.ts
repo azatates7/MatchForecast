@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './core/home';
+import { dayLabel, forgetCollapsedLeagues, guestLeagueName, userInitials } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
@@ -126,7 +126,8 @@ export class App {
   // "Favorilerim": yalnızca yıldızlı maçlar. Popüler filtresiyle birlikte açık olmaz (biri seçilince diğeri kapanır).
   protected readonly onlyFavorites = signal(false);
   // Katlanmış ligler (maç listesi); tarayıcıda hatırlanır.
-  protected readonly collapsedLeagues = signal<ReadonlySet<string>>(new Set(readCollapsedLeagues()));
+  // Başlığına tıklanıp varsayılanın tersine çevrilen ligler; yalnızca sayfa açıkken (leagueOpen). Eski kayıt silinir.
+  protected readonly collapsedLeagues = signal<ReadonlySet<string>>((forgetCollapsedLeagues(), new Set()));
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
   // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (openedOutcomes).
   protected readonly featured = signal<FeaturedOutcome[] | null>(null);
@@ -269,7 +270,6 @@ export class App {
   protected toggleLeagueOpen(league: string) {
     const next = new Set(this.collapsedLeagues());
     if (!next.delete(league)) next.add(league);
-    writeCollapsedLeagues(next);
     this.collapsedLeagues.set(next);
   }
 

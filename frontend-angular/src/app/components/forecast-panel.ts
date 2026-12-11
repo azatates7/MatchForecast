@@ -11,7 +11,7 @@ import {
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
-import { ringDash } from '../core/home';
+import { ringDash, titleCase } from '../core/home';
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
@@ -74,8 +74,8 @@ export class ForecastPanel {
     ];
   }
 
-  // Transfermarkt bağlantısı (oyuncu fotoğrafı / kulüp logosu); numara yoksa doğrudan arama.
-  protected tmUrl(kind: 'player' | 'team', apiId: number | null, name: string): string {
+  // Transfermarkt bağlantısı (oyuncu fotoğrafı, kulüp logosu, hoca adı); kulüp ve hoca backend'e, numarasız oyuncu doğrudan aramaya gider.
+  protected tmUrl(kind: 'player' | 'team' | 'coach', apiId: number | null, name: string): string {
     return transfermarktUrl(kind, apiId, name, this.i18n.locale());
   }
 
@@ -394,6 +394,11 @@ export class ForecastPanel {
     const parts = [`${info.icon} ${Math.round(w.temperature)}°C`, this.i18n.t(info.key), this.i18n.t('weather.wind', { speed: Math.round(w.windSpeed) })];
     if (w.precipitation > 0) parts.push(this.i18n.t('weather.rain', { mm: w.precipitation.toLocaleString(this.i18n.locale()) }));
     return parts.join(' · ');
+  }
+
+  // Uyarı rozetinde başlık yazımı: "Zorlu Hava: Aşırı Soğuk"; açıklama cümlesinde (title) küçük harf kalır.
+  protected severeTitle(w: MatchWeather): string {
+    return titleCase(severeConditions(w), this.i18n.locale());
   }
 
   protected severe(w: MatchWeather): string {

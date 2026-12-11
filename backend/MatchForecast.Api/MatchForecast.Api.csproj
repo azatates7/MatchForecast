@@ -11,6 +11,7 @@
   <ItemGroup>
     <!-- Kulüplerin kadro piyasa değerleri (SquadValues); elle güncellenir, derlemeye gömülür. -->
     <EmbeddedResource Include="Data\squad-values.json" LogicalName="MatchForecast.Api.Data.squad-values.json" />
+    <EmbeddedResource Include="Data\manual-names.json" LogicalName="MatchForecast.Api.Data.manual-names.json" />
   </ItemGroup>
 
   <ItemGroup>

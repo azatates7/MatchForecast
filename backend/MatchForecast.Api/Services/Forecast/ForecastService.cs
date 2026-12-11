@@ -765,6 +765,7 @@ public sealed class ForecastService(
      * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
      * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa
      * (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
+     * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" → "Burak Yılmaz", ManualNames) o ad kullanılır.
      * MatchesController.GetCoaches da kullanır.
      */
     public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken ct)
@@ -810,6 +811,8 @@ public sealed class ForecastService(
         async Task<string?> Resolve(string? lineupCoach, int? teamId, string team)
         {
             var coach = lineupCoach ?? await LastMatchCoach(teamId, team);
+            if (ManualNames.CoachName(team, coach) is { } manual)
+                return manual;
 
             return coach is not null && !IsAbbreviated(coach) ? coach : CoachLineups.Prefer(coach, await Coach(teamId));
         }

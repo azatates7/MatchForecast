@@ -65,9 +65,20 @@ public class GeminiAbsenceResearcherTests
         ai.Gemini.Model = "gemini-test";
         var researcher = new GeminiAbsenceResearcher(http, new InMemoryRedisCacheService(), Options.Create(ai),
             Options.Create(new AbsencesOptions { Enabled = enabled, CacheMinutes = 240, PreliminaryDaysAhead = preliminaryDaysAhead }), _usage.Object, _links.Object,
-            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance);
+            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance, new FixedTime(TodayNoon));
 
         return (researcher, bodies);
+    }
+
+    /*
+     * Araştırıcının saati bugün 12:00'ye sabit (testlerin maç saatleri DateTime.Now'a göre). Sistem saati kullanılsaydı testler
+     * 23:00–24:00 arasında kırılırdı: maç günü bir saat önce başlar (MatchDay.Lead), "yarın" maç günü, "2 gün sonra" 1 gün sayılır.
+     */
+    private static DateTimeOffset TodayNoon => new(DateTime.Now.Date.AddHours(12));
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
     }
 
     private static HttpResponseMessage Json(HttpStatusCode code, string body) =>
@@ -300,7 +311,7 @@ public class GeminiAbsenceResearcherTests
     {
         var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, RefereeWithoutVarResponse));
 
-        var report = await researcher.GetAsync(Match(DateTimeOffset.Now.AddHours(2)), CancellationToken.None);
+        var report = await researcher.GetAsync(Match(TodayNoon.AddHours(2)), CancellationToken.None);
 
         Assert.Single(bodies);
         Assert.Equal("Cihan Aydın", report.Referee!.Name);

@@ -183,6 +183,14 @@ public sealed class DailyForecastJob(
     public static bool IsDomestic(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
         GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m) || HasPopularTeam(m, popularTeams);
 
+    /*
+     * Günün (İstanbul saatiyle) kontenjansız maçları, başlama saatine göre; durumdan bağımsız (başlamamış, devam eden, biten).
+     * "Günün popüler maçları"na seçimde olmasalar da eklenir (MatchesController.PickedAsync): gece işi başlamış maçı
+     * hedeflemez, tahmini üretilemeyen maç da seçime yazılmaz.
+     */
+    public static IEnumerable<MatchSummary> DomesticOfDay(IEnumerable<MatchSummary> matches, DateOnly day, IReadOnlySet<int>? popularTeams) =>
+        matches.Where(m => IstanbulTime.LocalDate(m.Kickoff) == day && IsDomestic(m, popularTeams)).OrderBy(m => m.Kickoff);
+
     // Maçta PopularTeams'ten bir takım var (hazırlık maçları hariç). Öne çıkan kartlarda bu maçlar öncelikli.
     public static bool HasPopularTeam(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
         popularTeams is { Count: > 0 }

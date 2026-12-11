@@ -62,11 +62,16 @@ export function initialsHue(name: string): number {
 }
 
 /*
- * Maç listesinde başlığına tıklanarak açılıp katlanan ligler: tarayıcıda hatırlanır (yalnızca bu cihaz; sunucuya gitmez).
- * Listede lig varsayılan durumunun tersine döner (leagueOpen). Okunamazsa / yazılamazsa (gizli mod, kota) varsayılan geçerli.
- * Anahtar eski adıyla kalır: favori ligi olmayan kullanıcıda anlamı aynı (katlanmış lig).
+ * Maç listesinde başlığına tıklanarak açılıp katlanan ligler artık hatırlanmaz (yalnızca sayfa açıkken geçerli): her açılışta
+ * kural aynı olsun (favori lig yoksa hepsi açık, varsa favoriler açık). Eski sürümün tarayıcıda bıraktığı kayıt silinir.
  */
-const COLLAPSED_LEAGUES_KEY = 'matchforecast.collapsedLeagues'
+export function forgetCollapsedLeagues(): void {
+  try {
+    localStorage.removeItem('matchforecast.collapsedLeagues')
+  } catch {
+    // Depolama kapalıysa silinecek kayıt da yoktur.
+  }
+}
 
 /*
  * Ligin listede açık olup olmadığı: listede favori lig yoksa hepsi açık başlar; varsa favoriler açık, diğerleri katlı başlar.
@@ -82,23 +87,6 @@ export const leagueOpen = (league: string, favorites: readonly string[], toggled
 /** Lig gruplarının sırası: favori ligler önce (kendi aralarında ve diğerleri mevcut sırayı korur). */
 export const favoriteLeaguesFirst = (favorites: readonly string[]) =>
   ([a]: [string, unknown], [b]: [string, unknown]) => Number(favorites.includes(b)) - Number(favorites.includes(a))
-
-export function readCollapsedLeagues(): string[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(COLLAPSED_LEAGUES_KEY) ?? '[]')
-    return Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-export function writeCollapsedLeagues(leagues: Iterable<string>): void {
-  try {
-    localStorage.setItem(COLLAPSED_LEAGUES_KEY, JSON.stringify([...leagues]))
-  } catch {
-    // Depolama kapalıysa tercih yalnızca bu oturumda geçerli olur.
-  }
-}
 
 // İsabet şeridindeki oran (tam sayı); örnek azsa (backend null döner) şerit gösterilmez.
 export const accuracyRate = (s: AccuracySummary | null): number | null =>
@@ -245,3 +233,7 @@ export function formatCode(raw: string, digitsOnly = false): string {
 export const codeValue = (formatted: string) => formatted.replace(/[^0-9A-Z]/gi, '')
 
 export const isLongCode = (formatted: string) => codeValue(formatted).length > 6
+
+/** "aşırı soğuk, sert rüzgâr" → "Aşırı Soğuk, Sert Rüzgâr" (uyarı rozetinde başlık yazımı; Türkçede i → İ). */
+export const titleCase = (text: string, locale: string) =>
+  text.replace(/(^|[\s,(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase(locale))

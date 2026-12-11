@@ -22,7 +22,7 @@ import LanguageToggle from './components/LanguageToggle'
 const AdminPanel = lazy(() => import('./components/AdminPanel'))
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { dayLabel, guestLeagueName, readCollapsedLeagues, userInitials, writeCollapsedLeagues } from './Home'
+import { dayLabel, forgetCollapsedLeagues, guestLeagueName, userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
@@ -118,7 +118,8 @@ export default function App() {
   // "Favorilerim": yalnızca yıldızlı maçlar. Popüler filtresiyle birlikte açık olmaz (biri seçilince diğeri kapanır).
   const [onlyFavorites, setOnlyFavorites] = useState(false)
   // Katlanmış ligler (maç listesi); tarayıcıda hatırlanır.
-  const [collapsedLeagues, setCollapsedLeagues] = useState<ReadonlySet<string>>(() => new Set(readCollapsedLeagues()))
+  // Başlığına tıklanıp varsayılanın tersine çevrilen ligler; yalnızca sayfa açıkken (leagueOpen).
+  const [collapsedLeagues, setCollapsedLeagues] = useState<ReadonlySet<string>>(() => { forgetCollapsedLeagues(); return new Set() })
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
   // null: yükleniyor. Misafir popüler maçları görmez. Açılan maçın olasılıkları da eklenir (opened).
   const [featured, setFeatured] = useState<FeaturedOutcome[] | null>(null)
@@ -300,7 +301,6 @@ export default function App() {
   const toggleLeagueOpen = (league: string) => setCollapsedLeagues(prev => {
     const next = new Set(prev)
     if (!next.delete(league)) next.add(league)
-    writeCollapsedLeagues(next)
     return next
   })
 

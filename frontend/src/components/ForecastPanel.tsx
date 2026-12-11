@@ -10,7 +10,7 @@ import {
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
-import { ringDash } from '../Home'
+import { ringDash, titleCase } from '../Home'
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
@@ -609,7 +609,11 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
       <span className="fixture-team-name">{name}</span>
       {showCoach && (
         <span className="fixture-coach" title={t('fixture.coachTitle')}>
-          {coach ?? <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
+          {/* Hoca adı Transfermarkt'a gider: elle girilmiş profil varsa o, yoksa ada göre arama (yeni sekme). */}
+          {coach
+            ? <a className="tm-link" href={transfermarktUrl('coach', null, coach, locale)} target="_blank" rel="noopener noreferrer"
+                title={t('links.transfermarkt', { name: coach })}>{coach}</a>
+            : <span className="fixture-coach-unknown">{t('fixture.coachUnknown')}</span>}
         </span>
       )}
       {!!context?.form.length && <FormBadges c={context} />}
@@ -976,7 +980,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             )}
             {weather?.severe && (
               <span className="weather-severe" title={t('weather.severeNote', { conditions: severeConditions(weather) })}>
-                ⚠️ {t('weather.severe')}: {severeConditions(weather)}
+                ⚠️ {t('weather.severe')}: {titleCase(severeConditions(weather), locale)}
               </span>
             )}
           </p>

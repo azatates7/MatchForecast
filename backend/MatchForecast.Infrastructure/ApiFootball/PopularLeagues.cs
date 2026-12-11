@@ -43,7 +43,7 @@ public static class PopularLeagues
         ("World", "FIFA Club World Cup", 8),
         ("Netherlands", "Eredivisie", 9),
         ("Portugal", "Primeira Liga", 10),
-        // ("Belgium", "Jupiler Pro League", 11),
+        ("Belgium", "Jupiler Pro League", 11),
         ("England", "Championship", 11),
 
         // Büyük ulusal kupalar
@@ -53,18 +53,18 @@ public static class PopularLeagues
         ("Germany", "DFB Pokal", 12),
         ("France", "Coupe de France", 13),
         ("England", "League Cup", 13),
-        // ("Netherlands", "KNVB Beker", 14),
+        ("Netherlands", "KNVB Beker", 14),
         ("Portugal", "Taça de Portugal", 14),
 
-        // Avrupa dışı büyük ligler ve kupalar
-        ("Saudi-Arabia", "Pro League", 14),
+        // Avrupa dışı büyük ligler ve kupalar. Suudi Arabistan Pro League listede yok: yalnızca Al-Nassr'ın maçları istenir,
+        // o da Popüler takımlar (popular_teams, Yönetim › Zamanlanmış işler) ile alınır.
         ("Brazil", "Serie A", 15),
         ("World", "CONMEBOL Libertadores", 15),
         ("Argentina", "Liga Profesional Argentina", 16),
         ("USA", "Major League Soccer", 16),
-        // ("Mexico", "Liga MX", 17),
+        ("Mexico", "Liga MX", 17),
         ("Brazil", "Copa Do Brasil", 17),
-        // ("Scotland", "Premiership", 17),
+        ("Scotland", "Premiership", 17),
 
         ("Turkey", "1. Lig", 18),
     ];

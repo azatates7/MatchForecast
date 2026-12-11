@@ -432,10 +432,11 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
 
 /**
  * Transfermarkt bağlantısı. API-Football numarası varsa backend yönlendirmesi (eşleşme varsa profil, yoksa arama); numara yoksa doğrudan Transfermarkt araması. İngilizce arayüzde transfermarkt.com, diğerlerinde .com.tr.
+ * Kulüp ve teknik direktör her zaman backend'e gider: elle girilmiş karşılık (Data/manual-names.json) orada bulunur, yoksa arama.
  */
-export function transfermarktUrl(kind: 'player' | 'team', apiId: number | null | undefined, name: string, locale: string): string {
+export function transfermarktUrl(kind: 'player' | 'team' | 'coach', apiId: number | null | undefined, name: string, locale: string): string {
   const lang = locale.startsWith('en') ? 'en' : 'tr'
-  if (apiId) return `/api/links/transfermarkt/${kind}/${apiId}?name=${encodeURIComponent(name)}&lang=${lang}`
+  if (apiId || kind !== 'player') return `/api/links/transfermarkt/${kind}/${apiId ?? 0}?name=${encodeURIComponent(name)}&lang=${lang}`
   const host = lang === 'en' ? 'www.transfermarkt.com' : 'www.transfermarkt.com.tr'
   return `https://${host}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(name)}`
 }

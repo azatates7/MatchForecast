@@ -45,7 +45,11 @@
             <span class="fixture-team-name">{{ t.name }}</span>
             @if (forecast() || coaches()) {
               <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
-                @if (t.coach) { {{ t.coach }} } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
+                <!-- Hoca adı Transfermarkt'a gider: elle girilmiş profil varsa o, yoksa ada göre arama (yeni sekme). -->
+                @if (t.coach) {
+                  <a class="tm-link" [href]="tmUrl('coach', null, t.coach)" target="_blank" rel="noopener noreferrer"
+                    [title]="i18n.t('links.transfermarkt', { name: t.coach })">{{ t.coach }}</a>
+                } @else { <span class="fixture-coach-unknown">{{ i18n.t('fixture.coachUnknown') }}</span> }
               </span>
             }
             @if (t.context?.form?.length) {
@@ -94,7 +98,7 @@
           @if (forecast()?.weather; as w) {
             <span class="fixture-weather" [title]="i18n.t('weather.title')">{{ weatherLine(w) }}</span>
             @if (w.severe) {
-              <span class="weather-severe" [title]="i18n.t('weather.severeNote', { conditions: severe(w) })">⚠️ {{ i18n.t('weather.severe') }}: {{ severe(w) }}</span>
+              <span class="weather-severe" [title]="i18n.t('weather.severeNote', { conditions: severe(w) })">⚠️ {{ i18n.t('weather.severe') }}: {{ severeTitle(w) }}</span>
             }
           }
         </p>

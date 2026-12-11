@@ -138,6 +138,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Kayıtlı seçim bugünkü kurallarla süzülür (DailyForecastJob.IsEligible): PopularLeagues'ten çıkarılan lig ya da
      * listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip
      * listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
+     * Günün kontenjansız maçları (DailyForecastJob.DomesticOfDay) seçimde olmasa da eklenir.
      * PopularTeamFixtures: seçimdeki, PopularTeams'ten bir takımın oynadığı maçlar (öne çıkan kartlarda öncelikli).
      */
     private sealed record PickedMatches(IReadOnlyList<int> Ids, IReadOnlySet<int> PopularTeamFixtures);
@@ -158,9 +159,6 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             ids = [.. carried.Select(m => m.Id).Where(yesterdayPicked.Contains).Except(ids), .. ids];
         }
 
-        if (ids.Count == 0)
-            return new PickedMatches(ids, new HashSet<int>());
-
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
@@ -178,6 +176,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m, Abroad))
                 : !guest)
             .ToList();
+        /*
+         * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış /
+         * bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar
+         * "Günün popüler maçları"ndan düşmesin. Yalnızca o günün maçları (gece yarısını geçen dünkü maçlar zaten yukarıda).
+         */
+        eligible.AddRange(DailyForecastJob.DomesticOfDay(matches, day, popularTeams)
+            .Where(m => (!guest || GuestAccess.IsAllowed(m, Abroad)) && !eligible.Contains(m.Id))
+            .Select(m => m.Id));
         var popular = eligible.Where(id => byId.TryGetValue(id, out var m) && DailyForecastJob.HasPopularTeam(m, popularTeams)).ToHashSet();
 
         return new PickedMatches(eligible, popular);
