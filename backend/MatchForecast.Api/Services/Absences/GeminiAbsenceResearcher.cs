@@ -35,6 +35,10 @@ public interface IAbsenceResearcher
  *   Absences:PreliminaryCacheHours (en geç maç gününün başına) kadar önbellekte kalır, sonra yeniden taranır; maç günü
  *   ayrıca taranır ("Ready"). Kadro, ceza ve UEFA listesi bilgisi maç gününe doğru netleştiği için ön bilgi kesin sayılmaz.
  * - Kaynakta açıkça yazmayan oyuncu eklenmez; kesinleşmeyen her durum "Doubtful" (şüpheli) olarak yazılır.
+ * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca
+ *   eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer.
+ * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11
+ *   oluşturulur (RecentLineups).
  * - Sonuç Absences:CacheMinutes kadar önbellekte kalır; başarısız deneme 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
  * - Fail-open: kapalı, anahtar yok, ücretsiz katman (400), kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
  * - Her gerçek arama (önbellekten gelmeyen) AI kullanım raporuna (ai_usages, Purpose=Absences) token ve sorgu sayısıyla yazılır.
@@ -89,6 +93,11 @@ public sealed class GeminiAbsenceResearcher(
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private const int MaxPlayersPerTeam = 20;
+
+    /// <summary>
+    /// Basında muhtemel 11 yoksa yedek 11 için bakılan son maç sayısı (RecentLineups).
+    /// </summary>
+    private const int RecentLineupMatches = 3;
     private const int MaxSources = 5;
 
     /// <summary>
@@ -354,6 +363,7 @@ public sealed class GeminiAbsenceResearcher(
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
         var teamSquads = await LoadSquadsAsync(match, ct);
+        var apiAbsences = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, ct), match, teamSquads);
         var user = $"""
             Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)
             Turnuva: {match.League} ({match.Country})
@@ -366,19 +376,87 @@ public sealed class GeminiAbsenceResearcher(
                 ? $"Not: Bugün maç günü değil, maça {daysAhead} gün var. Bugüne kadar açıklanmış ceza ve sakatlıkları yaz; maç gününe kadar netleşmeyecek durumları Doubtful yaz."
                 : "")}
             {SquadPrompt(teamSquads)}
+            {ApiFootballInjuries.Prompt(apiAbsences)}
             """;
 
         var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, ct);
 
         var parsed = ParseResponse(text);
-        var players = ParsePlayers(parsed, match, teamSquads);
+        var players = ApiFootballInjuries.Merge(ParsePlayers(parsed, match, teamSquads), apiAbsences);
         var sources = ParseSources(candidate);
         if (sources.Count == 0)
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
 
+        var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, ct);
+
         return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match), ParseLineupsSafe(parsed, match, teamSquads, players), Broadcaster(parsed.Broadcast),
-            Interest(parsed.GlobalInterest));
+            ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest));
+    }
+
+    /// <summary>
+    /// Maça özel eksik listesi (API-Football /injuries); Gemini aramasını tamamlar (ApiFootballInjuries).
+    /// Hata olursa boş liste (fail-open).
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>API'deki eksik oyuncular</returns>
+    private async Task<IReadOnlyList<FixtureInjury>> LoadInjuriesAsync(MatchSummary match, CancellationToken ct)
+    {
+        try
+        {
+            return await squads.GetInjuriesAsync(match.Id, ct) ?? [];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Injuries for fixture {FixtureId} could not be loaded; using the search only.", match.Id);
+
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Basında muhtemel 11'i bulunamayan takıma son maçlarının resmi 11'lerinden muhtemel 11 ekler (RecentLineups).
+    /// Takım numarası yoksa ya da veri alınamazsa o takım atlanır (fail-open).
+    /// </summary>
+    /// <param name="match">Maç özet bilgisi</param>
+    /// <param name="lineups">Gemini'nin muhtemel 11'leri</param>
+    /// <param name="players">Eksik oyuncular (kesin eksikler 11'e alınmaz)</param>
+    /// <param name="ct">İptal tokenı</param>
+    /// <returns>Muhtemel 11'ler, ev sahibi önce</returns>
+    private async Task<IReadOnlyList<TeamLineup>> WithRecentLineupsAsync(MatchSummary match, IReadOnlyList<TeamLineup> lineups,
+        IReadOnlyList<TeamAbsence> players, CancellationToken ct)
+    {
+        var result = lineups.ToList();
+        foreach (var (team, id) in new[] { (match.HomeTeam, match.HomeTeamId), (match.AwayTeam, match.AwayTeamId) })
+        {
+            if (id is null || result.Any(l => l.Team == team))
+                continue;
+
+            try
+            {
+                var recent = (await squads.GetRecentMatchesAsync(id.Value, ct))
+                    .Where(m => m.FixtureId > 0 && m.Kickoff < match.Kickoff.AddMinutes(-30))
+                    .OrderByDescending(m => m.Kickoff)
+                    .Take(RecentLineupMatches)
+                    .ToList();
+                var xis = new List<TeamLineup>();
+                foreach (var m in recent)
+                {
+                    if ((await squads.GetLineupsAsync(m.FixtureId, ct)).FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { } xi)
+                        xis.Add(xi);
+                }
+
+                var ruledOut = players.Where(a => a.Team == team && a.Status != TeamAbsence.Doubtful).ToList();
+                if (RecentLineups.Build(team, xis, ruledOut) is { } built)
+                    result.Add(built);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Recent line-ups for team {TeamId} could not be loaded; no probable XI.", id);
+            }
+        }
+
+        return result.OrderBy(l => l.Team == match.HomeTeam ? 0 : 1).ToList();
     }
 
     /// <summary>

@@ -1,0 +1,61 @@
+using MatchForecast.Models.Response;
+
+namespace MatchForecast.Api.Services.Absences;
+
+/*
+ * Basında muhtemel 11 bulunamayan takım için yedek muhtemel 11: takımın son maçlarının resmi 11'lerinden.
+ * - Esas: en son maçın 11'i (diziliş ve sıra korunur).
+ * - Bu maçta kesin eksik (cezalı, sakat, kadroda yok) olan oyuncunun yerine, önceki maçların 11'lerinde aynı mevkide en çok
+ *   başlamış (eşitlikte daha yeni maçtaki) ve eksik olmayan oyuncu konur.
+ * - Yerine aynı mevkiden kimse bulunamazsa 11 oluşturulmaz (eksik / yanlış 11 göstermektense hiç göstermemek).
+ * Şüpheli (Doubtful) oyuncu 11'de kalır: oynama ihtimali var.
+ */
+public static class RecentLineups
+{
+    /// <summary>
+    /// Son maçların resmi 11'lerinden muhtemel 11 oluşturur (kurallar dosya başında).
+    /// </summary>
+    /// <param name="team">Fikstürdeki takım adı (sonuçtaki Team).</param>
+    /// <param name="recent">Takımın son maçlarındaki resmi 11'leri, en yeni önce.</param>
+    /// <param name="ruledOut">Takımın bu maçta kesin oynamayacak oyuncuları.</param>
+    /// <returns>Muhtemel 11 (Kind = Probable); oluşturulamazsa null.</returns>
+    public static TeamLineup? Build(string team, IReadOnlyList<TeamLineup> recent, IReadOnlyList<TeamAbsence> ruledOut)
+    {
+        if (recent.Count == 0 || recent[0].Players.Count != 11)
+            return null;
+
+        bool Out(LineupPlayer p) => ruledOut.Any(a => Same(a, p));
+        var players = recent[0].Players.ToList();
+        for (var i = 0; i < players.Count; i++)
+        {
+            if (!Out(players[i]))
+                continue;
+
+            var position = players[i].Position;
+            var replacement = recent.Skip(1)
+                .SelectMany(l => l.Players)
+                .Where(p => position is not null && p.Position == position && !Out(p) && !players.Any(x => Key(x) == Key(p)))
+                .GroupBy(Key)
+                .OrderByDescending(g => g.Count())
+                .Select(g => g.First())
+                .FirstOrDefault();
+            if (replacement is null)
+                return null;
+
+            players[i] = replacement;
+        }
+
+        return new TeamLineup(team, recent[0].Formation, players, TeamLineup.Probable);
+    }
+
+    private static string Key(LineupPlayer p) => p.PlayerId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? p.Name;
+
+    // Eksik oyuncu ile 11'deki oyuncu aynı kişi mi: kadro numarasıyla, yoksa adla (SquadMatcher kuralları).
+    private static bool Same(TeamAbsence a, LineupPlayer p)
+    {
+        if (a.PlayerId is { } aid && p.PlayerId is { } pid)
+            return aid == pid;
+
+        return SquadMatcher.Find(a.Player, null, [new SquadPlayer(0, p.Name, null, null, null)]) is not null;
+    }
+}

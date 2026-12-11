@@ -10,7 +10,7 @@ public class CacheKeysTests
     private static string[] All() =>
     [
         CacheKeys.Fixtures(new DateOnly(2026, 12, 7)), CacheKeys.Fixture(1), CacheKeys.Odds(1), CacheKeys.Squad(1), CacheKeys.Coach(1),
-        CacheKeys.Lineups(1), CacheKeys.TeamRecent(1), CacheKeys.Statistics(1), CacheKeys.Events(1), CacheKeys.PlayerRatings(1),
+        CacheKeys.Lineups(1), CacheKeys.Injuries(1), CacheKeys.TeamRecent(1), CacheKeys.Statistics(1), CacheKeys.Events(1), CacheKeys.PlayerRatings(1),
         CacheKeys.PlayerNames(1, 2026), CacheKeys.Standings(1, 2026), CacheKeys.Weather(1, Kickoff), CacheKeys.WeatherGeo("İstanbul", "Turkey"),
         CacheKeys.RefereePhoto("Ali"), CacheKeys.Forecast(1), CacheKeys.AbsencesPreliminary(1), CacheKeys.AbsencesMatchDay(1),
         CacheKeys.HomeAccuracy, CacheKeys.MatchOverrides, CacheKeys.ForecastLock(1), CacheKeys.DailyForecastHistory, CacheKeys.DailyForecastLegacyLastRun,

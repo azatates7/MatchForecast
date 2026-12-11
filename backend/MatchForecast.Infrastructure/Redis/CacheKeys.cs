@@ -29,6 +29,7 @@ public static class CacheKeys
     // v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
     public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
+    public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
     public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";

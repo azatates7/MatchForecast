@@ -8,7 +8,7 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * İkinci yarı analizi prompt'u. Model yalnızca İKİNCİ YARININ beklenen değerlerini verir (ev / deplasman golü, korner,
  * sarı kart); olasılıklar SecondHalfBuilder'da hesaplanır. Girdi: devre arası skoru, ilk yarı olayları ve istatistikleri,
- * maç öncesi tahminin beklentileri (başlangıç noktası).
+ * ilk yarıdaki oyuncu değişiklikleri (çıkan / giren ve çıkanın takımdaki önemi), maç öncesi tahminin beklentileri (başlangıç noktası).
  */
 public static class SecondHalfPrompt
 {
@@ -30,6 +30,11 @@ public static class SecondHalfPrompt
         - Oyun durumu: geride olan takım ikinci yarıda daha çok risk alır (gol ve korner beklentisi artar), önde olan takım
           skoru korumaya yönelebilir. Fark büyükse (3+) tempo genelde düşer.
         - Kartlar: ilk yarıda kart görmüş oyuncular ve faul sayısı yüksek maçlar ikinci yarıda kart beklentisini artırır.
+        - İlk yarıdaki oyuncu değişiklikleri: ikinci yarıya bu kadroyla başlanır. Çıkan oyuncu "kilit" olarak işaretliyse
+          (takımın golcüsü / asistçisi ya da düzenli ilk 11'i) o takımın beklentisini düşür; gol ve asist katkısı yüksekse
+          hücum beklentisini belirgin düşür. 45. dakikadan önceki değişiklik çoğu zaman sakatlık ya da kötü gidişten
+          kaynaklanır (zorunlu değişiklik); sakatlık yazılı değilse sebep uydurma, yalnızca etkisini değerlendir. İlk yarıda
+          değişiklik yapan takımın ikinci yarıdaki değişiklik hakkı azalır.
         - Olay listesinde olmayan hiçbir şeyi (sakatlık, oyuncu değişikliği, kart) varsayma; isim uydurma.
         - summary: ikinci yarı beklentisini 2-3 cümleyle Türkçe özetle (ilk yarının kilit noktaları ve beklenen senaryo);
           summaryEn: aynı metnin İngilizcesi.
@@ -94,13 +99,57 @@ public static class SecondHalfPrompt
             foreach (var e in first)
             {
                 var team = e.Side == "home" ? match.HomeTeam : match.AwayTeam;
-                var minute = e.Extra is { } x ? $"{e.Minute}+{x}" : $"{e.Minute}";
-                sb.AppendLine($"- {minute}' {team}: {EventText(e)}{(e.Player is { } p ? $" ({p})" : "")}");
+                // Değişiklikte giren ve çıkan oyuncu ayrı yazılır (aşağıdaki değişiklik bölümüyle aynı); diğerlerinde olayın oyuncusu.
+                var who = e.Type == MatchEventTypes.Substitution ? "" : e.Player is { } p ? $" ({p})" : "";
+                sb.AppendLine($"- {Minute(e)}' {team}: {EventText(e)}{who}");
             }
         }
 
+        AppendSubstitutions(sb, match, baseline, first);
+
         return sb.ToString();
     }
+
+    /*
+     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan → giren, dakika ve çıkan oyuncunun önemi. Önem, maç öncesi
+     * tahmindeki takım formunun kilit oyuncularından (KeyPlayers: sezonda ilk 11'de başlama, gol, asist) okunur; oyuncu
+     * numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
+     */
+    private static void AppendSubstitutions(StringBuilder sb, MatchSummary match, ForecastResult baseline, IReadOnlyList<MatchEvent> first)
+    {
+        var subs = first.Where(e => e.Type == MatchEventTypes.Substitution).ToList();
+        if (subs.Count == 0)
+            return;
+
+        sb.AppendLine();
+        sb.AppendLine("İlk yarıdaki oyuncu değişiklikleri (ikinci yarıya bu kadroyla başlanır):");
+        foreach (var side in new[] { "home", "away" })
+        {
+            var team = side == "home" ? match.HomeTeam : match.AwayTeam;
+            var teamSubs = subs.Where(e => e.Side == side).ToList();
+            if (teamSubs.Count == 0)
+                continue;
+
+            var keyPlayers = baseline.Absences?.Form?.FirstOrDefault(f => f.Team == team)?.KeyPlayers ?? [];
+            sb.AppendLine($"- {team}: {teamSubs.Count} değişiklik");
+            foreach (var e in teamSubs)
+            {
+                var forced = e.Minute < 45 ? ", 45. dakikadan önce" : "";
+                sb.AppendLine($"  - {Minute(e)}': çıkan {e.Related ?? "?"}, giren {e.Player ?? "?"}{forced}{KeyNote(e, keyPlayers)}");
+            }
+        }
+    }
+
+    // Çıkan oyuncu takımın kilit oyuncusuysa kısa not: "; çıkan kilit oyuncu: sezonda 14/16 maçta ilk 11, 6 gol, 2 asist".
+    private static string KeyNote(MatchEvent e, IReadOnlyList<KeyPlayer> keyPlayers)
+    {
+        var key = keyPlayers.FirstOrDefault(k => e.RelatedId is { } id && k.PlayerId == id)
+            ?? keyPlayers.FirstOrDefault(k => e.Related is { } n && string.Equals(k.Name, n, StringComparison.OrdinalIgnoreCase));
+
+        return key is null ? "" : $"; çıkan kilit oyuncu: sezonda {key.Starts}/{key.TeamMatches} maçta ilk 11, {key.Goals} gol, {key.Assists} asist";
+    }
+
+    private static string Minute(MatchEvent e) => e.Extra is { } x ? $"{e.Minute}+{x}" : $"{e.Minute}";
 
     private static void Line(StringBuilder sb, string label, int? home, int? away)
     {
@@ -117,7 +166,7 @@ public static class SecondHalfPrompt
         MatchEventTypes.YellowCard => "sarı kart",
         MatchEventTypes.SecondYellow => "ikinci sarıdan kırmızı kart",
         MatchEventTypes.RedCard => "kırmızı kart",
-        MatchEventTypes.Substitution => "oyuncu değişikliği",
+        MatchEventTypes.Substitution => $"oyuncu değişikliği ({e.Related ?? "?"} → {e.Player ?? "?"})",
         MatchEventTypes.Var => $"VAR kararı{(e.Detail is { } d ? $" ({d})" : "")}",
         _ => e.Type
     };

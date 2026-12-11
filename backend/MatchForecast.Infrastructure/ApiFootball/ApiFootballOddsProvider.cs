@@ -36,6 +36,9 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan CoachCacheTtl = TimeSpan.FromDays(1);
     private static readonly TimeSpan LineupCacheTtl = TimeSpan.FromHours(6);
     private static readonly TimeSpan EmptyLineupCacheTtl = TimeSpan.FromMinutes(5);
+    // Eksik oyuncu listesi gün içinde güncellenir (kulüp açıklamaları); boşsa daha sık sorulur.
+    private static readonly TimeSpan InjuryCacheTtl = TimeSpan.FromHours(2);
+    private static readonly TimeSpan EmptyInjuryCacheTtl = TimeSpan.FromMinutes(30);
 
     // Maç olayları: canlıda 60 sn (ekran dakikada bir sorar; maç başına dakikada en fazla 1 API isteği), bitmişte 12 saat.
     private static readonly TimeSpan LiveEventsCacheTtl = TimeSpan.FromSeconds(60);
@@ -234,6 +237,54 @@ public sealed class ApiFootballOddsProvider(
         await cache.SetAsync(key, lineups, lineups.Count == 0 ? EmptyLineupCacheTtl : LineupCacheTtl);
 
         return lineups;
+    }
+
+    /// <summary>
+    /// Maça özel eksik oyuncular (/injuries?fixture=); kulüplerin açıkladığı ceza ve sakatlıklar maç gününe doğru eklenir.
+    /// Kayıt yoksa kısa süre önbelleklenir (yeni açıklama kaçmasın).
+    /// </summary>
+    /// <param name="fixtureId">Maçın API-Football numarası.</param>
+    /// <param name="ct">İptal tokenı.</param>
+    /// <returns>Eksik oyuncular; yoksa boş liste.</returns>
+    public async Task<IReadOnlyList<FixtureInjury>> GetInjuriesAsync(int fixtureId, CancellationToken ct)
+    {
+        var key = CacheKeys.Injuries(fixtureId);
+        var cached = await cache.GetAsync<List<FixtureInjury>>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"injuries?fixture={fixtureId}", ct);
+        var injuries = ParseInjuries(doc.RootElement);
+        await cache.SetAsync(key, injuries, injuries.Count == 0 ? EmptyInjuryCacheTtl : InjuryCacheTtl);
+
+        return injuries;
+    }
+
+    // response[] { player { id, name, type, reason }, team { id } }. Adı ya da takımı olmayan kayıt atlanır; aynı oyuncu bir kez.
+    public static List<FixtureInjury> ParseInjuries(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var result = new List<FixtureInjury>();
+        foreach (var e in response.EnumerateArray())
+        {
+            if (!e.TryGetProperty("player", out var p) || p.ValueKind != JsonValueKind.Object
+                || !e.TryGetProperty("team", out var t) || t.ValueKind != JsonValueKind.Object || OptionalInt(t, "id") is not { } teamId)
+                continue;
+
+            var name = OptionalString(p, "name")?.Trim();
+            if (string.IsNullOrEmpty(name))
+                continue;
+
+            var id = OptionalInt(p, "id");
+            if (result.Any(x => x.TeamId == teamId && (id is not null ? x.PlayerId == id : x.Player == name)))
+                continue;
+
+            result.Add(new FixtureInjury(teamId, id, name, OptionalString(p, "type")?.Trim() ?? FixtureInjury.Missing, OptionalString(p, "reason")?.Trim()));
+        }
+
+        return result;
     }
 
     // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } } }.

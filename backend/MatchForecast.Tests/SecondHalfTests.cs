@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Infrastructure.ApiFootball;
 
@@ -211,5 +212,28 @@ public class SecondHalfTests
             """).RootElement;
 
         Assert.Equal(new[] { (1, "Jan Oblak"), (2, "Koke") }, ApiFootballOddsProvider.ParsePlayerNames(root));
+    }
+
+    [Fact]
+    public void Prompt_ListsFirstHalfSubstitutions_WithKeyPlayerNote()
+    {
+        var match = new MatchSummary(1, Now, "Süper Lig", "Turkey", "Çorum FK", "Amed SK", "HT", HomeTeamId: 1, AwayTeamId: 2);
+        var form = new TeamForm("Amed SK", "WWDLL", null, null, null, null,
+            KeyPlayers: [new KeyPlayer(10, "D. Saba", 14, 16, 6, 2, 7.1)]);
+        var baseline = new ForecastResult(match, LocalizedText.Of("ozet", "summary"), new OutcomeProbabilities(40, 30, 30, 50, null, null, null), [], [], Now,
+            Absences: new AbsenceReport(AbsenceReport.Ready, [], [], Now, Form: [form]));
+        MatchEvent[] events =
+        [
+            new(30, null, "away", MatchEventTypes.Substitution, "Furkan Soyalp", 11, "D. Saba", 10),
+            new(40, null, "home", MatchEventTypes.YellowCard, "Umut", 20),
+        ];
+
+        var prompt = SecondHalfPrompt.BuildUser(match, baseline, null, events);
+
+        Assert.Contains("- 30' Amed SK: oyuncu değişikliği (D. Saba → Furkan Soyalp)", prompt);
+        Assert.Contains("İlk yarıdaki oyuncu değişiklikleri", prompt);
+        Assert.Contains("- Amed SK: 1 değişiklik", prompt);
+        Assert.Contains("30': çıkan D. Saba, giren Furkan Soyalp, 45. dakikadan önce; çıkan kilit oyuncu: sezonda 14/16 maçta ilk 11, 6 gol, 2 asist", prompt);
+        Assert.DoesNotContain("- Çorum FK:", prompt);
     }
 }
