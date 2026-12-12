@@ -1698,6 +1698,17 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   /* Alt satır: "Paylaş" / "Yeniden analiz et" sığmazsa notun altına iner (yatay kaydırma olmasın). */
   .forecast-foot { flex-wrap: wrap; gap: 0.5rem; }
   .forecast-actions { margin-left: 0; }
+  /*
+   * Maç bağlamı: tablo karta sığar. Sabit sütun düzeni (etiket %26, takımlar eşit), etiketler ve uzun metinler satır kırar,
+   * form rozetleri gerekirse iki satıra iner; kadro değeri açıklaması da sarılır.
+   */
+  .context-card { grid-template-columns: minmax(0, 1fr); padding: 0.75rem 0.7rem; }
+  .context-table { table-layout: fixed; font-size: 0.86rem; }
+  .context-table th:first-child { width: 26%; }
+  .context-table th[scope="row"] { white-space: normal; overflow-wrap: anywhere; }
+  .context-table td, .context-table th { padding-left: 0.2rem; padding-right: 0.2rem; overflow-wrap: anywhere; }
+  .context-table .form-results { flex-wrap: wrap; justify-content: center; gap: 2px; }
+  .squad-bar-legend { flex-wrap: wrap; }
 }
 
 /* Paylaş düğmesi (Web Share; yoksa bağlantıyı kopyalar) */
@@ -1900,7 +1911,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .fixture-sticky {
     position: fixed; top: 0; left: 0; right: 0; z-index: 38; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem;
     height: 3.25rem; padding: 0 0.9rem; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
-    font-size: 0.92rem; font-weight: 600; animation: sticky-in 0.15s ease-out;
+    font-size: 0.92rem; font-weight: 600;
   }
 }
 .fixture-sticky-team { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
@@ -1909,7 +1920,10 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-sticky-center { text-align: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fixture-sticky-center strong { font-size: 1.05rem; }
 .fixture-sticky-center small { display: block; color: var(--muted); font-size: 0.7rem; font-weight: 500; }
-@keyframes sticky-in { from { transform: translateY(-100%); } to { transform: none; } }
+/*
+ * Telefonda kayma animasyonu yok: başlık kaydırmanın ilk pikselinde gelip gittiği için hafif kaydırmalarda animasyon yarıda
+ * kalıp çubuk üstten kesik görünüyordu. Anında görünür / gizlenir.
+ */
 @media (prefers-reduced-motion: reduce) { .fixture-sticky { animation: none; } }
 .fixture-sticky-logo {
   position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem;
