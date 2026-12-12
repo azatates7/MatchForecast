@@ -46,7 +46,7 @@ public sealed record FixtureDiscipline(
 /// Hakemin bu sezon bu ligde yönettiği maçların maç türüne göre özeti (API-Football; AI kullanılmaz).
 /// </summary>
 /// <remarks>
-/// Maç türü güncel puan durumundan: ilk 4 büyük, alt yarı küçük takım sayılır (RefereeRecordBuilder).
+/// Maç türü takım gücünden: güçlü takım listesi, küme düşme hattı ya da UEFA / FIFA sıralaması (TeamStrength).
 /// </remarks>
 /// <param name="Referee">Hakem adı.</param>
 /// <param name="League">Lig adı.</param>
@@ -59,7 +59,7 @@ public sealed record RefereeRecord(
     IReadOnlyList<RefereeCategoryStats> Categories);
 
 /// <summary>
-/// Hakemin bir maç türündeki maçları; "üst sıradaki" puan durumunda daha yukarıdaki takımdır.
+/// Hakemin bir maç türündeki maçları; "üst" takım seviyesi yüksek olan, aynı seviyede puan durumunda yukarıdaki takımdır.
 /// </summary>
 /// <remarks>
 /// Kart ve penaltı alanları yalnızca olayları alınabilen maçlardan hesaplanır; hiçbiri yoksa null.
@@ -70,13 +70,13 @@ public sealed record RefereeRecord(
 /// <param name="YellowPerMatch">Maç başına sarı kart.</param>
 /// <param name="RedPerMatch">Maç başına kırmızı kart.</param>
 /// <param name="PenaltiesPerMatch">Maç başına penaltı.</param>
-/// <param name="StrongerWins">Üst sıradaki takımın galibiyetleri.</param>
-/// <param name="StrongerDraws">Beraberlikler (iki takımın sırası da biliniyorken).</param>
-/// <param name="StrongerLosses">Üst sıradaki takımın mağlubiyetleri.</param>
-/// <param name="StrongerYellowPerMatch">Üst sıradaki takımın maç başı sarı kartı.</param>
-/// <param name="WeakerYellowPerMatch">Alt sıradaki takımın maç başı sarı kartı.</param>
-/// <param name="StrongerPenalties">Üst sıradaki takıma verilen penaltı sayısı.</param>
-/// <param name="WeakerPenalties">Alt sıradaki takıma verilen penaltı sayısı.</param>
+/// <param name="StrongerWins">Üst takımın galibiyetleri.</param>
+/// <param name="StrongerDraws">Beraberlikler (üst takım belliyken).</param>
+/// <param name="StrongerLosses">Üst takımın mağlubiyetleri.</param>
+/// <param name="StrongerYellowPerMatch">Üst takımın maç başı sarı kartı.</param>
+/// <param name="WeakerYellowPerMatch">Alt takımın maç başı sarı kartı.</param>
+/// <param name="StrongerPenalties">Üst takıma verilen penaltı sayısı.</param>
+/// <param name="WeakerPenalties">Alt takıma verilen penaltı sayısı.</param>
 public sealed record RefereeCategoryStats(
     string Category,
     int Matches,
@@ -100,12 +100,16 @@ public static class RefereeCategories
     // Bütün maçlar.
     public const string All = "All";
 
-    // İki takım da ilk 4'te (derbi / zirve maçı).
-    public const string TopClash = "TopClash";
+    // İki güçlü takım (derbi / büyük maç).
+    public const string BigMatch = "BigMatch";
 
-    // Biri ilk 4'te, diğeri alt yarıda.
-    public const string BigVsSmall = "BigVsSmall";
+    public const string StrongVsAverage = "StrongVsAverage";
 
-    // İki takım da alt yarıda.
-    public const string SmallVsSmall = "SmallVsSmall";
+    public const string StrongVsWeak = "StrongVsWeak";
+
+    public const string AverageVsAverage = "AverageVsAverage";
+
+    public const string AverageVsWeak = "AverageVsWeak";
+
+    public const string WeakVsWeak = "WeakVsWeak";
 }

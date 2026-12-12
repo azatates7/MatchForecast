@@ -83,6 +83,71 @@
       </div>
     </section>
   }
+
+  <!-- Öne çıkan maçların altında isabet tabloları: "Ortalamalar" (güven aralığına göre) ve "Tahmin türüne göre"; seçilmiş tahmin azsa gizli. -->
+  @if (summary(); as s) {
+    @if (rate() !== null && s.buckets?.length) {
+      <section>
+        <div class="home-head">
+          <h2 class="home-title">{{ i18n.t('home.averages') }}</h2>
+          <p class="home-hint">{{ i18n.t('home.averagesHint', { days: s.days }) }}</p>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('home.col.range') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.picks') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.confidence') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.rate') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.diff') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of s.buckets; track b.from) {
+                <tr>
+                  <td class="admin-nowrap">{{ i18n.pct(b.from) }} – {{ i18n.pct(b.to) }}</td>
+                  <td class="usage-num">{{ num(b.picks) }}</td>
+                  <td class="usage-num">{{ rateText(b.averageConfidence) }}</td>
+                  <td class="usage-num">{{ rateText(b.hitRate) }}</td>
+                  <td [class]="gapClass(b.hitRate, b.averageConfidence)">{{ gapText(b.hitRate, b.averageConfidence) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @if (rate() !== null && s.marketStats?.length) {
+      <section>
+        <div class="home-head">
+          <h2 class="home-title">{{ i18n.t('home.byMarket') }}</h2>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('home.col.market') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.picks') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.confidence') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.rate') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of s.marketStats; track m.market) {
+                <tr>
+                  <td>{{ i18n.loc(m.label) }}</td>
+                  <td class="usage-num">{{ num(m.picks) }}</td>
+                  <td class="usage-num">{{ rateText(m.averageConfidence) }}</td>
+                  <td class="usage-num">{{ rateText(m.hitRate) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
 </div>
 
 @if (summary(); as s) {

@@ -20,9 +20,12 @@ public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away
 /// ("%70–79 dediklerimizin %72'si tuttu"); yeterli örnek yoksa null. Oran null iken ikisi de boştur.
 /// <paramref name="ResultMatches"/> / <paramref name="ResultAccuracy"/>: değerlendirilen maç sayısı ve maç sonucu (1X2) tahmininin isabeti (%; her maçın en olası sonucu).
 /// Maç sayısı MinResultMatches'ten azsa oran null.
+/// <paramref name="Buckets"/>: güven aralıklarına göre isabet (ana sayfadaki "Ortalamalar" tablosu; yönetimdeki kalibrasyonla aynı).
+/// <paramref name="MarketStats"/>: tahmin türüne göre isabet, en çok tahmin yapılan önce (ana sayfadaki "Tahmin türüne göre" tablosu).
 /// </summary>
 public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHitRate, IReadOnlyList<AccuracySummaryMarket> Markets,
     IReadOnlyList<AccuracyMatchResponse> Recent, IReadOnlyList<AccuracyDayResponse>? Daily = null, AccuracyBucketResponse? Calibration = null,
-    int ResultMatches = 0, double? ResultAccuracy = null);
+    int ResultMatches = 0, double? ResultAccuracy = null, IReadOnlyList<AccuracyBucketResponse>? Buckets = null,
+    IReadOnlyList<AccuracyMarketResponse>? MarketStats = null);
 
 public sealed record AccuracySummaryMarket(string Market, LocalizedText Label, int Picks, double? HitRate);

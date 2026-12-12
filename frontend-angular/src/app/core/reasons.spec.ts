@@ -119,21 +119,21 @@ describe('forecastReasons', () => {
 
 describe('refereeRecordRows', () => {
   it('writes results, cards and penalties from the higher team\'s view and marks this match\'s type', () => {
-    const stats = (category: 'All' | 'BigVsSmall', extra: Record<string, unknown> = {}) => ({
+    const stats = (category: 'All' | 'StrongVsWeak', extra: Record<string, unknown> = {}) => ({
       category, matches: 5, goalsPerMatch: 2.6, yellowPerMatch: 4.2, redPerMatch: 0.2, penaltiesPerMatch: 0.4,
       strongerWins: 4, strongerDraws: 1, strongerLosses: 0, strongerYellowPerMatch: 1.4, weakerYellowPerMatch: 2.8,
       strongerPenalties: 2, weakerPenalties: 0, ...extra,
     });
     const rows = refereeRecordRows({
-      referee: 'Fatih Tokail', league: 'Süper Lig', matchCategory: 'BigVsSmall',
-      categories: [stats('All', { yellowPerMatch: null, strongerWins: 0, strongerDraws: 0, strongerLosses: 0 }), stats('BigVsSmall')],
+      referee: 'Fatih Tokail', league: 'Süper Lig', matchCategory: 'StrongVsWeak',
+      categories: [stats('All', { yellowPerMatch: null, strongerWins: 0, strongerDraws: 0, strongerLosses: 0 }), stats('StrongVsWeak')],
     }, n => n.toLocaleString('tr-TR'));
 
     expect(rows[0]).toEqual({
       category: 'All', current: false, matches: 5, results: '–', yellow: '–', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
     });
     expect(rows[1]).toEqual({
-      category: 'BigVsSmall', current: true, matches: 5, results: '4-1-0', yellow: '4,2', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
+      category: 'StrongVsWeak', current: true, matches: 5, results: '4-1-0', yellow: '4,2', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
     });
   });
 });

@@ -390,8 +390,9 @@ public static class ForecastPrompt
     /*
      * Hakemin bu sezonki maçları (API-Football) ve bu maçın türündeki tutumu. Ör:
      * "Hakemin bu sezonki maçları (Süper Lig): 11 maç; maç başına 2,7 gol, 4,2 sarı, 0,18 kırmızı, 0,36 penaltı.
-     *  Bu maç büyük – küçük takım maçı (ilk 4'ten biri, alt yarıdan biri). Hakemin bu türdeki 5 maçında üst sıradaki takım:
-     *  4 galibiyet, 1 beraberlik, 0 mağlubiyet; maç başı sarı kart üst sıradaki 1,4 – alttaki 2,6; penaltı üst sıradaki 2 – alttaki 0."
+     *  Bu maç güçlü – zayıf takım maçı. Hakemin bu türdeki 5 maçında güçlü (üst) takım: 4 galibiyet, 1 beraberlik,
+     *  0 mağlubiyet; maç başı sarı kart üst takım 1,4 – alt takım 2,6; penaltı üst takım 2 – alt takım 0."
+     * Güçlü takım: ligin büyükleri ya da UEFA / FIFA sıralamasının ilk 20'si; zayıf: küme hattı ya da sıralamada 150'den sonra.
      */
     private static void AppendRefereeRecord(StringBuilder sb, RefereeRecord? record)
     {
@@ -412,20 +413,23 @@ public static class ForecastPrompt
 
         var label = record.MatchCategory switch
         {
-            RefereeCategories.TopClash => "derbi / zirve maçı (iki takım da ilk 4'te)",
-            RefereeCategories.BigVsSmall => "büyük – küçük takım maçı (ilk 4'ten biri, alt yarıdan biri)",
-            RefereeCategories.SmallVsSmall => "alt sıra takımlarının maçı (ikisi de alt yarıda)",
+            RefereeCategories.BigMatch => "büyük maç (iki güçlü takım)",
+            RefereeCategories.StrongVsAverage => "güçlü – orta takım maçı",
+            RefereeCategories.StrongVsWeak => "güçlü – zayıf takım maçı",
+            RefereeCategories.AverageVsAverage => "iki orta takımın maçı",
+            RefereeCategories.AverageVsWeak => "orta – zayıf takım maçı",
+            RefereeCategories.WeakVsWeak => "iki zayıf takımın maçı",
             _ => null
         };
         if (label is not null && record.Categories.FirstOrDefault(c => c.Category == record.MatchCategory) is { } same)
         {
-            var line = new StringBuilder($"Bu maç {label}. Hakemin bu türdeki {same.Matches} maçında üst sıradaki takım: ");
+            var line = new StringBuilder($"Bu maç {label}. Hakemin bu türdeki {same.Matches} maçında üst takım (daha güçlü ya da puan durumunda yukarıdaki): ");
             line.Append($"{same.StrongerWins} galibiyet, {same.StrongerDraws} beraberlik, {same.StrongerLosses} mağlubiyet");
             if (same.StrongerYellowPerMatch is not null)
-                line.Append($"; maç başı sarı kart üst sıradaki {N(same.StrongerYellowPerMatch)} – alttaki {N(same.WeakerYellowPerMatch)}");
+                line.Append($"; maç başı sarı kart üst takım {N(same.StrongerYellowPerMatch)} – alt takım {N(same.WeakerYellowPerMatch)}");
 
             if (same.StrongerPenalties is not null)
-                line.Append($"; penaltı üst sıradaki {same.StrongerPenalties} – alttaki {same.WeakerPenalties}");
+                line.Append($"; penaltı üst takım {same.StrongerPenalties} – alt takım {same.WeakerPenalties}");
 
             line.Append(same.Matches < RefereeSmallSample ? " (az örnek, ağırlığı düşük tut)." : ".");
             sb.AppendLine(line.ToString());

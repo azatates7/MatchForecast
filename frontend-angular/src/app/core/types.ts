@@ -229,10 +229,11 @@ export interface PlayerRating {
  * Takım içinde sıra: ilk 11 kaleciden hücuma, ardından oyuna girenler (giriş sırasıyla). homeFormation / awayFormation:
  * ilk 11 resmi kadro sırasıyla dizildiyse diziliş (saha görünümü için), yoksa null (liste görünümü).
  */
-/** Hakem istatistiğindeki maç türü: tümü, derbi / zirve (ikisi de ilk 4), büyük – küçük, küçük – küçük (ikisi de alt yarı). */
-export type RefereeCategory = 'All' | 'TopClash' | 'BigVsSmall' | 'SmallVsSmall'
+/** Hakem istatistiğindeki maç türü, iki takımın gücünden (güçlü / orta / zayıf); BigMatch: iki güçlü takım. */
+export type RefereeCategory =
+  | 'All' | 'BigMatch' | 'StrongVsAverage' | 'StrongVsWeak' | 'AverageVsAverage' | 'AverageVsWeak' | 'WeakVsWeak'
 
-/** Hakemin bir maç türündeki maçları; "üst sıradaki" puan durumunda yukarıdaki takım. Kart / penaltı olay yoksa null. */
+/** Hakemin bir maç türündeki maçları; "üst" daha güçlü ya da puan durumunda yukarıdaki takım. Kart / penaltı olay yoksa null. */
 export interface RefereeCategoryStats {
   category: RefereeCategory
   matches: number
@@ -956,6 +957,10 @@ export interface AccuracySummary {
   /** Değerlendirilen maç sayısı ve maç sonucu (1X2) tahmininin isabeti; maç sayısı azsa resultAccuracy null. */
   resultMatches?: number
   resultAccuracy?: number | null
+  /** Güven aralığına göre isabet (ana sayfadaki "Ortalamalar"); seçilmiş tahmin azsa yok. */
+  buckets?: AccuracyBucket[] | null
+  /** Tahmin türüne göre isabet, en çok tahmin yapılan önce; seçilmiş tahmin azsa yok. */
+  marketStats?: AccuracyMarket[] | null
 }
 
 export interface AccuracyDay {

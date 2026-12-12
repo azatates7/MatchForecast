@@ -259,3 +259,13 @@ export const isLongCode = (formatted: string) => codeValue(formatted).length > 6
 /** "aşırı soğuk, sert rüzgâr" → "Aşırı Soğuk, Sert Rüzgâr" (uyarı rozetinde başlık yazımı; Türkçede i → İ). */
 export const titleCase = (text: string, locale: string) =>
   text.replace(/(^|[\s,(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase(locale))
+
+/**
+ * Gerçekleşme − ortalama güven (puan, bir ondalık); negatif = model fazla iddialı. 5 puandan büyük farklar renklenir
+ * (acc-neg / acc-pos). Değerlerden biri yoksa null. Ana sayfadaki "Ortalamalar" tablosu ve yönetimdeki kalibrasyon için.
+ */
+export function confidenceGap(hitRate: number | null, confidence: number | null): { gap: number; cls: '' | 'acc-neg' | 'acc-pos' } | null {
+  if (hitRate === null || confidence === null) return null
+  const gap = Math.round((hitRate - confidence) * 10) / 10
+  return { gap, cls: Math.abs(gap) < 5 ? '' : gap < 0 ? 'acc-neg' : 'acc-pos' }
+}

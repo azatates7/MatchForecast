@@ -5,8 +5,9 @@ import { useI18n } from '../i18n/useI18n'
 import { REFEREE_CATEGORY_KEYS, refereeRecordRows } from '../Absences'
 
 /*
- * Hakemin bu sezon bu ligdeki maçları, maç türüne göre (tümü, derbi / zirve, büyük – küçük, küçük – küçük): üst sıradaki
- * takımın sonuçları, maç başı sarı kart ve penaltı ile üst / alt sıradaki takıma dağılımı. Bu maçın türü vurgulanır.
+ * Hakemin bu sezon bu ligdeki maçları, iki takımın gücüne göre (tümü, büyük maç, güçlü – orta, güçlü – zayıf, orta – orta,
+ * orta – zayıf, zayıf – zayıf): üst takımın sonuçları, maç başı sarı kart ve penaltı ile üst / alt takıma dağılımı.
+ * Bu maçın türü vurgulanır.
  * Veri API-Football'dan (GET /api/matches/{id}/referee-record); hakem yoksa ya da istek başarısızsa tablo gösterilmez.
  * Angular karşılığı: frontend-angular/src/app/core/referee-record.ts
  */

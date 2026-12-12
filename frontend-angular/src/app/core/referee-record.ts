@@ -1,12 +1,13 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { I18nService } from './i18n/i18n.service';
-import { getRefereeRecord } from './api';
-import { REFEREE_CATEGORY_KEYS, refereeRecordRows } from './absences';
-import type { RefereeRecord as Record } from './types';
+import { I18nService } from '../core/i18n/i18n.service';
+import { getRefereeRecord } from '../core/api';
+import { REFEREE_CATEGORY_KEYS, refereeRecordRows } from '../core/absences';
+import type { RefereeRecord as Record } from '../core/types';
 
 /*
- * Hakemin bu sezon bu ligdeki maçları, maç türüne göre (tümü, derbi / zirve, büyük – küçük, küçük – küçük): üst sıradaki
- * takımın sonuçları, maç başı sarı kart ve penaltı ile üst / alt sıradaki takıma dağılımı. Bu maçın türü vurgulanır.
+ * Hakemin bu sezon bu ligdeki maçları, iki takımın gücüne göre (tümü, büyük maç, güçlü – orta, güçlü – zayıf, orta – orta,
+ * orta – zayıf, zayıf – zayıf): üst takımın sonuçları, maç başı sarı kart ve penaltı ile üst / alt takıma dağılımı.
+ * Bu maçın türü vurgulanır.
  * Veri API-Football'dan (GET /api/matches/{id}/referee-record); hakem yoksa ya da istek başarısızsa tablo gösterilmez.
  * React karşılığı: frontend/src/components/RefereeRecord.tsx
  */

@@ -227,7 +227,7 @@ export const getRecentForm = (id: number) =>
 export const getMatchRatings = (id: number) =>
   request<MatchPlayerRatings | undefined>(`/api/matches/${id}/ratings`)
 
-// Hakemin bu sezonki maçlarının türe göre özeti (derbi / zirve, büyük – küçük, küçük – küçük). Hakem yoksa 204 → undefined.
+// Hakemin bu sezonki maçlarının türe göre özeti (büyük maç, güçlü – zayıf, orta – zayıf ...). Hakem yoksa 204 → undefined.
 export const getRefereeRecord = (id: number) =>
   request<RefereeRecord | undefined>(`/api/matches/${id}/referee-record`)
 

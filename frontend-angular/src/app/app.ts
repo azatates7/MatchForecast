@@ -275,11 +275,15 @@ export class App {
     this.collapsedLeagues.set(next);
   }
 
+  // Ana sayfadayken logoya / site adına basınca artar: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır.
+  protected readonly homeRefresh = signal(0);
+
   // Öne çıkan maç olasılıkları: gün değişince (veya giriş durumu değişince) yeniden alınır; AI çağırmaz.
   // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de
   // görünsün. Ana sayfa kartları misafirde yine gizli (home-panel showFeatured).
   private readonly featuredLoader = effect(onCleanup => {
     const date = this.date();
+    this.homeRefresh();
     if (!this.loggedIn()) {
       this.featured.set([]);
       return;
@@ -535,8 +539,16 @@ export class App {
 
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
+  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti
+  // yeniden alınır, sayfa başa kayar.
   protected goHome(e: Event) {
     e.preventDefault();
+    if (!this.showAdmin() && this.selectedId() === null && this.routeMatchId() === null && this.date() === todayInIstanbul()) {
+      this.loadMatches(this.date(), false);
+      this.homeRefresh.update(n => n + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     this.resetHash();
     this.clearSelection();
     this.date.set(todayInIstanbul());

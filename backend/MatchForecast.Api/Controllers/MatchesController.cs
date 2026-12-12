@@ -311,7 +311,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (derbi / zirve, büyük – küçük, küçük – küçük): sonuç, kart
+     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf, orta – zayıf ...; TeamStrength): sonuç, kart
      * ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu
      * ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
      */

@@ -20,7 +20,10 @@ public class AccuracySummaryTests
             ("Result", 90, 61.0), ("Goals", 120, 68.0), ("Btts", 80, 64.0), ("Corners", 70, 71.0), ("Cards", 40, 66.0), ("Empty", 200, null)));
 
         Assert.Equal(66.2, summary.PickHitRate);
-        Assert.Equal(["Goals", "Result", "Btts", "Corners"], summary.Markets.Select(m => m.Market));
+        Assert.Equal(["Goals", "Result", "Btts", "Corners", "Cards"], summary.Markets.Select(m => m.Market));
+
+        // Ana sayfadaki "Tahmin türüne göre" tablosu: tahmini olan bütün türler, en çok tahmin yapılan önce.
+        Assert.Equal(["Empty", "Goals", "Result", "Btts", "Corners", "Cards"], summary.MarketStats!.Select(m => m.Market));
     }
 
     [Fact]

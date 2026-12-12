@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, output, signal, type OnInit } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracySummary } from '../core/api';
-import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -16,7 +16,7 @@ import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } fr
   selector: 'app-home-panel',
   templateUrl: './home-panel.html',
 })
-export class HomePanel implements OnInit {
+export class HomePanel {
   protected readonly i18n = inject(I18nService);
   // Hazır tahminlerin 1/X/2 olasılıkları (App çeker; maç listesindeki şerit de kullanır). null: yükleniyor.
   readonly outcomes = input<FeaturedOutcome[] | null>(null);
@@ -28,6 +28,8 @@ export class HomePanel implements OnInit {
   readonly showFeatured = input(true);
   // Son değerlendirilen maçlar yeni sekmede açılabilir mi (misafir başka günün maçını açamaz)
   readonly linkRecent = input(true);
+  // Ana sayfada logoya basılınca artar (app.ts goHome): isabet özeti yeniden alınır.
+  readonly refresh = input(0);
   protected readonly matchHash = matchHash;
   readonly select = output<number>();
 
@@ -69,9 +71,36 @@ export class HomePanel implements OnInit {
   protected readonly initials = teamInitials;
   protected readonly round = Math.round;
 
-  ngOnInit() {
-    getAccuracySummary().then(data => this.summary.set(data)).catch(() => {});
+  // Ortalamalar / tür tabloları: sayı, oran ("%74,6" / "74.6%") ve gerçekleşme − güven farkı (React: HomePanel AccuracyTables).
+  protected num(n: number): string {
+    return n.toLocaleString(this.i18n.locale());
   }
+
+  protected rateText(v: number | null): string {
+    if (v === null)
+      return '–';
+
+    const n = v.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 1 });
+
+    return this.i18n.lang() === 'en' ? `${n}%` : `%${n}`;
+  }
+
+  protected gapText(hitRate: number | null, confidence: number | null): string {
+    const g = confidenceGap(hitRate, confidence);
+
+    return g ? `${g.gap > 0 ? '+' : ''}${g.gap.toLocaleString(this.i18n.locale())}` : '–';
+  }
+
+  protected gapClass(hitRate: number | null, confidence: number | null): string {
+    return `usage-num ${confidenceGap(hitRate, confidence)?.cls ?? ''}`;
+  }
+
+  private readonly summaryLoader = effect(onCleanup => {
+    this.refresh();
+    let cancelled = false;
+    getAccuracySummary().then(data => { if (!cancelled) this.summary.set(data); }).catch(() => {});
+    onCleanup(() => { cancelled = true; });
+  });
 
   protected minute(m: MatchSummary): string {
     this.i18n.lang();

@@ -6,19 +6,26 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Referees;
 
 /*
- * Hakemin bu sezon bu ligde yönettiği maçların maç türüne göre özeti (derbi / zirve, büyük – küçük, küçük – küçük).
+ * Hakemin bu sezon bu ligde yönettiği maçların maç türüne göre özeti: büyük maç (güçlü – güçlü), güçlü – orta, güçlü – zayıf,
+ * orta – orta, orta – zayıf, zayıf – zayıf.
  * - Kaynak yalnızca API-Football: ligin sezon maçları (hakem adı, skor; lig başına 12 saatte tek istek) ve hakemin son
  *   MaxFixtures maçının olayları (kart, penaltı; maç başına 30 gün önbellek, 20'şerli tek istek). AI çağrılmaz.
  * - Hakem adı eşleşmesi: soyadı aynı ve ilk adın baş harfi aynı ("Fatih Tokail" ~ "F. Tokail"); aksan / büyük harf yok sayılır.
- * - Maç türü güncel puan durumundan: ilk BigRank büyük, alt yarı küçük takım. Sezon içinde sıralar değiştiği için yaklaşıktır;
- *   sırası bilinmeyen takımın maçı yalnızca "tümü"nde sayılır.
- * - "Üst sıradaki" takım puan durumunda daha yukarıdaki takımdır; kart ve penaltı dağılımı hakemin büyük / küçük takıma
- *   tutumunu gösterir.
+ * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp
+ *   sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen
+ *   takımın maçı yalnızca "tümü"nde sayılır.
+ * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı
+ *   hakemin güçlü / zayıf takıma tutumunu gösterir.
  */
 public static class RefereeRecordBuilder
 {
-    public const int BigRank = 4;
     public const int MaxFixtures = 20;
+
+    private static readonly string[] CategoryOrder =
+    [
+        RefereeCategories.BigMatch, RefereeCategories.StrongVsAverage, RefereeCategories.StrongVsWeak,
+        RefereeCategories.AverageVsAverage, RefereeCategories.AverageVsWeak, RefereeCategories.WeakVsWeak
+    ];
 
     /// <summary>
     /// Maçın hakeminin bu sezonki özetini API-Football'dan yükler.
@@ -28,7 +35,7 @@ public static class RefereeRecordBuilder
     /// </remarks>
     /// <param name="odds">API-Football sağlayıcısı.</param>
     /// <param name="match">Maç.</param>
-    /// <param name="standings">Ligin puan durumu (maç türü için); yoksa yalnızca "tümü" hesaplanır.</param>
+    /// <param name="standings">Ligin puan durumu (takım gücü için); yoksa yalnızca güçlü takım listesi ve sıralamalar kullanılır.</param>
     /// <param name="ct">İptal belirteci.</param>
     /// <returns>Hakem özeti veya null.</returns>
     public static async Task<RefereeRecord?> LoadAsync(IOddsProvider odds, MatchSummary match, LeagueStandings? standings, CancellationToken ct)
@@ -56,7 +63,7 @@ public static class RefereeRecordBuilder
     /// <param name="referee">Hakem adı.</param>
     /// <param name="fixtures">Hakemin bitmiş maçları.</param>
     /// <param name="discipline">Maçların kart / penaltı sayıları (bulunanlar).</param>
-    /// <param name="standings">Puan durumu; yoksa yalnızca "tümü".</param>
+    /// <param name="standings">Puan durumu (takım gücü için); yoksa null.</param>
     /// <returns>Özet; maç yoksa null.</returns>
     public static RefereeRecord? Build(MatchSummary match, string referee, IReadOnlyList<RefereeFixture> fixtures,
         IReadOnlyList<FixtureDiscipline> discipline, LeagueStandings? standings)
@@ -64,53 +71,53 @@ public static class RefereeRecordBuilder
         if (fixtures.Count == 0)
             return null;
 
-        var ranks = (standings?.Rows ?? [])
-            .Where(r => r.TeamId is not null)
-            .GroupBy(r => r.TeamId!.Value)
-            .ToDictionary(g => g.Key, g => g.First().Rank);
-        var teamCount = standings?.Rows.Count ?? 0;
+        var tierOf = TeamStrength.Classifier(match, standings);
         var cards = discipline.GroupBy(d => d.FixtureId).ToDictionary(g => g.Key, g => g.First());
 
-        int? RankOf(int? teamId) => teamId is { } id && ranks.TryGetValue(id, out var rank) ? rank : null;
         var rows = fixtures
-            .Select(f => new Row(f, Category(RankOf(f.HomeTeamId), RankOf(f.AwayTeamId), teamCount), StrongerHome(RankOf(f.HomeTeamId), RankOf(f.AwayTeamId)),
-                cards.GetValueOrDefault(f.FixtureId)))
+            .Select(f =>
+            {
+                var (home, away) = TeamStrength.AdjustPair(tierOf(f.HomeTeamId, f.HomeTeam), tierOf(f.AwayTeamId, f.AwayTeam));
+
+                return new Row(f, Category(home, away), StrongerHome(home, away), cards.GetValueOrDefault(f.FixtureId));
+            })
             .ToList();
 
         var categories = new List<RefereeCategoryStats> { Stats(RefereeCategories.All, rows) };
-        foreach (var category in new[] { RefereeCategories.TopClash, RefereeCategories.BigVsSmall, RefereeCategories.SmallVsSmall })
+        foreach (var category in CategoryOrder)
         {
             var inCategory = rows.Where(r => r.Category == category).ToList();
             if (inCategory.Count > 0)
                 categories.Add(Stats(category, inCategory));
         }
 
-        var matchCategory = Category(RankOf(match.HomeTeamId), RankOf(match.AwayTeamId), teamCount);
+        var (matchHome, matchAway) = TeamStrength.AdjustPair(tierOf(match.HomeTeamId, match.HomeTeam), tierOf(match.AwayTeamId, match.AwayTeam));
+        var matchCategory = Category(matchHome, matchAway);
 
         return new RefereeRecord(referee, standings?.League ?? match.League, matchCategory, categories);
     }
 
     /// <summary>
-    /// İki takımın sırasından maç türü.
+    /// İki takımın gücünden maç türü (sıra önemsiz: güçlü – zayıf ile zayıf – güçlü aynı tür).
     /// </summary>
-    /// <param name="home">Ev sahibinin sırası.</param>
-    /// <param name="away">Deplasman takımının sırası.</param>
-    /// <param name="teamCount">Ligdeki takım sayısı.</param>
-    /// <returns>Maç türü; sıralardan biri bilinmiyorsa ya da türe girmiyorsa null.</returns>
-    public static string? Category(int? home, int? away, int teamCount)
+    /// <param name="home">Ev sahibinin gücü.</param>
+    /// <param name="away">Deplasman takımının gücü.</param>
+    /// <returns>Maç türü; takımlardan birinin gücü bilinmiyorsa null.</returns>
+    public static string? Category(TeamStrength.TeamTier? home, TeamStrength.TeamTier? away)
     {
-        if (home is not { } h || away is not { } a || teamCount < BigRank * 2)
+        if (home is null || away is null)
             return null;
 
-        bool Big(int rank) => rank <= BigRank;
-        bool Small(int rank) => rank > teamCount / 2;
+        var (a, b) = home.Level <= away.Level ? (home.Level, away.Level) : (away.Level, home.Level);
 
-        return (Big(h), Big(a), Small(h), Small(a)) switch
+        return (a, b) switch
         {
-            (true, true, _, _) => RefereeCategories.TopClash,
-            (true, _, _, true) or (_, true, true, _) => RefereeCategories.BigVsSmall,
-            (_, _, true, true) => RefereeCategories.SmallVsSmall,
-            _ => null
+            (TeamStrength.Tier.Strong, TeamStrength.Tier.Strong) => RefereeCategories.BigMatch,
+            (TeamStrength.Tier.Strong, TeamStrength.Tier.Average) => RefereeCategories.StrongVsAverage,
+            (TeamStrength.Tier.Strong, TeamStrength.Tier.Weak) => RefereeCategories.StrongVsWeak,
+            (TeamStrength.Tier.Average, TeamStrength.Tier.Average) => RefereeCategories.AverageVsAverage,
+            (TeamStrength.Tier.Average, TeamStrength.Tier.Weak) => RefereeCategories.AverageVsWeak,
+            _ => RefereeCategories.WeakVsWeak
         };
     }
 
@@ -129,8 +136,17 @@ public static class RefereeRecordBuilder
 
     private sealed record Row(RefereeFixture Fixture, string? Category, bool? StrongerHome, FixtureDiscipline? Discipline);
 
-    private static bool? StrongerHome(int? home, int? away) =>
-        home is { } h && away is { } a && h != a ? h < a : null;
+    // Üst takım ev sahibi mi: önce seviye, eşitse puan durumu / sıralama; ikisi de eşit ya da bilinmiyorsa null.
+    private static bool? StrongerHome(TeamStrength.TeamTier? home, TeamStrength.TeamTier? away)
+    {
+        if (home is null || away is null)
+            return null;
+
+        if (home.Level != away.Level)
+            return home.Level < away.Level;
+
+        return home.Order != away.Order && home.Order != int.MaxValue && away.Order != int.MaxValue ? home.Order < away.Order : null;
+    }
 
     private static RefereeCategoryStats Stats(string category, IReadOnlyList<Row> rows)
     {
@@ -139,7 +155,7 @@ public static class RefereeRecordBuilder
         var ranked = scored.Where(r => r.StrongerHome is not null).ToList();
         var rankedCards = withCards.Where(r => r.StrongerHome is not null).ToList();
 
-        // Üst sıradaki takımın gözünden (atılan, yenen).
+        // Üst takımın gözünden (atılan, yenen).
         (int For, int Against) Goals(Row r) => r.StrongerHome == true
             ? (r.Fixture.HomeGoals!.Value, r.Fixture.AwayGoals!.Value)
             : (r.Fixture.AwayGoals!.Value, r.Fixture.HomeGoals!.Value);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getAccuracySummary } from '../api'
-import { FEATURED_COUNT, accuracyRate, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
@@ -133,6 +133,9 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
           </div>
         </section>
       )}
+
+      {/* Öne çıkan maçların altında isabet tabloları (Ortalamalar, Tahmin türüne göre); seçilmiş tahmin azsa gizli. */}
+      {summary && rate !== null && <AccuracyTables summary={summary} />}
     </div>
 
     {summary && (summary.recent.length > 0 || rate !== null) && (
@@ -224,6 +227,91 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
         <p className="home-hint">{t('home.accuracyCalibration', { from: cal.from, to: cal.to, rate: pct(Math.round(cal.hitRate)) })}</p>
       )}
     </section>
+  )
+}
+
+/*
+ * "Günün öne çıkan maçları"nın altında iki tablo: "Ortalamalar" (güven aralığına göre ortalama güven ve gerçekleşme;
+ * yönetimdeki kalibrasyon) ve "Tahmin türüne göre". Sayılar isabet özetinden (son 30 gün); seçilmiş tahmin azsa gösterilmez.
+ */
+function AccuracyTables({ summary }: { summary: AccuracySummary }) {
+  const { t, pct, loc, locale, lang } = useI18n()
+  const num = (n: number) => n.toLocaleString(locale)
+  // 74.6 → "%74,6" (tr) / "74.6%" (en); örnek yoksa "–".
+  const rate = (v: number | null) => {
+    if (v === null) return '–'
+    const n = v.toLocaleString(locale, { maximumFractionDigits: 1 })
+    return lang === 'en' ? `${n}%` : `%${n}`
+  }
+  const buckets = summary.buckets ?? []
+  const markets = summary.marketStats ?? []
+  return (
+    <>
+      {buckets.length > 0 && (
+        <section>
+          <div className="home-head">
+            <h2 className="home-title">{t('home.averages')}</h2>
+            <p className="home-hint">{t('home.averagesHint', { days: summary.days })}</p>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t('home.col.range')}</th>
+                  <th className="usage-num">{t('home.col.picks')}</th>
+                  <th className="usage-num">{t('home.col.confidence')}</th>
+                  <th className="usage-num">{t('home.col.rate')}</th>
+                  <th className="usage-num">{t('home.col.diff')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buckets.map(b => {
+                  const gap = confidenceGap(b.hitRate, b.averageConfidence)
+                  return (
+                    <tr key={b.from}>
+                      <td className="admin-nowrap">{pct(b.from)} – {pct(b.to)}</td>
+                      <td className="usage-num">{num(b.picks)}</td>
+                      <td className="usage-num">{rate(b.averageConfidence)}</td>
+                      <td className="usage-num">{rate(b.hitRate)}</td>
+                      <td className={`usage-num ${gap?.cls ?? ''}`}>{gap ? `${gap.gap > 0 ? '+' : ''}${gap.gap.toLocaleString(locale)}` : '–'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {markets.length > 0 && (
+        <section>
+          <div className="home-head">
+            <h2 className="home-title">{t('home.byMarket')}</h2>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t('home.col.market')}</th>
+                  <th className="usage-num">{t('home.col.picks')}</th>
+                  <th className="usage-num">{t('home.col.confidence')}</th>
+                  <th className="usage-num">{t('home.col.rate')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {markets.map(m => (
+                  <tr key={m.market}>
+                    <td>{loc(m.label)}</td>
+                    <td className="usage-num">{num(m.picks)}</td>
+                    <td className="usage-num">{rate(m.averageConfidence)}</td>
+                    <td className="usage-num">{rate(m.hitRate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
   )
 }
 

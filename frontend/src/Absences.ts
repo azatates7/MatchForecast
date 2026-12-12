@@ -204,9 +204,12 @@ export const countryLabel = (code: string) => (code.startsWith('gb-') ? code.sli
 /** Hakem istatistiği tablosundaki maç türü etiketleri. */
 export const REFEREE_CATEGORY_KEYS: Record<RefereeCategory, MessageKey> = {
   All: 'refereeRecord.cat.All',
-  TopClash: 'refereeRecord.cat.TopClash',
-  BigVsSmall: 'refereeRecord.cat.BigVsSmall',
-  SmallVsSmall: 'refereeRecord.cat.SmallVsSmall',
+  BigMatch: 'refereeRecord.cat.BigMatch',
+  StrongVsAverage: 'refereeRecord.cat.StrongVsAverage',
+  StrongVsWeak: 'refereeRecord.cat.StrongVsWeak',
+  AverageVsAverage: 'refereeRecord.cat.AverageVsAverage',
+  AverageVsWeak: 'refereeRecord.cat.AverageVsWeak',
+  WeakVsWeak: 'refereeRecord.cat.WeakVsWeak',
 }
 
 export interface RefereeRecordRow {
@@ -214,15 +217,15 @@ export interface RefereeRecordRow {
   /** Bu maçın türü (satır vurgulanır). */
   current: boolean
   matches: number
-  /** Üst sıradaki takımın galibiyet-beraberlik-mağlubiyeti ("4-1-0"); sırası bilinen maç yoksa "–". */
+  /** Üst takımın (daha güçlü ya da puan durumunda yukarıdaki) galibiyet-beraberlik-mağlubiyeti ("4-1-0"); üst takım belli maç yoksa "–". */
   results: string
   /** Maç başı sarı kart ("4,2"); olay yoksa "–". */
   yellow: string
-  /** Sarı kartın üst / alt sıradaki takıma dağılımı, maç başı ("1,4 – 2,8"); bilinmiyorsa null. */
+  /** Sarı kartın üst / alt takıma dağılımı, maç başı ("1,4 – 2,8"); bilinmiyorsa null. */
   yellowSplit: string | null
   /** Maç başı penaltı ("0,4"); olay yoksa "–". */
   penalties: string
-  /** Üst / alt sıradaki takıma verilen penaltı sayısı ("2 – 0"); bilinmiyorsa null. */
+  /** Üst / alt takıma verilen penaltı sayısı ("2 – 0"); bilinmiyorsa null. */
   penaltySplit: string | null
 }
 

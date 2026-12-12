@@ -6,31 +6,36 @@ using Moq;
 
 namespace MatchForecast.Tests;
 
-// Hakemin sezon maçlarından maç türüne göre özet (derbi / zirve, büyük – küçük, küçük – küçük) ve API-Football ayrıştırması.
+// Hakemin sezon maçlarından takım gücüne göre özet (büyük maç, güçlü – zayıf ...), takım gücü (TeamStrength) ve API-Football ayrıştırması.
 public class RefereeRecordTests
 {
     private static readonly DateTimeOffset Kickoff = new(2026, 12, 12, 20, 0, 0, TimeSpan.FromHours(3));
 
-    // 18 takımlı lig: takım numarası = sıra (1-4 büyük, 10-18 küçük).
-    private static readonly LeagueStandings Standings = new("Süper Lig", null,
-        Enumerable.Range(1, 18).Select(i => new StandingRow(i, i, $"T{i}", null, 15, 0, 0, 0, 0, 0, 0, 0, null, null)).ToList());
+    // 18 takımlı Süper Lig: sıra i'nin puanı 40 - 2i; 16-18 küme düşme hattında (8 puan), 15. (10 puan) hattın 2 puan üstünde.
+    private static readonly string[] Names =
+        ["Galatasaray", "Fenerbahçe", "Samsunspor", "T4", "T5", "T6", "Trabzonspor", "T8", "T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18"];
 
-    private static readonly MatchSummary Match = new(100, Kickoff, "Süper Lig", "Turkey", "T1", "T15", "NS",
+    private static readonly LeagueStandings Standings = new("Süper Lig", null,
+        Enumerable.Range(1, 18)
+            .Select(i => new StandingRow(i, i, Names[i - 1], null, 15, 0, 0, 0, 0, 0, 0, 40 - 2 * i, null, i >= 16 ? "Relegation - 1. Lig" : null))
+            .ToList());
+
+    private static readonly MatchSummary Match = new(100, Kickoff, "Süper Lig", "Turkey", "Galatasaray", "T15", "NS",
         Referee: "Fatih Tokail", HomeTeamId: 1, AwayTeamId: 15, LeagueId: 203, Season: 2026);
 
     private static RefereeFixture Fixture(int id, int home, int away, int homeGoals, int awayGoals, string referee = "F. Tokail") =>
-        new(id, Kickoff.AddDays(-id), referee, home, $"T{home}", away, $"T{away}", homeGoals, awayGoals);
+        new(id, Kickoff.AddDays(-id), referee, home, Names[home - 1], away, Names[away - 1], homeGoals, awayGoals);
 
     [Fact]
-    public void Build_SplitsByCategory_FromTheStrongerTeamsView()
+    public void Build_SplitsByStrength_FromTheStrongerTeamsView()
     {
         var fixtures = new[]
         {
-            Fixture(1, 2, 3, 1, 1),   // zirve
-            Fixture(2, 16, 1, 0, 2),  // büyük – küçük: üst sıradaki (deplasman) kazandı
-            Fixture(3, 4, 12, 1, 0),  // büyük – küçük
-            Fixture(4, 11, 17, 2, 2), // küçük – küçük
-            Fixture(5, 6, 8, 3, 1),   // orta sıra: yalnızca tümü
+            Fixture(1, 1, 2, 1, 1),   // büyük maç
+            Fixture(2, 16, 1, 0, 2),  // güçlü – zayıf: üst takım (deplasman) kazandı
+            Fixture(3, 7, 15, 1, 0),  // güçlü (listede, 7. sırada) – zayıf (hattın 2 puan üstünde)
+            Fixture(4, 17, 18, 2, 2), // zayıf – zayıf
+            Fixture(5, 5, 8, 3, 1),   // orta – orta
         };
         var discipline = new[]
         {
@@ -40,37 +45,83 @@ public class RefereeRecordTests
 
         var record = RefereeRecordBuilder.Build(Match, "Fatih Tokail", fixtures, discipline, Standings)!;
 
-        Assert.Equal(RefereeCategories.BigVsSmall, record.MatchCategory);
-        Assert.Equal([RefereeCategories.All, RefereeCategories.TopClash, RefereeCategories.BigVsSmall, RefereeCategories.SmallVsSmall],
+        Assert.Equal(RefereeCategories.StrongVsWeak, record.MatchCategory);
+        Assert.Equal(
+            [RefereeCategories.All, RefereeCategories.BigMatch, RefereeCategories.StrongVsWeak, RefereeCategories.AverageVsAverage, RefereeCategories.WeakVsWeak],
             record.Categories.Select(c => c.Category));
         Assert.Equal(5, record.Categories[0].Matches);
 
-        var bigSmall = record.Categories.Single(c => c.Category == RefereeCategories.BigVsSmall);
-        Assert.Equal(2, bigSmall.Matches);
-        Assert.Equal((2, 0, 0), (bigSmall.StrongerWins, bigSmall.StrongerDraws, bigSmall.StrongerLosses));
-        // Üst sıradaki: 1 (maç 2, deplasman) + 2 (maç 3, ev) sarı; alttaki: 3 + 4.
-        Assert.Equal(1.5, bigSmall.StrongerYellowPerMatch);
-        Assert.Equal(3.5, bigSmall.WeakerYellowPerMatch);
-        Assert.Equal((2, 0), (bigSmall.StrongerPenalties, bigSmall.WeakerPenalties));
-        Assert.Equal(5.0, bigSmall.YellowPerMatch);
-        Assert.Equal(0.5, bigSmall.RedPerMatch);
+        var strongWeak = record.Categories.Single(c => c.Category == RefereeCategories.StrongVsWeak);
+        Assert.Equal(2, strongWeak.Matches);
+        Assert.Equal((2, 0, 0), (strongWeak.StrongerWins, strongWeak.StrongerDraws, strongWeak.StrongerLosses));
+        // Üst takım: 1 (maç 2, deplasman) + 2 (maç 3, ev) sarı; alt takım: 3 + 4.
+        Assert.Equal(1.5, strongWeak.StrongerYellowPerMatch);
+        Assert.Equal(3.5, strongWeak.WeakerYellowPerMatch);
+        Assert.Equal((2, 0), (strongWeak.StrongerPenalties, strongWeak.WeakerPenalties));
+        Assert.Equal(5.0, strongWeak.YellowPerMatch);
+        Assert.Equal(0.5, strongWeak.RedPerMatch);
 
-        // Olayı olmayan türde kart / penaltı yok.
-        var top = record.Categories.Single(c => c.Category == RefereeCategories.TopClash);
-        Assert.Null(top.YellowPerMatch);
-        Assert.Null(top.StrongerPenalties);
-        Assert.Equal(1, top.StrongerDraws);
+        // Olayı olmayan türde kart / penaltı yok; aynı seviyede üst takım puan durumundan.
+        var big = record.Categories.Single(c => c.Category == RefereeCategories.BigMatch);
+        Assert.Null(big.YellowPerMatch);
+        Assert.Null(big.StrongerPenalties);
+        Assert.Equal(1, big.StrongerDraws);
     }
 
     [Fact]
-    public void Build_WithoutStandings_GivesOnlyAll()
+    public void Build_WithoutStandings_UsesStrongListAndCountsOthersAsAverage()
     {
-        var record = RefereeRecordBuilder.Build(Match, "Fatih Tokail", [Fixture(1, 2, 3, 1, 0)], [], null)!;
+        var record = RefereeRecordBuilder.Build(Match, "Fatih Tokail", [Fixture(1, 1, 3, 1, 0)], [], null)!;
 
-        Assert.Null(record.MatchCategory);
-        Assert.Single(record.Categories);
+        Assert.Equal(RefereeCategories.StrongVsAverage, record.Categories[1].Category);
         Assert.Equal(1.0, record.Categories[0].GoalsPerMatch);
     }
+
+    [Theory]
+    [InlineData("Manchester City", TeamStrength.Tier.Strong)]
+    [InlineData("Paris Saint Germain", TeamStrength.Tier.Strong)]
+    [InlineData("Fenerbahçe", TeamStrength.Tier.Average)]
+    [InlineData("Galatasaray", TeamStrength.Tier.Average)]
+    [InlineData("Trabzonspor", TeamStrength.Tier.Weak)]
+    [InlineData("Inter Turku", TeamStrength.Tier.Weak)]
+    public void ClubTier_FollowsUefaRanking(string club, TeamStrength.Tier tier) =>
+        Assert.Equal(tier, TeamStrength.ClubTier(club).Level);
+
+    [Fact]
+    public void Classifier_InEuropeanCup_UsesUefaRanking_AndNationsNeedFifaList()
+    {
+        var cup = Match with { Country = TeamStrength.International, League = "UEFA Champions League" };
+        var tierOf = TeamStrength.Classifier(cup, null);
+
+        Assert.Equal(TeamStrength.Tier.Strong, tierOf(null, "Inter")!.Level);
+        Assert.Equal(RefereeCategories.StrongVsAverage, RefereeRecordBuilder.Category(tierOf(null, "Arsenal"), tierOf(null, "Galatasaray")));
+
+        var nations = TeamStrength.Classifier(cup with { League = "UEFA Nations League" }, null);
+        Assert.Null(nations(null, "Turkey"));
+    }
+
+    [Theory]
+    [InlineData("Trabzonspor", "Inter Turku", RefereeCategories.StrongVsWeak)]   // popüler (zayıf sıralı) – popüler olmayan zayıf
+    [InlineData("Trabzonspor", "Samsunspor", RefereeCategories.BigMatch)]       // iki popüler kulüp de zayıf sıralı
+    [InlineData("Galatasaray", "Inter Turku", RefereeCategories.StrongVsWeak)]  // popüler (orta) – popüler olmayan zayıf
+    [InlineData("Galatasaray", "Trabzonspor", RefereeCategories.AverageVsWeak)] // biri orta: düzeltme yok
+    [InlineData("Arsenal", "Galatasaray", RefereeCategories.StrongVsAverage)]
+    public void Category_InEuropeanCup_LiftsPopularLeagueClubs(string home, string away, string category)
+    {
+        var tierOf = TeamStrength.Classifier(Match with { Country = TeamStrength.International, League = "UEFA Europa League" }, null);
+        var (h, a) = TeamStrength.AdjustPair(tierOf(null, home), tierOf(null, away));
+
+        Assert.Equal(category, RefereeRecordBuilder.Category(h, a));
+    }
+
+    [Theory]
+    [InlineData("Inter", "Inter", true)]
+    [InlineData("Inter", "Inter Turku", false)]
+    [InlineData("AZ Alkmaar", "AZ Alkmaar 1967", true)]
+    [InlineData("Fenerbahçe", "Fenerbahce", true)]
+    [InlineData("AS Roma", "Roma", true)]
+    public void SameTeam_SingleWordNeedsExactMatch(string listed, string name, bool same) =>
+        Assert.Equal(same, TeamStrength.SameTeam(listed, name));
 
     [Theory]
     [InlineData("Fatih Tokail", "F. Tokail", true)]
@@ -89,7 +140,7 @@ public class RefereeRecordTests
         [
             Fixture(1, 2, 3, 1, 1),
             Fixture(2, 5, 6, 0, 0, "Arda Kardeşler"),
-            new RefereeFixture(100, Kickoff, "F. Tokail", 1, "T1", 15, "T15", null, null),
+            new RefereeFixture(100, Kickoff, "F. Tokail", 1, "Galatasaray", 15, "T15", null, null),
         ]);
         IReadOnlyList<int>? asked = null;
         odds.Setup(o => o.GetFixtureDisciplineAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>()))

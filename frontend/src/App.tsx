@@ -123,6 +123,8 @@ export default function App() {
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
   // null: yükleniyor. Açılan maçın olasılıkları da eklenir (opened).
   const [featured, setFeatured] = useState<FeaturedOutcome[] | null>(null)
+  // Ana sayfadayken logoya / site adına basınca artar: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır.
+  const [homeRefresh, setHomeRefresh] = useState(0)
   const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<number, ForecastResult['outcomes']>>(() => new Map())
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
@@ -315,7 +317,7 @@ export default function App() {
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => { if (!cancelled) setFeatured([]) })
     return () => { cancelled = true }
-  }, [date, loggedIn])
+  }, [date, loggedIn, homeRefresh])
 
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   useEffect(() => {
@@ -385,8 +387,15 @@ export default function App() {
 
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
+  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti
+  // yeniden alınır, sayfa başa kayar.
   const goHome = (e: MouseEvent) => {
     e.preventDefault()
+    if (!showAdmin && selectedId === null && routeMatchId === null && date === todayInIstanbul()) {
+      loadMatches(false)
+      setHomeRefresh(n => n + 1)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
     resetHash()
     clearSelection()
     setDate(todayInIstanbul())
@@ -765,7 +774,7 @@ export default function App() {
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
             {!selected && routeMatchId === null && !forecastState.loading && !forecastState.error ? (
-              <HomePanel outcomes={featured} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} linkRecent={!isGuest} onSelect={selectMatch} />
+              <HomePanel key={homeRefresh} outcomes={featured} matches={matches} now={now} fetchedAt={fetchedAt} showFeatured={!isGuest} linkRecent={!isGuest} onSelect={selectMatch} />
             ) : (
               // Maç ayrıntısı + liginin puan durumu (geniş ekranda sağda, dar ekranda altta; lig usulü değilse görünmez)
               <div className="match-view">

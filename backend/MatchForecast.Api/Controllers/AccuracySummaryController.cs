@@ -15,6 +15,8 @@ namespace MatchForecast.Api.Controllers;
  * - Recent: son değerlendirilen RecentCount maç (ana sayfadaki tablo); örnek az olsa da döner.
  * - ResultAccuracy: maç sonucu (1X2) tahmininin isabeti; değerlendirilen maç MinResultMatches'ten azsa null. Seçilmiş
  *   tahmin oranından bağımsızdır (seçilmiş tahmin az olsa da gösterilebilir).
+ * - Buckets / MarketStats: güven aralığına ve tahmin türüne göre isabet (ana sayfadaki "Ortalamalar" ve "Tahmin türüne
+ *   göre" tabloları; yönetimdeki raporla aynı sayılar). Seçilmiş tahmin az olduğunda dönmez.
  */
 [ApiController]
 [Route("api/accuracy/summary")]
@@ -23,7 +25,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int Days = 30;
     public const int MinPicks = 30;
     public const int MinResultMatches = 20;
-    private const int MarketCount = 4;
+    private const int MarketCount = 5;
     public const int RecentCount = 10;
     public const int TrendDays = 14;
     // Günlük oran bu kadar tahminden azsa çizgide boşluk bırakılır (2-3 tahminlik gün %0 / %100 diye zıplamasın).
@@ -56,7 +58,6 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
                 ResultMatches: totals.Evaluated, ResultAccuracy: resultAccuracy);
         }
 
-
         var markets = report.Markets
             .Where(m => m.HitRate is not null)
             .OrderByDescending(m => m.Picks)
@@ -64,8 +65,11 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
             .Select(m => new AccuracySummaryMarket(m.Market, m.Label, m.Picks, m.HitRate))
             .ToList();
 
+        var buckets = report.Calibration.Where(b => b.Picks > 0).ToList();
+        var marketStats = report.Markets.Where(m => m.Picks > 0).OrderByDescending(m => m.Picks).ToList();
+
         return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent, Trend(report), Calibration(report),
-            totals.Evaluated, resultAccuracy);
+            totals.Evaluated, resultAccuracy, buckets, marketStats);
     }
 
     // Son TrendDays gün, eksik günler 0 tahminle doldurulur ki çizgi gün gün ilerlesin.

@@ -1,4 +1,4 @@
-import { codeValue, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
+import { codeValue, confidenceGap, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('formatCode', () => {
@@ -71,5 +71,14 @@ describe('shownUserName', () => {
     expect(shownUserName({ roles: ['Guest'], displayName: 'Misafir Kullanıcı', userName: 'misafir' }, 'Guest User')).toBe('Guest User');
     expect(shownUserName({ roles: ['User'], displayName: 'Azat Ateş', userName: 'azat' }, 'Guest User')).toBe('Azat Ateş');
     expect(shownUserName({ roles: ['User'], displayName: null, userName: 'azat' }, 'Guest User')).toBe('azat');
+  });
+});
+
+describe('confidenceGap', () => {
+  it('gives hit rate minus confidence and colours gaps of 5 points or more', () => {
+    expect(confidenceGap(75.9, 74.6)).toEqual({ gap: 1.3, cls: '' });
+    expect(confidenceGap(40, 49.2)).toEqual({ gap: -9.2, cls: 'acc-neg' });
+    expect(confidenceGap(70, 62)).toEqual({ gap: 8, cls: 'acc-pos' });
+    expect(confidenceGap(null, 60)).toBeNull();
   });
 });
