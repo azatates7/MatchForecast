@@ -1,7 +1,7 @@
 namespace MatchForecast.Models.Response;
 
 /*
- * Model ile bahis piyasasının karşılaştırması (oran harmanlama). Şimdilik yalnızca yetkililere (forecast.market, Admin örtük olarak sahip) gösterilir ve tahmin seçimini değiştirmez: harmanlanmış olasılık önce isabet raporunda izlenecek.
+ * Model ile bahis piyasasının karşılaştırması (oran harmanlama). Misafir dışında herkese gösterilir (misafire forecast.market yetkisiyle) ve tahmin seçimini değiştirmez: harmanlanmış olasılık önce isabet raporunda izlenecek.
  * Bookmakers: oranı alınan bahis şirketi sayısı. MarketWeightPercent: harmandaki piyasa payı (Forecast:MarketWeight).
  */
 public sealed record MarketComparison(int Bookmakers, int MarketWeightPercent, IReadOnlyList<MarketLine> Lines);

@@ -394,7 +394,7 @@ export const tr = {
   'admin.permission.deleteHint': 'Onaylamak için anahtarı yazın: {key}',
 
   'guest.notice': 'Misafir kullanıcı olarak yalnızca bugünün {league} maçlarını görüyorsun.',
-  'guest.signIn': 'Tüm ligleri görmek için giriş yap',
+  'guest.signIn': 'Tüm ligleri ve piyasa karşılaştırmasını görmek için giriş yap',
   'guest.name': 'Misafir Kullanıcı',
   'guest.noMatches': 'Şu an gösterilecek {league} maçı yok. Bugün maç oynanmıyor ya da günün maçları tamamlanmış olabilir.',
 
@@ -470,6 +470,9 @@ export const tr = {
   'home.accuracyTrend': 'Günlük isabet, son {days} gün',
   'home.accuracyResult': 'Tüm maçlarda maç sonucu (1-X-2) isabeti',
   'home.averages': 'Ortalamalar',
+  'ptr.pull': 'Yenilemek için çekin',
+  'ptr.release': 'Yenilemek için bırakın',
+  'ptr.refreshing': 'Yenileniyor…',
   'home.averagesHint': 'Son {days} gün. Verdiğimiz güven ile gerçekleşme ne kadar yakınsa tahminler o kadar güvenilir; fark negatifse fazla iddialı, pozitifse temkinliyiz.',
   'home.byMarket': 'Tahmin türüne göre',
   'home.col.range': 'Güven',
@@ -1306,7 +1309,7 @@ export const en: Dict = {
   'admin.permission.deleteHint': 'Type the key to confirm: {key}',
 
   'guest.notice': "As a guest you only see today's {league} matches.",
-  'guest.signIn': 'Sign in to see all leagues',
+  'guest.signIn': 'Sign in to see all leagues and the market comparison',
   'guest.name': 'Guest User',
   'guest.noMatches': "No {league} matches to show right now. There may be no games today, or today's matches have already finished.",
 
@@ -1382,6 +1385,9 @@ export const en: Dict = {
   'home.accuracyTrend': 'Daily hit rate, last {days} days',
   'home.accuracyResult': 'Match result (1-X-2) hit rate, all matches',
   'home.averages': 'Averages',
+  'ptr.pull': 'Pull to refresh',
+  'ptr.release': 'Release to refresh',
+  'ptr.refreshing': 'Refreshing…',
   'home.averagesHint': 'Last {days} days. The closer the hit rate is to the confidence we gave, the more reliable the forecasts; a negative gap means overconfident, positive means cautious.',
   'home.byMarket': 'By market',
   'home.col.range': 'Confidence',

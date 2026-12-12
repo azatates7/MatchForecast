@@ -17,8 +17,8 @@ namespace MatchForecast.Api.Options;
  *   geniş dağılım demektir. 0 = Poisson. Varsayılanlar yaklaşık değerlerdir; isabet raporundaki korner/kart
  *   kalibrasyonuna göre ayarlanabilir (seçenekler gerçekleşenden iddialıysa r düşürülür).
  * - MarketComparison / MarketWeight: Tahmin üretilirken maç öncesi oranlar (API-Football, bahis şirketlerinin ortalaması)
- *   alınır ve model ile karşılaştırılır. Harman = (1 - w) × model + w × piyasa. Şimdilik yalnızca forecast.market yetkisi
- *   olanlara gösterilir; tahmin listesi model olasılıklarıyla seçilir. 0 ile 1 arasında olmalı.
+ *   alınır ve model ile karşılaştırılır. Harman = (1 - w) × model + w × piyasa. Misafir dışında herkese gösterilir
+ *   (misafire forecast.market yetkisiyle); tahmin listesi model olasılıklarıyla seçilir. 0 ile 1 arasında olmalı.
  * - Max*: Modelden gelen beklenen değerlerin üst sınırları. Gerçekçi maç değerlerinin çok üzerindedir; amaç yalnızca
  *   modelin bariz hatalarını (ör. 25 korner) yakalamak.
  */

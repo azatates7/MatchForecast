@@ -254,8 +254,8 @@ function Outcomes({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Piyasa karşılaştırması (deneme aşaması): model, bahis piyasası ve harman olasılıkları. API bu alanı yalnızca
- * forecast.market yetkisi olanlara (Admin) gönderir; diğer kullanıcılarda bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması: model, bahis piyasası ve harman olasılıkları. API bu alanı misafir dışında herkese gönderir
+ * (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -725,7 +725,7 @@ function Highlight({ f }: { f: ForecastResult }) {
 
 /*
  * En olası tahminler: uzun listede ilk 3 görünür, kalanı "Tümünü göster" ile açılır (maç değişince yeniden kapanır).
- * Piyasa verisi varsa (forecast.market yetkisi) her tahminin altında piyasa oranı / olasılığı ve modelle farkı (pickMarket).
+ * Piyasa verisi varsa (misafir dışında herkes) her tahminin altında piyasa oranı / olasılığı ve modelle farkı (pickMarket).
  */
 function Picks({ f }: { f: ForecastResult }) {
   const { t, loc, pct, locale } = useI18n()

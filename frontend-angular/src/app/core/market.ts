@@ -2,7 +2,7 @@ import type { MarketComparison, MarketKey, MarketLine, Prediction } from './type
 
 /*
  * Piyasa karşılaştırması (oran harmanlama) yardımcıları. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Market.ts = frontend-angular/src/app/core/market.ts).
- * Deneme aşamasında: API alanı yalnızca forecast.market yetkisi olanlara (Admin) gönderir, diğerlerinde bölüm hiç çıkmaz.
+ * API alanı misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz.
  */
 export const MARKET_LABEL: Record<MarketKey, `market.${MarketKey}`> = {
   home: 'market.home',

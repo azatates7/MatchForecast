@@ -544,12 +544,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Önbellekteki kayıt herkes için ortaktır; kişiye göre alanlar burada çıkarılır:
-     * - Piyasa karşılaştırması deneme aşamasında: yalnızca forecast.market yetkisi olanlara (Admin dahil).
+     * - Piyasa karşılaştırması: misafir dışında herkese; misafirde yalnızca forecast.market yetkisi verildiyse.
      * - İkinci yarı analizi: CanSeeSecondHalf.
      */
     private ForecastResult ForViewer(ForecastResult result)
     {
-        if (result.Market is not null && !PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket))
+        if (result.Market is not null && GuestAccess.IsGuest(User) && !PermissionPolicy.HasPermission(User, PermissionKeys.ForecastMarket))
             result = result with { Market = null };
 
         if (result.SecondHalf is not null && !CanSeeSecondHalf())

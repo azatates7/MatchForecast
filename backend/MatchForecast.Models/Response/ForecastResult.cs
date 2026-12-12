@@ -18,7 +18,7 @@ namespace MatchForecast.Models.Response;
 /// </param>
 /// <param name="Market">
 /// Model ile bahis piyasasının karşılaştırması.
-/// Yalnızca forecast.market yetkisi olanlara döner (diğerlerinde null); oran bulunamadıysa veya eski kayıtsa null.
+/// Misafire dönmez (forecast.market yetkisi verilmediyse null); oran bulunamadıysa veya eski kayıtsa null.
 /// </param>
 /// <param name="Coaches">Teknik direktörler (API-Football); alınamadıysa veya eski kayıtsa null.</param>
 /// <param name="Lineups">

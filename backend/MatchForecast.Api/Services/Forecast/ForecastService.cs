@@ -27,7 +27,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * 3. ProjectionBuilder değerleri doğrular, Poisson ile aralık ve olasılıkları hesaplar.
  * 4. PredictionSelector katalogdan tahmin listesini seçer.
  * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
- *    (forecast.market yetkisi); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
+ *    (misafir hariç herkese; MatchesController.ForViewer); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
  * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına
  * haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).

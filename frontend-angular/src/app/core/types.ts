@@ -143,7 +143,7 @@ export interface ForecastResult {
   generatedAt: string
   /** Eksik oyuncu raporu; eski kayıtlarda yok */
   absences?: AbsenceReport | null
-  /** Model ile bahis piyasasının karşılaştırması; yalnızca forecast.market yetkisi olanlara (Admin) gelir */
+  /** Model ile bahis piyasasının karşılaştırması; misafire gelmez (forecast.market yetkisi verilmediyse) */
   market?: MarketComparison | null
   coaches?: MatchCoaches | null
   /** Resmi ilk 11'ler (maça yakın açıklandıysa); muhtemel 11'ler absences.lineups'ta */

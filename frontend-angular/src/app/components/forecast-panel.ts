@@ -219,7 +219,7 @@ export class ForecastPanel {
     return squadValueText(eur, this.i18n.locale());
   }
 
-  // En olası tahminler: uzun listede ilk 3 (maç değişince yeniden kapanır, matchReset); piyasa satırı (forecast.market yetkisi).
+  // En olası tahminler: uzun listede ilk 3 (maç değişince yeniden kapanır, matchReset); piyasa satırı (misafir dışında herkes).
   protected readonly picksCollapsible = picksCollapsible;
   protected readonly picksCollapsed = PICKS_COLLAPSED;
   protected readonly picksOpen = signal(false);
