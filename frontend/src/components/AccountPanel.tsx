@@ -1,18 +1,22 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { MeResponse } from '../types'
-import { deleteAccount } from '../api'
-import { showFirstSignUp } from '../AdminView'
+import { changePassword, deleteAccount } from '../api'
 import { useI18n } from '../i18n/useI18n'
 
 /*
  * "Hesabım" (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı. Kullanıcı adı, görünen ad, e-posta, hesap
- * açılış tarihi (yeniden açılmış hesapta ilk kayıt tarihi de) ve hesabı silme.
- * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; aynı e-postayla
- * kayıt hesabı geri açar). Başarıda onDeleted oturumu kapatır.
+ * açılış tarihi, şifre değiştirme ve hesabı silme. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (yepyeni hesap).
+ * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer
+ * oturumlar kapanır, bu oturum yeni token ile sürer.
+ * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve
+ * tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda onDeleted oturumu kapatır.
  * Angular karşılığı: frontend-angular/src/app/components/account-panel.ts
  */
 export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDeleted: () => void }) {
   const { t, locale } = useI18n()
+  const [hasPassword, setHasPassword] = useState(me.hasPassword !== false)
+  const [pw, setPw] = useState({ current: '', next: '', repeat: '' })
+  const [pwState, setPwState] = useState<{ busy: boolean; error?: string; done?: boolean }>({ busy: false })
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const date = (value: string | null | undefined) =>
@@ -28,6 +32,24 @@ export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDele
     }
   }
 
+  const savePassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (pw.next !== pw.repeat) {
+      setPwState({ busy: false, error: t('auth.mismatch') })
+      return
+    }
+
+    setPwState({ busy: true })
+    try {
+      await changePassword(hasPassword ? pw.current : null, pw.next)
+      setPw({ current: '', next: '', repeat: '' })
+      setHasPassword(true)
+      setPwState({ busy: false, done: true })
+    } catch (err) {
+      setPwState({ busy: false, error: (err as Error).message })
+    }
+  }
+
   return (
     <main className="admin account">
       <h2 className="admin-title">{t('account.title')}</h2>
@@ -38,8 +60,36 @@ export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDele
         {me.email && (<><dt>{t('account.email')}</dt><dd>{me.email}</dd></>)}
         <dt>{t('account.createdAt')}</dt>
         <dd>{date(me.createdAt)}</dd>
-        {showFirstSignUp(me) && (<><dt>{t('account.firstCreatedAt')}</dt><dd>{date(me.firstCreatedAt)}</dd></>)}
       </dl>
+
+      <form className="account-password" aria-labelledby="account-password-title" onSubmit={e => void savePassword(e)}>
+        <h3 id="account-password-title">{t(hasPassword ? 'account.password.title' : 'account.password.set')}</h3>
+        {!hasPassword && <p className="admin-hint">{t('account.password.setHint')}</p>}
+        {/* Parola yöneticileri hangi hesabın şifresi olduğunu bilsin (görünmez kullanıcı adı alanı). */}
+        <input type="text" autoComplete="username" value={me.userName} readOnly hidden />
+        {hasPassword && (
+          <label className="login-field">
+            <span>{t('account.password.current')}</span>
+            <input type="password" autoComplete="current-password" required maxLength={128} value={pw.current}
+              onChange={e => setPw({ ...pw, current: e.target.value })} />
+          </label>
+        )}
+        <label className="login-field">
+          <span>{t('auth.newPassword')}</span>
+          <input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={pw.next}
+            onChange={e => setPw({ ...pw, next: e.target.value })} />
+        </label>
+        <label className="login-field">
+          <span>{t('auth.newPasswordRepeat')}</span>
+          <input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={pw.repeat}
+            onChange={e => setPw({ ...pw, repeat: e.target.value })} />
+        </label>
+        {pwState.done && <p className="auth-info" role="status">{t('account.password.done')}</p>}
+        {pwState.error && <p className="note-error" role="alert">{pwState.error}</p>}
+        <button type="submit" className="cache-btn" disabled={pwState.busy}>
+          {t(pwState.busy ? 'account.password.busy' : 'account.password.save')}
+        </button>
+      </form>
 
       <section className="account-danger" aria-labelledby="account-delete-title">
         <h3 id="account-delete-title">{t('account.delete.title')}</h3>

@@ -232,8 +232,9 @@ public sealed partial class AuthService(
     /// Kullanıcının kendi hesabını siler (yumuşak silme): satır kalır, IsDeleted ve DeletedAt yazılır.
     /// </summary>
     /// <remarks>
-    /// - Tüm oturumlar kapatılır (refresh token'lar iptal) ve bildirim abonelikleri silinir: silinmiş hesaba bildirim gitmez.
-    /// - Favoriler, roller ve geçmiş kalır; aynı e-postayla yeniden kayıt hesabı bunlarla geri açar (CompleteRegistrationAsync).
+    /// - Tüm oturumlar kapatılır (refresh token'lar iptal).
+    /// - Hesaba bağlı her şey silinir: favori ligler ve maçlar, bildirim abonelikleri ve tercihleri, Google bağlantısı, şifre sıfırlama bağlantıları, roller ve gruplar, iki adımlı doğrulama.
+    /// - Yalnızca satır (kullanıcı adı, e-posta, tarihler) kalır; aynı e-postayla yeniden kayıt hesabı yepyeni bir hesap gibi geri açar (CompleteRegistrationAsync).
     /// - Misafir hesabı (ortak hesap) ve sistemde kalan son aktif Admin silinemez.
     /// </remarks>
     /// <param name="userId">Hesabı silinecek (isteği yapan) kullanıcı</param>
@@ -256,7 +257,17 @@ public sealed partial class AuthService(
         user.IsDeleted = true;
         user.DeletedAt = now;
         user.UpdatedAt = now;
+        user.DisplayName = null;
+        user.LineupNotificationsOff = false;
+        user.KickoffNotificationsOff = false;
+        ResetTwoFactor(user);
         db.PushSubscriptions.RemoveRange(await db.PushSubscriptions.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.UserFavoriteLeagues.RemoveRange(await db.UserFavoriteLeagues.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.UserLogins.RemoveRange(await db.UserLogins.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.UserRoles.RemoveRange(await db.UserRoles.Where(x => x.UserId == userId).ToListAsync(ct));
+        db.UserGroups.RemoveRange(await db.UserGroups.Where(x => x.UserId == userId).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
         await RevokeAllAsync(userId, ct);
         logger.LogInformation("Account deleted by its owner (soft delete). UserId: {UserId}", userId);
@@ -505,9 +516,8 @@ public sealed partial class AuthService(
     /// Silinmiş hesabı yeniden kayıt bilgileriyle geri açar.
     /// </summary>
     /// <remarks>
-    /// Kullanıcı adı, görünen ad ve şifre kayıt formundan gelir; CreatedAt kayıt anına çekilir, FirstCreatedAt değişmez.
-    /// Eski iki adımlı doğrulama ve giriş kilidi sıfırlanır (yeni şifreyle eski authenticator'a bağlı kalınmasın).
-    /// Roller korunur; hiç rolü yoksa varsayılan "User" rolü verilir.
+    /// Kullanıcı adı, görünen ad ve şifre kayıt formundan gelir; CreatedAt kayıt anına çekilir, FirstCreatedAt değişmez (kullanıcıya gösterilmez).
+    /// Silmede hesaba bağlı her şey temizlendiği için hesap yepyeni bir hesap gibi açılır: varsayılan "User" rolü, favorisiz, varsayılan bildirim tercihleri.
     /// </remarks>
     /// <param name="user">Silinmiş hesap (UserRoles yüklü)</param>
     /// <param name="pending">Doğrulanmış bekleyen kayıt</param>
@@ -527,12 +537,68 @@ public sealed partial class AuthService(
         user.LastLoginAt = now;
         user.FailedLoginCount = 0;
         user.LockoutEndAt = null;
+        ResetTwoFactor(user);
+        if (user.UserRoles.Count == 0)
+            await AddDefaultRoleAsync(user, ct);
+    }
+
+    private static void ResetTwoFactor(User user)
+    {
         user.TwoFactorEnabled = false;
         user.TwoFactorSecret = null;
         user.TwoFactorRecoveryCodes = null;
         user.TwoFactorLastUsedStep = null;
-        if (user.UserRoles.Count == 0)
-            await AddDefaultRoleAsync(user, ct);
+    }
+
+    /// <summary>
+    /// Kullanıcının kendi şifresini değiştirir ("Hesabım" › Şifreyi değiştir).
+    /// </summary>
+    /// <remarks>
+    /// - Şifresi olan hesapta mevcut şifre doğrulanır; hatalı deneme giriş kilidi sayacına eklenir (şifre denemeye karşı).
+    /// - Şifresi olmayan hesap (yalnızca Google ile giriş) mevcut şifre olmadan şifre belirler; sonra kullanıcı adıyla da girebilir.
+    /// - Diğer tüm oturumlar kapanır ve bekleyen şifre sıfırlama bağlantıları geçersiz olur; bu oturum için yeni token döner.
+    /// </remarks>
+    /// <param name="userId">İsteği yapan kullanıcı</param>
+    /// <param name="currentPassword">Mevcut şifre (şifresi olmayan hesapta yok sayılır)</param>
+    /// <param name="newPassword">Yeni şifre</param>
+    /// <param name="ct">İptal belirteci</param>
+    /// <returns>Yeni token çifti ya da kullanıcıya gösterilecek hata metni</returns>
+    public async Task<(TokenResponse? Token, string? Error)> ChangePasswordAsync(int userId, string? currentPassword, string newPassword, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && x.IsActive && !x.IsDeleted, ct);
+        if (user is null)
+            return (null, Lang.T("Hesap bulunamadı.", "Account not found."));
+
+        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, ct))
+            return (null, Lang.T("Misafir hesabının şifresi değiştirilemez.", "The guest account's password cannot be changed."));
+
+        if (LockedUntil(user) is { } lockedUntil)
+        {
+            var at = lockedUntil.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+            return (null, Lang.T($"Çok fazla hatalı deneme yapıldı. {at}'e kadar tekrar deneyemezsin.", $"Too many failed attempts. Try again after {at}."));
+        }
+
+        if (user.PasswordHash is not null
+            && hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
+        {
+            await RegisterFailureAsync(user, ct);
+
+            return (null, Lang.T("Mevcut şifre hatalı.", "The current password is incorrect."));
+        }
+
+        var now = clock.GetLocalNow().DateTime;
+        user.PasswordHash = hasher.HashPassword(user, newPassword);
+        user.UpdatedAt = now;
+        ResetFailures(user);
+        foreach (var reset in await db.PasswordResetTokens.Where(x => x.UserId == userId && x.UsedAt == null).ToListAsync(ct))
+            reset.UsedAt = now;
+
+        await db.SaveChangesAsync(ct);
+        await RevokeAllAsync(userId, ct);
+        logger.LogInformation("Password changed by its owner. UserId: {UserId}", userId);
+
+        return (await IssueTokensAsync(user, ct), null);
     }
 
     private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");

@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
+using MatchForecast.Data.Seed;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
@@ -14,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatchForecast.Tests;
 
 /// <summary>
-/// Hesap silme (yumuşak silme) ve aynı e-postayla yeniden kayıt (bellek içi DB, sahte e-posta).
+/// Hesap silme (yumuşak silme), aynı e-postayla yeniden kayıt ve şifre değiştirme (bellek içi DB, sahte e-posta).
 /// </summary>
 public class AccountDeletionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
@@ -22,9 +24,10 @@ public class AccountDeletionTests(WebApplicationFactory<Program> factory) : ICla
     private static readonly DateTime FirstSignUp = new(2026, 1, 5, 10, 0, 0);
 
     [Fact]
-    public async Task Delete_BlocksLogin_AndReRegistrationReopensSameAccount()
+    public async Task Delete_BlocksLogin_AndReRegistrationReopensAsFreshAccount()
     {
         var testFactory = factory.WithTestJwt();
+        await SeedRolesAsync(testFactory);
         var client = testFactory.CreateClient();
         var token = await RegisterAsync(testFactory, client, "leaver", "First-Password-123");
         await SetSignUpDateAsync(testFactory, FirstSignUp);
@@ -60,6 +63,46 @@ public class AccountDeletionTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal("comeback", user.UserName);
         Assert.Equal(FirstSignUp, user.FirstCreatedAt);
         Assert.True(user.CreatedAt > FirstSignUp);
+
+        // Yepyeni hesap hissi: favoriler ve tercihler silinmiş, yalnızca varsayılan rol var.
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.UserFavoriteLeagues.AnyAsync(x => x.UserId == user.Id));
+        Assert.False(await db.MatchFavorites.AnyAsync(x => x.UserId == user.Id));
+        Assert.False(user.LineupNotificationsOff);
+        Assert.Equal([RoleNames.User], await db.UserRoles.Where(x => x.UserId == user.Id).Select(x => x.Role.Name).ToListAsync());
+    }
+
+    [Fact]
+    public async Task ChangePassword_WrongCurrent_Rejected_RightCurrent_SwitchesPasswordAndSessions()
+    {
+        var testFactory = factory.WithTestJwt();
+        var client = testFactory.CreateClient();
+        var token = await RegisterAsync(testFactory, client, "changer", "Old-Password-123", "changer@test.local");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ChangePasswordAsync(client, token, "Wrong-Password-123", "New-Password-123")).StatusCode);
+
+        var changed = await ChangePasswordAsync(client, token, "Old-Password-123", "New-Password-123");
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.NotNull((await changed.Content.ReadFromJsonAsync<TokenResponse>())?.AccessToken);
+
+        // Eski oturum kapanır; eski şifre artık geçmez, yenisi geçer.
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(token.RefreshToken))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync("/api/auth/token", new GetTokenRequest("changer", "Old-Password-123"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsJsonAsync("/api/auth/token", new GetTokenRequest("changer", "New-Password-123"))).StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> ChangePasswordAsync(HttpClient client, TokenResponse token, string current, string next)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/me/password")
+        {
+            Content = JsonContent.Create(new ChangePasswordRequest(current, next))
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+
+        return await client.SendAsync(request);
     }
 
     [Fact]
@@ -95,7 +138,14 @@ public class AccountDeletionTests(WebApplicationFactory<Program> factory) : ICla
         return (await verify.Content.ReadFromJsonAsync<TokenResponse>())!;
     }
 
-    // Bellek içi DB "now()" varsayılanını uygulamaz; ilk kayıt anı elle yazılır.
+    // Bellek içi DB'de migration çalışmaz; yeniden açılan hesaba verilecek varsayılan "User" rolü için sistem rolleri eklenir.
+    private static async Task SeedRolesAsync(WebApplicationFactory<Program> testFactory)
+    {
+        using var scope = testFactory.Services.CreateScope();
+        await RoleSeed.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), false, CancellationToken.None);
+    }
+
+    // Bellek içi DB "now()" varsayılanını uygulamaz; ilk kayıt anı elle yazılır. Silmede temizlenecek favoriler ve tercih de eklenir.
     private static async Task SetSignUpDateAsync(WebApplicationFactory<Program> testFactory, DateTime at)
     {
         using var scope = testFactory.Services.CreateScope();
@@ -103,6 +153,9 @@ public class AccountDeletionTests(WebApplicationFactory<Program> factory) : ICla
         var user = await db.Users.SingleAsync(x => x.Email == Email);
         user.CreatedAt = at;
         user.FirstCreatedAt = at;
+        user.LineupNotificationsOff = true;
+        db.UserFavoriteLeagues.Add(new UserFavoriteLeague { UserId = user.Id, League = "Turkey / Süper Lig", CreatedAt = at });
+        db.MatchFavorites.Add(new MatchFavorite { UserId = user.Id, FixtureId = 1, Kickoff = at, HomeTeam = "A", AwayTeam = "B", CreatedAt = at });
         await db.SaveChangesAsync();
     }
 }

@@ -1,11 +1,14 @@
 using System.Globalization;
+using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Common;
+using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 
@@ -27,18 +30,20 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
         // Görünen ad ve e-posta token'da yok; veritabanından okunur. Kullanıcı bulunamazsa kullanıcı adıyla devam edilir.
         // Misafirin e-postası gösterilmez (ortak hesap).
         string? displayName = null, email = null;
-        DateTime? createdAt = null, firstCreatedAt = null;
+        DateTime? createdAt = null;
         var twoFactorRequired = false;
+        var hasPassword = false;
         if (int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
             var row = await db.Users.AsNoTracking().Where(x => x.Id == id)
-                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, x.FirstCreatedAt }).FirstOrDefaultAsync(ct);
+                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, HasPassword = x.PasswordHash != null }).FirstOrDefaultAsync(ct);
             displayName = row?.DisplayName;
-            // Hesap tarihleri yalnızca üyeye ("Hesabım"); misafir ortak hesaptır.
+            // "Hesabım" bilgileri yalnızca üyeye; misafir ortak hesaptır. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır
+            // (ilk kayıt anı FirstCreatedAt kullanıcıya gösterilmez: hesap yepyeni görünür).
             if (row is not null && !roles.Contains(RoleNames.Guest))
             {
                 createdAt = row.CreatedAt;
-                firstCreatedAt = row.FirstCreatedAt;
+                hasPassword = row.HasPassword;
             }
 
             email = roles.Contains(RoleNames.Guest) || string.IsNullOrWhiteSpace(row?.Email) ? null : row.Email;
@@ -49,7 +54,31 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
 
         var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueKey(GuestAccess.IsAbroad(HttpContext)) : null;
 
-        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague, createdAt, firstCreatedAt);
+        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague, createdAt, hasPassword);
+    }
+
+    /// <summary>
+    /// Kendi şifresini değiştirir (AuthService.ChangePasswordAsync): diğer oturumlar kapanır, bu oturum için yeni token döner.
+    /// </summary>
+    /// <remarks>
+    /// Şifresi olan hesapta mevcut şifre gerekir; yalnızca Google ile giren hesap mevcut şifre olmadan şifre belirler.
+    /// Hatalı mevcut şifre giriş kilidi sayacına eklenir ve IP başına giriş isteği sınırı uygulanır.
+    /// </remarks>
+    /// <param name="request">Mevcut ve yeni şifre</param>
+    /// <param name="ct">İptal belirteci</param>
+    /// <returns>Yeni token çifti ya da 400 ve hata metni</returns>
+    [HttpPost("password")]
+    [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
+    public async Task<ActionResult<TokenResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    {
+        if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Hesap bulunamadı.", "Account not found."));
+
+        var (token, error) = await auth.ChangePasswordAsync(id, request.CurrentPassword, request.NewPassword, ct);
+        if (token is null)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
+
+        return token;
     }
 
     /// <summary>

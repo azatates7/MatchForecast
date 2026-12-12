@@ -199,6 +199,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .account-danger h3 { margin: 0; font-size: 1rem; color: var(--danger); }
 .account-danger p { margin: 0; }
 .account-confirm { display: grid; gap: 0.5rem; }
+/* "Şifreyi değiştir": giriş formu alanlarıyla aynı görünüm, dar sütun. */
+.account-password { display: grid; gap: 0.6rem; max-width: 26rem; margin-bottom: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 8px; }
+.account-password h3 { margin: 0; font-size: 1rem; }
+.account-password p { margin: 0; }
+.account-password .cache-btn { justify-self: start; }
 
 /* Misafir uyarısı (kilit simgesiyle) */
 .guest-notice {
@@ -1643,6 +1648,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .highlight-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 1rem 0; }
 .highlight-kicker { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .highlight-top { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem 1rem; min-width: 0; }
+.highlight-top > div { min-width: 0; }
 .highlight-ring { flex: none; width: 4.6rem; height: 4.6rem; }
 .highlight-ring circle { fill: none; stroke-width: 7; }
 .highlight-ring-bg { stroke: var(--line); }
@@ -1659,7 +1665,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .highlight-period-score { color: var(--muted); }
 .highlight-period-key, .highlight-period strong, .highlight-period-score { white-space: nowrap; }
 /* İsabet rozeti: öne çıkan tahminin pazarında (yoksa genelde) son 30 günün isabeti */
-.highlight-accuracy { display: inline-block; margin: 0.45rem 0 0; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--pitch-soft); color: var(--pitch); font-size: 0.78rem; font-weight: 600; }
+.highlight-accuracy { display: inline-block; margin: 0.45rem 0 0; padding: 0.15rem 0.6rem; border-radius: 0.75rem; background: var(--pitch-soft); color: var(--pitch); font-size: 0.78rem; font-weight: 600; }
 .highlight-accuracy span { color: var(--muted); font-weight: 400; }
 /* Tahmin listesi: ilk 3'ten sonrası "Tümünü göster" ile açılır; her tahminin altında piyasa satırı (yetkisi olana). */
 .picks-toggle { margin: -0.25rem 0 1.25rem 2.4rem; font-weight: 600; }
@@ -1670,7 +1676,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .pick-market-tag.is-down { background: color-mix(in srgb, var(--card) 25%, transparent); color: var(--ink); }
 .highlight-reasons { padding: 0.75rem 1rem 1rem; border-left: 1px solid var(--line); min-width: 0; }
 .highlight-reasons .section-title { margin: 0 0 0.5rem; font-size: 1rem; }
-.highlight.is-single { grid-template-columns: 1fr; }
+.highlight.is-single { grid-template-columns: minmax(0, 1fr); }
 .highlight.is-single .highlight-reasons { border-left: 0; }
 .reason-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .reason-list li { display: flex; align-items: flex-start; gap: 0.55rem; line-height: 1.4; }
@@ -1680,8 +1686,18 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 .reason-icon svg { width: 0.95rem; height: 0.95rem; }
 @media (max-width: 900px) {
-  .highlight { grid-template-columns: 1fr; }
+  /* minmax(0, …): uzun satırlar sütunu genişletip kartı taşırmasın (Paylaş ve isabet rozeti kart içinde kalır). */
+  .highlight { grid-template-columns: minmax(0, 1fr); }
   .highlight-reasons { border-left: 0; border-top: 1px solid var(--line); }
+}
+/* Telefonda: "Muhtemel skor" ve "n tahminin en güçlüsü" alt alta; ilk yarı / maç sonucunda muhtemel skor ayrı satırda. */
+@media (max-width: 760px) {
+  .highlight-periods { flex-direction: column; }
+  .highlight-meta-part, .highlight-period, .highlight-period-score { display: block; }
+  .highlight-dot { display: none; }
+  /* Alt satır: "Paylaş" / "Yeniden analiz et" sığmazsa notun altına iner (yatay kaydırma olmasın). */
+  .forecast-foot { flex-wrap: wrap; gap: 0.5rem; }
+  .forecast-actions { margin-left: 0; }
 }
 
 /* Paylaş düğmesi (Web Share; yoksa bağlantıyı kopyalar) */

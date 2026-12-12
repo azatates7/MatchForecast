@@ -611,7 +611,8 @@ export default function App() {
             Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
-          {!showAdmin && !showAccount && liveCount > 0 && (
+          {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. */}
+          {!showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
               title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
               <i aria-hidden="true" />{t('top.live', { n: liveCount })}

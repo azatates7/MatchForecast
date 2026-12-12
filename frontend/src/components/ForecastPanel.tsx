@@ -639,7 +639,7 @@ function PeriodBox({ f }: { f: ForecastResult }) {
         <span key={p.period} className="highlight-period">
           <span className="highlight-period-key">{t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime')}</span>
           <strong>{label(p.outcome)} {pct(p.percent)}</strong>
-          {p.score && <span className="highlight-period-score"> · {t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
+          {p.score && <span className="highlight-period-score"><span className="highlight-dot"> · </span>{t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
         </span>
       ))}
     </p>
@@ -691,9 +691,12 @@ function Highlight({ f }: { f: ForecastResult }) {
           </svg>
           <div>
             <p className="highlight-pick">{loc(top.label)}</p>
+            {/* Parçalar dar ekranda alt alta (muhtemel skor ayrı satırda), genişte " · " ile yan yana. */}
             <p className="highlight-meta">
               {[score ? t('highlight.score', { score }) : null, f.predictions.length > 1 ? t('highlight.ofN', { n: f.predictions.length }) : null]
-                .filter(Boolean).join(' · ')}
+                .filter(Boolean).map((part, i) => (
+                  <span key={i} className="highlight-meta-part">{i > 0 && <span className="highlight-dot"> · </span>}{part}</span>
+                ))}
             </p>
             {accuracy && (
               <p className="highlight-accuracy" title={t('highlight.accuracyHint', { n: accuracy.picks, days: accuracy.days })}>
@@ -867,14 +870,15 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   // f null: kayıt yok; loading: istek sürüyor.
   const [savedState, setSavedState] = useState<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null)
   const coachMatchId = match?.id
-  // Telefonda maç başlığı ekrandan çıkınca üstte küçük sabit başlık gösterilir (CSS yalnızca ≤ 760px'te görünür kılar).
+  // Maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) üstte küçük sabit başlık gösterilir
+  // (CSS telefonda ve geniş masaüstünde görünür kılar). threshold 1: başlığın tamamı görünürken gizli.
   const headRef = useRef<HTMLElement>(null)
   const [stuck, setStuck] = useState(false)
   const hasMatch = !!match
   useEffect(() => {
     const el = headRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 0))
+    const io = new IntersectionObserver(([e]) => setStuck(e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [0, 1] })
     io.observe(el)
     return () => { io.disconnect(); setStuck(false) }
   }, [hasMatch, coachMatchId])

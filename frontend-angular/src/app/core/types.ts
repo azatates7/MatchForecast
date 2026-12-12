@@ -371,7 +371,8 @@ export interface MeResponse {
   guestLeague?: string | null
   /** "Hesabım": bu hesap döneminin açılış anı (yeniden kayıtta güncellenir) ve ilk kayıt anı; misafirde null */
   createdAt?: string | null
-  firstCreatedAt?: string | null
+  // Şifresi var mı (yoksa yalnızca Google ile giriş; "Şifreyi değiştir" mevcut şifre sormaz)
+  hasPassword?: boolean
 }
 
 /** API ile aynı kural: Admin her yetkiye sahiptir. Yalnızca görünüm içindir; asıl kontrol API'dedir. */

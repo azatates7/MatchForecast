@@ -18,7 +18,8 @@
           Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
           Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
         -->
-        @if (!showAdmin() && !showAccount() && liveCount() > 0) {
+        <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
+        @if (!showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
           <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"
             [title]="i18n.t('top.liveHint')" (click)="toggleLiveShortcut()">
             <i aria-hidden="true"></i>{{ i18n.t('top.live', { n: liveCount() }) }}

@@ -264,6 +264,12 @@ export const getMe = () =>
 // "Hesabım" › Hesabı sil: yumuşak silme, tüm oturumlar kapanır (aynı e-postayla kayıt hesabı geri açar).
 export const deleteAccount = () => request<void>('/api/me', 'DELETE')
 
+// "Hesabım" › Şifreyi değiştir: sunucu diğer oturumları kapatır ve bu oturum için yeni token döner.
+// Şifresi olmayan (yalnızca Google ile giren) hesapta currentPassword boş gönderilir.
+export async function changePassword(currentPassword: string | null, newPassword: string): Promise<void> {
+  saveSession(await request<TokenResponse>('/api/me/password', 'POST', { currentPassword, newPassword }))
+}
+
 // Silinmiş hesaba doğru bilgilerle giriş (410): kayıt formunu dolduracak ad ve e-posta; başka hata ise null.
 export const deletedAccountOf = (e: unknown): { userName: string; email: string } | null =>
   e instanceof ApiError && e.status === 410 && e.problem?.['accountDeleted'] === true

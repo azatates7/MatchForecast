@@ -232,7 +232,12 @@
               </svg>
               <div>
                 <p class="highlight-pick">{{ i18n.loc(top.label) }}</p>
-                <p class="highlight-meta">{{ highlightMeta(f) }}</p>
+                <!-- Parçalar dar ekranda alt alta (muhtemel skor ayrı satırda), genişte " · " ile yan yana. -->
+                <p class="highlight-meta">
+                  @for (part of highlightMeta(f); track $index) {
+                    <span class="highlight-meta-part">@if ($index > 0) {<span class="highlight-dot"> · </span>}{{ part }}</span>
+                  }
+                </p>
                 @if (accuracy(top); as acc) {
                   <p class="highlight-accuracy" [title]="i18n.t('highlight.accuracyHint', { n: acc.picks, days: acc.days })">
                     ✓ {{ i18n.t(acc.kind === 'market' ? 'highlight.accuracyMarket' : 'highlight.accuracyAll', { p: i18n.pct(acc.rate), days: acc.days }) }}
@@ -267,7 +272,7 @@
                   <span class="highlight-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime') }}</span>
                   <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
                   @if (p.score) {
-                    <span class="highlight-period-score"> · {{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
+                    <span class="highlight-period-score"><span class="highlight-dot"> · </span>{{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
                   }
                 </span>
               }

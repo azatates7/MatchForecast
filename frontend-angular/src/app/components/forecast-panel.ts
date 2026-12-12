@@ -127,11 +127,11 @@ export class ForecastPanel {
   protected readonly ringR = 30;
   protected readonly ringDash = ringDash;
   protected readonly reasonIcons = REASON_ICONS;
-  protected highlightMeta(f: ForecastResult): string {
+  protected highlightMeta(f: ForecastResult): string[] {
     const score = shareScore(f);
     const n = f.predictions.length;
     return [score ? this.i18n.t('highlight.score', { score }) : null, n > 1 ? this.i18n.t('highlight.ofN', { n }) : null]
-      .filter(Boolean).join(' · ');
+      .filter((x): x is string => !!x);
   }
 
   protected reasonsTitle(f: ForecastResult): string {
@@ -256,7 +256,8 @@ export class ForecastPanel {
   });
 
   /*
-   * Telefonda sabit başlık: maç başlığı ekranın üstünden çıkınca görünür (CSS yalnızca ≤ 760px'te gösterir).
+   * Sabit başlık: maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) görünür; threshold 1 ile
+   * başlığın tamamı görünürken gizli (CSS telefonda ve geniş masaüstünde gösterir).
    * Başlık maç değişince yeniden çizildiği için gözlemci her başlık öğesine yeniden bağlanır.
    */
   private readonly fixtureHead = viewChild<ElementRef<HTMLElement>>('fixtureHead');
@@ -264,7 +265,7 @@ export class ForecastPanel {
   private readonly stickyObserver = effect(onCleanup => {
     const el = this.fixtureHead()?.nativeElement;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => this.stuck.set(!e.isIntersecting && e.boundingClientRect.top < 0));
+    const io = new IntersectionObserver(([e]) => this.stuck.set(e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [0, 1] });
     io.observe(el);
     onCleanup(() => { io.disconnect(); this.stuck.set(false); });
   });
