@@ -1295,6 +1295,19 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .referee-stats .referee-sep { color: var(--muted); margin: 0 0.3rem; }
 .referee-matches { color: var(--muted); font-size: 0.8rem; }
 .referee-style { margin: 0; color: var(--muted); font-size: 0.88rem; }
+/* Hakemin bu sezonki maçları (maç türüne göre tablo) */
+.referee-record { display: grid; gap: 0.35rem; margin-top: 0.3rem; padding-top: 0.55rem; border-top: 1px solid var(--line); }
+.referee-record-title { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.referee-record-scroll { overflow-x: auto; }
+.referee-record-table td { white-space: nowrap; }
+.referee-record-tag { font-size: 0.7rem; font-weight: 600; color: var(--pitch); }
+.referee-record-split { display: block; font-size: 0.72rem; font-weight: 400; color: var(--muted); }
+@media (max-width: 520px) {
+  .referee-record-table th, .referee-record-table td { padding-left: 0.2rem; padding-right: 0.2rem; }
+  .referee-record-table td.standings-team { white-space: normal; }
+  /* Puan durumu tablosunun dar ekranda sütun gizleme kuralı bu tabloya uygulanmaz. */
+  .referee-record .referee-record-table th:nth-child(n), .referee-record .referee-record-table td:nth-child(n) { display: table-cell; }
+}
 .referee-strict { color: var(--danger); }
 .referee-balanced { color: var(--ink); }
 .referee-lenient { color: var(--pitch); }
@@ -1490,6 +1503,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-accuracy-trend svg { display: block; width: 100%; max-width: 14rem; height: 3rem; }
 .home-accuracy-trend path { fill: none; stroke: var(--pitch); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .home-accuracy-trend figcaption { font-size: 0.75rem; color: var(--muted); }
+.home-accuracy-result { margin: 0; font-size: 0.9rem; }
+.home-accuracy-result b { font-weight: 700; color: var(--pitch); }
 .home-accuracy-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .home-accuracy-chips li { padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.82rem; }
 .home-accuracy-chips b { font-weight: 600; }

@@ -24,6 +24,19 @@ public class AccuracySummaryTests
     }
 
     [Fact]
+    public void Summarize_ResultAccuracy_NeedsEnoughEvaluatedMatches()
+    {
+        // Report: 90 değerlendirilen maç, maç sonucu isabeti %61,1.
+        var summary = AccuracySummaryController.Summarize(Report(400, 66.2));
+
+        Assert.Equal(90, summary.ResultMatches);
+        Assert.Equal(61.1, summary.ResultAccuracy);
+
+        var few = Report(10, 50) with { Totals = Report(10, 50).Totals with { Evaluated = AccuracySummaryController.MinResultMatches - 1 } };
+        Assert.Null(AccuracySummaryController.Summarize(few).ResultAccuracy);
+    }
+
+    [Fact]
     public void Summarize_HidesRate_WhenTooFewPicks()
     {
         var summary = AccuracySummaryController.Summarize(Report(AccuracySummaryController.MinPicks - 1, 80, ("Result", 10, 80)));

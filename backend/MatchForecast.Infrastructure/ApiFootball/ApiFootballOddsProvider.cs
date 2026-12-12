@@ -54,6 +54,12 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan LiveRatingsCacheTtl = TimeSpan.FromMinutes(3);
     // Puan durumu maçlar bittikçe değişir; lig başına tek kayıt olduğu için kısa tutmak maliyetsizdir.
     private static readonly TimeSpan StandingsCacheTtl = TimeSpan.FromMinutes(15);
+    // Ligin sezon maçları: hakem istatistiği günde birkaç kez güncellense yeter (lig başına 12 saatte tek istek).
+    private static readonly TimeSpan SeasonFixturesCacheTtl = TimeSpan.FromHours(12);
+    // Bitmiş maçın kart / penaltı sayısı değişmez.
+    private static readonly TimeSpan DisciplineCacheTtl = TimeSpan.FromDays(30);
+    // fixtures?ids= tek istekte en çok bu kadar maç alır.
+    private const int MaxFixtureIds = 20;
 
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
     {
@@ -370,6 +376,151 @@ public sealed class ApiFootballOddsProvider(
         await cache.SetAsync(key, matches, RecentMatchesCacheTtl);
 
         return matches;
+    }
+
+    /*
+     * Ligin bu sezon bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN): hakem adı, takımlar ve skor. Hakem
+     * istatistiği bundan hesaplanır (RefereeRecordBuilder). Önbellek 12 saat: lig başına günde en çok iki istek.
+     */
+    public async Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken ct)
+    {
+        var key = CacheKeys.SeasonFixtures(leagueId, season);
+        var cached = await cache.GetAsync<List<RefereeFixture>>(key);
+        if (cached is not null)
+            return cached;
+
+        var tz = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?league={leagueId}&season={season}&status=FT-AET-PEN&timezone={tz}", ct);
+        var fixtures = ParseSeasonFixtures(doc.RootElement);
+        await cache.SetAsync(key, fixtures, SeasonFixturesCacheTtl);
+
+        return fixtures;
+    }
+
+    /// <summary>
+    /// fixtures?league=&amp;season= cevabından bitmiş maçlar (hakem adı ülke eki atılmış).
+    /// </summary>
+    /// <param name="root">API cevabının kökü.</param>
+    /// <returns>Maçlar, en yeni önce; cevap boşsa boş liste.</returns>
+    public static List<RefereeFixture> ParseSeasonFixtures(JsonElement root)
+    {
+        var result = new List<RefereeFixture>();
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return result;
+
+        foreach (var item in response.EnumerateArray())
+        {
+            if (!item.TryGetProperty("fixture", out var fixture) || !item.TryGetProperty("teams", out var teams)
+                || !item.TryGetProperty("goals", out var goals) || OptionalInt(fixture, "id") is not { } id)
+                continue;
+
+            if (OptionalString(fixture, "date") is not { } dateText || !DateTimeOffset.TryParse(dateText, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var kickoff))
+                continue;
+
+            JsonElement Team(string side) => teams.TryGetProperty(side, out var t) && t.ValueKind == JsonValueKind.Object ? t : default;
+            var (home, away) = (Team("home"), Team("away"));
+            if (home.ValueKind != JsonValueKind.Object || away.ValueKind != JsonValueKind.Object)
+                continue;
+
+            result.Add(new RefereeFixture(id, kickoff, ParseReferee(fixture), OptionalInt(home, "id"), OptionalString(home, "name") ?? "",
+                OptionalInt(away, "id"), OptionalString(away, "name") ?? "", OptionalInt(goals, "home"), OptionalInt(goals, "away")));
+        }
+
+        return result.OrderByDescending(f => f.Kickoff).ToList();
+    }
+
+    /*
+     * Bitmiş maçların kart ve penaltı sayıları: önce maç başına önbellek (30 gün; bitmiş maç değişmez), eksikler
+     * fixtures?ids= ile 20'şerli tek istekte (cevapta maç olayları da gelir). Olayı gelmeyen maç önbelleğe yazılmaz.
+     */
+    public async Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken ct)
+    {
+        var result = new List<FixtureDiscipline>();
+        var missing = new List<int>();
+        foreach (var id in fixtureIds.Distinct())
+        {
+            if (await cache.GetAsync<FixtureDiscipline>(CacheKeys.Discipline(id)) is { } cached)
+                result.Add(cached);
+            else
+                missing.Add(id);
+        }
+
+        foreach (var chunk in missing.Chunk(MaxFixtureIds))
+        {
+            using var doc = await GetAsync($"fixtures?ids={string.Join('-', chunk)}", ct);
+            foreach (var discipline in ParseDiscipline(doc.RootElement))
+            {
+                await cache.SetAsync(CacheKeys.Discipline(discipline.FixtureId), discipline, DisciplineCacheTtl);
+                result.Add(discipline);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// fixtures?ids= cevabındaki her maçın olaylarından kart ve penaltı sayıları, takım tarafına göre.
+    /// </summary>
+    /// <remarks>
+    /// Sarı: "Yellow Card"; kırmızı: "Red Card" ve "Second Yellow card"; penaltı: atılan ve kaçan ("Penalty", "Missed Penalty").
+    /// Penaltı atışları (yorumda "Shootout") sayılmaz; olay listesi boş ya da yoksa maç atlanır.
+    /// </remarks>
+    /// <param name="root">API cevabının kökü.</param>
+    /// <returns>Olayı olan maçların sayıları.</returns>
+    public static List<FixtureDiscipline> ParseDiscipline(JsonElement root)
+    {
+        var result = new List<FixtureDiscipline>();
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return result;
+
+        foreach (var item in response.EnumerateArray())
+        {
+            if (!item.TryGetProperty("fixture", out var fixture) || OptionalInt(fixture, "id") is not { } id
+                || !item.TryGetProperty("teams", out var teams) || !item.TryGetProperty("events", out var events)
+                || events.ValueKind != JsonValueKind.Array || events.GetArrayLength() == 0)
+                continue;
+
+            int? TeamId(string side) => teams.TryGetProperty(side, out var t) && t.ValueKind == JsonValueKind.Object ? OptionalInt(t, "id") : null;
+            var (homeId, awayId) = (TeamId("home"), TeamId("away"));
+            int homeYellow = 0, awayYellow = 0, homeRed = 0, awayRed = 0, homePen = 0, awayPen = 0;
+            foreach (var e in events.EnumerateArray())
+            {
+                if ((OptionalString(e, "comments") ?? "").Contains("Shootout", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var teamId = e.TryGetProperty("team", out var tm) && tm.ValueKind == JsonValueKind.Object ? OptionalInt(tm, "id") : null;
+                bool home = teamId is not null && teamId == homeId, away = teamId is not null && teamId == awayId;
+                if (!home && !away)
+                    continue;
+
+                var type = OptionalString(e, "type") ?? "";
+                var detail = OptionalString(e, "detail") ?? "";
+                if (type.Equals("Card", StringComparison.OrdinalIgnoreCase))
+                {
+                    var red = detail.Contains("Red", StringComparison.OrdinalIgnoreCase) || detail.Contains("Second", StringComparison.OrdinalIgnoreCase);
+                    if (red && home)
+                        homeRed++;
+                    else if (red)
+                        awayRed++;
+                    else if (home)
+                        homeYellow++;
+                    else
+                        awayYellow++;
+                }
+                else if (type.Equals("Goal", StringComparison.OrdinalIgnoreCase) && detail.Contains("Penalty", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (home)
+                        homePen++;
+                    else
+                        awayPen++;
+                }
+            }
+
+            result.Add(new FixtureDiscipline(id, homeYellow, awayYellow, homeRed, awayRed, homePen, awayPen));
+        }
+
+        return result;
     }
 
     /*

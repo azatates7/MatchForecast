@@ -16,6 +16,7 @@ using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Persistence;
 using MatchForecast.Infrastructure.Referees;
+using MatchForecast.Api.Services.Referees;
 
 namespace MatchForecast.Api.Services.Forecast;
 
@@ -609,6 +610,10 @@ public sealed class ForecastService(
         var homePlayersTask = PlayerStatsAsync(match.HomeTeamId, match, ct);
         var awayPlayersTask = PlayerStatsAsync(match.AwayTeamId, match, ct);
         var standingsTask = StandingsAsync(match, ct);
+        // Hakemin bu sezonki maçları (API-Football; maç türü için puan durumunu bekler).
+        var refereeTask = RefereeRecordAsync();
+        async Task<RefereeRecord?> RefereeRecordAsync() =>
+            await FailOpenAsync(async () => await RefereeRecordBuilder.LoadAsync(odds, match, await standingsTask, ct), "referee record", match.Id);
         var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), ct);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
@@ -627,7 +632,7 @@ public sealed class ForecastService(
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
                        ?? AbsenceReport.UnavailableReport();
         var conditions = await weatherTask;
-        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions), ct)).Text;
+        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask), ct)).Text;
         var response = Parse(raw);
 
         var opt = forecastOptions.Value;

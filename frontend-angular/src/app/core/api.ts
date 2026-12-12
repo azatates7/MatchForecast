@@ -2,6 +2,7 @@ import type {
   AccuracyReport,
   AccuracySummary,
   AiUsageReport,
+  RefereeRecord,
   AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
@@ -225,6 +226,10 @@ export const getRecentForm = (id: number) =>
 // Bitmiş maçta oyuncu puanları (herkese açık); maç bitmediyse ya da puan henüz yoksa 204 → undefined.
 export const getMatchRatings = (id: number) =>
   request<MatchPlayerRatings | undefined>(`/api/matches/${id}/ratings`)
+
+// Hakemin bu sezonki maçlarının türe göre özeti (derbi / zirve, büyük – küçük, küçük – küçük). Hakem yoksa 204 → undefined.
+export const getRefereeRecord = (id: number) =>
+  request<RefereeRecord | undefined>(`/api/matches/${id}/referee-record`)
 
 // İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa
 // API-Football kaydı. Bulunamazsa 204 → undefined.

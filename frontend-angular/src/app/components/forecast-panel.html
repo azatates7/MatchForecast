@@ -421,6 +421,10 @@
                 }
               </p>
             }
+            <!-- Hakemin bu sezonki maçları, maç türüne göre (API-Football). -->
+            @defer {
+              <app-referee-record [matchId]="f.match.id" />
+            }
           </div>
         </section>
       }

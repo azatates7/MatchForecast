@@ -229,6 +229,34 @@ export interface PlayerRating {
  * Takım içinde sıra: ilk 11 kaleciden hücuma, ardından oyuna girenler (giriş sırasıyla). homeFormation / awayFormation:
  * ilk 11 resmi kadro sırasıyla dizildiyse diziliş (saha görünümü için), yoksa null (liste görünümü).
  */
+/** Hakem istatistiğindeki maç türü: tümü, derbi / zirve (ikisi de ilk 4), büyük – küçük, küçük – küçük (ikisi de alt yarı). */
+export type RefereeCategory = 'All' | 'TopClash' | 'BigVsSmall' | 'SmallVsSmall'
+
+/** Hakemin bir maç türündeki maçları; "üst sıradaki" puan durumunda yukarıdaki takım. Kart / penaltı olay yoksa null. */
+export interface RefereeCategoryStats {
+  category: RefereeCategory
+  matches: number
+  goalsPerMatch: number | null
+  yellowPerMatch: number | null
+  redPerMatch: number | null
+  penaltiesPerMatch: number | null
+  strongerWins: number
+  strongerDraws: number
+  strongerLosses: number
+  strongerYellowPerMatch: number | null
+  weakerYellowPerMatch: number | null
+  strongerPenalties: number | null
+  weakerPenalties: number | null
+}
+
+/** Hakemin bu sezon bu ligdeki maçlarının türe göre özeti (API-Football). matchCategory: bu maçın türü; bilinmiyorsa null. */
+export interface RefereeRecord {
+  referee: string
+  league: string
+  matchCategory: RefereeCategory | null
+  categories: RefereeCategoryStats[]
+}
+
 export interface MatchPlayerRatings {
   home: PlayerRating[]
   away: PlayerRating[]
@@ -925,6 +953,9 @@ export interface AccuracySummary {
   daily?: AccuracyDay[] | null
   /** "%70–79 dediklerimizin %72'si tuttu": en çok örneği olan %60+ güven aralığı; yeterli örnek yoksa null. */
   calibration?: AccuracyBucket | null
+  /** Değerlendirilen maç sayısı ve maç sonucu (1X2) tahmininin isabeti; maç sayısı azsa resultAccuracy null. */
+  resultMatches?: number
+  resultAccuracy?: number | null
 }
 
 export interface AccuracyDay {

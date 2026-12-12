@@ -129,7 +129,7 @@
       </section>
     }
     @if (rate() !== null) {
-      <!-- "Tahminlerimiz ne kadar isabetli ?": son 30 gün oranı, 14 günlük çizgi, tür etiketleri, kalibrasyon. -->
+      <!-- "Tahminlerimiz ne kadar isabetli ?": son 30 gün oranı, 14 günlük çizgi, maç sonucu isabeti, tür etiketleri, kalibrasyon. -->
       <section class="home-accuracy" [attr.aria-label]="i18n.t('home.accuracyAria', { days: s.days, picks: s.picks })">
         <h2 class="home-title">{{ i18n.t('home.accuracyTitle') }}</h2>
         <p class="home-hint">{{ i18n.t('home.accuracyMeta', { days: s.days, picks: s.picks.toLocaleString(i18n.locale()) }) }}</p>
@@ -144,6 +144,11 @@
             </figure>
           }
         </div>
+        @if (s.resultAccuracy != null) {
+          <p class="home-accuracy-result">
+            {{ i18n.t('home.accuracyResult') }} <b>{{ i18n.pct(round(s.resultAccuracy)) }}</b> · {{ i18n.t('home.accuracyResultMatches', { n: s.resultMatches ?? 0 }) }}
+          </p>
+        }
         @if (s.markets.length > 0) {
           <ul class="home-accuracy-chips">
             @for (mk of s.markets; track mk.market) {

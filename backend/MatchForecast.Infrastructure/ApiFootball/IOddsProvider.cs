@@ -48,4 +48,10 @@ public interface IOddsProvider
     // Takımın oyuncularının bu sezonki toplam istatistiği (tüm turnuvalar); gerekçe kartındaki kilit oyuncu ve oyuncu formu için.
     // Desteklenmiyorsa ya da veri yoksa boş liste.
     Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken ct);
+
+    // Ligin bu sezon bitmiş maçları (hakem adı, takımlar, skor), hakem istatistiği için. Desteklenmiyorsa ya da veri yoksa boş liste.
+    Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken ct);
+
+    // Bitmiş maçların kart ve penaltı sayıları (maç olaylarından). Olayı alınamayan maç listede olmaz; desteklenmiyorsa boş liste.
+    Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken ct);
 }

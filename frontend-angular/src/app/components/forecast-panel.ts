@@ -18,6 +18,7 @@ import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { RecentForm } from '../core/recent-form';
 import { PlayerRatings } from '../core/player-ratings';
+import { RefereeRecordView } from '../core/referee-record';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
 import { StatsTable } from './stats-table';
@@ -33,7 +34,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {

@@ -101,9 +101,10 @@ public static class ForecastPrompt
     /// <param name="absences">Eksik oyuncu raporu; null ise bilgi alınamamış sayılır.</param>
     /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
     /// <param name="weather">Başlama saatindeki hava; null ise hava satırı yazılmaz.</param>
+    /// <param name="refereeRecord">Hakemin bu sezonki maç türüne göre özeti (API-Football); null ise yazılmaz.</param>
     /// <returns>Tahmin isteğinin kullanıcı mesajı</returns>
     public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null,
-        MatchWeather? weather = null)
+        MatchWeather? weather = null, RefereeRecord? refereeRecord = null)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sb = new StringBuilder();
@@ -117,6 +118,7 @@ public static class ForecastPrompt
         AppendPriority(sb, match, absences?.Form);
         AppendStage(sb, match, absences?.Form);
         AppendReferee(sb, absences?.Referee);
+        AppendRefereeRecord(sb, refereeRecord);
         AppendAbsences(sb, match, absences);
         AppendLineups(sb, match, officialLineups is { Count: > 0 } ? officialLineups : absences?.Lineups);
         sb.AppendLine();
@@ -379,6 +381,56 @@ public static class ForecastPrompt
             line.Append($" Tarz: {r.Style!.Tr.Trim().TrimEnd('.')}.");
 
         sb.AppendLine(line.ToString());
+        sb.AppendLine();
+    }
+
+    // Az maçlık türde oran yanıltıcı olabilir; modele not edilir.
+    private const int RefereeSmallSample = 3;
+
+    /*
+     * Hakemin bu sezonki maçları (API-Football) ve bu maçın türündeki tutumu. Ör:
+     * "Hakemin bu sezonki maçları (Süper Lig): 11 maç; maç başına 2,7 gol, 4,2 sarı, 0,18 kırmızı, 0,36 penaltı.
+     *  Bu maç büyük – küçük takım maçı (ilk 4'ten biri, alt yarıdan biri). Hakemin bu türdeki 5 maçında üst sıradaki takım:
+     *  4 galibiyet, 1 beraberlik, 0 mağlubiyet; maç başı sarı kart üst sıradaki 1,4 – alttaki 2,6; penaltı üst sıradaki 2 – alttaki 0."
+     */
+    private static void AppendRefereeRecord(StringBuilder sb, RefereeRecord? record)
+    {
+        if (record?.Categories.FirstOrDefault(c => c.Category == RefereeCategories.All) is not { } all)
+            return;
+
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
+        string N(double? v) => v is { } x ? x.ToString("0.0#", tr) : "?";
+        var perMatch = new List<string>();
+        if (all.GoalsPerMatch is not null)
+            perMatch.Add($"{N(all.GoalsPerMatch)} gol");
+
+        if (all.YellowPerMatch is not null)
+            perMatch.Add($"{N(all.YellowPerMatch)} sarı, {N(all.RedPerMatch)} kırmızı, {N(all.PenaltiesPerMatch)} penaltı");
+
+        sb.Append($"Hakemin bu sezonki maçları ({record.League}): {all.Matches} maç");
+        sb.AppendLine(perMatch.Count > 0 ? $"; maç başına {string.Join(", ", perMatch)}." : ".");
+
+        var label = record.MatchCategory switch
+        {
+            RefereeCategories.TopClash => "derbi / zirve maçı (iki takım da ilk 4'te)",
+            RefereeCategories.BigVsSmall => "büyük – küçük takım maçı (ilk 4'ten biri, alt yarıdan biri)",
+            RefereeCategories.SmallVsSmall => "alt sıra takımlarının maçı (ikisi de alt yarıda)",
+            _ => null
+        };
+        if (label is not null && record.Categories.FirstOrDefault(c => c.Category == record.MatchCategory) is { } same)
+        {
+            var line = new StringBuilder($"Bu maç {label}. Hakemin bu türdeki {same.Matches} maçında üst sıradaki takım: ");
+            line.Append($"{same.StrongerWins} galibiyet, {same.StrongerDraws} beraberlik, {same.StrongerLosses} mağlubiyet");
+            if (same.StrongerYellowPerMatch is not null)
+                line.Append($"; maç başı sarı kart üst sıradaki {N(same.StrongerYellowPerMatch)} – alttaki {N(same.WeakerYellowPerMatch)}");
+
+            if (same.StrongerPenalties is not null)
+                line.Append($"; penaltı üst sıradaki {same.StrongerPenalties} – alttaki {same.WeakerPenalties}");
+
+            line.Append(same.Matches < RefereeSmallSample ? " (az örnek, ağırlığı düşük tut)." : ".");
+            sb.AppendLine(line.ToString());
+        }
+
         sb.AppendLine();
     }
 

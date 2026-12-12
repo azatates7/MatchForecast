@@ -17,6 +17,7 @@ import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import RecentForm from './RecentForm'
 import PlayerRatings from './PlayerRatings'
+import RefereeRecord from './RefereeRecord'
 import ForecastSettlement from './ForecastSettlement'
 import { useGoalFlash } from './UseGoalFlash'
 
@@ -387,7 +388,8 @@ function FormBadges({ c }: { c: TeamContext }) {
 }
 
 // Hakem ve kart eğilimi (maç günü aramasından). Yalnızca bulunan bilgiler gösterilir; hakem bulunamadıysa bölüm hiç çıkmaz.
-function Referee({ referee, country }: { referee: RefereeInfo; country?: string | null }) {
+// Altında hakemin bu sezonki maçlarının türe göre tablosu (API-Football; RefereeRecord).
+function Referee({ referee, country, matchId }: { referee: RefereeInfo; country?: string | null; matchId: number }) {
   const { t, loc, locale } = useI18n()
   const stats = refereeStats(referee)
   const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
@@ -436,6 +438,7 @@ function Referee({ referee, country }: { referee: RefereeInfo; country?: string 
             {referee.avar && <span className="referee-matches"><span className="referee-var-key">{t('referee.avar')}</span>{referee.avar}</span>}
           </p>
         )}
+        <RefereeRecord matchId={matchId} />
       </div>
     </section>
   )
@@ -1058,7 +1061,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             </summary>
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
             <RecentForm matchId={shown.match.id} />
-            {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} />}
+            {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} matchId={shown.match.id} />}
             {shown.absences && <Absences match={shown.match} report={shown.absences} />}
             <Lineups lineups={matchLineups(shown)} />
           </details>

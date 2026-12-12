@@ -11,7 +11,8 @@ import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../core/typ
  * kaleci üstte; puan rozeti adın altında) ve altında oyuna girenler (giriş sırasıyla). Diziliş yoksa ilk 11 de liste
  * (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç başlamadıysa istenmez; puan
  * yoksa ya da istek başarısızsa bölüm gizlenir. Liste yenilemesi aynı maçı yeni nesneyle getirse de yükleme yalnızca
- * maç, durum ya da canlıda maçın 5 dakikalık dilimi değişince yeniden başlar (API önbelleği 3 dk); canlıda not gösterilir. React karşılığı: frontend/src/components/PlayerRatings.tsx
+ * maç, durum ya da canlıda maçın 5 dakikalık dilimi değişince yeniden başlar (API önbelleği 3 dk); canlıda not gösterilir.
+ * React karşılığı: frontend/src/components/PlayerRatings.tsx
  */
 @Component({
   selector: 'app-player-ratings',

@@ -1,5 +1,5 @@
 import type {
-  AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeInfo, StatProjection, TeamAbsence,
+  AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeCategory, RefereeInfo, RefereeRecord, StatProjection, TeamAbsence,
   TeamForm, TeamLineup, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
 } from './types'
 import type { MessageKey } from './i18n/messages'
@@ -200,6 +200,51 @@ const STAT_LABEL = {
 // Bayrak kodu (backend CountryCodes: "tr", "gb-eng") → API-Football bayrak görseli ve kısa etiket ("TR", "ENG").
 export const flagUrl = (code: string) => `https://media.api-sports.io/flags/${code}.svg`
 export const countryLabel = (code: string) => (code.startsWith('gb-') ? code.slice(3) : code).toUpperCase()
+
+/** Hakem istatistiği tablosundaki maç türü etiketleri. */
+export const REFEREE_CATEGORY_KEYS: Record<RefereeCategory, MessageKey> = {
+  All: 'refereeRecord.cat.All',
+  TopClash: 'refereeRecord.cat.TopClash',
+  BigVsSmall: 'refereeRecord.cat.BigVsSmall',
+  SmallVsSmall: 'refereeRecord.cat.SmallVsSmall',
+}
+
+export interface RefereeRecordRow {
+  category: RefereeCategory
+  /** Bu maçın türü (satır vurgulanır). */
+  current: boolean
+  matches: number
+  /** Üst sıradaki takımın galibiyet-beraberlik-mağlubiyeti ("4-1-0"); sırası bilinen maç yoksa "–". */
+  results: string
+  /** Maç başı sarı kart ("4,2"); olay yoksa "–". */
+  yellow: string
+  /** Sarı kartın üst / alt sıradaki takıma dağılımı, maç başı ("1,4 – 2,8"); bilinmiyorsa null. */
+  yellowSplit: string | null
+  /** Maç başı penaltı ("0,4"); olay yoksa "–". */
+  penalties: string
+  /** Üst / alt sıradaki takıma verilen penaltı sayısı ("2 – 0"); bilinmiyorsa null. */
+  penaltySplit: string | null
+}
+
+/**
+ * Hakem istatistiği tablosunun satırları (React ve Angular aynı metni üretir). num: yerel ondalık biçimi.
+ */
+export function refereeRecordRows(r: RefereeRecord, num: (n: number) => string): RefereeRecordRow[] {
+  return r.categories.map(c => {
+    const ranked = c.strongerWins + c.strongerDraws + c.strongerLosses
+    return {
+      category: c.category,
+      current: c.category === r.matchCategory,
+      matches: c.matches,
+      results: ranked > 0 ? `${c.strongerWins}-${c.strongerDraws}-${c.strongerLosses}` : '–',
+      yellow: c.yellowPerMatch == null ? '–' : num(c.yellowPerMatch),
+      yellowSplit: c.strongerYellowPerMatch != null && c.weakerYellowPerMatch != null
+        ? `${num(c.strongerYellowPerMatch)} – ${num(c.weakerYellowPerMatch)}` : null,
+      penalties: c.penaltiesPerMatch == null ? '–' : num(c.penaltiesPerMatch),
+      penaltySplit: c.strongerPenalties != null && c.weakerPenalties != null ? `${c.strongerPenalties} – ${c.weakerPenalties}` : null,
+    }
+  })
+}
 
 export function refereeStats(r: RefereeInfo): { label: (typeof STAT_LABEL)[keyof typeof STAT_LABEL]; value: number }[] {
   return (Object.keys(STAT_LABEL) as (keyof typeof STAT_LABEL)[])
@@ -490,8 +535,9 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
  *   rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
  * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe,
  *   yenilmezlik, gol atma) →
- *   saha formu (iç saha / deplasman) → formdaki oyuncu → genel form farkı → ikinci seri → rakibin olumsuz serisi
- *   (kazanamama, gol yeme). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
+ *   saha formu (iç saha / deplasman) → formdaki oyuncu → gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") → ikinci seri →
+ *   rakibin olumsuz serisi (kazanamama, gol yeme) → rakibin çok gol yemesi → rakibin yakın maçı → puan farkı (en son; daha
+ *   somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
  * - Beraberlik öne çıkıyorsa takımların beraberlik eğilimi ve benzer formu anlatılır.
  * Eşikler REASON_THRESHOLDS'ta.
  */
@@ -507,7 +553,7 @@ export const REASON_THRESHOLDS = {
   winStreak: 3,
   cleanSheetStreak: 2,
   unbeatenStreak: 5,
-  scoringStreak: 5,
+  scoringStreak: 4,
   rivalWinless: 3,
   /** Rakip en az bu kadar düzenli oyuncusunu dinlendirdiyse (resmi 11) gerekçe olur. */
   rivalRotation: 3,
@@ -519,6 +565,12 @@ export const REASON_THRESHOLDS = {
   venueShare: 0.67,
   /** Genel form: son 5 maç puanı rakibinkinden en az bu kadar fazlaysa. */
   formPoints: 4,
+  /** Gol formu: son maçlarda (en az goalMatches) maç başı en az goalsPerMatch gol ya da en az goalDiffPerMatch averaj. */
+  goalMatches: 4,
+  goalsPerMatch: 2,
+  goalDiffPerMatch: 1,
+  /** Rakip son maçlarda maç başı en az bu kadar gol yediyse. */
+  rivalConcededPerMatch: 2,
   /** Beraberlik: son 5 maçta en az bu kadar beraberlik; formlar en fazla closeFormPoints farklıysa "benzer". */
   draws: 2,
   closeFormPoints: 2,
@@ -538,7 +590,9 @@ export type ForecastReason =
   | { kind: 'venueForm'; home: boolean; tally: FormTally; matches: number }
   | { kind: 'inFormPlayer'; player: string; team: string; goals: number; assists: number }
   | { kind: 'form'; team: FormTally; rival: FormTally }
+  | { kind: 'goals'; matches: number; scored: number; conceded: number }
   | { kind: 'rivalStreak'; rival: string; streak: 'winless' | 'conceding'; count: number }
+  | { kind: 'rivalConceded'; rival: string; matches: number; conceded: number }
   | { kind: 'draws'; team: string; draws: number }
   | { kind: 'formClose'; team: FormTally; rival: FormTally }
   | { kind: 'rivalRotation'; rival: string; count: number; players: string[] }
@@ -562,6 +616,14 @@ const resultTally = (team: string, results: string): FormTally => ({
   l: [...results].filter(r => r === 'L').length
 })
 const formPoints = (x: FormTally) => x.w * 3 + x.d
+
+// Son en çok 5 maçın atılan / yenen golleri (skoru bilinen maçlar); yeterli maç yoksa null.
+const goalTotals = (recent: TeamRecentMatch[] | null | undefined) => {
+  const games = (recent ?? []).slice(0, 5).filter(m => m.goalsFor != null && m.goalsAgainst != null)
+  return games.length >= REASON_THRESHOLDS.goalMatches
+    ? { matches: games.length, scored: games.reduce((a, m) => a + m.goalsFor!, 0), conceded: games.reduce((a, m) => a + m.goalsAgainst!, 0) }
+    : null
+}
 
 /** Kilit oyuncu: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri. */
 export const isKeyPlayer = (p: KeyPlayer) =>
@@ -646,11 +708,10 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
     .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
   if (star) primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
 
-  // Genel form farkı (galibiyet serisi zaten anlatıyorsa tekrarlanmaz).
-  const favTally = tallyOf(teamName)
-  const rivalTally = tallyOf(rivalName)
-  if (favTally && rivalTally && formPoints(favTally) - formPoints(rivalTally) >= T.formPoints && !(s && s.wins >= 4))
-    secondary.push({ kind: 'form', team: favTally, rival: rivalTally })
+  // Gol formu: favori son maçlarda çok gol atıyor ya da rakiplerini açık farkla geçiyor.
+  const goals = goalTotals(fav?.recent)
+  if (goals && (goals.scored >= T.goalsPerMatch * goals.matches || goals.scored - goals.conceded >= T.goalDiffPerMatch * goals.matches))
+    secondary.push({ kind: 'goals', ...goals })
 
   if (secondStreak) secondary.push(secondStreak)
 
@@ -664,6 +725,17 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const rs = rival?.streaks
   if (rs && rs.winless >= T.rivalWinless) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'winless', count: rs.winless })
   else if (rs && rs.conceding >= T.rivalConceding) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'conceding', count: rs.conceding })
+
+  // Rakibin savunması son maçlarda çok gol yiyor.
+  const rivalGoals = goalTotals(rival?.recent)
+  if (rivalGoals && rivalGoals.conceded >= T.rivalConcededPerMatch * rivalGoals.matches)
+    secondary.push({ kind: 'rivalConceded', rival: rivalName, matches: rivalGoals.matches, conceded: rivalGoals.conceded })
+
+  // Genel form farkı (puanla) en son: daha somut gerekçe yoksa yazılır; galibiyet serisi zaten anlatıyorsa tekrarlanmaz.
+  const favTally = tallyOf(teamName)
+  const rivalTally = tallyOf(rivalName)
+  if (favTally && rivalTally && formPoints(favTally) - formPoints(rivalTally) >= T.formPoints && !(s && s.wins >= 4))
+    secondary.push({ kind: 'form', team: favTally, rival: rivalTally })
 
   return [...primary, ...secondary].slice(0, MAX_REASONS)
 }
@@ -697,7 +769,11 @@ export function reasonText(r: ForecastReason, t: Translate): string {
         ? t('reasons.inFormPlayer', { player: r.player, team: r.team, teamIn: turkishLocative(r.team), goals: r.goals, assists: r.assists })
         : t('reasons.inFormPlayerGoals', { player: r.player, team: r.team, teamIn: turkishLocative(r.team), goals: r.goals })
     case 'form':
-      return t('reasons.form', { team: r.team.team, form: tally(r.team), rival: r.rival.team, rivalForm: tally(r.rival) })
+      return t('reasons.form', { team: r.team.team, points: formPoints(r.team), rival: r.rival.team, rivalPoints: formPoints(r.rival), n: r.team.w + r.team.d + r.team.l })
+    case 'goals':
+      return t('reasons.goals', { n: r.matches, scored: r.scored, conceded: r.conceded })
+    case 'rivalConceded':
+      return t('reasons.rivalConceded', { rival: r.rival, n: r.matches, conceded: r.conceded })
     case 'rivalStreak':
       return t(r.streak === 'winless' ? 'reasons.rivalWinless' : 'reasons.rivalConceding', { rival: r.rival, n: r.count })
     case 'draws':
@@ -733,7 +809,9 @@ export const REASON_ICONS: Record<ForecastReason['kind'], string> = {
   venueForm: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5',
   inFormPlayer: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
   form: 'M3 17l6-6 4 4 7-7M14 8h6v6',
+  goals: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5l3.8 2.8-1.5 4.4H9.7l-1.5-4.4z',
   rivalStreak: 'M3 7l6 6 4-4 8 8M15 17h6v-6',
+  rivalConceded: 'M3 7l6 6 4-4 8 8M15 17h6v-6',
   draws: 'M5 9h14M5 15h14',
   formClose: 'M3 17l6-6 4 4 7-7M14 8h6v6',
   rivalRotation: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',

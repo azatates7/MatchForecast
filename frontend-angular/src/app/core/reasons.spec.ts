@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, refereeRecordRows, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -88,14 +88,53 @@ describe('forecastReasons', () => {
       .toContain('FK Jablonec 3 gün sonra Czech Liga maçına çıkacak; öncelik orası olabilir');
   });
 
-  it('writes the form gap with team names and full words', () => {
+  it('writes the form gap as points, after more concrete reasons', () => {
     const f = forecast({ home: 20, draw: 27, away: 53 }, {
       players: [],
       form: [form('Trabzonspor', 'LLLWL'), form('FK Jablonec', 'WDWLW')],
     });
 
-    expect(forecastReasons(f).map(r => reasonText(r, t))).toContain(
-      'Son 5 maç: FK Jablonec 3 galibiyet, 1 beraberlik, 1 mağlubiyet · Trabzonspor 1 galibiyet, 4 mağlubiyet');
+    expect(forecastReasons(f).map(r => reasonText(r, t))).toContain('Son 5 maçta FK Jablonec 10 puan, Trabzonspor 3 puan topladı');
+  });
+
+  it('uses goals scored by the favourite and conceded by the rival', () => {
+    const g = (goalsFor: number, goalsAgainst: number) =>
+      ({ kickoff: '2026-12-01T18:00:00Z', competition: 'Süper Lig', result: 'W', fixtureId: 1, opponent: 'X', isHome: true, goalsFor, goalsAgainst });
+    const f = forecast({ home: 70, draw: 18, away: 12 }, {
+      players: [],
+      form: [
+        form('Trabzonspor', 'WWDWD', { recent: [g(3, 0), g(2, 1), g(1, 1), g(4, 0), g(3, 1)] }),
+        form('FK Jablonec', 'DLLLL', { recent: [g(1, 1), g(0, 2), g(1, 3), g(0, 2), g(1, 4)] }),
+      ],
+    });
+
+    // Puan farkı da eşiği geçiyor ama gol maddeleri ondan önce gelir ve ilk 3'ü doldurur.
+    expect(forecastReasons(f).map(r => reasonText(r, t))).toEqual([
+      'Son 5 maçta 13 gol attı, 3 gol yedi',
+      'FK Jablonec son 5 maçta 12 gol yedi',
+      'Son 5 maçta Trabzonspor 11 puan, FK Jablonec 1 puan topladı',
+    ]);
+  });
+});
+
+describe('refereeRecordRows', () => {
+  it('writes results, cards and penalties from the higher team\'s view and marks this match\'s type', () => {
+    const stats = (category: 'All' | 'BigVsSmall', extra: Record<string, unknown> = {}) => ({
+      category, matches: 5, goalsPerMatch: 2.6, yellowPerMatch: 4.2, redPerMatch: 0.2, penaltiesPerMatch: 0.4,
+      strongerWins: 4, strongerDraws: 1, strongerLosses: 0, strongerYellowPerMatch: 1.4, weakerYellowPerMatch: 2.8,
+      strongerPenalties: 2, weakerPenalties: 0, ...extra,
+    });
+    const rows = refereeRecordRows({
+      referee: 'Fatih Tokail', league: 'Süper Lig', matchCategory: 'BigVsSmall',
+      categories: [stats('All', { yellowPerMatch: null, strongerWins: 0, strongerDraws: 0, strongerLosses: 0 }), stats('BigVsSmall')],
+    }, n => n.toLocaleString('tr-TR'));
+
+    expect(rows[0]).toEqual({
+      category: 'All', current: false, matches: 5, results: '–', yellow: '–', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
+    });
+    expect(rows[1]).toEqual({
+      category: 'BigVsSmall', current: true, matches: 5, results: '4-1-0', yellow: '4,2', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
+    });
   });
 });
 

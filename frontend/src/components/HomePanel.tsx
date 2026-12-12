@@ -183,8 +183,8 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 }
 
 /*
- * "Tahminlerimiz ne kadar isabetli ?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, en çok tahmin
- * yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
+ * "Tahminlerimiz ne kadar isabetli ?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, maç sonucu (1X2)
+ * isabeti, en çok tahmin yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
  */
 const TREND_W = 160
 const TREND_H = 44
@@ -210,6 +210,11 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
           </figure>
         )}
       </div>
+      {summary.resultAccuracy != null && (
+        <p className="home-accuracy-result">
+          {t('home.accuracyResult')} <b>{pct(Math.round(summary.resultAccuracy))}</b> · {t('home.accuracyResultMatches', { n: summary.resultMatches ?? 0 })}
+        </p>
+      )}
       {summary.markets.length > 0 && (
         <ul className="home-accuracy-chips">
           {summary.markets.map(mk => <li key={mk.market}>{loc(mk.label)} <b>{pct(Math.round(mk.hitRate ?? 0))}</b></li>)}

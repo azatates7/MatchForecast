@@ -40,6 +40,9 @@ public static class CacheKeys
     public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v2:{teamId}:{season}";
     // v2: satırlara iç saha / deplasman bölümü (Home / Away) eklendi.
     public static string Standings(int leagueId, int season) => $"standings:v2:{leagueId}:{season}";
+    // Ligin bu sezon bitmiş maçları (hakem istatistiği) ve bitmiş maçın kart / penaltı sayıları.
+    public static string SeasonFixtures(int leagueId, int season) => $"season-fixtures:v1:{leagueId}:{season}";
+    public static string Discipline(int fixtureId) => $"discipline:v1:{fixtureId}";
 
     // ---- Diğer dış kaynaklar ----
 

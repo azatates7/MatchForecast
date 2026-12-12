@@ -13,6 +13,8 @@ namespace MatchForecast.Api.Controllers;
  *   günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
  * - Seçilmiş tahmin sayısı MinPicks'ten azsa oran null döner; frontend şeridi göstermez (az örnekle yanıltıcı oran).
  * - Recent: son değerlendirilen RecentCount maç (ana sayfadaki tablo); örnek az olsa da döner.
+ * - ResultAccuracy: maç sonucu (1X2) tahmininin isabeti; değerlendirilen maç MinResultMatches'ten azsa null. Seçilmiş
+ *   tahmin oranından bağımsızdır (seçilmiş tahmin az olsa da gösterilebilir).
  */
 [ApiController]
 [Route("api/accuracy/summary")]
@@ -20,6 +22,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
 {
     public const int Days = 30;
     public const int MinPicks = 30;
+    public const int MinResultMatches = 20;
     private const int MarketCount = 4;
     public const int RecentCount = 10;
     public const int TrendDays = 14;
@@ -46,8 +49,13 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     {
         var totals = report.Totals;
         var recent = report.Recent.Take(RecentCount).ToList();
+        var resultAccuracy = totals.Evaluated >= MinResultMatches ? totals.ResultAccuracy : null;
         if (totals.Picks < MinPicks)
-            return new AccuracySummaryResponse(Days, totals.Picks, null, [], recent);
+        {
+            return new AccuracySummaryResponse(Days, totals.Picks, null, [], recent,
+                ResultMatches: totals.Evaluated, ResultAccuracy: resultAccuracy);
+        }
+
 
         var markets = report.Markets
             .Where(m => m.HitRate is not null)
@@ -56,7 +64,8 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
             .Select(m => new AccuracySummaryMarket(m.Market, m.Label, m.Picks, m.HitRate))
             .ToList();
 
-        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent, Trend(report), Calibration(report));
+        return new AccuracySummaryResponse(Days, totals.Picks, totals.PickHitRate, markets, recent, Trend(report), Calibration(report),
+            totals.Evaluated, resultAccuracy);
     }
 
     // Son TrendDays gün, eksik günler 0 tahminle doldurulur ki çizgi gün gün ilerlesin.

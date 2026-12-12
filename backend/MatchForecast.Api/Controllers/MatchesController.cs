@@ -12,6 +12,7 @@ using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Matches;
+using MatchForecast.Api.Services.Referees;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
@@ -307,6 +308,23 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var ratings = await odds.GetPlayerRatingsAsync(match, ct);
 
         return ratings is null ? NoContent() : Ok(ratings);
+    }
+
+    /*
+     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (derbi / zirve, büyük – küçük, küçük – küçük): sonuç, kart
+     * ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu
+     * ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
+     */
+    [HttpGet("{id:int}/referee-record")]
+    public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, CancellationToken ct)
+    {
+        var match = await odds.GetMatchAsync(id, ct);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
+        var record = await RefereeRecordBuilder.LoadAsync(odds, match, await odds.GetStandingsAsync(match, ct), ct);
+
+        return record is null ? NoContent() : Ok(record);
     }
 
     /*
