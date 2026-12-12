@@ -3,33 +3,41 @@ import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../types'
 import { getMatchRatings } from '../api'
 import { useI18n } from '../i18n/useI18n'
 import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingText, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
-import { isFinished } from './MatchStatus'
+import { isFinished, isLive } from './MatchStatus'
 
 /*
- * Bitmiş maçta oyuncu puanları (herkese açık, Maçkolik kadro görünümü gibi): takım başına saha (ilk 11 dizilişe göre,
+ * Canlı ve bitmiş maçta oyuncu puanları (herkese açık, Maçkolik kadro görünümü gibi): takım başına saha (ilk 11 dizilişe göre,
  * kaleci üstte; puan rozeti adın altında) ve altında oyuna girenler (giriş sırasıyla). Diziliş yoksa ilk 11 de liste
- * (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç bitmediyse istenmez; puan
- * yoksa ya da istek başarısızsa bölüm gizlenir. Angular karşılığı: frontend-angular/src/app/core/player-ratings.ts
+ * (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç başlamadıysa istenmez; puan
+ * yoksa ya da istek başarısızsa bölüm gizlenir. Canlıda maçın her 5 dakikasında yenilenir (API önbelleği 3 dk) ve not gösterilir. Angular karşılığı: frontend-angular/src/app/core/player-ratings.ts
  */
 export default function PlayerRatings({ match }: { match: MatchSummary }) {
   const { t } = useI18n()
   const [ratings, setRatings] = useState<MatchPlayerRatings | null>(null)
   const finished = isFinished(match)
+  const live = isLive(match)
+  // Canlıda maçın her 5 dakikası yeni bir istek (liste her yenilendiğinde değil); bitince son kez.
+  const tick = live ? Math.floor((match.elapsed ?? 0) / 5) : -1
 
   useEffect(() => {
-    setRatings(null)
-    if (!finished) return
+    if (!finished && !live) {
+      setRatings(null)
+      return
+    }
     let cancelled = false
-    getMatchRatings(match.id).then(r => { if (!cancelled) setRatings(r ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+    getMatchRatings(match.id).then(r => { if (!cancelled) setRatings(r ?? null) }).catch(() => { /* önceki puanlar kalır */ })
     return () => { cancelled = true }
-  }, [match.id, finished])
+  }, [match.id, finished, live, tick])
 
-  if (!finished || !ratings) return null
+  useEffect(() => setRatings(null), [match.id])
+
+  if ((!finished && !live) || !ratings) return null
   const best = bestRated(ratings)
 
   return (
     <section className="ratings lineups">
       <h3 className="section-title">{t('ratings.title')}</h3>
+      {live && <p className="admin-hint">{t('ratings.live')}</p>}
       <div className="absences-grid">
         {ratingsTeams(match, ratings).map(team => (
           <div key={team.team} className="absences-team">

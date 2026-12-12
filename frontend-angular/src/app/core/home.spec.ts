@@ -1,4 +1,4 @@
-import { codeValue, formatCode, isLongCode, leagueOpen, listedFavorites, titleCase } from './home';
+import { codeValue, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('formatCode', () => {
@@ -44,5 +44,32 @@ describe('titleCase', () => {
     expect(titleCase('sert rüzgâr, yoğun yağmur', 'tr')).toBe('Sert Rüzgâr, Yoğun Yağmur');
     expect(titleCase('ıslak zemin, iç saha', 'tr')).toBe('Islak Zemin, İç Saha');
     expect(titleCase('extreme cold', 'en')).toBe('Extreme Cold');
+  });
+});
+
+describe('iosBrowser', () => {
+  const iphone = (os: string, tail: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${tail}`;
+
+  it('tells Safari, Chrome and menu-based browsers apart on iPhone / iPad', () => {
+    expect(iosBrowser(iphone('17_5', 'Version/17.5 Mobile/15E148 Safari/604.1'))).toBe('safari');
+    expect(iosBrowser(iphone('17_5', 'CriOS/131.0 Mobile/15E148 Safari/604.1'))).toBe('chrome');
+    expect(iosBrowser(iphone('17_5', 'FxiOS/133.0 Mobile/15E148 Safari/605.1.15'))).toBe('menu');
+    expect(iosBrowser(iphone('17_5', 'EdgiOS/131.0 Version/17.0 Mobile/15E148 Safari/604.1'))).toBe('menu');
+    expect(iosBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15', 5)).toBe('safari');
+  });
+
+  it('hides the hint for third-party browsers before iOS 16.4 and outside iOS', () => {
+    expect(iosBrowser(iphone('16_3', 'CriOS/110.0 Mobile/15E148 Safari/604.1'))).toBeNull();
+    expect(iosBrowser(iphone('16_3', 'Version/16.3 Mobile/15E148 Safari/604.1'))).toBe('safari');
+    expect(iosBrowser('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36')).toBeNull();
+    expect(iosBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15', 0)).toBeNull();
+  });
+});
+
+describe('shownUserName', () => {
+  it('shows the guest account in the interface language', () => {
+    expect(shownUserName({ roles: ['Guest'], displayName: 'Misafir Kullanıcı', userName: 'misafir' }, 'Guest User')).toBe('Guest User');
+    expect(shownUserName({ roles: ['User'], displayName: 'Azat Ateş', userName: 'azat' }, 'Guest User')).toBe('Azat Ateş');
+    expect(shownUserName({ roles: ['User'], displayName: null, userName: 'azat' }, 'Guest User')).toBe('azat');
   });
 });

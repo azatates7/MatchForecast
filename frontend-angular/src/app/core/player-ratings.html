@@ -1,6 +1,7 @@
 @if (teams(); as teams) {
   <section class="ratings lineups">
     <h3 class="section-title">{{ i18n.t('ratings.title') }}</h3>
+    @if (live()) { <p class="admin-hint">{{ i18n.t('ratings.live') }}</p> }
     <div class="absences-grid">
       @for (team of teams; track team.team) {
         <div class="absences-team">

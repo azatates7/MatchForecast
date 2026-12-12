@@ -49,7 +49,7 @@
         <div id="top-menu" class="top-menu" [class.is-open]="menuOpen()" (click)="onMenuClick($event)">
         @if (me(); as user) {
           <span class="user-info">
-            <span class="user-name">{{ user.displayName || user.userName }}</span>
+            <span class="user-name">{{ userName() }}</span>
             @if (user.email) {
               <span class="user-email" [title]="user.email">{{ user.email }}</span>
             }

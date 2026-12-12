@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { dayLabel, forgetCollapsedLeagues, guestLeagueName, userInitials } from './core/home';
+import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
@@ -100,7 +100,9 @@ export class App {
     ro.observe(el);
     onCleanup(() => ro.disconnect());
   });
-  protected readonly initials = computed(() => userInitials(this.me()?.displayName || this.me()?.userName) || '•');
+  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" → MK, "Guest User" → GU.
+  protected readonly userName = computed(() => { const me = this.me(); return me ? shownUserName(me, this.i18n.t('guest.name')) : ''; });
+  protected readonly initials = computed(() => userInitials(this.userName()) || '•');
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
   private readonly meFailed = signal(false);
 

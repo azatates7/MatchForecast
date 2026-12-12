@@ -22,7 +22,7 @@ import LanguageToggle from './components/LanguageToggle'
 const AdminPanel = lazy(() => import('./components/AdminPanel'))
 import SecurityTab from './components/admin/SecurityTab'
 import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { dayLabel, forgetCollapsedLeagues, guestLeagueName, userInitials } from './Home'
+import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
@@ -552,7 +552,9 @@ export default function App() {
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [unlistedId, kickoffPassed, loggedIn])
 
-  const initials = userInitials(me?.displayName || me?.userName) || '•'
+  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" → MK, "Guest User" → GU.
+  const userName = me ? shownUserName(me, t('guest.name')) : ''
+  const initials = userInitials(userName) || '•'
 
   // Giriş, kayıt veya Google ile giriş başarılı olunca AuthPanel haber verir.
   if (!loggedIn) {
@@ -630,7 +632,7 @@ export default function App() {
             onClick={e => { if ((e.target as Element).closest('button') && !(e.target as Element).closest('.top-menu-prefs')) setMenuOpen(false) }}>
           {me && (
             <span className="user-info">
-              <span className="user-name">{me.displayName || me.userName}</span>
+              <span className="user-name">{userName}</span>
               {me.email && <span className="user-email" title={me.email}>{me.email}</span>}
             </span>
           )}

@@ -134,6 +134,13 @@
       }
     }
 
+    <!-- Canlı maçta oyuncu puanları istatistiklerin altında (analiz bölümleri sürerken de); bitmiş maçta aşağıda, tahmin sonucunun üstünde. -->
+    @if (isLive(m)) {
+      @defer {
+        <app-player-ratings [match]="m" />
+      }
+    }
+
     <!-- Bitmiş / ertelenmiş / 60. dakikayı geçmiş maç: analiz yok, yalnızca olaylar ve not -->
     @if (closed(); as c) {
       <!-- Bitmiş maçta önce oyuncu puanları, altında tahminin sonucu (tahmini olan maçta), en altta not; veri yoksa bölüm görünmez. -->

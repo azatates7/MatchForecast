@@ -1003,6 +1003,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Olayların hemen altında takım istatistikleri: canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık. */}
       {(isLive(match) || isFinished(match)) && <MatchStats match={match} />}
 
+      {/* Canlı maçta oyuncu puanları istatistiklerin altında (analiz bölümleri sürerken de); bitmiş maçta aşağıda, tahmin sonucunun üstünde. */}
+      {isLive(match) && <PlayerRatings match={match} />}
+
       {/* Bitmiş maçta önce oyuncu puanları, altında tahminin sonucu (tahmini olan maçta), en altta "Bu maç bitti…" notu.
           Veri yoksa bölüm görünmez. Diğer kapanışlarda (60'ı geçti, ertelendi) yalnızca not. */}
       {closed === 'finished' && <PlayerRatings match={match} />}

@@ -294,8 +294,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç bitmediyse ya da puan
-     * henüz yoksa 204. Önbellek 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
+     * Canlı ya da bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç başlamadıysa
+     * ya da puan henüz yoksa 204. Önbellek: canlıda 3 dk, bitmişte 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
      */
     [HttpGet("{id:int}/ratings")]
     public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken ct)

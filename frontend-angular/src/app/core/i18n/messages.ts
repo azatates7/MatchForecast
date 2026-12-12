@@ -395,6 +395,7 @@ export const tr = {
 
   'guest.notice': 'Misafir kullanıcı olarak yalnızca bugünün {league} maçlarını görüyorsun.',
   'guest.signIn': 'Tüm ligleri görmek için giriş yap',
+  'guest.name': 'Misafir Kullanıcı',
   'guest.noMatches': 'Şu an gösterilecek {league} maçı yok. Bugün maç oynanmıyor ya da günün maçları tamamlanmış olabilir.',
 
   'matches.aria': 'Maçlar',
@@ -423,7 +424,9 @@ export const tr = {
   'forecast.unchanged': 'Resmi 11\'lerle tahmin değişmedi: {after}',
   'install.title': 'Maç Analiz\'i ana ekrana ekle',
   'install.text': 'Uygulama gibi tek dokunuşla, tam ekran açılır.',
-  'install.ios': 'Safari\'de Paylaş simgesine (⬆︎) dokunup "Ana Ekrana Ekle"yi seç.',
+  'install.ios.safari': 'Alttaki Paylaş simgesine (⬆︎) dokunup "Ana Ekrana Ekle"yi seç. iPad\'de simge adres çubuğunun yanında.',
+  'install.ios.chrome': 'Adres çubuğundaki Paylaş simgesine (⬆︎) dokunup "Ana Ekrana Ekle"yi seç.',
+  'install.ios.menu': 'Tarayıcı menüsünden Paylaş\'ı açıp "Ana Ekrana Ekle"yi seç.',
   'install.add': 'Ekle',
   'install.later': 'Şimdi değil',
   'fixture.coachTitle': 'Teknik direktör',
@@ -765,6 +768,7 @@ export const tr = {
   'outcome.no': 'Yok',
 
   'ratings.title': 'Oyuncu puanları',
+  'ratings.live': 'Maç sürüyor: puanlar birkaç dakikada bir güncellenir.',
   'ratings.best': 'Maçın oyuncusu',
   'ratings.sub': 'Yedek',
   'ratings.captain': 'Kaptan',
@@ -1275,6 +1279,7 @@ export const en: Dict = {
 
   'guest.notice': "As a guest you only see today's {league} matches.",
   'guest.signIn': 'Sign in to see all leagues',
+  'guest.name': 'Guest User',
   'guest.noMatches': "No {league} matches to show right now. There may be no games today, or today's matches have already finished.",
 
   'matches.aria': 'Matches',
@@ -1303,7 +1308,9 @@ export const en: Dict = {
   'forecast.unchanged': 'Forecast unchanged with the starting XIs: {after}',
   'install.title': 'Add Maç Analiz to your home screen',
   'install.text': 'Opens full screen with one tap, like an app.',
-  'install.ios': 'In Safari, tap Share (⬆︎) and choose "Add to Home Screen".',
+  'install.ios.safari': 'Tap Share (⬆︎) at the bottom and choose "Add to Home Screen". On iPad it is next to the address bar.',
+  'install.ios.chrome': 'Tap Share (⬆︎) in the address bar and choose "Add to Home Screen".',
+  'install.ios.menu': 'Open Share from the browser menu and choose "Add to Home Screen".',
   'install.add': 'Add',
   'install.later': 'Not now',
   'fixture.coachTitle': 'Head coach',
@@ -1645,6 +1652,7 @@ export const en: Dict = {
   'outcome.no': 'No',
 
   'ratings.title': 'Player ratings',
+  'ratings.live': 'Match in progress: ratings update every few minutes.',
   'ratings.best': 'Player of the match',
   'ratings.sub': 'Sub',
   'ratings.captain': 'Captain',

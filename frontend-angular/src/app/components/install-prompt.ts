@@ -1,10 +1,10 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, isIosSafari, isStandalone, snoozeInstall } from '../core/home';
+import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, iosBrowser, type IosBrowser, isStandalone, snoozeInstall } from '../core/home';
 
 /*
- * "Ana ekrana ekle" önerisi (core/home kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iOS
- * Safari'de Paylaş → Ana Ekrana Ekle adımı yazılır. "Şimdi değil" 30 gün gizler. React karşılığı: InstallPrompt.tsx
+ * "Ana ekrana ekle" önerisi (core/home kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iPhone
+ * ve iPad'de tarayıcıya göre (Safari, Chrome, diğerleri) Paylaş → Ana Ekrana Ekle adımı yazılır (iosBrowser). "Şimdi değil" 30 gün gizler. React karşılığı: InstallPrompt.tsx
  */
 @Component({
   selector: 'app-install-prompt',
@@ -15,7 +15,7 @@ import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, isIosSafari,
         <img src="/icons/icon-192.png" alt="" width="44" height="44" />
         <div>
           <p id="install-title" class="install-title">{{ i18n.t('install.title') }}</p>
-          <p class="install-text">{{ ios && !event() ? i18n.t('install.ios') : i18n.t('install.text') }}</p>
+          <p class="install-text">{{ ios && !event() ? i18n.t(iosHint(ios)) : i18n.t('install.text') }}</p>
         </div>
         <div class="install-actions">
           @if (event()) {
@@ -29,7 +29,8 @@ import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, isIosSafari,
 })
 export class InstallPrompt {
   protected readonly i18n = inject(I18nService);
-  protected readonly ios = isIosSafari();
+  protected readonly ios = iosBrowser();
+  protected readonly iosHint = (b: IosBrowser) => `install.ios.${b}` as const;
   protected readonly event = signal<InstallPromptEvent | null>(null);
   protected readonly ready = signal(false);
   protected readonly hidden = signal(isStandalone() || installSnoozed());

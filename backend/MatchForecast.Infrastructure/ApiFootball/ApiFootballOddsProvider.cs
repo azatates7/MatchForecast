@@ -50,6 +50,8 @@ public sealed class ApiFootballOddsProvider(
     private static readonly TimeSpan FinishedEventsCacheTtl = TimeSpan.FromHours(12);
     // Puanlar maç bittikten birkaç dakika sonra gelebilir: boş cevap kısa süre tutulur, sonra yeniden sorulur.
     private static readonly TimeSpan EmptyRatingsCacheTtl = TimeSpan.FromMinutes(15);
+    // Canlı maçın oyuncu puanları: API-Football birkaç dakikada bir günceller; tüm izleyiciler bu süre içinde aynı kaydı okur.
+    private static readonly TimeSpan LiveRatingsCacheTtl = TimeSpan.FromMinutes(3);
     // Puan durumu maçlar bittikçe değişir; lig başına tek kayıt olduğu için kısa tutmak maliyetsizdir.
     private static readonly TimeSpan StandingsCacheTtl = TimeSpan.FromMinutes(15);
 
@@ -562,7 +564,8 @@ public sealed class ApiFootballOddsProvider(
      */
     public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct)
     {
-        if (!MatchStatus.IsFinished(match.Status))
+        var live = MatchStatus.IsLive(match.Status);
+        if (!live && !MatchStatus.IsFinished(match.Status))
             return null;
 
         var key = CacheKeys.PlayerRatings(match.Id);
@@ -590,7 +593,8 @@ public sealed class ApiFootballOddsProvider(
             }
         }
 
-        await cache.SetAsync(key, new CachedRatings(ratings), ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
+        // Canlı maçta puanlar değişir: kısa önbellek (maç bitince en geç bu süre sonra bitmiş maç puanları uzun önbelleklenir).
+        await cache.SetAsync(key, new CachedRatings(ratings), live ? LiveRatingsCacheTtl : ratings is null ? EmptyRatingsCacheTtl : FinishedEventsCacheTtl);
 
         return ratings;
     }

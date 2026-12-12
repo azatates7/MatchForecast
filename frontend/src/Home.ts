@@ -186,12 +186,34 @@ export const isStandalone = () =>
   globalThis.matchMedia?.('(display-mode: standalone)').matches === true
   || (globalThis.navigator as { standalone?: boolean } | undefined)?.standalone === true
 
-// iPhone / iPad Safari (iOS'taki Chrome, Firefox ve Edge ana ekrana ekleyemez; onlarda öneri gösterilmez).
-export const isIosSafari = () => {
-  const ua = globalThis.navigator?.userAgent ?? ''
-  const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && (globalThis.navigator?.maxTouchPoints ?? 0) > 1)
-  return ios && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua)
+/*
+ * iPhone / iPad tarayıcısı: iOS sitelerin kurulum penceresini açmasına izin vermez (beforeinstallprompt yok), kart adımları
+ * yazar. Safari her sürümde ekler; Chrome, Edge, Firefox ve diğerleri iOS 16.4'ten beri Paylaş menüsünden ekleyebilir, daha
+ * eski iOS'ta onlarda öneri gösterilmez (null). iPad masaüstü kimliği gönderir ("Macintosh" + dokunmatik).
+ * 'chrome': Paylaş simgesi adres çubuğunda; 'menu': Edge, Firefox ve diğerleri (menü → Paylaş).
+ */
+export type IosBrowser = 'safari' | 'chrome' | 'menu'
+
+export function iosBrowser(ua = globalThis.navigator?.userAgent ?? '', touchPoints = globalThis.navigator?.maxTouchPoints ?? 0): IosBrowser | null {
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && touchPoints > 1)
+  if (!ios) return null
+
+  if (/crios/i.test(ua)) return supportsThirdParty(ua) ? 'chrome' : null
+  if (/fxios|edgios|opios|opt\/|yabrowser|duckduckgo|gsa\//i.test(ua) || !/safari/i.test(ua)) return supportsThirdParty(ua) ? 'menu' : null
+
+  return 'safari'
 }
+
+// "OS 17_2" → 17.2 ≥ 16.4; sürüm okunamazsa (iPad masaüstü kimliği) destekli sayılır.
+function supportsThirdParty(ua: string): boolean {
+  const m = /OS (\d+)_(\d+)/.exec(ua)
+
+  return !m || Number(m[1]) > 16 || (Number(m[1]) === 16 && Number(m[2]) >= 4)
+}
+
+/** Ekranda gösterilen kullanıcı adı: misafir hesabı arayüz dilinde ("Misafir Kullanıcı" / "Guest User"), diğerleri kayıtlı ad. */
+export const shownUserName = (me: { roles: readonly string[]; displayName?: string | null; userName: string }, guestName: string) =>
+  me.roles.includes('Guest') ? guestName : me.displayName || me.userName
 
 export function installSnoozed(now = Date.now()): boolean {
   try {
