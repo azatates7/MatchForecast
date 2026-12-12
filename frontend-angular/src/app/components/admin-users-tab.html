@@ -62,9 +62,13 @@
               }
             </td>
             <td>
-              <span [class]="u.isActive ? 'badge badge-ok' : 'badge badge-off'">
-                {{ i18n.t(u.isActive ? 'admin.users.active' : 'admin.users.inactive') }}
-              </span>
+              @if (u.isDeleted) {
+                <span class="badge badge-off">{{ i18n.t('admin.users.deleted') }}</span>
+              } @else {
+                <span [class]="u.isActive ? 'badge badge-ok' : 'badge badge-off'">
+                  {{ i18n.t(u.isActive ? 'admin.users.active' : 'admin.users.inactive') }}
+                </span>
+              }
             </td>
             <td class="admin-nowrap">{{ formatDate(u.lastLoginAt) }}</td>
             <td>

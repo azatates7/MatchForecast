@@ -1,3 +1,4 @@
+import { showFirstSignUp } from './admin-view';
 import { codeValue, confidenceGap, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
@@ -80,5 +81,17 @@ describe('confidenceGap', () => {
     expect(confidenceGap(40, 49.2)).toEqual({ gap: -9.2, cls: 'acc-neg' });
     expect(confidenceGap(70, 62)).toEqual({ gap: 8, cls: 'acc-pos' });
     expect(confidenceGap(null, 60)).toBeNull();
+  });
+});
+
+describe('showFirstSignUp', () => {
+  const me = (createdAt: string | null, firstCreatedAt: string | null) =>
+    ({ userName: 'azat', displayName: null, roles: ['User'], permissions: [], createdAt, firstCreatedAt });
+
+  it('shows the first sign-up date only when the account was reopened on another day', () => {
+    expect(showFirstSignUp(me('2026-12-13T10:20:00', '2026-10-24T18:05:00'))).toBe(true);
+    expect(showFirstSignUp(me('2026-12-13T10:20:00', '2026-12-13T09:00:00'))).toBe(false);
+    expect(showFirstSignUp(me(null, '2026-10-24T18:05:00'))).toBe(false);
+    expect(showFirstSignUp(null)).toBe(false);
   });
 });

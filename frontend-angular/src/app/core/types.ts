@@ -369,6 +369,9 @@ export interface MeResponse {
   twoFactorRequired?: boolean
   /** Misafirin görebileceği lig ("Turkey / Süper Lig", Türkiye dışından "England / Premier League"); misafir değilse null */
   guestLeague?: string | null
+  /** "Hesabım": bu hesap döneminin açılış anı (yeniden kayıtta güncellenir) ve ilk kayıt anı; misafirde null */
+  createdAt?: string | null
+  firstCreatedAt?: string | null
 }
 
 /** API ile aynı kural: Admin her yetkiye sahiptir. Yalnızca görünüm içindir; asıl kontrol API'dedir. */
@@ -411,6 +414,8 @@ export interface UserResponse {
   groups: string[]
   /** Etkin yetkiler (doğrudan + grup rolleri; Admin → tümü), salt okunur */
   permissions: string[]
+  /** Kullanıcı hesabını silmiş (yumuşak silme; aynı e-postayla yeniden kayıtta geri açılır) */
+  isDeleted?: boolean
 }
 
 export interface CreateUserRequest {

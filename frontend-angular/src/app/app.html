@@ -18,13 +18,13 @@
           Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
           Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
         -->
-        @if (!showAdmin() && liveCount() > 0) {
+        @if (!showAdmin() && !showAccount() && liveCount() > 0) {
           <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"
             [title]="i18n.t('top.liveHint')" (click)="toggleLiveShortcut()">
             <i aria-hidden="true"></i>{{ i18n.t('top.live', { n: liveCount() }) }}
           </button>
         }
-        @if (!showAdmin() && !restricted() && favoritesCount() > 0) {
+        @if (!showAdmin() && !showAccount() && !restricted() && favoritesCount() > 0) {
           <button type="button" class="top-chip fav-chip" [class.is-active]="favoritesFilter()" [attr.aria-pressed]="favoritesFilter()"
             [title]="i18n.t('top.favoritesHint')" (click)="toggleFavoritesShortcut()">
             <b aria-hidden="true">★</b>{{ favoritesCount() }}<span class="top-chip-label">{{ i18n.t('top.favorites') }}</span>
@@ -47,13 +47,22 @@
           <div class="top-menu-backdrop" (click)="menuOpen.set(false)"></div>
         }
         <div id="top-menu" class="top-menu" [class.is-open]="menuOpen()" (click)="onMenuClick($event)">
+        <!-- Üyede ad / e-posta "Hesabım"ı açar (Yönetim düğmesi gibi); misafirde yalnızca ad görünür. -->
         @if (me(); as user) {
-          <span class="user-info">
-            <span class="user-name">{{ userName() }}</span>
-            @if (user.email) {
-              <span class="user-email" [title]="user.email">{{ user.email }}</span>
-            }
-          </span>
+          @if (isGuest()) {
+            <span class="user-info">
+              <span class="user-name">{{ userName() }}</span>
+            </span>
+          } @else {
+            <button type="button" class="user-info user-info-link" (click)="showAccount() ? backToMatches() : openAccount()"
+              [attr.aria-current]="showAccount() ? 'page' : null">
+              <span class="user-name">{{ userName() }}</span>
+              @if (user.email) {
+                <span class="user-email" [title]="user.email">{{ user.email }}</span>
+              }
+              <span class="user-account">{{ i18n.t(showAccount() ? 'admin.back' : 'account.open') }}</span>
+            </button>
+          }
         }
         @if (canAdmin()) {
           <button type="button" class="cache-btn" (click)="showAdmin() ? backToMatches() : openAdmin()">
@@ -101,6 +110,8 @@
           <button type="button" class="link-btn" (click)="reload()">{{ i18n.t('admin.reload') }}</button>
         </p>
       }
+    } @else if (showAccount() && me(); as user) {
+      <app-account-panel [me]="user" (deleted)="handleLogout()" />
     } @else {
       <main class="layout" [class.guest-empty]="guestEmpty()">
         <section id="match-list" class="fixtures" [class.is-open]="listOpen()" [attr.aria-label]="i18n.t('matches.aria')">
@@ -256,7 +267,7 @@
   Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
 -->
 <ng-template #dateNav>
-  @if (!showAdmin() && routeMatchId() === null) {
+  @if (!showAdmin() && !showAccount() && routeMatchId() === null) {
     @if (restricted() || !anyDate()) {
       <div class="date-nav">
         <span class="date-text" [attr.aria-label]="i18n.t(isGuest() ? 'date.guest' : 'date.label')">{{ dayText() }}</span>

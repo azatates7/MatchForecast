@@ -3,6 +3,7 @@ using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
+using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,11 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace MatchForecast.Api.Controllers;
 
-// Giriş yapmış kullanıcının kendi bilgileri. Fallback policy sayesinde token ister; her rol (misafir dahil) erişebilir.
+// Giriş yapmış kullanıcının kendi bilgileri ve hesabını silmesi ("Hesabım"). Fallback policy sayesinde token ister; her rol
+// (misafir dahil) okuyabilir, misafir silemez.
 [ApiController]
 [Route("api/me")]
-public sealed class MeController(AppDbContext db) : ControllerBase
+public sealed class MeController(AppDbContext db, AuthService auth) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<MeResponse>> Get(CancellationToken ct)
@@ -25,12 +27,20 @@ public sealed class MeController(AppDbContext db) : ControllerBase
         // Görünen ad ve e-posta token'da yok; veritabanından okunur. Kullanıcı bulunamazsa kullanıcı adıyla devam edilir.
         // Misafirin e-postası gösterilmez (ortak hesap).
         string? displayName = null, email = null;
+        DateTime? createdAt = null, firstCreatedAt = null;
         var twoFactorRequired = false;
         if (int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
             var row = await db.Users.AsNoTracking().Where(x => x.Id == id)
-                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled }).FirstOrDefaultAsync(ct);
+                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, x.FirstCreatedAt }).FirstOrDefaultAsync(ct);
             displayName = row?.DisplayName;
+            // Hesap tarihleri yalnızca üyeye ("Hesabım"); misafir ortak hesaptır.
+            if (row is not null && !roles.Contains(RoleNames.Guest))
+            {
+                createdAt = row.CreatedAt;
+                firstCreatedAt = row.FirstCreatedAt;
+            }
+
             email = roles.Contains(RoleNames.Guest) || string.IsNullOrWhiteSpace(row?.Email) ? null : row.Email;
             // Admin rolü token'dan çıkarıldığı için (AuthService) veritabanından bakılır: doğrudan veya grup üzerinden Admin.
             twoFactorRequired = row is { TwoFactorEnabled: false }
@@ -39,6 +49,26 @@ public sealed class MeController(AppDbContext db) : ControllerBase
 
         var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueKey(GuestAccess.IsAbroad(HttpContext)) : null;
 
-        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague);
+        return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague, createdAt, firstCreatedAt);
+    }
+
+    /// <summary>
+    /// Kendi hesabını siler (yumuşak silme, AuthService.DeleteAccountAsync); tüm oturumlar kapanır.
+    /// </summary>
+    /// <remarks>
+    /// Aynı e-postayla yeniden kayıt hesabı geri açar. Misafir ve son aktif Admin silinemez (400).
+    /// </remarks>
+    /// <param name="ct">İptal belirteci</param>
+    /// <returns>204 ya da 400 ve hata metni</returns>
+    [HttpDelete]
+    public async Task<IActionResult> Delete(CancellationToken ct)
+    {
+        if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Hesap bulunamadı.", "Account not found."));
+
+        if (await auth.DeleteAccountAsync(id, ct) is { } error)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
+
+        return NoContent();
     }
 }

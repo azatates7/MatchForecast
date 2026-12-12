@@ -29,6 +29,9 @@ namespace MatchForecast.Api.Services.Security;
  *   Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
  *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı
  *   deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
+ * - Silinmiş hesap (User.IsDeleted, yumuşak silme): şifre (veya Google) doğru olsa da giriş yapılmaz; LoginOutcome.Deleted
+ *   döner ve kullanıcı kayıt ekranına yönlendirilir. Aynı e-postayla kayıt hesabı geri açar (CompleteRegistrationAsync).
+ *   Durum yalnızca şifre doğruysa söylenir: yanlış şifreyle hesabın silinmiş olduğu anlaşılmaz.
  * - İki adımlı doğrulama açıksa şifre (veya Google) doğru olduğunda token yerine kısa ömürlü challenge döner; token
  *   CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde
  *   sayacı sıfırlayıp kod denemeye devam edebilirdi.
@@ -77,6 +80,9 @@ public sealed partial class AuthService(
         if (!user.IsActive)
             return LoginOutcome.Failed;
 
+        if (user.IsDeleted)
+            return LoginOutcome.DeletedAccount(user);
+
         // Hash algoritması/iterasyon sayısı güncellendiyse şifre yeni ayarlarla tekrar hash'lenir.
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = hasher.HashPassword(user, password);
@@ -94,7 +100,7 @@ public sealed partial class AuthService(
             return LoginOutcome.Failed;
 
         var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
-        if (user is null || !user.IsActive || !user.TwoFactorEnabled)
+        if (user is null || !user.IsActive || user.IsDeleted || !user.TwoFactorEnabled)
             return LoginOutcome.Failed;
 
         if (LockedUntil(user) is { } lockedUntil)
@@ -175,7 +181,7 @@ public sealed partial class AuthService(
     public Task<bool> IsGuestLoginEnabledAsync(CancellationToken ct) => FindGuestQuery().AnyAsync(ct);
 
     private IQueryable<User> FindGuestQuery() =>
-        db.Users.Where(x => x.IsActive && x.UserRoles.Any(r => r.Role.Name == RoleNames.Guest)).OrderBy(x => x.Id);
+        db.Users.Where(x => x.IsActive && !x.IsDeleted && x.UserRoles.Any(r => r.Role.Name == RoleNames.Guest)).OrderBy(x => x.Id);
 
     public async Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken ct)
     {
@@ -202,7 +208,7 @@ public sealed partial class AuthService(
             return null;
         }
 
-        if (stored.ExpiresAt <= clock.GetLocalNow().DateTime || !stored.User.IsActive)
+        if (stored.ExpiresAt <= clock.GetLocalNow().DateTime || !stored.User.IsActive || stored.User.IsDeleted)
             return null;
 
         stored.RevokedAt = clock.GetLocalNow().DateTime;
@@ -220,6 +226,42 @@ public sealed partial class AuthService(
 
         stored.RevokedAt = clock.GetLocalNow().DateTime;
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Kullanıcının kendi hesabını siler (yumuşak silme): satır kalır, IsDeleted ve DeletedAt yazılır.
+    /// </summary>
+    /// <remarks>
+    /// - Tüm oturumlar kapatılır (refresh token'lar iptal) ve bildirim abonelikleri silinir: silinmiş hesaba bildirim gitmez.
+    /// - Favoriler, roller ve geçmiş kalır; aynı e-postayla yeniden kayıt hesabı bunlarla geri açar (CompleteRegistrationAsync).
+    /// - Misafir hesabı (ortak hesap) ve sistemde kalan son aktif Admin silinemez.
+    /// </remarks>
+    /// <param name="userId">Hesabı silinecek (isteği yapan) kullanıcı</param>
+    /// <param name="ct">İptal belirteci</param>
+    /// <returns>null: silindi; değilse kullanıcıya gösterilecek hata metni</returns>
+    public async Task<string?> DeleteAccountAsync(int userId, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && !x.IsDeleted, ct);
+        if (user is null)
+            return Lang.T("Hesap bulunamadı.", "Account not found.");
+
+        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, ct))
+            return Lang.T("Misafir hesabı silinemez.", "The guest account cannot be deleted.");
+
+        var isAdmin = await db.Users.Where(x => x.Id == userId).AnyAsync(AdminGuard.IsAdmin, ct);
+        if (isAdmin && !await db.Users.Where(x => x.Id != userId && x.IsActive && !x.IsDeleted).AnyAsync(AdminGuard.IsAdmin, ct))
+            return AdminGuard.LastAdminMessage;
+
+        var now = clock.GetLocalNow().DateTime;
+        user.IsDeleted = true;
+        user.DeletedAt = now;
+        user.UpdatedAt = now;
+        db.PushSubscriptions.RemoveRange(await db.PushSubscriptions.Where(x => x.UserId == userId).ToListAsync(ct));
+        await db.SaveChangesAsync(ct);
+        await RevokeAllAsync(userId, ct);
+        logger.LogInformation("Account deleted by its owner (soft delete). UserId: {UserId}", userId);
+
+        return null;
     }
 
     // Şifre değişimi, kullanıcı pasife alınması veya token çalınması şüphesinde kullanıcının tüm oturumlarını kapatır.
@@ -240,6 +282,8 @@ public sealed partial class AuthService(
      *    (pending_registrations) yazılır; kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir,
      *    eskisi geçersiz olur.
      * 2) CompleteRegistrationAsync: kod doğruysa kullanıcı "User" rolüyle ve EmailConfirmed=true açılır, giriş yapılır.
+     *    E-posta silinmiş bir hesaba aitse yeni satır açılmaz, o hesap geri açılır (Reactivate): bilgiler kayıt formundan,
+     *    CreatedAt kayıt anı, FirstCreatedAt ilk kayıttaki gibi kalır.
      *    Süre dolmuşsa ya da RegistrationMaxAttempts yanlış denemeden sonra bekleyen kayıt silinir; kayıt baştan yapılır.
      * Bekleyen kayıt veritabanındadır: Redis kesintisinden etkilenmez ve API'nin hangi örneğine gelindiği önemli değildir.
      */
@@ -357,6 +401,19 @@ public sealed partial class AuthService(
         if (await TakenErrorAsync(pending.UserName, pending.Email, ct) is { } taken)
             return (null, taken);
 
+        var deleted = await db.Users.Include(x => x.UserRoles).FirstOrDefaultAsync(x => x.Email == pending.Email && x.IsDeleted, ct);
+        if (deleted is not null)
+        {
+            if (!deleted.IsActive)
+                return (null, Lang.T("Bu hesap yönetici tarafından kapatılmış.", "This account has been disabled by an administrator."));
+
+            await ReactivateAsync(deleted, pending, ct);
+            await db.SaveChangesAsync(ct);
+            SendWelcomeEmail(deleted, viaGoogle: false);
+
+            return (await IssueTokensAsync(deleted, ct), null);
+        }
+
         var user = new User
         {
             UserName = pending.UserName,
@@ -444,11 +501,49 @@ public sealed partial class AuthService(
         }, CancellationToken.None);
     }
 
+    /// <summary>
+    /// Silinmiş hesabı yeniden kayıt bilgileriyle geri açar.
+    /// </summary>
+    /// <remarks>
+    /// Kullanıcı adı, görünen ad ve şifre kayıt formundan gelir; CreatedAt kayıt anına çekilir, FirstCreatedAt değişmez.
+    /// Eski iki adımlı doğrulama ve giriş kilidi sıfırlanır (yeni şifreyle eski authenticator'a bağlı kalınmasın).
+    /// Roller korunur; hiç rolü yoksa varsayılan "User" rolü verilir.
+    /// </remarks>
+    /// <param name="user">Silinmiş hesap (UserRoles yüklü)</param>
+    /// <param name="pending">Doğrulanmış bekleyen kayıt</param>
+    /// <param name="ct">İptal belirteci</param>
+    /// <returns>Tamamlandığında biten görev</returns>
+    private async Task ReactivateAsync(User user, PendingRegistration pending, CancellationToken ct)
+    {
+        var now = clock.GetLocalNow().DateTime;
+        user.UserName = pending.UserName;
+        user.DisplayName = pending.DisplayName;
+        user.PasswordHash = pending.PasswordHash;
+        user.EmailConfirmed = true;
+        user.IsDeleted = false;
+        user.DeletedAt = null;
+        user.CreatedAt = now;
+        user.UpdatedAt = now;
+        user.LastLoginAt = now;
+        user.FailedLoginCount = 0;
+        user.LockoutEndAt = null;
+        user.TwoFactorEnabled = false;
+        user.TwoFactorSecret = null;
+        user.TwoFactorRecoveryCodes = null;
+        user.TwoFactorLastUsedStep = null;
+        if (user.UserRoles.Count == 0)
+            await AddDefaultRoleAsync(user, ct);
+    }
+
     private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
 
+    /*
+     * Ad / e-posta dolu mu. Silinmiş hesabın e-postası boşta sayılır (yeniden kayıt o hesabı geri açar); kullanıcı adı ise
+     * yalnızca aynı e-postalı silinmiş hesabın kendisine açıktır, başkası alamaz.
+     */
     private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken ct) =>
-        await db.Users.AnyAsync(x => x.UserName == userName, ct) ? UserNameTaken
-        : await db.Users.AnyAsync(x => x.Email == email, ct)
+        await db.Users.AnyAsync(x => x.UserName == userName && !(x.IsDeleted && x.Email == email), ct) ? UserNameTaken
+        : await db.Users.AnyAsync(x => x.Email == email && !x.IsDeleted, ct)
             ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.")
             : null;
 
@@ -498,6 +593,10 @@ public sealed partial class AuthService(
         if (!user.IsActive)
             return LoginOutcome.Failed;
 
+        // Silinmiş hesap Google ile de açılmaz; yeni Google bağlantısı da kaydedilmez (SaveChanges'tan önce dönülür).
+        if (user.IsDeleted)
+            return LoginOutcome.DeletedAccount(user);
+
         await db.SaveChangesAsync(ct); // Yeni kullanıcıysa Id oluşsun.
         if (created && user.IsActive)
             SendWelcomeEmail(user, viaGoogle: true);
@@ -513,7 +612,7 @@ public sealed partial class AuthService(
     public async Task RequestPasswordResetAsync(string email, CancellationToken ct)
     {
         var normalized = email.Trim().ToLowerInvariant();
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == normalized && x.IsActive, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == normalized && x.IsActive && !x.IsDeleted, ct);
         if (user is null)
             return;
 
@@ -566,7 +665,7 @@ public sealed partial class AuthService(
     {
         var hash = Hash(token);
         var reset = await db.PasswordResetTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
-        if (reset is null || reset.UsedAt is not null || reset.ExpiresAt <= clock.GetLocalNow().DateTime || !reset.User.IsActive)
+        if (reset is null || reset.UsedAt is not null || reset.ExpiresAt <= clock.GetLocalNow().DateTime || !reset.User.IsActive || reset.User.IsDeleted)
             return false;
 
         reset.User.PasswordHash = hasher.HashPassword(reset.User, newPassword);
@@ -675,8 +774,22 @@ public sealed partial class AuthService(
 /// <summary>
 /// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız;
 /// sebebi dışarı sızdırılmaz).
+/// Deleted: bilgiler doğru ama hesap silinmiş; kayıt ekranına yönlendirilir.
 /// </summary>
-public sealed record LoginOutcome(TokenResponse? Token = null, TwoFactorChallengeResponse? Challenge = null, DateTime? LockedUntil = null)
+public sealed record LoginOutcome(TokenResponse? Token = null, TwoFactorChallengeResponse? Challenge = null, DateTime? LockedUntil = null,
+    DeletedAccountInfo? Deleted = null)
 {
     public static readonly LoginOutcome Failed = new();
+
+    /// <summary>
+    /// Silinmiş hesaba doğru bilgilerle giriş denemesi: kayıt ekranı bu ad ve e-postayla doldurulur.
+    /// </summary>
+    /// <param name="user">Silinmiş hesap</param>
+    /// <returns>Giriş sonucu</returns>
+    public static LoginOutcome DeletedAccount(User user) => new(Deleted: new DeletedAccountInfo(user.UserName, user.Email));
 }
+
+/// <summary>
+/// Silinmiş hesabın kayıt formuna taşınacak bilgileri.
+/// </summary>
+public sealed record DeletedAccountInfo(string UserName, string Email);

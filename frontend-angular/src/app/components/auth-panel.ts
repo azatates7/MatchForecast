@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, viewChild, type OnInit } from '@angular/core';
 import {
-  completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
+  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
   verifyRegistration,
 } from '../core/api';
 import type { TwoFactorChallenge } from '../core/types';
@@ -243,6 +243,15 @@ export class AuthPanel implements OnInit {
         this.state.update(s => ({ ...s, loading: false }));
       }
     } catch (e) {
+      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır;
+      // aynı e-postayla kayıt hesabı geri açar.
+      const deleted = deletedAccountOf(e);
+      if (deleted) {
+        this.userName.set(deleted.userName);
+        this.email.set(deleted.email);
+        this.switchTo('register', (e as Error).message);
+        return;
+      }
       this.state.set({ loading: false, error: (e as Error).message });
     }
   }

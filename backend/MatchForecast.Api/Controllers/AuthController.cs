@@ -45,7 +45,8 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         ToResult(await auth.CompleteTwoFactorAsync(request.TwoFactorToken, request.Code, ct),
             Lang.T("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired."));
 
-    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, diğer her şey 401 (sebep sızdırılmaz).
+    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla
+    // açılır), diğer her şey 401 (sebep sızdırılmaz).
     private IActionResult ToResult(LoginOutcome outcome, string failedMessage)
     {
         if (outcome.Token is not null)
@@ -53,6 +54,18 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
 
         if (outcome.Challenge is not null)
             return Ok(outcome.Challenge);
+
+        if (outcome.Deleted is { } deleted)
+        {
+            var problem = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status410Gone, detail: Lang.T(
+                "Bu hesap silinmiş. Aynı e-postayla kayıt olarak hesabını yeniden açabilirsin.",
+                "This account has been deleted. Sign up again with the same e-mail to reopen it."));
+            problem.Extensions["accountDeleted"] = true;
+            problem.Extensions["userName"] = deleted.UserName;
+            problem.Extensions["email"] = deleted.Email;
+
+            return new ObjectResult(problem) { StatusCode = StatusCodes.Status410Gone };
+        }
 
         if (outcome.LockedUntil is { } until)
         {

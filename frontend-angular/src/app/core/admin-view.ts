@@ -55,5 +55,12 @@ export const visibleAdminTabs = (me: MeResponse | null) => {
 
 export const canOpenAdmin = (me: MeResponse | null) => visibleAdminTabs(me).length > 0
 
+// "Hesabım" görünümü (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı.
+export const ACCOUNT_HASH = '#account'
+
+// Hesap silindiyse ilk kayıt tarihi de gösterilir (yeniden açılan hesapta iki tarih farklıdır; aynı gün sayılırsa gösterilmez).
+export const showFirstSignUp = (me: MeResponse | null) =>
+  !!me?.createdAt && !!me.firstCreatedAt && me.firstCreatedAt.slice(0, 10) !== me.createdAt.slice(0, 10)
+
 // Hash'i adres çubuğundan "#" bırakmadan kaldırır (maç ekranına dönüş, çıkış). hashchange tetiklenmez.
 export const clearHash = () => history.pushState(null, '', location.pathname + location.search)

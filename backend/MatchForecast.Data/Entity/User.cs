@@ -17,8 +17,14 @@ public sealed class User
     // Varsayılan C# tarafında: bool için DB default'u verilseydi EF, false'u "değer girilmemiş" sayıp hep true yazardı.
     public bool IsActive { get; set; } = true;
 
+    // Bu hesap döneminin açılış anı: yeniden kayıtta o ana çekilir. İlk kayıt anı FirstCreatedAt'te kalır (değişmez).
     public DateTime CreatedAt { get; set; }
+    public DateTime FirstCreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+
+    // Hesap silme yumuşaktır (MeController.Delete): satır kalır, giriş yapılamaz; aynı e-postayla yeniden kayıt hesabı geri açar (AuthService).
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
 
     // Giriş kilitleme (AuthService): art arda hatalı şifre / doğrulama kodu sayısı ve kilidin bittiği an.

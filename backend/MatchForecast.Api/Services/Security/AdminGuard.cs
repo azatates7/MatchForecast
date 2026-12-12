@@ -65,7 +65,7 @@ public sealed class AdminGuard(AppDbContext db)
             return SelfLossMessage;
 
         var anyAdminRemains = await db.Users
-            .Where(u => u.IsActive && !losing.Contains(u.Id))
+            .Where(u => u.IsActive && !u.IsDeleted && !losing.Contains(u.Id))
             .AnyAsync(IsAdmin, ct);
 
         return anyAdminRemains ? null : LastAdminMessage;

@@ -14,6 +14,7 @@ import HomePanel from './components/HomePanel'
 import LeagueTable from './components/LeagueTable'
 import AuthPanel from './components/AuthPanel'
 import SiteFooter from './components/SiteFooter'
+import AccountPanel from './components/AccountPanel'
 import LeagueFilter from './components/LeagueFilter'
 import ThemeToggle from './components/ThemeToggle'
 import BrandLogo from './components/BrandLogo'
@@ -21,7 +22,7 @@ import LanguageToggle from './components/LanguageToggle'
 // Yönetim paneli ayrı bir parça olarak yalnızca açıldığında indirilir: paneli görmeyen kullanıcılar bu kodu yüklemez.
 const AdminPanel = lazy(() => import('./components/AdminPanel'))
 import SecurityTab from './components/admin/SecurityTab'
-import { canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
+import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
@@ -148,8 +149,11 @@ export default function App() {
   const adminRoute = parseAdminHash(hash)
   const canAdmin = canOpenAdmin(me)
   const showAdmin = adminRoute.admin && canAdmin
+  // "Hesabım" (#account): yalnızca üyeye (misafir ortak hesaptır, silinemez).
+  const showAccount = hash === ACCOUNT_HASH && !!me && !isGuest
 
   const openAdmin = () => { window.location.hash = 'admin' }
+  const openAccount = () => { window.location.hash = ACCOUNT_HASH }
   // Adresi temizler (maç seçimi de kalkar); logo ve çıkışta kullanılır.
   const resetHash = () => { clearHash(); setHash('') }
 
@@ -578,7 +582,7 @@ export default function App() {
   // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
   // Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
   // Tarih seçimi yalnızca "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
-  const dateNav = showAdmin || routeMatchId !== null ? null : !anyDate || restricted ? (
+  const dateNav = showAdmin || showAccount || routeMatchId !== null ? null : !anyDate || restricted ? (
     <div className="date-nav">
       <span className="date-text" aria-label={t(isGuest ? 'date.guest' : 'date.label')}>{dayLabel(date, locale)}</span>
     </div>
@@ -607,13 +611,13 @@ export default function App() {
             Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
-          {!showAdmin && liveCount > 0 && (
+          {!showAdmin && !showAccount && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
               title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
               <i aria-hidden="true" />{t('top.live', { n: liveCount })}
             </button>
           )}
-          {!showAdmin && !restricted && favoritesCount > 0 && (
+          {!showAdmin && !showAccount && !restricted && favoritesCount > 0 && (
             <button type="button" className={`top-chip fav-chip${favoritesFilter ? ' is-active' : ''}`} aria-pressed={favoritesFilter}
               title={t('top.favoritesHint')} onClick={() => {
                 setOnlyFavorites(!favoritesFilter)
@@ -639,12 +643,19 @@ export default function App() {
           {menuOpen && <div className="top-menu-backdrop" onClick={() => setMenuOpen(false)} />}
           <div id="top-menu" className={`top-menu${menuOpen ? ' is-open' : ''}`}
             onClick={e => { if ((e.target as Element).closest('button') && !(e.target as Element).closest('.top-menu-prefs')) setMenuOpen(false) }}>
-          {me && (
+          {/* Üyede ad / e-posta "Hesabım"ı açar (Yönetim düğmesi gibi); misafirde yalnızca ad görünür. */}
+          {me && (isGuest ? (
             <span className="user-info">
               <span className="user-name">{userName}</span>
-              {me.email && <span className="user-email" title={me.email}>{me.email}</span>}
             </span>
-          )}
+          ) : (
+            <button type="button" className="user-info user-info-link" onClick={showAccount ? backToMatches : openAccount}
+              aria-current={showAccount ? 'page' : undefined}>
+              <span className="user-name">{userName}</span>
+              {me.email && <span className="user-email" title={me.email}>{me.email}</span>}
+              <span className="user-account">{t(showAccount ? 'admin.back' : 'account.open')}</span>
+            </button>
+          ))}
           {canAdmin && (
             <button type="button" className="cache-btn" onClick={showAdmin ? backToMatches : openAdmin}>
               {t(showAdmin ? 'admin.back' : 'admin.open')}
@@ -674,7 +685,8 @@ export default function App() {
         </section>
       )}
 
-      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} /></Suspense> : (
+      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} /></Suspense>
+        : showAccount && me ? <AccountPanel me={me} onDeleted={() => void handleLogout()} /> : (
         <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
           <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>

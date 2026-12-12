@@ -98,9 +98,11 @@ export default function UsersTab({ me }: Props) {
                   <td><Chips items={u.roles} /></td>
                   <td><Chips items={u.groups} /></td>
                   <td>
-                    <span className={u.isActive ? 'badge badge-ok' : 'badge badge-off'}>
-                      {t(u.isActive ? 'admin.users.active' : 'admin.users.inactive')}
-                    </span>
+                    {u.isDeleted ? <span className="badge badge-off">{t('admin.users.deleted')}</span> : (
+                      <span className={u.isActive ? 'badge badge-ok' : 'badge badge-off'}>
+                        {t(u.isActive ? 'admin.users.active' : 'admin.users.inactive')}
+                      </span>
+                    )}
                   </td>
                   <td className="admin-nowrap">{formatDate(u.lastLoginAt)}</td>
                   <td>

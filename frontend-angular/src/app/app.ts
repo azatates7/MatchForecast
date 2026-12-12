@@ -20,8 +20,9 @@ import { BrandLogo } from './components/brand-logo';
 import { SiteFooter } from './components/site-footer';
 import { InstallPrompt } from './components/install-prompt';
 import { AdminPanel } from './components/admin-panel';
+import { AccountPanel } from './components/account-panel';
 import { SecurityTab } from './components/admin-security-tab';
-import { canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
+import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 
@@ -53,7 +54,7 @@ interface LoadState { loading: boolean; error?: string }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
+  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -153,10 +154,14 @@ export class App {
   protected readonly adminRoute = computed(() => parseAdminHash(this.hash()));
   protected readonly canAdmin = computed(() => canOpenAdmin(this.me()));
   protected readonly showAdmin = computed(() => this.adminRoute().admin && this.canAdmin());
+  // "Hesabım" (#account): yalnızca üyeye (misafir ortak hesaptır, silinemez).
+  protected readonly showAccount = computed(() => this.hash() === ACCOUNT_HASH && !!this.me() && !this.isGuest());
 
   protected onHashChange() { this.hash.set(location.hash); }
 
   protected openAdmin() { location.hash = 'admin'; }
+
+  protected openAccount() { location.hash = ACCOUNT_HASH; }
 
   // Adresi temizler (maç seçimi de kalkar); logo ve çıkışta kullanılır.
   private resetHash() {

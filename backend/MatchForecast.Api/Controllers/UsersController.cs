@@ -45,7 +45,8 @@ public sealed class UsersController(
         u.LastLoginAt,
         u.UserRoles.Select(x => x.Role.Name).OrderBy(x => x).ToList(),
         u.UserGroups.Select(x => x.Group.Name).OrderBy(x => x).ToList(),
-        Array.Empty<string>());
+        Array.Empty<string>(),
+        u.IsDeleted);
 
     [HttpGet]
     public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken ct)

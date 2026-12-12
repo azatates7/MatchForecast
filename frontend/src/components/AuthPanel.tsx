@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  completeTwoFactor, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
+  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
   verifyRegistration
 } from '../api'
 import type { TwoFactorChallenge } from '../types'
@@ -98,6 +98,15 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         setState(s => ({ ...s, loading: false }))
       }
     } catch (e) {
+      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır;
+      // aynı e-postayla kayıt hesabı geri açar.
+      const deleted = deletedAccountOf(e)
+      if (deleted) {
+        setUserName(deleted.userName)
+        setEmail(deleted.email)
+        switchTo('register', (e as Error).message)
+        return
+      }
       setState({ loading: false, error: (e as Error).message })
     }
   }

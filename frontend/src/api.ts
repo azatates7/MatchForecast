@@ -50,13 +50,23 @@ const clearSession = () => {
 
 export const hasSession = () => accessToken !== null || readRefreshToken() !== null
 
+/**
+ * API hatası: mesaj ProblemDetails'in "detail" alanı; status ve ek alanlar (ör. silinmiş hesapta accountDeleted, userName,
+ * email) çağıranın özel durumları ayırt etmesi için.
+ */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly problem: Record<string, unknown> | null) {
+    super(message)
+  }
+}
+
 async function readJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     // API ProblemDetails döner; "detail" alanı kullanıcıya gösterilebilir mesajdır.
     const problem = await res.json().catch(() => null)
     // Model doğrulama hataları (400) "detail" yerine "errors" alanında gelir; ilk mesaj gösterilir.
     const validation = problem?.errors ? Object.values(problem.errors as Record<string, string[]>).flat()[0] : undefined
-    throw new Error(problem?.detail ?? validation ?? t('api.failed', { status: res.status }))
+    throw new ApiError(problem?.detail ?? validation ?? t('api.failed', { status: res.status }), res.status, problem)
   }
   // 204 No Content (PUT/DELETE) gövde içermez
   if (res.status === 204) return undefined as T
@@ -250,6 +260,15 @@ export const getMatchStandings = (id: number) =>
 
 export const getMe = () =>
   request<MeResponse>('/api/me')
+
+// "Hesabım" › Hesabı sil: yumuşak silme, tüm oturumlar kapanır (aynı e-postayla kayıt hesabı geri açar).
+export const deleteAccount = () => request<void>('/api/me', 'DELETE')
+
+// Silinmiş hesaba doğru bilgilerle giriş (410): kayıt formunu dolduracak ad ve e-posta; başka hata ise null.
+export const deletedAccountOf = (e: unknown): { userName: string; email: string } | null =>
+  e instanceof ApiError && e.status === 410 && e.problem?.['accountDeleted'] === true
+    ? { userName: String(e.problem['userName'] ?? ''), email: String(e.problem['email'] ?? '') }
+    : null
 
 export const clearCache = () =>
   request<CacheClearResponse>('/api/cache', 'DELETE')
