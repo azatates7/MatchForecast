@@ -199,14 +199,14 @@ describe('match context', () => {
       ['context.row.conceded', 'home'], ['context.row.squad', 'home'],
     ]);
     expect(contextRows(ctx('A', true, { next: { days: 3, competition: 'Premier League', opponent: 'Newcastle' } }), undefined, t, 'tr-TR'))
-      .toEqual([{ key: 'context.row.next', home: { text: '3 gün sonra', sub: 'Premier League · Newcastle' }, away: null, better: null }]);
+      .toEqual([{ key: 'context.row.next', home: { text: '3 Gün Sonra', sub: 'Premier League · Newcastle' }, away: null, better: null }]);
     expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false, { squadValue: 268_000_000 }))?.diff).toBe(17);
     expect(squadShare(ctx('A', true, { squadValue: 312_500_000 }), ctx('B', false))).toBeNull();
   });
 
   it('writes the form badge tip from the match', () => {
     const m = { kickoff: '2026-12-07T16:00:00Z', competition: 'Süper Lig', result: 'W' as const, fixtureId: 1, opponent: 'Samsunspor', isHome: true, goalsFor: 3, goalsAgainst: 1 };
-    expect(formTip('W', m, t, 'tr-TR')).toBe('Samsunspor 3-1\n07/12 · İç saha · Süper Lig');
+    expect(formTip('W', m, t, 'tr-TR')).toBe('Samsunspor 3-1\n07/12 · İç Saha · Süper Lig');
     expect(formTip('L', undefined, t, 'tr-TR')).toBe('Yenilgi');
   });
 });
@@ -255,9 +255,9 @@ describe('previousMatchText', () => {
   it('names the competition, opponent and venue of the previous match', () => {
     const base = ctx({ restDays: 5, previousCompetition: 'Süper Lig' });
 
-    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: false } }, t)).toBe('(önceki maç: Süper Lig · Samsunspor · Deplasman)');
-    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: true } }, t)).toBe('(önceki maç: Süper Lig · Samsunspor · İç\u00a0saha)');
-    expect(previousMatchText(base, t)).toBe('(önceki maç: Süper Lig)');
+    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: false } }, t)).toBe('(Önceki Maç: Süper Lig · Samsunspor · Deplasman)');
+    expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: true } }, t)).toBe('(Önceki Maç: Süper Lig · Samsunspor · İç\u00a0Saha)');
+    expect(previousMatchText(base, t)).toBe('(Önceki Maç: Süper Lig)');
     expect(previousMatchText(ctx({ restDays: 5 }), t)).toBeNull();
   });
 });

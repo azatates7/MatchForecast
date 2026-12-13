@@ -140,6 +140,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip
      * listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
      * Günün kontenjansız maçları (DailyForecastJob.DomesticOfDay) seçimde olmasa da eklenir.
+     * Gece yarısını geçip süren dünkü maçlar dünün seçimine bakılmadan popülerlik şartıyla (DailyForecastJob.CarriedOverOfDay)
+     * listenin başına eklenir; maç bitince günün listesinden düştüğü için buradan da kendiliğinden düşer.
      * PopularTeamFixtures: seçimdeki, PopularTeams'ten bir takımın oynadığı maçlar (öne çıkan kartlarda öncelikli).
      */
     private sealed record PickedMatches(IReadOnlyList<int> Ids, IReadOnlySet<int> PopularTeamFixtures);
@@ -152,14 +154,6 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return null;
 
         var ids = await runs.LatestPickedAsync(day, ct);
-        // Gece yarısını geçen maç dünün gece analizinde seçildiyse bugünün "popüler" süzgecinde de kalır (MatchDay).
-        IReadOnlyList<MatchSummary> carried = guest ? [] : await MatchDay.CarriedOverAsync(odds, day, ct, clock.GetIstanbulNow());
-        if (carried.Count > 0)
-        {
-            var yesterdayPicked = (await runs.LatestPickedAsync(day.AddDays(-1), ct)).ToHashSet();
-            ids = [.. carried.Select(m => m.Id).Where(yesterdayPicked.Contains).Except(ids), .. ids];
-        }
-
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
@@ -177,6 +171,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 ? DailyForecastJob.IsEligible(m, popularTeams) && (!guest || GuestAccess.IsAllowed(m, Abroad))
                 : !guest)
             .ToList();
+
+        // Misafirin listesinde dünkü maç yok (yalnızca bugünün maçları); üyede gece yarısını geçip süren uygun maçlar başa.
+        eligible.InsertRange(0, DailyForecastJob.CarriedOverOfDay(matches, day, popularTeams)
+            .Where(m => !eligible.Contains(m.Id))
+            .Select(m => m.Id));
+
         /*
          * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış /
          * bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar

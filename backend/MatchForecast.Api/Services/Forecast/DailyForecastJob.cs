@@ -191,6 +191,14 @@ public sealed class DailyForecastJob(
     public static IEnumerable<MatchSummary> DomesticOfDay(IEnumerable<MatchSummary> matches, DateOnly day, IReadOnlySet<int>? popularTeams) =>
         matches.Where(m => IstanbulTime.LocalDate(m.Kickoff) == day && IsDomestic(m, popularTeams)).OrderBy(m => m.Kickoff);
 
+    /*
+     * Gece yarısını geçip hâlâ süren dünkü maçlar (MatchDay.WithCarryOverAsync listenin başına ekler), popülerlik şartını
+     * (IsEligible) sağlayanlar. "Günün popüler maçları"na dünün seçiminde olmasalar da eklenir: kontenjan dışında kalmış
+     * popüler lig maçı ya da tahmini üretilemediği için seçime yazılmamış Süper Lig maçı da ertesi gün listeden düşmesin.
+     */
+    public static IEnumerable<MatchSummary> CarriedOverOfDay(IEnumerable<MatchSummary> matches, DateOnly day, IReadOnlySet<int>? popularTeams) =>
+        matches.Where(m => IstanbulTime.LocalDate(m.Kickoff) < day && IsEligible(m, popularTeams));
+
     // Maçta PopularTeams'ten bir takım var (hazırlık maçları hariç). Öne çıkan kartlarda bu maçlar öncelikli.
     public static bool HasPopularTeam(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
         popularTeams is { Count: > 0 }

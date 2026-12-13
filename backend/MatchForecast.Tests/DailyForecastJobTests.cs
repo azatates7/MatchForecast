@@ -62,6 +62,24 @@ public class DailyForecastJobTests
         Assert.Equal(new[] { 6, 2, 3, 1 }, ids);
     }
 
+    // Gece yarısını geçip süren dünkü maçlar: dünün seçimine bakılmaz, popülerlik şartını sağlayanlar alınır; bugünün maçları alınmaz.
+    [Fact]
+    public void CarriedOverOfDay_TakesYesterdaysEligibleMatchesOnly()
+    {
+        var all = new[]
+        {
+            Match(1, "Ligue 1", "France", hour: -2, status: "2H"),               // popüler lig (kontenjan dışı kalmış olabilir)
+            Match(2, "Süper Lig", "Turkey", hour: -1.5, status: "HT"),           // kontenjansız
+            Match(3, "Premier League", "Armenia", hour: -1, status: "1H"),        // popüler değil: alınmaz
+            TeamMatch(4, "Copa Federación", homeId: 900, awayId: 541, hour: -2),  // popüler takım
+            Match(5, "Premier League", "England", hour: 20),                      // bugünün maçı: alınmaz
+        };
+
+        var ids = DailyForecastJob.CarriedOverOfDay(all, Today, new HashSet<int> { 541 }).Select(m => m.Id);
+
+        Assert.Equal(new[] { 1, 2, 4 }, ids);
+    }
+
     // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.
     [Fact]
     public void SelectTargets_IncludesPopularTeamMatches_OutsidePopularCount()
