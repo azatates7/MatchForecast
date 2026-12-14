@@ -1,8 +1,7 @@
 namespace MatchForecast.Models.Common;
 
 /*
- * İki dilli metin (JSON: { "tr": "...", "en": "..." }). Tahmin sonuçlarında kullanılır: cache'te tek kayıt tutulur,
- * frontend seçili dile göre alanı seçer; dil değişince API'ye yeniden istek gerekmez.
+ * İki dilli metin (JSON: { "tr": "...", "en": "..." }). Tahmin sonuçlarında kullanılır: cache'te tek kayıt tutulur, frontend seçili dile göre alanı seçer; dil değişince API'ye yeniden istek gerekmez.
  */
 public sealed record LocalizedText(string Tr, string En)
 {

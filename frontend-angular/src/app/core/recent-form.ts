@@ -6,8 +6,7 @@ import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from
 import type { MatchRecentForm, TeamRecentMatch } from './types';
 
 /*
- * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5
- * resmi maçı (tarih, saha, rakip, skor, sonuç). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
+ * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5 resmi maçı (tarih, saha, rakip, skor, sonuç). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
  * React karşılığı: frontend/src/components/RecentForm.tsx
  */
 @Component({

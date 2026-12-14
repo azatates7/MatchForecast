@@ -4,10 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * forecast_requests (tahmin işlem kaydı: üretim + görüntüleme) en fazla RetentionDays gün (varsayılan 30) tutulur; günde bir
- * işlem tarihi (requested_at) daha eski satırlar silinir. Görüntülemeler de kaydedildiği için tablo hızlı büyür; sınır
- * olmazsa Supabase'de yer ve sorgu süresi artar. Toplu silme requested_at indeksini kullanır. Hangfire'a bağlı değildir
- * (gece işi kapalıyken de çalışır); TokenCleanUpWorker ile aynı yapı: açılıştan kısa süre sonra ilk tur, hata loglanır.
+ * forecast_requests (tahmin işlem kaydı: üretim + görüntüleme) en fazla RetentionDays gün (varsayılan 30) tutulur; günde bir işlem tarihi (requested_at) daha eski satırlar silinir. Görüntülemeler de kaydedildiği için tablo hızlı büyür; sınır olmazsa Supabase'de yer ve sorgu süresi artar. Toplu silme requested_at indeksini kullanır. Hangfire'a bağlı değildir (gece işi kapalıyken de çalışır); TokenCleanUpWorker ile aynı yapı: açılıştan kısa süre sonra ilk tur, hata loglanır.
  */
 public sealed class ForecastRequestRetentionWorker(
     IServiceScopeFactory scopeFactory,

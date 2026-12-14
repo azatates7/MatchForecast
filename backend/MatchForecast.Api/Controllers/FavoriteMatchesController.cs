@@ -14,8 +14,7 @@ using Microsoft.Extensions.Options;
 namespace MatchForecast.Api.Controllers;
 
 /*
- * Giriş yapmış kullanıcının favori maçları (maç listesindeki yıldız). Favori maç için kadrolar açıklanınca ve maç başlayınca
- * push bildirimi gider (FavoriteNotificationWorker). Misafir hesabı paylaşılan bir hesap olduğu için kapalıdır.
+ * Giriş yapmış kullanıcının favori maçları (maç listesindeki yıldız). Favori maç için kadrolar açıklanınca ve maç başlayınca push bildirimi gider (FavoriteNotificationWorker). Misafir hesabı paylaşılan bir hesap olduğu için kapalıdır.
  * - GET: dünden bu yana başlayan / başlayacak favorilerin fikstür id'leri.
  * - GET pending: bildirimi beklenen favoriler (zil paneli): takımlar, saat, kadro / başlama bildiriminin durumu.
  * - PUT / DELETE: idempotent; güncel listeyi döner. Bitmiş / ertelenmiş maç eklenemez. Kullanıcı başına en fazla MaxFavorites.
@@ -33,9 +32,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     public sealed record PendingFavorite(int FixtureId, string HomeTeam, string AwayTeam, DateTimeOffset Kickoff, string LineupsStatus, string KickoffStatus);
 
     /*
-     * Zil panelindeki liste ve rozet: en az bir bildirimi hâlâ bekleyen favoriler (başlama saatine göre). Veri yalnızca
-     * match_favorites ve kullanıcı tercihinden okunur (API-Football'a gidilmez). Başlama saatinden KickoffGraceMinutes
-     * fazla geçmiş maç listede yoktur (bildirim taraması onu artık göndermez).
+     * Zil panelindeki liste ve rozet: en az bir bildirimi hâlâ bekleyen favoriler (başlama saatine göre). Veri yalnızca match_favorites ve kullanıcı tercihinden okunur (API-Football'a gidilmez). Başlama saatinden KickoffGraceMinutes fazla geçmiş maç listede yoktur (bildirim taraması onu artık göndermez).
      */
     [HttpGet("pending")]
     public async Task<ActionResult<List<PendingFavorite>>> GetPending(CancellationToken ct)

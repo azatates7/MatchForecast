@@ -4,8 +4,7 @@ using MatchForecast.Models.Common;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Katalogdaki seçeneklerden tahmin listesini seçer. Eski sistem prompt'undaki "çeşitlilik sağla" kuralının kodla
- * yapılan karşılığıdır; sonuç deterministiktir (aynı projeksiyon her zaman aynı listeyi verir).
+ * Katalogdaki seçeneklerden tahmin listesini seçer. Eski sistem prompt'undaki "çeşitlilik sağla" kuralının kodla yapılan karşılığıdır; sonuç deterministiktir (aynı projeksiyon her zaman aynı listeyi verir).
  * 1. Olasılığı hesaplanabilen tüm seçenekler yüzdeye çevrilir.
  * 2. Önce olasılık bandındaki (varsayılan %55-%85) seçenekler, yüksek olasılıktan düşüğe doğru alınır.
  * 3. Yetmezse banda en yakın olanlarla tamamlanır; MinShownProbability altındakiler (varsayılan %50 ve altı) hiç alınmaz.

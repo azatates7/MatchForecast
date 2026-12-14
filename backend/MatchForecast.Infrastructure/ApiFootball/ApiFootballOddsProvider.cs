@@ -118,9 +118,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa
-     * 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm
-     * durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
+     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
      */
     public TimeSpan MatchCacheTtl(MatchSummary match, DateTimeOffset now)
     {
@@ -181,8 +179,7 @@ public sealed class ApiFootballOddsProvider(
     private sealed record CachedCoach(string? Name);
 
     /*
-     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş
-     * tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
+     * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
      * Ad: "name" baş harfli kısaltmadır ("O. Buruk"); baş harf "firstname"in ilk kelimesiyle açılır ("Okan Buruk", CoachName).
      */
     public static string? ParseCoach(JsonElement root, int teamId)
@@ -218,8 +215,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * "O. Buruk" + firstname "Okan" → "Okan Buruk". firstname / lastname birleştirilmez: resmi tam adlar çok uzun olabilir
-     * ("José Mário" + "dos Santos Mourinho Félix"); burada yalnızca kısaltılmış ilk ad açılır → "José Mourinho".
+     * "O. Buruk" + firstname "Okan" → "Okan Buruk". firstname / lastname birleştirilmez: resmi tam adlar çok uzun olabilir ("José Mário" + "dos Santos Mourinho Félix"); burada yalnızca kısaltılmış ilk ad açılır → "José Mourinho".
      * Baş harf firstname'in ilk harfiyle uyuşmazsa ya da name kısaltma değilse (ör. "Pep Guardiola") name olduğu gibi kalır.
      */
     public static string? CoachName(string? name, string? firstName)
@@ -360,8 +356,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
-     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek 24 saat: takım başına günde tek istek; maç
-     * bitince form en geç bu süre sonra güncellenir.
+     * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek 24 saat: takım başına günde tek istek; maç bitince form en geç bu süre sonra güncellenir.
      */
     public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
     {
@@ -379,8 +374,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Ligin bu sezon bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN): hakem adı, takımlar ve skor. Hakem
-     * istatistiği bundan hesaplanır (RefereeRecordBuilder). Önbellek 12 saat: lig başına günde en çok iki istek.
+     * Ligin bu sezon bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN): hakem adı, takımlar ve skor. Hakem istatistiği bundan hesaplanır (RefereeRecordBuilder). Önbellek 12 saat: lig başına günde en çok iki istek.
      */
     public async Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken ct)
     {
@@ -431,8 +425,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Bitmiş maçların kart ve penaltı sayıları: önce maç başına önbellek (30 gün; bitmiş maç değişmez), eksikler
-     * fixtures?ids= ile 20'şerli tek istekte (cevapta maç olayları da gelir). Olayı gelmeyen maç önbelleğe yazılmaz.
+     * Bitmiş maçların kart ve penaltı sayıları: önce maç başına önbellek (30 gün; bitmiş maç değişmez), eksikler fixtures?ids= ile 20'şerli tek istekte (cevapta maç olayları da gelir). Olayı gelmeyen maç önbelleğe yazılmaz.
      */
     public async Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken ct)
     {
@@ -525,8 +518,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın oynanacak sonraki 3 maçı (fixtures?team=&next=3): hazırlık maçları ve ertelenmiş / iptal maçlar hariç, en yakın önce.
-     * Maçın önceliği için (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir). Önbellek normal süre
-     * (OddsProvider:CacheMinutes): takım başına bu sürede tek istek.
+     * Maçın önceliği için (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir). Önbellek normal süre (OddsProvider:CacheMinutes): takım başına bu sürede tek istek.
      */
     public async Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken ct)
     {
@@ -589,8 +581,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Sonuç takımın gözünden: önce teams.{taraf}.winner (true / false; uzatma ve penaltıda kazananı da verir), yoksa
-     * golleri karşılaştırılır. Hazırlık maçları (lig adında "Friendlies") ve bitmemiş / hükmen / iptal maçlar atılır.
+     * Sonuç takımın gözünden: önce teams.{taraf}.winner (true / false; uzatma ve penaltıda kazananı da verir), yoksa golleri karşılaştırılır. Hazırlık maçları (lig adında "Friendlies") ve bitmemiş / hükmen / iptal maçlar atılır.
      */
     public static List<TeamRecentMatch> ParseRecentMatches(JsonElement root, int teamId)
     {
@@ -643,8 +634,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Takım istatistikleri (fixtures/statistics). Devre arasında istenince değerler ilk yarınınkidir; ayrıca "half"
-     * parametresine gerek yoktur. Önbellek olaylarla aynı: canlıda 60 sn, bitmişte 12 saat.
+     * Takım istatistikleri (fixtures/statistics). Devre arasında istenince değerler ilk yarınınkidir; ayrıca "half" parametresine gerek yoktur. Önbellek olaylarla aynı: canlıda 60 sn, bitmişte 12 saat.
      */
     public async Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken ct)
     {
@@ -666,8 +656,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * response: [{ team: { id }, statistics: [{ type, value }] }, ...]. Takım, numarası biliniyorsa ona göre; bilinmiyorsa
-     * sıraya göre (ilk ev sahibi) eşlenir. Değerler sayı ya da "55%" / "1.21" metni olabilir; null değer null kalır.
+     * response: [{ team: { id }, statistics: [{ type, value }] }, ...]. Takım, numarası biliniyorsa ona göre; bilinmiyorsa sıraya göre (ilk ev sahibi) eşlenir. Değerler sayı ya da "55%" / "1.21" metni olabilir; null değer null kalır.
      * İki takımın verisi yoksa null.
      */
     public static MatchStatistics? ParseStatistics(JsonElement root, MatchSummary match)
@@ -710,8 +699,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Bitmiş maçta oyuncu puanları (fixtures/players). Sıra ve diziliş resmi ilk 11'den (lineups, ayrı önbellekli) gelir;
-     * kadro alınamazsa mevkiye göre sıralanır. Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan henüz
-     * yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
+     * kadro alınamazsa mevkiye göre sıralanır. Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan henüz yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
      */
     public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct)
     {
@@ -751,8 +739,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Maç olaylarından oyuncu değişikliği ve atılma işaretleri: değişiklikte RelatedId çıkan (SubbedOff = dakika), PlayerId
-     * giren (SubbedOn); kırmızı kart / ikinci sarıda SentOff. Oyuncular numarayla eşlenir; numarasız olay atlanır.
+     * Maç olaylarından oyuncu değişikliği ve atılma işaretleri: değişiklikte RelatedId çıkan (SubbedOff = dakika), PlayerId giren (SubbedOn); kırmızı kart / ikinci sarıda SentOff. Oyuncular numarayla eşlenir; numarasız olay atlanır.
      */
     public static MatchPlayerRatings ApplyEvents(MatchPlayerRatings ratings, IReadOnlyList<MatchEvent> events)
     {
@@ -814,8 +801,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın sezon oyuncularının açılmış adları (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa).
-     * "J. Oblak" + firstname "Jan" → "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta
-     * içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
+     * "J. Oblak" + firstname "Jan" → "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
      */
     public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken ct)
     {
@@ -843,8 +829,7 @@ public sealed class ApiFootballOddsProvider(
     private const int PlayerNamePages = 4;
 
     /*
-     * Takımın oyuncularının bu sezonki istatistiği (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa). İstatistik
-     * her maçtan sonra değiştiği için 12 saat önbellek; boşsa 1 gün. Takım başına günde en çok iki kez 4 istek.
+     * Takımın oyuncularının bu sezonki istatistiği (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa). İstatistik her maçtan sonra değiştiği için 12 saat önbellek; boşsa 1 gün. Takım başına günde en çok iki kez 4 istek.
      */
     public async Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken ct)
     {
@@ -869,10 +854,8 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * response[] { player { id, name, firstname }, statistics[] { team { id }, games { appearences, lineups, minutes, rating },
-     * goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Kısaltılmış ad firstname ile açılır ("G. Orban" → "Gyula Orban", CoachName).
-     * Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski
-     * takımınınkiler sayılmaz). Puan, maç sayısına göre ağırlıklı ortalamadır. Hiç maçı olmayan oyuncu atlanır.
+     * response[] { player { id, name, firstname }, statistics[] { team { id }, games { appearences, lineups, minutes, rating }, goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Kısaltılmış ad firstname ile açılır ("G. Orban" → "Gyula Orban", CoachName).
+     * Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski takımınınkiler sayılmaz). Puan, maç sayısına göre ağırlıklı ortalamadır. Hiç maçı olmayan oyuncu atlanır.
      */
     public static IEnumerable<PlayerSeasonStats> ParsePlayerSeasonStats(JsonElement root, int teamId)
     {
@@ -951,11 +934,8 @@ public sealed class ApiFootballOddsProvider(
     private sealed record CachedRatings(MatchPlayerRatings? Ratings);
 
     /*
-     * response: [{ team: { id }, players: [{ player: { id, name, photo }, statistics: [{ games: { minutes, number, position,
-     * rating: "7.3", captain, substitute }, goals: { total, assists } }] }] }]. Takım eşlemesi ParseStatistics ile aynı
-     * (numara, yoksa sıra). Puanı olmayan (oynamayan) oyuncu atlanır; iki takımda da puan yoksa null.
-     * Sıra: ilk 11 resmi kadrodaki sırayla (kaleciden hücuma; diziliş de verilir), kadro eksikse mevkiye göre (kaleci,
-     * defans, orta saha, forvet; diziliş verilmez); ardından oyuna girenler giriş sırasıyla (en çok oynayan önce).
+     * response: [{ team: { id }, players: [{ player: { id, name, photo }, statistics: [{ games: { minutes, number, position, rating: "7.3", captain, substitute }, goals: { total, assists } }] }] }]. Takım eşlemesi ParseStatistics ile aynı (numara, yoksa sıra). Puanı olmayan (oynamayan) oyuncu atlanır; iki takımda da puan yoksa null.
+     * Sıra: ilk 11 resmi kadrodaki sırayla (kaleciden hücuma; diziliş de verilir), kadro eksikse mevkiye göre (kaleci, defans, orta saha, forvet; diziliş verilmez); ardından oyuna girenler giriş sırasıyla (en çok oynayan önce).
      */
     public static MatchPlayerRatings? ParsePlayerRatings(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup>? lineups = null)
     {
@@ -986,9 +966,7 @@ public sealed class ApiFootballOddsProvider(
                     order.TryAdd(id, i);
 
         /*
-         * İlk 11 resmi kadrodan belirlenir: API'nin games.substitute alanı bazı maçlarda oyuna girenler için de false gelir
-         * (yedekler ilk 11'e karışır, saha çizilemez). Kadro varsa kadrodakiler ilk 11, diğerleri oyuna girenler (Substitute
-         * buna göre düzeltilir); kadro yoksa substitute alanına göre, mevki sırasıyla.
+         * İlk 11 resmi kadrodan belirlenir: API'nin games.substitute alanı bazı maçlarda oyuna girenler için de false gelir (yedekler ilk 11'e karışır, saha çizilemez). Kadro varsa kadrodakiler ilk 11, diğerleri oyuna girenler (Substitute buna göre düzeltilir); kadro yoksa substitute alanına göre, mevki sırasıyla.
          */
         var fromLineup = order.Count > 0 && players.Any(p => p.PlayerId is { } id && order.ContainsKey(id));
         bool IsStarter(PlayerRating p) => fromLineup ? p.PlayerId is { } id && order.ContainsKey(id) : !p.Substitute;
@@ -1076,8 +1054,7 @@ public sealed class ApiFootballOddsProvider(
     public sealed record CachedStandings(string League, List<StandingGroup> Groups);
 
     /*
-     * response: [{ league: { name, standings: [[{ rank, team: { id, name, logo }, points, goalsDiff, group, form,
-     * description, all / home / away: { played, win, draw, lose, goals: { for, against } } }]] } }]. Her iç dizi bir gruptur.
+     * response: [{ league: { name, standings: [[{ rank, team: { id, name, logo }, points, goalsDiff, group, form, description, all / home / away: { played, win, draw, lose, goals: { for, against } } }]] } }]. Her iç dizi bir gruptur.
      */
     public static CachedStandings ParseStandingGroups(JsonElement root)
     {
@@ -1127,10 +1104,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Canlı puan durumu: ligin oynanmakta olan maçlarının anlık skoru tabloya işlenir (API'nin tablosu maç bitince
-     * güncellenir). Her takıma bir maç, attığı / yediği gol ve skora göre G/B/M ile puan eklenir; tablo puan, averaj, atılan
-     * gol ve eski sıraya göre yeniden dizilir. Bölge açıklaması sıraya aittir (yeni sıranın açıklaması alınır). Skoru
-     * bilinmeyen ya da takımı tabloda olmayan maç atlanır; işlenecek maç yoksa tablo olduğu gibi döner.
+     * Canlı puan durumu: ligin oynanmakta olan maçlarının anlık skoru tabloya işlenir (API'nin tablosu maç bitince güncellenir). Her takıma bir maç, attığı / yediği gol ve skora göre G/B/M ile puan eklenir; tablo puan, averaj, atılan gol ve eski sıraya göre yeniden dizilir. Bölge açıklaması sıraya aittir (yeni sıranın açıklaması alınır). Skoru bilinmeyen ya da takımı tabloda olmayan maç atlanır; işlenecek maç yoksa tablo olduğu gibi döner.
      */
     public static LeagueStandings ApplyLive(LeagueStandings standings, IEnumerable<MatchSummary> leagueMatches)
     {
@@ -1260,10 +1234,8 @@ public sealed class ApiFootballOddsProvider(
     /*
      * /fixtures/events cevabı → MatchEvent listesi (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır).
      * - Taraf: olayın takımı (id, yoksa ad) ev/deplasmanla eşlenir; eşleşmeyen olay atlanır.
-     * - Oyuncu değişikliği: API'nin player/assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur
-     *   (resmi ilk 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
-     * - Skor: her golden sonra ev-dep. Kendi kalesine golün hangi takıma yazıldığı iki türlü hesaplanır; maçın güncel
-     *   skoruyla tutan seçilir (skor bilinmiyorsa gol rakibe yazılır).
+     * - Oyuncu değişikliği: API'nin player/assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur (resmi ilk 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
+     * - Skor: her golden sonra ev-dep. Kendi kalesine golün hangi takıma yazıldığı iki türlü hesaplanır; maçın güncel skoruyla tutan seçilir (skor bilinmiyorsa gol rakibe yazılır).
      */
     public static List<MatchEvent> ParseEvents(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup> lineups)
     {
@@ -1413,8 +1385,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" → "Martínez",
-     * "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden
-     * çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
+     * "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
      */
     public static string? RepairMojibake(string? text)
     {
@@ -1458,8 +1429,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Uygulama arızası olmayan, beklenen API-Football hataları 5xx yerine 4xx döner; böylece hata maili tetiklenmez
-     * (ExceptionMiddleware yalnızca 5xx'i mailler) ve kullanıcı anlaşılır bir mesaj görür.
+     * Uygulama arızası olmayan, beklenen API-Football hataları 5xx yerine 4xx döner; böylece hata maili tetiklenmez (ExceptionMiddleware yalnızca 5xx'i mailler) ve kullanıcı anlaşılır bir mesaj görür.
      * - plan: ücretsiz plan bu tarihi vermiyor (ör. yarından sonrası) → 400.
      * - requests: günlük istek kotası doldu → 429 (kota uyarısını ApiFootballQuotaTracker ayrıca, günde bir kez mailler).
      * - rateLimit: dakikalık sınır aşıldı → 429.

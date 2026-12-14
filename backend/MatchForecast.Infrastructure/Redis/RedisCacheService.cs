@@ -20,8 +20,7 @@ public interface IRedisCacheService
     Task<bool> TryLockAsync(string key, TimeSpan ttl);
 
     /*
-     * Sahipli dağıtık kilit (bırakılması gereken kilitler için). Alınırsa Acquired=true ve rastgele Token; başkasındaysa
-     * Acquired=false. Redis'e ulaşılamazsa Acquired=true, Token=null döner (fail-open: kilitsiz devam, bırakılacak bir şey yok).
+     * Sahipli dağıtık kilit (bırakılması gereken kilitler için). Alınırsa Acquired=true ve rastgele Token; başkasındaysa Acquired=false. Redis'e ulaşılamazsa Acquired=true, Token=null döner (fail-open: kilitsiz devam, bırakılacak bir şey yok).
      */
     Task<LockHandle> AcquireLockAsync(string key, TimeSpan ttl);
 
@@ -38,9 +37,7 @@ public interface IRedisCacheService
     Task<long> ClearAsync();
 
     /*
-     * Sabit pencereli sayaç (rate limiting): sayacı 1 artırır, ilk artışta pencere süresini koyar (INCR + PEXPIRE tek
-     * script, atomik). Yeni sayaç ve pencerenin kalan süresi döner; Redis'e ulaşılamazsa null. Sayaç anahtarları ayrı
-     * önektedir ("ratelimit:"): önbellek temizleme (ClearAsync) limitleri sıfırlamaz.
+     * Sabit pencereli sayaç (rate limiting): sayacı 1 artırır, ilk artışta pencere süresini koyar (INCR + PEXPIRE tek script, atomik). Yeni sayaç ve pencerenin kalan süresi döner; Redis'e ulaşılamazsa null. Sayaç anahtarları ayrı önektedir ("ratelimit:"): önbellek temizleme (ClearAsync) limitleri sıfırlamaz.
      */
     Task<(long Count, TimeSpan Remaining)?> IncrementWindowAsync(string key, TimeSpan window);
 }

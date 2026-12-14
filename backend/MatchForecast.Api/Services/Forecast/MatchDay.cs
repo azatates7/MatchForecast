@@ -8,12 +8,9 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * Maç günü yardımcıları: gece analizinin hedef günü / penceresi (Lead, Target, RunWindow) ve gece yarısını geçen maçlar.
  *
- * Gece yarısını geçen maçlar: dün akşam başlayıp hâlâ süren maç (ör. 23:00'te başlayan Şampiyonlar Ligi maçı 00:00'dan
- * sonra) bugünün listesinde de görünür; bitince (API-Football FT / AET / PEN) listeden kendiliğinden düşer.
- * - Maç listesi tarihe göre alınır (fixtures?date=), gece yarısından sonra "bugün" başka bir gündür; maç bu yüzden önbellek
- *   süresi dolduğu için değil, gün değiştiği için kayboluyordu. Önbellek süresi uzatılmaz: canlı skor 1 dk'da bir tazelenir.
- * - Yalnızca bugünün listesine ve gece CarryOverUntilHour'a kadar (İstanbul) eklenir; bu pencerenin dışında dünün listesi
- *   hiç sorulmaz (ek API-Football isteği yok). Pencerede dünün listesi kendi önbelleğinden okunur (canlıyken 1 dk).
+ * Gece yarısını geçen maçlar: dün akşam başlayıp hâlâ süren maç (ör. 23:00'te başlayan Şampiyonlar Ligi maçı 00:00'dan sonra) bugünün listesinde de görünür; bitince (API-Football FT / AET / PEN) listeden kendiliğinden düşer.
+ * - Maç listesi tarihe göre alınır (fixtures?date=), gece yarısından sonra "bugün" başka bir gündür; maç bu yüzden önbellek süresi dolduğu için değil, gün değiştiği için kayboluyordu. Önbellek süresi uzatılmaz: canlı skor 1 dk'da bir tazelenir.
+ * - Yalnızca bugünün listesine ve gece CarryOverUntilHour'a kadar (İstanbul) eklenir; bu pencerenin dışında dünün listesi hiç sorulmaz (ek API-Football isteği yok). Pencerede dünün listesi kendi önbelleğinden okunur (canlıyken 1 dk).
  * - Aday: dünün listesinde olan (liste zaten bitmiş maçları ve "NS"de takılı kalanları içermez) ve başlama saati geçmiş maç.
  * - Dünün listesi alınamazsa (kota vb.) bugünün listesi değişmeden döner.
  * Misafir kuralı değişmez (yalnızca bugünün Süper Lig maçları, GuestAccess).
@@ -21,8 +18,7 @@ namespace MatchForecast.Api.Services.Forecast;
 public static class MatchDay
 {
     /*
-     * Gece analizi için maç günü bir saat önce başlar: 23:00'ten sonraki çalışma (varsayılan 23:45) ERTESİ günün maçlarını
-     * hazırlar (DailyForecastJob), eksik oyuncu araması o maçlar için maç günü araması yapar (GeminiAbsenceResearcher) ve
+     * Gece analizi için maç günü bir saat önce başlar: 23:00'ten sonraki çalışma (varsayılan 23:45) ERTESİ günün maçlarını hazırlar (DailyForecastJob), eksik oyuncu araması o maçlar için maç günü araması yapar (GeminiAbsenceResearcher) ve
      * "günün popüler maçları" penceresi buna göre kayar (JobRunStore.LatestPickedAsync).
      */
     public static readonly TimeSpan Lead = TimeSpan.FromHours(1);

@@ -14,8 +14,7 @@ export const parseMatchHash = (hash: string): number | null => {
 };
 
 /*
- * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını
- * görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
+ * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
  */
 export const matchUrl = (id: number) => `${location.origin}/m/${id}`;
 

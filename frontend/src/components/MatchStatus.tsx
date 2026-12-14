@@ -25,8 +25,7 @@ export const liveScore = (m: MatchSummary): [number, number] | null =>
 
 /**
  * Canlı maçın dakika etiketi, ör. "37'", "45+2'", "İY" / "HT".
- * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre
- * dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.
+ * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.
  */
 export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): string {
   if (PAUSED[m.status]) return t(PAUSED[m.status])
@@ -44,19 +43,16 @@ export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): st
 const FINISHED = new Set(['FT', 'AET', 'PEN'])
 export const isFinished = (m: MatchSummary) => FINISHED.has(m.status)
 
-// Oynanması bitmiş ya da oynanmayacak maç (backend MatchStatus.IsFinished ile aynı küme: hükmen, iptal, yarıda kalan,
-// ertelenen dahil). Bu maçlar için yeni analiz yapılmaz; "Yeniden analiz et" gösterilmez.
+// Oynanması bitmiş ya da oynanmayacak maç (backend MatchStatus.IsFinished ile aynı küme: hükmen, iptal, yarıda kalan, ertelenen dahil). Bu maçlar için yeni analiz yapılmaz; "Yeniden analiz et" gösterilmez.
 const OVER = new Set([...FINISHED, 'AWD', 'WO', 'CANC', 'ABD', 'PST'])
 export const isOver = (m: MatchSummary) => OVER.has(m.status)
 
 /*
- * Analizin kapalı olduğu maç (backend ForecastService.ClosedReason ile aynı kurallar): analiz istenmez, Gemini / arama
- * çalışmaz, ekranda yalnızca maç olayları ve bir not görünür.
+ * Analizin kapalı olduğu maç (backend ForecastService.ClosedReason ile aynı kurallar): analiz istenmez, Gemini / arama çalışmaz, ekranda yalnızca maç olayları ve bir not görünür.
  * - finished: bitti ya da başlama saatinden 3 saat sonra hâlâ "NS" (canlı takibi yok)
  * - cancelled: ertelendi / iptal / yarıda kaldı
  * - suspended: kesildi / askıya alındı (INT / SUSP); maç yeniden başlarsa kurallar yeniden uygulanır
- * - late: ikinci yarıda 60. dakika geçti (uzatma, devre arası, penaltılar dahil); dakika yoksa başlamadan bu yana geçen
- *   süreden 15 dk devre arası düşülerek
+ * - late: ikinci yarıda 60. dakika geçti (uzatma, devre arası, penaltılar dahil); dakika yoksa başlamadan bu yana geçen süreden 15 dk devre arası düşülerek
  */
 export type AnalysisClosed = 'finished' | 'cancelled' | 'late' | 'suspended'
 
@@ -188,9 +184,7 @@ const SUPER_LIG_KEY = 'Turkey / Süper Lig'
  * listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
  */
 /*
- * Maç istatistikleri tablosunun satırları (kadroların altında, yalnızca Admin). İki takımda da değeri olmayan satır
- * atlanır. homePct / awayPct: çubuk doluluğu (takımın toplamdaki payı, %); ikisi de 0 ise ikisi de boş. Yüzde ve xG
- * biçimi burada verilir.
+ * Maç istatistikleri tablosunun satırları (kadroların altında, yalnızca Admin). İki takımda da değeri olmayan satır atlanır. homePct / awayPct: çubuk doluluğu (takımın toplamdaki payı, %); ikisi de 0 ise ikisi de boş. Yüzde ve xG biçimi burada verilir.
  */
 export type StatRow = { key: MessageKey; home: string; away: string; homePct: number; awayPct: number }
 

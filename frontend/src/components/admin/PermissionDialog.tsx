@@ -20,9 +20,7 @@ interface Props {
 const KEY_PATTERN = '[a-zA-Z0-9\\-]+(\\.[a-zA-Z0-9\\-]+)+'
 
 /*
- * Yetki diyaloğu (native <dialog>). Yeni yetkide anahtar + TR/EN ad + açıklama; oluşturulunca diyalog kapanır (rollere
- * atama Roller sekmesindedir). Düzenlemede sistem yetkisinin anahtarı kilitlidir ve silme bölümü yoktur; özel yetki
- * silinirken rollere yapılmış atamaları da kaldırılır.
+ * Yetki diyaloğu (native <dialog>). Yeni yetkide anahtar + TR/EN ad + açıklama; oluşturulunca diyalog kapanır (rollere atama Roller sekmesindedir). Düzenlemede sistem yetkisinin anahtarı kilitlidir ve silme bölümü yoktur; özel yetki silinirken rollere yapılmış atamaları da kaldırılır.
  */
 export default function PermissionDialog({ permission, roleNames, onChanged, onDone, onClose }: Props) {
   const { t } = useI18n()

@@ -21,8 +21,7 @@ namespace MatchForecast.Infrastructure;
 
 /*
  * Infrastructure katmanının servis kayıtları (Program.cs: builder.Services.AddInfrastructure(builder.Configuration)).
- * Dış servis istemcileri ve ayarları: API-Football, AI sağlayıcısı, SMTP, Redis, Kafka üreticisi, hava durumu, hakem
- * fotoğrafı, Transfermarkt. Ayar doğrulamaları (ValidateOnStart) burada; eksik ayarla uygulama startup'ta durur.
+ * Dış servis istemcileri ve ayarları: API-Football, AI sağlayıcısı, SMTP, Redis, Kafka üreticisi, hava durumu, hakem fotoğrafı, Transfermarkt. Ayar doğrulamaları (ValidateOnStart) burada; eksik ayarla uygulama startup'ta durur.
  * Api'de kalanlar: iş mantığı, Kafka okuyucusu / DLQ / tahmin deposu seçimi, sağlık kontrolleri, işler (Hangfire).
  * Bu sınıf yalnızca ayarları okur; DB'den yüklenen ayarlar (DatabaseSettings) bu çağrıdan ÖNCE yüklenmiş olmalı.
  */
@@ -63,8 +62,7 @@ public static class DependencyInjection
         .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
     }
 
-    // AI istemcilerine bilerek dayanıklılık hattı (retry) eklenmez: hata zaten mail ile bildirilir, genel bir kesintide
-    // tekrar denemeler yalnızca maliyeti ve kota kullanımını artırır. Tek deneme, 90 sn zaman aşımı.
+    // AI istemcilerine bilerek dayanıklılık hattı (retry) eklenmez: hata zaten mail ile bildirilir, genel bir kesintide tekrar denemeler yalnızca maliyeti ve kota kullanımını artırır. Tek deneme, 90 sn zaman aşımı.
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.
     // Boş ya da tanımsızsa Gemini (AiOptions.CurrentModel ile aynı kural). "?? " yetmez: appsettings'te "" olunca boş metin gelir.
     private static void AddAi(IServiceCollection services, IConfiguration configuration)
@@ -123,9 +121,7 @@ public static class DependencyInjection
     }
 
     /*
-     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece
-     * testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz
-     * (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
+     * SMTP ile hata bildirimi. Enabled=false iken notifier yine kayıtlıdır ama Notify hiçbir şey yapmaz; böylece testler ve yerel geliştirme mail ayarı olmadan çalışır. Enabled=true iken eksik ayarla uygulama başlamaz (ilk hatada sessizce mail gitmemesi yerine startup'ta görünür hata).
      */
     private static void AddEmail(IServiceCollection services, IConfiguration configuration)
     {

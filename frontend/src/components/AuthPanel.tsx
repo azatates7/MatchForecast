@@ -132,8 +132,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
     return false
   }
 
-  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
-  // oturum açılana kadar bellekte kalır.
+  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye oturum açılana kadar bellekte kalır.
   const sendCode = async (info?: string) => {
     // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
     if (/\s/.test(userName.trim())) throw new Error(t('auth.userNameSpace'))

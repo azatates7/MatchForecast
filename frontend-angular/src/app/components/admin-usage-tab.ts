@@ -10,8 +10,7 @@ const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
 };
 
 /*
- * AI kullanımı sekmesi (ai-usage.view; Admin örtük olarak sahip). Seçilen dönemin toplamları ve
- * gün/tür/sağlayıcı/model kırılımı salt okunurdur. Tür: tahmin üretimi veya eksik oyuncu araması (Google araması sayısıyla). Asıl yetki kontrolü API'dedir (GET /api/ai-usage).
+ * AI kullanımı sekmesi (ai-usage.view; Admin örtük olarak sahip). Seçilen dönemin toplamları ve gün/tür/sağlayıcı/model kırılımı salt okunurdur. Tür: tahmin üretimi veya eksik oyuncu araması (Google araması sayısıyla). Asıl yetki kontrolü API'dedir (GET /api/ai-usage).
  * React karşılığı: frontend/src/components/admin/UsageTab.tsx
  */
 @Component({
@@ -56,8 +55,7 @@ export class UsageTab implements OnInit {
   }
 
   /*
-   * API-Football günlük istek kotası: kalan %20'ye inince uyarı, bitince "doldu" (backend aynı eşikle günde bir kez
-   * mail atar: OddsProvider:QuotaWarnPercent).
+   * API-Football günlük istek kotası: kalan %20'ye inince uyarı, bitince "doldu" (backend aynı eşikle günde bir kez mail atar: OddsProvider:QuotaWarnPercent).
    */
   protected quotaLevel(q: ApiFootballQuota): 'ok' | 'near' | 'full' {
     return q.remaining <= 0 ? 'full' : q.remaining * 100 <= q.limit * 20 ? 'near' : 'ok';

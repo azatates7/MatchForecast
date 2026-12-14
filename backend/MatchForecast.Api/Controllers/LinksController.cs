@@ -15,10 +15,8 @@ namespace MatchForecast.Api.Controllers;
  * Dış bağlantılar.
  * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla
  *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam);
- *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json,
- *   ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
- *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir
- *   (açık yönlendirme yok), tek indeksli okuma yapar.
+ *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json, ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
+ *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
  */
 [ApiController]
@@ -69,8 +67,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
 
     /*
      * Ad anahtarı eşit ya da onunla başlayan kulüpler (indeksli LIKE 'key%'); seçim PickTeam'de.
-     * Tam eşleşen önce, sonra Transfermarkt numarası küçükten büyüğe sıralanıp sınırlanır: aday 200'den fazlaysa bile
-     * PickTeam'in aradığı kulüpler (tam eşleşen, numarası en küçük) listede kalır ve sonuç her seferinde aynı olur.
+     * Tam eşleşen önce, sonra Transfermarkt numarası küçükten büyüğe sıralanıp sınırlanır: aday 200'den fazlaysa bile PickTeam'in aradığı kulüpler (tam eşleşen, numarası en küçük) listede kalır ve sonuç her seferinde aynı olur.
      * (Sırasız Take EF Core'da RowLimitingOperationWithoutOrderByWarning uyarısı verir.)
      */
     private async Task<(int TransfermarktId, string Name)?> FindTeamByKeyAsync(string key, CancellationToken ct)

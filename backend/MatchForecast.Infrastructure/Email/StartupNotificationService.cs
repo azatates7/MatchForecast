@@ -11,16 +11,13 @@ namespace MatchForecast.Infrastructure.Email;
 /*
  * Uygulama her başladığında yöneticiye "uygulama başlatıldı" maili gönderir.
  *
- * Neden ApplicationStarted beklenir ? Hosted service'ler Kestrel portu dinlemeye başlamadan önce çalışır. Mail hemen
- * atılsaydı, port çakışması gibi bir nedenle uygulama başlarken çökse bile "başlatıldı" maili gitmiş olurdu.
+ * Neden ApplicationStarted beklenir ? Hosted service'ler Kestrel portu dinlemeye başlamadan önce çalışır. Mail hemen atılsaydı, port çakışması gibi bir nedenle uygulama başlarken çökse bile "başlatıldı" maili gitmiş olurdu.
  * ApplicationStarted, sunucu istek kabul etmeye hazır olduğunda tetiklenir; ayrıca dinlenen adresler (URL) o anda bellidir.
  *
  * Gönderim hatası uygulamayı durdurmaz, sadece loglanır: SMTP sorunu yüzünden API'nin kapanması istenmez.
  * Mail EmailErrorNotifier'ın kuyruğuna değil doğrudan IEmailSender'a gider; o kuyruk hata bildirimleri ve throttle için.
  *
- * TraceId: açılış "app.startup" izi olarak kaydedilir (OpenTelemetry açıksa Grafana → Explore → Traces'te bulunur) ve aynı
- * değer mailde ve log satırında yer alır; hata maillerindeki TraceId gibi log dosyasında aranabilir. OTel kapalıyken iz
- * oluşmaz, yalnızca rastgele bir kimlik üretilip mail ve log ile eşleştirilir.
+ * TraceId: açılış "app.startup" izi olarak kaydedilir (OpenTelemetry açıksa Grafana → Explore → Traces'te bulunur) ve aynı değer mailde ve log satırında yer alır; hata maillerindeki TraceId gibi log dosyasında aranabilir. OTel kapalıyken iz oluşmaz, yalnızca rastgele bir kimlik üretilip mail ve log ile eşleştirilir.
  */
 public sealed class StartupNotificationService(
     IEmailSender emailSender,

@@ -11,11 +11,9 @@ public interface IAppSettingsCrypto
 
 /*
  * AES-256-GCM. Şifreli metin = base64(nonce[12] + tag[16] + şifreli veri). Her şifrelemede yeni rastgele nonce kullanılır;
- * aynı değer iki kez şifrelense de farklı çıktı üretir. GCM bütünlüğü de doğrular: DB'deki şifreli değer elle bozulursa
- * çözme hata verir, sessizce yanlış değer okunmaz.
+ * aynı değer iki kez şifrelense de farklı çıktı üretir. GCM bütünlüğü de doğrular: DB'deki şifreli değer elle bozulursa çözme hata verir, sessizce yanlış değer okunmaz.
  *
- * Anahtar veritabanında DEĞİL, ortam değişkeninde / user-secrets'ta durur (AppSettings:EncryptionKey). Anahtar DB'de
- * olsaydı, DB'yi ele geçiren biri şifreli değerleri de çözebilirdi.
+ * Anahtar veritabanında DEĞİL, ortam değişkeninde / user-secrets'ta durur (AppSettings:EncryptionKey). Anahtar DB'de olsaydı, DB'yi ele geçiren biri şifreli değerleri de çözebilirdi.
  */
 public sealed class AesGcmAppSettingsCrypto : IAppSettingsCrypto
 {

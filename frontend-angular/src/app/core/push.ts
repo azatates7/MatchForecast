@@ -1,15 +1,10 @@
 import { getPushPublicKey, savePushSubscription } from './api'
 
 /*
- * Web Push aboneliği (favori maç bildirimleri). Saf tarayıcı kodu; React ve Angular aynı dosyayı kullanır
- * (frontend/src/Push.ts = frontend-angular/src/app/core/push.ts). Bildirimi gösteren service worker: public/sw.js.
- * - Yıldıza ilk dokunuşta çağrılır (izin penceresi kullanıcı etkileşimiyle açılmalı). VAPID anahtarı girişten sonra
- *   önceden alınır (loadPushKey) ki izin isteği anahtar beklenirken etkileşim süresini kaçırmasın (Safari).
- * - iPhone / iPad: push yalnızca ana ekrana eklenmiş sitede (iOS 16.4+) çalışır; iOS cihazın tarayıcı sekmesinde 'ios'
- *   döner ve arayüz ana ekrana ekleme notunu gösterir. iOS olmayan cihazda bu not hiç çıkmaz (isIosDevice).
- * - Sonuç: 'enabled' (bu çağrıda abone olundu), 'active' (bu oturumda zaten abone; not gösterilmez), 'disabled' (sunucuda
- *   push kapalı, not gösterilmez), 'ios', 'unsupported', 'denied' (izin reddedildi), 'dismissed' (izin penceresi
- *   kapatıldı), 'failed'.
+ * Web Push aboneliği (favori maç bildirimleri). Saf tarayıcı kodu; React ve Angular aynı dosyayı kullanır (frontend/src/Push.ts = frontend-angular/src/app/core/push.ts). Bildirimi gösteren service worker: public/sw.js.
+ * - Yıldıza ilk dokunuşta çağrılır (izin penceresi kullanıcı etkileşimiyle açılmalı). VAPID anahtarı girişten sonra önceden alınır (loadPushKey) ki izin isteği anahtar beklenirken etkileşim süresini kaçırmasın (Safari).
+ * - iPhone / iPad: push yalnızca ana ekrana eklenmiş sitede (iOS 16.4+) çalışır; iOS cihazın tarayıcı sekmesinde 'ios' döner ve arayüz ana ekrana ekleme notunu gösterir. iOS olmayan cihazda bu not hiç çıkmaz (isIosDevice).
+ * - Sonuç: 'enabled' (bu çağrıda abone olundu), 'active' (bu oturumda zaten abone; not gösterilmez), 'disabled' (sunucuda push kapalı, not gösterilmez), 'ios', 'unsupported', 'denied' (izin reddedildi), 'dismissed' (izin penceresi kapatıldı), 'failed'.
  */
 export type PushSetup = 'enabled' | 'active' | 'disabled' | 'ios' | 'unsupported' | 'denied' | 'dismissed' | 'failed'
 

@@ -6,8 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Services.Settings;
 
 /*
- * Ayarları veritabanından (app_settings) yükler. Servisler kaydedilmeden ÖNCE çalışır; böylece IOptions sınıfları ve
- * ValidateOnStart kontrolleri değişmeden DB'deki değerleri görür, yeni eklenen ayarlar için yeniden başlatma gerekmez.
+ * Ayarları veritabanından (app_settings) yükler. Servisler kaydedilmeden ÖNCE çalışır; böylece IOptions sınıfları ve ValidateOnStart kontrolleri değişmeden DB'deki değerleri görür, yeni eklenen ayarlar için yeniden başlatma gerekmez.
  *
  * Ortamdan (env / user-secrets) yalnızca iki değer okunur, çünkü ikisi de DB'ye bağlanmadan / DB'yi okumadan önce gerekir:
  *   - ConnectionStrings:Supabase  -> veritabanı bağlantısı (şifre dahil)
@@ -40,7 +39,9 @@ public static class DatabaseSettings
         "Push:PrivateKey"
     };
 
-    /// <summary>Ayarları DB'den configuration'a ekler. Atlandıysa (bağlantı yok, testler, dotnet ef) null döner.</summary>
+    /// <summary>
+    /// Ayarları DB'den configuration'a ekler. Atlandıysa (bağlantı yok, testler, dotnet ef) null döner.
+    /// </summary>
     public static async Task<IAppSettingsCrypto?> LoadAsync(WebApplicationBuilder builder, NLog.Logger logger)
     {
         // dotnet ef (migrations add vb.) Program.cs'i çalıştırır; o sırada DB'ye bağlanılmamalı ve migration uygulanmamalı.

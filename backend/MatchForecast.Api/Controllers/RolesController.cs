@@ -115,7 +115,9 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
         return NoContent();
     }
 
-    /// <summary>Rolün yetkilerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).</summary>
+    /// <summary>
+    /// Rolün yetkilerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).
+    /// </summary>
     [RequirePermission(PermissionKeys.RolesManage)]
     [HttpPut("{id:int}/permissions")]
     public async Task<IActionResult> SetPermissions(int id, RolePermissionsRequest request, CancellationToken ct)

@@ -17,8 +17,7 @@ const GROUP_LABEL: Record<AccuracyGroupKey, MessageKey> = {
 
 /*
  * Tahmin isabeti sekmesi (accuracy.view; Admin örtük olarak sahip). Salt okunur; hesap API'dedir (GET /api/accuracy).
- * Özet kartları, kalibrasyon (güven aralığına göre gerçekleşme), tahmin türü kırılımı, eksik oyuncu bilgisinin etkisi
- * ve son değerlendirilen maçlar. React karşılığı: frontend/src/components/admin/AccuracyTab.tsx
+ * Özet kartları, kalibrasyon (güven aralığına göre gerçekleşme), tahmin türü kırılımı, eksik oyuncu bilgisinin etkisi ve son değerlendirilen maçlar. React karşılığı: frontend/src/components/admin/AccuracyTab.tsx
  */
 @Component({
   selector: 'app-accuracy-tab',

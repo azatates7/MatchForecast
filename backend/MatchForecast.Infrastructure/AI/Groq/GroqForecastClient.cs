@@ -8,13 +8,9 @@ namespace MatchForecast.Infrastructure.AI.Groq;
 
 /*
  * Groq istemcisi (OpenAI uyumlu Chat Completions: POST {BaseUrl}chat/completions); Ai:Provider "Groq" olduğunda kullanılır.
- * - response_format json_object: model geçerli JSON döndürmeye zorlanır (Ollama'daki format="json" karşılığı). Groq bu
- *   modda mesajlarda "JSON" kelimesini ister; tahmin ve ikinci yarı prompt'ları bunu zaten içerir.
- * - Ücretsiz katman sınırları model başınadır (ör. gpt-oss-120b: dakikada 8K, günde 200K token). Aşılınca 429 döner ve
- *   AiUpstreamError "kota dolu" mesajını gösterir. Dakikalık sınıra istenen en yüksek çıktı da sayıldığı için
- *   Ai:Groq:MaxTokens ile Ai:MaxTokens'tan bağımsız (daha düşük) tutulur.
- * - gpt-oss modelleri düşünür; Ai:Groq:ThinkingLevel reasoning_effort olarak gönderilir (low / medium / high; "minimal"
- *   low sayılır). Bu parametreyi desteklemeyen modellere (ör. llama) gönderilmez, yoksa Groq 400 döner.
+ * - response_format json_object: model geçerli JSON döndürmeye zorlanır (Ollama'daki format="json" karşılığı). Groq bu modda mesajlarda "JSON" kelimesini ister; tahmin ve ikinci yarı prompt'ları bunu zaten içerir.
+ * - Ücretsiz katman sınırları model başınadır (ör. gpt-oss-120b: dakikada 8K, günde 200K token). Aşılınca 429 döner ve AiUpstreamError "kota dolu" mesajını gösterir. Dakikalık sınıra istenen en yüksek çıktı da sayıldığı için Ai:Groq:MaxTokens ile Ai:MaxTokens'tan bağımsız (daha düşük) tutulur.
+ * - gpt-oss modelleri düşünür; Ai:Groq:ThinkingLevel reasoning_effort olarak gönderilir (low / medium / high; "minimal" low sayılır). Bu parametreyi desteklemeyen modellere (ör. llama) gönderilmez, yoksa Groq 400 döner.
  */
 public sealed class GroqForecastClient(
     HttpClient http,

@@ -1,12 +1,13 @@
 namespace MatchForecast.Models.Response;
 
 /// <summary>
-/// Şifre (veya Google) doğru ama hesapta iki adımlı doğrulama açık: token yerine bu döner. Kod POST /api/auth/2fa ile
-/// TwoFactorToken'la birlikte gönderilir. TwoFactorToken kısa ömürlüdür (Auth:TwoFactorChallengeMinutes).
+/// Şifre (veya Google) doğru ama hesapta iki adımlı doğrulama açık: token yerine bu döner. Kod POST /api/auth/2fa ile TwoFactorToken'la birlikte gönderilir. TwoFactorToken kısa ömürlüdür (Auth:TwoFactorChallengeMinutes).
 /// </summary>
 public sealed record TwoFactorChallengeResponse(bool TwoFactorRequired, string TwoFactorToken, DateTimeOffset ExpiresAt);
 
-/// <summary>GET /api/me/2fa: açık mı ve kalan kurtarma kodu sayısı.</summary>
+/// <summary>
+/// GET /api/me/2fa: açık mı ve kalan kurtarma kodu sayısı.
+/// </summary>
 public sealed record TwoFactorStatusResponse(bool Enabled, int RecoveryCodesLeft);
 
 /// <summary>
@@ -15,5 +16,7 @@ public sealed record TwoFactorStatusResponse(bool Enabled, int RecoveryCodesLeft
 /// </summary>
 public sealed record TwoFactorSetupResponse(string Secret, string OtpAuthUri, string QrCodePng);
 
-/// <summary>Kurtarma kodları: yalnızca bir kez gösterilir, sunucuda yalnızca hash'leri tutulur.</summary>
+/// <summary>
+/// Kurtarma kodları: yalnızca bir kez gösterilir, sunucuda yalnızca hash'leri tutulur.
+/// </summary>
 public sealed record TwoFactorRecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);

@@ -7,8 +7,7 @@ namespace MatchForecast.Infrastructure.Email;
 
 /*
  * System.Net.Mail ile SMTP gönderimi; ek NuGet paketi gerektirmez.
- * Gmail'in 587 portu STARTTLS kullanır ve SmtpClient bunu EnableSsl=true ile destekler. 465 portu (implicit TLS)
- * SmtpClient tarafından desteklenmez; o port gerekirse MailKit'e geçilmelidir.
+ * Gmail'in 587 portu STARTTLS kullanır ve SmtpClient bunu EnableSsl=true ile destekler. 465 portu (implicit TLS) SmtpClient tarafından desteklenmez; o port gerekirse MailKit'e geçilmelidir.
  * SmtpClient thread-safe değildir ve aynı anda tek gönderim yapabilir; bu yüzden her gönderimde yenisi oluşturulur.
  */
 public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
@@ -41,9 +40,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
         };
 
         /*
-         * SmtpClient.Timeout yalnızca senkron Send'e uygulanır; SendMailAsync onu yok sayar. Süre burada token ile uygulanır,
-         * yoksa SMTP sunucusu cevap vermediğinde gönderim (ve kayıttaki "Doğrulama kodu gönder" isteği) TCP zaman aşımına
-         * kadar asılı kalır. Süre dolunca TimeoutException: çağıran onu "gönderilemedi" olarak işler, istek iptali sanmaz.
+         * SmtpClient.Timeout yalnızca senkron Send'e uygulanır; SendMailAsync onu yok sayar. Süre burada token ile uygulanır, yoksa SMTP sunucusu cevap vermediğinde gönderim (ve kayıttaki "Doğrulama kodu gönder" isteği) TCP zaman aşımına kadar asılı kalır. Süre dolunca TimeoutException: çağıran onu "gönderilemedi" olarak işler, istek iptali sanmaz.
          */
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(_opt.TimeoutSeconds));

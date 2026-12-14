@@ -3,8 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, iosBrowser, type IosBrowser, isStandalone, snoozeInstall } from '../core/home';
 
 /*
- * "Ana ekrana ekle" önerisi (core/home kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iPhone
- * ve iPad'de tarayıcıya göre (Safari, Chrome, diğerleri) Paylaş → Ana Ekrana Ekle adımı yazılır (iosBrowser). "Şimdi değil" 30 gün gizler. React karşılığı: InstallPrompt.tsx
+ * "Ana ekrana ekle" önerisi (core/home kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iPhone ve iPad'de tarayıcıya göre (Safari, Chrome, diğerleri) Paylaş → Ana Ekrana Ekle adımı yazılır (iosBrowser). "Şimdi değil" 30 gün gizler. React karşılığı: InstallPrompt.tsx
  */
 @Component({
   selector: 'app-install-prompt',

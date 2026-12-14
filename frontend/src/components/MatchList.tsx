@@ -32,8 +32,7 @@ interface Props {
   /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
   outcomes?: ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>
   /**
-   * Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; Home.leagueOpen). onToggleLeague yoksa başlık
-   * düz metindir, ligler hep açıktır.
+   * Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; Home.leagueOpen). onToggleLeague yoksa başlık düz metindir, ligler hep açıktır.
    */
   collapsedLeagues?: ReadonlySet<string>
   /** Kullanıcının favori ligleri ("Ülke / Lig"): listede önce gelir ve açık başlar; favori varsa diğer ligler katlı başlar. */
@@ -44,8 +43,7 @@ interface Props {
 }
 
 /*
- * Dünden devam eden maç: başlama günü listenin gününden önce (backend MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken
- * ekler). Başlama saati API'den İstanbul ofsetiyle gelir ("2026-12-08T23:00:00+03:00"), ilk 10 karakter günüdür.
+ * Dünden devam eden maç: başlama günü listenin gününden önce (backend MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken ekler). Başlama saati API'den İstanbul ofsetiyle gelir ("2026-12-08T23:00:00+03:00"), ilk 10 karakter günüdür.
  * Satırda başlama saati yerine canlı dakika / İY zaten gösterilir; bitince bir sonraki yenilemede listeden düşer.
  */
 const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(0, 10) < day
@@ -73,8 +71,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   if (error) return <p className="note note-error">{error}</p>
   if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
 
-  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur. Dünden devam eden maçı
-  // olan lig her şeyin üstüne alınır (sıralama kararlı: diğer ligler kendi sırasında kalır).
+  // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur. Dünden devam eden maçı olan lig her şeyin üstüne alınır (sıralama kararlı: diğer ligler kendi sırasında kalır).
   // Dünden devam eden maçların ligi en üstte, sonra favori ligler.
   const groups = groupByLeague(matches)
     .sort(favoriteLeaguesFirst(favoriteLeagues))

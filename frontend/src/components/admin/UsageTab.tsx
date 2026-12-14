@@ -51,8 +51,7 @@ function ApiFootballQuotaLine({ quota }: { quota: ApiFootballQuota | null }) {
 }
 
 /*
- * API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur): toplamlar, uç noktaya ve güne göre sayılar, son
- * istekler (hatalılar kırmızı, API'nin "errors" metniyle). Kota bilgisinin (yukarıda) ayrıntısıdır.
+ * API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur): toplamlar, uç noktaya ve güne göre sayılar, son istekler (hatalılar kırmızı, API'nin "errors" metniyle). Kota bilgisinin (yukarıda) ayrıntısıdır.
  */
 function ApiFootballRequestsSection({ data }: { data: ApiFootballRequests }) {
   const { t, locale } = useI18n()

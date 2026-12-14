@@ -11,8 +11,7 @@ namespace MatchForecast.Api.Services.Accuracy;
 
 /*
  * Tahmini yapılmış ve bitmiş olması gereken maçların sonucunu toplar (match_results), isabet raporu bunu kullanır.
- * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler
- *   (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
+ * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı,
  *   "NS") kaydedilmez, sonraki turda tekrar sorulur.
@@ -123,8 +122,7 @@ public sealed class ResultSettlementWorker(
             }
 
             // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu.
-            // Toplu güncelleme yerine yükle-değiştir: testlerdeki InMemory sağlayıcı ExecuteUpdate desteklemez; maç başına
-            // satır sayısı (üretim sayısı) küçüktür.
+            // Toplu güncelleme yerine yükle-değiştir: testlerdeki InMemory sağlayıcı ExecuteUpdate desteklemez; maç başına satır sayısı (üretim sayısı) küçüktür.
             var settled = db.ChangeTracker.Entries<MatchResult>().Where(e => e.State == EntityState.Added).Select(e => e.Entity)
                 .ToDictionary(x => x.FixtureId);
             if (settled.Count > 0)

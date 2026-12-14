@@ -2,8 +2,7 @@ namespace MatchForecast.Models.Response;
 
 /// <summary>
 /// Kafka DLQ (kalıcı olarak işlenemeyen tahmin mesajları) raporu. Enabled=false: Kafka kapalı, liste boş.
-/// Total: DLQ'da saklanan mesaj sayısı (panelden silinenler hariç); Pending: henüz yeniden işlenmemiş olanlar. Messages en yeni önce, en fazla
-/// MaxMessages kadar (Truncated=true ise daha eski kayıtlar listede yok).
+/// Total: DLQ'da saklanan mesaj sayısı (panelden silinenler hariç); Pending: henüz yeniden işlenmemiş olanlar. Messages en yeni önce, en fazla MaxMessages kadar (Truncated=true ise daha eski kayıtlar listede yok).
 /// </summary>
 public sealed record KafkaDlqReportResponse(
     bool Enabled,
@@ -28,8 +27,12 @@ public sealed record KafkaDlqMessageResponse(
     string? Preview,
     DateTimeOffset? ReplayedAt);
 
-/// <summary>"Tümünü sil" sonucu: Kafka'dan kalıcı olarak silinen kayıt sayısı.</summary>
+/// <summary>
+/// "Tümünü sil" sonucu: Kafka'dan kalıcı olarak silinen kayıt sayısı.
+/// </summary>
 public sealed record KafkaDlqPurgeResponse(int Deleted);
 
-/// <summary>Yeniden işleme sonucu: ana topic'e geri gönderilen, zaten işlenmiş olduğu için atlanan ve gönderilemeyen mesaj sayıları.</summary>
+/// <summary>
+/// Yeniden işleme sonucu: ana topic'e geri gönderilen, zaten işlenmiş olduğu için atlanan ve gönderilemeyen mesaj sayıları.
+/// </summary>
 public sealed record KafkaDlqReplayResponse(int Replayed, int Skipped, int Failed);

@@ -37,8 +37,7 @@ try
     builder.AddTelemetry();
 
     /*
-     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün
-     * builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
+     * Ayarlar veritabanından (app_settings) yüklenir; servis kayıtlarından ÖNCE olmalı ki aşağıdaki bütün builder.Configuration okumaları ve IOptions bağlamaları DB değerlerini görsün. Migration da burada uygulanır.
      * Ortamdan yalnızca ConnectionStrings:Supabase ve AppSettings:EncryptionKey okunur (bkz. DatabaseSettings).
      */
     var settingsCrypto = await DatabaseSettings.LoadAsync(builder, logger);
@@ -98,8 +97,7 @@ try
         // İkinci yarı analizi zamanlanmaz; admin panelinden elle başlatılır (JobsController). Eski kayıt varsa silinir.
         recurring.RemoveIfExists(HalfTimeAnalysisJob.JobId);
 
-        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa
-        // alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).
+        // Transfermarkt eşleştirmesi hiç içe aktarılmadıysa ya da eski biçimdeyse (kulüp ad anahtarı yok) açılışta kuyruğa alınır; sonrasında elle (POST api/admin/links/transfermarkt/import).
         if (app.Services.GetRequiredService<IOptions<TransfermarktOptions>>().Value.ImportOnStartup)
         {
             try

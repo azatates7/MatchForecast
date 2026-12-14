@@ -8,8 +8,7 @@ namespace MatchForecast.Api.Services.Security;
 /*
  * Yetki (permission) tabanlı yetkilendirme.
  * - Endpoint'e [RequirePermission(PermissionKeys.UsersManage)] yazılır; birden fazla anahtar verilirse BİRİ yeterlidir.
- * - Policy adı "perm:{anahtar}" (veya "perm:a|b"); PermissionPolicyProvider bu adları çalışma anında policy'ye çevirir,
- *   yani yeni bir yetki için Program.cs'e kayıt eklemek gerekmez.
+ * - Policy adı "perm:{anahtar}" (veya "perm:a|b"); PermissionPolicyProvider bu adları çalışma anında policy'ye çevirir, yani yeni bir yetki için Program.cs'e kayıt eklemek gerekmez.
  * - Kontrol token'daki "perm" claim'lerine bakar; Admin rolü her yetkiye (sonradan eklenenler dahil) sahiptir.
  * - Admin için 2FA zorunlu: "mfa" claim'i olmayan Admin token'ı (zorunluluk öncesi üretilmiş) hiçbir yetki vermez.
  */

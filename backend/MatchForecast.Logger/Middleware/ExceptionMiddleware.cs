@@ -57,10 +57,7 @@ public class ExceptionMiddleware
             }
 
             /*
-             * Yalnızca 5xx hatalarda yöneticiye e-posta gider: dış servis (API-Football, AI) hataları ForecastException
-             * ile 502/503/504, beklenmeyen hatalar 500 döner. 404 (maç yok) ve 401 gibi istemci kaynaklı durumlar
-             * bildirim gerektirmez; aksi halde gelen kutusu gürültüyle dolar. IErrorNotifier kayıtlı değilse çağrı atlanır,
-             * Smtp:Enabled=false ise Notify hiçbir şey yapmaz.
+             * Yalnızca 5xx hatalarda yöneticiye e-posta gider: dış servis (API-Football, AI) hataları ForecastException ile 502/503/504, beklenmeyen hatalar 500 döner. 404 (maç yok) ve 401 gibi istemci kaynaklı durumlar bildirim gerektirmez; aksi halde gelen kutusu gürültüyle dolar. IErrorNotifier kayıtlı değilse çağrı atlanır, Smtp:Enabled=false ise Notify hiçbir şey yapmaz.
              */
             if (status >= StatusCodes.Status500InternalServerError)
                 NotifyAdmin(context, ex, status, detail);

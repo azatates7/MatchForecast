@@ -129,8 +129,7 @@ public static class ForecastPrompt
 
     /*
      * Ör: "Stat: RAMS Park (Istanbul)" ve
-     * "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur."
-     * Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
+     * "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur." Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
      */
     private static void AppendVenueAndWeather(StringBuilder sb, MatchSummary match, MatchWeather? weather)
     {
@@ -314,8 +313,7 @@ public static class ForecastPrompt
     }
 
     /*
-     * Sonraki maç (maçın önceliği) ve rotasyon (resmi 11'de olmayan düzenli oyuncular), kodda hesaplanır. Bilgisi olmayan takım
-     * yazılmaz; hiçbirinde yoksa satır eklenmez. Ör:
+     * Sonraki maç (maçın önceliği) ve rotasyon (resmi 11'de olmayan düzenli oyuncular), kodda hesaplanır. Bilgisi olmayan takım yazılmaz; hiçbirinde yoksa satır eklenmez. Ör:
      * "Sonraki maç (bu maçtan sonra): Sunderland 3 gün sonra Premier League, rakip Newcastle (deplasman); AC Milan 4 gün sonra Serie A."
      * "Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): Sunderland 6 oyuncu (Roefs, Xhaka, ...); AC Milan yok."
      */
@@ -390,9 +388,7 @@ public static class ForecastPrompt
     /*
      * Hakemin bu sezonki maçları (API-Football) ve bu maçın türündeki tutumu. Ör:
      * "Hakemin bu sezonki maçları (Süper Lig): 11 maç; maç başına 2,7 gol, 4,2 sarı, 0,18 kırmızı, 0,36 penaltı.
-     *  Bu maç güçlü – zayıf takım maçı. Hakemin bu türdeki 5 maçında güçlü (üst) takım: 4 galibiyet, 1 beraberlik,
-     *  0 mağlubiyet; maç başı sarı kart üst takım 1,4 – alt takım 2,6; penaltı üst takım 2 – alt takım 0."
-     * Güçlü takım: ligin büyükleri ya da UEFA / FIFA sıralamasının ilk 20'si; zayıf: küme hattı ya da sıralamada 150'den sonra.
+     *  Bu maç güçlü – zayıf takım maçı. Hakemin bu türdeki 5 maçında güçlü (üst) takım: 4 galibiyet, 1 beraberlik, 0 mağlubiyet; maç başı sarı kart üst takım 1,4 – alt takım 2,6; penaltı üst takım 2 – alt takım 0." Güçlü takım: ligin büyükleri ya da UEFA / FIFA sıralamasının ilk 20'si; zayıf: küme hattı ya da sıralamada 150'den sonra.
      */
     private static void AppendRefereeRecord(StringBuilder sb, RefereeRecord? record)
     {

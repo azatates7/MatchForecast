@@ -5,9 +5,7 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Maç öncesi yenilemede (resmi 11'le) tahminin değişip değişmediği: maç sonu favorisi (1 / X / 2) ya da onunla uyumlu en olası
- * skor değiştiyse "değişti" sayılır. Skor seçimi ekrandakiyle aynıdır (frontend periodSummaries): olası skorlardan favori
- * sonuçla uyumlu ilki, yoksa ilki. Değiştiyse favori maçı takip edenlere bildirim gider (PreMatchRefreshJob).
+ * Maç öncesi yenilemede (resmi 11'le) tahminin değişip değişmediği: maç sonu favorisi (1 / X / 2) ya da onunla uyumlu en olası skor değiştiyse "değişti" sayılır. Skor seçimi ekrandakiyle aynıdır (frontend periodSummaries): olası skorlardan favori sonuçla uyumlu ilki, yoksa ilki. Değiştiyse favori maçı takip edenlere bildirim gider (PreMatchRefreshJob).
  */
 public static class ForecastChange
 {

@@ -16,8 +16,7 @@
 }
 
 /*
- * Karanlık tema <html data-theme="dark"> ile açılır. İlk değeri public/boot.js atar (kayıtlı seçim, yoksa sistem
- * tercihi); üst bardaki tema düğmesi değiştirir ve localStorage'a kaydeder.
+ * Karanlık tema <html data-theme="dark"> ile açılır. İlk değeri public/boot.js atar (kayıtlı seçim, yoksa sistem tercihi); üst bardaki tema düğmesi değiştirir ve localStorage'a kaydeder.
  */
 :root[data-theme="dark"] {
   --paper: #0f1a22;
@@ -120,8 +119,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .date-nav .date-text { padding: 0.35rem 0.7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); white-space: nowrap; }
 
 /*
- * Misafir + o gün maç yok: aranacak bir şey olmadığı için arama kutusu gizlidir. Telefonda "Bir maç seçin" ekranı yerine
- * liste paneli (misafir notu + "maç yok" metni + tarih) doğrudan sayfada görünür; çekmece düğmeleri gizlenir.
+ * Misafir + o gün maç yok: aranacak bir şey olmadığı için arama kutusu gizlidir. Telefonda "Bir maç seçin" ekranı yerine liste paneli (misafir notu + "maç yok" metni + tarih) doğrudan sayfada görünür; çekmece düğmeleri gizlenir.
  */
 @media (max-width: 760px) {
   .layout.guest-empty .fixtures {
@@ -632,8 +630,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /*
  * Tahmin paneli: tek sütun (bölümler alt alta: özet, maç bağlamı, hakem, eksikler, sonuç, seçenekler, istatistikler).
- * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda
- * daha fazlası görünsün.
+ * Geniş ekranda sağdaki boşluk da kullanılır: içerik en fazla 76rem; seçenekler iki sütuna geçer ki ilk ekranda daha fazlası görünsün.
  */
 .forecast { max-width: 76rem; }
 
@@ -641,8 +638,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 
 /*
- * Maç başlığı (Maçkolik tarzı): iki yanda logo + lig sırası, takım adı, teknik direktör ve son 5 maç; ortada saat ve gün
- * (canlıda skor). Takım adı dışındaki her şey seçilemez: başlık kopyalanınca yalnızca "Coventry 23:00 Ipswich" gelir.
+ * Maç başlığı (Maçkolik tarzı): iki yanda logo + lig sırası, takım adı, teknik direktör ve son 5 maç; ortada saat ve gün (canlıda skor). Takım adı dışındaki her şey seçilemez: başlık kopyalanınca yalnızca "Coventry 23:00 Ipswich" gelir.
  */
 .fixture-board { margin: 0.6rem 0 1.25rem; max-width: 46rem; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 1rem; font-weight: 400; }
 .fixture-side { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; min-width: 0; }
@@ -1158,8 +1154,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .form-result.is-D { background: var(--line); color: var(--ink); }
 .form-result.is-L { background: var(--danger); color: #fff; }
 /*
- * Form rozetinin ipucu: rakip, skor, tarih, saha, turnuva (data-tip; satırlar \n). Fareyle üzerine gelince ya da dokununca
- * (rozet odaklanabilir) rozetin üstünde açılır.
+ * Form rozetinin ipucu: rakip, skor, tarih, saha, turnuva (data-tip; satırlar \n). Fareyle üzerine gelince ya da dokununca (rozet odaklanabilir) rozetin üstünde açılır.
  */
 .form-result[data-tip] { position: relative; cursor: default; }
 .form-result[data-tip]:hover::after, .form-result[data-tip]:focus::after {
@@ -1452,8 +1447,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 /*
- * Ana sayfa sağ paneli (maç seçilmemişken; HomePanel / home-panel): nasıl çalışır adımları, öne çıkan maç kartları ve
- * isabet şeridi. Mobilde adımlar gizlenir (panel listenin altına iner, kartlar öne çıksın).
+ * Ana sayfa sağ paneli (maç seçilmemişken; HomePanel / home-panel): nasıl çalışır adımları, öne çıkan maç kartları ve isabet şeridi. Mobilde adımlar gizlenir (panel listenin altına iner, kartlar öne çıksın).
  */
 .home { display: grid; gap: 1.75rem; max-width: 64rem; }
 .home .empty { padding-top: 0; }
@@ -1641,8 +1635,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .rating-motm-inline { flex: none; color: #f2b705; font-size: 0.95rem; line-height: 1; }
 
 /*
- * Öne çıkan tahmin + "Neden bu tahmin ?" tek kartta (özetin altında; paylaşılan alan): solda en güçlü tahmin, olasılık halkası
- * ve muhtemel skor, sağda simgeli en belirgin 3 bilgi; Paylaş kartın başlık satırında. Dar ekranda alt alta.
+ * Öne çıkan tahmin + "Neden bu tahmin ?" tek kartta (özetin altında; paylaşılan alan): solda en güçlü tahmin, olasılık halkası ve muhtemel skor, sağda simgeli en belirgin 3 bilgi; Paylaş kartın başlık satırında. Dar ekranda alt alta.
  */
 .highlight {
   display: grid; grid-template-columns: minmax(15rem, 0.85fr) 1.15fr; margin: -0.5rem 0 1.5rem;
@@ -1702,8 +1695,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .forecast-foot { flex-wrap: wrap; gap: 0.5rem; }
   .forecast-actions { margin-left: 0; }
   /*
-   * Maç bağlamı: tablo karta sığar. Sabit sütun düzeni (etiket %26, takımlar eşit), etiketler ve uzun metinler satır kırar,
-   * form rozetleri gerekirse iki satıra iner; kadro değeri açıklaması da sarılır.
+   * Maç bağlamı: tablo karta sığar. Sabit sütun düzeni (etiket %26, takımlar eşit), etiketler ve uzun metinler satır kırar, form rozetleri gerekirse iki satıra iner; kadro değeri açıklaması da sarılır.
    */
   .context-card { grid-template-columns: minmax(0, 1fr); padding: 0.75rem 0.7rem; }
   .context-table { table-layout: fixed; font-size: 0.86rem; }
@@ -1723,8 +1715,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .share-btn svg { width: 1rem; height: 1rem; }
 
 /*
- * Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; açık başlar. Başlık tıklanabilir bir kart gibi
- * görünür; en sağdaki ok açıkken yukarı, kapalıyken aşağı bakar (yalnızca CSS, [open]).
+ * Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; açık başlar. Başlık tıklanabilir bir kart gibi görünür; en sağdaki ok açıkken yukarı, kapalıyken aşağı bakar (yalnızca CSS, [open]).
  */
 .forecast-details { margin: 0 0 1rem; }
 .forecast-details > summary {
@@ -1826,9 +1817,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 /*
- * Üst bar: Canlı ve ★ favori kısayolları, zil ve baş harfli hesap düğmesi (hepsi aynı yükseklikte). Hesap menüsü (ad / e-posta,
- * Yönetim, dil, tema, çıkış) düğmeye tıklanınca açılır: masaüstünde düğmenin altında, telefonda (≤ 760px) alttan panel
- * (bildirim paneliyle aynı yerleşim). Arka plana tıklamak, Esc ya da menüdeki bir eylem menüyü kapatır.
+ * Üst bar: Canlı ve ★ favori kısayolları, zil ve baş harfli hesap düğmesi (hepsi aynı yükseklikte). Hesap menüsü (ad / e-posta, Yönetim, dil, tema, çıkış) düğmeye tıklanınca açılır: masaüstünde düğmenin altında, telefonda (≤ 760px) alttan panel (bildirim paneliyle aynı yerleşim). Arka plana tıklamak, Esc ya da menüdeki bir eylem menüyü kapatır.
  */
 .topbar .cache-actions > .cache-btn, .topbar .notify-btn, .top-chip { height: 2.3rem; }
 .topbar .notify-btn { width: 2.3rem; }
@@ -1898,8 +1887,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .tz-note { margin: 0 0 0.75rem; font-size: 0.8rem; color: var(--muted); }
 
 /*
- * Sabit maç başlığı: sayfadaki maç başlığı ekrandan çıkınca takımlar ve saat / skor görünür. Telefonda ekranın üstünde
- * (maç listesi çekmecesinin altında kalır); geniş masaüstünde sabit üst barın ortasında, logo ile kısayollar arasında.
+ * Sabit maç başlığı: sayfadaki maç başlığı ekrandan çıkınca takımlar ve saat / skor görünür. Telefonda ekranın üstünde (maç listesi çekmecesinin altında kalır); geniş masaüstünde sabit üst barın ortasında, logo ile kısayollar arasında.
  */
 .fixture-sticky { display: none; }
 @media (min-width: 1100px) {
@@ -1924,8 +1912,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-sticky-center strong { font-size: 1.05rem; }
 .fixture-sticky-center small { display: block; color: var(--muted); font-size: 0.7rem; font-weight: 500; }
 /*
- * Telefonda kayma animasyonu yok: başlık kaydırmanın ilk pikselinde gelip gittiği için hafif kaydırmalarda animasyon yarıda
- * kalıp çubuk üstten kesik görünüyordu. Anında görünür / gizlenir.
+ * Telefonda kayma animasyonu yok: başlık kaydırmanın ilk pikselinde gelip gittiği için hafif kaydırmalarda animasyon yarıda kalıp çubuk üstten kesik görünüyordu. Anında görünür / gizlenir.
  */
 @media (prefers-reduced-motion: reduce) { .fixture-sticky { animation: none; } }
 .fixture-sticky-logo {

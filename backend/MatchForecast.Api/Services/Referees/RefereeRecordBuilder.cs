@@ -6,16 +6,11 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Referees;
 
 /*
- * Hakemin bu sezon bu ligde yönettiği maçların maç türüne göre özeti: büyük maç (güçlü – güçlü), güçlü – orta, güçlü – zayıf,
- * orta – orta, orta – zayıf, zayıf – zayıf.
- * - Kaynak yalnızca API-Football: ligin sezon maçları (hakem adı, skor; lig başına 12 saatte tek istek) ve hakemin son
- *   MaxFixtures maçının olayları (kart, penaltı; maç başına 30 gün önbellek, 20'şerli tek istek). AI çağrılmaz.
+ * Hakemin bu sezon bu ligde yönettiği maçların maç türüne göre özeti: büyük maç (güçlü – güçlü), güçlü – orta, güçlü – zayıf, orta – orta, orta – zayıf, zayıf – zayıf.
+ * - Kaynak yalnızca API-Football: ligin sezon maçları (hakem adı, skor; lig başına 12 saatte tek istek) ve hakemin son MaxFixtures maçının olayları (kart, penaltı; maç başına 30 gün önbellek, 20'şerli tek istek). AI çağrılmaz.
  * - Hakem adı eşleşmesi: soyadı aynı ve ilk adın baş harfi aynı ("Fatih Tokail" ~ "F. Tokail"); aksan / büyük harf yok sayılır.
- * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp
- *   sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen
- *   takımın maçı yalnızca "tümü"nde sayılır.
- * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı
- *   hakemin güçlü / zayıf takıma tutumunu gösterir.
+ * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen takımın maçı yalnızca "tümü"nde sayılır.
+ * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı hakemin güçlü / zayıf takıma tutumunu gösterir.
  */
 public static class RefereeRecordBuilder
 {

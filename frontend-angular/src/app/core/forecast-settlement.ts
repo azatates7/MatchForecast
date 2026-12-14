@@ -6,9 +6,7 @@ import { isFinished } from './match-status';
 import type { MatchSettlement, MatchSummary, SettledPick } from './types';
 
 /*
- * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı
- * kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta,
- * skor henüz yokken ya da istek başarısızsa bölüm görünmez. Yükleme yalnızca maç ya da "bitmiş" değişince yeniden başlar.
+ * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta, skor henüz yokken ya da istek başarısızsa bölüm görünmez. Yükleme yalnızca maç ya da "bitmiş" değişince yeniden başlar.
  * React karşılığı: frontend/src/components/ForecastSettlement.tsx
  */
 @Component({

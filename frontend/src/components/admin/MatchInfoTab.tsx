@@ -7,9 +7,7 @@ import { ActionStatus, useAction } from './AdminUI'
 
 /*
  * Yönetim → Maç bilgileri (matches.manage). Maç numarası ya da bağlantısıyla maç getirilir; yayıncı kanalı elle düzeltilir.
- * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu
- * geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya
- * (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir. Angular karşılığı: admin-match-info-tab.ts
+ * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir. Angular karşılığı: admin-match-info-tab.ts
  */
 export default function MatchInfoTab() {
   const { t, locale } = useI18n()

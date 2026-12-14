@@ -15,34 +15,24 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Gece maç analizi (Hangfire recurring job; çalışma saatleri panelden, varsayılan her gün 23:45, İstanbul saati).
- * - Hedef gün (MatchDay.Target): 23:00'ten sonraki çalışma ERTESİ günün maçlarını hazırlar (23:45 → yarın), önceki
- *   çalışmalar (elle dahil) bugünü. Bugünün seçimi ve önbelleği 00:00'a kadar dokunulmadan kalır; yeni seçim ertesi günün
- *   listesidir (JobRunStore.LatestPickedAsync penceresi).
- * - Ortak maç: hedef maçın önbellekte daha önceki bir tahmini varsa (ör. kullanıcı açtığı için maçtan önceki günün ön
- *   bilgisiyle üretilmiş) ve maç günü araması (Ready) ile üretilmemişse silinip maç günü verisiyle yeniden üretilir.
- * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden
- *   DailyForecast:PopularCount (20) maç.
+ * - Hedef gün (MatchDay.Target): 23:00'ten sonraki çalışma ERTESİ günün maçlarını hazırlar (23:45 → yarın), önceki çalışmalar (elle dahil) bugünü. Bugünün seçimi ve önbelleği 00:00'a kadar dokunulmadan kalır; yeni seçim ertesi günün listesidir (JobRunStore.LatestPickedAsync penceresi).
+ * - Ortak maç: hedef maçın önbellekte daha önceki bir tahmini varsa (ör. kullanıcı açtığı için maçtan önceki günün ön bilgisiyle üretilmiş) ve maç günü araması (Ready) ile üretilmemişse silinip maç günü verisiyle yeniden üretilir.
+ * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden DailyForecast:PopularCount (20) maç.
  *   popular_teams tablosundaki takımların maçları da (hazırlık hariç) lig ne olursa olsun alınır, kontenjana sayılmaz.
  *   Tablo her çalışmada okunur; panelden eklenen takım bir sonraki çalışmada geçerlidir.
  *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
- *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç
- *   yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
- * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç
- *   listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
+ *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
+ * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
  * - force=false (zamanlanmış çalışma): önbellekte olan maç atlanır, AI çağrılmaz.
- *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar),
- *   sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın
- *   yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
+ *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar), sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
  * - Çalışma saatleri admin panelinden yönetilir, günde birden fazla kez çalışabilir (DailyForecastSchedule).
  * - triggeredBy: elle başlatanın kullanıcı adı; zamanlanmış çalışmada null. İlerlemede ve son çalışma özetinde gösterilir.
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
  * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
- *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer
- *   tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
- * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore)
- *   yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
+ *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
+ * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore) yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
@@ -111,8 +101,7 @@ public sealed class DailyForecastJob(
 
             /*
              * Gün içinde yeniden çalışmada başlamış / bitmiş maçlar hedefe girmez; günün önceki seçimindeki bu maçlar
-             * "Günün popüler maçları"ndan düşmesin diye korunur (sonra eklenir). Artık uygun olmayanları (listeden çıkarılan
-             * lig / takım) okuma tarafı süzer (MatchesController.PickedAsync).
+             * "Günün popüler maçları"ndan düşmesin diye korunur (sonra eklenir). Artık uygun olmayanları (listeden çıkarılan lig / takım) okuma tarafı süzer (MatchesController.PickedAsync).
              */
             var earlier = await runs.LatestPickedAsync(today, ct);
             picked.AddRange(earlier.Where(id => !picked.Contains(id)));
@@ -129,8 +118,7 @@ public sealed class DailyForecastJob(
     }
 
     /*
-     * Önbellekte maç günü verisiyle (eksik oyuncu raporu Ready) üretilmiş tahmin var mı. Yoksa ve eski bir tahmin
-     * (ön bilgi / eksiksiz) duruyorsa silinir: maç günü araması ve resmi kadro bilgisiyle yeniden üretilir (ortak maç).
+     * Önbellekte maç günü verisiyle (eksik oyuncu raporu Ready) üretilmiş tahmin var mı. Yoksa ve eski bir tahmin (ön bilgi / eksiksiz) duruyorsa silinir: maç günü araması ve resmi kadro bilgisiyle yeniden üretilir (ortak maç).
      * Önbellek okunamazsa (Redis hatası) yok sayılır, tahmin üretilir.
      */
     private async Task<bool> IsMatchDayForecastCachedAsync(int fixtureId)
@@ -150,16 +138,13 @@ public sealed class DailyForecastJob(
         return false;
     }
 
-    // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca
-    // başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine
-    // göre), sonra popüler ligler (lig sırası, sonra başlama saati).
+    // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine göre), sonra popüler ligler (lig sırası, sonra başlama saati).
     public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount,
         IReadOnlySet<int>? popularTeams = null, DateTimeOffset? now = null)
     {
         /*
          * Analizi hâlâ açık maçlar alınır: başlamamış maçlar ve devam eden maçlar (60. dakikaya kadar, devre arası dahil).
-         * Biten, iptal edilen, kesilen ya da 60. dakikayı geçen maç alınmaz (ForecastService.ClosedReason, ekrandaki kuralla
-         * aynı). now verilmezse yalnızca duruma bakılır (başlama anındaki gibi değerlendirilir).
+         * Biten, iptal edilen, kesilen ya da 60. dakikayı geçen maç alınmaz (ForecastService.ClosedReason, ekrandaki kuralla aynı). now verilmezse yalnızca duruma bakılır (başlama anındaki gibi değerlendirilir).
          */
         var upcoming = all
             .Where(m => IstanbulTime.LocalDate(m.Kickoff) == day)
@@ -177,24 +162,20 @@ public sealed class DailyForecastJob(
     }
 
     /*
-     * Kontenjansız alınan maç: Süper Lig, Türkiye Kupası ya da popüler takımın maçı (lig popüler olmasa da; hazırlık maçı
-     * hariç). Popüler takımlar kontenjana sayılmaz, Süper Lig gibi saat sırasıyla alınır.
+     * Kontenjansız alınan maç: Süper Lig, Türkiye Kupası ya da popüler takımın maçı (lig popüler olmasa da; hazırlık maçı hariç). Popüler takımlar kontenjana sayılmaz, Süper Lig gibi saat sırasıyla alınır.
      */
     public static bool IsDomestic(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
         GuestAccess.IsAllowed(m) || PopularLeagues.IsTurkishCup(m) || HasPopularTeam(m, popularTeams);
 
     /*
      * Günün (İstanbul saatiyle) kontenjansız maçları, başlama saatine göre; durumdan bağımsız (başlamamış, devam eden, biten).
-     * "Günün popüler maçları"na seçimde olmasalar da eklenir (MatchesController.PickedAsync): gece işi başlamış maçı
-     * hedeflemez, tahmini üretilemeyen maç da seçime yazılmaz.
+     * "Günün popüler maçları"na seçimde olmasalar da eklenir (MatchesController.PickedAsync): gece işi başlamış maçı hedeflemez, tahmini üretilemeyen maç da seçime yazılmaz.
      */
     public static IEnumerable<MatchSummary> DomesticOfDay(IEnumerable<MatchSummary> matches, DateOnly day, IReadOnlySet<int>? popularTeams) =>
         matches.Where(m => IstanbulTime.LocalDate(m.Kickoff) == day && IsDomestic(m, popularTeams)).OrderBy(m => m.Kickoff);
 
     /*
-     * Gece yarısını geçip hâlâ süren dünkü maçlar (MatchDay.WithCarryOverAsync listenin başına ekler), popülerlik şartını
-     * (IsEligible) sağlayanlar. "Günün popüler maçları"na dünün seçiminde olmasalar da eklenir: kontenjan dışında kalmış
-     * popüler lig maçı ya da tahmini üretilemediği için seçime yazılmamış Süper Lig maçı da ertesi gün listeden düşmesin.
+     * Gece yarısını geçip hâlâ süren dünkü maçlar (MatchDay.WithCarryOverAsync listenin başına ekler), popülerlik şartını (IsEligible) sağlayanlar. "Günün popüler maçları"na dünün seçiminde olmasalar da eklenir: kontenjan dışında kalmış popüler lig maçı ya da tahmini üretilemediği için seçime yazılmamış Süper Lig maçı da ertesi gün listeden düşmesin.
      */
     public static IEnumerable<MatchSummary> CarriedOverOfDay(IEnumerable<MatchSummary> matches, DateOnly day, IReadOnlySet<int>? popularTeams) =>
         matches.Where(m => IstanbulTime.LocalDate(m.Kickoff) < day && IsEligible(m, popularTeams));
@@ -207,8 +188,7 @@ public sealed class DailyForecastJob(
 
     /*
      * Maç bugünkü kurallarla gece işine girebilir mi (kontenjan hariç): kontenjansız maç ya da PopularLeagues'te olan lig.
-     * Kayıtlı seçim okunurken kullanılır: PopularLeagues'ten çıkarılan lig ya da listeden silinen popüler takımın maçı,
-     * iş yeniden çalışmadan "Günün popüler maçları" ve öne çıkan maçlardan düşer.
+     * Kayıtlı seçim okunurken kullanılır: PopularLeagues'ten çıkarılan lig ya da listeden silinen popüler takımın maçı, iş yeniden çalışmadan "Günün popüler maçları" ve öne çıkan maçlardan düşer.
      */
     public static bool IsEligible(MatchSummary m, IReadOnlySet<int>? popularTeams) =>
         IsDomestic(m, popularTeams) || PopularLeagues.Rank(m) is not null;

@@ -31,39 +31,24 @@ public interface IAbsenceResearcher
 /*
  * Maç günü, Gemini'nin Google araması (tools: google_search) ile iki takımın eksik oyuncularını çıkarır.
  * - Maç gününe Absences:PreliminaryDaysAhead günden fazla varsa arama yapılmaz ("Pending").
- * - Bu aralıktaysa şu ana kadar açıklananlar taranır ("Preliminary", ön bilgi). Ön bilgi ayrı anahtarla
- *   Absences:PreliminaryCacheHours (en geç maç gününün başına) kadar önbellekte kalır, sonra yeniden taranır; maç günü
- *   ayrıca taranır ("Ready"). Kadro, ceza ve UEFA listesi bilgisi maç gününe doğru netleştiği için ön bilgi kesin sayılmaz.
+ * - Bu aralıktaysa şu ana kadar açıklananlar taranır ("Preliminary", ön bilgi). Ön bilgi ayrı anahtarla Absences:PreliminaryCacheHours (en geç maç gününün başına) kadar önbellekte kalır, sonra yeniden taranır; maç günü ayrıca taranır ("Ready"). Kadro, ceza ve UEFA listesi bilgisi maç gününe doğru netleştiği için ön bilgi kesin sayılmaz.
  * - Kaynakta açıkça yazmayan oyuncu eklenmez; kesinleşmeyen her durum "Doubtful" (şüpheli) olarak yazılır.
- * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca
- *   eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer. Önbellekteki rapor her
- *   okunuşta API'nin güncel listesiyle tamamlanır (SupplementAsync): arama günde bir yapılsa da sonradan açıklanan ceza görünür.
- * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11
- *   oluşturulur (RecentLineups).
+ * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer. Önbellekteki rapor her okunuşta API'nin güncel listesiyle tamamlanır (SupplementAsync): arama günde bir yapılsa da sonradan açıklanan ceza görünür.
+ * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11 oluşturulur (RecentLineups).
  * - Sonuç Absences:CacheMinutes kadar önbellekte kalır; başarısız deneme 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
  * - Fail-open: kapalı, anahtar yok, ücretsiz katman (400), kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
  * - Her gerçek arama (önbellekten gelmeyen) AI kullanım raporuna (ai_usages, Purpose=Absences) token ve sorgu sayısıyla yazılır.
  * - Absences:MonthlySearchLimit: bu ayki sorgu sayısı sınıra ulaştıysa arama yapılmaz ("Unavailable"), ay başında açılır.
- * - Kaynaklar: Google'ın döndürdüğü arama kaynakları (groundingChunks); Gemini bazen bunları göndermediği için yoksa
- *   modelin cevabına yazdığı adresler açılabilir olduğu denetlenerek kullanılır (ISourceLinkChecker).
- * - Hakem: aynı aramada (ek maliyet yok) atanan hakem ve kart eğilimi istenir. API-Football hakemi biliyorsa (MatchSummary.Referee)
- *   ad oradan verilir ve ekranda o ad gösterilir; modelin bulduğu hakem farklı kişiyse istatistikleri kullanılmaz.
- *   Hakem bulunamazsa Referee null'dır; makul aralık dışındaki sayılar atılır. Hakem kısmı ayrıştırılamazsa eksik oyuncu
- *   listesi yine kullanılır.
- * - Form: aynı aramada yalnızca son 5 maç ve önceki maç istenir (API-Football'un verisi yoksa yedek; ForecastService
- *   API'den gelenle değiştirir). Lig sırası ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir
- *   (StandingsForm); xG ve PPDA kaldırıldı. Hiç verisi olmayan takım listeye girmez. Ayrıştırılamazsa form boş kalır,
- *   eksik oyuncu ve hakem bilgisi yine kullanılır.
- * - Dinlenme: aynı aramada her takımın bir önceki resmi maçının tarihi ve turnuvası istenir (ek maliyet yok). Gün farkı
- *   modele bırakılmaz, prompt hazırlanırken kodda hesaplanır; maçtan sonraki veya 30 günden eski tarih atılır.
+ * - Kaynaklar: Google'ın döndürdüğü arama kaynakları (groundingChunks); Gemini bazen bunları göndermediği için yoksa modelin cevabına yazdığı adresler açılabilir olduğu denetlenerek kullanılır (ISourceLinkChecker).
+ * - Hakem: aynı aramada (ek maliyet yok) atanan hakem ve kart eğilimi istenir. API-Football hakemi biliyorsa (MatchSummary.Referee) ad oradan verilir ve ekranda o ad gösterilir; modelin bulduğu hakem farklı kişiyse istatistikleri kullanılmaz.
+ *   Hakem bulunamazsa Referee null'dır; makul aralık dışındaki sayılar atılır. Hakem kısmı ayrıştırılamazsa eksik oyuncu listesi yine kullanılır.
+ * - Form: aynı aramada yalnızca son 5 maç ve önceki maç istenir (API-Football'un verisi yoksa yedek; ForecastService API'den gelenle değiştirir). Lig sırası ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir (StandingsForm); xG ve PPDA kaldırıldı. Hiç verisi olmayan takım listeye girmez. Ayrıştırılamazsa form boş kalır, eksik oyuncu ve hakem bilgisi yine kullanılır.
+ * - Dinlenme: aynı aramada her takımın bir önceki resmi maçının tarihi ve turnuvası istenir (ek maliyet yok). Gün farkı modele bırakılmaz, prompt hazırlanırken kodda hesaplanır; maçtan sonraki veya 30 günden eski tarih atılır.
  * - Kadro: arama öncesi iki takımın kadrosu (API-Football /players/squads, takım başına haftada bir istek) prompt'a
- *   "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir
- *   (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata)
- *   liste eskisi gibi yalnızca adla döner (fail-open).
+ *   "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata) liste eskisi gibi yalnızca adla döner (fail-open).
  * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır;
  *   oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
- *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için
- *   prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
+ *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
  */
 /// <summary>
 /// Maçın eksik oyuncularını, hakemini, formunu ve muhtemel 11'lerini Gemini'nin Google aramasıyla tek istekte araştırır.
@@ -101,8 +86,7 @@ public sealed class GeminiAbsenceResearcher(
     private const int RecentLineupMatches = 3;
 
     /*
-     * Yedek muhtemel 11 için en fazla bu kadar son maça bakılır: alt liglerde ve kupada API-Football her maçın 11'ini vermez
-     * (ya da eksik verir). Yalnızca son 3 maça bakılınca 11'i olmayan maçlar yüzünden takımın hiç muhtemel 11'i çıkmıyordu.
+     * Yedek muhtemel 11 için en fazla bu kadar son maça bakılır: alt liglerde ve kupada API-Football her maçın 11'ini vermez (ya da eksik verir). Yalnızca son 3 maça bakılınca 11'i olmayan maçlar yüzünden takımın hiç muhtemel 11'i çıkmıyordu.
      * Bitmiş maçın 11'i uzun önbelleklenir; ek istek takım başına bir kez yapılır.
      */
     private const int RecentLineupScan = 6;

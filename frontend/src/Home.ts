@@ -3,8 +3,7 @@ import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
 import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSettlement, MatchSummary, SettledOutcome, SettledPick } from './types'
 
 /*
- * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve
- * Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
+ * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
  */
 export const FEATURED_COUNT = 6
 
@@ -19,11 +18,7 @@ export interface FeaturedCard {
 }
 
 /*
- * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar. Popüler takımlar listesindeki
- * (PopularTeams) bir takımın maçı her zaman önce seçilir (popular), sonra büyüklüğe göre (backend'in
- * verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig; eşitse erken başlayan), en fazla FEATURED_COUNT; seçilenler
- * başlama saatine göre gösterilir (sol üstten sağ alta artan, eşitse büyük maç önce). Biten / 60. dakikayı geçen maç kartta
- * gösterilmez (tıklanınca analiz açılmaz).
+ * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar. Popüler takımlar listesindeki (PopularTeams) bir takımın maçı her zaman önce seçilir (popular), sonra büyüklüğe göre (backend'in verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig; eşitse erken başlayan), en fazla FEATURED_COUNT; seçilenler başlama saatine göre gösterilir (sol üstten sağ alta artan, eşitse büyük maç önce). Biten / 60. dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
  */
 export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
@@ -62,8 +57,7 @@ export function initialsHue(name: string): number {
 }
 
 /*
- * Maç listesinde başlığına tıklanarak açılıp katlanan ligler artık hatırlanmaz (yalnızca sayfa açıkken geçerli): her açılışta
- * kural aynı olsun (favori lig yoksa hepsi açık, varsa favoriler açık). Eski sürümün tarayıcıda bıraktığı kayıt silinir.
+ * Maç listesinde başlığına tıklanarak açılıp katlanan ligler artık hatırlanmaz (yalnızca sayfa açıkken geçerli): her açılışta kural aynı olsun (favori lig yoksa hepsi açık, varsa favoriler açık). Eski sürümün tarayıcıda bıraktığı kayıt silinir.
  */
 export function forgetCollapsedLeagues(): void {
   try {
@@ -75,8 +69,7 @@ export function forgetCollapsedLeagues(): void {
 
 /*
  * Ligin listede açık olup olmadığı: listede favori lig yoksa hepsi açık başlar; varsa favoriler açık, diğerleri katlı başlar.
- * favorites yalnızca listede görünen favori ligler olmalı (listedFavorites): o gün maçı olmayan favori lig yüzünden bütün
- * ligler katlanmasın. Kullanıcının başlığa tıklayıp değiştirdiği lig (toggled) varsayılanın tersidir.
+ * favorites yalnızca listede görünen favori ligler olmalı (listedFavorites): o gün maçı olmayan favori lig yüzünden bütün ligler katlanmasın. Kullanıcının başlığa tıklayıp değiştirdiği lig (toggled) varsayılanın tersidir.
  */
 export const listedFavorites = (favorites: readonly string[], leagues: readonly string[]) =>
   favorites.filter(f => leagues.includes(f))
@@ -93,9 +86,7 @@ export const accuracyRate = (s: AccuracySummary | null): number | null =>
   s?.pickHitRate == null ? null : Math.round(s.pickHitRate)
 
 /*
- * Ana sayfadaki isabet kartının çizgisi (SVG path, width × height kutusunda). Gün sırası x, günlük oran y; oranı olmayan
- * (az tahminli) günde çizgi kesilir. Dikey ölçek verinin aralığına göre (en az 20 puanlık pencere) seçilir ki günlük
- * dalgalanma görünsün; kesin değerler aria etiketinde. Oranlı gün 2'den azsa null (çizgi gösterilmez).
+ * Ana sayfadaki isabet kartının çizgisi (SVG path, width × height kutusunda). Gün sırası x, günlük oran y; oranı olmayan (az tahminli) günde çizgi kesilir. Dikey ölçek verinin aralığına göre (en az 20 puanlık pencere) seçilir ki günlük dalgalanma görünsün; kesin değerler aria etiketinde. Oranlı gün 2'den azsa null (çizgi gösterilmez).
  * Her parçanın başında "h0": tek günlük parça da yuvarlak uçla nokta olarak görünür.
  */
 export function trendPath(daily: AccuracyDay[] | null | undefined, width: number, height: number): string | null {
@@ -143,8 +134,7 @@ export function settledOutcomeRows(s: MatchSettlement, homeTeam: string, awayTea
   return rows
 }
 
-// Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin
-// aria-label'da). Türkçe büyük harf ("i" → "İ").
+// Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin aria-label'da). Türkçe büyük harf ("i" → "İ").
 /*
  * Misafirin görebileceği ligin adı (API /api/me guestLeague: "Turkey / Süper Lig", Türkiye dışından "England / Premier League").
  * Eski API alanı göndermezse Süper Lig. Mesajlarda {league} olarak kullanılır.
@@ -185,10 +175,7 @@ export const APP_VERSION = '2.0.0'
 export const appVersionShort = APP_VERSION.split('.').slice(0, 2).join('.')
 
 /*
- * "Ana ekrana ekle" önerisi: uygulama ana ekrandan açılmamışsa (standalone değil) gösterilir. Android / masaüstü Chrome'da
- * tarayıcının kurulum penceresi (beforeinstallprompt) açılır; iOS Safari'de bu olay olmadığı için Paylaş → Ana Ekrana Ekle
- * adımı yazılır. "Şimdi değil" ya da kurulum sonrası INSTALL_SNOOZE_DAYS gün gösterilmez (yalnızca bu cihaz). Sayfa açılır
- * açılmaz değil, INSTALL_DELAY_MS sonra çıkar (ilk izlenimi bölmesin).
+ * "Ana ekrana ekle" önerisi: uygulama ana ekrandan açılmamışsa (standalone değil) gösterilir. Android / masaüstü Chrome'da tarayıcının kurulum penceresi (beforeinstallprompt) açılır; iOS Safari'de bu olay olmadığı için Paylaş → Ana Ekrana Ekle adımı yazılır. "Şimdi değil" ya da kurulum sonrası INSTALL_SNOOZE_DAYS gün gösterilmez (yalnızca bu cihaz). Sayfa açılır açılmaz değil, INSTALL_DELAY_MS sonra çıkar (ilk izlenimi bölmesin).
  */
 const INSTALL_SNOOZED_KEY = 'matchforecast.installSnoozedAt'
 export const INSTALL_SNOOZE_DAYS = 30
@@ -199,9 +186,7 @@ export const isStandalone = () =>
   || (globalThis.navigator as { standalone?: boolean } | undefined)?.standalone === true
 
 /*
- * iPhone / iPad tarayıcısı: iOS sitelerin kurulum penceresini açmasına izin vermez (beforeinstallprompt yok), kart adımları
- * yazar. Safari her sürümde ekler; Chrome, Edge, Firefox ve diğerleri iOS 16.4'ten beri Paylaş menüsünden ekleyebilir, daha
- * eski iOS'ta onlarda öneri gösterilmez (null). iPad masaüstü kimliği gönderir ("Macintosh" + dokunmatik).
+ * iPhone / iPad tarayıcısı: iOS sitelerin kurulum penceresini açmasına izin vermez (beforeinstallprompt yok), kart adımları yazar. Safari her sürümde ekler; Chrome, Edge, Firefox ve diğerleri iOS 16.4'ten beri Paylaş menüsünden ekleyebilir, daha eski iOS'ta onlarda öneri gösterilmez (null). iPad masaüstü kimliği gönderir ("Macintosh" + dokunmatik).
  * 'chrome': Paylaş simgesi adres çubuğunda; 'menu': Edge, Firefox ve diğerleri (menü → Paylaş).
  */
 export type IosBrowser = 'safari' | 'chrome' | 'menu'
@@ -251,10 +236,7 @@ export interface InstallPromptEvent extends Event {
 }
 
 /*
- * Doğrulama kodu alanının görünümü: her karakterin arasında ayraç, "1–2–3–4–5–6" (6 haneli e-posta / authenticator kodu)
- * veya "A–B–C–D–E–F–G–H" (8 karakterlik 2FA kurtarma kodu). Yazılan / yapıştırılan metindeki harf ve rakam dışındaki her şey
- * atılır, ayraç kendiliğinden eklenir. API'ye codeValue ile yalnızca harf ve rakamlar gönderilir (backend kurtarma kodunu
- * zaten bu şekilde normalleştirir). Uzun (kurtarma) kod alana sığsın diye daha küçük yazılır (isLongCode, .code-input.is-long).
+ * Doğrulama kodu alanının görünümü: her karakterin arasında ayraç, "1–2–3–4–5–6" (6 haneli e-posta / authenticator kodu) veya "A–B–C–D–E–F–G–H" (8 karakterlik 2FA kurtarma kodu). Yazılan / yapıştırılan metindeki harf ve rakam dışındaki her şey atılır, ayraç kendiliğinden eklenir. API'ye codeValue ile yalnızca harf ve rakamlar gönderilir (backend kurtarma kodunu zaten bu şekilde normalleştirir). Uzun (kurtarma) kod alana sığsın diye daha küçük yazılır (isLongCode, .code-input.is-long).
  */
 export const CODE_SEPARATOR = '–'
 
@@ -273,8 +255,7 @@ export const titleCase = (text: string, locale: string) =>
   text.replace(/(^|[\s,(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase(locale))
 
 /**
- * Gerçekleşme − ortalama güven (puan, bir ondalık); negatif = model fazla iddialı. 5 puandan büyük farklar renklenir
- * (acc-neg / acc-pos). Değerlerden biri yoksa null. Ana sayfadaki "Ortalamalar" tablosu ve yönetimdeki kalibrasyon için.
+ * Gerçekleşme − ortalama güven (puan, bir ondalık); negatif = model fazla iddialı. 5 puandan büyük farklar renklenir (acc-neg / acc-pos). Değerlerden biri yoksa null. Ana sayfadaki "Ortalamalar" tablosu ve yönetimdeki kalibrasyon için.
  */
 export function confidenceGap(hitRate: number | null, confidence: number | null): { gap: number; cls: '' | 'acc-neg' | 'acc-pos' } | null {
   if (hitRate === null || confidence === null) return null

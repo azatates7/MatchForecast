@@ -4,7 +4,9 @@ namespace MatchForecast.Infrastructure.AI;
 
 public interface IForecastAiClient
 {
-    /// <summary>Sistem ve kullanıcı prompt'unu gönderir; modelin düz metin cevabını ve token kullanımını döner.</summary>
+    /// <summary>
+    /// Sistem ve kullanıcı prompt'unu gönderir; modelin düz metin cevabını ve token kullanımını döner.
+    /// </summary>
     Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct);
 }
 

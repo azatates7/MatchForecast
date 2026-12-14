@@ -92,8 +92,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     }
 
     /*
-     * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı
-     * mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
+     * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
      */
     private async Task<bool> AddRequestAsync(ForecastRequestInfo request, int fixtureId, DateTimeOffset kickoff, ForecastRequestKind kind, CancellationToken ct)
     {

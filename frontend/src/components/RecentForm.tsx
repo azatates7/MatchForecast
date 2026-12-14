@@ -5,8 +5,7 @@ import { useI18n } from '../i18n/useI18n'
 import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from '../Absences'
 
 /*
- * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5
- * resmi maçı (tarih, saha, rakip, skor, sonuç); en eski üstte, en yeni en altta (form rozetleriyle aynı yön: eskiden yeniye). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
+ * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5 resmi maçı (tarih, saha, rakip, skor, sonuç); en eski üstte, en yeni en altta (form rozetleriyle aynı yön: eskiden yeniye). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
  * Angular karşılığı: recent-form.ts
  */
 export default function RecentForm({ matchId }: { matchId: number }) {

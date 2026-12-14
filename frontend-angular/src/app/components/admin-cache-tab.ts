@@ -4,8 +4,7 @@ import { clearCache } from '../core/api';
 import { idle, type ActionState } from './admin-action';
 
 /*
- * Önbellek sekmesi (cache.clear; Admin örtük olarak sahip): uygulamanın Redis'teki tüm kayıtlarını siler. Tüm kullanıcıları
- * etkiler ve ortak sınırı var (60 dk'da 2 kez), bu yüzden üst bar yerine burada ve onayla. Asıl kontrol API'dedir (DELETE /api/cache).
+ * Önbellek sekmesi (cache.clear; Admin örtük olarak sahip): uygulamanın Redis'teki tüm kayıtlarını siler. Tüm kullanıcıları etkiler ve ortak sınırı var (60 dk'da 2 kez), bu yüzden üst bar yerine burada ve onayla. Asıl kontrol API'dedir (DELETE /api/cache).
  * React karşılığı: frontend/src/components/admin/CacheTab.tsx
  */
 @Component({

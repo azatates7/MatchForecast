@@ -3,18 +3,14 @@ using MatchForecast.Models.Common;
 namespace MatchForecast.Models.Response;
 
 /*
- * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı)
- * web araması ile taranarak oluşturulur; elle girilmez.
+ * Bir maç için eksik oyuncu raporu. Maç günü resmi açıklamalar (kulüp, lig/federasyon, UEFA, basın toplantısı) web araması ile taranarak oluşturulur; elle girilmez.
  * State:
  *   - "Pending": maç gününe Absences:PreliminaryDaysAhead günden fazla var (veya ön bilgi kapalı); arama yapılmaz.
- *   - "Preliminary": maç günü değil; şu ana kadar açıklanan eksikler tarandı (ön bilgi). Günde bir yenilenir
- *     (Absences:PreliminaryCacheHours), maç günü ayrıca taranır ("Ready" olur); ekranda "maç günü yeniden kontrol
- *     edilecek" notu çıkar.
+ *   - "Preliminary": maç günü değil; şu ana kadar açıklanan eksikler tarandı (ön bilgi). Günde bir yenilenir (Absences:PreliminaryCacheHours), maç günü ayrıca taranır ("Ready" olur); ekranda "maç günü yeniden kontrol edilecek" notu çıkar.
  *   - "Ready": maç günü tarandı; Players boş olabilir (resmi açıklamada eksik bulunamadı).
  *   - "Unavailable": özellik kapalı ya da arama başarısız; model ve ekran bu konuda varsayım yapmaz.
  * Broadcast: maçı Türkiye'de yayınlayan kanal ("beIN SPORTS 1"); aynı aramada bulunur, emin olunmazsa null. Başlıkta gösterilir.
- * Referee: aynı aramada (ön bilgi veya maç günü) bulunan hakem bilgisi (ek arama yapılmaz). Bulunamadıysa null; o durumda ekranda
- * hakem bölümü ve prompt'ta hakem satırı olmaz. Sources her ikisinin kaynaklarını içerir.
+ * Referee: aynı aramada (ön bilgi veya maç günü) bulunan hakem bilgisi (ek arama yapılmaz). Bulunamadıysa null; o durumda ekranda hakem bölümü ve prompt'ta hakem satırı olmaz. Sources her ikisinin kaynaklarını içerir.
  * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz;
  * liste boşsa prompt'ta form satırı olmaz.
  * Lineups: aynı aramada bulunan basının muhtemel 11'leri (Kind = "Probable"); bulunamayan takım listede yer almaz.
@@ -70,12 +66,9 @@ public sealed record TeamAbsence(string Team, string Player, string Status, Loca
  * Ortalamalar maç başınadır; Matches bunların dayandığı maç sayısı (tercihen bu sezon, tüm organizasyonlar).
  * Strictness kodda sarı kart ortalamasından hesaplanır (modelin yorumuna bırakılmaz):
  *   "Strict" (>= 5.0 sarı), "Lenient" (< 3.5 sarı), arası "Balanced"; ortalama yoksa null.
- * Var / Avar: maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null. Yalnızca ekranda gösterilir,
- * tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
- * Photo / PhotoSource: hakem fotoğrafı ve Wikimedia Commons atıf sayfası; önbellekte saklanmaz, tahmin gösterilirken
- * eklenir (ForecastService.WithRefereePhotoAsync). Bulunamazsa null.
- * Country: hakemin ülkesinin bayrak kodu ("tr", "gb-eng"), web aramasından. Ekranda önce API-Football'daki ülke
- * (MatchSummary.RefereeCountry) kullanılır; API ülke vermezse bu.
+ * Var / Avar: maça atanan VAR ve yardımcı VAR (AVAR) hakemi; açıklanmadıysa null. Yalnızca ekranda gösterilir, tahmin isteğine eklenmez (VAR'ın tahmine etkisi küçük, istatistikleri düzenli yayınlanmıyor).
+ * Photo / PhotoSource: hakem fotoğrafı ve Wikimedia Commons atıf sayfası; önbellekte saklanmaz, tahmin gösterilirken eklenir (ForecastService.WithRefereePhotoAsync). Bulunamazsa null.
+ * Country: hakemin ülkesinin bayrak kodu ("tr", "gb-eng"), web aramasından. Ekranda önce API-Football'daki ülke (MatchSummary.RefereeCountry) kullanılır; API ülke vermezse bu.
  */
 public sealed record RefereeInfo(
     string Name,
@@ -108,30 +101,21 @@ public sealed record RefereeInfo(
 /*
  * Takımın bu sezonki güncel formu. Team dışındaki her alan bulunamadıysa null'dır (uydurulmaz).
  * - Last5: son 5 resmi maç, en yeni önce, W/D/L harfleriyle (ör. "WWDLW"). API-Football (RecentForm); yoksa Gemini.
- * - LeaguePosition ve Venue*: API-Football puan durumundan (StandingsForm): sıra ve bu maçtaki sahaya göre (ev sahibi
- *   için iç saha, deplasman takımı için deplasman) maç sayısı ile maç başına attığı / yediği gol. Tablo yoksa (kupa) null.
+ * - LeaguePosition ve Venue*: API-Football puan durumundan (StandingsForm): sıra ve bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç sayısı ile maç başına attığı / yediği gol. Tablo yoksa (kupa) null.
  * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
- *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce
- *   değilse atılır.
- * - SquadValueEur: kadronun toplam piyasa değeri (euro), statik dosyadan (SquadValues, Data/squad-values.json); takım dosyada
- *   yoksa null. Ekranda her ligde gösterilir, tahmin prompt'una yalnızca UEFA turnuvalarında girer.
+ *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
+ * - SquadValueEur: kadronun toplam piyasa değeri (euro), statik dosyadan (SquadValues, Data/squad-values.json); takım dosyada yoksa null. Ekranda her ligde gösterilir, tahmin prompt'una yalnızca UEFA turnuvalarında girer.
  * - Recent: Last5'in maçları (rakip, saha, skor; en yeni önce). API-Football (RecentForm); Gemini formunda ve eski kayıtlarda null.
  *   Prompt'ta harf dizisi yerine "G 3-1 Samsunspor (iç saha)" biçiminde yazılır.
- * - PreviousMeeting: eleme turunda iki takımın aynı turnuvadaki önceki karşılaşması (iki ayaklı eşleşmenin ilk maçı), takımın
- *   gözünden; yoksa null. Yalnızca ev sahibinin satırında doldurulur (prompt tek satır yazar).
+ * - PreviousMeeting: eleme turunda iki takımın aynı turnuvadaki önceki karşılaşması (iki ayaklı eşleşmenin ilk maçı), takımın gözünden; yoksa null. Yalnızca ev sahibinin satırında doldurulur (prompt tek satır yazar).
  * - Points / Played / PointsToLeader / RelegationMargin / Zone: puan durumundan motivasyon bilgisi (StandingsForm). RelegationMargin:
- *   takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre
- *   farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
- * - VenueForm: bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç öncesi son en çok 5
- *   maçın sonucu, en yeni önce (ör. "WWDW"). API-Football son 10 maçından; yoksa null.
- * - Streaks: maç öncesi seriler (üst üste galibiyet, yenilmezlik, gol atma, gol yememe, galibiyetsizlik, gol yeme). Son 10
- *   maçla sınırlıdır; skor bilinmiyorsa gol serileri 0.
+ *   takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
+ * - VenueForm: bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç öncesi son en çok 5 maçın sonucu, en yeni önce (ör. "WWDW"). API-Football son 10 maçından; yoksa null.
+ * - Streaks: maç öncesi seriler (üst üste galibiyet, yenilmezlik, gol atma, gol yememe, galibiyetsizlik, gol yeme). Son 10 maçla sınırlıdır; skor bilinmiyorsa gol serileri 0.
  * - KeyPlayers: bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve en golcüler; API-Football players).
  *   Gerekçe kartı kilit oyuncu eksiğini ve formdaki oyuncuyu bundan çıkarır. Yoksa null.
  * - NextMatch: takımın bu maçtan sonraki ilk resmi maçı (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir); yoksa null.
- * - RestedRegulars: resmi ilk 11 açıklandıysa, takımın sezonda düzenli ilk 11'de başlayan oyuncularından bu 11'de olmayan ve
- *   eksik listesinde de bulunmayanlar (dinlendirilmiş olabilir; RecentForm.RestedRegulars). Resmi 11 yoksa ya da düzenli
- *   oyuncular bilinmiyorsa null; boş liste "rotasyon yok" demektir.
+ * - RestedRegulars: resmi ilk 11 açıklandıysa, takımın sezonda düzenli ilk 11'de başlayan oyuncularından bu 11'de olmayan ve eksik listesinde de bulunmayanlar (dinlendirilmiş olabilir; RecentForm.RestedRegulars). Resmi 11 yoksa ya da düzenli oyuncular bilinmiyorsa null; boş liste "rotasyon yok" demektir.
  * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
  */
 public sealed record TeamForm(

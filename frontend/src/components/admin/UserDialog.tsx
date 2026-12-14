@@ -21,8 +21,7 @@ const idsOf = <T extends { id: number; name: string }>(all: T[], names: string[]
   all.filter(x => names.includes(x.name)).map(x => x.id)
 
 /*
- * Kullanıcı diyaloğu (native <dialog>; Esc ile kapanır). Yeni kullanıcıda yalnızca oluşturma formu vardır; oluşturulunca
- * aynı diyalog düzenleme moduna geçer ki rol ve grup hemen atanabilsin. Düzenlemede bölümler ayrı ayrı kaydedilir:
+ * Kullanıcı diyaloğu (native <dialog>; Esc ile kapanır). Yeni kullanıcıda yalnızca oluşturma formu vardır; oluşturulunca aynı diyalog düzenleme moduna geçer ki rol ve grup hemen atanabilsin. Düzenlemede bölümler ayrı ayrı kaydedilir:
  * profil, roller, gruplar, şifre, silme. users.manage yoksa her şey salt okunurdur (fieldset disabled, düğme yok).
  */
 export default function UserDialog({ me, user, roles, groups, canManage, onChanged, onCreated, onDeleted, onClose }: Props) {

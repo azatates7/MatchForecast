@@ -7,9 +7,7 @@ import { idle, runAction, type ActionState } from './admin-action';
 
 /*
  * Yönetim → Maç bilgileri (matches.manage). Maç numarası ya da bağlantısıyla maç getirilir; yayıncı kanalı elle düzeltilir.
- * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu
- * geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya
- * (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir.
+ * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir.
  * React karşılığı: frontend/src/components/admin/MatchInfoTab.tsx
  */
 @Component({

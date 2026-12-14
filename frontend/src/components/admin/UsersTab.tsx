@@ -11,8 +11,7 @@ interface Props {
 }
 
 /*
- * Kullanıcılar sekmesi (users.view). Değişiklik düğmeleri yalnızca users.manage yetkisiyle görünür; yetki yoksa
- * diyalog salt okunur açılır. Asıl kontrol API'dedir (kendini pasife alma, son Admin vb. kuralları API mesajıyla gösterilir).
+ * Kullanıcılar sekmesi (users.view). Değişiklik düğmeleri yalnızca users.manage yetkisiyle görünür; yetki yoksa diyalog salt okunur açılır. Asıl kontrol API'dedir (kendini pasife alma, son Admin vb. kuralları API mesajıyla gösterilir).
  * Roller ve gruplar diyalogda id ile atanır; liste bu yüzden rol ve grup listelerini de yükler.
  */
 export default function UsersTab({ me }: Props) {

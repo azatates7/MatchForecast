@@ -5,9 +5,7 @@ import type { GroupResponse, MeResponse, RoleResponse, UserResponse } from '../c
 import { GroupDialog } from './admin-group-dialog';
 
 /*
- * Gruplar sekmesi (groups.manage). Gruba verilen roller her üyeye geçer. Rol ve kullanıcı listeleri de yüklenir
- * (GET /api/roles ve /api/users groups.manage ile okunabilir). Admin rolü veren gruplarda silme / rol kaldırma /
- * üye çıkarma kuralları API'dedir (kendi Admin'liğini kaldırma, son Admin); mesajı diyalogda gösterilir.
+ * Gruplar sekmesi (groups.manage). Gruba verilen roller her üyeye geçer. Rol ve kullanıcı listeleri de yüklenir (GET /api/roles ve /api/users groups.manage ile okunabilir). Admin rolü veren gruplarda silme / rol kaldırma / üye çıkarma kuralları API'dedir (kendi Admin'liğini kaldırma, son Admin); mesajı diyalogda gösterilir.
  */
 @Component({
   selector: 'app-groups-tab',

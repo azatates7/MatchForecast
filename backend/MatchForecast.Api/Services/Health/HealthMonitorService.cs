@@ -47,10 +47,7 @@ public sealed class HealthStateTracker(int consecutiveChecks)
 }
 
 /*
- * Uygulama içi sağlık izleme: /healthz/ready kontrollerini (veritabanı, Redis, Kafka) düzenli çalıştırır, bir bileşen
- * bozulunca ve düzelince yöneticiye mail atar. Redis ve Kafka bozulduğunda site çalışmaya devam ettiği için (fallback)
- * dışarıdan izleme bunu fark etmez; bu servis tam olarak o durumu bildirir. Mail yalnızca durum değişince gider, aynı
- * sorun için tekrar etmez. Sunucu/container tamamen kapanırsa bu servis de çalışmaz (dış izleme gerekir).
+ * Uygulama içi sağlık izleme: /healthz/ready kontrollerini (veritabanı, Redis, Kafka) düzenli çalıştırır, bir bileşen bozulunca ve düzelince yöneticiye mail atar. Redis ve Kafka bozulduğunda site çalışmaya devam ettiği için (fallback) dışarıdan izleme bunu fark etmez; bu servis tam olarak o durumu bildirir. Mail yalnızca durum değişince gider, aynı sorun için tekrar etmez. Sunucu/container tamamen kapanırsa bu servis de çalışmaz (dış izleme gerekir).
  */
 public sealed class HealthMonitorService(
     HealthCheckService healthChecks,

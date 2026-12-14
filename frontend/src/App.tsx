@@ -27,8 +27,7 @@ import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userI
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 
-// Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için
-// kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
+// Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000
 // Ekrandaki dakika etiketinin güncellenme aralığı (ağ isteği yapmaz)
 const CLOCK_TICK_MS = 30_000
@@ -236,9 +235,7 @@ export default function App() {
   const lastListed = useRef<MatchSummary | null>(null)
 
   /*
-   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç
-   * aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa
-   * yenilenene kadar saat, skor ve dakika eski kalıyordu).
+   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa yenilenene kadar saat, skor ve dakika eski kalıyordu).
    */
   const hasLive = useMemo(
     () => matches.some(m => isLive(m) || (m.status === 'NS' && Date.parse(m.kickoff) <= now)) || (current !== null && isLive(current.match)),
@@ -286,8 +283,7 @@ export default function App() {
     [searched, leagues])
 
   const pickedCount = useMemo(() => filtered.filter(m => picked.has(m.id)).length, [filtered, picked])
-  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden
-  // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   const favoritesFilter = onlyFavorites && !restricted
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
   // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
@@ -310,8 +306,7 @@ export default function App() {
     return next
   })
 
-  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de
-  // görünsün. Ana sayfa kartları misafirde yine gizli (HomePanel showFeatured).
+  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de görünsün. Ana sayfa kartları misafirde yine gizli (HomePanel showFeatured).
   useEffect(() => {
     if (!loggedIn) {
       setFeatured([])
@@ -351,9 +346,7 @@ export default function App() {
   }
 
   /*
-   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
-   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Sonuç notu
-   * yalnızca kullanıcıya söylenecek bir şey varsa gösterilir (sunucuda push kapalıysa not yok).
+   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Sonuç notu yalnızca kullanıcıya söylenecek bir şey varsa gösterilir (sunucuda push kapalıysa not yok).
    */
   const toggleFavoriteMatch = (id: number) => {
     const wasFavorite = favoriteMatches.has(id)
@@ -373,8 +366,7 @@ export default function App() {
       })
     if (!wasFavorite)
       void enablePush(lang).then(result => {
-        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme
-        // isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
+        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
         if (PERMISSION_REFUSED.includes(result)) {
           setFavoriteMatches(prev => flip(prev, false))
           saved.then(() => removeFavoriteMatch(id)).then(ids => setFavoriteMatches(new Set(ids)), () => undefined)
@@ -391,8 +383,7 @@ export default function App() {
 
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
-  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti
-  // yeniden alınır, sayfa başa kayar.
+  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
   const goHome = (e: MouseEvent) => {
     e.preventDefault()
     if (!showAdmin && selectedId === null && routeMatchId === null && date === todayInIstanbul()) {
@@ -462,8 +453,7 @@ export default function App() {
   }
 
   /*
-   * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla
-   * gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
+   * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
    * Yönlendirmeden sonra ana sayfa kalır: tek maç otomatik açılmaz (guestRedirected).
    */
   const guestRedirected = useRef(false)
@@ -530,9 +520,7 @@ export default function App() {
   }
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
-   * kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç
-   * sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   const listed = matches.find(m => m.id === selectedId)
   useEffect(() => { if (listed) lastListed.current = listed }, [listed])
@@ -544,8 +532,7 @@ export default function App() {
   const selectedFresh = listed !== undefined || fromCurrent !== null || fromLastList !== null
   const selectedFetchedAt = !listed && fromCurrent ? fromCurrent.at : fetchedAt
 
-  // Listede olmayan maçın güncel durumu: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan
-  // bitmiş maç: analiz 409 döner, başlık bu sorguyla çizilir) sorulur; canlıyken dakikada bir yinelenir, bitince durur.
+  // Listede olmayan maçın güncel durumu: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç: analiz 409 döner, başlık bu sorguyla çizilir) sorulur; canlıyken dakikada bir yinelenir, bitince durur.
   const unlistedId = !listed && selectedId != null ? selectedId : null
   const knownKickoff = (fromLastList ?? fromForecast)?.kickoff
   const kickoffPassed = knownKickoff === undefined || Date.parse(knownKickoff) <= Date.now()

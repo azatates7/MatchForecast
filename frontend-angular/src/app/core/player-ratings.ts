@@ -7,11 +7,7 @@ import { isFinished, isLive } from '../core/match-status';
 import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../core/types';
 
 /*
- * Canlı ve bitmiş maçta oyuncu puanları (herkese açık, Maçkolik kadro görünümü gibi): takım başına saha (ilk 11 dizilişe göre,
- * kaleci üstte; puan rozeti adın altında) ve altında oyuna girenler (giriş sırasıyla). Diziliş yoksa ilk 11 de liste
- * (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç başlamadıysa istenmez; puan
- * yoksa ya da istek başarısızsa bölüm gizlenir. Liste yenilemesi aynı maçı yeni nesneyle getirse de yükleme yalnızca
- * maç, durum ya da canlıda maçın 5 dakikalık dilimi değişince yeniden başlar (API önbelleği 3 dk); canlıda not gösterilir.
+ * Canlı ve bitmiş maçta oyuncu puanları (herkese açık, Maçkolik kadro görünümü gibi): takım başına saha (ilk 11 dizilişe göre, kaleci üstte; puan rozeti adın altında) ve altında oyuna girenler (giriş sırasıyla). Diziliş yoksa ilk 11 de liste (kaleciden hücuma). Maçın oyuncusu ★. Oyuncu adı / fotoğrafı Transfermarkt'a gider. Maç başlamadıysa istenmez; puan yoksa ya da istek başarısızsa bölüm gizlenir. Liste yenilemesi aynı maçı yeni nesneyle getirse de yükleme yalnızca maç, durum ya da canlıda maçın 5 dakikalık dilimi değişince yeniden başlar (API önbelleği 3 dk); canlıda not gösterilir.
  * React karşılığı: frontend/src/components/PlayerRatings.tsx
  */
 @Component({

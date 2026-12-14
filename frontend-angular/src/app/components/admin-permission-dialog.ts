@@ -6,9 +6,7 @@ import type { PermissionResponse } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
- * Yetki diyaloğu (native <dialog>). Yeni yetkide anahtar + TR/EN ad + açıklama; oluşturulunca diyalog kapanır (rollere
- * atama Roller sekmesindedir). Düzenlemede sistem yetkisinin anahtarı kilitlidir ve silme bölümü yoktur; özel yetki
- * silinirken rollere yapılmış atamaları da kaldırılır.
+ * Yetki diyaloğu (native <dialog>). Yeni yetkide anahtar + TR/EN ad + açıklama; oluşturulunca diyalog kapanır (rollere atama Roller sekmesindedir). Düzenlemede sistem yetkisinin anahtarı kilitlidir ve silme bölümü yoktur; özel yetki silinirken rollere yapılmış atamaları da kaldırılır.
  */
 @Component({
   selector: 'app-permission-dialog',

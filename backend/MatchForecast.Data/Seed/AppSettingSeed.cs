@@ -6,10 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Data.Seed;
 
 /*
- * İlk değerler kod içine yazılmaz: çağıran, o anki configuration'dan (appsettings.json + user-secrets + env) okuduğu
- * değerleri verir. Böylece gizli değerler seed koduna, dolayısıyla repoya hiç girmez.
- * Yalnızca DB'de OLMAYAN anahtarlar eklenir; sonradan API ile güncellenmiş değerlere dokunulmaz. Boş değerler eklenmez
- * (ör. henüz girilmemiş bir API key); değer sonradan user-secrets/env'e girilip uygulama yeniden başlatılınca eklenir.
+ * İlk değerler kod içine yazılmaz: çağıran, o anki configuration'dan (appsettings.json + user-secrets + env) okuduğu değerleri verir. Böylece gizli değerler seed koduna, dolayısıyla repoya hiç girmez.
+ * Yalnızca DB'de OLMAYAN anahtarlar eklenir; sonradan API ile güncellenmiş değerlere dokunulmaz. Boş değerler eklenmez (ör. henüz girilmemiş bir API key); değer sonradan user-secrets/env'e girilip uygulama yeniden başlatılınca eklenir.
  */
 public static class AppSettingSeeder
 {

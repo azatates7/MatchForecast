@@ -14,8 +14,7 @@ export const parseMatchHash = (hash: string): number | null => {
 }
 
 /*
- * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını
- * görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
+ * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
  */
 export const matchUrl = (id: number) => `${location.origin}/m/${id}`
 
@@ -31,9 +30,7 @@ export const istanbulDate = (d: Date) => {
 }
 
 /*
- * Seçilebilir tarihler: matches.any-date yetkisi olmayanlar (Admin dışındakiler) yalnızca bugünü ve yarını (İstanbul)
- * seçebilir; yetkisi olanlar için sınır yok (geçmiş dahil). API de aynı kuralı uygular. ISO tarihler (YYYY-MM-DD)
- * metin olarak karşılaştırılabilir.
+ * Seçilebilir tarihler: matches.any-date yetkisi olmayanlar (Admin dışındakiler) yalnızca bugünü ve yarını (İstanbul) seçebilir; yetkisi olanlar için sınır yok (geçmiş dahil). API de aynı kuralı uygular. ISO tarihler (YYYY-MM-DD) metin olarak karşılaştırılabilir.
  */
 export const MATCH_DAYS_AHEAD = 1
 

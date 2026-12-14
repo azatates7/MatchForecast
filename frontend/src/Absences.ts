@@ -73,8 +73,7 @@ export function ratingsTeams(m: MatchSummary, r: MatchPlayerRatings): RatingsTea
 }
 
 /*
- * Puan durumunda satırın bölgesi (sol şerit rengi), API'nin açıklamasından: Şampiyonlar Ligi, Avrupa Ligi, Konferans
- * Ligi, üst lig / play-off, küme düşme. Bilinmiyorsa null.
+ * Puan durumunda satırın bölgesi (sol şerit rengi), API'nin açıklamasından: Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi, üst lig / play-off, küme düşme. Bilinmiyorsa null.
  */
 export type StandingZone = 'cl' | 'el' | 'ecl' | 'promotion' | 'relegation'
 
@@ -93,8 +92,7 @@ export const goalKey = (m: MatchSummary): string | null =>
   m.homeGoals == null || m.awayGoals == null ? null : `${m.homeGoals}-${m.awayGoals}`
 
 /*
- * Skoru değişen maçlar (listede ya da maç başlığında kısa süre parlar). Yalnızca önceki yenilemede de skoru bilinen maç
- * sayılır: ilk yükleme ve başlama (skorsuz → 0-0) animasyon oynatmaz. next: sonraki karşılaştırma için skorlar.
+ * Skoru değişen maçlar (listede ya da maç başlığında kısa süre parlar). Yalnızca önceki yenilemede de skoru bilinen maç sayılır: ilk yükleme ve başlama (skorsuz → 0-0) animasyon oynatmaz. next: sonraki karşılaştırma için skorlar.
  */
 export function scoreChanges(prev: ReadonlyMap<number, string>, matches: MatchSummary[]): { next: Map<number, string>; changed: number[] } {
   const next = new Map<number, string>()
@@ -420,12 +418,8 @@ export function shortName(name: string): string {
 }
 
 /**
- * Öne çıkan tahmin kartındaki dönem kutusu: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve o sonuçla uyumlu
- * skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
- * Tek skorların en olasısı çoğu zaman sonuçla çelişir: ilk yarıda 0-0 tek başına en olası skordur (~%25-30) ama ev sahibinin
- * kazanma olasılığı 1-0, 2-0, 2-1... skorlarına dağılır ve toplamda daha yüksektir ("Bayern %57 · en olası 0-0"). Bu yüzden
- * en olası 3 skordan sonuçla uyumlu ilki gösterilir; en olası skorun kendisiyse scoreTop true ("en olası"), değilse false
- * ("muhtemel skor"). İlk 3'te uyumlu skor yoksa en olası skor gösterilir.
+ * Öne çıkan tahmin kartındaki dönem kutusu: dönem başına en olası sonuç (takım adı veya beraberlik, yüzdesiyle) ve o sonuçla uyumlu skor. outcome: 'home' | 'draw' | 'away'; skor yoksa null.
+ * Tek skorların en olasısı çoğu zaman sonuçla çelişir: ilk yarıda 0-0 tek başına en olası skordur (~%25-30) ama ev sahibinin kazanma olasılığı 1-0, 2-0, 2-1... skorlarına dağılır ve toplamda daha yüksektir ("Bayern %57 · en olası 0-0"). Bu yüzden en olası 3 skordan sonuçla uyumlu ilki gösterilir; en olası skorun kendisiyse scoreTop true ("en olası"), değilse false ("muhtemel skor"). İlk 3'te uyumlu skor yoksa en olası skor gösterilir.
  */
 export interface PeriodSummary {
   period: 'firstHalf' | 'fullTime'
@@ -436,8 +430,7 @@ export interface PeriodSummary {
 }
 
 /*
- * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: maç sonu favorisi ya da uyumlu en olası skor (backend ForecastChange
- * ile aynı kural). Önceki tahmin yoksa null. Metin: "Galatasaray %48 · 2-1 → Beraberlik %34 · 1-1".
+ * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: maç sonu favorisi ya da uyumlu en olası skor (backend ForecastChange ile aynı kural). Önceki tahmin yoksa null. Metin: "Galatasaray %48 · 2-1 → Beraberlik %34 · 1-1".
  */
 export function forecastChange(f: ForecastResult): { changed: boolean; before: PeriodSummary; after: PeriodSummary } | null {
   if (!f.previous) return null
@@ -533,14 +526,8 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
  * Saf veri + metin (reasonText); React ve Angular aynı fonksiyonu kullanır. Kaynak: API-Football (backend form satırı).
  * - Kazanma olasılığı, lig sırası, kadro değeri ve favorinin kendi eksikleri gerekçe değildir (olasılık zaten başlıkta;
  *   sıra ve kadro değeri yanıltıcı olabilir).
- * - Eksiklerden yalnızca rakibin KİLİT oyuncusu madde olur: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da
- *   takımın alan lideri (en golcü, en çok asist, en çok top kapan, en çok top kesen, en çok çalım atan). Alan lideri önce ve
- *   rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
- * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe,
- *   yenilmezlik, gol atma) →
- *   saha formu (iç saha / deplasman) → formdaki oyuncu → gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") → ikinci seri →
- *   rakibin olumsuz serisi (kazanamama, gol yeme) → rakibin çok gol yemesi → rakibin yakın maçı → puan farkı (en son; daha
- *   somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
+ * - Eksiklerden yalnızca rakibin KİLİT oyuncusu madde olur: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri (en golcü, en çok asist, en çok top kapan, en çok top kesen, en çok çalım atan). Alan lideri önce ve rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
+ * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe, yenilmezlik, gol atma) → saha formu (iç saha / deplasman) → formdaki oyuncu → gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") → ikinci seri → rakibin olumsuz serisi (kazanamama, gol yeme) → rakibin çok gol yemesi → rakibin yakın maçı → puan farkı (en son; daha somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
  * - Beraberlik öne çıkıyorsa takımların beraberlik eğilimi ve benzer formu anlatılır.
  * Eşikler REASON_THRESHOLDS'ta.
  */
@@ -832,8 +819,7 @@ export const TRAVEL_TITLE_KEYS: Record<'home' | 'bus' | 'plane', MessageKey> = {
   plane: 'recentForm.plane',
 }
 
-// Son maçlar tablosundaki yolculuk simgeleri (24×24, içi dolu; Material Icons, Apache 2.0): iç saha ev, yakın deplasman
-// otobüs, uzak deplasman uçak. fill="currentColor" ile çizilir.
+// Son maçlar tablosundaki yolculuk simgeleri (24×24, içi dolu; Material Icons, Apache 2.0): iç saha ev, yakın deplasman otobüs, uzak deplasman uçak. fill="currentColor" ile çizilir.
 export const TRAVEL_ICONS: Record<'home' | 'bus' | 'plane', string> = {
   home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
   bus: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z',
@@ -875,8 +861,7 @@ export const shareScore = (f: ForecastResult): string | null =>
   periodSummaries(f).find(p => p.period === 'fullTime')?.score ?? null
 
 /*
- * Analiz sürerken gösterilen adımlar (iskelet görünüm). Gerçek ilerleme değil, tipik sürelere göre: backend tek istekte
- * döner; adım, isteğin başlamasından geçen süreye göre seçilir. Son adımda kalır.
+ * Analiz sürerken gösterilen adımlar (iskelet görünüm). Gerçek ilerleme değil, tipik sürelere göre: backend tek istekte döner; adım, isteğin başlamasından geçen süreye göre seçilir. Son adımda kalır.
  */
 export const LOADING_STEPS = [
   { key: 'form', afterMs: 0 },
@@ -903,9 +888,7 @@ export function formTip(result: FormResult, m: TeamRecentMatch | undefined, t: T
 }
 
 /*
- * Maç bağlamı tablosu: satırlarda bilgi, sütunlarda iki takım (ev sahibi solda); sonraki maç satırı (kaç gün sonra, turnuva,
- * rakip) maçın önceliğini gösterir. Form ve dinlenme satırları bileşende
- * çizilir (rozet, etiket); burada yalnızca metin satırları. İki takımda da değeri olmayan satır çıkmaz; eksik hücre "–".
+ * Maç bağlamı tablosu: satırlarda bilgi, sütunlarda iki takım (ev sahibi solda); sonraki maç satırı (kaç gün sonra, turnuva, rakip) maçın önceliğini gösterir. Form ve dinlenme satırları bileşende çizilir (rozet, etiket); burada yalnızca metin satırları. İki takımda da değeri olmayan satır çıkmaz; eksik hücre "–".
  * better: o satırda daha iyi olan taraf kalın yazılır (sıra ve yenen golde küçük, atılan golde ve kadro değerinde büyük olan).
  */
 export interface ContextCell { text: string; sub?: string }
@@ -939,8 +922,7 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
 }
 
 /*
- * Kadro değeri çubuğu: iki takımın değeri biliniyorsa ev sahibinin payı (%) ve değerli olanın farkı ("%17 daha değerli",
- * büyük / küçük - 1). Biri eksikse null (çubuk çizilmez, değer tabloda kalır).
+ * Kadro değeri çubuğu: iki takımın değeri biliniyorsa ev sahibinin payı (%) ve değerli olanın farkı ("%17 daha değerli", büyük / küçük - 1). Biri eksikse null (çubuk çizilmez, değer tabloda kalır).
  */
 export function squadShare(home: TeamContext | undefined, away: TeamContext | undefined): { homeShare: number; richer: string; diff: number } | null {
   const h = home?.squadValue, a = away?.squadValue
@@ -954,8 +936,7 @@ export const PICKS_COLLAPSED = 3
 export const picksCollapsible = (count: number) => count >= PICKS_COLLAPSED + 2
 
 /*
- * Öne çıkan tahminin isabet rozeti (ana sayfa isabet özetinden, son 30 gün): tahminin pazarı özetteki pazarlardaysa o pazarın
- * isabeti ("Benzer tahminlerde"), değilse genel isabet. Özet yoksa ya da örnek azsa (oran null) rozet yok.
+ * Öne çıkan tahminin isabet rozeti (ana sayfa isabet özetinden, son 30 gün): tahminin pazarı özetteki pazarlardaysa o pazarın isabeti ("Benzer tahminlerde"), değilse genel isabet. Özet yoksa ya da örnek azsa (oran null) rozet yok.
  */
 export function accuracyBadge(summary: AccuracySummary | null | undefined, top: Prediction | undefined):
   { kind: 'market' | 'all'; rate: number; picks: number; days: number } | null {

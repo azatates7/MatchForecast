@@ -7,8 +7,7 @@ namespace MatchForecast.Api.Services.Absences;
 /*
  * Eksik oyuncuyu takım kadrosundaki (API-Football) oyuncuya bağlar; mevki, numara ve fotoğraf buradan gelir.
  * 1. Model kadro listesinden id döndürdüyse ve id o takımın kadrosundaysa doğrudan o oyuncu.
- * 2. Değilse isimle: aksan/büyük-küçük harf yok sayılır. Tam ad eşitse o oyuncu; değilse soyadı (son parça) aynı olan
- *    adaylar alınır, birden fazlaysa adın baş harfi de tutmalı ("Mauro Icardi" ~ "M. Icardi").
+ * 2. Değilse isimle: aksan/büyük-küçük harf yok sayılır. Tam ad eşitse o oyuncu; değilse soyadı (son parça) aynı olan adaylar alınır, birden fazlaysa adın baş harfi de tutmalı ("Mauro Icardi" ~ "M. Icardi").
  * 3. Tek aday kalmazsa eşleştirme yapılmaz (yanlış oyuncunun fotoğrafını göstermektense hiç göstermemek doğru).
  */
 public static class SquadMatcher
@@ -37,8 +36,7 @@ public static class SquadMatcher
         if (candidates.Count == 1)
             return candidates[0];
 
-        // Tek adla anılan oyuncular (ör. "Talisca", "Gabriel Sara" → kadroda "Sara") için: adın herhangi bir parçası
-        // kadrodaki tek parçalı ada eşitse ve bu tek aday ise.
+        // Tek adla anılan oyuncular (ör. "Talisca", "Gabriel Sara" → kadroda "Sara") için: adın herhangi bir parçası kadrodaki tek parçalı ada eşitse ve bu tek aday ise.
         var single = squad.Where(p => Tokens(p.Name) is { Length: 1 } t && name.Contains(t[0]) && t[0].Length >= 4).ToList();
 
         return single.Count == 1 ? single[0] : null;

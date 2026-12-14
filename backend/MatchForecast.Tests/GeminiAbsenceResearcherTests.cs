@@ -15,8 +15,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 
-// Maç günü kuralı, Google araması isteği, cevabın ayrıştırılması (takım eşleme, durum normalizasyonu, kaynaklar),
-// kullanım kaydı (token ve arama sayısı) ve fail-open.
+// Maç günü kuralı, Google araması isteği, cevabın ayrıştırılması (takım eşleme, durum normalizasyonu, kaynaklar), kullanım kaydı (token ve arama sayısı) ve fail-open.
 public class GeminiAbsenceResearcherTests
 {
     private static MatchSummary Match(DateTimeOffset kickoff) =>
@@ -71,8 +70,7 @@ public class GeminiAbsenceResearcherTests
     }
 
     /*
-     * Araştırıcının saati bugün 12:00'ye sabit (testlerin maç saatleri DateTime.Now'a göre). Sistem saati kullanılsaydı testler
-     * 23:00–24:00 arasında kırılırdı: maç günü bir saat önce başlar (MatchDay.Lead), "yarın" maç günü, "2 gün sonra" 1 gün sayılır.
+     * Araştırıcının saati bugün 12:00'ye sabit (testlerin maç saatleri DateTime.Now'a göre). Sistem saati kullanılsaydı testler 23:00–24:00 arasında kırılırdı: maç günü bir saat önce başlar (MatchDay.Lead), "yarın" maç günü, "2 gün sonra" 1 gün sayılır.
      */
     private static DateTimeOffset TodayNoon => new(DateTime.Now.Date.AddHours(12));
 

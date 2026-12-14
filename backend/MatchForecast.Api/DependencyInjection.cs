@@ -33,8 +33,7 @@ namespace MatchForecast.Api;
 /*
  * Api katmanının servis kayıtları (Program.cs: builder.Services.AddApi(builder.Configuration, builder.Environment)).
  * Data ve Infrastructure kayıtlarından (AddData, AddInfrastructure) SONRA çağrılır; onların servislerini kullanır.
- * Bölümler: güvenlik, web (controller, OpenAPI, sağlık, dil, CORS), tahmin, zamanlanmış işler (Hangfire), arka plan servisleri
- * ve rate limiting (RateLimitingRegistration). Middleware sırası ve açılış işleri Program.cs'te kalır.
+ * Bölümler: güvenlik, web (controller, OpenAPI, sağlık, dil, CORS), tahmin, zamanlanmış işler (Hangfire), arka plan servisleri ve rate limiting (RateLimitingRegistration). Middleware sırası ve açılış işleri Program.cs'te kalır.
  */
 public static class DependencyInjection
 {
@@ -131,8 +130,7 @@ public static class DependencyInjection
 
         /*
          * i18n: Accept-Language başlığına göre CurrentUICulture ayarlanır (tr veya en; desteklenmeyen/eksikse tr).
-         * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri
-         * (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
+         * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
          */
         // İstek dışındaki işler (ön ısıtma, arka plan servisleri) makinenin diline göre değil, varsayılan dilde (tr) çalışsın.
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr");
@@ -186,8 +184,7 @@ public static class DependencyInjection
 
         /*
          * Tahminlerin kalıcı kaydı. Kafka kapalıyken (varsayılan) ForecastService doğrudan ForecastStore'a yazar.
-         * Kafka açıkken IForecastStore = KafkaForecastPublisher: tahmin "forecast.generated" topic'ine gider, DB'ye
-         * ForecastPersistenceConsumer yazar. Kafka'ya ulaşılamazsa publisher yine ForecastStore'a düşer (fallback).
+         * Kafka açıkken IForecastStore = KafkaForecastPublisher: tahmin "forecast.generated" topic'ine gider, DB'ye ForecastPersistenceConsumer yazar. Kafka'ya ulaşılamazsa publisher yine ForecastStore'a düşer (fallback).
          */
         services.AddScoped<ForecastStore>();
         // Kafka yayıncısının fallback'i (Kafka'ya ulaşılamazsa doğrudan veritabanı); yayıncı Infrastructure'da, ForecastStore'u tanımaz.
@@ -222,8 +219,7 @@ public static class DependencyInjection
                     c.DefaultRequestHeaders.Add("x-goog-api-key", g.ApiKey);
             });
 
-        // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz,
-        // yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
+        // Modelin yazdığı kaynak adreslerini denetler. Gemini anahtarı taşımayan ayrı istemci; yerel/özel IP'lere bağlanmaz, yönlendirme izlemez, proxy kullanmaz (SSRF koruması: SourceLinkChecker).
         // Dayanıklılık hattı eklenmez: ulaşılamayan adres zaten "geçersiz kaynak" sayılır, tekrar yalnızca yanıtı geciktirir.
         services.AddHttpClient<ISourceLinkChecker, SourceLinkChecker>(c =>
             {
@@ -247,12 +243,8 @@ public static class DependencyInjection
 
     /*
      * Zamanlanmış işler (gece analizi, maç öncesi yenileme, elle başlatılan işler) Hangfire ile çalışır.
-     * - Depolama PostgreSQL'dir (Supabase, ayrı "hangfire" şeması; tablolar açılışta Hangfire.PostgreSql tarafından
-     *   oluşturulur, EF migration'ı yoktur). API birden fazla örnekle çalışsa da her planlı çalışma tek bir örnekte, bir kez
-     *   yapılır; deploy / yeniden başlatmada iş geçmişi ve kuyruk kaybolmaz, kaçan planlı çalışmayı Hangfire açılışta bir
-     *   kez tetikler. Bedeli: kuyruk HangfireQueuePollInterval aralıkla sorgulanır.
-     * - Connection string yoksa (testler) ya da ortam "Testing" ise bellek içi depolama kullanılır; o durumda kaçan gece
-     *   analizini DailyForecastCatchUpService telafi eder.
+     * - Depolama PostgreSQL'dir (Supabase, ayrı "hangfire" şeması; tablolar açılışta Hangfire.PostgreSql tarafından oluşturulur, EF migration'ı yoktur). API birden fazla örnekle çalışsa da her planlı çalışma tek bir örnekte, bir kez yapılır; deploy / yeniden başlatmada iş geçmişi ve kuyruk kaybolmaz, kaçan planlı çalışmayı Hangfire açılışta bir kez tetikler. Bedeli: kuyruk HangfireQueuePollInterval aralıkla sorgulanır.
+     * - Connection string yoksa (testler) ya da ortam "Testing" ise bellek içi depolama kullanılır; o durumda kaçan gece analizini DailyForecastCatchUpService telafi eder.
      * Hangfire dashboard açılmaz; durum admin panelindeki sekmeden (GET /api/admin/jobs/daily-forecasts) ve loglardan izlenir.
      * İşlerin planlanması (RecurringJob) uygulama kurulduktan sonra Program.cs'te yapılır.
      */

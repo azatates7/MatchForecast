@@ -3,9 +3,7 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Resmi 11'deki teknik direktörler (API-Football fixtures/lineups, takım başına "coach"). Maça özeldir: hoca değişikliğini
- * coachs ucundaki kariyer listesinden önce ve doğru yansıtır. Takım adıyla eşlenir; ad tutmazsa API'nin sırası (önce ev
- * sahibi) kullanılır.
+ * Resmi 11'deki teknik direktörler (API-Football fixtures/lineups, takım başına "coach"). Maça özeldir: hoca değişikliğini coachs ucundaki kariyer listesinden önce ve doğru yansıtır. Takım adıyla eşlenir; ad tutmazsa API'nin sırası (önce ev sahibi) kullanılır.
  */
 public static class CoachLineups
 {
@@ -25,8 +23,7 @@ public static class CoachLineups
         lineups is { Count: > 0 } ? Clean(Find(lineups, team)?.Coach) : null;
 
     /*
-     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") kayıttaki tam ad yalnızca aynı soyadla bitiyorsa kullanılır (kayıt
-     * eski hocayı gösteriyorsa kısaltma kalır). Resmi 11'de ad yoksa kayıttaki ad.
+     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") kayıttaki tam ad yalnızca aynı soyadla bitiyorsa kullanılır (kayıt eski hocayı gösteriyorsa kısaltma kalır). Resmi 11'de ad yoksa kayıttaki ad.
      */
     public static string? Prefer(string? lineupCoach, string? registered)
     {

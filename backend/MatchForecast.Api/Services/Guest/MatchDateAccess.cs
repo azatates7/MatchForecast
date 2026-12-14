@@ -5,8 +5,7 @@ using MatchForecast.Data.Seed;
 namespace MatchForecast.Api.Services.Guest;
 
 /*
- * Maç listesinde seçilebilecek tarihler. matches.any-date yetkisi olmayanlar (Admin örtük olarak sahip) yalnızca bugünün
- * ve yarının maçlarını görür; frontend tarih seçicisi de aynı aralıkla sınırlıdır, asıl kontrol burada (API) yapılır.
+ * Maç listesinde seçilebilecek tarihler. matches.any-date yetkisi olmayanlar (Admin örtük olarak sahip) yalnızca bugünün ve yarının maçlarını görür; frontend tarih seçicisi de aynı aralıkla sınırlıdır, asıl kontrol burada (API) yapılır.
  * Misafir ayrıca yalnızca bugünü görür (GuestAccess). Tahmin ucu (GET /api/matches/{id}/forecast) bu kurala tabi değildir:
  * paylaşılan bir maç bağlantısı tarihinden bağımsız açılabilir.
  */

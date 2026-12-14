@@ -8,7 +8,9 @@ using MatchForecast.Models.Response;
 
 namespace MatchForecast.Api.Services.Accuracy;
 
-/// <summary>Rapor girdisi: forecasts tablosundaki satırın gereken alanları.</summary>
+/// <summary>
+/// Rapor girdisi: forecasts tablosundaki satırın gereken alanları.
+/// </summary>
 public sealed record AccuracyForecast(int FixtureId, DateTime Kickoff, string League, string HomeTeam, string AwayTeam, DateTime GeneratedAt, string ResultJson);
 
 /*

@@ -6,12 +6,8 @@ import { isLive } from './match-status';
 import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
 
 /*
- * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı
- * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
- * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti,
- * sıra değişiminde ok görünür. Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor / durum değişince ya da
- * tablo canlıyken ya da seçili maç oynanırken dakikada bir yerinde yenilenir (liste yenilemesi aynı maçı yeni nesneyle
- * getirse de istek tekrarlanmaz; ilk istek canlı skorlar işlenmeden dönmüş olsa da tablo yakalar).
+ * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
+ * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti, sıra değişiminde ok görünür. Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor / durum değişince ya da tablo canlıyken ya da seçili maç oynanırken dakikada bir yerinde yenilenir (liste yenilemesi aynı maçı yeni nesneyle getirse de istek tekrarlanmaz; ilk istek canlı skorlar işlenmeden dönmüş olsa da tablo yakalar).
  * Kaynak notu (API-Football · 15 dk) yalnızca Admin'e (showSource); canlı notu herkese.
  * React karşılığı: frontend/src/components/LeagueTable.tsx
  */

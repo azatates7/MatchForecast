@@ -34,8 +34,7 @@ interface Props {
   /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
   canSeeSaved?: boolean
   /**
-   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
-   * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
   live?: boolean
   /** Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor". */
@@ -254,8 +253,7 @@ function Outcomes({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Piyasa karşılaştırması: model, bahis piyasası ve harman olasılıkları. API bu alanı misafir dışında herkese gönderir
- * (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
+ * Piyasa karşılaştırması: model, bahis piyasası ve harman olasılıkları. API bu alanı misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
 function Market({ m }: { m: MarketComparison }) {
   const { t, pct, locale } = useI18n()
@@ -304,9 +302,7 @@ function Market({ m }: { m: MarketComparison }) {
 }
 
 /*
- * Maç bağlamı: iki sütunlu tablo (ev sahibi solda); satırlarda lig sırası, form (rozetin ipucunda maç), saha ve gol ortalamaları,
- * kadro değeri, dinlenme. Altında iki takımın değeri biliniyorsa kadro değeri çubuğu. API-Football ve statik kadro değeri
- * listesinden gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz. Angular karşılığı: forecast-panel.html (match-context).
+ * Maç bağlamı: iki sütunlu tablo (ev sahibi solda); satırlarda lig sırası, form (rozetin ipucunda maç), saha ve gol ortalamaları, kadro değeri, dinlenme. Altında iki takımın değeri biliniyorsa kadro değeri çubuğu. API-Football ve statik kadro değeri listesinden gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz. Angular karşılığı: forecast-panel.html (match-context).
  */
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale, pct } = useI18n()
@@ -372,8 +368,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
 }
 
 /*
- * Form rozetleri (en eski solda); her rozet odaklanabilir, üzerine gelince ya da dokununca ipucunda maçın rakibi, skoru, tarihi,
- * sahası ve turnuvası (formTip). Maç bilgisi yoksa yalnızca sonucun adı.
+ * Form rozetleri (en eski solda); her rozet odaklanabilir, üzerine gelince ya da dokununca ipucunda maçın rakibi, skoru, tarihi, sahası ve turnuvası (formTip). Maç bilgisi yoksa yalnızca sonucun adı.
  */
 function FormBadges({ c }: { c: TeamContext }) {
   const { t, locale } = useI18n()
@@ -444,8 +439,7 @@ function Referee({ referee, country, matchId }: { referee: RefereeInfo; country?
   )
 }
 
-// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar
-// ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
+// Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
 function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, loc, locale } = useI18n()
   return (
@@ -504,8 +498,7 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
 }
 
 /*
- * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı,
- * numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
+ * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı, numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
  */
 function Lineups({ lineups }: { lineups: LineupView[] }) {
   const { t } = useI18n()
@@ -647,10 +640,7 @@ function PeriodBox({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor, altında
- * kartın altında ilk yarı / maç sonu kutusu), sağda
- * favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda
- * katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
+ * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor, altında kartın altında ilk yarı / maç sonu kutusu), sağda favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
  */
 const RING_R = 30
 
@@ -863,15 +853,13 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
-  // Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
-  // bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
+  // Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
   const [coaches, setCoaches] = useState<MatchCoaches | null>(null)
   // Analizi kapalı maçta (bitti, 60. dk geçti…) Admin'in istediği kayıtlı son tahmin, maç numarasıyla (maç değişince geçersiz).
   // f null: kayıt yok; loading: istek sürüyor.
   const [savedState, setSavedState] = useState<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null)
   const coachMatchId = match?.id
-  // Maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) üstte küçük sabit başlık gösterilir
-  // (CSS telefonda ve geniş masaüstünde görünür kılar). threshold 1: başlığın tamamı görünürken gizli.
+  // Maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) üstte küçük sabit başlık gösterilir (CSS telefonda ve geniş masaüstünde görünür kılar). threshold 1: başlığın tamamı görünürken gizli.
   const headRef = useRef<HTMLElement>(null)
   const [stuck, setStuck] = useState(false)
   const hasMatch = !!match

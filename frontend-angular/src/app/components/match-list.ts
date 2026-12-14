@@ -54,9 +54,7 @@ export class MatchList {
 
   // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur
   /*
-   * Lig bazında grup. Dünden devam eden maçı olan lig her şeyin üstüne alınır: başlama günü listenin gününden önce (backend
-   * MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken ekler; başlama saati İstanbul ofsetiyle gelir, ilk 10 karakter
-   * günüdür). Satırda canlı dakika / İY zaten gösterilir; bitince bir sonraki yenilemede listeden düşer.
+   * Lig bazında grup. Dünden devam eden maçı olan lig her şeyin üstüne alınır: başlama günü listenin gününden önce (backend MatchDay, gece 06:00'ya kadar ve yalnızca bitmemişken ekler; başlama saati İstanbul ofsetiyle gelir, ilk 10 karakter günüdür). Satırda canlı dakika / İY zaten gösterilir; bitince bir sonraki yenilemede listeden düşer.
    */
   protected readonly groups = computed(() => {
     const day = this.day();

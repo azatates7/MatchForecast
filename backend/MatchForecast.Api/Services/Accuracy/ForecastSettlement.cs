@@ -8,10 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Services.Accuracy;
 
 /*
- * Bitmiş maçta kayıtlı tahminin seçenek seçenek sonucu (MatchSettlementResponse). Seçenekler isabet raporuyla aynı kuralla
- * (PredictionSettler) değerlendirilir; ekrandaki "7/8 tuttu" ile rapordaki sayım tutarlıdır.
- * - Sonuç önce match_results'tan okunur (sarı kart dahil; maçtan ~2,5 saat sonra toplanır). Henüz yoksa ve maç normal
- *   sürede bittiyse (FT) maç bilgisindeki skorla değerlendirilir; sarı kart seçenekleri o zamana kadar "bekliyor" (null) kalır.
+ * Bitmiş maçta kayıtlı tahminin seçenek seçenek sonucu (MatchSettlementResponse). Seçenekler isabet raporuyla aynı kuralla (PredictionSettler) değerlendirilir; ekrandaki "7/8 tuttu" ile rapordaki sayım tutarlıdır.
+ * - Sonuç önce match_results'tan okunur (sarı kart dahil; maçtan ~2,5 saat sonra toplanır). Henüz yoksa ve maç normal sürede bittiyse (FT) maç bilgisindeki skorla değerlendirilir; sarı kart seçenekleri o zamana kadar "bekliyor" (null) kalır.
  *   Uzatmaya giden maçta (AET/PEN) maç bilgisindeki skor uzatmayı içerdiği için kayıt beklenir.
  */
 public static class ForecastSettlement
@@ -80,8 +78,7 @@ public static class ForecastSettlement
     }
 
     /*
-     * 1-X-2'nin en olası sonucu ve tutup tutmadığı. Eşitlikte ev sahibi, sonra deplasman önce (frontend periodSummaries ile
-     * aynı kural: ekrandaki öne çıkan tahmin kartında yazan sonuç). Skor yoksa Hit null.
+     * 1-X-2'nin en olası sonucu ve tutup tutmadığı. Eşitlikte ev sahibi, sonra deplasman önce (frontend periodSummaries ile aynı kural: ekrandaki öne çıkan tahmin kartında yazan sonuç). Skor yoksa Hit null.
      * Beklenen skor: en olası skorlardan sonuçla uyumlu ilki, yoksa en olası skor (karttaki "Muhtemel Skor" ile aynı).
      */
     private static SettledOutcome Outcome(int home, int draw, int away, int? homeGoals, int? awayGoals, IReadOnlyList<ScoreChance>? scores)

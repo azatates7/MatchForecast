@@ -94,8 +94,7 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
     }
 
     /*
-     * Endpoint tarayıcıların push servislerinden birinin https adresi olmalı: sunucu bu adrese istek attığı için başka bir
-     * adres (iç ağ vb.) kabul edilmez. Chrome / Edge (FCM), Firefox (Mozilla), Safari (Apple), eski Edge (WNS).
+     * Endpoint tarayıcıların push servislerinden birinin https adresi olmalı: sunucu bu adrese istek attığı için başka bir adres (iç ağ vb.) kabul edilmez. Chrome / Edge (FCM), Firefox (Mozilla), Safari (Apple), eski Edge (WNS).
      */
     private static readonly string[] PushHosts = [".googleapis.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com"];
 

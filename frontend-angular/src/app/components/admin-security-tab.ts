@@ -6,10 +6,8 @@ import type { TwoFactorSetup, TwoFactorStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
- * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini
- * açabilen herkese görünür (admin-view: permission null).
- * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını
- * yenilemek geçerli bir kod ister. React karşılığı: frontend/src/components/admin/SecurityTab.tsx
+ * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini açabilen herkese görünür (admin-view: permission null).
+ * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod ister. React karşılığı: frontend/src/components/admin/SecurityTab.tsx
  * Zorunlu 2FA kutusunda (app.html, me.twoFactorRequired) da kullanılır: done, kurtarma kodları "Kaydettim" ile kapatılınca yayılır.
  */
 @Component({

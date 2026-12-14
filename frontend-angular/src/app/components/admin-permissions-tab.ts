@@ -5,8 +5,7 @@ import type { PermissionResponse, RoleResponse } from '../core/types';
 import { PermissionDialog } from './admin-permission-dialog';
 
 /*
- * Yetkiler sekmesi (permissions.manage). Sistem yetkileri kodun kontrol ettiği anahtarlardır (adı/açıklaması
- * değiştirilebilir, anahtarı değişmez, silinemez); panelden özel yetki eklenebilir. Rollere atama Roller sekmesindedir.
+ * Yetkiler sekmesi (permissions.manage). Sistem yetkileri kodun kontrol ettiği anahtarlardır (adı/açıklaması değiştirilebilir, anahtarı değişmez, silinemez); panelden özel yetki eklenebilir. Rollere atama Roller sekmesindedir.
  * Rol adları için rol listesi de yüklenir (GET /api/roles permissions.manage ile okunabilir).
  */
 @Component({

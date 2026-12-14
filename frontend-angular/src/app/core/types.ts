@@ -34,8 +34,7 @@ export interface MatchSummary {
 }
 
 /**
- * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan /
- * değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
+ * Maç olayı (canlı veya bitmiş maç). player: golü atan / kartı gören / değişiklikte GİREN; related: asist yapan / değişiklikte ÇIKAN. detail: kart gerekçesi ("Foul") veya VAR kararı ("Goal cancelled"). score: gollerde o anki skor.
  */
 export interface MatchEvent {
   minute: number
@@ -171,8 +170,7 @@ export interface TeamMatchStats {
 }
 
 /**
- * Takımın oynanmış resmi maçı (backend: TeamRecentMatch; API-Football). result takımın gözünden W/D/L; goalsFor/Against
- * uzatma dahil. opponent / isHome / goals eski önbellek kayıtlarında null olabilir.
+ * Takımın oynanmış resmi maçı (backend: TeamRecentMatch; API-Football). result takımın gözünden W/D/L; goalsFor/Against uzatma dahil. opponent / isHome / goals eski önbellek kayıtlarında null olabilir.
  */
 export interface TeamRecentMatch {
   kickoff: string
@@ -637,8 +635,7 @@ export interface PopularTeam {
 }
 
 /**
- * Maç bilgisi düzeltmesi (yönetim paneli → Maç bilgileri; GET/PUT /api/admin/match-info). broadcast: elle girilen yayıncı
- * (null = düzeltme yok); detectedBroadcast: araştırmanın bulduğu (yalnızca tek maç sorgusunda). updatedAt/By: düzeltme yoksa null.
+ * Maç bilgisi düzeltmesi (yönetim paneli → Maç bilgileri; GET/PUT /api/admin/match-info). broadcast: elle girilen yayıncı (null = düzeltme yok); detectedBroadcast: araştırmanın bulduğu (yalnızca tek maç sorgusunda). updatedAt/By: düzeltme yoksa null.
  */
 export interface MatchInfo {
   fixtureId: number
@@ -678,8 +675,7 @@ export interface KafkaDlqReplayResult {
 }
 
 // Eksik oyuncu raporu (maç günü resmi açıklamalardan; backend: AbsenceReport).
-// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden
-// taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
+// state: "Preliminary" maç günü değil, şu ana kadar açıklananlar tarandı (ön bilgi; günde bir ve maç günü yeniden taranır) | "Ready" maç günü tarandı | "Pending" ön bilgi kapalı (eksikler maç günü netleşir) | "Unavailable" alınamadı
 export interface AbsenceReport {
   state: 'Pending' | 'Preliminary' | 'Ready' | 'Unavailable'
   players: TeamAbsence[]
@@ -784,8 +780,7 @@ export interface RefereeInfo {
   country?: string | null
 }
 
-// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli
-// playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
+// status: "Suspended" cezalı | "NotInSquad" kadroda yok (UEFA listesi, kontenjan, teknik karar) | "Injured" sakat | "Doubtful" şüpheli playerId/position/number/photo: takım kadrosunda (API-Football) eşleşen oyuncu; eşleşmediyse null (ekranda baş harfler).
 export interface TeamAbsence {
   team: string
   player: string

@@ -6,9 +6,7 @@ import { pickState, ringDash, settledOutcomeRows } from '../Home'
 import { isFinished } from './MatchStatus'
 
 /*
- * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı
- * kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta,
- * skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts
+ * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta, skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts
  */
 const RING_R = 26
 

@@ -19,8 +19,7 @@ namespace MatchForecast.Api.Services.Push;
  *   Maç başına bir kez API-Football'a sorulur (önbellekli); aynı maçı favorileyen herkes aynı sonucu kullanır.
  * - Kadro: maç başlamadan resmi 11'ler (iki takım) açıklanınca "kadrolar açıklandı". Açıklanmadıysa bildirim gitmez;
  *   boş kadro 5 dk önbellekte durduğu için API'ye en fazla 5 dakikada bir sorulur. Maç başlayınca kadro bildirimi kapanır.
- * - Başlama: durum canlıya geçince "maç başladı" (başlama saatinden en geç KickoffGraceMinutes sonra; daha geç kalan
- *   bildirim gönderilmez, yalnızca işaretlenir). Bitmiş / ertelenmiş / iptal maçta ikisi de sessizce kapanır.
+ * - Başlama: durum canlıya geçince "maç başladı" (başlama saatinden en geç KickoffGraceMinutes sonra; daha geç kalan bildirim gönderilmez, yalnızca işaretlenir). Bitmiş / ertelenmiş / iptal maçta ikisi de sessizce kapanır.
  * - En fazla bir kez: alanlar önce veritabanına yazılır, sonra gönderilir (gönderim başarısızsa tekrar denenmez).
  * - Birden fazla API örneği varsa aynı anda tek tarama (RunningKey kilidi; Redis ve veritabanı yoksa yine çalışır).
  * - Kullanıcı bir türü kapattıysa (bildirim tercihleri) o tür ona gönderilmez.
@@ -104,8 +103,7 @@ public sealed class FavoriteNotificationWorker(
             .Where(f => f.Kickoff >= from && f.Kickoff <= to && (f.LineupsNotifiedAt == null || f.KickoffNotifiedAt == null))
             .ToListAsync(ct);
 
-        // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca
-        // geçmiş bir maç için bildirim gelmez. Kayıt yoksa (ör. testte) ikisi de açık sayılır.
+        // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş bir maç için bildirim gelmez. Kayıt yoksa (ör. testte) ikisi de açık sayılır.
         var userIds = rows.Select(r => r.UserId).Distinct().ToList();
         var muted = await db.Users
             .Where(u => userIds.Contains(u.Id) && (u.LineupNotificationsOff || u.KickoffNotificationsOff))

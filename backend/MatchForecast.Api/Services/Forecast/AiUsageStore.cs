@@ -17,11 +17,15 @@ public interface IAiUsageStore
     // Tahmin modeliyle yapılan başka amaçlı çağrı (ör. AiUsagePurpose.SecondHalf); fiyatlandırma RecordAsync ile aynı.
     Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct);
 
-    /// <summary>Eksik oyuncu araması (Gemini + Google araması). completion null ise çağrı başarısızdır.</summary>
+    /// <summary>
+    /// Eksik oyuncu araması (Gemini + Google araması). completion null ise çağrı başarısızdır.
+    /// </summary>
     Task RecordSearchAsync(int fixtureId, string model, AiCompletion? completion, int searchQueries, int? failedStatusCode,
         TimeSpan duration, CancellationToken ct);
 
-    /// <summary>Bu ay (İstanbul takvimi) yapılan Google araması sorgusu sayısı (Absences:MonthlySearchLimit için).</summary>
+    /// <summary>
+    /// Bu ay (İstanbul takvimi) yapılan Google araması sorgusu sayısı (Absences:MonthlySearchLimit için).
+    /// </summary>
     Task<int> SearchQueriesThisMonthAsync(CancellationToken ct);
 }
 

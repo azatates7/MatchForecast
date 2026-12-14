@@ -7,8 +7,7 @@ namespace MatchForecast.Models.Response;
  * Oranlar yüzde (0-100, 1 ondalık); örnek yoksa null. Tarihler İstanbul saatidir.
  * - Maç sonucu (1X2): en yüksek olasılıklı sonucun tutma oranı ve Brier skoru (0 = kusursuz, 2 = en kötü;
  *   üç sonuca da %33 veren tahminci 0,667 alır, bunun altı tahminin işe yaradığını gösterir).
- * - Seçilen tahminler: "En olası N tahmin" listesindeki her seçenek ayrı sayılır. Kalibrasyon: güven aralığına göre
- *   gerçekleşme oranı; iyi kalibre edilmiş bir modelde "%70" denen seçeneklerin ~%70'i tutar.
+ * - Seçilen tahminler: "En olası N tahmin" listesindeki her seçenek ayrı sayılır. Kalibrasyon: güven aralığına göre gerçekleşme oranı; iyi kalibre edilmiş bir modelde "%70" denen seçeneklerin ~%70'i tutar.
  * - Karar verilemeyen seçenekler (sarı kart istatistiği veya ilk yarı skoru olmayan maçlar) sayılmaz (UnsettledPicks).
  */
 public sealed record AccuracyReportResponse(

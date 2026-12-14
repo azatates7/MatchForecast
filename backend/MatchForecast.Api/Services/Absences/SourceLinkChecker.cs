@@ -6,15 +6,15 @@ namespace MatchForecast.Api.Services.Absences;
 
 public interface ISourceLinkChecker
 {
-    /// <summary>Açılamayan (404/410, ağ hatası) veya güvensiz adresleri eler; sırayı korur. Hiçbir zaman exception fırlatmaz.</summary>
+    /// <summary>
+    /// Açılamayan (404/410, ağ hatası) veya güvensiz adresleri eler; sırayı korur. Hiçbir zaman exception fırlatmaz.
+    /// </summary>
     Task<IReadOnlyList<AbsenceSource>> FilterReachableAsync(IReadOnlyList<AbsenceSource> sources, CancellationToken ct);
 }
 
 /*
- * Gemini bazı cevaplarda arama kaynaklarını (groundingMetadata.groundingChunks) döndürmüyor; bu durumda modelin
- * cevabına yazdığı adresler kullanılır. Model adres uydurabileceği için her adres gösterilmeden önce açılıp denetlenir:
- * - Yalnızca http/https ve varsayılan port; 404/410 ve bağlantı hatası elenir. 403/429 gibi cevaplar kalır
- *   (haber siteleri botları engelleyebilir; sayfa var demektir).
+ * Gemini bazı cevaplarda arama kaynaklarını (groundingMetadata.groundingChunks) döndürmüyor; bu durumda modelin cevabına yazdığı adresler kullanılır. Model adres uydurabileceği için her adres gösterilmeden önce açılıp denetlenir:
+ * - Yalnızca http/https ve varsayılan port; 404/410 ve bağlantı hatası elenir. 403/429 gibi cevaplar kalır (haber siteleri botları engelleyebilir; sayfa var demektir).
  * - SSRF koruması: adres yerel/özel bir IP'ye çözülürse (127.0.0.1, 10.x, 169.254.169.254 AWS metadata vb.) bağlanılmaz.
  *   Kontrol bağlantı anında yapıldığı için DNS'in sonradan değişmesi (rebinding) de engellenir. Yönlendirme izlenmez.
  * - Gövde okunmaz (yalnızca başlıklar), her adres 5 sn ile sınırlıdır, adresler paralel denetlenir.

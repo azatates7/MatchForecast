@@ -11,10 +11,8 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Ekranda (Maç bağlamı) dosyada bulunan her takımda gösterilir.
  *   Tahmin prompt'una yalnızca UEFA turnuvalarında (lig adında "UEFA") girer: orada farklı liglerden takımların genel kalite farkını gösterir (ForecastPrompt).
  *   AI / arama çağrısı yok.
- * - Eşleştirme takım adıyla (Normalize): büyük-küçük harf, Türkçe / aksanlı harfler, noktalama, FC / SC / AC gibi ekler
- *   ve yıllar (1899, 05) yok sayılır; API-Football adı farklıysa dosyada aliases'a eklenir. Bulunamayan takımda değer yok.
- * - Dosya elle güncellenir; değişiklik yeniden derleme / dağıtımla gelir. Önbellekteki tahminler gösterilirken de uygulanır
- *   (ForecastService), yeni değer için tahminin yeniden üretilmesi gerekmez.
+ * - Eşleştirme takım adıyla (Normalize): büyük-küçük harf, Türkçe / aksanlı harfler, noktalama, FC / SC / AC gibi ekler ve yıllar (1899, 05) yok sayılır; API-Football adı farklıysa dosyada aliases'a eklenir. Bulunamayan takımda değer yok.
+ * - Dosya elle güncellenir; değişiklik yeniden derleme / dağıtımla gelir. Önbellekteki tahminler gösterilirken de uygulanır (ForecastService), yeni değer için tahminin yeniden üretilmesi gerekmez.
  */
 public static class SquadValues
 {
@@ -43,8 +41,7 @@ public static class SquadValues
     public static int Count => Values.Value.Count;
 
     /*
-     * İki takımın kadro değerini rapordaki form satırlarına yazar; takımın form satırı yoksa yalnızca değeri taşıyan satır
-     * eklenir (ev sahibi önce). İki takım da dosyada yoksa rapor olduğu gibi döner.
+     * İki takımın kadro değerini rapordaki form satırlarına yazar; takımın form satırı yoksa yalnızca değeri taşıyan satır eklenir (ev sahibi önce). İki takım da dosyada yoksa rapor olduğu gibi döner.
      */
     public static AbsenceReport? Apply(MatchSummary match, AbsenceReport? report)
     {

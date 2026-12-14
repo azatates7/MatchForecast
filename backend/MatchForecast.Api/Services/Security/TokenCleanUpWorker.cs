@@ -4,11 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Services.Security;
 
 /*
- * Kullanılamaz hale gelmiş token kayıtlarını günde bir siler; aksi halde tablolar sürekli büyür (misafir girişi şifresiz
- * olduğu için her misafir girişi yeni bir refresh token satırı ekler).
- * - Refresh token: yalnızca süresi dolmuş olanlar. İptal edilmiş ama süresi dolmamış kayıtlar bilerek tutulur: tekrar
- *   kullanılırlarsa çalınma tespiti (reuse detection, bkz. AuthService.RefreshAsync) bu kayda dayanır. Süresi dolunca zaten
- *   reddedilirler, o zaman silinirler.
+ * Kullanılamaz hale gelmiş token kayıtlarını günde bir siler; aksi halde tablolar sürekli büyür (misafir girişi şifresiz olduğu için her misafir girişi yeni bir refresh token satırı ekler).
+ * - Refresh token: yalnızca süresi dolmuş olanlar. İptal edilmiş ama süresi dolmamış kayıtlar bilerek tutulur: tekrar kullanılırlarsa çalınma tespiti (reuse detection, bkz. AuthService.RefreshAsync) bu kayda dayanır. Süresi dolunca zaten reddedilirler, o zaman silinirler.
  * - Şifre sıfırlama: kullanılmış veya süresi dolmuş olanlar (ikisi de tekrar kullanılamaz).
  * - Süresi dolmuş bekleyen kayıtlar (pending_registrations) ve yedek kilitler (distributed_locks): CleanupTransientAsync.
  * İlk temizlik açılıştan kısa süre sonra yapılır (açılışı yavaşlatmasın). Hata olursa loglanır, bir sonraki turda tekrar denenir.

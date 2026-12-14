@@ -1,9 +1,7 @@
 namespace MatchForecast.Api.Services.Security;
 
 /*
- * Geçici (tek kullanımlık) e-posta servisleri; bu adreslerle kayıt olunamaz. Asıl koruma e-posta doğrulama kodudur
- * (kod gelmeyen adresle hesap açılamaz); bu liste kodu alabilen geçici kutuları da keser. Alt alan adları da sayılır
- * (ör. x.mailinator.com). Liste kısa tutulur: en yaygın servisler; yeni bir servis görülürse buraya eklenir.
+ * Geçici (tek kullanımlık) e-posta servisleri; bu adreslerle kayıt olunamaz. Asıl koruma e-posta doğrulama kodudur (kod gelmeyen adresle hesap açılamaz); bu liste kodu alabilen geçici kutuları da keser. Alt alan adları da sayılır (ör. x.mailinator.com). Liste kısa tutulur: en yaygın servisler; yeni bir servis görülürse buraya eklenir.
  */
 public static class DisposableEmailDomains
 {

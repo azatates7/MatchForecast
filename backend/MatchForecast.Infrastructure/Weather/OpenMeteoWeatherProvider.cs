@@ -9,7 +9,9 @@ namespace MatchForecast.Infrastructure.Weather;
 
 public interface IWeatherProvider
 {
-    /// <summary>Başlama saatindeki hava; şehir yoksa, tahmin aralığı dışındaysa veya hata olursa null (fail-open).</summary>
+    /// <summary>
+    /// Başlama saatindeki hava; şehir yoksa, tahmin aralığı dışındaysa veya hata olursa null (fail-open).
+    /// </summary>
     Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken ct);
 
     /// <summary>
@@ -24,8 +26,7 @@ public interface IWeatherProvider
 }
 
 /*
- * Open-Meteo: 1) şehir adından koordinat (geocoding, 30 gün önbellek), 2) koordinat + başlama saati için saatlik tahmin
- * (1 saat önbellek; tahmin saatler içinde değişebilir). Saatlik tahmin ~16 gün ilerisini kapsar; daha uzak maçta null.
+ * Open-Meteo: 1) şehir adından koordinat (geocoding, 30 gün önbellek), 2) koordinat + başlama saati için saatlik tahmin (1 saat önbellek; tahmin saatler içinde değişebilir). Saatlik tahmin ~16 gün ilerisini kapsar; daha uzak maçta null.
  * Aynı adlı şehirlerde (ör. birden çok "Manchester") ligin ülkesiyle eşleşen sonuç seçilir; eşleşme yoksa ilk sonuç.
  */
 public sealed class OpenMeteoWeatherProvider(
@@ -190,8 +191,7 @@ public sealed class OpenMeteoWeatherProvider(
     }
 
     /*
-     * Zorlu koşul: yoğun yağış (eşik mm/sa), kar (kar yağışı veya WMO 71-77/85-86), fırtına (WMO 95-99),
-     * sert rüzgâr (ortalama veya hamle eşiği), aşırı sıcak / soğuk. Sis ve hafif yağmur zorlu sayılmaz.
+     * Zorlu koşul: yoğun yağış (eşik mm/sa), kar (kar yağışı veya WMO 71-77/85-86), fırtına (WMO 95-99), sert rüzgâr (ortalama veya hamle eşiği), aşırı sıcak / soğuk. Sis ve hafif yağmur zorlu sayılmaz.
      */
     public static IReadOnlyList<string> Conditions(double temp, double precipitation, double snowfall, double wind, double? gusts, int wmo, WeatherOptions opt)
     {

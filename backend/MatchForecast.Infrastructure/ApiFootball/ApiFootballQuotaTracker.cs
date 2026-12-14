@@ -11,13 +11,10 @@ namespace MatchForecast.Infrastructure.ApiFootball;
 /*
  * API-Football günlük istek kotası takibi.
  *
- * API-Football her cevapta günlük kotayı başlıkta bildirir: x-ratelimit-requests-limit (günlük hak) ve
- * x-ratelimit-requests-remaining (kalan). Ayrı bir istek yapılmaz; ApiFootballQuotaHandler, fikstür ve sonuç
- * isteklerinin (iki HttpClient) cevaplarından bu değerleri okuyup buraya verir.
+ * API-Football her cevapta günlük kotayı başlıkta bildirir: x-ratelimit-requests-limit (günlük hak) ve x-ratelimit-requests-remaining (kalan). Ayrı bir istek yapılmaz; ApiFootballQuotaHandler, fikstür ve sonuç isteklerinin (iki HttpClient) cevaplarından bu değerleri okuyup buraya verir.
  *
  * - Son değer Redis'te tutulur (birden fazla API instance'ı aynı bilgiyi görür); AI kullanım ekranında gösterilir.
- * - Kalan istek OddsProvider:QuotaWarnPercent yüzdesine inince yöneticiye günde bir kez uyarı maili, kota bitince
- *   bir mail daha gider. "Günde bir kez" Redis kilidiyle sağlanır (TryLockAsync, UTC gününe göre anahtar).
+ * - Kalan istek OddsProvider:QuotaWarnPercent yüzdesine inince yöneticiye günde bir kez uyarı maili, kota bitince bir mail daha gider. "Günde bir kez" Redis kilidiyle sağlanır (TryLockAsync, UTC gününe göre anahtar).
  * - Mail gönderimi isteği bekletmez (arka planda); hata olursa yalnızca loglanır.
  */
 public sealed class ApiFootballQuotaTracker(
@@ -105,9 +102,7 @@ public sealed class ApiFootballQuotaTracker(
 }
 
 /*
- * API-Football HttpClient'larının cevaplarından kota başlıklarını okur ve isteği kaydeder (ApiFootballRequestLog: uç nokta,
- * durum, süre, kalan kota, "errors" alanı). Kayıt için gövde belleğe alınır (provider zaten tamamını okur). Okuma ya da
- * kayıt hatası isteği hiçbir zaman bozmaz.
+ * API-Football HttpClient'larının cevaplarından kota başlıklarını okur ve isteği kaydeder (ApiFootballRequestLog: uç nokta, durum, süre, kalan kota, "errors" alanı). Kayıt için gövde belleğe alınır (provider zaten tamamını okur). Okuma ya da kayıt hatası isteği hiçbir zaman bozmaz.
  */
 public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, ApiFootballRequestLog requestLog, ILogger<ApiFootballQuotaHandler> logger)
     : DelegatingHandler

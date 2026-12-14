@@ -16,14 +16,11 @@ namespace MatchForecast.Api.Services.Kafka;
 /*
  * "forecast.generated" topic'ini okuyup tahminleri veritabanına (forecasts tablosu) yazar.
  *
- * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra,
- * commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir
- * (fixture_id başına tek satır; varsa günceller; işlem satırı başlıktaki request-id ile tekil).
+ * Teslim garantisi: at-least-once. Offset yalnızca kayıt başarılı olunca commit edilir; uygulama kayıttan sonra, commit'ten önce kapanırsa mesaj tekrar gelir. Bu güvenlidir çünkü ForecastStore.SaveAsync idempotent'tir (fixture_id başına tek satır; varsa günceller; işlem satırı başlıktaki request-id ile tekil).
  *
  * Hata yönetimi:
  * - Bozuk mesaj (JSON okunamıyor): tekrar denemek işe yaramaz, doğrudan DLQ'ya.
- * - DB hatası: MaxPersistAttempts kez artan beklemeyle denenir, olmazsa DLQ'ya. DLQ'ya da yazılamazsa (Kafka gitti)
- *   offset geri sarılır (Seek) ve mesaj sonra yeniden işlenir; hiçbir tahmin sessizce kaybolmaz.
+ * - DB hatası: MaxPersistAttempts kez artan beklemeyle denenir, olmazsa DLQ'ya. DLQ'ya da yazılamazsa (Kafka gitti) offset geri sarılır (Seek) ve mesaj sonra yeniden işlenir; hiçbir tahmin sessizce kaybolmaz.
  *
  * Consume() bloklayan bir çağrıdır; döngü ayrı bir thread'de çalışır ki host'un açılışı beklemesin.
  */
@@ -98,8 +95,7 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve
-     * başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
+     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
      */
     private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken ct)
     {
@@ -168,8 +164,7 @@ public sealed class ForecastPersistenceConsumer(
 
     /*
      * JSON geçerli olsa da maç bilgisi yoksa (ör. "{}") mesaj bozuk sayılır ve JsonException ile DLQ'ya gider.
-     * Bu kontrol olmazsa kayıt sırasında NullReferenceException oluşur; catch bloğundaki log da Match.Id'ye eriştiği için
-     * ikinci hata yeniden deneme/DLQ akışını atlar ve aynı mesaj sonsuza kadar tekrar işlenip partition'ı kilitlerdi.
+     * Bu kontrol olmazsa kayıt sırasında NullReferenceException oluşur; catch bloğundaki log da Match.Id'ye eriştiği için ikinci hata yeniden deneme/DLQ akışını atlar ve aynı mesaj sonsuza kadar tekrar işlenip partition'ı kilitlerdi.
      */
     public static ForecastResult Deserialize(string json)
     {
@@ -230,8 +225,7 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * Topic'leri yoksa oluşturur (varsa dokunmaz). Kafka henüz ayağa kalkmadıysa (docker compose'da API önce açılabilir)
-     * erişilene kadar bekler; bu sırada API çalışmaya devam eder, publisher da DB fallback'ine düşer.
+     * Topic'leri yoksa oluşturur (varsa dokunmaz). Kafka henüz ayağa kalkmadıysa (docker compose'da API önce açılabilir) erişilene kadar bekler; bu sırada API çalışmaya devam eder, publisher da DB fallback'ine düşer.
      */
     private async Task EnsureTopicsAsync(CancellationToken ct)
     {

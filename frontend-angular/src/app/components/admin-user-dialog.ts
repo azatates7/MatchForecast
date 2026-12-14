@@ -9,9 +9,7 @@ const idsOf = <T extends { id: number; name: string }>(all: T[], names: string[]
   all.filter(x => names.includes(x.name)).map(x => x.id);
 
 /*
- * Kullanıcı diyaloğu (native <dialog>; Esc ile kapanır). Yeni kullanıcıda yalnızca oluşturma formu vardır; oluşturulunca
- * üst bileşen aynı kullanıcı için düzenleme diyaloğunu açar ki rol ve grup hemen atanabilsin. Düzenlemede bölümler ayrı
- * ayrı kaydedilir: profil, roller, gruplar, şifre, silme. users.manage yoksa her şey salt okunurdur (fieldset disabled, düğme yok).
+ * Kullanıcı diyaloğu (native <dialog>; Esc ile kapanır). Yeni kullanıcıda yalnızca oluşturma formu vardır; oluşturulunca üst bileşen aynı kullanıcı için düzenleme diyaloğunu açar ki rol ve grup hemen atanabilsin. Düzenlemede bölümler ayrı ayrı kaydedilir: profil, roller, gruplar, şifre, silme. users.manage yoksa her şey salt okunurdur (fieldset disabled, düğme yok).
  */
 @Component({
   selector: 'app-user-dialog',

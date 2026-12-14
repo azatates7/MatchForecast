@@ -3,16 +3,11 @@ using System.Globalization;
 namespace MatchForecast.Infrastructure.Redis;
 
 /*
- * Redis anahtarlarının tek tanım yeri. Kod içinde anahtar metni yazılmaz; buradaki yöntemler kullanılır (Redis örnek
- * öneki "MatchForecast:" RedisCacheService tarafından eklenir, burada yazılmaz).
+ * Redis anahtarlarının tek tanım yeri. Kod içinde anahtar metni yazılmaz; buradaki yöntemler kullanılır (Redis örnek öneki "MatchForecast:" RedisCacheService tarafından eklenir, burada yazılmaz).
  *
- * SÜRÜM KURALI (önbellekteki veri): saklanan türün biçimi ya da anlamı değişirse (alan eklendi / çıkarıldı, sıralama veya
- * hesap değişti) ilgili sürüm burada bir artırılır. Eski kayıtlar okunmaz, süreleri dolunca kendiliğinden silinir; deploy
- * sonrası önbelleği elle temizlemek gerekmez. Sürümün yanına neyin değiştiğini yazın. Yalnızca sona eklenen isteğe bağlı
- * (null olabilen) alan eski kaydı bozmaz ama yeni alan o kayıtta boş kalır; dolu gelmesi gerekiyorsa yine artırın.
+ * SÜRÜM KURALI (önbellekteki veri): saklanan türün biçimi ya da anlamı değişirse (alan eklendi / çıkarıldı, sıralama veya hesap değişti) ilgili sürüm burada bir artırılır. Eski kayıtlar okunmaz, süreleri dolunca kendiliğinden silinir; deploy sonrası önbelleği elle temizlemek gerekmez. Sürümün yanına neyin değiştiğini yazın. Yalnızca sona eklenen isteğe bağlı (null olabilen) alan eski kaydı bozmaz ama yeni alan o kayıtta boş kalır; dolu gelmesi gerekiyorsa yine artırın.
  *
- * Durum anahtarları (iş kilitleri, kota, DLQ işaretleri) veri değil, sürümlenmez; adlarını değiştirmek çalışan iş /
- * kilit bilgisini kaybettirir.
+ * Durum anahtarları (iş kilitleri, kota, DLQ işaretleri) veri değil, sürümlenmez; adlarını değiştirmek çalışan iş / kilit bilgisini kaybettirir.
  */
 public static class CacheKeys
 {
@@ -25,8 +20,7 @@ public static class CacheKeys
     // v2: ilk yarı sonucu (First Half Winner) oranları
     public static string Odds(int fixtureId) => $"odds:v2:{fixtureId}";
     public static string Squad(int teamId) => $"squad:v1:{teamId}";
-    // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk")
-    // v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
+    // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk") v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
     public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";

@@ -1,15 +1,21 @@
 namespace MatchForecast.Models.Common;
 
-/// <summary>API-Football "fixture.status.short" kodlarının gruplanması.</summary>
+/// <summary>
+/// API-Football "fixture.status.short" kodlarının gruplanması.
+/// </summary>
 public static class MatchStatus
 {
-    /// <summary>Oynanması bitmiş ya da artık oynanmayacak maçlar: normal süre, uzatma, penaltı, hükmen, iptal, yarıda kalan.</summary>
+    /// <summary>
+    /// Oynanması bitmiş ya da artık oynanmayacak maçlar: normal süre, uzatma, penaltı, hükmen, iptal, yarıda kalan.
+    /// </summary>
     private static readonly HashSet<string> Finished = new(StringComparer.OrdinalIgnoreCase)
     {
         "FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "PST" // "PST" // ertelendi: bugün oynanmayacak
     };
 
-    /// <summary>Devam eden maçlar: 1. yarı, devre arası, 2. yarı, uzatma, uzatma arası, penaltılar, askıda, kesinti.</summary>
+    /// <summary>
+    /// Devam eden maçlar: 1. yarı, devre arası, 2. yarı, uzatma, uzatma arası, penaltılar, askıda, kesinti.
+    /// </summary>
     private static readonly HashSet<string> Live = new(StringComparer.OrdinalIgnoreCase)
     {
         "1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"

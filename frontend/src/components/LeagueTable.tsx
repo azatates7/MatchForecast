@@ -6,11 +6,8 @@ import { liveScoreTone, standingZone, standingZones } from '../Absences'
 import { isLive } from './MatchStatus'
 
 /*
- * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı
- * vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
- * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti,
- * sıra değişiminde ok görünür. Tablo canlıyken ya da seçili maç oynanırken dakikada bir, seçili maçın skoru / durumu
- * değişince hemen yeniden okunur (ilk istek canlı skorlar işlenmeden dönmüş olsa da tablo yakalar).
+ * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
+ * Canlı puan durumu: ligde oynanan maç varsa backend anlık skorları işler (live); oynayan takımın yanında skor rozeti, sıra değişiminde ok görünür. Tablo canlıyken ya da seçili maç oynanırken dakikada bir, seçili maçın skoru / durumu değişince hemen yeniden okunur (ilk istek canlı skorlar işlenmeden dönmüş olsa da tablo yakalar).
  * Kaynak notu (API-Football · 15 dk) yalnızca Admin'e; canlı notu herkese.
  * Angular karşılığı: frontend-angular/src/app/core/league-table.ts
  */

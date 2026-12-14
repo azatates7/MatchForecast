@@ -8,11 +8,9 @@ namespace MatchForecast.Data.Entity;
  * - View: kullanıcının (veya misafirin) önbellekten aldığı hazır tahmin. İşlerin önbellek okuması kaydedilmez.
  * - UniqueNumber: 1'den başlayan, her satırda (üretim ya da görüntüleme) artan numara (Postgres identity; veritabanı verir, paralel yazmada çakışmaz).
  *   Hata alıp geri alınan yazımın numarası tekrar kullanılmaz: numaralarda boşluk olabilir, sıra hep artandır.
- * - UniqueId: üretim anında uygulamanın verdiği UUIDv7. Kafka mesajıyla taşınır; aynı mesaj iki kez işlenirse (at-least-once)
- *   tekil indeks sayesinde ikinci kayıt oluşmaz.
+ * - UniqueId: üretim anında uygulamanın verdiği UUIDv7. Kafka mesajıyla taşınır; aynı mesaj iki kez işlenirse (at-least-once) tekil indeks sayesinde ikinci kayıt oluşmaz.
  * - RequestedAt: işlem tarihi; InitiatedBy: kullanıcı adı ya da iş adı (ForecastInitiators).
- * - MatchStartDate: maçın başlama zamanı; MatchResultScore: maç bitince "ev-dep" (ResultSettlementWorker doldurur),
- *   iptal/ertelemede durum kodu (ör. "PST"); o zamana kadar null.
+ * - MatchStartDate: maçın başlama zamanı; MatchResultScore: maç bitince "ev-dep" (ResultSettlementWorker doldurur), iptal/ertelemede durum kodu (ör. "PST"); o zamana kadar null.
  * Zamanlar diğer tablolar gibi DB'de UTC, entity'de İstanbul saatidir.
  */
 public sealed class ForecastRequest
@@ -27,7 +25,9 @@ public sealed class ForecastRequest
     public ForecastRequestKind Kind { get; set; } = ForecastRequestKind.Generated;
 }
 
-/// <summary>İnsan dışındaki başlatanlar; kullanıcı isteğinde kullanıcı adı yazılır.</summary>
+/// <summary>
+/// İnsan dışındaki başlatanlar; kullanıcı isteğinde kullanıcı adı yazılır.
+/// </summary>
 public static class ForecastInitiators
 {
     public const string Scheduler = "scheduler";

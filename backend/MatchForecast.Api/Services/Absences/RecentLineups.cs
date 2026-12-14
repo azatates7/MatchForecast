@@ -5,8 +5,7 @@ namespace MatchForecast.Api.Services.Absences;
 /*
  * Basında muhtemel 11 bulunamayan takım için yedek muhtemel 11: takımın son maçlarının resmi 11'lerinden.
  * - Esas: en son maçın 11'i (diziliş ve sıra korunur).
- * - Bu maçta kesin eksik (cezalı, sakat, kadroda yok) olan oyuncunun yerine, önceki maçların 11'lerinde aynı mevkide en çok
- *   başlamış (eşitlikte daha yeni maçtaki) ve eksik olmayan oyuncu konur.
+ * - Bu maçta kesin eksik (cezalı, sakat, kadroda yok) olan oyuncunun yerine, önceki maçların 11'lerinde aynı mevkide en çok başlamış (eşitlikte daha yeni maçtaki) ve eksik olmayan oyuncu konur.
  * - Yerine aynı mevkiden kimse bulunamazsa 11 oluşturulmaz (eksik / yanlış 11 göstermektense hiç göstermemek).
  * Şüpheli (Doubtful) oyuncu 11'de kalır: oynama ihtimali var.
  */

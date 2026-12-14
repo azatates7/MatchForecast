@@ -4,8 +4,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 /*
  * Aydınlık / karanlık tema düğmesi. Düğme o an AÇIK olan temayı gösterir:
  * aydınlıkta güneş, karanlıkta ay simgesi. Tıklayınca diğer temaya geçilir.
- * Tema <html data-theme="..."> ile uygulanır; ilk değer public/boot.js'te (kayıtlı seçim, yoksa sistem tercihi)
- * sayfa boyanmadan önce atanır, böylece açılışta yanlış tema bir an bile görünmez.
+ * Tema <html data-theme="..."> ile uygulanır; ilk değer public/boot.js'te (kayıtlı seçim, yoksa sistem tercihi) sayfa boyanmadan önce atanır, böylece açılışta yanlış tema bir an bile görünmez.
  */
 export const THEME_KEY = 'matchforecast.theme';
 

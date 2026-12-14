@@ -4,12 +4,10 @@ using MatchForecast.Models.Response;
 
 namespace MatchForecast.Infrastructure.Persistence;
 
-// Tahmin kaydının sözleşmesi. Uygulamaları: ForecastStore (Api, doğrudan veritabanı) ve KafkaForecastPublisher
-// (Infrastructure, Kafka açıkken; ulaşılamazsa veritabanı uygulamasına düşer). ForecastService yalnızca bu arayüzü bilir.
+// Tahmin kaydının sözleşmesi. Uygulamaları: ForecastStore (Api, doğrudan veritabanı) ve KafkaForecastPublisher (Infrastructure, Kafka açıkken; ulaşılamazsa veritabanı uygulamasına düşer). ForecastService yalnızca bu arayüzü bilir.
 
 /*
- * Tahmin üretiminin işlem bilgisi (forecast_requests satırı). Üretim anında ForecastService oluşturur; Kafka'da mesaj
- * başlıklarıyla taşınır (tahmin gövdesine girmez: önbelleğe ve kullanıcıya dönen cevaba başlatan bilgisi karışmasın).
+ * Tahmin üretiminin işlem bilgisi (forecast_requests satırı). Üretim anında ForecastService oluşturur; Kafka'da mesaj başlıklarıyla taşınır (tahmin gövdesine girmez: önbelleğe ve kullanıcıya dönen cevaba başlatan bilgisi karışmasın).
  */
 public sealed record ForecastRequestInfo(Guid UniqueId, string InitiatedBy, DateTimeOffset RequestedAt,
     ForecastRequestKind Kind = ForecastRequestKind.Generated)
@@ -30,5 +28,7 @@ public interface IForecastStore
     Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct);
 }
 
-/// <summary>Görüntüleme mesajının gövdesi: tahminin tamamı değil, işlem satırı için gereken maç bilgisi.</summary>
+/// <summary>
+/// Görüntüleme mesajının gövdesi: tahminin tamamı değil, işlem satırı için gereken maç bilgisi.
+/// </summary>
 public sealed record ForecastView(int FixtureId, DateTimeOffset Kickoff);

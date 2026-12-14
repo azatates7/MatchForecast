@@ -35,14 +35,11 @@ internal static class TestAuth
 
         return factory.WithWebHostBuilder(builder => builder
             /*
-             * "Development" yerine "Testing": user-secrets yüklenmez, dolayısıyla Supabase bağlantısı boş kalır ve ayarlar
-             * DB'den yüklenmez (testler gerçek veritabanına bağlanmaz). SMTP de kapatılır (şifre yok, ValidateOnStart).
+             * "Development" yerine "Testing": user-secrets yüklenmez, dolayısıyla Supabase bağlantısı boş kalır ve ayarlar DB'den yüklenmez (testler gerçek veritabanına bağlanmaz). SMTP de kapatılır (şifre yok, ValidateOnStart).
              */
             .UseEnvironment("Testing")
             /*
-             * Program.cs DailyForecast:Enabled'ı builder.Build()'den ÖNCE okur (Hangfire + DailyForecastCatchUpService
-             * kaydı). Aşağıdaki ConfigureAppConfiguration minimal hosting'de bu okumaya her zaman yetişmez; UseSetting
-             * host ayarı olarak en başta uygulanır. Böylece açılıştaki "kaçan gece analizi" telafisi testlerde çalışmaz.
+             * Program.cs DailyForecast:Enabled'ı builder.Build()'den ÖNCE okur (Hangfire + DailyForecastCatchUpService kaydı). Aşağıdaki ConfigureAppConfiguration minimal hosting'de bu okumaya her zaman yetişmez; UseSetting host ayarı olarak en başta uygulanır. Böylece açılıştaki "kaçan gece analizi" telafisi testlerde çalışmaz.
              */
             .UseSetting("DailyForecast:Enabled", "false")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -58,8 +55,7 @@ internal static class TestAuth
 
             /*
              * Testler geliştirici makinesindeki user-secrets'a bağlı kalmasın (CI agent'ında user-secrets yok):
-             * - appsettings.json'da Ai:Provider=Ollama ve Ollama:BaseUrl boş; typed HttpClient "new Uri("")" ile patlar ve
-             *   ForecastService'e bağlı MatchesController her istekte 500 döner. Testler AI'ı mock'lar, adres yalnızca geçerli olmalı.
+             * - appsettings.json'da Ai:Provider=Ollama ve Ollama:BaseUrl boş; typed HttpClient "new Uri("")" ile patlar ve ForecastService'e bağlı MatchesController her istekte 500 döner. Testler AI'ı mock'lar, adres yalnızca geçerli olmalı.
              * - Tahmin sayısı testlerde sabitlenir (varsayılan 10).
              */
             services.PostConfigure<AiOptions>(o =>

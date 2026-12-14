@@ -21,8 +21,7 @@ public sealed record CatalogOption(
     Func<MatchProjection, double?> Probability);
 
 /*
- * Eski StandardMarkets listesinin yerini alır. Model artık bu listeyi görmez; listedeki her seçeneğin olasılığı
- * MatchProjection'dan hesaplanır. Yeni market eklemek için buraya bir satır eklemek yeterlidir.
+ * Eski StandardMarkets listesinin yerini alır. Model artık bu listeyi görmez; listedeki her seçeneğin olasılığı MatchProjection'dan hesaplanır. Yeni market eklemek için buraya bir satır eklemek yeterlidir.
  * Eski API-Football market id'leri (1, 12, 5, 8, 13, 6) korunur; yeni marketler 100 ve üstünü kullanır.
  * Korner (yalnızca sayı olarak gösterilir), kırmızı kart ("Yok" neredeyse her maçta %80 üstü çıkar) ve penaltı ("Olmaz" çoğu maçta %70 üstü çıkar, listeyi doldurur) bilerek listede yoktur; ikisi de istatistik tablosunda ve sonuç bölümünde gösterilir.
  * Etiketler iki dillidir (Türkçe kısaltmalar: MS = maç sonucu, ÇŞ = çifte şans, KG = karşılıklı gol, İY = ilk yarı, 2Y = ikinci yarı).
@@ -91,8 +90,7 @@ public static class ForecastCatalog
             ("Draw", L("İY X", "HT X"), p => p.FirstHalf?.Draw),
             ("Away", L("İY 2", "HT 2"), p => p.FirstHalf?.Away));
 
-        // İlk yarıda gol olur / olmaz (İY 0.5 Üst / Alt): ayrı grupta, İY 1.5 ile birlikte seçilebilir (önceden aynı gruptaydı,
-        // çoğu maçta "İY 1.5 Alt" seçilip bu pazar listeye girmiyordu). Pazar ve seçim adları sonuçlandırma için aynı kalır.
+        // İlk yarıda gol olur / olmaz (İY 0.5 Üst / Alt): ayrı grupta, İY 1.5 ile birlikte seçilebilir (önceden aynı gruptaydı, çoğu maçta "İY 1.5 Alt" seçilip bu pazar listeye girmiyordu). Pazar ve seçim adları sonuçlandırma için aynı kalır.
         Add(106, "Goals Over/Under First Half", "FirstHalfGoal", [StatMetric.FirstHalfGoals],
             ("Over 0.5", L("İY gol olur", "HT goal: Yes"), p => p.Over(StatMetric.FirstHalfGoals, 0.5m)),
             ("Under 0.5", L("İY gol olmaz", "HT goal: No"), p => 1 - p.Over(StatMetric.FirstHalfGoals, 0.5m)));

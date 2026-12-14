@@ -4,10 +4,8 @@ using Hangfire.Server;
 namespace MatchForecast.Api.Observability;
 
 /*
- * Her Hangfire işi ayrı bir trace olarak görünür ("job DailyForecastJob.RunAsync"): işin içindeki HTTP (Gemini, API-Football),
- * SQL ve Redis çağrıları bu izin altında toplanır. Süre ve sonuç mf.job.duration metriğine de yazılır.
- * Hangfire'a GlobalConfiguration üzerinden eklenir (Telemetry / Program.cs, c.UseFilter). OTel kapalıyken StartActivity
- * null döner (dinleyen yok); süre metriği yine kaydedilir ama dışarı gönderilmez.
+ * Her Hangfire işi ayrı bir trace olarak görünür ("job DailyForecastJob.RunAsync"): işin içindeki HTTP (Gemini, API-Football), SQL ve Redis çağrıları bu izin altında toplanır. Süre ve sonuç mf.job.duration metriğine de yazılır.
+ * Hangfire'a GlobalConfiguration üzerinden eklenir (Telemetry / Program.cs, c.UseFilter). OTel kapalıyken StartActivity null döner (dinleyen yok); süre metriği yine kaydedilir ama dışarı gönderilmez.
  */
 public sealed class TelemetryJobFilter : IServerFilter
 {

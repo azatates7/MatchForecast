@@ -40,14 +40,14 @@ public static class TransfermarktLinks
         "u19", "u20", "u21", "u22", "u23"
     ];
 
-    /// <summary>Kulüp adı arama anahtarı: "Beşiktaş JK" → "besiktas", "1. FC Köln" → "koln", "Paris Saint-Germain" → "paris saint germain".</summary>
+    /// <summary>
+    /// Kulüp adı arama anahtarı: "Beşiktaş JK" → "besiktas", "1. FC Köln" → "koln", "Paris Saint-Germain" → "paris saint germain".
+    /// </summary>
     public static string NameKey(string? name) =>
         string.Join(' ', Slug(name).Split('-', StringSplitOptions.RemoveEmptyEntries).Where(t => !ClubAffixes.Contains(t)));
 
     /*
-     * Aramada denenecek anahtarlar: önce düz anahtar ("Bayern München" → "bayern munchen"), farklıysa Almanca yazımı
-     * ("bayern muenchen"; ü→ue, ö→oe, ä→ae, ß→ss). reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"); Almanca
-     * biçim kicker / worldfootball kimliklerinden gelen ek adlarda bulunur ("bayern-muenchen").
+     * Aramada denenecek anahtarlar: önce düz anahtar ("Bayern München" → "bayern munchen"), farklıysa Almanca yazımı ("bayern muenchen"; ü→ue, ö→oe, ä→ae, ß→ss). reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"); Almanca biçim kicker / worldfootball kimliklerinden gelen ek adlarda bulunur ("bayern-muenchen").
      */
     public static IReadOnlyList<string> NameKeys(string? name)
     {
@@ -60,9 +60,7 @@ public static class TransfermarktLinks
 
     /*
      * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da
-     * "key " ile başlayanlardır ("Coventry" → "Coventry City"). Tam eşit olan önce gelir; ana takım olmayanlar (kadın,
-     * genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası
-     * küçüktür: "Inter" → Inter Milan, Inter Turku değil). Aday yoksa null (bağlantı aramaya düşer).
+     * "key " ile başlayanlardır ("Coventry" → "Coventry City"). Tam eşit olan önce gelir; ana takım olmayanlar (kadın, genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası küçüktür: "Inter" → Inter Milan, Inter Turku değil). Aday yoksa null (bağlantı aramaya düşer).
      */
     public static int? PickTeam(IEnumerable<(string NameKey, int TransfermarktId)> candidates, string key)
     {

@@ -8,8 +8,7 @@ import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
 /*
- * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları,
- * tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * React karşılığı: frontend/src/components/HomePanel.tsx (seçim mantığı ortak: core/home.ts).
  */
 @Component({

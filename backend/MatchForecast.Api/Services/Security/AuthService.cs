@@ -21,20 +21,14 @@ namespace MatchForecast.Api.Services.Security;
 /*
  * Kullanıcı adı/şifre ile giriş, refresh token rotasyonu ve iptali.
  * - Refresh token 64 byte kriptografik rastgele değerdir; DB'de yalnızca SHA-256 hash'i tutulur (DB sızsa da token'lar kullanılamaz).
- * - Her yenilemede eski token iptal edilir, yenisi verilir (rotation). İptal edilmiş bir token tekrar gelirse token çalınmış
- *   olabilir: kullanıcının tüm aktif refresh token'ları iptal edilir ve yeniden giriş gerekir (reuse detection).
+ * - Her yenilemede eski token iptal edilir, yenisi verilir (rotation). İptal edilmiş bir token tekrar gelirse token çalınmış olabilir: kullanıcının tüm aktif refresh token'ları iptal edilir ve yeniden giriş gerekir (reuse detection).
  * - Başarısız durumlarda null döner; çağıran tek tip 401 verir, sebebi (kullanıcı yok / şifre yanlış / pasif) dışarı sızmaz.
  * - Kayıt (e-posta koduyla iki adımlı), Google ile giriş ve şifre sıfırlama da burada; hepsi sonunda aynı token çiftini üretir.
- * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu →
- *   Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
- *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı
- *   deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
- * - Silinmiş hesap (User.IsDeleted, yumuşak silme): şifre (veya Google) doğru olsa da giriş yapılmaz; LoginOutcome.Deleted
- *   döner ve kullanıcı kayıt ekranına yönlendirilir. Aynı e-postayla kayıt hesabı geri açar (CompleteRegistrationAsync).
+ * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu → Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
+ *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
+ * - Silinmiş hesap (User.IsDeleted, yumuşak silme): şifre (veya Google) doğru olsa da giriş yapılmaz; LoginOutcome.Deleted döner ve kullanıcı kayıt ekranına yönlendirilir. Aynı e-postayla kayıt hesabı geri açar (CompleteRegistrationAsync).
  *   Durum yalnızca şifre doğruysa söylenir: yanlış şifreyle hesabın silinmiş olduğu anlaşılmaz.
- * - İki adımlı doğrulama açıksa şifre (veya Google) doğru olduğunda token yerine kısa ömürlü challenge döner; token
- *   CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde
- *   sayacı sıfırlayıp kod denemeye devam edebilirdi.
+ * - İki adımlı doğrulama açıksa şifre (veya Google) doğru olduğunda token yerine kısa ömürlü challenge döner; token CompleteTwoFactorAsync'te kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde sayacı sıfırlayıp kod denemeye devam edebilirdi.
  */
 public sealed partial class AuthService(
     AppDbContext db,
@@ -91,8 +85,7 @@ public sealed partial class AuthService(
     }
 
     /*
-     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına
-     * eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
+     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
      */
     public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct)
     {
@@ -288,13 +281,9 @@ public sealed partial class AuthService(
 
     /*
      * Kayıt iki adımlıdır; e-posta doğrulanmadan kullanıcı oluşmaz.
-     * 1) StartRegistrationAsync: bilgiler kontrol edilir (kullanıcı adı / e-posta boşta mı, geçici e-posta servisi mi),
-     *    şifre hash'lenir ve 6 haneli kodun hash'iyle birlikte Auth:RegistrationCodeMinutes (3) dakikalığına veritabanına
-     *    (pending_registrations) yazılır; kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir,
-     *    eskisi geçersiz olur.
+     * 1) StartRegistrationAsync: bilgiler kontrol edilir (kullanıcı adı / e-posta boşta mı, geçici e-posta servisi mi), şifre hash'lenir ve 6 haneli kodun hash'iyle birlikte Auth:RegistrationCodeMinutes (3) dakikalığına veritabanına (pending_registrations) yazılır; kod e-postayla gönderilir. Aynı e-postayla yeniden başlatmak yeni kod üretir, eskisi geçersiz olur.
      * 2) CompleteRegistrationAsync: kod doğruysa kullanıcı "User" rolüyle ve EmailConfirmed=true açılır, giriş yapılır.
-     *    E-posta silinmiş bir hesaba aitse yeni satır açılmaz, o hesap geri açılır (Reactivate): bilgiler kayıt formundan,
-     *    CreatedAt kayıt anı, FirstCreatedAt ilk kayıttaki gibi kalır.
+     *    E-posta silinmiş bir hesaba aitse yeni satır açılmaz, o hesap geri açılır (Reactivate): bilgiler kayıt formundan, CreatedAt kayıt anı, FirstCreatedAt ilk kayıttaki gibi kalır.
      *    Süre dolmuşsa ya da RegistrationMaxAttempts yanlış denemeden sonra bekleyen kayıt silinir; kayıt baştan yapılır.
      * Bekleyen kayıt veritabanındadır: Redis kesintisinden etkilenmez ve API'nin hangi örneğine gelindiği önemli değildir.
      */
@@ -457,9 +446,7 @@ public sealed partial class AuthService(
     }
 
     /*
-     * İlk kayıttan sonra hoş geldin e-postası (e-posta kaydı kod doğrulanınca, Google kaydı hesap ilk açıldığında; mevcut
-     * hesaba Google bağlamak yeni kayıt sayılmaz). Arka planda gönderilir: SMTP yavaşlığı / hatası kaydı ve girişi bekletmez,
-     * hata yalnızca loglanır. Dil, isteği yapan sayfanın dilidir (Accept-Language).
+     * İlk kayıttan sonra hoş geldin e-postası (e-posta kaydı kod doğrulanınca, Google kaydı hesap ilk açıldığında; mevcut hesaba Google bağlamak yeni kayıt sayılmaz). Arka planda gönderilir: SMTP yavaşlığı / hatası kaydı ve girişi bekletmez, hata yalnızca loglanır. Dil, isteği yapan sayfanın dilidir (Accept-Language).
      */
     private void SendWelcomeEmail(User user, bool viaGoogle)
     {
@@ -604,8 +591,7 @@ public sealed partial class AuthService(
     private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
 
     /*
-     * Ad / e-posta dolu mu. Silinmiş hesabın e-postası boşta sayılır (yeniden kayıt o hesabı geri açar); kullanıcı adı ise
-     * yalnızca aynı e-postalı silinmiş hesabın kendisine açıktır, başkası alamaz.
+     * Ad / e-posta dolu mu. Silinmiş hesabın e-postası boşta sayılır (yeniden kayıt o hesabı geri açar); kullanıcı adı ise yalnızca aynı e-postalı silinmiş hesabın kendisine açıktır, başkası alamaz.
      */
     private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken ct) =>
         await db.Users.AnyAsync(x => x.UserName == userName && !(x.IsDeleted && x.Email == email), ct) ? UserNameTaken
@@ -618,9 +604,7 @@ public sealed partial class AuthService(
         ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
 
     /*
-     * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen
-     * mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde
-     * başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
+     * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
      */
     public async Task<LoginOutcome> GoogleLoginAsync(GoogleUser google, CancellationToken ct)
     {
@@ -751,11 +735,9 @@ public sealed partial class AuthService(
      * Kayıtta e-posta doğrulanmadığı için başkası, kurbanın e-postasıyla şifresini kendi belirlediği bir hesap açabilir.
      * Kurban sonra Google ile girince hesap ona bağlanır ama saldırgan şifreyle girmeye devam ederdi (pre-account hijacking).
      * Google e-postanın sahibini doğruladığı için bu noktada doğrulanmamış şifre ve eski oturumlar geçersiz sayılır.
-     * Refresh token'lar iptal edilmez, SİLİNİR: iptal edilmiş bir token tekrar gelince reuse detection kullanıcının tüm
-     * oturumlarını kapatır; saldırgan elindeki eski token'la gerçek sahibin yeni oturumunu tekrar tekrar düşürebilirdi.
+     * Refresh token'lar iptal edilmez, SİLİNİR: iptal edilmiş bir token tekrar gelince reuse detection kullanıcının tüm oturumlarını kapatır; saldırgan elindeki eski token'la gerçek sahibin yeni oturumunu tekrar tekrar düşürebilirdi.
      * Silinen token ise bilinmeyen token gibi yalnızca 401 alır. Hesabın sahibi şifreyle de girmek isterse
-     * "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı
-     * transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
+     * "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
      */
     private async Task DetachUnverifiedCredentialsAsync(User user, CancellationToken ct)
     {

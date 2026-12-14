@@ -15,8 +15,7 @@ namespace MatchForecast.Infrastructure.Links;
  * - teams.csv: Transfermarkt numarası olan tüm kulüpler; API-Football numarası yoksa 0 ile (adla bulunabilsin diye).
  *   people.csv: yalnızca type = "player" ve iki numarası da olanlar. Aynı API-Football numarası birden fazla geçerse ilki.
  * - Dosyalar akış olarak okunur (people.csv yüz binlerce satır); bellekte yalnızca eşleşen satırlar tutulur.
- * - Hiç satır okunamazsa (adres değişti, indirme bozuk) mevcut tablo silinmez. Okunursa tek işlemde (transaction)
- *   tablo boşaltılıp yeniden doldurulur; içe aktarma sürerken bağlantılar aramaya düşer, hata olursa eski veri kalır.
+ * - Hiç satır okunamazsa (adres değişti, indirme bozuk) mevcut tablo silinmez. Okunursa tek işlemde (transaction) tablo boşaltılıp yeniden doldurulur; içe aktarma sürerken bağlantılar aramaya düşer, hata olursa eski veri kalır.
  */
 public sealed class TransfermarktImportJob(
     HttpClient http,
@@ -80,11 +79,8 @@ public sealed class TransfermarktImportJob(
     }
 
     /*
-     * CSV → eşleştirme satırları. Başlıktaki key_api_football, key_transfermarkt ve name sütunları kullanılır; "type"
-     * sütunu varsa (people.csv) Player için yalnızca "player" satırları alınır. Sütun yoksa boş liste.
-     * Kulüpte ad İngilizce olabilir ("FC Bayern Munich"), API-Football ise yerel adı verir ("Bayern München"). Bu yüzden
-     * aynı satırdaki ad biçimli kimlikler (AliasColumns: "bayern-muenchen", "bayern-munich", "Bayern") ek ad anahtarı olarak
-     * ayrı satırlara yazılır (API-Football numarası yalnızca ilk satırda; ek satırlar 0). Bulmada tek satır seçilir.
+     * CSV → eşleştirme satırları. Başlıktaki key_api_football, key_transfermarkt ve name sütunları kullanılır; "type" sütunu varsa (people.csv) Player için yalnızca "player" satırları alınır. Sütun yoksa boş liste.
+     * Kulüpte ad İngilizce olabilir ("FC Bayern Munich"), API-Football ise yerel adı verir ("Bayern München"). Bu yüzden aynı satırdaki ad biçimli kimlikler (AliasColumns: "bayern-muenchen", "bayern-munich", "Bayern") ek ad anahtarı olarak ayrı satırlara yazılır (API-Football numarası yalnızca ilk satırda; ek satırlar 0). Bulmada tek satır seçilir.
      */
     public static List<TransfermarktLink> Parse(TextReader reader, string kind, DateTime now)
     {

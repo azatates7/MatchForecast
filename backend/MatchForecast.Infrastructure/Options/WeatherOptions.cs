@@ -1,9 +1,7 @@
 namespace MatchForecast.Infrastructure.Options;
 
 /*
- * Maç saatindeki hava durumu (Open-Meteo). Anahtarsız ücretsiz uç noktalar ticari olmayan kullanım içindir; ticari
- * kullanımda abonelik alınıp ApiKey ve "customer-" önekli adresler (customer-api.open-meteo.com,
- * customer-geocoding-api.open-meteo.com) yazılır. Kapalıysa veya hata olursa tahmin havasız üretilir (fail-open).
+ * Maç saatindeki hava durumu (Open-Meteo). Anahtarsız ücretsiz uç noktalar ticari olmayan kullanım içindir; ticari kullanımda abonelik alınıp ApiKey ve "customer-" önekli adresler (customer-api.open-meteo.com, customer-geocoding-api.open-meteo.com) yazılır. Kapalıysa veya hata olursa tahmin havasız üretilir (fail-open).
  * Eşikler zorlu koşulu belirler; zorlu koşul yoksa prompt'a "etkisiz say" diye girer.
  */
 public sealed class WeatherOptions

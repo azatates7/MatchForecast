@@ -3,9 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { appVersionShort } from '../core/home';
 
 /*
- * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda
- * iki satıra iner. Ortada gizlilik politikası (public/privacy.html; İngilizce bölüm #en). Maça özel bilgi (tahminin neye
- * dayandığı) tahmin panelinin kendi dipnotunda kalır.
+ * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda iki satıra iner. Ortada gizlilik politikası (public/privacy.html; İngilizce bölüm #en). Maça özel bilgi (tahminin neye dayandığı) tahmin panelinin kendi dipnotunda kalır.
  * React karşılığı: frontend/src/components/SiteFooter.tsx
  */
 @Component({

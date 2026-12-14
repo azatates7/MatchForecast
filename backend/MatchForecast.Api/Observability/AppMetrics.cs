@@ -4,8 +4,7 @@ using System.Diagnostics.Metrics;
 namespace MatchForecast.Api.Observability;
 
 /*
- * Uygulamaya özel metrikler ve izler (OpenTelemetry). Meter / ActivitySource adı "MatchForecast"; Telemetry.AddTelemetry
- * ikisini de toplar. OTel kapalıyken (OTLP endpoint yok) dinleyen olmadığı için kayıtlar boşa düşer, maliyeti yok denecek kadar azdır.
+ * Uygulamaya özel metrikler ve izler (OpenTelemetry). Meter / ActivitySource adı "MatchForecast"; Telemetry.AddTelemetry ikisini de toplar. OTel kapalıyken (OTLP endpoint yok) dinleyen olmadığı için kayıtlar boşa düşer, maliyeti yok denecek kadar azdır.
  * Etiketler bilerek az ve sınırlıdır (fikstür / kullanıcı id'si etiket değil): toplam seri sayısı birkaç yüzde kalır.
  * Kota metriği Infrastructure'da (ApiFootballMetrics), aynı meter adıyla.
  */

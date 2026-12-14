@@ -118,8 +118,7 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/12/coaches")).StatusCode);
     }
 
-    // Resmi 11 yokken (maç yarın) teknik direktör takımın son maçının kadrosundan: API-Football'un kaydı haftalarca eski
-    // kalabiliyor (Fenerbahçe'de ayrılan geçici hoca Dirk Kuyt hâlâ görünüyordu). Son maçın kadrosunda ad yoksa kayıt.
+    // Resmi 11 yokken (maç yarın) teknik direktör takımın son maçının kadrosundan: API-Football'un kaydı haftalarca eski kalabiliyor (Fenerbahçe'de ayrılan geçici hoca Dirk Kuyt hâlâ görünüyordu). Son maçın kadrosunda ad yoksa kayıt.
     [Fact]
     public async Task GetCoaches_BeforeLineups_UsesLastMatchCoach_OverStaleRegistry()
     {

@@ -17,8 +17,7 @@ namespace MatchForecast.Api.Controllers;
  * Kullanıcı yönetimi: görüntülemek users.view, değiştirmek ayrıca users.manage ister (Admin her ikisine de sahiptir).
  * Liste groups.manage ile de okunabilir (gruba üye seçmek için); bu yetki tek başına kullanıcı değiştiremez.
  * İlk admin, açılışta AdminUserBootstrapper ile oluşturulur.
- * Kilitlenme koruması: kimse kendi hesabını pasife alamaz/silemez, kendi Admin'liğini (doğrudan rol veya Admin rolü
- * veren grup) kaldıramaz; son aktif Admin de pasife alınamaz, silinemez ve Admin'liği kaldırılamaz.
+ * Kilitlenme koruması: kimse kendi hesabını pasife alamaz/silemez, kendi Admin'liğini (doğrudan rol veya Admin rolü veren grup) kaldıramaz; son aktif Admin de pasife alınamaz, silinemez ve Admin'liği kaldırılamaz.
  */
 [ApiController]
 [Route("api/users")]
@@ -128,7 +127,9 @@ public sealed class UsersController(
         return NoContent();
     }
 
-    /// <summary>Kullanıcının şifresini belirler/sıfırlar ve tüm açık oturumlarını (refresh token'larını) kapatır.</summary>
+    /// <summary>
+    /// Kullanıcının şifresini belirler/sıfırlar ve tüm açık oturumlarını (refresh token'larını) kapatır.
+    /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/password")]
     public async Task<IActionResult> SetPassword(int id, SetPasswordRequest request, CancellationToken ct)
@@ -164,7 +165,9 @@ public sealed class UsersController(
         return NoContent();
     }
 
-    /// <summary>Hatalı giriş denemeleri yüzünden kilitlenen hesabın kilidini süre dolmadan açar.</summary>
+    /// <summary>
+    /// Hatalı giriş denemeleri yüzünden kilitlenen hesabın kilidini süre dolmadan açar.
+    /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpDelete("{id:int}/lockout")]
     public async Task<IActionResult> Unlock(int id, CancellationToken ct)
@@ -191,7 +194,9 @@ public sealed class UsersController(
         return deleted == 0 ? NotFound() : NoContent();
     }
 
-    /// <summary>Kullanıcının rollerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).</summary>
+    /// <summary>
+    /// Kullanıcının rollerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).
+    /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/roles")]
     public async Task<IActionResult> SetRoles(int id, UserRolesRequest request, CancellationToken ct)
@@ -222,7 +227,9 @@ public sealed class UsersController(
         return NoContent();
     }
 
-    /// <summary>Kullanıcının gruplarını verilen listeyle değiştirir (listede olmayanlardan çıkarılır, yenilere eklenir).</summary>
+    /// <summary>
+    /// Kullanıcının gruplarını verilen listeyle değiştirir (listede olmayanlardan çıkarılır, yenilere eklenir).
+    /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/groups")]
     public async Task<IActionResult> SetGroups(int id, UserGroupsRequest request, CancellationToken ct)

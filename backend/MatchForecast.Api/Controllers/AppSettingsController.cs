@@ -22,7 +22,9 @@ public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment h
 {
     private const string Mask = "********";
 
-    /// <summary>Ayarları listeler. environment verilmezse uygulamanın çalıştığı ortam kullanılır. Şifreli değerler maskelenir.</summary>
+    /// <summary>
+    /// Ayarları listeler. environment verilmezse uygulamanın çalıştığı ortam kullanılır. Şifreli değerler maskelenir.
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<List<AppSettingResponse>>> GetAll(
         [FromQuery] string? environment, [FromQuery] string? targetProject, CancellationToken ct)

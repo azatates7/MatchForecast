@@ -197,9 +197,7 @@ export class App {
   private lastListed: MatchSummary | null = null;
 
   /*
-   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç
-   * aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa
-   * yenilenene kadar saat, skor ve dakika eski kalıyordu).
+   * Canlı ya da başlama saati gelmiş ama listede hâlâ "NS" görünen maç varsa liste yenilenir. Önceden yalnızca canlı maç aranıyordu: liste maçlar başlamadan yüklendiyse hiç canlı maç görünmüyor, yenileme hiç başlamıyordu (sayfa yenilenene kadar saat, skor ve dakika eski kalıyordu).
    */
   protected readonly hasLive = computed(() => {
     const now = this.now();
@@ -231,8 +229,7 @@ export class App {
   });
 
   protected readonly pickedCount = computed(() => this.filtered().filter(m => this.picked().has(m.id)).length);
-  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden
-  // farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
+  // Misafir popüler maç filtresini görmez (listesi zaten bugünün tek liginin maçları; popüler seçimi diğer kullanıcılarınkinden farklı ve kafa karıştırıcı olurdu): her zaman tüm listesini görür.
   protected readonly favoritesFilter = computed(() => this.onlyFavorites() && !this.restricted());
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
   // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
@@ -284,8 +281,7 @@ export class App {
   protected readonly homeRefresh = signal(0);
 
   // Öne çıkan maç olasılıkları: gün değişince (veya giriş durumu değişince) yeniden alınır; AI çağırmaz.
-  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de
-  // görünsün. Ana sayfa kartları misafirde yine gizli (home-panel showFeatured).
+  // Misafir de alır (API yalnızca bugünün izinli ligindeki maçları döner): listedeki sonuç şeritleri sayfa yenilenince de görünsün. Ana sayfa kartları misafirde yine gizli (home-panel showFeatured).
   private readonly featuredLoader = effect(onCleanup => {
     const date = this.date();
     this.homeRefresh();
@@ -310,9 +306,7 @@ export class App {
   });
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen
-   * kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç
-   * sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   private readonly listed = computed(() => this.matches().find(m => m.id === this.selectedId()));
   private readonly source = computed(() => {
@@ -383,8 +377,7 @@ export class App {
     });
 
     /*
-     * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla
-     * gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
+     * Misafir yalnızca bugünün listesindeki maçları açabilir. Başka bir maçın (ya da yönetim sayfasının) bağlantısıyla gelirse hata yerine ana sayfaya yönlendirilir; geri tuşu yasak adrese dönmesin diye adres değiştirilir (geçmişe eklenmez).
      * Yönlendirmeden sonra ana sayfa kalır: tek maç otomatik açılmaz (guestRedirected).
      */
     effect(() => {
@@ -430,8 +423,7 @@ export class App {
       });
     });
 
-    // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur,
-    // bitince / ertelenince durur.
+    // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
     effect(onCleanup => {
       const id = this.unlistedStarted();
       if (!this.loggedIn() || id == null) return;
@@ -544,8 +536,7 @@ export class App {
 
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
-  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti
-  // yeniden alınır, sayfa başa kayar.
+  // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
   protected goHome(e: Event) {
     e.preventDefault();
     if (!this.showAdmin() && this.selectedId() === null && this.routeMatchId() === null && this.date() === todayInIstanbul()) {
@@ -606,9 +597,7 @@ export class App {
   }
 
   /*
-   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde
-   * tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Not
-   * yalnızca söylenecek bir şey varsa ve oturumda bir kez.
+   * Favori maç yıldızı: ekranda hemen güncellenir, API hata verirse geri alınır. Eklemede bildirim açılır (ilk seferde tarayıcı izin ister; bu dokunuşun içinde çağrılmalı). İzin verilmezse favori geri alınır ve not bunu söyler. Not yalnızca söylenecek bir şey varsa ve oturumda bir kez.
    */
   // Bildirim panelindeki ×: yalnızca favoriyse çıkarır (toggle eklemeye dönmesin).
   protected unfavorite(id: number) {
@@ -633,8 +622,7 @@ export class App {
       });
     if (!wasFavorite)
       void enablePush(this.i18n.lang()).then(result => {
-        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme
-        // isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
+        // İzin verilmedi (reddedildi / pencere kapatıldı): bildirimsiz favorinin anlamı yok, yıldız geri alınır. Ekleme isteği bitmeden silinirse sıra karışır; bu yüzden eklemenin sonucu beklenir (ekleme başarısızsa silinecek bir şey yok).
         if (PERMISSION_REFUSED.includes(result)) {
           this.favoriteMatches.update(prev => flip(prev, false));
           saved.then(() => removeFavoriteMatch(id)).then(ids => this.favoriteMatches.set(new Set(ids)), () => undefined);
@@ -646,9 +634,7 @@ export class App {
   }
 
   /*
-   * Analizi kapalı maç (bitti, ertelendi, 60. dakika geçti; analysisClosed) için analiz istenmez: "analiz ediliyor" yazısı
-   * çıkmaz, Gemini / arama çalışmaz; panel yalnızca olayları ve notu gösterir. Maç listede yoksa (bağlantıyla açılan) durumu
-   * önce tek maç sorgusuyla öğrenilir (önbellekli, hızlı); sorgu başarısız olursa analiz istenir, backend yine 409 döner.
+   * Analizi kapalı maç (bitti, ertelendi, 60. dakika geçti; analysisClosed) için analiz istenmez: "analiz ediliyor" yazısı çıkmaz, Gemini / arama çalışmaz; panel yalnızca olayları ve notu gösterir. Maç listede yoksa (bağlantıyla açılan) durumu önce tek maç sorgusuyla öğrenilir (önbellekli, hızlı); sorgu başarısız olursa analiz istenir, backend yine 409 döner.
    */
   protected async analyze(id: number, refresh = false) {
     const seq = ++this.requestSeq;

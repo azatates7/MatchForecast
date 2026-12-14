@@ -13,11 +13,9 @@ public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away
 
 /// <summary>
 /// Ana sayfa isabet şeridi: son <paramref name="Days"/> günde sonuçlanan seçilmiş tahminlerin isabeti (%).
-/// Örnek azsa (<c>PickHitRate</c> null) şerit gösterilmez. <paramref name="Recent"/>: son değerlendirilen maçlar (en yeni
-/// önce, en fazla 10; ayrıntılı rapordaki tabloyla aynı satırlar).
+/// Örnek azsa (<c>PickHitRate</c> null) şerit gösterilmez. <paramref name="Recent"/>: son değerlendirilen maçlar (en yeni önce, en fazla 10; ayrıntılı rapordaki tabloyla aynı satırlar).
 /// <paramref name="Daily"/>: son 14 günün günlük isabeti (eskiden yeniye, her gün bir satır); o gün az tahmin sonuçlandıysa
-/// HitRate null (çizgide boşluk). <paramref name="Calibration"/>: en çok örneği olan %60 ve üzeri güven aralığı
-/// ("%70–79 dediklerimizin %72'si tuttu"); yeterli örnek yoksa null. Oran null iken ikisi de boştur.
+/// HitRate null (çizgide boşluk). <paramref name="Calibration"/>: en çok örneği olan %60 ve üzeri güven aralığı ("%70–79 dediklerimizin %72'si tuttu"); yeterli örnek yoksa null. Oran null iken ikisi de boştur.
 /// <paramref name="ResultMatches"/> / <paramref name="ResultAccuracy"/>: değerlendirilen maç sayısı ve maç sonucu (1X2) tahmininin isabeti (%; her maçın en olası sonucu).
 /// Maç sayısı MinResultMatches'ten azsa oran null.
 /// <paramref name="Buckets"/>: güven aralıklarına göre isabet (ana sayfadaki "Ortalamalar" tablosu; yönetimdeki kalibrasyonla aynı).

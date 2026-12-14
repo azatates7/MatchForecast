@@ -33,8 +33,7 @@ export default function KafkaTab() {
   const resultText = (r: KafkaDlqReplayResult) =>
     t('kafka.result', { replayed: num(r.replayed), skipped: num(r.skipped), failed: num(r.failed) })
 
-  // Sonuç metni gösterilir; ardından liste yenilenir ki "yeniden işlendi" durumu ve yeni DLQ kayıtları
-  // (tekrar başarısız olanlar) görünsün.
+  // Sonuç metni gösterilir; ardından liste yenilenir ki "yeniden işlendi" durumu ve yeni DLQ kayıtları (tekrar başarısız olanlar) görünsün.
   const [info, setInfo] = useState<string | null>(null)
   const runReplay = (call: () => Promise<KafkaDlqReplayResult>) => {
     setInfo(null)

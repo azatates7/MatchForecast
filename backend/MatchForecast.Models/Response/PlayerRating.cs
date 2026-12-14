@@ -38,8 +38,7 @@ public sealed record PlayerRating(
     int? SubbedOn = null,
     bool SentOff = false);
 
-// HomeFormation / AwayFormation: resmi kadronun dizilişi (ör. "4-2-3-1"); ilk 11 kadro sırasıyla dizildiyse verilir, yoksa
-// null (ekran saha yerine liste gösterir).
+// HomeFormation / AwayFormation: resmi kadronun dizilişi (ör. "4-2-3-1"); ilk 11 kadro sırasıyla dizildiyse verilir, yoksa null (ekran saha yerine liste gösterir).
 public sealed record MatchPlayerRatings(
     IReadOnlyList<PlayerRating> Home,
     IReadOnlyList<PlayerRating> Away,

@@ -3,8 +3,7 @@ using System.Globalization;
 namespace MatchForecast.Models.Common;
 
 /*
- * İstek diline göre metin seçimi. API'de RequestLocalization, Accept-Language başlığından CurrentUICulture'ı ayarlar
- * (desteklenen: tr, en; varsayılan tr). Kullanıcıya dönen hata mesajları T("Türkçe", "English") ile yazılır.
+ * İstek diline göre metin seçimi. API'de RequestLocalization, Accept-Language başlığından CurrentUICulture'ı ayarlar (desteklenen: tr, en; varsayılan tr). Kullanıcıya dönen hata mesajları T("Türkçe", "English") ile yazılır.
  * İstek dışındaki işlerde Program.cs'teki DefaultThreadCurrentUICulture (tr) geçerlidir.
  */
 public static class Lang

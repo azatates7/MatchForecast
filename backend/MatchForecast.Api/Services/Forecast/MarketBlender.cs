@@ -31,8 +31,7 @@ public static class MarketBlender
 
     /*
      * İlk yarı 1/X/2'yi piyasayla harmanlar ve projeksiyona yazar (tahmin seçimi ve ekrandaki İY yüzdeleri bununla yapılır).
-     * Piyasada üç seçeneğin de oranı yoksa ya da modelde ilk yarı yoksa projeksiyon değişmez. İlk yarı gol dağılımı ve
-     * muhtemel İY skorları modelden kalır (piyasa yalnızca sonucu fiyatlar).
+     * Piyasada üç seçeneğin de oranı yoksa ya da modelde ilk yarı yoksa projeksiyon değişmez. İlk yarı gol dağılımı ve muhtemel İY skorları modelden kalır (piyasa yalnızca sonucu fiyatlar).
      */
     public static MatchProjection BlendFirstHalf(MatchProjection projection, MarketOdds? odds, double weight)
     {

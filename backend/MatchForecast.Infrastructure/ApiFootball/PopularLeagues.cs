@@ -3,14 +3,10 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
- * Popüler ligler, ülke + lig adı çiftiyle ve öncelik sırasıyla. Yalnızca ad yetmez: API-Football'da "Premier League"
- * Ermenistan, Etiyopya, Ukrayna gibi pek çok ülkede, "Ligue 1" Cezayir'de, "Serie A" Brezilya'da da vardır.
- * Avrupa ve dünya kupalarının (milli takım turnuvaları dahil) ülkesi "World"dür. Rank küçük olan daha popülerdir; listede
- * olmayan lig popüler sayılmaz (null).
- * Süper Lig ve Türkiye Kupası gece analizinde ayrıca (tamamı) alındığı için listede en üstte durur; popüler
- * DailyForecast:PopularCount (20) kontenjanından düşülmez.
- * Sıralama: büyük turnuvalar ve UEFA ülke sıralamasındaki ilk 5 lig, sonra Avrupa kupaları ve diğer büyük ligler,
- * sonra ulusal kupalar ve Avrupa dışı büyük ligler.
+ * Popüler ligler, ülke + lig adı çiftiyle ve öncelik sırasıyla. Yalnızca ad yetmez: API-Football'da "Premier League" Ermenistan, Etiyopya, Ukrayna gibi pek çok ülkede, "Ligue 1" Cezayir'de, "Serie A" Brezilya'da da vardır.
+ * Avrupa ve dünya kupalarının (milli takım turnuvaları dahil) ülkesi "World"dür. Rank küçük olan daha popülerdir; listede olmayan lig popüler sayılmaz (null).
+ * Süper Lig ve Türkiye Kupası gece analizinde ayrıca (tamamı) alındığı için listede en üstte durur; popüler DailyForecast:PopularCount (20) kontenjanından düşülmez.
+ * Sıralama: büyük turnuvalar ve UEFA ülke sıralamasındaki ilk 5 lig, sonra Avrupa kupaları ve diğer büyük ligler, sonra ulusal kupalar ve Avrupa dışı büyük ligler.
  * Adlar API-Football'daki adlardır; emin olunmayanlar GET /leagues?country=... ile doğrulanmalıdır.
  */
 public static class PopularLeagues
@@ -56,8 +52,7 @@ public static class PopularLeagues
         ("Netherlands", "KNVB Beker", 14),
         ("Portugal", "Taça de Portugal", 14),
 
-        // Avrupa dışı büyük ligler ve kupalar. Suudi Arabistan Pro League listede yok: yalnızca Al-Nassr'ın maçları istenir,
-        // o da Popüler takımlar (popular_teams, Yönetim › Zamanlanmış işler) ile alınır.
+        // Avrupa dışı büyük ligler ve kupalar. Suudi Arabistan Pro League listede yok: yalnızca Al-Nassr'ın maçları istenir, o da Popüler takımlar (popular_teams, Yönetim › Zamanlanmış işler) ile alınır.
         ("Brazil", "Serie A", 15),
         ("World", "CONMEBOL Libertadores", 15),
         ("Argentina", "Liga Profesional Argentina", 16),

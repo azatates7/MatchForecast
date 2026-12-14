@@ -6,8 +6,7 @@ import { RoleDialog } from './admin-role-dialog';
 
 /*
  * Roller sekmesi (roles.manage). Rol oluşturma, yeniden adlandırma, silme ve role yetki atama burada yapılır.
- * Yetki listesi de yüklenir (GET /api/permissions roles.manage ile okunabilir). Sistem rolleri (Admin, User, Guest)
- * yeniden adlandırılamaz/silinemez; Admin tüm yetkilere sahiptir ve yetki listesi düzenlenemez. Kurallar API'dedir.
+ * Yetki listesi de yüklenir (GET /api/permissions roles.manage ile okunabilir). Sistem rolleri (Admin, User, Guest) yeniden adlandırılamaz/silinemez; Admin tüm yetkilere sahiptir ve yetki listesi düzenlenemez. Kurallar API'dedir.
  */
 @Component({
   selector: 'app-roles-tab',

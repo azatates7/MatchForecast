@@ -6,9 +6,7 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * İkinci yarı analizi prompt'u. Model yalnızca İKİNCİ YARININ beklenen değerlerini verir (ev / deplasman golü, korner,
- * sarı kart); olasılıklar SecondHalfBuilder'da hesaplanır. Girdi: devre arası skoru, ilk yarı olayları ve istatistikleri,
- * ilk yarıdaki oyuncu değişiklikleri (çıkan / giren ve çıkanın takımdaki önemi), maç öncesi tahminin beklentileri (başlangıç noktası).
+ * İkinci yarı analizi prompt'u. Model yalnızca İKİNCİ YARININ beklenen değerlerini verir (ev / deplasman golü, korner, sarı kart); olasılıklar SecondHalfBuilder'da hesaplanır. Girdi: devre arası skoru, ilk yarı olayları ve istatistikleri, ilk yarıdaki oyuncu değişiklikleri (çıkan / giren ve çıkanın takımdaki önemi), maç öncesi tahminin beklentileri (başlangıç noktası).
  */
 public static class SecondHalfPrompt
 {
@@ -111,9 +109,7 @@ public static class SecondHalfPrompt
     }
 
     /*
-     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan → giren, dakika ve çıkan oyuncunun önemi. Önem, maç öncesi
-     * tahmindeki takım formunun kilit oyuncularından (KeyPlayers: sezonda ilk 11'de başlama, gol, asist) okunur; oyuncu
-     * numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
+     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan → giren, dakika ve çıkan oyuncunun önemi. Önem, maç öncesi tahmindeki takım formunun kilit oyuncularından (KeyPlayers: sezonda ilk 11'de başlama, gol, asist) okunur; oyuncu numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
      */
     private static void AppendSubstitutions(StringBuilder sb, MatchSummary match, ForecastResult baseline, IReadOnlyList<MatchEvent> first)
     {

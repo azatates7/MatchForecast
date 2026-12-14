@@ -3,8 +3,7 @@ namespace MatchForecast.Common.Extensions;
 /*
  * Saat tek yerden alınır: TimeProvider (DI'da TimeProvider.System; testlerde FakeTimeProvider ile ileri / geri alınabilir).
  * Uygulamanın "gün" kavramı İstanbul saatine göredir (IstanbulTime); bu uzantılar TimeProvider'dan İstanbul saatini verir.
- * Not: GetLocalNow() sunucunun saat dilimidir (Docker imajında TZ=Europe/Istanbul) ve eski DateTime.Now ile aynı değeri
- * verir; veritabanına yazılan yerel saatler (CreatedAt, UpdatedAt vb.) bu yüzden GetLocalNow().DateTime ile üretilir.
+ * Not: GetLocalNow() sunucunun saat dilimidir (Docker imajında TZ=Europe/Istanbul) ve eski DateTime.Now ile aynı değeri verir; veritabanına yazılan yerel saatler (CreatedAt, UpdatedAt vb.) bu yüzden GetLocalNow().DateTime ile üretilir.
  */
 public static class TimeProviderExtensions
 {

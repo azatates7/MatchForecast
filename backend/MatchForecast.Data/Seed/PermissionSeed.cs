@@ -32,9 +32,7 @@ public static class PermissionKeys
 }
 
 /*
- * Sistem yetkileri: her Migrate() sonunda eksik olan (anahtara göre) eklenir; var olanın yalnızca IsSystem işareti
- * düzeltilir (ad/açıklama panelden değiştirilmiş olabilir). Rol-yetki atamalarına hiç dokunulmaz: varsayılan olarak
- * yalnızca Admin (örtük olarak) yetkilidir, diğer roller panelden yetkilendirilir.
+ * Sistem yetkileri: her Migrate() sonunda eksik olan (anahtara göre) eklenir; var olanın yalnızca IsSystem işareti düzeltilir (ad/açıklama panelden değiştirilmiş olabilir). Rol-yetki atamalarına hiç dokunulmaz: varsayılan olarak yalnızca Admin (örtük olarak) yetkilidir, diğer roller panelden yetkilendirilir.
  */
 public static class PermissionSeed
 {

@@ -43,8 +43,7 @@ export class KafkaTab implements OnInit {
     return new Date(iso).toLocaleString(this.i18n.locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
-  // Sonuç metni gösterilir; ardından liste yenilenir ki "yeniden işlendi" durumu ve yeni DLQ kayıtları
-  // (tekrar başarısız olanlar) görünsün.
+  // Sonuç metni gösterilir; ardından liste yenilenir ki "yeniden işlendi" durumu ve yeni DLQ kayıtları (tekrar başarısız olanlar) görünsün.
   private runReplay(call: () => Promise<KafkaDlqReplayResult>) {
     let info: string | undefined;
     runAction(this.action, async () => {

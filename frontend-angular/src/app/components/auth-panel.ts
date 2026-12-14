@@ -17,8 +17,7 @@ type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFact
 const COPIED_MSG_MS = 2_000;
 interface FormState { loading: boolean; error?: string; info?: string }
 
-// E-postadaki bağlantı ?resetToken=... ile açılır. Token okunur ve adres çubuğundan hemen silinir
-// (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
+// E-postadaki bağlantı ?resetToken=... ile açılır. Token okunur ve adres çubuğundan hemen silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
 const takeResetToken = (): string | null => {
   const url = new URL(window.location.href);
   const token = url.searchParams.get('resetToken');
@@ -129,8 +128,7 @@ export class AuthPanel implements OnInit {
     return false;
   }
 
-  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye
-  // oturum açılana kadar bellekte kalır.
+  // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye oturum açılana kadar bellekte kalır.
   private async sendCode(info?: string) {
     // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
     if (/\s/.test(this.userName().trim())) throw new Error(this.i18n.t('auth.userNameSpace'));
@@ -154,8 +152,7 @@ export class AuthPanel implements OnInit {
 
   protected readonly isLongCode = isLongCode;
 
-  // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6" / "A–B–C–D–E–F–G–H"). Biçimli değer önceki değerle aynıysa (ör. ayraç silindi)
-  // sinyal değişmez ve [value] alanı güncellemez; bu yüzden alan da doğrudan yazılır.
+  // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6" / "A–B–C–D–E–F–G–H"). Biçimli değer önceki değerle aynıysa (ör. ayraç silindi) sinyal değişmez ve [value] alanı güncellemez; bu yüzden alan da doğrudan yazılır.
   protected setCode(input: HTMLInputElement, digitsOnly = false) {
     const value = formatCode(input.value, digitsOnly);
     input.value = value;

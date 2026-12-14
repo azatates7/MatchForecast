@@ -11,8 +11,7 @@ namespace MatchForecast.Api.Services.RateLimiting;
 /*
  * Rate limiting (ASP.NET Core'un yerleşik middleware'i, ek paket gerekmez). Policy'ler endpoint'lere
  * [EnableRateLimiting] ile bağlanır; attribute'u olmayan endpoint'ler etkilenmez. Ayrıntılar RateLimitOptions'ta.
- * Sayaçlar Redis'te (RedisFixedWindowRateLimiter, sabit pencere): API birden fazla örnekle çalışsa da limit ortak
- * sayılır. Redis'e ulaşılamazsa o sırada örnek başına bellek içi sayaca düşülür (istekler engellenmez).
+ * Sayaçlar Redis'te (RedisFixedWindowRateLimiter, sabit pencere): API birden fazla örnekle çalışsa da limit ortak sayılır. Redis'e ulaşılamazsa o sırada örnek başına bellek içi sayaca düşülür (istekler engellenmez).
  * Limit aşılınca beklemeden 429 (kuyruk yok).
  */
 public static class RateLimitingRegistration
@@ -20,8 +19,7 @@ public static class RateLimitingRegistration
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var rateLimit = configuration.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
-        // IOptions<RateLimitOptions> olarak da kayıtlı: GuestAccess.IsAbroad, CF-IPCountry'ye güvenip güvenmeyeceğini buradan
-        // okur. Kayıt olmazsa IOptions varsayılan değerleri (TrustCloudflareHeader = false) döner ve ülke hiç dikkate alınmaz.
+        // IOptions<RateLimitOptions> olarak da kayıtlı: GuestAccess.IsAbroad, CF-IPCountry'ye güvenip güvenmeyeceğini buradan okur. Kayıt olmazsa IOptions varsayılan değerleri (TrustCloudflareHeader = false) döner ve ülke hiç dikkate alınmaz.
         services.Configure<RateLimitOptions>(configuration.GetSection(RateLimitOptions.Section));
 
         services.AddRateLimiter(o =>
@@ -74,9 +72,7 @@ public static class RateLimitingRegistration
     }
 
     /*
-     * İstemci IP'si. Cloudflare -> cloudflared -> nginx -> API zincirinde bağlantı adresi (ve X-Forwarded-For'un son değeri)
-     * cloudflared container'ıdır; herkes aynı IP'yi paylaşır ve limit tüm site için ortak olurdu. Cloudflare gerçek IP'yi
-     * CF-Connecting-IP ile gönderir; nginx bu header'ı olduğu gibi iletir.
+     * İstemci IP'si. Cloudflare -> cloudflared -> nginx -> API zincirinde bağlantı adresi (ve X-Forwarded-For'un son değeri) cloudflared container'ıdır; herkes aynı IP'yi paylaşır ve limit tüm site için ortak olurdu. Cloudflare gerçek IP'yi CF-Connecting-IP ile gönderir; nginx bu header'ı olduğu gibi iletir.
      */
     private static string ClientIp(HttpContext http, RateLimitOptions rateLimit) =>
         rateLimit.TrustCloudflareHeader

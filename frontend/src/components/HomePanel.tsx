@@ -8,9 +8,7 @@ import type { MessageKey } from '../i18n/messages'
 import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
- * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları,
- * tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta)
- * son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * Angular karşılığı: frontend-angular/src/app/components/home-panel.ts/.html (seçim mantığı ortak: Home.ts).
  */
 const STEPS: [MessageKey, MessageKey][] = [
@@ -186,8 +184,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 }
 
 /*
- * "Tahminlerimiz ne kadar isabetli ?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, maç sonucu (1X2)
- * isabeti, en çok tahmin yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
+ * "Tahminlerimiz ne kadar isabetli ?": son 30 günün seçilmiş tahmin isabeti, son 14 günün günlük çizgisi, maç sonucu (1X2) isabeti, en çok tahmin yapılan türlerin isabeti ve kalibrasyon cümlesi ("%70–79 güvenle verilenlerin gerçekleşmesi %72"). Çizgi az veride gizlenir.
  */
 const TREND_W = 160
 const TREND_H = 44

@@ -26,8 +26,7 @@ public sealed class AiOptions
      * Groq (OpenAI uyumlu uç nokta). Model: https://console.groq.com/docs/models
      * - Varsayılan openai/gpt-oss-120b: llama-3.3-70b'den ucuz ($0.15 / $0.60) ve ücretsiz katmanda günlük token sınırı iki katı.
      * - ThinkingLevel: gpt-oss için reasoning_effort (low / medium / high); diğer modellere gönderilmez.
-     * - MaxTokens: Groq dakikalık token sınırına istenen en yüksek çıktıyı da sayar; Ai:MaxTokens (8000) ücretsiz katmanda
-     *   isteği tek başına sınır dışına itebilir. 0 ise Ai:MaxTokens kullanılır.
+     * - MaxTokens: Groq dakikalık token sınırına istenen en yüksek çıktıyı da sayar; Ai:MaxTokens (8000) ücretsiz katmanda isteği tek başına sınır dışına itebilir. 0 ise Ai:MaxTokens kullanılır.
      */
     public AiProviderOptions Groq { get; set; } = new()
     {
@@ -96,12 +95,9 @@ public sealed class AiProviderOptions
  * - BaseUrl: Ollama varsayılan olarak http://localhost:11434 adresinde dinler. API Docker içinde çalışıyorsa
  *   "http://host.docker.internal:11434/" kullanılmalı. Sondaki "/" zorunlu.
  * - Model: Önceden "ollama pull <model>" ile indirilmiş olmalı; yoksa Ollama 404 döner.
- * - ApiKey: Yerel Ollama anahtar istemez. Ollama Cloud veya önünde kimlik doğrulamalı bir reverse proxy varsa
- *   doldurulur ve "Authorization: Bearer {ApiKey}" olarak gönderilir.
+ * - ApiKey: Yerel Ollama anahtar istemez. Ollama Cloud veya önünde kimlik doğrulamalı bir reverse proxy varsa doldurulur ve "Authorization: Bearer {ApiKey}" olarak gönderilir.
  * - TimeoutSeconds: Yerel modeller (özellikle CPU'da) bulut API'lerinden çok daha yavaştır; 90 sn yetmeyebilir.
- * - ContextLength (num_ctx): Ollama, bağlam penceresini aşan prompt'u HATA VERMEDEN baştan keser. Oranlı maçlarda
- *   prompt 400 seçeneğe kadar çıkabildiği için varsayılan pencere (birkaç bin token) yetmez; sistem prompt'u
- *   kesilirse model JSON kuralını "görmez". Değer büyüdükçe RAM/VRAM kullanımı artar.
+ * - ContextLength (num_ctx): Ollama, bağlam penceresini aşan prompt'u HATA VERMEDEN baştan keser. Oranlı maçlarda prompt 400 seçeneğe kadar çıkabildiği için varsayılan pencere (birkaç bin token) yetmez; sistem prompt'u kesilirse model JSON kuralını "görmez". Değer büyüdükçe RAM/VRAM kullanımı artar.
  */
 public sealed class OllamaOptions
 {

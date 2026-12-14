@@ -9,7 +9,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace MatchForecast.Api.Services.Security;
 
-/// <summary>HS256 imzalı JWT access token üretir.</summary>
+/// <summary>
+/// HS256 imzalı JWT access token üretir.
+/// </summary>
 public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider clock)
 {
     // Kısa claim adları kullanılır; Program.cs'te MapInboundClaims=false ve Name/RoleClaimType bu adlara ayarlı.
@@ -17,8 +19,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider c
     public const string RoleClaimType = "role";
     // Etkin yetki anahtarları (ör. "users.manage"); her yetki için bir claim. PermissionPolicyProvider okur.
     public const string PermissionClaimType = "perm";
-    // Admin token'ı 2FA zorunluluğu kuralıyla üretildi işareti. AuthService Admin rolünü yalnızca 2FA'sı açık kullanıcıya
-    // yazar; bu claim'i taşımayan Admin token'ı (kural öncesi üretilmiş) PermissionPolicy'de hiçbir yetki vermez.
+    // Admin token'ı 2FA zorunluluğu kuralıyla üretildi işareti. AuthService Admin rolünü yalnızca 2FA'sı açık kullanıcıya yazar; bu claim'i taşımayan Admin token'ı (kural öncesi üretilmiş) PermissionPolicy'de hiçbir yetki vermez.
     public const string TwoFactorClaimType = "mfa";
 
     // JsonWebTokenHandler thread-safe; JwtBearer (.NET 8+) doğrulamada da aynı handler'ı kullanır.
@@ -55,6 +56,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider c
         return (token, new DateTimeOffset(expiresAt));
     }
 
-    /// <summary>Token üretimi ve doğrulaması (Program.cs) aynı anahtarı kullansın diye tek yerde.</summary>
+    /// <summary>
+    /// Token üretimi ve doğrulaması (Program.cs) aynı anahtarı kullansın diye tek yerde.
+    /// </summary>
     public static SymmetricSecurityKey CreateSigningKey(string secretKey) => new(Encoding.UTF8.GetBytes(secretKey));
 }

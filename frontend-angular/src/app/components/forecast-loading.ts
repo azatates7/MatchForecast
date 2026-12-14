@@ -3,8 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { LOADING_STEPS, loadingStepIndex, type LoadingStep } from '../core/absences';
 
 /*
- * Analiz sürerken (henüz tahmin yokken): tipik sürelere göre ilerleyen adımlar ve tahmin sayfasının iskeleti. Gerçek ilerleme
- * değil (backend tek istekte döner); adım, bileşen açıldığından beri geçen süreye göre seçilir.
+ * Analiz sürerken (henüz tahmin yokken): tipik sürelere göre ilerleyen adımlar ve tahmin sayfasının iskeleti. Gerçek ilerleme değil (backend tek istekte döner); adım, bileşen açıldığından beri geçen süreye göre seçilir.
  * React karşılığı: frontend/src/components/ForecastPanel.tsx içindeki ForecastLoading
  */
 @Component({

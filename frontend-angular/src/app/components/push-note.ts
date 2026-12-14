@@ -4,8 +4,7 @@ import type { MessageKey } from '../core/i18n/messages';
 import type { PushSetup } from '../core/push';
 
 /*
- * Yıldıza dokununca maç listesinin üstünde çıkan bildirim notu: açıldı, iPhone / iPad'de ana ekrana ekleme yönergesi,
- * izin kapalı / verilmedi (favori geri alındı), desteklenmiyor, başarısız. Kapatılınca oturum boyunca aynı not tekrar çıkmaz (App).
+ * Yıldıza dokununca maç listesinin üstünde çıkan bildirim notu: açıldı, iPhone / iPad'de ana ekrana ekleme yönergesi, izin kapalı / verilmedi (favori geri alındı), desteklenmiyor, başarısız. Kapatılınca oturum boyunca aynı not tekrar çıkmaz (App).
  * React karşılığı: frontend/src/components/PushNote.tsx
  */
 const TEXT: Partial<Record<PushSetup, MessageKey>> = {

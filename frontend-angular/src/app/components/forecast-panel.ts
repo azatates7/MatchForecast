@@ -178,8 +178,7 @@ export class ForecastPanel {
   protected readonly countryLabel = countryLabel;
 
   /*
-   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları; API-Football) ve dinlenme süresi. Eksik oyuncu
-   * aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
+   * Maç bağlamı: takımların formu (son 5, lig sırası, sahaya göre gol ortalamaları; API-Football) ve dinlenme süresi. Eksik oyuncu aramasıyla aynı aramadan gelir; yalnızca bulunan bilgiler gösterilir, hiç bilgi yoksa bölüm çıkmaz.
    */
 
   protected context(f: ForecastResult) {
@@ -256,8 +255,7 @@ export class ForecastPanel {
   });
 
   /*
-   * Sabit başlık: maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) görünür; threshold 1 ile
-   * başlığın tamamı görünürken gizli (CSS telefonda ve geniş masaüstünde gösterir).
+   * Sabit başlık: maç başlığı ekranın üstünden çıkmaya başlar başlamaz (aşağı kaydırma başlayınca) görünür; threshold 1 ile başlığın tamamı görünürken gizli (CSS telefonda ve geniş masaüstünde gösterir).
    * Başlık maç değişince yeniden çizildiği için gözlemci her başlık öğesine yeniden bağlanır.
    */
   private readonly fixtureHead = viewChild<ElementRef<HTMLElement>>('fixtureHead');
@@ -346,8 +344,7 @@ export class ForecastPanel {
     return this.i18n.t(`forecast.closed.${c}`);
   }
   /**
-   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının
-   * kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
+   * true: maç bilgisi güncel listeden geliyor; canlı skor ve dakika gösterilir. Tahmindeki maç bilgisi üretim anının kopyası olduğu için (ör. başka günün bağlantısı) eski skor/dakika gösterilmesin diye false verilir.
    */
   readonly live = input(false);
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
@@ -355,8 +352,7 @@ export class ForecastPanel {
   readonly now = input<number>();
 
   /*
-   * Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca
-   * bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
+   * Teknik direktör tahminden bağımsız okunur (bitmiş / analizi kapalı / tahmini olmayan maçta da görünür). Maç başlayınca bir kez daha okunur: resmi 11'deki ad (maça özel) API-Football'un kariyer kaydından önce gelir.
    */
   protected readonly coaches = signal<MatchCoaches | null>(null);
   private readonly coachKey = computed(() => {

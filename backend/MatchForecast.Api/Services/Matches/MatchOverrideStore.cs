@@ -18,7 +18,9 @@ public sealed class MatchOverrideStore(IServiceScopeFactory scopes, IRedisCacheS
     // Panelden yapılan değişiklik kaydı hemen siler; süre yalnızca başka örnekte (ör. elle SQL) yapılan değişiklik içindir.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
 
-    /// <summary>Fikstür numarasına göre elle girilen yayıncı kanalları.</summary>
+    /// <summary>
+    /// Fikstür numarasına göre elle girilen yayıncı kanalları.
+    /// </summary>
     public async Task<IReadOnlyDictionary<int, string>> GetBroadcastsAsync(CancellationToken ct = default)
     {
         try
@@ -43,6 +45,8 @@ public sealed class MatchOverrideStore(IServiceScopeFactory scopes, IRedisCacheS
         }
     }
 
-    /// <summary>Panelden kayıt / silme sonrası önbelleği temizler.</summary>
+    /// <summary>
+    /// Panelden kayıt / silme sonrası önbelleği temizler.
+    /// </summary>
     public Task InvalidateAsync() => cache.RemoveAsync(CacheKeys.MatchOverrides);
 }

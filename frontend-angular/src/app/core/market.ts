@@ -23,9 +23,7 @@ export const isDivergent = (line: MarketLine) => Math.abs(line.model - line.mark
 export const MARKET_AGREEMENT = 5
 
 /*
- * Tahminin piyasa karşılığı (tahmin listesinde olasılığın altındaki satır). Piyasa verisi olan pazarlar: Maç Sonucu, 2,5 Alt/Üst,
- * Karşılıklı Gol, İlk Yarı Sonucu; Çifte Şans iki seçeneğin toplamıdır. Oran yalnızca piyasanın doğrudan verdiği seçenekte
- * yazılır (Alt / KG Yok / Çifte Şans tümleyen ya da toplam olduğu için orana sahip değil). Karşılığı yoksa null.
+ * Tahminin piyasa karşılığı (tahmin listesinde olasılığın altındaki satır). Piyasa verisi olan pazarlar: Maç Sonucu, 2,5 Alt/Üst, Karşılıklı Gol, İlk Yarı Sonucu; Çifte Şans iki seçeneğin toplamıdır. Oran yalnızca piyasanın doğrudan verdiği seçenekte yazılır (Alt / KG Yok / Çifte Şans tümleyen ya da toplam olduğu için orana sahip değil). Karşılığı yoksa null.
  * diff: tahmin olasılığı - piyasa olasılığı (puan).
  */
 export function pickMarket(p: Prediction, m: MarketComparison | null | undefined): { market: number; odd: number | null; diff: number } | null {

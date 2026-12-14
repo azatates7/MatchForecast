@@ -12,8 +12,7 @@ public sealed record AiUsageReportResponse(
     ApiFootballRequestsResponse? ApiFootballRequests = null);
 
 /*
- * Seçilen dönemdeki API-Football istekleri (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre
- * (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
+ * Seçilen dönemdeki API-Football istekleri (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
  */
 public sealed record ApiFootballRequestsResponse(
     int Requests,

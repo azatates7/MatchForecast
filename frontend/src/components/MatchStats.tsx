@@ -8,10 +8,8 @@ import { isFinished, isLive, statisticsRows } from './MatchStatus'
 const STATS_REFRESH_MS = 60_000
 
 /*
- * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner,
- * faul, kart). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
- * Veri gelmezse "henüz yok" notu çıkar. Panel yalnızca canlı / bitmiş maçta ekler; "maç başlayınca görünecek" notu
- * başka bir yerden başlamamış maçla çağrılırsa diye kalır.
+ * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul, kart). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
+ * Veri gelmezse "henüz yok" notu çıkar. Panel yalnızca canlı / bitmiş maçta ekler; "maç başlayınca görünecek" notu başka bir yerden başlamamış maçla çağrılırsa diye kalır.
  * Angular karşılığı: frontend-angular/src/app/components/match-stats.ts
  */
 export default function MatchStats({ match }: { match: MatchSummary }) {

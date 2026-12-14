@@ -100,7 +100,9 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
         return NoContent();
     }
 
-    /// <summary>Grubun rollerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).</summary>
+    /// <summary>
+    /// Grubun rollerini verilen listeyle değiştirir (listede olmayanlar kaldırılır, yeniler eklenir).
+    /// </summary>
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPut("{id:int}/roles")]
     public async Task<IActionResult> SetRoles(int id, GroupRolesRequest request, CancellationToken ct)
@@ -133,7 +135,9 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
         return NoContent();
     }
 
-    /// <summary>Grubun üyelerini verilen listeyle değiştirir (listede olmayanlar çıkarılır, yeniler eklenir).</summary>
+    /// <summary>
+    /// Grubun üyelerini verilen listeyle değiştirir (listede olmayanlar çıkarılır, yeniler eklenir).
+    /// </summary>
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPut("{id:int}/users")]
     public async Task<IActionResult> SetUsers(int id, GroupUsersRequest request, CancellationToken ct)

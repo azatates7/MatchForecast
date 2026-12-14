@@ -1,9 +1,7 @@
 namespace MatchForecast.Data.Entity;
 
 /*
- * API-Football'a giden her HTTP isteğinin kaydı (fikstür ve sonuç istemcileri; önbellekten dönen cevaplar kotayı
- * harcamadığı için yazılmaz). ApiFootballQuotaHandler doldurur, ApiFootballRequestLogWriter toplu yazar ve
- * ApiFootballRequestLog.RetentionDays günden eskileri siler. Yönetim panelinde AI kullanımı sekmesinde özetlenir.
+ * API-Football'a giden her HTTP isteğinin kaydı (fikstür ve sonuç istemcileri; önbellekten dönen cevaplar kotayı harcamadığı için yazılmaz). ApiFootballQuotaHandler doldurur, ApiFootballRequestLogWriter toplu yazar ve ApiFootballRequestLog.RetentionDays günden eskileri siler. Yönetim panelinde AI kullanımı sekmesinde özetlenir.
  * Success: HTTP 2xx ve cevabın "errors" alanı boş (API-Football hataları 200 ile döner: kota, plan, hatalı parametre).
  */
 public sealed class ApiFootballRequest

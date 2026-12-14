@@ -17,28 +17,19 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Maç öncesi tekil yeniden analiz (Hangfire recurring job, 5 dakikada bir tarar; Forecast:PreMatchRefresh).
- * - Kapsam: analizi olan maçlar, yani forecasts tablosunda kaydı bulunanlar (gece işi veya kullanıcı açmış). Redis'teki ✓
- *   değil veritabanı kaydı esas alınır: maç günü tahmin önbelleği birkaç saatte dolar, ✓ kalksa da maç analiz edilmiştir.
- * - Zaman: maça Forecast:PreMatchMinutes (60) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle
- *   yenileme en geç 60-55 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
- * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar
- *   denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her
- *   taramada tekrar üretilmesin).
- * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını
- *   beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
- * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına
- *   en fazla İKİ kez bakılır: pencereye girince (≈60 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk)
+ * - Kapsam: analizi olan maçlar, yani forecasts tablosunda kaydı bulunanlar (gece işi veya kullanıcı açmış). Redis'teki ✓ değil veritabanı kaydı esas alınır: maç günü tahmin önbelleği birkaç saatte dolar, ✓ kalksa da maç analiz edilmiştir.
+ * - Zaman: maça Forecast:PreMatchMinutes (60) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 60-55 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
+ * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
+ * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
+ * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈60 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk)
  *   kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir;
  *   mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
  * - Yenileme: eksik oyuncu önbelleği silinmez, Google araması tekrarlanmaz (kadroda olmayan oyuncu zaten oynamaz).
  *   Tahmin refresh=true ile resmi 11'le üretilir; sonuç önbelleğe ve veritabanına yazılır (✓ geri gelir).
  *   Not: eksik oyuncu önbelleği (Absences:CacheMinutes) o sırada dolmuşsa tahmin üretimi aramayı yine yapar.
- * - Paralellik: aynı saatte başlayan birden fazla maç Forecast:PreMatchParallelism (2) kadar paralel işlenir. Her maç
- *   kendi DI scope'unda (DbContext iş parçacığı güvenli değil). Aynı maç için kullanıcı isteğiyle yarış ForecastService
- *   kilidiyle önlenir. Sınır, Gemini ve API-Football dakika kotalarını aşmamak içindir.
+ * - Paralellik: aynı saatte başlayan birden fazla maç Forecast:PreMatchParallelism (2) kadar paralel işlenir. Her maç kendi DI scope'unda (DbContext iş parçacığı güvenli değil). Aynı maç için kullanıcı isteğiyle yarış ForecastService kilidiyle önlenir. Sınır, Gemini ve API-Football dakika kotalarını aşmamak içindir.
  * - Hiç maç işlenmeyen taramalar kaydedilmez; işlenenler job_runs'a (Job = "pre-match") yazılır.
- * - Tahmin değiştiyse (maç sonu favorisi ya da en olası skor; ForecastChange) maçı favorileyenlere "tahmin güncellendi"
- *   bildirimi gider (kadro bildirimi tercihine bağlı). Bildirim hatası yenilemeyi bozmaz.
+ * - Tahmin değiştiyse (maç sonu favorisi ya da en olası skor; ForecastChange) maçı favorileyenlere "tahmin güncellendi" bildirimi gider (kadro bildirimi tercihine bağlı). Bildirim hatası yenilemeyi bozmaz.
  */
 public sealed class PreMatchRefreshJob(
     AppDbContext db,

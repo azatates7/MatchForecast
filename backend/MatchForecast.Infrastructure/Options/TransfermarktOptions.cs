@@ -2,9 +2,7 @@ namespace MatchForecast.Infrastructure.Options;
 
 /*
  * Transfermarkt bağlantıları (oyuncu fotoğrafı / kulüp logosu tıklanınca profil sayfası).
- * Eşleştirme kaynağı reep football entity register (CC0, Wikidata'dan derlenmiş): teams.csv ve people.csv'de
- * key_api_football ve key_transfermarkt sütunları. v0 dosyaları Haziran 2026'dan beri güncellenmiyor; sonradan çıkan
- * oyuncular için bağlantı Transfermarkt aramasına düşer. Kaynak değişirse yalnızca adresler güncellenir.
+ * Eşleştirme kaynağı reep football entity register (CC0, Wikidata'dan derlenmiş): teams.csv ve people.csv'de key_api_football ve key_transfermarkt sütunları. v0 dosyaları Haziran 2026'dan beri güncellenmiyor; sonradan çıkan oyuncular için bağlantı Transfermarkt aramasına düşer. Kaynak değişirse yalnızca adresler güncellenir.
  * ImportOnStartup: tablo boşsa uygulama açılışında içe aktarma kuyruğa alınır (Hangfire açıkken).
  */
 public sealed class TransfermarktOptions

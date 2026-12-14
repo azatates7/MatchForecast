@@ -19,7 +19,9 @@ namespace MatchForecast.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // Token yanıtları tarayıcı/proxy cache'ine düşmesin.
 public sealed class AuthController(AuthService auth, GoogleIdTokenValidator google, IOptions<AuthOptions> authOptions) : ControllerBase
 {
-    /// <summary>Frontend'in giriş ekranı için ayarlar (ör. Google Client ID; boşsa Google butonu gösterilmez).</summary>
+    /// <summary>
+    /// Frontend'in giriş ekranı için ayarlar (ör. Google Client ID; boşsa Google butonu gösterilmez).
+    /// </summary>
     [HttpGet("config")]
     public async Task<ActionResult<AuthConfigResponse>> GetConfig(CancellationToken ct)
     {
@@ -29,8 +31,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     }
 
     /// <summary>
-    /// Kullanıcı adı ve şifre ile access token + refresh token üretir. Hesapta iki adımlı doğrulama açıksa token yerine
-    /// TwoFactorChallengeResponse döner (kod POST /api/auth/2fa ile gönderilir). Hesap kilitliyse 423.
+    /// Kullanıcı adı ve şifre ile access token + refresh token üretir. Hesapta iki adımlı doğrulama açıksa token yerine TwoFactorChallengeResponse döner (kod POST /api/auth/2fa ile gönderilir). Hesap kilitliyse 423.
     /// </summary>
     [HttpPost("token")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)] // IP başına dakikada en fazla TokenPermitLimit deneme; şifre denemeye karşı da koruma.
@@ -38,15 +39,16 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         ToResult(await auth.LoginAsync(request.Username, request.Password, ct),
             Lang.T("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
 
-    /// <summary>Giriş ikinci adımı: şifre adımının verdiği twoFactorToken + authenticator kodu (veya kurtarma kodu).</summary>
+    /// <summary>
+    /// Giriş ikinci adımı: şifre adımının verdiği twoFactorToken + authenticator kodu (veya kurtarma kodu).
+    /// </summary>
     [HttpPost("2fa")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<IActionResult> TwoFactor(TwoFactorLoginRequest request, CancellationToken ct) =>
         ToResult(await auth.CompleteTwoFactorAsync(request.TwoFactorToken, request.Code, ct),
             Lang.T("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired."));
 
-    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla
-    // açılır), diğer her şey 401 (sebep sızdırılmaz).
+    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla açılır), diğer her şey 401 (sebep sızdırılmaz).
     private IActionResult ToResult(LoginOutcome outcome, string failedMessage)
     {
         if (outcome.Token is not null)
@@ -79,7 +81,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: failedMessage);
     }
 
-    /// <summary>Refresh token ile yeni access token + yeni refresh token alır. Gönderilen refresh token geçersiz olur.</summary>
+    /// <summary>
+    /// Refresh token ile yeni access token + yeni refresh token alır. Gönderilen refresh token geçersiz olur.
+    /// </summary>
     [HttpPost("refresh")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<ActionResult<TokenResponse>> Refresh(RefreshTokenRequest request, CancellationToken ct)
@@ -93,8 +97,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
 
     /// <summary>
     /// Kaydın 1. adımı: bilgileri kontrol eder ve e-postaya 6 haneli kod gönderir (Auth:RegistrationCodeMinutes, 3 dk).
-    /// Kullanıcı henüz oluşturulmaz. 202 + kodun son geçerlilik anı; ad / e-posta alınmışsa 409, geçici e-posta ya da
-    /// gönderim hatasında 400.
+    /// Kullanıcı henüz oluşturulmaz. 202 + kodun son geçerlilik anı; ad / e-posta alınmışsa 409, geçici e-posta ya da gönderim hatasında 400.
     /// </summary>
     [HttpPost("register")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
@@ -107,7 +110,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return Accepted(pending);
     }
 
-    /// <summary>Kaydın 2. adımı: kod doğruysa hesabı açar (e-postası doğrulanmış) ve giriş yapar. Hatalı / süresi dolmuş kodda 400.</summary>
+    /// <summary>
+    /// Kaydın 2. adımı: kod doğruysa hesabı açar (e-postası doğrulanmış) ve giriş yapar. Hatalı / süresi dolmuş kodda 400.
+    /// </summary>
     [HttpPost("register/verify")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<ActionResult<TokenResponse>> VerifyRegistration(VerifyRegistrationRequest request, CancellationToken ct)
@@ -119,7 +124,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return token;
     }
 
-    /// <summary>Şifresiz misafir girişi ("Misafir olarak devam et"). Misafir kullanıcısı yoksa 404.</summary>
+    /// <summary>
+    /// Şifresiz misafir girişi ("Misafir olarak devam et"). Misafir kullanıcısı yoksa 404.
+    /// </summary>
     [HttpPost("guest")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<ActionResult<TokenResponse>> Guest(CancellationToken ct)
@@ -145,7 +152,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return ToResult(outcome, Lang.T("Google ile giriş yapılamadı.", "Google sign-in failed."));
     }
 
-    /// <summary>Şifre sıfırlama bağlantısı gönderir. E-posta kayıtlı olsun olmasın 204 döner.</summary>
+    /// <summary>
+    /// Şifre sıfırlama bağlantısı gönderir. E-posta kayıtlı olsun olmasın 204 döner.
+    /// </summary>
     [HttpPost("forgot-password")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
@@ -155,7 +164,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return NoContent();
     }
 
-    /// <summary>E-postadaki bağlantının token'ı ile yeni şifre belirler; tüm açık oturumlar kapanır.</summary>
+    /// <summary>
+    /// E-postadaki bağlantının token'ı ile yeni şifre belirler; tüm açık oturumlar kapanır.
+    /// </summary>
     [HttpPost("reset-password")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
@@ -166,7 +177,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
         return NoContent();
     }
 
-    /// <summary>Çıkış: refresh token'ı iptal eder. Access token süresi dolana kadar geçerli kalır (kısa ömürlüdür).</summary>
+    /// <summary>
+    /// Çıkış: refresh token'ı iptal eder. Access token süresi dolana kadar geçerli kalır (kısa ömürlüdür).
+    /// </summary>
     [HttpPost("revoke")]
     public async Task<IActionResult> Revoke(RefreshTokenRequest request, CancellationToken ct)
     {

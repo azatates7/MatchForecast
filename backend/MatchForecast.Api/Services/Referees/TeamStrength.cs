@@ -10,16 +10,10 @@ namespace MatchForecast.Api.Services.Referees;
  * - Ulusal yarışma (ülke "World" değil): o ülkenin güçlü takımlar listesi (strongTeams) güçlü. Diğerleri puan durumuna göre:
  *   küme düşme hattında ya da hattın en çok WeakMargin puan üstünde ise zayıf, değilse orta. Bölge açıklamasında
  *   "Relegation" yoksa (ör. küme düşmeyen lig) ya da puan durumu yoksa (kupa) listede olmayanlar orta sayılır.
- * - Uluslararası yarışma ("World"): UEFA kulüp katsayısı sırası (uefaClubRanking) ya da FIFA sırası (fifaRanking); ilk
- *   StrongRank güçlü, AverageRank'e kadar orta, sonrası zayıf. Kulüp yarışmasında listede olmayan kulüp zayıf (ilk 150'de
- *   değil); milli takım listede yoksa bilinmez (yalnızca "tümü"nde sayılır).
- * - Avrupa kupasında popüler ligden kulüp (PopularLeagues'teki bir ülke ligi: UEFA listesindeki ülke kodu ya da
- *   squad-values.json'daki lig kadroları) maça göre yükseltilir (AdjustPair): popüler olmayan zayıf takıma karşı güçlü
- *   (güçlü – zayıf); iki popüler kulüp de zayıf görünüyorsa ikisi de güçlü (büyük maç).
+ * - Uluslararası yarışma ("World"): UEFA kulüp katsayısı sırası (uefaClubRanking) ya da FIFA sırası (fifaRanking); ilk StrongRank güçlü, AverageRank'e kadar orta, sonrası zayıf. Kulüp yarışmasında listede olmayan kulüp zayıf (ilk 150'de değil); milli takım listede yoksa bilinmez (yalnızca "tümü"nde sayılır).
+ * - Avrupa kupasında popüler ligden kulüp (PopularLeagues'teki bir ülke ligi: UEFA listesindeki ülke kodu ya da squad-values.json'daki lig kadroları) maça göre yükseltilir (AdjustPair): popüler olmayan zayıf takıma karşı güçlü (güçlü – zayıf); iki popüler kulüp de zayıf görünüyorsa ikisi de güçlü (büyük maç).
  * - Aynı seviyedeki iki takımdan "üstteki" puan durumu ya da sıralama sırası küçük olandır (Order).
- * - Adlar SquadValues.Normalize ile karşılaştırılır (FC / SK gibi ekler, aksan ve büyük harf önemsiz). Dosyadaki ad tek
- *   kelimeyse tam eşleşme gerekir ("Inter" ≠ "Inter Turku"); birden çok kelimeyse API adının bu kelimelerin hepsini içermesi
- *   yeter ("AZ Alkmaar" ~ "AZ Alkmaar 1967"). API'de farklı yazılan adlar dosyada aliases ile verilir ("Man City").
+ * - Adlar SquadValues.Normalize ile karşılaştırılır (FC / SK gibi ekler, aksan ve büyük harf önemsiz). Dosyadaki ad tek kelimeyse tam eşleşme gerekir ("Inter" ≠ "Inter Turku"); birden çok kelimeyse API adının bu kelimelerin hepsini içermesi yeter ("AZ Alkmaar" ~ "AZ Alkmaar 1967"). API'de farklı yazılan adlar dosyada aliases ile verilir ("Man City").
  * - Dosya elle güncellenir (sıralamalar sezonda bir kez yeterli); değişiklik yeniden derleme / dağıtımla gelir.
  */
 public static class TeamStrength

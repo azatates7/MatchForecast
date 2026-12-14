@@ -23,7 +23,9 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
 {
     private const int MaxDays = 90;
 
-    /// <summary>Son {days} günün (bugün dahil) AI kullanımı. days 1–90 arası, varsayılan 30.</summary>
+    /// <summary>
+    /// Son {days} günün (bugün dahil) AI kullanımı. days 1–90 arası, varsayılan 30.
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<AiUsageReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default)
     {
@@ -76,8 +78,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
     private const int RecentRequests = 50;
 
     /*
-     * API-Football istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük
-     * sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
+     * API-Football istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
      */
     private async Task<ApiFootballRequestsResponse> ApiFootballRequestsAsync(DateTime fromTime, CancellationToken ct)
     {

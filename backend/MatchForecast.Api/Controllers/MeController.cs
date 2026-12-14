@@ -14,8 +14,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace MatchForecast.Api.Controllers;
 
-// Giriş yapmış kullanıcının kendi bilgileri ve hesabını silmesi ("Hesabım"). Fallback policy sayesinde token ister; her rol
-// (misafir dahil) okuyabilir, misafir silemez.
+// Giriş yapmış kullanıcının kendi bilgileri ve hesabını silmesi ("Hesabım"). Fallback policy sayesinde token ister; her rol (misafir dahil) okuyabilir, misafir silemez.
 [ApiController]
 [Route("api/me")]
 public sealed class MeController(AppDbContext db, AuthService auth) : ControllerBase
@@ -38,8 +37,7 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
             var row = await db.Users.AsNoTracking().Where(x => x.Id == id)
                 .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, HasPassword = x.PasswordHash != null }).FirstOrDefaultAsync(ct);
             displayName = row?.DisplayName;
-            // "Hesabım" bilgileri yalnızca üyeye; misafir ortak hesaptır. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır
-            // (ilk kayıt anı FirstCreatedAt kullanıcıya gösterilmez: hesap yepyeni görünür).
+            // "Hesabım" bilgileri yalnızca üyeye; misafir ortak hesaptır. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (ilk kayıt anı FirstCreatedAt kullanıcıya gösterilmez: hesap yepyeni görünür).
             if (row is not null && !roles.Contains(RoleNames.Guest))
             {
                 createdAt = row.CreatedAt;

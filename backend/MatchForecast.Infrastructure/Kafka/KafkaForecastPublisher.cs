@@ -9,19 +9,15 @@ using Microsoft.Extensions.Options;
 namespace MatchForecast.Infrastructure.Kafka;
 
 /*
- * Kafka açıkken IForecastStore bu sınıftır. ForecastService değişmez: hâlâ store.SaveAsync çağırır, ama tahmin artık
- * doğrudan veritabanına değil "forecast.generated" topic'ine yazılır. DB'ye yazımı ForecastPersistenceConsumer yapar.
+ * Kafka açıkken IForecastStore bu sınıftır. ForecastService değişmez: hâlâ store.SaveAsync çağırır, ama tahmin artık doğrudan veritabanına değil "forecast.generated" topic'ine yazılır. DB'ye yazımı ForecastPersistenceConsumer yapar.
  *
- * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin,
- *   eskisinin üzerine yazılır, araya girmez).
+ * - Key = fixtureId: aynı maçın olayları aynı partition'a düşer ve sırayla işlenir (refresh ile üretilen yeni tahmin, eskisinin üzerine yazılır, araya girmez).
  * - ProduceAsync broker onayı (acks=all) gelene kadar bekler; dönüş = mesaj Kafka'da kalıcı.
- * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle
- *   aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
+ * - İşlem bilgisi (forecast_requests: benzersiz kimlik, başlatan, zaman) mesaj başlıklarında taşınır; tüketici tahminle aynı yazımda işlem satırını ekler. Kimlik üretimde verildiği için tekrar gelen mesaj ikinci satır oluşturmaz.
  * - Görüntüleme (önbellekten verilen tahmin) aynı topic'e event-type = ForecastViewed ile, yalnızca maç numarası ve başlama
  *   zamanı taşıyan küçük gövdeyle yazılır. Aynı anahtar (maç) olduğu için o maçın mesajlarıyla aynı partition'dadır;
  *   tüketici, DLQ ve yeniden gönderme ortak kullanılır.
- * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır
- *   (DatabaseStoreKey ile kayıtlı IForecastStore = Api'deki ForecastStore).
+ * - Fallback: Kafka'ya ulaşılamazsa (MessageTimeoutMs içinde onay yok) tahmin eskisi gibi doğrudan DB'ye yazılır (DatabaseStoreKey ile kayıtlı IForecastStore = Api'deki ForecastStore).
  *   O da başarısız olursa exception ForecastService'e çıkar; orada zaten loglanıp yutuluyor (fail-open).
  */
 public sealed class KafkaForecastPublisher(

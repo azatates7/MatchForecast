@@ -8,8 +8,7 @@ namespace MatchForecast.Infrastructure.AI.Ollama;
 
 /*
  * Ollama Chat API (/api/chat) istemcisi; Ai:Provider "Ollama" olduğunda kullanılır.
- * Gemini/Claude istemcileriyle aynı sözleşmeyi (IForecastAiClient) uygular, bu yüzden ForecastService,
- * prompt'lar ve JSON ayrıştırma hiç değişmeden çalışır.
+ * Gemini/Claude istemcileriyle aynı sözleşmeyi (IForecastAiClient) uygular, bu yüzden ForecastService, prompt'lar ve JSON ayrıştırma hiç değişmeden çalışır.
  */
 public sealed class OllamaForecastClient(
     HttpClient http,

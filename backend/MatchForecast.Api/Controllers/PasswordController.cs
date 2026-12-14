@@ -13,7 +13,9 @@ namespace MatchForecast.Api.Controllers;
 [AllowAnonymous]
 public sealed class PasswordController : ControllerBase
 {
-    /// <summary>Rastgele, güvenli bir şifre üretir (büyük/küçük harf, rakam ve sembol içerir). Hiçbir yerde saklanmaz.</summary>
+    /// <summary>
+    /// Rastgele, güvenli bir şifre üretir (büyük/küçük harf, rakam ve sembol içerir). Hiçbir yerde saklanmaz.
+    /// </summary>
     /// <param name="length">Şifre uzunluğu (8–128, varsayılan 16).</param>
     /// <returns>Şifre ve uzunluğu.</returns>
     /// <remarks>

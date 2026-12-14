@@ -1,6 +1,8 @@
 namespace MatchForecast.Models.Response;
 
-/// <summary>Admin paneli Maç bilgileri: bir maçın elle girilen düzeltmeleri ve maçı tanıtan bilgiler.</summary>
+/// <summary>
+/// Admin paneli Maç bilgileri: bir maçın elle girilen düzeltmeleri ve maçı tanıtan bilgiler.
+/// </summary>
 /// <remarks>
 /// DetectedBroadcast: araştırmanın (Gemini) bulduğu yayıncı; yalnızca tek maç sorgusunda dolar, listede null.
 /// UpdatedAt / UpdatedBy: düzeltme yoksa null.

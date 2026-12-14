@@ -7,7 +7,9 @@ using WebPush;
 
 namespace MatchForecast.Api.Services.Push;
 
-/// <summary>Bildirim içeriği; service worker (sw.js) bu alanları okur. Url tıklanınca açılır, Tag aynı maçın eski bildirimini değiştirir.</summary>
+/// <summary>
+/// Bildirim içeriği; service worker (sw.js) bu alanları okur. Url tıklanınca açılır, Tag aynı maçın eski bildirimini değiştirir.
+/// </summary>
 public sealed record PushMessage(string Title, string Body, string Url, string Tag);
 
 public enum PushSendResult

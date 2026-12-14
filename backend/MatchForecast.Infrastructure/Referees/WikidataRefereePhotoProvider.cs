@@ -3,7 +3,9 @@ using MatchForecast.Infrastructure.Redis;
 
 namespace MatchForecast.Infrastructure.Referees;
 
-/// <summary>Hakem fotoğrafı ve kaynağı (Wikimedia Commons). Url: görsel; SourcePage: lisans / atıf sayfası.</summary>
+/// <summary>
+/// Hakem fotoğrafı ve kaynağı (Wikimedia Commons). Url: görsel; SourcePage: lisans / atıf sayfası.
+/// </summary>
 public sealed record RefereePhoto(string Url, string SourcePage);
 
 public interface IRefereePhotoProvider
@@ -14,8 +16,7 @@ public interface IRefereePhotoProvider
 
 /*
  * Hakem fotoğrafı Wikidata'dan: API-Football ve kullandığımız diğer kaynaklar hakem görseli vermiyor.
- * 1) wbsearchentities ile ad aranır (önce İngilizce, sonra Türkçe etiketler); açıklamasında "referee" / "hakem" geçen
- *    ilk sonuç alınır (aynı adlı futbolcu ya da başka kişi seçilmesin).
+ * 1) wbsearchentities ile ad aranır (önce İngilizce, sonra Türkçe etiketler); açıklamasında "referee" / "hakem" geçen ilk sonuç alınır (aynı adlı futbolcu ya da başka kişi seçilmesin).
  * 2) wbgetentities ile o kişinin "görsel" (P18) özelliği okunur → Wikimedia Commons dosyası.
  * Görseller serbest lisanslıdır (çoğu CC BY-SA); atıf için Commons dosya sayfası da döner, arayüz görsele bağlar.
  * Yalnızca Wikipedia'da sayfası ve fotoğrafı olan (genelde üst düzey) hakemler bulunur; diğerlerinde null.

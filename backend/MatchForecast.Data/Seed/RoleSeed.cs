@@ -13,9 +13,7 @@ public static class RoleNames
 }
 
 /*
- * Sistem rolleri. Her Migrate() sonunda eksik olan rol (isme göre) eklenir; var olanların yalnızca IsSystem işareti
- * düzeltilir (açıklama vb. panelden değiştirilmiş olabilir, dokunulmaz). Panelden eklenen roller (IsSystem=false) bu
- * listede yer almaz.
+ * Sistem rolleri. Her Migrate() sonunda eksik olan rol (isme göre) eklenir; var olanların yalnızca IsSystem işareti düzeltilir (açıklama vb. panelden değiştirilmiş olabilir, dokunulmaz). Panelden eklenen roller (IsSystem=false) bu listede yer almaz.
  */
 public static class RoleSeed
 {

@@ -7,9 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
- * API-Football istek kaydı. ApiFootballQuotaHandler her cevapta Record çağırır; kayıt isteği bekletmez: sınırlı bir
- * kuyruğa atılır (dolarsa en eskisi düşer), ApiFootballRequestLogWriter birkaç saniyede bir toplu yazar. Veritabanı
- * hatası isteği hiçbir zaman bozmaz (yalnızca loglanır). RetentionDays günden eski kayıtlar günde bir silinir.
+ * API-Football istek kaydı. ApiFootballQuotaHandler her cevapta Record çağırır; kayıt isteği bekletmez: sınırlı bir kuyruğa atılır (dolarsa en eskisi düşer), ApiFootballRequestLogWriter birkaç saniyede bir toplu yazar. Veritabanı hatası isteği hiçbir zaman bozmaz (yalnızca loglanır). RetentionDays günden eski kayıtlar günde bir silinir.
  */
 public sealed class ApiFootballRequestLog
 {
@@ -38,8 +36,7 @@ public sealed class ApiFootballRequestLog
         string.IsNullOrEmpty(text) ? null : text.Length <= max ? text : text[..max];
 
     /*
-     * Cevabın üst düzey "errors" alanı boş değilse metni (API-Football hataları 200 ile döner). Gövde tamamen
-     * ayrıştırılmaz: "errors": anahtarı aranır, değeri [] / {} değilse ilk 300 karakter alınır. Bulunamazsa null.
+     * Cevabın üst düzey "errors" alanı boş değilse metni (API-Football hataları 200 ile döner). Gövde tamamen ayrıştırılmaz: "errors": anahtarı aranır, değeri [] / {} değilse ilk 300 karakter alınır. Bulunamazsa null.
      */
     public static string? ErrorsOf(ReadOnlySpan<byte> body)
     {

@@ -16,8 +16,7 @@ import { getLang, t } from './i18n/i18n'
  * - Access token yalnızca bellekte tutulur (kısa ömürlü; XSS ile kalıcı olarak ele geçirilemez).
  * - Refresh token localStorage'da tutulur ki sayfa yenilenince tekrar giriş gerekmesin. Bedeli: XSS olursa okunabilir.
  *   Daha güvenli seçenek httpOnly cookie'dir (backend değişikliği gerekir).
- * - Access token yoksa veya 401 alınırsa refresh token ile yenisi alınır; o da başarısız olursa oturum kapanır
- *   ve onSessionExpired ile uygulamaya haber verilir (login ekranı gösterilir).
+ * - Access token yoksa veya 401 alınırsa refresh token ile yenisi alınır; o da başarısız olursa oturum kapanır ve onSessionExpired ile uygulamaya haber verilir (login ekranı gösterilir).
  */
 const REFRESH_KEY = 'matchforecast.refreshToken'
 
@@ -26,8 +25,7 @@ const apiFetch = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() } })
 
 let accessToken: string | null = null
-// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez
-// gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
+// Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.
 let refreshing: Promise<string | null> | null = null
 let sessionExpiredHandler: (() => void) | null = null
 
@@ -51,8 +49,7 @@ const clearSession = () => {
 export const hasSession = () => accessToken !== null || readRefreshToken() !== null
 
 /**
- * API hatası: mesaj ProblemDetails'in "detail" alanı; status ve ek alanlar (ör. silinmiş hesapta accountDeleted, userName,
- * email) çağıranın özel durumları ayırt etmesi için.
+ * API hatası: mesaj ProblemDetails'in "detail" alanı; status ve ek alanlar (ör. silinmiş hesapta accountDeleted, userName, email) çağıranın özel durumları ayırt etmesi için.
  */
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly problem: Record<string, unknown> | null) {
@@ -97,8 +94,7 @@ export async function completeTwoFactor(twoFactorToken: string, code: string): P
 export const getAuthConfig = async (): Promise<AuthConfigResponse> =>
   readJson<AuthConfigResponse>(await apiFetch('/api/auth/config'))
 
-// Kayıt iki adımlı: register e-postaya 6 haneli kod gönderir (hesap henüz açılmaz); verifyRegistration kod doğruysa
-// hesabı açar ve doğrudan giriş yapılmış olur. Kod 3 dakika geçerlidir; aynı bilgilerle register yeniden çağrılırsa yeni kod gider.
+// Kayıt iki adımlı: register e-postaya 6 haneli kod gönderir (hesap henüz açılmaz); verifyRegistration kod doğruysa hesabı açar ve doğrudan giriş yapılmış olur. Kod 3 dakika geçerlidir; aynı bilgilerle register yeniden çağrılırsa yeni kod gider.
 export async function register(userName: string, email: string, password: string, displayName: string): Promise<RegistrationPending> {
   const body = { userName, email, password, displayName: displayName || null }
   return readJson<RegistrationPending>(await postJson('/api/auth/register', body))
@@ -241,8 +237,7 @@ export const getMatchRatings = (id: number) =>
 export const getRefereeRecord = (id: number) =>
   request<RefereeRecord | undefined>(`/api/matches/${id}/referee-record`)
 
-// İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa
-// API-Football kaydı. Bulunamazsa 204 → undefined.
+// İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa API-Football kaydı. Bulunamazsa 204 → undefined.
 export const getMatchCoaches = (id: number) =>
   request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
@@ -326,8 +321,7 @@ export const sendTestPush = () =>
   request<{ sent: number }>('/api/push/test', 'POST')
 
 /*
- * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage /
- * permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
+ * Admin paneli. Yetkiler API'de kontrol edilir (users.view / users.manage / roles.manage / groups.manage / permissions.manage); yetkisiz istek 403 ve ProblemDetails mesajıyla hata fırlatır.
  * Atama uçları (…/roles, …/groups, …/users, …/permissions) listeyi verilen id'lerle değiştirir.
  */
 export const getUsers = () => request<UserResponse[]>('/api/users')

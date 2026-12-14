@@ -2,8 +2,7 @@ import { Component, inject, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 
 /*
- * Misafir favori yıldızına dokununca maç listesinin üstünde çıkan not: favoriler ve bildirimler üyelere açık; "Ücretsiz kayıt ol"
- * misafir oturumunu kapatıp kayıt formunu açar. Görünüm bildirim notuyla aynı (push-note).
+ * Misafir favori yıldızına dokununca maç listesinin üstünde çıkan not: favoriler ve bildirimler üyelere açık; "Ücretsiz kayıt ol" misafir oturumunu kapatıp kayıt formunu açar. Görünüm bildirim notuyla aynı (push-note).
  * React karşılığı: frontend/src/components/GuestFavoriteNote.tsx
  */
 @Component({

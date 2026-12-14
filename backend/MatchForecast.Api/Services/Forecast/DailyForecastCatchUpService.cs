@@ -6,13 +6,9 @@ using Microsoft.Extensions.Options;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Kaçan gece analizini açılışta telafi eder. Hangfire bellek içi çalıştığı için API planlı saatte kapalıysa (deploy,
- * yeniden başlatma) o çalışma hiç yapılmaz ve yeniden açılınca da yakalanmaz.
- * Açılıştan StartupDelay sonra bir kez bakar: bugünün geçmiş son planlı saati (ör. 12:15 geçtiyse 12:15, yalnızca 00:15
- * geçtiyse 00:15) için o saatten sonra başlamış bir çalışma yoksa işi bir kez kuyruğa ekler (force=false: önbellekte hazır
- * maçlar atlanır, yalnızca eksikler üretilir; başlatan = zamanlayıcı).
- * "Çalışma var" sayılanlar: job_runs'taki son gece analizi kaydı (iş bitince yazılır) ya da Hangfire'daki son tetiklenme
- * (iş sürüyorsa; ör. API planlı saatten hemen önce açıldıysa). İkisi de yoksa çalışma kaçmıştır.
+ * Kaçan gece analizini açılışta telafi eder. Hangfire bellek içi çalıştığı için API planlı saatte kapalıysa (deploy, yeniden başlatma) o çalışma hiç yapılmaz ve yeniden açılınca da yakalanmaz.
+ * Açılıştan StartupDelay sonra bir kez bakar: bugünün geçmiş son planlı saati (ör. 12:15 geçtiyse 12:15, yalnızca 00:15 geçtiyse 00:15) için o saatten sonra başlamış bir çalışma yoksa işi bir kez kuyruğa ekler (force=false: önbellekte hazır maçlar atlanır, yalnızca eksikler üretilir; başlatan = zamanlayıcı).
+ * "Çalışma var" sayılanlar: job_runs'taki son gece analizi kaydı (iş bitince yazılır) ya da Hangfire'daki son tetiklenme (iş sürüyorsa; ör. API planlı saatten hemen önce açıldıysa). İkisi de yoksa çalışma kaçmıştır.
  * Gece yarısından sonra ilk planlı saate kadar telafi yapılmaz: dünün kaçan çalışması bugünün maçlarını kapsamaz.
  * Hata fail-open: telafi yapılamazsa yalnızca loglanır, uygulama etkilenmez. DailyForecast:Enabled=false ise kayıtlı değildir.
  */

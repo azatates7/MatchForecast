@@ -12,11 +12,8 @@ using MatchForecast.Infrastructure.ApiFootball;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Devre arasındaki maçların ikinci yarı analizini üretir. Zamanlanmış değildir: yalnızca admin panelinden elle başlatılır
- * (POST api/admin/jobs/half-time/run, Hangfire kuyruğu; Forecast:SecondHalf açık olmalı). Her çalışma tek tarama yapar.
- * - Kapsam: analizi olan (forecasts tablosunda kaydı bulunan) ve şu an devre arasında (HT) olan maçlar. Durum, günün maç
- *   listesinden okunur (canlıyken 1 dk önbellekli tek istek); maç başına ayrı API-Football isteği yapılmaz. Gece yarısını
- *   geçen maçlar için saat 03:00'e kadar önceki günün listesine de bakılır.
+ * Devre arasındaki maçların ikinci yarı analizini üretir. Zamanlanmış değildir: yalnızca admin panelinden elle başlatılır (POST api/admin/jobs/half-time/run, Hangfire kuyruğu; Forecast:SecondHalf açık olmalı). Her çalışma tek tarama yapar.
+ * - Kapsam: analizi olan (forecasts tablosunda kaydı bulunan) ve şu an devre arasında (HT) olan maçlar. Durum, günün maç listesinden okunur (canlıyken 1 dk önbellekli tek istek); maç başına ayrı API-Football isteği yapılmaz. Gece yarısını geçen maçlar için saat 03:00'e kadar önceki günün listesine de bakılır.
  * - Devre arası ~15 dk sürer; 3 dk'lık tarama her maçı birkaç kez yakalar. Her maç bir kez denenir (DoneKey, SET NX):
  *   başarısız olursa tekrar AI'a ödeme yapılmaz; kullanıcı devre arasında yine isteyebilir.
  * - Üretim ForecastService.GetSecondHalfAsync ile (aynı kurallar, aynı maç kilidi); başlatan "half-time".

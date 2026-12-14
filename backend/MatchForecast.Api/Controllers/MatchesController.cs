@@ -32,7 +32,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Misafir Türkiye dışından bağlanıyorsa Süper Lig yerine Premier League görür (GuestAccess.IsAbroad).
     private bool Abroad => GuestAccess.IsAbroad(HttpContext);
 
-    /// <summary>Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.</summary>
+    /// <summary>
+    /// Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken ct)
     {
@@ -50,8 +52,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten
-     * okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
+     * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
      */
     [HttpGet("analyzed")]
     public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, CancellationToken ct)
@@ -85,11 +86,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
-     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Her maça büyüklük puanı verilir
-     * (FeaturedImportance: araştırmadaki küresel ilgi puanı, yoksa lig); kartlarda hangi maçların gösterileceğini (analizi açık,
-     * büyükten küçüğe, en fazla 6) frontend maç listesine göre seçer.
-     * Popular: maçta PopularTeams'teki bir takım var (okunurken işaretlenir, önbelleğe yazılmaz; liste değişince hemen
-     * geçerli). Frontend bu maçları büyüklükten önce alır: 6 kartın içinde mutlaka yer alırlar (Home.ts featuredCards).
+     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Her maça büyüklük puanı verilir (FeaturedImportance: araştırmadaki küresel ilgi puanı, yoksa lig); kartlarda hangi maçların gösterileceğini (analizi açık, büyükten küçüğe, en fazla 6) frontend maç listesine göre seçer.
+     * Popular: maçta PopularTeams'teki bir takım var (okunurken işaretlenir, önbelleğe yazılmaz; liste değişince hemen geçerli). Frontend bu maçları büyüklükten önce alır: 6 kartın içinde mutlaka yer alırlar (Home.ts featuredCards).
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
@@ -101,9 +99,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         // Popüler takımın maçları önce alınır: MaxFeatured sınırına takılmasınlar.
         var ids = picked.Ids.OrderBy(id => picked.PopularTeamFixtures.Contains(id) ? 0 : 1).ToList();
 
-        // Önce küçük özet kayıtları (Redis, paralel); yalnızca eksikler için tam tahmin okunur (önbellek, yoksa DB; DbContext
-        // paralel kullanılamadığı için sırayla) ve özeti yazılır. Tam tahmin büyük JSON'dur: her açılışta 60 tanesini okumak
-        // ana sayfayı geciktiriyordu. Özet, tahmin yeniden kaydedilince silinir.
+        // Önce küçük özet kayıtları (Redis, paralel); yalnızca eksikler için tam tahmin okunur (önbellek, yoksa DB; DbContext paralel kullanılamadığı için sırayla) ve özeti yazılır. Tam tahmin büyük JSON'dur: her açılışta 60 tanesini okumak ana sayfayı geciktiriyordu. Özet, tahmin yeniden kaydedilince silinir.
         var top = ids.Take(MaxFeatured).ToList();
         var cached = await Task.WhenAll(top.Select(id => cache.GetAsync<FeaturedOutcome>(CacheKeys.FeaturedOutcome(id))));
         var broadcasts = await overrides.GetBroadcastsAsync(ct);
@@ -136,12 +132,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Popüler maç ID'leri; misafir yalnızca bugünün kendi maçları. Tarih izinli değilse null.
-     * Kayıtlı seçim bugünkü kurallarla süzülür (DailyForecastJob.IsEligible): PopularLeagues'ten çıkarılan lig ya da
-     * listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip
-     * listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
+     * Kayıtlı seçim bugünkü kurallarla süzülür (DailyForecastJob.IsEligible): PopularLeagues'ten çıkarılan lig ya da listeden silinen popüler takımın maçı, gece işi yeniden çalışmadan düşer. Günün listesinde bulunmayan maç (bitip listeden çıkmış) bilinmediği için olduğu gibi kalır. Maç listesi ve popüler takımlar alınamazsa süzülmez (fail-open).
      * Günün kontenjansız maçları (DailyForecastJob.DomesticOfDay) seçimde olmasa da eklenir.
-     * Gece yarısını geçip süren dünkü maçlar dünün seçimine bakılmadan popülerlik şartıyla (DailyForecastJob.CarriedOverOfDay)
-     * listenin başına eklenir; maç bitince günün listesinden düştüğü için buradan da kendiliğinden düşer.
+     * Gece yarısını geçip süren dünkü maçlar dünün seçimine bakılmadan popülerlik şartıyla (DailyForecastJob.CarriedOverOfDay) listenin başına eklenir; maç bitince günün listesinden düştüğü için buradan da kendiliğinden düşer.
      * PopularTeamFixtures: seçimdeki, PopularTeams'ten bir takımın oynadığı maçlar (öne çıkan kartlarda öncelikli).
      */
     private sealed record PickedMatches(IReadOnlyList<int> Ids, IReadOnlySet<int> PopularTeamFixtures);
@@ -178,8 +171,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             .Select(m => m.Id));
 
         /*
-         * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış /
-         * bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar
+         * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış / bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar
          * "Günün popüler maçları"ndan düşmesin. Yalnızca o günün maçları (gece yarısını geçen dünkü maçlar zaten yukarıda).
          */
         eligible.AddRange(DailyForecastJob.DomesticOfDay(matches, day, popularTeams)
@@ -190,7 +182,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return new PickedMatches(eligible, popular);
     }
 
-    /// <summary>Günün popüler maçlarını döner (varsayılan 10).</summary>
+    /// <summary>
+    /// Günün popüler maçlarını döner (varsayılan 10).
+    /// </summary>
     [HttpGet("popular")]
     public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetPopular([FromQuery] string? date, [FromQuery] int? count, CancellationToken ct)
     {
@@ -206,7 +200,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(result);
     }
 
-    /// <summary>Günün popüler maçları için toplu tahmin üretir.</summary>
+    /// <summary>
+    /// Günün popüler maçları için toplu tahmin üretir.
+    /// </summary>
     [HttpGet("popular/forecasts")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
     // Toplu AI çağrısı (10 maça kadar); günlük maç sınırını atlamasın diye yalnızca sınırsız kullanıcılara (Admin dahil) açık. Misafire kapalı.
@@ -224,9 +220,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da
-     * başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına
-     * dakikada en fazla bir API-Football isteği olur.
+     * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına dakikada en fazla bir API-Football isteği olur.
      */
     [HttpGet("{id:int}")]
     public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken ct)
@@ -252,9 +246,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Canlıda da bitmiş maçta da
-     * herkese açık (misafir yalnızca bugünün izinli maçlarında). Başlamamış maçta 204. Kullanıcı sayısı API-Football
-     * kotasını artırmaz: canlıda bile istek önbellekten döner, dış API'ye dakikada en fazla bir kez gidilir.
+     * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Canlıda da bitmiş maçta da herkese açık (misafir yalnızca bugünün izinli maçlarında). Başlamamış maçta 204. Kullanıcı sayısı API-Football kotasını artırmaz: canlıda bile istek önbellekten döner, dış API'ye dakikada en fazla bir kez gidilir.
      * Önbellek canlıda kısa, bitende uzun (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt).
      */
     [HttpGet("{id:int}/statistics")]
@@ -270,8 +262,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli
-     * maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden
      * (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli);
      * ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
      */
@@ -295,8 +286,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Canlı ya da bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç başlamadıysa
-     * ya da puan henüz yoksa 204. Önbellek: canlıda 3 dk, bitmişte 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
+     * Canlı ya da bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç başlamadıysa ya da puan henüz yoksa 204. Önbellek: canlıda 3 dk, bitmişte 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
      */
     [HttpGet("{id:int}/ratings")]
     public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken ct)
@@ -311,9 +301,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf, orta – zayıf ...; TeamStrength): sonuç, kart
-     * ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu
-     * ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
+     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf, orta – zayıf ...; TeamStrength): sonuç, kart ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
      */
     [HttpGet("{id:int}/referee-record")]
     public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, CancellationToken ct)
@@ -328,9 +316,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * İki takımın teknik direktörü (herkese açık, misafir yalnızca bugünün izinli maçlarında): maç başlığı tahminden bağımsız
-     * gösterir (bitmiş / analizi kapalı ya da tahmini olmayan maçlar). Maça 90 dk kala ve sonrasında resmi 11'deki ad
-     * (maça özel), yoksa API-Football'un teknik direktör kaydı (önbellek 1 gün). Bulunamazsa 204. AI çağrılmaz.
+     * İki takımın teknik direktörü (herkese açık, misafir yalnızca bugünün izinli maçlarında): maç başlığı tahminden bağımsız gösterir (bitmiş / analizi kapalı ya da tahmini olmayan maçlar). Maça 90 dk kala ve sonrasında resmi 11'deki ad (maça özel), yoksa API-Football'un teknik direktör kaydı (önbellek 1 gün). Bulunamazsa 204. AI çağrılmaz.
      */
     /*
      * Bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı ?"): seçilen tahminler tek tek tuttu / tutmadı.
@@ -376,8 +362,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     private static readonly TimeSpan LineupCoachLead = TimeSpan.FromMinutes(90);
 
     /*
-     * Maçın liginin puan durumu (maçın grubu; herkese açık, misafir yalnızca bugünün izinli maçlarında). Lig usulü olmayan
-     * turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
+     * Maçın liginin puan durumu (maçın grubu; herkese açık, misafir yalnızca bugünün izinli maçlarında). Lig usulü olmayan turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
      */
     [HttpGet("{id:int}/standings")]
     public async Task<ActionResult<LeagueStandings>> GetStandings(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
@@ -390,10 +375,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (standings is null)
             return NoContent();
 
-        // Canlı puan durumu: bugünün (ve maçın gününün) listesinden ligin oynanan maçları işlenir; liste önbellekte
-        // (canlı maç varken 1 dk). Seçili maç ayrıca kendi kaydından (canlıyken 1 dk) eklenir: listede bulunamasa ya da lig /
-        // sezon eşleşmese de kendi skoru tabloya yansır (listedeki kopya varsa o kullanılır). Alınamazsa tablo canlı
-        // skorlarsız döner (uyarı loglanır).
+        // Canlı puan durumu: bugünün (ve maçın gününün) listesinden ligin oynanan maçları işlenir; liste önbellekte (canlı maç varken 1 dk). Seçili maç ayrıca kendi kaydından (canlıyken 1 dk) eklenir: listede bulunamasa ya da lig / sezon eşleşmese de kendi skoru tabloya yansır (listedeki kopya varsa o kullanılır). Alınamazsa tablo canlı skorlarsız döner (uyarı loglanır).
         try
         {
             var current = await odds.GetMatchAsync(id, ct) ?? match;
@@ -450,8 +432,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         catch (OperationCanceledException) when (counted)
         {
             // İstemci ayrıldı ama tahmin üretilip önbelleğe yazıldıysa (iptal son adımlara denk geldi) hak yine düşer;
-            // yoksa sonraki açılış "önbellekte" sayılıp hak düşmeden tahmin alınabilirdi. Üretim yarıda kaldıysa (Gemini
-            // çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
+            // yoksa sonraki açılış "önbellekte" sayılıp hak düşmeden tahmin alınabilirdi. Üretim yarıda kaldıysa (Gemini çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
             if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
                 await dailyLimit.RecordAsync(User, id);
 
@@ -491,8 +472,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /*
      * Günlük hakka sayılır mı:
      * - Yenileme (yeni analiz üretir) her zaman sayılır.
-     * - Tahmin önbellekteyse sayılmaz (başlamamış, devre arası ya da 60. dakikaya gelmemiş maç; gece analizi önbelleği
-     *   doldurur). Önbellekte yoksa her yeni maç sayılır (kayıttan gösterilse de).
+     * - Tahmin önbellekteyse sayılmaz (başlamamış, devre arası ya da 60. dakikaya gelmemiş maç; gece analizi önbelleği doldurur). Önbellekte yoksa her yeni maç sayılır (kayıttan gösterilse de).
      * - Kapalı maç (bitmiş, ertelenmiş, durdurulmuş, 60. dakikayı geçmiş) sayılmaz: analiz üretilmez, kapalı mesajı döner.
      * Muaf kullanıcıda (Admin, misafir, forecast.unlimited) maç sorgusu yapılmaz.
      */
@@ -514,8 +494,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * İkinci yarı analizi: devre arasında maç başına bir kez üretilir (yalnızca HT; sonra değişmez). Üretilmişse aynısı döner.
-     * Günlük analiz sınırına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast:SecondHalfOpenToAll
-     * açıkken herkes; kapalıyken forecast.second-half yetkisi (ör. Pro grubu). Misafir yalnızca kendi maçlarında.
+     * Günlük analiz sınırına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast:SecondHalfOpenToAll açıkken herkes; kapalıyken forecast.second-half yetkisi (ör. Pro grubu). Misafir yalnızca kendi maçlarında.
      */
     [HttpPost("{id:int}/second-half")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
@@ -565,8 +544,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /*
      * Önbelleği atlayıp AI'ı yeniden çağırmak forecast.refresh yetkisi (Admin dahil) ister; diğerleri için refresh yok sayılır.
-     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından
-     * normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
+     * Frontend'in "tekrar dene" butonu (refresh=true) yalnızca hata sonrası görünür; o durumda cache'te kayıt olmadığından normal kullanıcı için de AI yeniden çağrılır, yani davranış bozulmaz.
      */
     // İşlem kaydındaki başlatan: giriş yapmış kullanıcının adı, yoksa "guest".
     private string Initiator => User.Identity?.Name is { Length: > 0 } name ? name : "guest";

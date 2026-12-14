@@ -1,9 +1,13 @@
 namespace MatchForecast.Models.Response;
 
-/// <summary>Skor ve olasılığı (yüzde). Muhtemel skor listelerinde kullanılır.</summary>
+/// <summary>
+/// Skor ve olasılığı (yüzde). Muhtemel skor listelerinde kullanılır.
+/// </summary>
 public sealed record ScoreChance(int Home, int Away, int Percent);
 
-/// <summary>Takımların teknik direktörleri (API-Football /coachs); bulunamayan null.</summary>
+/// <summary>
+/// Takımların teknik direktörleri (API-Football /coachs); bulunamayan null.
+/// </summary>
 public sealed record MatchCoaches(string? Home, string? Away);
 
 /*

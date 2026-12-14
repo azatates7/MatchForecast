@@ -14,8 +14,7 @@ const OUTCOME_LABEL: Record<ResultOutcome, MessageKey> = {
 
 /*
  * Tahmin isabeti sekmesi (accuracy.view; Admin örtük olarak sahip). Salt okunur; hesap API'dedir (GET /api/accuracy).
- * Özet kartları, kalibrasyon (güven aralığına göre gerçekleşme), tahmin türü kırılımı, eksik oyuncu bilgisinin etkisi
- * ve son değerlendirilen maçlar. Angular karşılığı: frontend-angular/src/app/components/admin-accuracy-tab.ts
+ * Özet kartları, kalibrasyon (güven aralığına göre gerçekleşme), tahmin türü kırılımı, eksik oyuncu bilgisinin etkisi ve son değerlendirilen maçlar. Angular karşılığı: frontend-angular/src/app/components/admin-accuracy-tab.ts
  */
 export default function AccuracyTab() {
   const { t, lang, pct, loc, locale } = useI18n()

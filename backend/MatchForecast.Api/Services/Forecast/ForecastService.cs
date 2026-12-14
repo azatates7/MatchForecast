@@ -26,11 +26,9 @@ namespace MatchForecast.Api.Services.Forecast;
  * 2. Model, metriklerin beklenen değerlerini JSON olarak verir.
  * 3. ProjectionBuilder değerleri doğrular, Poisson ile aralık ve olasılıkları hesaplar.
  * 4. PredictionSelector katalogdan tahmin listesini seçer.
- * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir
- *    (misafir hariç herkese; MatchesController.ForViewer); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
+ * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir (misafir hariç herkese; MatchesController.ForViewer); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
- * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına
- * haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
+ * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
  * Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
  */
 public sealed class ForecastService(
@@ -59,12 +57,8 @@ public sealed class ForecastService(
     /*
      * Aynı maç için eşzamanlı cache miss'lerde AI bir kez çağrılsın (ör. ön ısıtma çalışırken kullanıcı aynı maça tıklarsa).
      * İki katman (LockFixtureAsync):
-     * - Süreç içi: sabit sayıda kilit (maç id'sine göre), maç başına nesne birikmez. Aynı süreçteki istekler Redis'e gitmeden
-     *   burada sıraya girer.
-     * - Süreçler arası: Redis kilidi (forecast:lock:{id}); API birden fazla örnekle çalışırsa da maç bir kez üretilir. Kilit
-     *   FixtureLockTtl sonra kendiliğinden düşer (sahibi çökerse kalıcı kalmaz). Başkasındaysa FixtureLockPoll aralıkla
-     *   denenir; en fazla FixtureLockTtl beklenir, sonra kilitsiz devam edilir. Redis'e ulaşılamazsa veritabanı kilidi
-     *   (DistributedLock), ona da ulaşılamazsa yalnızca süreç içi kilit uygulanır (fail-open).
+     * - Süreç içi: sabit sayıda kilit (maç id'sine göre), maç başına nesne birikmez. Aynı süreçteki istekler Redis'e gitmeden burada sıraya girer.
+     * - Süreçler arası: Redis kilidi (forecast:lock:{id}); API birden fazla örnekle çalışırsa da maç bir kez üretilir. Kilit FixtureLockTtl sonra kendiliğinden düşer (sahibi çökerse kalıcı kalmaz). Başkasındaysa FixtureLockPoll aralıkla denenir; en fazla FixtureLockTtl beklenir, sonra kilitsiz devam edilir. Redis'e ulaşılamazsa veritabanı kilidi (DistributedLock), ona da ulaşılamazsa yalnızca süreç içi kilit uygulanır (fail-open).
      */
     private static readonly SemaphoreSlim[] FixtureLocks =
         Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -175,8 +169,7 @@ public sealed class ForecastService(
         await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved), ct);
 
     /*
-     * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve
-     * Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
+     * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
      */
     private async Task<ForecastResult> WithRefereePhotoAsync(ForecastResult result, CancellationToken ct)
     {
@@ -250,14 +243,11 @@ public sealed class ForecastService(
     public const string ClosedSuspended = "suspended";
 
     /*
-     * Analizin kapalı olduğu maçlar (Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin kullanılmaz; ekranda yalnızca
-     * maç olayları ve bir not görünür):
+     * Analizin kapalı olduğu maçlar (Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin kullanılmaz; ekranda yalnızca maç olayları ve bir not görünür):
      * - finished: bitti (FT / AET / PEN / hükmen) ya da başlama saatinden 3 saat sonra hâlâ "NS" görünüyor (canlı takibi yok).
      * - cancelled: ertelendi, iptal edildi ya da yarıda kaldı (PST / CANC / ABD).
- * - suspended: maç kesildi / askıya alındı (INT / SUSP; hava, saha olayı vb.). Maç yeniden başlarsa durum 1H / 2H'ye döner
- *   ve kurallar yeniden uygulanır (ör. 60. dakika geçtiyse "late").
-     * - late: ikinci yarıda 60. dakika geçti; uzatma, devre arası ve penaltılar dahil. Dakika bilinmiyorsa başlamadan bu yana
-     *   geçen süreden (15 dk devre arası düşülerek) tahmin edilir.
+ * - suspended: maç kesildi / askıya alındı (INT / SUSP; hava, saha olayı vb.). Maç yeniden başlarsa durum 1H / 2H'ye döner ve kurallar yeniden uygulanır (ör. 60. dakika geçtiyse "late").
+     * - late: ikinci yarıda 60. dakika geçti; uzatma, devre arası ve penaltılar dahil. Dakika bilinmiyorsa başlamadan bu yana geçen süreden (15 dk devre arası düşülerek) tahmin edilir.
      * Açıksa null. Frontend'deki karşılığı: MatchStatus analysisClosed.
      */
     public static string? ClosedReason(MatchSummary match, DateTimeOffset now)
@@ -298,9 +288,7 @@ public sealed class ForecastService(
     }, StatusCodes.Status409Conflict);
 
     /*
-     * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının
-     * kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden
-     * alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
+     * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
      */
     private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken ct)
     {
@@ -346,8 +334,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız
-     * olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
+     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
      * "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
      */
     private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
@@ -393,8 +380,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Resmi 11'de olmayan düzenli oyuncular (RecentForm.RestedRegulars) form satırına yazılır; resmi 11 ya da düzenli oyuncular
-     * bilinmiyorsa satır değişmez. Okumada her seferinde yeniden hesaplanır (resmi 11 sonradan açıklanabilir).
+     * Resmi 11'de olmayan düzenli oyuncular (RecentForm.RestedRegulars) form satırına yazılır; resmi 11 ya da düzenli oyuncular bilinmiyorsa satır değişmez. Okumada her seferinde yeniden hesaplanır (resmi 11 sonradan açıklanabilir).
      */
     private static AbsenceReport? WithRotation(MatchSummary match, AbsenceReport? report, IReadOnlyList<TeamLineup>? lineups)
     {
@@ -433,8 +419,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Form API-Football'dan: son 5 maç ve dinlenme (RecentForm, takımın oynanmış maçları), sıra ve iç saha / deplasman
-     * ortalamaları (StandingsForm, puan durumu). Veri yoksa Gemini'nin bulduğu (son 5, son maç) olduğu gibi kalır.
+     * Form API-Football'dan: son 5 maç ve dinlenme (RecentForm, takımın oynanmış maçları), sıra ve iç saha / deplasman ortalamaları (StandingsForm, puan durumu). Veri yoksa Gemini'nin bulduğu (son 5, son maç) olduğu gibi kalır.
      */
     private static AbsenceReport? ApplyRecentForm(MatchSummary match, AbsenceReport? report,
         IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, LeagueStandings? standings = null,
@@ -481,11 +466,9 @@ public sealed class ForecastService(
      * - Bir kez: maçın tahmininde zaten varsa olduğu gibi döner; yeniden üretilmez (kim isterse istesin).
      * - Yalnızca devre arasında (durum HT) üretilir. Önce: "devre arasında açılır"; sonra (2. yarı, bitmiş): üretilmediyse
      *   "yalnızca devre arasında üretilir" (409).
-     * - Maç öncesi tahmin gerekir (başlangıç noktası): önbellekte ya da veritabanında yoksa 409; burada yeni maç analizi
-     *   başlatılmaz.
+     * - Maç öncesi tahmin gerekir (başlangıç noktası): önbellekte ya da veritabanında yoksa 409; burada yeni maç analizi başlatılmaz.
      * - Girdi: güncel maç (devre arası skoru), ilk yarı istatistikleri ve olayları (alınamazsa onlarsız), maç öncesi tahmin.
-     *   AI çağrısı AiUsagePurpose.SecondHalf olarak kaydedilir; sonuç tahminle birlikte önbelleğe ve veritabanına yazılır,
-     *   işlem kaydı Kind = SecondHalf.
+     *   AI çağrısı AiUsagePurpose.SecondHalf olarak kaydedilir; sonuç tahminle birlikte önbelleğe ve veritabanına yazılır, işlem kaydı Kind = SecondHalf.
      * - Aynı maç için eşzamanlı istekler (kullanıcılar + HalfTimeAnalysisJob) maç kilidiyle tek üretime iner.
      */
     public async Task<ForecastResult> GetSecondHalfAsync(int fixtureId, string? initiatedBy, CancellationToken ct)
@@ -563,8 +546,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Önbellekten verilen hazır tahmin, kullanıcı ya da misafir istediyse görüntüleme olarak kaydedilir (forecast_requests,
-     * Kind = View). İşlerin (gece, maç öncesi, ön ısıtma) okumaları kaydedilmez. Kayıt hatası cevabı engellemez (fail-open).
+     * Önbellekten verilen hazır tahmin, kullanıcı ya da misafir istediyse görüntüleme olarak kaydedilir (forecast_requests, Kind = View). İşlerin (gece, maç öncesi, ön ısıtma) okumaları kaydedilmez. Kayıt hatası cevabı engellemez (fail-open).
      */
     private async Task<ForecastResult> ViewedAsync(ForecastResult cached, string? initiatedBy)
     {
@@ -598,9 +580,7 @@ public sealed class ForecastService(
             throw Closed(match, reason);
 
         /*
-         * Birbirinden bağımsız veriler aynı anda istenir (hepsi fail-open: hata olursa o bilgi olmadan devam edilir). En uzunu
-         * Gemini araştırmasıdır (web araması); diğerleri onun süresi içinde biter. AI çağrısı yalnızca prompt'a girenleri
-         * bekler (araştırma + form, resmi 11, hava); teknik direktör ve piyasa oranları AI çalışırken tamamlanır.
+         * Birbirinden bağımsız veriler aynı anda istenir (hepsi fail-open: hata olursa o bilgi olmadan devam edilir). En uzunu Gemini araştırmasıdır (web araması); diğerleri onun süresi içinde biter. AI çağrısı yalnızca prompt'a girenleri bekler (araştırma + form, resmi 11, hava); teknik direktör ve piyasa oranları AI çalışırken tamamlanır.
          */
         var absencesTask = GetAbsencesAsync(match, ct);
         var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
@@ -672,10 +652,8 @@ public sealed class ForecastService(
      * Okuma anında eklenenler (önbelleğe yazılmaz):
      * - Resmi 11: tahmin üretildiğinde açıklanmamışsa ve maça PreMatchMinutes kaldıysa API'den (5 dk önbellekle) sorulur.
      * - PreMatchRefreshAt: maç öncesi yenileme açıksa (preMatchScheduled) ve zamanı gelmediyse planlanan zaman.
-     * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli)
-     *   alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
-     * - Form: API-Football'un oynanmış maçlarından maç anına göre yeniden hesaplanır (RecentForm); önbellekteki form
-     *   üretim anının kopyasıdır, maç bittikten sonra bu maçın sonucunu da içermesi için okumada güncellenir.
+     * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli) alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
+     * - Form: API-Football'un oynanmış maçlarından maç anına göre yeniden hesaplanır (RecentForm); önbellekteki form üretim anının kopyasıdır, maç bittikten sonra bu maçın sonucunu da içermesi için okumada güncellenir.
      */
     public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
     {
@@ -709,8 +687,7 @@ public sealed class ForecastService(
         if (result.Absences is not null)
             result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, ct), result.Lineups) };
 
-        // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde
-        // yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
+        // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
         var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(ct)).GetValueOrDefault(result.Match.Id);
         if (result.Absences is not null && (manual ?? result.Absences.Broadcast) is { } channel)
             result = result with { Absences = result.Absences with { Broadcast = GeminiAbsenceResearcher.BroadcasterName(channel) } };
@@ -739,9 +716,7 @@ public sealed class ForecastService(
 
     /*
      * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" → "Okan Buruk") önce üretilmiş olabilir.
-     * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v3
-     * önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi
-     * dolup tahmin yeniden üretilince tam ad zaten içinde olur.
+     * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v3 önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi dolup tahmin yeniden üretilince tam ad zaten içinde olur.
      */
     private async Task<ForecastResult> WithFullCoachNamesAsync(ForecastResult cached, CancellationToken ct)
     {
@@ -764,12 +739,9 @@ public sealed class ForecastService(
     /*
      * İki takımın teknik direktörü, sırayla:
      * 1. Bu maçın resmi 11'i (fixtures/lineups: maça özel).
-     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. API-Football'un teknik direktör kaydı
-     *    haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve
-     *    bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
+     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
      * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
-     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa
-     * (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
+     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
      * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" → "Burak Yılmaz", ManualNames) o ad kullanılır.
      * MatchesController.GetCoaches da kullanır.
      */
@@ -865,8 +837,7 @@ public sealed class ForecastService(
     /*
      * Tahmin önbellek süresi (Ai:CacheMinutes) eksik oyuncu durumuna göre kısalır:
      * - Pending (maç günü değil): en geç maç gününün başında (00:00) biter; maç günü tahmin eksiklerle yeniden üretilir.
-     * - Preliminary (ön bilgi): ayrıca ön bilginin yenilenme aralığını (Absences:PreliminaryCacheHours) aşmaz; yenilenen
-     *   eksik listesiyle tahmin de güncellenir. Maç günü kesinleşen eksiklerle yeniden üretilir.
+     * - Preliminary (ön bilgi): ayrıca ön bilginin yenilenme aralığını (Absences:PreliminaryCacheHours) aşmaz; yenilenen eksik listesiyle tahmin de güncellenir. Maç günü kesinleşen eksiklerle yeniden üretilir.
      * - Ready (maç günü): Absences:CacheMinutes'ı aşmaz; kadro bilgisi maça yaklaştıkça netleştiği için tahmin de tazelenir.
      */
     public TimeSpan ForecastCacheTtl(MatchSummary match, AbsenceReport absences, DateTime now)

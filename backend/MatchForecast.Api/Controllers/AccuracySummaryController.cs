@@ -7,16 +7,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace MatchForecast.Api.Controllers;
 
 /*
- * Ana sayfadaki isabet şeridi: son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan marketler. Giriş yapmış herkes
- * (misafir dahil) görür; ayrıntılı rapor (GET /api/accuracy) accuracy.view yetkisi ister.
- * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30
- *   günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
+ * Ana sayfadaki isabet şeridi: son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan marketler. Giriş yapmış herkes (misafir dahil) görür; ayrıntılı rapor (GET /api/accuracy) accuracy.view yetkisi ister.
+ * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30 günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
  * - Seçilmiş tahmin sayısı MinPicks'ten azsa oran null döner; frontend şeridi göstermez (az örnekle yanıltıcı oran).
  * - Recent: son değerlendirilen RecentCount maç (ana sayfadaki tablo); örnek az olsa da döner.
- * - ResultAccuracy: maç sonucu (1X2) tahmininin isabeti; değerlendirilen maç MinResultMatches'ten azsa null. Seçilmiş
- *   tahmin oranından bağımsızdır (seçilmiş tahmin az olsa da gösterilebilir).
- * - Buckets / MarketStats: güven aralığına ve tahmin türüne göre isabet (ana sayfadaki "Ortalamalar" ve "Tahmin türüne
- *   göre" tabloları; yönetimdeki raporla aynı sayılar). Seçilmiş tahmin az olduğunda dönmez.
+ * - ResultAccuracy: maç sonucu (1X2) tahmininin isabeti; değerlendirilen maç MinResultMatches'ten azsa null. Seçilmiş tahmin oranından bağımsızdır (seçilmiş tahmin az olsa da gösterilebilir).
+ * - Buckets / MarketStats: güven aralığına ve tahmin türüne göre isabet (ana sayfadaki "Ortalamalar" ve "Tahmin türüne göre" tabloları; yönetimdeki raporla aynı sayılar). Seçilmiş tahmin az olduğunda dönmez.
  */
 [ApiController]
 [Route("api/accuracy/summary")]

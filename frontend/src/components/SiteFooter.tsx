@@ -2,9 +2,7 @@ import { useI18n } from '../i18n/useI18n'
 import { appVersionShort } from '../Home'
 
 /*
- * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda
- * iki satıra iner. Ortada gizlilik politikası (public/privacy.html; İngilizce bölüm #en). Maça özel bilgi (tahminin neye
- * dayandığı) tahmin panelinin kendi dipnotunda kalır.
+ * Sitenin ortak alt bilgisi: her ekranda aynı (giriş, maç seçilmemiş, maç yok, tahmin, yönetim). Tek satır; dar ekranda iki satıra iner. Ortada gizlilik politikası (public/privacy.html; İngilizce bölüm #en). Maça özel bilgi (tahminin neye dayandığı) tahmin panelinin kendi dipnotunda kalır.
  * Angular karşılığı: frontend-angular/src/app/components/site-footer.ts
  */
 export default function SiteFooter() {

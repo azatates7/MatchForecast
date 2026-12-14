@@ -4,13 +4,9 @@ using MatchForecast.Infrastructure.Redis;
 namespace MatchForecast.Api.Services.RateLimiting;
 
 /*
- * Sayacı Redis'te tutulan sabit pencereli rate limiter. API birden fazla örnekle çalışsa da limit tüm örneklerde ortak
- * sayılır (bellek içi FixedWindowRateLimiter her örnekte ayrı sayardı).
- * - ASP.NET Core rate limiting middleware önce eşzamanlı AttemptAcquire'ı dener, alınamazsa AcquireAsync'e geçer
- *   (reddetmez). Redis isteği eşzamanlı yapılmasın diye AttemptAcquire her zaman "alınamadı" döner; asıl sayım
- *   AcquireAsync'te yapılır.
- * - Redis'e ulaşılamazsa o partition için bellek içi sabit pencereye (fallback) düşülür: limit kesinti boyunca örnek
- *   başına uygulanır, istekler engellenmez (fail-open).
+ * Sayacı Redis'te tutulan sabit pencereli rate limiter. API birden fazla örnekle çalışsa da limit tüm örneklerde ortak sayılır (bellek içi FixedWindowRateLimiter her örnekte ayrı sayardı).
+ * - ASP.NET Core rate limiting middleware önce eşzamanlı AttemptAcquire'ı dener, alınamazsa AcquireAsync'e geçer (reddetmez). Redis isteği eşzamanlı yapılmasın diye AttemptAcquire her zaman "alınamadı" döner; asıl sayım AcquireAsync'te yapılır.
+ * - Redis'e ulaşılamazsa o partition için bellek içi sabit pencereye (fallback) düşülür: limit kesinti boyunca örnek başına uygulanır, istekler engellenmez (fail-open).
  * - Reddedilen kiralamada RetryAfter = pencerenin kalan süresi (Retry-After header'ı için).
  */
 public sealed class RedisFixedWindowRateLimiter(

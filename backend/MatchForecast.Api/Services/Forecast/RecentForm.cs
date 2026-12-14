@@ -4,11 +4,9 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Form (son 5 resmi maç) API-Football'un oynanmış maçlarından, gösterilen maçın başlama saatine göre hesaplanır:
- * - Last5: başlama saatine kadar (dahil) oynanmış son 5 maç, en yeni önce. Bitmiş maç açılınca maçın kendi sonucu da
- *   girer; ileri tarihli maçta öncesindeki 5 maç. Sonradan oynanan maçlar sayılmaz.
+ * - Last5: başlama saatine kadar (dahil) oynanmış son 5 maç, en yeni önce. Bitmiş maç açılınca maçın kendi sonucu da girer; ileri tarihli maçta öncesindeki 5 maç. Sonradan oynanan maçlar sayılmaz.
  * - LastMatchDate / LastMatchCompetition: bu maçtan ÖNCEKİ son maç (dinlenme süresi için).
- * Diğer alanlar (sıra, iç saha / deplasman ortalamaları: StandingsForm) korunur. API verisi yoksa
- * (istek başarısız, takım numarası bilinmiyor) mevcut form olduğu gibi kalır.
+ * Diğer alanlar (sıra, iç saha / deplasman ortalamaları: StandingsForm) korunur. API verisi yoksa (istek başarısız, takım numarası bilinmiyor) mevcut form olduğu gibi kalır.
  */
 public static class RecentForm
 {
