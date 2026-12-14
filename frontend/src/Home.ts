@@ -123,8 +123,8 @@ export function ringDash(hits: number, total: number, r: number): string {
 export const pickState = (p: Pick<SettledPick, 'hit'>): 'hit' | 'miss' | 'pending' => (p.hit == null ? 'pending' : p.hit ? 'hit' : 'miss')
 
 /*
- * "Tahmin nasıl sonuçlandı ?" tablosunun üstündeki beklenen sonuç satırları: "İlk Yarı Beraberlik (%40) · Beklenen Skor 1-1",
- * "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1". Olmayan dönem atlanır; skor yoksa yalnızca sonuç ve olasılık.
+ * "Tahmin nasıl sonuçlandı ?" tablosunun üstündeki beklenen sonuç satırları: "İlk Yarı Beraberlik · Beklenen Skor 1-1" ve "Maç Sonucu Fenerbahçe · Beklenen Skor 2-1"; olasılık Olasılık sütununda.
+ * Olmayan dönem atlanır; skor yoksa yalnızca sonuç.
  */
 export function settledOutcomeRows(s: MatchSettlement, homeTeam: string, awayTeam: string, draw: string) {
   const name = (o: SettledOutcome['outcome']) => (o === 'home' ? homeTeam : o === 'away' ? awayTeam : draw)

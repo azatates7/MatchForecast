@@ -30,10 +30,11 @@
       <tbody class="settlement-outcomes">
         @for (o of outcomes(s); track o.key) {
           <tr>
-            <!-- "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1": olasılık metnin içinde, iki sütunu kaplar. -->
-            <td colspan="2">
-              <span class="settlement-outcome-key">{{ i18n.t(o.key) }}</span> {{ o.name }} ({{ i18n.pct(o.probability) }})@if (o.score) { · {{ i18n.t('settlement.expectedScore', { score: o.score }) }}}
+            <!-- "Maç Sonucu Fenerbahçe · Beklenen Skor 2-1"; olasılık seçenekler gibi Olasılık sütununda. -->
+            <td>
+              <span class="settlement-outcome-key">{{ i18n.t(o.key) }}</span> {{ o.name }}@if (o.score) { · {{ i18n.t('settlement.expectedScore', { score: o.score }) }}}
             </td>
+            <td class="usage-num">{{ i18n.pct(o.probability) }}</td>
             <td>
               <span class="settlement-badge is-{{ pickState(o) }}">
                 <span aria-hidden="true">{{ badge(o) }}</span> {{ stateLabel(o) }}

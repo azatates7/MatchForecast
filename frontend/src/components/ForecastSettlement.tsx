@@ -61,11 +61,12 @@ export default function ForecastSettlement({ match }: { match: MatchSummary }) {
             const state = pickState(o)
             return (
               <tr key={o.key}>
-                {/* "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1": olasılık metnin içinde, iki sütunu kaplar. */}
-                <td colSpan={2}>
-                  <span className="settlement-outcome-key">{t(o.key)}</span> {o.name} ({pct(o.probability)})
+                {/* "Maç Sonucu Fenerbahçe · Beklenen Skor 2-1"; olasılık seçenekler gibi Olasılık sütununda. */}
+                <td>
+                  <span className="settlement-outcome-key">{t(o.key)}</span> {o.name}
                   {o.score && <> · {t('settlement.expectedScore', { score: o.score })}</>}
                 </td>
+                <td className="usage-num">{pct(o.probability)}</td>
                 <td>
                   <span className={`settlement-badge is-${state}`}>
                     <span aria-hidden="true">{state === 'hit' ? '✓' : state === 'miss' ? '✕' : '…'}</span> {t(`settlement.${state}`)}
