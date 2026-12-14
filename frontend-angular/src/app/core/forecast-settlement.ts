@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { I18nService } from './i18n/i18n.service';
 import { getMatchSettlement } from './api';
-import { pickState, ringDash } from './home';
+import { pickState, ringDash, settledOutcomeRows } from './home';
 import { isFinished } from './match-status';
 import type { MatchSettlement, MatchSummary, SettledPick } from './types';
 
@@ -60,12 +60,16 @@ export class ForecastSettlement {
     return v.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  protected stateLabel(p: SettledPick): string {
+  protected outcomes(s: MatchSettlement) {
+    return settledOutcomeRows(s, this.match().homeTeam, this.match().awayTeam, this.i18n.t('outcome.draw'));
+  }
+
+  protected stateLabel(p: Pick<SettledPick, 'hit'>): string {
     const state = pickState(p);
     return this.i18n.t(state === 'hit' ? 'settlement.hit' : state === 'miss' ? 'settlement.miss' : 'settlement.pending');
   }
 
-  protected badge(p: SettledPick): string {
+  protected badge(p: Pick<SettledPick, 'hit'>): string {
     const state = pickState(p);
     return `${state === 'hit' ? '✓' : state === 'miss' ? '✕' : '…'}`;
   }

@@ -1,5 +1,5 @@
 /*
- * Arayüz metinleri (TR / EN). Bu dosya frontend-angular/src/app/core/i18n/messages.ts ile AYNIDIR; birini değiştirince
+ * Arayüz metinleri (TR / EN). Bu dosya frontend/src/i18n/messages.ts ile AYNIDIR (React); birini değiştirince
  * diğerini de güncelleyin. Yeni metin: önce tr'ye ekleyin; en: Dict tipi eksik anahtarı derleme hatası olarak gösterir.
  * {ad} biçimindeki yer tutucular t(key, { ad: değer }) ile doldurulur.
  */
@@ -520,6 +520,7 @@ export const tr = {
   'settlement.pending': 'Bekleniyor',
   'settlement.pendingHint': 'Kart istatistiği maçtan yaklaşık 2,5 saat sonra toplanır; o zamana kadar değerlendirilmez.',
   'settlement.expected': 'Gol beklentisi (model): {home} – {away} · Gerçekleşen: {score}',
+  'settlement.expectedScore': 'Beklenen Skor {score}',
   'favorite.add': 'Favorilere ekle: kadrolar açıklanınca ve maç başlayınca bildirim',
   'favorite.remove': 'Favorilerden çıkar',
   'favorite.failed': 'Favori güncellenemedi.',
@@ -1457,6 +1458,7 @@ export const en: Dict = {
   'settlement.pending': 'Pending',
   'settlement.pendingHint': 'Card statistics are collected about 2.5 hours after the match; until then these picks are not settled.',
   'settlement.expected': 'Expected goals (model): {home} – {away} · Actual: {score}',
+  'settlement.expectedScore': 'Expected Score {score}',
   'favorite.add': 'Add to favourites: notified when lineups are out and at kick-off',
   'favorite.remove': 'Remove from favourites',
   'favorite.failed': 'The favourite could not be updated.',

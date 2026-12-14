@@ -1001,6 +1001,18 @@ export interface MatchSettlement {
   picks: SettledPick[]
   hits: number
   settled: number
+  /** Beklenen ilk yarı / maç sonucu (1-X-2'nin en olasısı) ve tuttu mu; halkadaki sayıma girmez. Eski kayıtta firstHalf yok. */
+  firstHalf?: SettledOutcome | null
+  fullTime?: SettledOutcome | null
+}
+
+export interface SettledOutcome {
+  outcome: 'home' | 'draw' | 'away'
+  probability: number
+  /** null: karar verilemedi (ilk yarı skoru yok) */
+  hit: boolean | null
+  /** Beklenen skor ("2-1"): sonuçla uyumlu en olası skor; eski kayıtta yok */
+  score?: string | null
 }
 
 /** Favori maç bildirim tercihleri (hesaba bağlı, tüm cihazlar); ikisi de varsayılan açık. */

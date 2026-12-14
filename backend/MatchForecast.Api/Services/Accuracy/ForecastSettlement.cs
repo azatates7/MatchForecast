@@ -66,6 +66,36 @@ public static class ForecastSettlement
             forecast.Match.Id, home, away, result.HalfTimeHomeGoals, result.HalfTimeAwayGoals,
             forecast.GeneratedAt, forecast.GeneratedAt <= forecast.Match.Kickoff, forecast.Lineups?.Count >= 2,
             Expected(StatMetric.HomeGoals), Expected(StatMetric.AwayGoals),
-            picks, picks.Count(p => p.Hit == true), picks.Count(p => p.Hit is not null));
+            picks, picks.Count(p => p.Hit == true), picks.Count(p => p.Hit is not null),
+            FirstHalfOutcome(forecast.Outcomes, result),
+            Outcome(forecast.Outcomes.Home, forecast.Outcomes.Draw, forecast.Outcomes.Away, home, away, forecast.Outcomes.LikelyScores));
     }
+
+    private static SettledOutcome? FirstHalfOutcome(OutcomeProbabilities o, MatchResult result)
+    {
+        if (o.FirstHalfHome is not { } home || o.FirstHalfDraw is not { } draw || o.FirstHalfAway is not { } away)
+            return null;
+
+        return Outcome(home, draw, away, result.HalfTimeHomeGoals, result.HalfTimeAwayGoals, o.LikelyFirstHalfScores);
+    }
+
+    /*
+     * 1-X-2'nin en olası sonucu ve tutup tutmadığı. Eşitlikte ev sahibi, sonra deplasman önce (frontend periodSummaries ile
+     * aynı kural: ekrandaki öne çıkan tahmin kartında yazan sonuç). Skor yoksa Hit null.
+     * Beklenen skor: en olası skorlardan sonuçla uyumlu ilki, yoksa en olası skor (karttaki "Muhtemel Skor" ile aynı).
+     */
+    private static SettledOutcome Outcome(int home, int draw, int away, int? homeGoals, int? awayGoals, IReadOnlyList<ScoreChance>? scores)
+    {
+        var (outcome, probability) = home >= draw && home >= away ? ("home", home)
+            : away > draw ? ("away", away)
+            : ("draw", draw);
+        var score = scores?.FirstOrDefault(s => Result(s.Home, s.Away) == outcome) ?? scores?.FirstOrDefault();
+        var scoreText = score is null ? null : $"{score.Home}-{score.Away}";
+        if (homeGoals is not { } h || awayGoals is not { } a)
+            return new SettledOutcome(outcome, probability, null, scoreText);
+
+        return new SettledOutcome(outcome, probability, outcome == Result(h, a), scoreText);
+    }
+
+    private static string Result(int home, int away) => home > away ? "home" : home < away ? "away" : "draw";
 }

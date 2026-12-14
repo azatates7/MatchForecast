@@ -26,6 +26,22 @@
           <th>{{ i18n.t('settlement.col.result') }}</th>
         </tr>
       </thead>
+      <!-- Beklenen ilk yarı / maç sonucu: halkadaki sayıma girmez, seçeneklerden ayrı gövdede. -->
+      <tbody class="settlement-outcomes">
+        @for (o of outcomes(s); track o.key) {
+          <tr>
+            <!-- "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1": olasılık metnin içinde, iki sütunu kaplar. -->
+            <td colspan="2">
+              <span class="settlement-outcome-key">{{ i18n.t(o.key) }}</span> {{ o.name }} ({{ i18n.pct(o.probability) }})@if (o.score) { · {{ i18n.t('settlement.expectedScore', { score: o.score }) }}}
+            </td>
+            <td>
+              <span class="settlement-badge is-{{ pickState(o) }}">
+                <span aria-hidden="true">{{ badge(o) }}</span> {{ stateLabel(o) }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
       <tbody>
         @for (p of s.picks; track p.market + '-' + p.selection) {
           @let state = pickState(p);

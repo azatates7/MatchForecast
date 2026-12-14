@@ -13,7 +13,9 @@ public class ForecastSettlementTests
     private static ForecastResult Forecast(DateTimeOffset generatedAt, bool lineups = false) => new(
         new MatchSummary(7, Kickoff, "Süper Lig", "Turkey", "Galatasaray", "Fenerbahçe", "FT"),
         LocalizedText.Of("özet", "summary"),
-        new OutcomeProbabilities(52, 26, 22, 54, 45, 38, 17),
+        new OutcomeProbabilities(52, 26, 22, 54, 45, 38, 17,
+            LikelyScores: [new ScoreChance(1, 1, 12), new ScoreChance(2, 1, 10), new ScoreChance(1, 0, 9)],
+            LikelyFirstHalfScores: [new ScoreChance(0, 0, 30), new ScoreChance(1, 0, 25)]),
         [
             new StatProjection(StatMetric.HomeGoals, LocalizedText.Of("Ev", "Home"), 1.74m, 0, 4, [], LocalizedText.Of("", "")),
             new StatProjection(StatMetric.AwayGoals, LocalizedText.Of("Dep", "Away"), 1.12m, 0, 3, [], LocalizedText.Of("", ""))
@@ -44,6 +46,21 @@ public class ForecastSettlementTests
         Assert.True(s.WithLineups);
         Assert.Equal((1.74m, 1.12m), (s.ExpectedHome, s.ExpectedAway));
         Assert.Equal((1, 0), (s.HalfTimeHomeGoals, s.HalfTimeAwayGoals));
+        // Beklenen skor sonuçla uyumlu en olası skor: en olası 1-1 ve 0-0 ev sahibi galibiyetine uymaz, atlanır.
+        Assert.Equal(new SettledOutcome("home", 45, true, "1-0"), s.FirstHalf);   // İY 45-38-17, İY 1-0
+        Assert.Equal(new SettledOutcome("home", 52, true, "2-1"), s.FullTime);    // MS 52-26-22, MS 2-1
+    }
+
+    // İlk yarı skoru yoksa ilk yarı beklentisi gösterilir ama karar verilmez; maç sonucu tutmadıysa false.
+    [Fact]
+    public void Build_ExpectedOutcomes_WithoutHalfTimeScore_AndMissedResult()
+    {
+        var result = new MatchResult { FixtureId = 7, Status = "FT", HomeGoals = 1, AwayGoals = 1 };
+
+        var s = ForecastSettlement.Build(Forecast(Kickoff.AddMinutes(-62)), result)!;
+
+        Assert.Equal(new SettledOutcome("home", 45, null, "1-0"), s.FirstHalf);
+        Assert.Equal(new SettledOutcome("home", 52, false, "2-1"), s.FullTime);
     }
 
     [Fact]

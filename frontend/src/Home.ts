@@ -1,6 +1,6 @@
 import { teamLogo } from './Absences'
 import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
-import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSummary, SettledPick } from './types'
+import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSettlement, MatchSummary, SettledOutcome, SettledPick } from './types'
 
 /*
  * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve
@@ -129,7 +129,19 @@ export function ringDash(hits: number, total: number, r: number): string {
 }
 
 // Bitmiş maç kartında sonuç rozeti: tuttu / tutmadı / karar verilemedi (ör. kart istatistiği henüz yok).
-export const pickState = (p: SettledPick): 'hit' | 'miss' | 'pending' => (p.hit == null ? 'pending' : p.hit ? 'hit' : 'miss')
+export const pickState = (p: Pick<SettledPick, 'hit'>): 'hit' | 'miss' | 'pending' => (p.hit == null ? 'pending' : p.hit ? 'hit' : 'miss')
+
+/*
+ * "Tahmin nasıl sonuçlandı ?" tablosunun üstündeki beklenen sonuç satırları: "İlk Yarı Beraberlik (%40) · Beklenen Skor 1-1",
+ * "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1". Olmayan dönem atlanır; skor yoksa yalnızca sonuç ve olasılık.
+ */
+export function settledOutcomeRows(s: MatchSettlement, homeTeam: string, awayTeam: string, draw: string) {
+  const name = (o: SettledOutcome['outcome']) => (o === 'home' ? homeTeam : o === 'away' ? awayTeam : draw)
+  const rows: { key: 'highlight.firstHalf' | 'highlight.fullTime'; name: string; probability: number; score: string | null; hit: boolean | null }[] = []
+  for (const [key, o] of [['highlight.firstHalf', s.firstHalf], ['highlight.fullTime', s.fullTime]] as const)
+    if (o) rows.push({ key, name: name(o.outcome), probability: o.probability, score: o.score ?? null, hit: o.hit })
+  return rows
+}
 
 // Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin
 // aria-label'da). Türkçe büyük harf ("i" → "İ").

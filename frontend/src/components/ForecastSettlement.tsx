@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MatchSettlement, MatchSummary } from '../types'
 import { getMatchSettlement } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { pickState, ringDash } from '../Home'
+import { pickState, ringDash, settledOutcomeRows } from '../Home'
 import { isFinished } from './MatchStatus'
 
 /*
@@ -57,6 +57,26 @@ export default function ForecastSettlement({ match }: { match: MatchSummary }) {
             <th>{t('settlement.col.result')}</th>
           </tr>
         </thead>
+        {/* Beklenen ilk yarı / maç sonucu: halkadaki sayıma girmez, seçeneklerden ayrı gövdede. */}
+        <tbody className="settlement-outcomes">
+          {settledOutcomeRows(s, match.homeTeam, match.awayTeam, t('outcome.draw')).map(o => {
+            const state = pickState(o)
+            return (
+              <tr key={o.key}>
+                {/* "Maç Sonucu Fenerbahçe (%48) · Beklenen Skor 2-1": olasılık metnin içinde, iki sütunu kaplar. */}
+                <td colSpan={2}>
+                  <span className="settlement-outcome-key">{t(o.key)}</span> {o.name} ({pct(o.probability)})
+                  {o.score && <> · {t('settlement.expectedScore', { score: o.score })}</>}
+                </td>
+                <td>
+                  <span className={`settlement-badge is-${state}`}>
+                    <span aria-hidden="true">{state === 'hit' ? '✓' : state === 'miss' ? '✕' : '…'}</span> {t(`settlement.${state}`)}
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
         <tbody>
           {s.picks.map(p => {
             const state = pickState(p)

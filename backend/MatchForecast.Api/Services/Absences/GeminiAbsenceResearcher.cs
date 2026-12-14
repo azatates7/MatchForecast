@@ -99,6 +99,13 @@ public sealed class GeminiAbsenceResearcher(
     /// Basında muhtemel 11 yoksa yedek 11 için bakılan son maç sayısı (RecentLineups).
     /// </summary>
     private const int RecentLineupMatches = 3;
+
+    /*
+     * Yedek muhtemel 11 için en fazla bu kadar son maça bakılır: alt liglerde ve kupada API-Football her maçın 11'ini vermez
+     * (ya da eksik verir). Yalnızca son 3 maça bakılınca 11'i olmayan maçlar yüzünden takımın hiç muhtemel 11'i çıkmıyordu.
+     * Bitmiş maçın 11'i uzun önbelleklenir; ek istek takım başına bir kez yapılır.
+     */
+    private const int RecentLineupScan = 6;
     private const int MaxSources = 5;
 
     /// <summary>
@@ -469,18 +476,29 @@ public sealed class GeminiAbsenceResearcher(
                 var recent = (await squads.GetRecentMatchesAsync(id.Value, ct))
                     .Where(m => m.FixtureId > 0 && m.Kickoff < match.Kickoff.AddMinutes(-30))
                     .OrderByDescending(m => m.Kickoff)
-                    .Take(RecentLineupMatches)
+                    .Take(RecentLineupScan)
                     .ToList();
+
+                // 11'i eksiksiz verilmiş son RecentLineupMatches maç (en yeni önce); 11'i olmayan ya da eksik maç atlanır.
                 var xis = new List<TeamLineup>();
                 foreach (var m in recent)
                 {
-                    if ((await squads.GetFinishedLineupsAsync(m.FixtureId, ct) ?? []).FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { } xi)
+                    if ((await squads.GetFinishedLineupsAsync(m.FixtureId, ct) ?? [])
+                        .FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { Players.Count: 11 } xi)
                         xis.Add(xi);
+
+                    if (xis.Count == RecentLineupMatches)
+                        break;
                 }
+
+                if (xis.Count == 0)
+                    logger.LogInformation("No full starting XI in the last {Count} matches of team {TeamId}; no probable XI.", recent.Count, id);
 
                 var ruledOut = players.Where(a => a.Team == team && a.Status != TeamAbsence.Doubtful).ToList();
                 if (RecentLineups.Build(team, xis, ruledOut) is { } built)
                     result.Add(built);
+                else if (xis.Count > 0)
+                    logger.LogInformation("Probable XI of team {TeamId} not built: a ruled-out starter has no replacement in the same position.", id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
