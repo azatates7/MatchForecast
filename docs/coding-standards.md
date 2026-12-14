@@ -34,6 +34,27 @@ Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Stud
 public static string BroadcasterName(string name) => ...
 ```
 
+**Yorum satırları (`///`, `/* * */`, art arda `//`; backend ve frontend):** cümlenin devamı aynı satırda kalır, küçük harfle
+alt satıra geçmez. Satır uzunluğu için cümle bölünmez; madde (`- `) ve yeni cümle yeni satırda başlayabilir.
+
+```csharp
+// Yanlış
+/*
+ * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30
+ *   günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
+ */
+
+// Doğru
+/*
+ * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30 günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
+ */
+```
+
+Denetim: `python3 scripts/comment-layout.py` (check.sh içinde), düzeltme: `--apply`. `<summary>` / `<remarks>` etiketlerini
+kendi satırına ayırır, devam satırlarını üst satıra ekler; yalnızca yorum satırlarına dokunur. Kapsam: backend `.cs`,
+frontend ve frontend-angular `src` altındaki `.ts`, `.tsx`, `.css`. Üst satır nokta, soru, ünlem, iki nokta ya da noktalı
+virgülle bitiyorsa ya da alt satır madde, etiket, kod veya hizalanmış tablo satırıysa birleştirmez.
+
 **Sınıf açıklaması:** sınıfın ne olduğu tek satır `<summary>`, madde madde tasarım kararları `<remarks>` içinde.
 
 ```csharp

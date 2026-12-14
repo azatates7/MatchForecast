@@ -13,6 +13,7 @@ step "Paylaşılan dosyalar (React <-> Angular)"
 bash scripts/check-shared.sh
 python3 scripts/question-spacing.py   # soru işaretinden önce boşluk (yorumlar ve arayüz metinleri)
 python3 scripts/csharp-layout.py      # C# if / else / return satır düzeni (düzeltmek için --apply)
+#python3 scripts/comment-layout.py     # yorumlarda cümlenin devamı aynı satırda, <summary> kendi satırında (--apply)
 
 step "nginx yapılandırması (nginx -t)"
 # Bozuk nginx.conf'ta web konteyneri hiç açılmaz ve site Cloudflare'de 502 verir. "api" adı compose ağında çözülür; burada
