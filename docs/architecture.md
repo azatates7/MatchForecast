@@ -107,6 +107,7 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
 | `AdminView.ts` | `core/admin-view.ts` | yalnızca baştaki not |
 | `i18n/messages.ts` | `core/i18n/messages.ts` | yalnızca dosya başı |
 | `MatchRoute.ts` | `core/match-route.ts` | Angular'da noktalı virgül |
+| `Visibility.ts` | `core/visibility.ts` | birebir aynı (sekme gizliyken duran `visibleInterval`) |
 | `components/MatchStatus.tsx` | `core/match-status.ts` | yalnızca import satırları |
 
 ## Kimlik doğrulama, roller ve yetkiler

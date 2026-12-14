@@ -4,6 +4,7 @@ import { getMatchStandings } from '../api'
 import { useI18n } from '../i18n/useI18n'
 import { liveScoreTone, standingZone, standingZones } from '../Absences'
 import { isLive } from './MatchStatus'
+import { visibleInterval } from '../Visibility'
 
 /*
  * Seçili maçın liginin puan durumu (maçın grubu): geniş ekranda ayrıntının sağında, dar ekranda altında. Maçın iki takımı vurgulu; sol şerit bölgeyi gösterir. Lig usulü olmayan turnuvada (kupa) ya da veri gelmezse bölüm görünmez.
@@ -31,8 +32,8 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
     const load = () => getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) })
       .catch(() => { if (!cancelled) setStandings(prev => prev ?? null) /* ilk yükleme başarısızsa bölüm gizlenir */ })
     load()
-    const timer = live || playing ? setInterval(load, LIVE_STANDINGS_MS) : undefined
-    return () => { cancelled = true; clearInterval(timer) }
+    const stopPolling = live || playing ? visibleInterval(load, LIVE_STANDINGS_MS) : undefined
+    return () => { cancelled = true; stopPolling?.() }
   }, [match.id, scoreKey, live, playing])
 
   if (standings === undefined)

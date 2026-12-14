@@ -5,6 +5,8 @@
   </div>
 } @else {
   <div class="app">
+    <app-offline-banner />
+    <app-score-announcer [matches]="shown()" />
     <header class="topbar" #topbar>
       <h1 class="brand">
         <a href="/" class="brand-link" (click)="goHome($event)" [attr.title]="i18n.t('home')">
@@ -229,21 +231,24 @@
           } @else {
             <!-- Maç ayrıntısı + liginin puan durumu (geniş ekranda sağda, dar ekranda altta; lig usulü değilse görünmez) -->
             <div class="match-view">
-            <app-forecast-panel
-              [match]="selected()"
-              [pending]="routeMatchId() !== null"
-              [forecast]="forecast()"
-              [loading]="forecastState().loading"
-              [error]="forecastState().error"
-              [canRetry]="!isGuest()"
-              [canReanalyze]="isAdmin()"
-              [canSeeSaved]="canSeeSaved()"
-              [live]="selectedFresh()"
-              [fetchedAt]="selectedFetchedAt()"
-              [now]="now()"
-              (retry)="retry()"
-              (forecastUpdate)="forecast.set($event)"
-            />
+            <!-- Ayrı parça (lazy chunk): maç ayrıntısı ana sayfada indirilmez, maç seçilince yüklenir. -->
+            @defer {
+              <app-forecast-panel
+                [match]="selected()"
+                [pending]="routeMatchId() !== null"
+                [forecast]="forecast()"
+                [loading]="forecastState().loading"
+                [error]="forecastState().error"
+                [canRetry]="!isGuest()"
+                [canReanalyze]="isAdmin()"
+                [canSeeSaved]="canSeeSaved()"
+                [live]="selectedFresh()"
+                [fetchedAt]="selectedFetchedAt()"
+                [now]="now()"
+                (retry)="retry()"
+                (forecastUpdate)="forecast.set($event)"
+              />
+            }
             @if (selected(); as sm) {
               <!-- Ayrı parça (lazy chunk): puan durumu yalnızca maç açılınca indirilir, ilk yükleme küçük kalır. -->
               <aside class="match-aside">

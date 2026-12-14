@@ -9,9 +9,7 @@ import { hasPermission, type MeResponse } from './types'
 import type { FeaturedOutcome, ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
 import MatchList from './components/MatchList'
-import ForecastPanel from './components/ForecastPanel'
 import HomePanel from './components/HomePanel'
-import LeagueTable from './components/LeagueTable'
 import AuthPanel from './components/AuthPanel'
 import SiteFooter from './components/SiteFooter'
 import AccountPanel from './components/AccountPanel'
@@ -21,11 +19,17 @@ import BrandLogo from './components/BrandLogo'
 import LanguageToggle from './components/LanguageToggle'
 // Yönetim paneli ayrı bir parça olarak yalnızca açıldığında indirilir: paneli görmeyen kullanıcılar bu kodu yüklemez.
 const AdminPanel = lazy(() => import('./components/AdminPanel'))
+// Maç ayrıntısı ve puan durumu da ayrı parçalardır: ana sayfada yalnızca liste görünürken indirilmez, maç seçilince yüklenir.
+const ForecastPanel = lazy(() => import('./components/ForecastPanel'))
+const LeagueTable = lazy(() => import('./components/LeagueTable'))
+import OfflineBanner from './components/OfflineBanner'
+import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
+import { visibleInterval } from './Visibility'
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000
@@ -256,9 +260,9 @@ export default function App() {
   useEffect(() => {
     if (!loggedIn || !hasLive) return
     let cancelled = false
-    const refresh = setInterval(() => loadMatches(true, () => cancelled), LIVE_REFRESH_MS)
-    const tick = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
-    return () => { cancelled = true; clearInterval(refresh); clearInterval(tick) }
+    const stopRefresh = visibleInterval(() => loadMatches(true, () => cancelled), LIVE_REFRESH_MS)
+    const stopTick = visibleInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
+    return () => { cancelled = true; stopRefresh(); stopTick() }
   }, [hasLive, loadMatches, loggedIn])
 
   // Arama metnine uyan maçlar. Lig filtresindeki sayılar da bunlardan hesaplanır ki aramayla tutarlı olsun.
@@ -584,6 +588,8 @@ export default function App() {
 
   return (
     <div className="app">
+      <OfflineBanner />
+      <ScoreAnnouncer matches={shown} />
       <header className="topbar" ref={topbarRef}>
         <h1 className="brand">
           <a href="/" className="brand-link" onClick={goHome} title={t('home')}>
@@ -777,6 +783,7 @@ export default function App() {
             ) : (
               // Maç ayrıntısı + liginin puan durumu (geniş ekranda sağda, dar ekranda altta; lig usulü değilse görünmez)
               <div className="match-view">
+              <Suspense fallback={<p className="note" role="status">{t('common.loading')}</p>}>
               <ForecastPanel
                 match={selected}
                 pending={routeMatchId !== null}
@@ -793,6 +800,7 @@ export default function App() {
                 now={now}
               />
               {selected && <aside className="match-aside"><LeagueTable match={selected} showSource={isAdmin} /></aside>}
+              </Suspense>
               </div>
             )}
           </section>

@@ -3,6 +3,7 @@ import type { MatchStatistics, MatchSummary } from '../types'
 import { getMatchStatistics } from '../api'
 import { useI18n } from '../i18n/useI18n'
 import { isFinished, isLive, statisticsRows } from './MatchStatus'
+import { visibleInterval } from '../Visibility'
 
 // Canlı maçta istatistikler bu aralıkla yeniden sorulur (backend önbelleği maç olaylarıyla aynı; dakikada en fazla 1 API isteği).
 const STATS_REFRESH_MS = 60_000
@@ -29,8 +30,8 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
       .catch(() => { /* "henüz yok" notu gösterilir */ })
       .finally(() => { if (!cancelled) setLoaded(true) })
     load()
-    const timer = live ? setInterval(load, STATS_REFRESH_MS) : undefined
-    return () => { cancelled = true; clearInterval(timer) }
+    const stopPolling = live ? visibleInterval(load, STATS_REFRESH_MS) : undefined
+    return () => { cancelled = true; stopPolling?.() }
   }, [match.id, active, live])
 
   const rows = stats ? statisticsRows(stats) : []

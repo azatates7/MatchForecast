@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchStatistics } from '../core/api';
 import { isFinished, isLive, statisticsRows } from '../core/match-status';
+import { visibleInterval } from './visibility';
 import type { MatchStatistics, MatchSummary } from '../core/types';
 
 // Canlı maçta istatistikler bu aralıkla yeniden sorulur (backend önbelleği maç olaylarıyla aynı; dakikada en fazla 1 API isteği).
@@ -50,8 +51,8 @@ export class MatchStats {
           .catch(() => { /* "henüz yok" notu gösterilir */ })
           .finally(() => { if (!cancelled) this.loaded.set(true); });
       void load();
-      const timer = live ? setInterval(load, STATS_REFRESH_MS) : undefined;
-      onCleanup(() => { cancelled = true; clearInterval(timer); });
+      const stopPolling = live ? visibleInterval(load, STATS_REFRESH_MS) : undefined;
+      onCleanup(() => { cancelled = true; stopPolling?.(); });
     });
   }
 }

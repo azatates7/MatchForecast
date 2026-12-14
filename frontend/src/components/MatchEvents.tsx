@@ -4,6 +4,7 @@ import { getMatchEvents } from '../api'
 import { useI18n } from '../i18n/useI18n'
 import { isFinished, isLive, timelineRows, type TimelineIcon, type TimelinePlayer } from './MatchStatus'
 import { transfermarktUrl } from '../Absences'
+import { visibleInterval } from '../Visibility'
 
 // Canlı maçta olaylar bu aralıkla yeniden sorulur (backend 60 sn önbellekler; maç başına dakikada en fazla 1 API isteği).
 const EVENTS_REFRESH_MS = 60_000
@@ -24,8 +25,8 @@ export default function MatchEvents({ match }: { match: MatchSummary }) {
     let cancelled = false
     const load = () => getMatchEvents(match.id).then(e => { if (!cancelled) setEvents(e) }).catch(() => { /* bölüm gizli kalır */ })
     load()
-    const timer = live ? setInterval(load, EVENTS_REFRESH_MS) : undefined
-    return () => { cancelled = true; clearInterval(timer) }
+    const stopPolling = live ? visibleInterval(load, EVENTS_REFRESH_MS) : undefined
+    return () => { cancelled = true; stopPolling?.() }
   }, [match.id, active, live])
 
   if (!active || events === null) return null

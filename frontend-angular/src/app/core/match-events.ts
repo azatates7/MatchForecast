@@ -4,6 +4,7 @@ import { transfermarktUrl } from '../core/absences';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchEvents } from '../core/api';
 import { isFinished, isLive, timelineRows, type TimelinePlayer } from '../core/match-status';
+import { visibleInterval } from './visibility';
 import type { MatchEvent, MatchSummary } from '../core/types';
 
 // Canlı maçta olaylar bu aralıkla yeniden sorulur (backend 60 sn önbellekler; maç başına dakikada en fazla 1 API isteği).
@@ -55,8 +56,8 @@ export class MatchEvents {
           .then(e => { if (!cancelled) this.events.set(e); })
           .catch(() => { /* bölüm gizli kalır */ });
       void load();
-      const timer = live ? setInterval(load, EVENTS_REFRESH_MS) : undefined;
-      onCleanup(() => { cancelled = true; clearInterval(timer); });
+      const stopPolling = live ? visibleInterval(load, EVENTS_REFRESH_MS) : undefined;
+      onCleanup(() => { cancelled = true; stopPolling?.(); });
     });
   }
 }

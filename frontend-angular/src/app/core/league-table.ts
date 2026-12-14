@@ -3,6 +3,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { getMatchStandings } from '../core/api';
 import { liveScoreTone, standingZone, standingZones, type StandingZone } from '../core/absences';
 import { isLive } from './match-status';
+import { visibleInterval } from './visibility';
 import type { LeagueStandings, MatchSummary, StandingRow } from '../core/types';
 
 /*
@@ -69,8 +70,8 @@ export class LeagueTable {
       const load = () => getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); })
         .catch(() => { if (!cancelled) this.standings.update(prev => prev ?? null); /* ilk yükleme başarısızsa bölüm gizlenir */ });
       load();
-      const timer = live ? setInterval(load, LIVE_STANDINGS_MS) : undefined;
-      onCleanup(() => { cancelled = true; clearInterval(timer); });
+      const stopPolling = live ? visibleInterval(load, LIVE_STANDINGS_MS) : undefined;
+      onCleanup(() => { cancelled = true; stopPolling?.(); });
     });
   }
 }

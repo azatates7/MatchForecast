@@ -25,6 +25,9 @@ import { SecurityTab } from './components/admin-security-tab';
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
+import { visibleInterval } from './core/visibility';
+import { OfflineBanner } from './components/offline-banner';
+import { ScoreAnnouncer } from './components/score-announcer';
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000;
@@ -54,7 +57,7 @@ interface LoadState { loading: boolean; error?: string }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
+  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -457,9 +460,9 @@ export class App {
     effect(onCleanup => {
       if (!this.loggedIn() || !this.hasLive()) return;
       let cancelled = false;
-      const refresh = setInterval(() => this.loadMatches(this.date(), true, () => cancelled), LIVE_REFRESH_MS);
-      const tick = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
-      onCleanup(() => { cancelled = true; clearInterval(refresh); clearInterval(tick); });
+      const stopRefresh = visibleInterval(() => this.loadMatches(this.date(), true, () => cancelled), LIVE_REFRESH_MS);
+      const stopTick = visibleInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
+      onCleanup(() => { cancelled = true; stopRefresh(); stopTick(); });
     });
   }
 
