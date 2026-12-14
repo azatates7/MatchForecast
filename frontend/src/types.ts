@@ -224,8 +224,7 @@ export interface PlayerRating {
 }
 
 /*
- * Takım içinde sıra: ilk 11 kaleciden hücuma, ardından oyuna girenler (giriş sırasıyla). homeFormation / awayFormation:
- * ilk 11 resmi kadro sırasıyla dizildiyse diziliş (saha görünümü için), yoksa null (liste görünümü).
+ * Takım içinde sıra: ilk 11 kaleciden hücuma, ardından oyuna girenler (giriş sırasıyla). homeFormation / awayFormation: ilk 11 resmi kadro sırasıyla dizildiyse diziliş (saha görünümü için), yoksa null (liste görünümü).
  */
 /** Hakem istatistiğindeki maç türü, iki takımın gücünden (güçlü / orta / zayıf); BigMatch: iki güçlü takım. */
 export type RefereeCategory =

@@ -2,8 +2,7 @@ namespace MatchForecast.Common.Enums;
 
 /*
  * Tahmin işlem kaydının (forecast_requests.kind) türü. Ayrı bir tablo yoktur: değer aynı satırda, adıyla ("Generated",
- * "View") tutulur; SQL'de okunur kalır ve üyelerin sırası değişse bile eski satırlar bozulmaz. Değerler sabittir:
- * yeni tür eklenirse sona, yeni numarayla eklenir.
+ * "View") tutulur; SQL'de okunur kalır ve üyelerin sırası değişse bile eski satırlar bozulmaz. Değerler sabittir: yeni tür eklenirse sona, yeni numarayla eklenir.
  */
 public enum ForecastRequestKind
 {

@@ -275,8 +275,7 @@ public static class DependencyInjection
                     QueuePollInterval = TimeSpan.FromSeconds(15)
                 });
         });
-        // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı:
-        // gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
+        // İki worker: gece analizi (uzun sürebilir) maç öncesi yenilemeyi bekletmesin. Her iş kendi içinde sınırlı: gece analizi maçları sırayla, maç öncesi yenileme Forecast:PreMatchParallelism kadar paralel işler.
         services.AddHangfireServer(o => o.WorkerCount = 2);
         services.AddScoped<DailyForecastJob>();
         services.AddScoped<PreMatchRefreshJob>();

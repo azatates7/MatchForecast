@@ -1,8 +1,7 @@
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Poisson dağılımı hesapları (temel fonksiyonlar). Tahminde kullanılan dağılımlar CountModels.cs'tedir:
- * goller için Dixon-Coles düzeltmeli skor tablosu (ScoreMatrix), korner ve sarı kart için negatif binom (CountDistribution.NegativeBinomial). Bu sınıftaki Outcome / BothTeamsScore düzeltmesiz (bağımsız Poisson) hâlidir.
+ * Poisson dağılımı hesapları (temel fonksiyonlar). Tahminde kullanılan dağılımlar CountModels.cs'tedir: goller için Dixon-Coles düzeltmeli skor tablosu (ScoreMatrix), korner ve sarı kart için negatif binom (CountDistribution.NegativeBinomial). Bu sınıftaki Outcome / BothTeamsScore düzeltmesiz (bağımsız Poisson) hâlidir.
  */
 public static class PoissonMath
 {

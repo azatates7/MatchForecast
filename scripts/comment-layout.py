@@ -4,12 +4,13 @@ Yorum satır düzeni (Coding standards.md "Yorum satırları"):
   1. <summary> / <remarks> etiketleri kendi satırında: "/// <summary>Metin</summary>" üç satıra, "/// <summary>Metin" ve
      "/// Metin</summary>" iki satıra ayrılır.
   2. Cümlenin devamı aynı satırda: ///, /* * */ ve art arda gelen // yorumlarında alt satıra kaymış devam satırı bir üst
-     satırın sonuna eklenir. Üst satır nokta, soru, ünlem, iki nokta ya da noktalı virgülle bitmiyorsa devam satırıdır:
+     satırın sonuna eklenir. Üst satır nokta, soru, ünlem ya da noktalı virgülle bitmiyorsa devam satırıdır:
        - küçük harf, rakam ya da "(" ile başlıyorsa veya
        - büyük harfle başlıyor ve üst satır uzunsa (>= 50 karakter; kısa satır başlık olabilir).
+     Üst satır iki noktayla bitiyorsa yalnızca küçük harfli düz bir kelimeyle başlayan satır devamdır.
      Birleştirilmez: madde başı ("- ", "* ", "1.", "•"), etiket (<param> vb.), @ ile başlayan JSDoc etiketi, kod gibi duran
      satır ({ } [ ] ` | # = ile başlar ya da ; { } ile biter), hizalanmış sütun (üç boşluk), "İçerik:" gibi başlık, boş
-     satır; iki nokta, ayraç ("----") ya da dosya adıyla (".ts") biten satırdan sonraki satır.
+     satır; ayraç ("----") ya da dosya adıyla (".ts") biten satırdan sonraki satır.
 Yalnızca yorum satırlarına dokunur; kod satırları aynen kalır. C# ham metni ("\"\"\"") atlanır. Migrations, bin, obj,
 node_modules, dist atlanır.
 Kapsam: backend (.cs) ve frontend / frontend-angular src (.ts, .tsx, .css). Paylaşılan React <-> Angular dosyalarında
@@ -38,8 +39,13 @@ def is_continuation(prev, cur):
     if not prev or not cur:
         return False
     # Nokta, soru, ünlem ile biten satırdan sonra yeni cümle başlar (her cümle kendi satırında kalabilir).
-    if prev[-1] in '.!?:;{}' or prev.startswith('<'):
+    if prev[-1] in '.!?;{}' or prev.startswith('<'):
         return False
+    # İki noktadan sonra yalnızca küçük harfli düz kelimeyle süren cümle birleşir ("yazılmaz: misafir sınırları ...");
+    # "Kullanım:" altındaki komut, "JSON şeması:" altındaki örnek ya da büyük harfli yeni satır kendi satırında kalır.
+    if prev.endswith(':'):
+        word = cur.split(' ', 1)[0]
+        return cur[0] in LOWER and word.isalpha() and '   ' not in cur
     if LIST_ITEM.match(cur) or cur[0] in '<@{}[]`|#=' or cur.endswith(';') or cur.endswith('{') or cur == '}':
         return False
     # Hizalanmış sütunlar (ayar tablosu, örnek) satır satır kalır.

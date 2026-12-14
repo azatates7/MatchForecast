@@ -27,8 +27,7 @@ public static class MatchDay
     public static DateOnly Target(DateTimeOffset? now = null) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now ?? TimeProvider.System.GetUtcNow(), IstanbulTime.Zone).Add(Lead).DateTime);
 
-    // day gününün seçimini yapan gece analizi çalışmalarının başlama aralığı (İstanbul yerel saati, job_run_details.started_at):
-    // önceki gün 23:00 (dahil) – o gün 23:00 (hariç).
+    // day gününün seçimini yapan gece analizi çalışmalarının başlama aralığı (İstanbul yerel saati, job_run_details.started_at): önceki gün 23:00 (dahil) – o gün 23:00 (hariç).
     public static (DateTime From, DateTime To) RunWindow(DateOnly day)
     {
         var start = day.ToDateTime(TimeOnly.MinValue) - Lead;

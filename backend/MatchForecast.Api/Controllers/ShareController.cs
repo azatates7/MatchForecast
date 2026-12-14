@@ -11,8 +11,7 @@ namespace MatchForecast.Api.Controllers;
 /*
  * Paylaşım önizlemesi: GET api/share/{id} (nginx /m/{id} adresini buraya yönlendirir).
  * - WhatsApp, Telegram, X gibi uygulamalar bağlantının önizlemesi için sayfayı okur ama #match/{id} kısmını görmez; bu yüzden paylaşılan adres /m/{id}'dir. Dönen küçük HTML'de maça özel Open Graph etiketleri (başlık: takımlar; açıklama: lig, gün, saat) ve genel görsel (/og-image.png) vardır. Tarayıcı sayfayı açınca hemen uygulamadaki maça (/#match/{id}) geçer.
- * - Anonimdir (önizleme botları giriş yapmaz), bu yüzden API-Football'a ve yapay zekaya hiç gitmez: maç önbellekteki fikstürden, yoksa kayıtlı tahmindeki maçtan okunur. İkisi de yoksa genel önizleme döner. Tahmin içeriği (skor, olasılık) yazılmaz:
- *   misafir sınırları ve günlük hak bu yoldan aşılmasın.
+ * - Anonimdir (önizleme botları giriş yapmaz), bu yüzden API-Football'a ve yapay zekaya hiç gitmez: maç önbellekteki fikstürden, yoksa kayıtlı tahmindeki maçtan okunur. İkisi de yoksa genel önizleme döner. Tahmin içeriği (skor, olasılık) yazılmaz: misafir sınırları ve günlük hak bu yoldan aşılmasın.
  */
 [ApiController]
 public sealed class ShareController(IRedisCacheService cache, ForecastService forecasts, TimeProvider clock) : ControllerBase

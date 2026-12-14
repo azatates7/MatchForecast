@@ -480,8 +480,7 @@ export default function App() {
 
   // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
   // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
-  // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz:
-  // listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
+  // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
   const routeWaiting = routeMatchId !== null && restricted && (matchesState.loading || !matches.some(m => m.id === routeMatchId))
   useEffect(() => {
     if (!loggedIn || routeWaiting) return

@@ -326,8 +326,7 @@ export class App {
   // Canlı skor/dakika yalnızca güncel kaynaktan (liste ya da tek maç sorgusu) gelen maç için gösterilir.
   protected readonly selectedFresh = computed(() => this.source()?.fresh ?? false);
   protected readonly selectedFetchedAt = computed(() => this.source()?.at ?? this.fetchedAt());
-  // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç:
-  // analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
+  // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç: analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
   private readonly unlistedStarted = computed(() => {
     const id = this.selectedId();
     if (id == null || this.listed()) return null;
@@ -407,8 +406,7 @@ export class App {
 
     // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
     // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
-    // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz:
-    // listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
+    // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
     effect(() => {
       if (!this.loggedIn()) return;
       const id = this.routeMatchId();

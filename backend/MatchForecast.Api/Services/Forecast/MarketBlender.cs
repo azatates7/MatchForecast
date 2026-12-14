@@ -6,8 +6,7 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Model olasılıklarını bahis piyasasıyla karşılaştırır ve harmanlar: harman = (1 - w) × model + w × piyasa (w = Forecast:MarketWeight). 1X2'de iki taraf da toplamı 1 olan dağılım olduğu için harman da toplamı 1 olur.
- * Maç sonu pazarları şimdilik yalnızca gösterilir (admin). İlk yarı sonucu (İY 1/X/2) ise tahmine uygulanır (BlendFirstHalf):
- * model ilk yarıyı tek bir AI gol beklentisinden türetir (maç sonu payıyla bölünür); piyasa ilk yarıyı ayrıca fiyatlar.
+ * Maç sonu pazarları şimdilik yalnızca gösterilir (admin). İlk yarı sonucu (İY 1/X/2) ise tahmine uygulanır (BlendFirstHalf): model ilk yarıyı tek bir AI gol beklentisinden türetir (maç sonu payıyla bölünür); piyasa ilk yarıyı ayrıca fiyatlar.
  */
 public static class MarketBlender
 {

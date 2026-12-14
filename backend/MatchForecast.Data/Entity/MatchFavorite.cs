@@ -1,8 +1,7 @@
 namespace MatchForecast.Data.Entity;
 
 /*
- * Kullanıcının favori maçı (maç listesindeki yıldız). Favori maçlar için push bildirimi gider (FavoriteNotificationWorker):
- * resmi 11'ler açıklanınca bir kez, maç başlayınca bir kez. Bildirim gönderilmeden önce ilgili alan doldurulur (aynı bildirim iki kez gitmesin; gönderim başarısız olursa tekrar denenmez).
+ * Kullanıcının favori maçı (maç listesindeki yıldız). Favori maçlar için push bildirimi gider (FavoriteNotificationWorker): resmi 11'ler açıklanınca bir kez, maç başlayınca bir kez. Bildirim gönderilmeden önce ilgili alan doldurulur (aynı bildirim iki kez gitmesin; gönderim başarısız olursa tekrar denenmez).
  * - Kickoff (İstanbul saati), HomeTeam, AwayTeam: eklenirken API-Football'dan; bildirim taraması ve metni bunlarla yapılır.
  *   Maç saati değişirse tarama sırasında güncellenir.
  * - Başlama saatinden 2 gün sonra silinir.

@@ -108,8 +108,7 @@ public sealed record RefereeInfo(
  * - Recent: Last5'in maçları (rakip, saha, skor; en yeni önce). API-Football (RecentForm); Gemini formunda ve eski kayıtlarda null.
  *   Prompt'ta harf dizisi yerine "G 3-1 Samsunspor (iç saha)" biçiminde yazılır.
  * - PreviousMeeting: eleme turunda iki takımın aynı turnuvadaki önceki karşılaşması (iki ayaklı eşleşmenin ilk maçı), takımın gözünden; yoksa null. Yalnızca ev sahibinin satırında doldurulur (prompt tek satır yazar).
- * - Points / Played / PointsToLeader / RelegationMargin / Zone: puan durumundan motivasyon bilgisi (StandingsForm). RelegationMargin:
- *   takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
+ * - Points / Played / PointsToLeader / RelegationMargin / Zone: puan durumundan motivasyon bilgisi (StandingsForm). RelegationMargin: takım küme düşme bölgesinin üstündeyse bölgedeki ilk takımdan puan farkı (pozitif), bölgedeyse güvenli sıradaki takıma göre farkı (negatif); tabloda küme düşme bölgesi yoksa null. Zone: takımın satırındaki API açıklaması ("Promotion - Champions League").
  * - VenueForm: bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç öncesi son en çok 5 maçın sonucu, en yeni önce (ör. "WWDW"). API-Football son 10 maçından; yoksa null.
  * - Streaks: maç öncesi seriler (üst üste galibiyet, yenilmezlik, gol atma, gol yememe, galibiyetsizlik, gol yeme). Son 10 maçla sınırlıdır; skor bilinmiyorsa gol serileri 0.
  * - KeyPlayers: bu sezonun öne çıkan oyuncuları (ilk 11'de en çok başlayanlar ve en golcüler; API-Football players).

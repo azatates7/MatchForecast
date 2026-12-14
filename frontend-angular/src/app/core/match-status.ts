@@ -106,8 +106,7 @@ export function eventDetailKey(detail: string | null): MessageKey | null {
 }
 
 /*
- * Zaman çizelgesi satırı: ya ayraç (Başlama / İY / MS) ya da olay. Olayda metinler hazırdır:
- * main = golü atan / kartı gören / değişiklikte giren / VAR kararı; sub = asist, gerekçe, çıkan oyuncu vb.
+ * Zaman çizelgesi satırı: ya ayraç (Başlama / İY / MS) ya da olay. Olayda metinler hazırdır: main = golü atan / kartı gören / değişiklikte giren / VAR kararı; sub = asist, gerekçe, çıkan oyuncu vb.
  * mainPlayer / subPlayer: metin bir oyuncu adıysa adı ve API-Football numarası (Transfermarkt bağlantısı için); değilse null.
  */
 export type TimelineIcon = 'goal' | 'missedPenalty' | 'yellow' | 'red' | 'secondYellow' | 'sub' | 'var'

@@ -177,8 +177,7 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null:
-     * tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
+     * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null: tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
      */
     public static ForecastRequestInfo? ReadRequest(Headers? headers)
     {
