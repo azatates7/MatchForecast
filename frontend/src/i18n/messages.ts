@@ -781,8 +781,7 @@ export const tr = {
   'footer.copyright': '© {year} Maç Analiz · v{version}',
 
   'market.title': 'Piyasa karşılaştırması',
-  'market.adminOnly': 'Yalnızca admin',
-  'market.adminNote': 'Bu bölüm yalnızca admin tarafında görüntülenmektedir. İlk yarı sonucu (İY 1/X/2) harman değeriyle tahmine uygulanır; diğer satırlar deneme aşamasındadır, tahminler henüz bu değerlerle değiştirilmiyor.',
+  'market.note': 'İlk yarı sonucu (İY 1/X/2) harman değeriyle tahmine uygulanır; diğer satırlar deneme aşamasındadır, tahminler henüz bu değerlerle değiştirilmiyor.',
   'market.option': 'Seçenek',
   'market.model': 'Model',
   'market.market': 'Piyasa',
@@ -1722,8 +1721,7 @@ export const en: Dict = {
   'footer.copyright': '© {year} Match Forecast · v{version}',
 
   'market.title': 'Market comparison',
-  'market.adminOnly': 'Admin only',
-  'market.adminNote': 'This section is visible to admins only. The half-time result (HT 1/X/2) uses the blended value in the forecast; the other rows are in a trial phase and do not adjust forecasts yet.',
+  'market.note': 'The half-time result (HT 1/X/2) uses the blended value in the forecast; the other rows are in a trial phase and do not adjust forecasts yet.',
   'market.option': 'Option',
   'market.model': 'Model',
   'market.market': 'Market',

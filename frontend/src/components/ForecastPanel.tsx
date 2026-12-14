@@ -262,9 +262,8 @@ function Market({ m }: { m: MarketComparison }) {
     <section className="market">
       <h3 className="section-title">
         {t('market.title')}
-        <span className="absence-tag market-admin-tag">{t('market.adminOnly')}</span>
       </h3>
-      <p className="absences-note">{t('market.adminNote')}</p>
+      <p className="absences-note">{t('market.note')}</p>
       <div className="stats-scroll">
         <table className="stats-table">
           <thead>
