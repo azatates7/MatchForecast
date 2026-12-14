@@ -10,6 +10,8 @@ namespace MatchForecast.Tests;
 public class RecentFormTests
 {
     private static readonly TimeSpan Tr = TimeSpan.FromHours(3);
+    private static readonly int[] StartingElevenIds = [1, 2, 9, 10, 101, 102, 103, 104, 105, 106, 107];
+    private static readonly string[] ExpectedRestedRegulars = ["Oyuncu 3", "Oyuncu 4", "Oyuncu 6", "Oyuncu 7", "Oyuncu 8"];
     private static DateTimeOffset Day(int day, int hour = 20) => new(2026, 11, day, hour, 0, 0, Tr);
 
     private static TeamRecentMatch M(int day, string result, string competition = "Süper Lig") => new(Day(day), competition, result);
@@ -264,11 +266,11 @@ public class RecentFormTests
             .ToList();
         var form = new TeamForm("Sunderland", "WDLWD", null, null, null, null, KeyPlayers: keyPlayers);
         // 11'de 1, 2, 9, 10 ve numarası bilinen 7 genç oyuncu var; 3..8 yok. 5 sakat.
-        var xi = new[] { 1, 2, 9, 10, 101, 102, 103, 104, 105, 106, 107 }.Select(id => new LineupPlayer($"P{id}", PlayerId: id)).ToList();
+        var xi = StartingElevenIds.Select(id => new LineupPlayer($"P{id}", PlayerId: id)).ToList();
         var lineup = new TeamLineup("Sunderland", "4-3-3", xi, TeamLineup.Official);
         var injured = new TeamAbsence("Sunderland", "Oyuncu 5", TeamAbsence.Injured, new LocalizedText("Diz", "Knee"), PlayerId: 5);
 
-        Assert.Equal(new[] { "Oyuncu 3", "Oyuncu 4", "Oyuncu 6", "Oyuncu 7", "Oyuncu 8" }, RecentForm.RestedRegulars(form, lineup, [injured]));
+        Assert.Equal(ExpectedRestedRegulars, RecentForm.RestedRegulars(form, lineup, [injured]));
         // Muhtemel 11 ya da düzenli oyuncu bilgisi yoksa ölçülmez.
         Assert.Null(RecentForm.RestedRegulars(form, lineup with { Kind = TeamLineup.Probable }, []));
         Assert.Null(RecentForm.RestedRegulars(form with { KeyPlayers = null }, lineup, []));

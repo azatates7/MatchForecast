@@ -20,6 +20,8 @@ public static class ManualNames
     public sealed record Team(string[] Names, int? ApiFootballId, int TransfermarktId, string TransfermarktName);
     private sealed record FileRoot(Coach[]? Coaches, Team[]? Teams);
 
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private static readonly Lazy<FileRoot> Data = new(Load);
 
     /// <summary>
@@ -73,7 +75,7 @@ public static class ManualNames
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
                            ?? throw new InvalidOperationException($"Embedded resource {ResourceName} not found.");
 
-        return JsonSerializer.Deserialize<FileRoot>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        return JsonSerializer.Deserialize<FileRoot>(stream, JsonOptions)
                ?? throw new InvalidOperationException("manual-names.json is empty.");
     }
 }

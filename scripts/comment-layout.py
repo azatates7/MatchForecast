@@ -30,7 +30,7 @@ SCOPES = [('backend', ('.cs',)), ('frontend/src', ('.ts', '.tsx', '.css')), ('fr
 LOWER = 'abcçdefgğhıijklmnoöprsştuüvyzqwx'
 LIST_ITEM = re.compile(r'^([-*•]|\d+[.)])\s')
 TAG = re.compile(r'^(\s*///\s*)<(summary|remarks)>(.*)$')
-CLOSE = re.compile(r'^(\s*///\s*)(.*\S)\s*</(summary|remarks)>\s*$')
+CLOSE = re.compile(r'^(\s*///\s*)(.*)</(summary|remarks)>\s*$')
 LONG_LINE = 50
 
 
@@ -80,7 +80,7 @@ def split_tags(lines):
                 out.append(f'{prefix}{rest}')
             continue
         m = CLOSE.match(line)
-        if m and not m.group(2).lstrip().startswith('<'):
+        if m and m.group(2).strip() and not m.group(2).lstrip().startswith('<'):
             out.append(f'{m.group(1)}{m.group(2).strip()}')
             out.append(f'{m.group(1)}</{m.group(3)}>')
             continue

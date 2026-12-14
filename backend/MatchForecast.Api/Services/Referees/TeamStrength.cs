@@ -48,6 +48,8 @@ public static class TeamStrength
     private sealed record Ranking(string? Source, RankedEntry[]? Clubs, RankedEntry[]? Teams);
     private sealed record FileRoot(StrongList[]? StrongTeams, Ranking? UefaClubRanking, Ranking? FifaRanking);
 
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private static readonly Lazy<FileRoot> Data = new(Load);
 
     /// <summary>
@@ -181,7 +183,7 @@ public static class TeamStrength
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
                            ?? throw new InvalidOperationException($"Embedded resource {ResourceName} not found.");
 
-        return JsonSerializer.Deserialize<FileRoot>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        return JsonSerializer.Deserialize<FileRoot>(stream, JsonOptions)
                ?? throw new InvalidOperationException("team-strength.json is empty.");
     }
 }

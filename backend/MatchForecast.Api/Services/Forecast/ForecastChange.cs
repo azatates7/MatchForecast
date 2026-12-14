@@ -33,7 +33,7 @@ public static class ForecastChange
             "away" => s.Home < s.Away,
             _ => s.Home == s.Away,
         };
-        var score = o.LikelyScores?.FirstOrDefault(Fits) ?? o.LikelyScores?.FirstOrDefault();
+        var score = o.LikelyScores?.FirstOrDefault(Fits) ?? (o.LikelyScores is { Count: > 0 } ? o.LikelyScores[0] : null);
 
         return new Pick(side, percent, score);
     }

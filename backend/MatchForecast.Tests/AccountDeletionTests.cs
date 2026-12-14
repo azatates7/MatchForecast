@@ -18,10 +18,13 @@ namespace MatchForecast.Tests;
 /// <summary>
 /// Hesap silme (yumuşak silme), aynı e-postayla yeniden kayıt ve şifre değiştirme (bellek içi DB, sahte e-posta).
 /// </summary>
-public class AccountDeletionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public partial class AccountDeletionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     private const string Email = "leaver@test.local";
     private static readonly DateTime FirstSignUp = new(2026, 1, 5, 10, 0, 0);
+
+    [GeneratedRegex(@"\d{6}")]
+    private static partial Regex SixDigitCode();
 
     [Fact]
     public async Task Delete_BlocksLogin_AndReRegistrationReopensAsFreshAccount()
@@ -130,9 +133,9 @@ public class AccountDeletionTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(HttpStatusCode.Accepted,
             (await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(userName, email, password, null))).StatusCode);
         var mail = ((FakeEmailSender)testFactory.Services.GetRequiredService<IEmailSender>()).Sent
-            .Last(m => m.To == email && Regex.IsMatch(m.Subject, @"\d{6}"));
+            .Last(m => m.To == email && SixDigitCode().IsMatch(m.Subject));
         var verify = await client.PostAsJsonAsync("/api/auth/register/verify",
-            new VerifyRegistrationRequest(email, Regex.Match(mail.Subject, @"\d{6}").Value));
+            new VerifyRegistrationRequest(email, SixDigitCode().Match(mail.Subject).Value));
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
 
         return (await verify.Content.ReadFromJsonAsync<TokenResponse>())!;

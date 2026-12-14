@@ -263,7 +263,8 @@ public sealed partial class AuthService(
         db.UserGroups.RemoveRange(await db.UserGroups.Where(x => x.UserId == userId).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
         await RevokeAllAsync(userId, ct);
-        logger.LogInformation("Account deleted by its owner (soft delete). UserId: {UserId}", userId);
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Account deleted by its owner (soft delete). UserId: {UserId}", userId);
 
         return null;
     }
@@ -583,7 +584,8 @@ public sealed partial class AuthService(
 
         await db.SaveChangesAsync(ct);
         await RevokeAllAsync(userId, ct);
-        logger.LogInformation("Password changed by its owner. UserId: {UserId}", userId);
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Password changed by its owner. UserId: {UserId}", userId);
 
         return (await IssueTokensAsync(user, ct), null);
     }

@@ -20,23 +20,24 @@ public sealed class ShareController(IRedisCacheService cache, ForecastService fo
     /// Maçın paylaşım önizlemesi (Open Graph etiketli HTML); tarayıcıyı uygulamadaki maça yönlendirir.
     /// </summary>
     /// <param name="id">Maç numarası.</param>
+    /// <param name="forwardedProto">nginx'in ilettiği X-Forwarded-Proto başlığı; yoksa istekteki şema kullanılır.</param>
     /// <param name="ct">İptal tokenı</param>
     /// <returns>text/html sayfa (5 dakika önbelleklenebilir).</returns>
     [AllowAnonymous]
     [HttpGet("api/share/{id:int}")]
-    public async Task<ContentResult> Preview(int id, CancellationToken ct)
+    public async Task<ContentResult> Preview(int id, [FromHeader(Name = "X-Forwarded-Proto")] string? forwardedProto, CancellationToken ct)
     {
         var match = await cache.GetAsync<MatchSummary>(CacheKeys.Fixture(id))
                     ?? (await forecasts.GetStoredForecastAsync(id, ct))?.Match;
         Response.Headers.CacheControl = "public, max-age=300";
 
-        return Content(Html(match, id, Origin(), clock.GetLocalNow()), "text/html; charset=utf-8");
+        return Content(Html(match, id, Origin(forwardedProto), clock.GetLocalNow()), "text/html; charset=utf-8");
     }
 
     // Sitenin adresi: nginx'in ilettiği Host ve X-Forwarded-Proto (Open Graph görsel ve adreste tam adres ister).
-    private string Origin()
+    private string Origin(string? forwardedProto)
     {
-        var scheme = Request.Headers["X-Forwarded-Proto"].FirstOrDefault() is { Length: > 0 } proto ? proto : Request.Scheme;
+        var scheme = forwardedProto is { Length: > 0 } ? forwardedProto : Request.Scheme;
 
         return $"{scheme}://{Request.Host}";
     }

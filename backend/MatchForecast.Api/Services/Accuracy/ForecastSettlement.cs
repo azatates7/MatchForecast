@@ -86,7 +86,7 @@ public static class ForecastSettlement
         var (outcome, probability) = home >= draw && home >= away ? ("home", home)
             : away > draw ? ("away", away)
             : ("draw", draw);
-        var score = scores?.FirstOrDefault(s => Result(s.Home, s.Away) == outcome) ?? scores?.FirstOrDefault();
+        var score = scores?.FirstOrDefault(s => Result(s.Home, s.Away) == outcome) ?? (scores is { Count: > 0 } ? scores[0] : null);
         var scoreText = score is null ? null : $"{score.Home}-{score.Away}";
         if (homeGoals is not { } h || awayGoals is not { } a)
             return new SettledOutcome(outcome, probability, null, scoreText);

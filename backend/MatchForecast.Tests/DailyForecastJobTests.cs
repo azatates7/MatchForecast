@@ -11,6 +11,8 @@ public class DailyForecastJobTests
 {
     private static readonly DateTimeOffset Day = new(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3));
     private static readonly DateOnly Today = new(2026, 11, 30);
+    private static readonly int[] ExpectedDomesticIds = [6, 2, 3, 1];
+    private static readonly int[] ExpectedCarriedOverIds = [1, 2, 4];
 
     private static MatchSummary Match(int id, string league, string country, double hour = 20, string status = "NS") =>
         new(id, Day.AddHours(hour), league, country, $"Ev {id}", $"Dep {id}", status);
@@ -59,7 +61,7 @@ public class DailyForecastJobTests
 
         var ids = DailyForecastJob.DomesticOfDay(all, Today, new HashSet<int> { 541 }).Select(m => m.Id);
 
-        Assert.Equal(new[] { 6, 2, 3, 1 }, ids);
+        Assert.Equal(ExpectedDomesticIds, ids);
     }
 
     // Gece yarısını geçip süren dünkü maçlar: dünün seçimine bakılmaz, popülerlik şartını sağlayanlar alınır; bugünün maçları alınmaz.
@@ -77,7 +79,7 @@ public class DailyForecastJobTests
 
         var ids = DailyForecastJob.CarriedOverOfDay(all, Today, new HashSet<int> { 541 }).Select(m => m.Id);
 
-        Assert.Equal(new[] { 1, 2, 4 }, ids);
+        Assert.Equal(ExpectedCarriedOverIds, ids);
     }
 
     // Popüler takımın maçı lig popüler olmasa da alınır ve kontenjana sayılmaz; hazırlık maçı alınmaz.

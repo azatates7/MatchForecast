@@ -475,13 +475,13 @@ public sealed class GeminiAbsenceResearcher(
                         break;
                 }
 
-                if (xis.Count == 0)
+                if (xis.Count == 0 && logger.IsEnabled(LogLevel.Information))
                     logger.LogInformation("No full starting XI in the last {Count} matches of team {TeamId}; no probable XI.", recent.Count, id);
 
                 var ruledOut = players.Where(a => a.Team == team && a.Status != TeamAbsence.Doubtful).ToList();
                 if (RecentLineups.Build(team, xis, ruledOut) is { } built)
                     result.Add(built);
-                else if (xis.Count > 0)
+                else if (xis.Count > 0 && logger.IsEnabled(LogLevel.Information))
                     logger.LogInformation("Probable XI of team {TeamId} not built: a ruled-out starter has no replacement in the same position.", id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
