@@ -19,7 +19,7 @@ public sealed class AuthOptions
     public int MaxFailedLoginAttempts { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 15;
 
-    // İki adımlı doğrulama: authenticator uygulamasında görünen ad ve şifre adımından sonra kod girmek için süre.
-    public string TwoFactorIssuer { get; set; } = "Maç Analiz";
+    // İki adımlı doğrulama: authenticator uygulamasında görünen ad ve şifre adımından sonra kod girmek için süre. Ad dile göre değişmez (uygulama kurulumdaki adı saklar); değişiklik yalnızca yeni kurulumlara yansır.
+    public string TwoFactorIssuer { get; set; } = "MatchForecast";
     public int TwoFactorChallengeMinutes { get; set; } = 5;
 }
