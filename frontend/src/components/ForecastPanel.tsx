@@ -8,7 +8,7 @@ import {
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
-  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, type Absence
+  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { ringDash, titleCase } from '../Home'
@@ -21,6 +21,7 @@ import PlayerRatings from './PlayerRatings'
 import RefereeRecord from './RefereeRecord'
 import SectionNav from './SectionNav'
 import TeamTabs from './TeamTabs'
+import { useSwipe } from './UseSwipe'
 import ForecastSettlement from './ForecastSettlement'
 import { useGoalFlash } from './UseGoalFlash'
 
@@ -44,7 +45,7 @@ interface Props {
   pending?: boolean
   /** İkinci yarı analizi üretilince güncel tahmini üst bileşene verir (ekrandaki tahmin yenilenir). */
   onForecastUpdate?: (forecast: ForecastResult) => void
-  /** Dar ekranda "Maç ayrıntıları" içinde son 5 maçın altında gösterilen puan durumu (App verir; genişte sağ sütunda olduğu için verilmez). */
+  /** Dar ekranda "Maç ayrıntıları" içinde İlk 11'in altında gösterilen puan durumu (App verir; genişte sağ sütunda olduğu için verilmez). */
   standings?: ReactNode
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
   fetchedAt?: number
@@ -483,11 +484,20 @@ function AbsenceList({ list }: { list: Absence[] }) {
 }
 
 // Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
-function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
+// officialAt: maç öncesi resmi 11'le yenilenme anı (officialLineupUpdate); tarama saatinin yanında gösterilir.
+function Absences({ match, report, officialAt }: { match: MatchSummary; report: AbsenceReport; officialAt?: string | null }) {
   const { t, locale } = useI18n()
   // Telefonda tek takım görünür (sekme); genişte iki takım yan yana, sekmeler gizli.
   const [active, setActive] = useState(0)
   const groups = groupAbsences(match, report.players, report.form)
+  // Telefonda sola / sağa kaydırınca diğer takım; uçta hareket bölüm geçişine kalır.
+  const swipe = useSwipe<HTMLElement>(dir => {
+    const next = matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(active, groups.length, dir) : null
+    if (next !== null)
+      setActive(next)
+
+    return next !== null
+  })
   const counts = (list: Absence[]) => {
     const out = list.filter(a => a.kind !== 'doubtful').length
     const doubtful = list.length - out
@@ -496,7 +506,7 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
   }
 
   return (
-    <section className="absences" data-section="absences">
+    <section className="absences" data-section="absences" ref={swipe}>
       <h3 className="section-title">{t('absences.title')}</h3>
       {report.state === 'Preliminary' && <p className="absences-note">{t('absences.preliminary')}</p>}
       {report.state === 'Pending' ? <p className="absences-none">{t('absences.pending')}</p>
@@ -533,6 +543,7 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
       {hasAbsenceList(report) && (
         <p className="absences-meta">
           {report.checkedAt && t('absences.checkedAt', { time: new Date(report.checkedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
+          {officialAt && <>{' · '}{t('absences.officialUpdated', { time: new Date(officialAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</>}
           {report.sources.length > 0 && (
             <>
               {report.checkedAt && ' · '}
@@ -556,10 +567,17 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
  */
 function Lineups({ lineups }: { lineups: LineupView[] }) {
   const { t } = useI18n()
-  // Telefonda tek takımın 11'i (sekme); genişte iki takım yan yana.
+  // Telefonda tek takımın 11'i (sekme, sola / sağa kaydırma); genişte iki takım yan yana.
   const [active, setActive] = useState(0)
+  const swipe = useSwipe<HTMLElement>(dir => {
+    const next = matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(active, lineups.length, dir) : null
+    if (next !== null)
+      setActive(next)
+
+    return next !== null
+  })
   return (
-    <section className="absences lineups" data-section="lineups">
+    <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
       {lineups.every(l => l.kind === null)
         ? <p className="absences-note">{t('lineups.none')}</p>
@@ -898,23 +916,6 @@ function ForecastLoading() {
   )
 }
 
-// Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
-function ShareLink({ id }: { id: number }) {
-  const { t } = useI18n()
-  const [copied, setCopied] = useState(false)
-  const copy = () => {
-    navigator.clipboard?.writeText(matchUrl(id)).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    }, () => undefined)
-  }
-  return (
-    <button type="button" className="link-btn share-link" onClick={copy} title={t('share.title')}>
-      {t(copied ? 'share.copied' : 'share.copy')}
-    </button>
-  )
-}
-
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
   const { t, loc, locale, pct } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -1051,13 +1052,20 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {/* Bölüm gezinme çubuğu: tahmin gösterilirken (kapalı maçta kayıtlı tahmin istenince de). */}
       {shown && <SectionNav matchId={shown.match.id} />}
       {stuck && (
-        <div className="fixture-sticky" aria-hidden="true">
-          <span className="fixture-sticky-team"><StickyLogo name={match.homeTeam} teamId={match.homeTeamId} /><span>{match.homeTeam}</span></span>
+        <div className="fixture-sticky">
+          {/* Takım (logo ve ad) başlıktaki logo gibi kulübün Transfermarkt sayfasını yeni sekmede açar. */}
+          <a className="fixture-sticky-team tm-link" href={transfermarktUrl('team', match.homeTeamId, match.homeTeam, locale)} target="_blank" rel="noopener noreferrer"
+            title={t('links.transfermarkt', { name: match.homeTeam })}>
+            <StickyLogo name={match.homeTeam} teamId={match.homeTeamId} /><span>{match.homeTeam}</span>
+          </a>
           <span className="fixture-sticky-center">
             <strong>{final ? `${final[0]} – ${final[1]}` : score ? `${score[0]} – ${score[1]}` : time(match.kickoff)}</strong>
             <small>{final ? finishedLabel(match) : score ? minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now()) : 'key' in day ? t(day.key) : day.text}</small>
           </span>
-          <span className="fixture-sticky-team is-away"><span>{match.awayTeam}</span><StickyLogo name={match.awayTeam} teamId={match.awayTeamId} /></span>
+          <a className="fixture-sticky-team is-away tm-link" href={transfermarktUrl('team', match.awayTeamId, match.awayTeam, locale)} target="_blank" rel="noopener noreferrer"
+            title={t('links.transfermarkt', { name: match.awayTeam })}>
+            <span>{match.awayTeam}</span><StickyLogo name={match.awayTeam} teamId={match.awayTeamId} />
+          </a>
         </div>
       )}
 
@@ -1122,10 +1130,10 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             </summary>
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
             <RecentForm matchId={shown.match.id} />
-            {standings}
             {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} matchId={shown.match.id} />}
-            {shown.absences && <Absences match={shown.match} report={shown.absences} />}
+            {shown.absences && <Absences match={shown.match} report={shown.absences} officialAt={officialLineupUpdate(shown)} />}
             <Lineups lineups={matchLineups(shown)} />
+            {standings}
           </details>
 
 
@@ -1138,10 +1146,11 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
           <footer className="forecast-foot">
             <span>{t(absenceFootnote(shown.absences))}</span>
-            <span className="forecast-actions">
-              <ShareLink id={shown.match.id} />
-              {canReanalyze && !closed && <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>}
-            </span>
+            {canReanalyze && !closed && (
+              <span className="forecast-actions">
+                <button type="button" className="link-btn" onClick={onRetry}>{t('forecast.reanalyze')}</button>
+              </span>
+            )}
           </footer>
         </>
       )}

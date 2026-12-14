@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { SectionNav } from './section-nav';
 import { TeamTabs } from './team-tabs';
-import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Swipe } from './swipe';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild, type WritableSignal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, Prediction, ScoreChance } from '../core/types';
 import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/api';
@@ -11,7 +12,7 @@ import {
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
-  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText,
+  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { ringDash, titleCase } from '../core/home';
@@ -37,7 +38,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, SectionNav, TeamTabs, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -111,15 +112,6 @@ export class ForecastPanel {
   protected readonly absenceFootnote = absenceFootnote;
   protected readonly hasAbsenceList = hasAbsenceList;
   protected readonly sourceLabel = sourceLabel;
-
-  // Maçın paylaşılabilir adresini (#match/<id>) panoya kopyalar; herkese görünür. Açan kişinin yetkisini API denetler.
-  protected readonly linkCopied = signal(false);
-  protected copyLink(id: number) {
-    navigator.clipboard?.writeText(matchUrl(id)).then(() => {
-      this.linkCopied.set(true);
-      setTimeout(() => this.linkCopied.set(false), 1500);
-    }, () => undefined);
-  }
 
   /*
    * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): favoriyi üstün kılan en belirgin 3 bilgi (veri ve metin core/absences).
@@ -306,6 +298,21 @@ export class ForecastPanel {
   protected absenceTabs(groups: { team: string; absences: Absence[] }[]) {
     return groups.map(g => ({ name: g.team, badge: g.absences.length || null }));
   }
+
+  // Telefonda sola / sağa kaydırınca diğer takım; uçta hareket bölüm geçişine kalır (Swipe).
+  private teamSwipe(team: WritableSignal<number>) {
+    return (dir: 'left' | 'right') => {
+      const next = matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(team(), 2, dir) : null;
+      if (next !== null)
+        team.set(next);
+
+      return next !== null;
+    };
+  }
+
+  protected readonly absenceSwipe = this.teamSwipe(this.absenceTeam);
+  protected readonly lineupSwipe = this.teamSwipe(this.lineupTeam);
+  protected readonly officialLineupUpdate = officialLineupUpdate;
 
   protected lineupTabs(lineups: LineupView[]) {
     return lineups.map(l => ({ name: l.team, badge: l.formation }));

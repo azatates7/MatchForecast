@@ -32,6 +32,7 @@ import { useI18n } from './i18n/useI18n'
 import { visibleInterval } from './Visibility'
 import { WIDE_ASIDE_QUERY } from './Absences'
 import { useMediaQuery } from './components/UseMediaQuery'
+import { useSwipe } from './components/UseSwipe'
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000
@@ -68,6 +69,17 @@ export default function App() {
   const [query, setQuery] = useState('')
   // Dar ekranda (≤ 760 px) maç listesi soldan açılan çekmecedir; geniş ekranda sınıf etkisizdir.
   const [listOpen, setListOpen] = useState(false)
+  // Telefonda soldan açılan maç listesi sola kaydırınca kapanır (liste üzerinde ya da yanındaki karartmada).
+  const closeListOnSwipe = (dir: 'left' | 'right') => {
+    if (dir !== 'left' || !listOpen)
+      return false
+
+    setListOpen(false)
+
+    return true
+  }
+  const listSwipe = useSwipe<HTMLElement>(closeListOnSwipe)
+  const backdropSwipe = useSwipe<HTMLButtonElement>(closeListOnSwipe)
   // Seçili lig anahtarları ("Ülke / Lig"); boş dizi = "Tümü", yani lig filtresi yok.
   const [leagues, setLeagues] = useState<string[]>([])
   // Kullanıcının favori ligleri (API'de kullanıcıya özgü saklanır)
@@ -685,7 +697,7 @@ export default function App() {
       {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} /></Suspense>
         : showAccount && me ? <AccountPanel me={me} onDeleted={() => void handleLogout()} /> : (
         <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
-          <section id="match-list" className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
+          <section id="match-list" ref={listSwipe} className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>
             {dateNav && <div className="list-date">{dateNav}</div>}
             {isGuest && (
@@ -773,7 +785,7 @@ export default function App() {
               expandAll={query.trim() !== ''}
             />
           </section>
-          {listOpen && <button type="button" className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}
+          {listOpen && <button type="button" ref={backdropSwipe} className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}
           <button type="button" className="list-toggle" aria-controls="match-list" aria-expanded={listOpen} onClick={() => setListOpen(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             {t('matches.openList')}

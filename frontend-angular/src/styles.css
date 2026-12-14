@@ -1981,6 +1981,9 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-sticky-team { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .fixture-sticky-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fixture-sticky-team.is-away { justify-content: flex-end; text-align: right; }
+/* Takım Transfermarkt bağlantısı: yazı gibi görünür; genişte kapsayıcı tıklamayı geçirdiği için bağlantı kendisi alır. */
+.fixture-sticky-team.tm-link { display: flex; flex: initial; border-radius: 6px; color: inherit; text-decoration: none; pointer-events: auto; }
+.fixture-sticky-team.tm-link:hover { transform: none; color: var(--pitch); }
 .fixture-sticky-center { text-align: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fixture-sticky-center strong { font-size: 1.05rem; }
 .fixture-sticky-center small { display: block; color: var(--muted); font-size: 0.7rem; font-weight: 500; }
@@ -2082,3 +2085,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .pager-btn:hover:not(:disabled) { border-color: var(--pitch); }
 .pager-btn:disabled { opacity: 0.5; cursor: default; }
 .pager-page { color: var(--muted); font-size: 0.8rem; }
+
+/* Dokunmatik ekranda yatay kaydırma bölüm / takım değiştirir (useSwipe); tarayıcının yatay "overscroll" ile geri / ileri gitmesi bununla çakışmasın. Ekran kenarından başlayan sistem hareketi etkilenmez. */
+@media (pointer: coarse) {
+  html, body { overscroll-behavior-x: none; }
+}

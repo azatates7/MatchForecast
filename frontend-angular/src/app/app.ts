@@ -27,6 +27,7 @@ import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHa
 import { I18nService } from './core/i18n/i18n.service';
 import { visibleInterval } from './core/visibility';
 import { WIDE_ASIDE_QUERY } from './core/absences';
+import { Swipe } from './components/swipe';
 import { OfflineBanner } from './components/offline-banner';
 import { ScoreAnnouncer } from './components/score-announcer';
 
@@ -58,7 +59,7 @@ interface LoadState { loading: boolean; error?: string }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings],
+  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, Swipe],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -71,6 +72,15 @@ export class App {
   // Puan durumu genişte maç sayfasının sağ sütununda, dar ekranda maç ayrıntılarının içinde; pencere boyutu değişince güncellenir.
   private readonly wideQuery = globalThis.matchMedia?.(WIDE_ASIDE_QUERY);
   protected readonly wideAside = signal(this.wideQuery?.matches ?? true);
+  // Telefonda soldan açılan maç listesi sola kaydırınca kapanır.
+  protected readonly closeListOnSwipe = (dir: 'left' | 'right') => {
+    if (dir !== 'left' || !this.listOpen())
+      return false;
+
+    this.listOpen.set(false);
+
+    return true;
+  };
 
   protected readonly date = signal(todayInIstanbul());
   protected readonly query = signal('');

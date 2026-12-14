@@ -3,7 +3,8 @@ import type { MatchRecentForm, TeamRecentMatch } from '../types'
 import { getRecentForm } from '../api'
 import { useI18n } from '../i18n/useI18n'
 import TeamTabs from './TeamTabs'
-import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from '../Absences'
+import { useSwipe } from './UseSwipe'
+import { swipeTeam, TEAM_TABS_QUERY, FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from '../Absences'
 
 /*
  * Son 5 maç (herkese açık; misafir yalnızca bugünün izinli maçlarında): iki takımın bu maçtan önceki son 5 resmi maçı (tarih, saha, rakip, skor, sonuç); en eski üstte, en yeni en altta (form rozetleriyle aynı yön: eskiden yeniye). Veri API-Football'dan, formla aynı önbellekli istekten gelir; AI çağrılmaz. Asıl yetki kontrolü API'dedir (üyeye 403). Hata ya da veri yoksa bölüm çıkmaz.
@@ -12,8 +13,15 @@ import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from
 export default function RecentForm({ matchId }: { matchId: number }) {
   const { t, locale } = useI18n()
   const [data, setData] = useState<MatchRecentForm | null>(null)
-  // Telefonda tek takımın maçları (sekme); genişte iki takım yan yana.
+  // Telefonda tek takımın maçları (sekme, sola / sağa kaydırma); genişte iki takım yan yana.
   const [active, setActive] = useState(0)
+  const swipe = useSwipe<HTMLElement>(dir => {
+    const next = matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(active, 2, dir) : null
+    if (next !== null)
+      setActive(next)
+
+    return next !== null
+  })
 
   useEffect(() => {
     let alive = true
@@ -42,7 +50,7 @@ export default function RecentForm({ matchId }: { matchId: number }) {
     )
 
   return (
-    <section className="absences recent-form" data-section="recent">
+    <section className="absences recent-form" data-section="recent" ref={swipe}>
       <h3 className="section-title">{t('recentForm.title')}</h3>
       <TeamTabs teams={[{ name: data.home.team }, { name: data.away.team }]} active={active} onChange={setActive} label={t('absences.teamTabs')} />
       <div className="absences-grid">

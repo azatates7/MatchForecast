@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/useI18n'
-import { SECTION_KEYS, SECTION_LABEL, activeSection, type SectionKey } from '../Absences'
+import { SECTION_KEYS, SECTION_LABEL, activeSection, swipeSection, type SectionKey } from '../Absences'
+import { useSwipe } from './UseSwipe'
 
 /*
  * Maç sayfasındaki bölüm gezinme çubuğu: üst barın (telefonda skor çubuğunun) altında yapışkan; çipe dokununca bölüme kayar, ekrandaki bölümün çipi yeşil olur.
@@ -8,6 +9,8 @@ import { SECTION_KEYS, SECTION_LABEL, activeSection, type SectionKey } from '../
  * Bazı bölümler sonradan yüklenir (son 5 maç, puan durumu), bu yüzden liste maç görünümündeki değişiklikler izlenerek (MutationObserver) güncellenir.
  * Katlanmış "Maç ayrıntıları" içindeki bölüme gidilirken bölüm önce açılır.
  * Puan durumu dar ekranda "Maç ayrıntıları" içinde bir bölümdür; genişte sağ sütunda olduğu için çipi çıkmaz (WIDE_ASIDE_QUERY).
+ * Dokunmatik ekranda maç sayfasında sola kaydırınca sonraki, sağa kaydırınca önceki bölüme gidilir (swipeSection).
+ * Takım sekmeli bölümlerde (Son 5 Maç, Eksikler, İlk 11) önce takım değişir; son / ilk takımdayken hareket bölüm geçişine kalır (useSwipe).
  * Angular karşılığı: frontend-angular/src/app/components/section-nav.ts
  */
 export default function SectionNav({ matchId }: { matchId: number }) {
@@ -58,6 +61,20 @@ export default function SectionNav({ matchId }: { matchId: number }) {
     if (chip.offsetLeft < nav.scrollLeft || chip.offsetLeft + chip.offsetWidth > nav.scrollLeft + nav.clientWidth)
       nav.scrollTo({ left: chip.offsetLeft - 16, behavior: 'smooth' })
   }, [active])
+
+  // Maç makalesinde kaydırma: sonraki / önceki bölüm. Çubuk gizliyken (iki bölümden az) çalışmaz.
+  const swipe = useSwipe<HTMLElement>(dir => {
+    const next = present.length >= 2 ? swipeSection(present, active, dir) : null
+    if (next)
+      go(next)
+
+    return next !== null
+  })
+  useEffect(() => {
+    swipe(navRef.current?.closest('article') ?? null)
+
+    return () => swipe(null)
+  }, [swipe])
 
   const go = (key: SectionKey) => {
     const root = navRef.current?.closest('article') ?? document.body

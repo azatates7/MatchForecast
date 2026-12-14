@@ -1,5 +1,5 @@
 @if (data(); as d) {
-  <section class="absences recent-form" data-section="recent">
+  <section class="absences recent-form" data-section="recent" [appSwipe]="swipe">
     <h3 class="section-title">{{ i18n.t('recentForm.title') }}</h3>
     <app-team-tabs [teams]="[{ name: d.home.team }, { name: d.away.team }]" [active]="active()" (activeChange)="active.set($event)" [label]="i18n.t('absences.teamTabs')" />
     <div class="absences-grid">

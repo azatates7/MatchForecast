@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, swipeDirection, swipeTeam, swipeSection, officialLineupUpdate, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -237,6 +237,45 @@ describe('activeSection', () => {
     expect(activeSection(tops, 100)).toBe('context');
     expect(activeSection(tops, 50)).toBe('context'); // 40 px pay: çipe dokununca bölüm kaydırma payı kadar aşağıda durur
     expect(activeSection([{ key: 'highlight', top: 300 }], 100)).toBeNull();
+  });
+});
+
+describe('swipe', () => {
+  const at = (x: number, y = 300, t = 0) => ({ x, y, t });
+
+  it('reads a fast horizontal move as a swipe and ignores vertical, slow, short or edge moves', () => {
+    expect(swipeDirection(at(300), at(100, 320, 200), 390)).toBe('left');
+    expect(swipeDirection(at(100), at(300, 290, 200), 390)).toBe('right');
+    expect(swipeDirection(at(200), at(150, 300, 200), 390)).toBeNull(); // kısa
+    expect(swipeDirection(at(300), at(150, 450, 200), 390)).toBeNull(); // eğik (dikey kaydırma)
+    expect(swipeDirection(at(300), at(100, 300, 900), 390)).toBeNull(); // yavaş
+    expect(swipeDirection(at(10), at(250, 300, 200), 390)).toBeNull(); // kenardan (tarayıcının geri hareketi)
+  });
+
+  it('moves between teams, then leaves the move to the section nav at the ends', () => {
+    expect(swipeTeam(0, 2, 'left')).toBe(1);
+    expect(swipeTeam(1, 2, 'left')).toBeNull();
+    expect(swipeTeam(0, 2, 'right')).toBeNull();
+  });
+
+  it('moves to the next / previous section and starts with the first one at the top of the page', () => {
+    const keys = ['highlight', 'context', 'recent'] as const;
+
+    expect(swipeSection(keys, 'context', 'left')).toBe('recent');
+    expect(swipeSection(keys, 'context', 'right')).toBe('highlight');
+    expect(swipeSection(keys, null, 'left')).toBe('highlight');
+    expect(swipeSection(keys, 'recent', 'left')).toBeNull();
+  });
+});
+
+describe('officialLineupUpdate', () => {
+  it('returns the regeneration time only when official line-ups came after the absence check', () => {
+    const f = forecast({ home: 50, draw: 25, away: 25 }, { checkedAt: '2026-12-14T01:45:00+03:00' }) as unknown as ForecastResult;
+    const official = { ...f, generatedAt: '2026-12-14T22:05:00+03:00', lineups: [{ team: 'Trabzonspor', formation: '4-3-3', players: [], kind: 'Official' as const }] };
+
+    expect(officialLineupUpdate(official)).toBe('2026-12-14T22:05:00+03:00');
+    expect(officialLineupUpdate({ ...official, lineups: [] })).toBeNull();
+    expect(officialLineupUpdate({ ...official, generatedAt: '2026-12-14T01:00:00+03:00' })).toBeNull();
   });
 });
 

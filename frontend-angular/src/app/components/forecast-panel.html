@@ -107,19 +107,22 @@
     <!-- Telefonda maç başlığı ekrandan çıkınca üstte küçük sabit başlık (CSS yalnızca ≤ 760px'te gösterir). React: ForecastPanel stuck. -->
     @if (stuck()) {
       @let st = sides(m, forecast());
-      <div class="fixture-sticky" aria-hidden="true">
-        <span class="fixture-sticky-team">
+      <div class="fixture-sticky">
+        <!-- Takım (logo ve ad) başlıktaki logo gibi kulübün Transfermarkt sayfasını yeni sekmede açar. -->
+        <a class="fixture-sticky-team tm-link" [href]="tmUrl('team', m.homeTeamId ?? null, m.homeTeam)" target="_blank" rel="noopener noreferrer"
+          [title]="i18n.t('links.transfermarkt', { name: m.homeTeam })">
           <span class="fixture-sticky-logo">{{ st[0].initials }}@if (st[0].logo) {<img [src]="st[0].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
           <span>{{ m.homeTeam }}</span>
-        </span>
+        </a>
         <span class="fixture-sticky-center">
           <strong>{{ stickyMain(m) }}</strong>
           <small>{{ stickySub(m) }}</small>
         </span>
-        <span class="fixture-sticky-team is-away">
+        <a class="fixture-sticky-team is-away tm-link" [href]="tmUrl('team', m.awayTeamId ?? null, m.awayTeam)" target="_blank" rel="noopener noreferrer"
+          [title]="i18n.t('links.transfermarkt', { name: m.awayTeam })">
           <span>{{ m.awayTeam }}</span>
           <span class="fixture-sticky-logo">{{ st[1].initials }}@if (st[1].logo) {<img [src]="st[1].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
-        </span>
+        </a>
       </div>
     }
 
@@ -385,8 +388,6 @@
 
       <!-- Son 5 maç tablosu (herkese açık; ev / otobüs / uçak rozetleriyle). -->
       <app-recent-form [matchId]="f.match.id" />
-      <!-- Dar ekranda puan durumu (app.html yansıtır; genişte sağ sütunda olduğu için verilmez). React: ForecastPanel standings. -->
-      <ng-content select="[standings]" />
 
       @if (f.absences?.referee; as referee) {
         <section class="referee" data-section="referee">
@@ -455,7 +456,7 @@
         </section>
       }
       @if (f.absences; as report) {
-        <section class="absences" data-section="absences">
+        <section class="absences" data-section="absences" [appSwipe]="absenceSwipe">
           <h3 class="section-title">{{ i18n.t('absences.title') }}</h3>
           @if (report.state === 'Preliminary') {
             <p class="absences-note">{{ i18n.t('absences.preliminary') }}</p>
@@ -534,6 +535,10 @@
               @if (report.checkedAt) {
                 {{ i18n.t('absences.checkedAt', { time: checkedAt(report.checkedAt) }) }}
               }
+              <!-- Maç öncesi resmi 11'le yenilendiyse o an da yazılır (eksik araması yenilemede tekrarlanmaz; officialLineupUpdate). -->
+              @if (officialLineupUpdate(f); as officialAt) {
+                · {{ i18n.t('absences.officialUpdated', { time: checkedAt(officialAt) }) }}
+              }
               @if (report.sources.length > 0) {
                 @if (report.checkedAt) {
                   ·
@@ -554,7 +559,7 @@
       @let lineups = matchLineups(f);
       @if (lineups.length > 0) {
         <!-- İlk 11: takım başına resmi 11, yoksa basının muhtemel 11'i; ikisi de yoksa "bulunamadı". -->
-        <section class="absences lineups" data-section="lineups">
+        <section class="absences lineups" data-section="lineups" [appSwipe]="lineupSwipe">
           <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
           @if (noLineups(lineups)) {
             <p class="absences-note">{{ i18n.t('lineups.none') }}</p>
@@ -634,6 +639,8 @@
         </section>
       }
 
+      <!-- Dar ekranda puan durumu İlk 11'in altında (app.html yansıtır; genişte sağ sütunda olduğu için verilmez). React: ForecastPanel standings. -->
+      <ng-content select="[standings]" />
       </details>
 
       <section class="outcomes" data-section="outcomes">
@@ -784,14 +791,11 @@
 
       <footer class="forecast-foot">
         <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>
-        <span class="forecast-actions">
-          <button type="button" class="link-btn share-link" (click)="copyLink(f.match.id)" [title]="i18n.t('share.title')">
-            {{ i18n.t(linkCopied() ? 'share.copied' : 'share.copy') }}
-          </button>
-          @if (canReanalyze() && !closed()) {
+        @if (canReanalyze() && !closed()) {
+          <span class="forecast-actions">
             <button type="button" class="link-btn" (click)="retry.emit()">{{ i18n.t('forecast.reanalyze') }}</button>
-          }
-        </span>
+          </span>
+        }
       </footer>
     }
   </article>

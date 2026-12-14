@@ -204,9 +204,9 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
 // ---- Bölüm gezinme çubuğu ----
 
 /** Maç sayfasının bölümleri, sayfadaki sırayla; öğeler data-section özniteliğiyle işaretlidir. Puan durumu yalnızca dar ekranda bölümdür (genişte sağ sütunda). */
-export const SECTION_KEYS = ['highlight', 'context', 'recent', 'standings', 'referee', 'absences', 'lineups', 'outcomes', 'picks', 'stats'] as const
+export const SECTION_KEYS = ['highlight', 'context', 'recent', 'referee', 'absences', 'lineups', 'standings', 'outcomes', 'picks', 'stats'] as const
 
-/** Bu genişlikte ve üstünde puan durumu maç sayfasının sağ sütunundadır; altında "Maç ayrıntıları" içinde bir bölümdür (styles.css .match-view ile aynı eşik). */
+/** Bu genişlikte ve üstünde puan durumu maç sayfasının sağ sütunundadır; altında "Maç ayrıntıları" içinde, İlk 11'in altında bir bölümdür (styles.css .match-view ile aynı eşik). */
 export const WIDE_ASIDE_QUERY = '(min-width: 1500px)'
 export type SectionKey = (typeof SECTION_KEYS)[number]
 
@@ -230,6 +230,53 @@ export function activeSection<K extends string>(tops: { key: K; top: number }[],
   return tops
     .filter(x => x.top <= line + 40)
     .reduce<{ key: K; top: number } | null>((best, x) => (best === null || x.top >= best.top ? x : best), null)?.key ?? null
+}
+
+// ---- Kaydırma (swipe) ----
+
+/** Yatay kaydırma sayılması için en az yol (px), dikey yola göre en az oran ve en çok süre (ms). Daha kısa ya da eğik hareket sayfayı kaydırmaktır, dokunuştur. */
+export const SWIPE_MIN_DISTANCE = 60
+export const SWIPE_MIN_RATIO = 1.5
+export const SWIPE_MAX_MS = 700
+/** Takım sekmelerinin göründüğü (tek takımın gösterildiği) genişlik; styles.css .team-tabs ile aynı eşik. Genişte takım kaydırması yoktur. */
+export const TEAM_TABS_QUERY = '(max-width: 560px)'
+/** Ekran kenarından bu kadar içeride başlayan hareket sayılmaz (tarayıcının geri / ileri hareketiyle çakışmasın). */
+export const SWIPE_EDGE = 24
+
+/**
+ * Dokunmanın başı ve sonundan yön: parmak sola gittiyse 'left' (sonraki), sağa gittiyse 'right' (önceki); yatay kaydırma değilse null.
+ * width: ekran genişliği (kenar kontrolü için).
+ */
+export function swipeDirection(start: { x: number; y: number; t: number }, end: { x: number; y: number; t: number }, width: number): 'left' | 'right' | null {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+
+  if (start.x < SWIPE_EDGE || start.x > width - SWIPE_EDGE)
+    return null
+
+  if (end.t - start.t > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * SWIPE_MIN_RATIO)
+    return null
+
+  return dx < 0 ? 'left' : 'right'
+}
+
+/**
+ * Takım sekmesinde kaydırma: sola sonraki takım, sağa önceki. İlk / son takımda karşılık yoksa null (hareket dışarıdaki bölüm geçişine kalır).
+ */
+export function swipeTeam(active: number, count: number, dir: 'left' | 'right'): number | null {
+  const next = dir === 'left' ? active + 1 : active - 1
+
+  return next >= 0 && next < count ? next : null
+}
+
+/**
+ * Bölüm çubuğunda kaydırma: sola sonraki bölüm, sağa önceki. Etkin bölüm yoksa (sayfanın başı) sola ilk bölüm; uçta null.
+ */
+export function swipeSection<K extends string>(keys: readonly K[], active: K | null, dir: 'left' | 'right'): K | null {
+  const i = active === null ? -1 : keys.indexOf(active)
+  const next = dir === 'left' ? i + 1 : i - 1
+
+  return next >= 0 && next < keys.length ? keys[next] : null
 }
 
 // ---- Hakem ----
@@ -660,6 +707,17 @@ export function expectedGoals(stats: StatProjection[]): { home: number; away: nu
  * Tahmin maç başlamadan en fazla bu kadar dakika önce üretildiyse "maç öncesi son durumla güncellendi" notu çıkar (maç öncesi yenileme varsayılan 60 dk; tarama 5 dk'da bir olduğundan pay bırakıldı).
  */
 export const PRE_MATCH_UPDATED_MINUTES = 75
+
+/**
+ * Maç öncesi yenilemede tahmin resmi 11'le yeniden üretildiyse o an (ISO); yoksa null.
+ * Yenileme eksik oyuncu aramasını tekrarlamaz (maliyet; kadroda olmayan oyuncu zaten oynamaz), bu yüzden eksikler bölümündeki tarama saati gece aramasının saatinde kalır. Bu saat ayrıca gösterilir ki "güncellendi ama saat eski" gibi görünmesin.
+ */
+export function officialLineupUpdate(f: ForecastResult): string | null {
+  const checked = f.absences?.checkedAt ? Date.parse(f.absences.checkedAt) : NaN
+  const generated = Date.parse(f.generatedAt)
+
+  return (f.lineups ?? []).some(l => l.kind === 'Official') && !Number.isNaN(checked) && generated > checked ? f.generatedAt : null
+}
 
 export function updatedBeforeMatch(f: ForecastResult): boolean {
   const kickoff = Date.parse(f.match.kickoff)

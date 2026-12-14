@@ -1,12 +1,15 @@
 import { Component, ElementRef, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { SECTION_KEYS, SECTION_LABEL, activeSection, type SectionKey } from '../core/absences';
+import { SECTION_KEYS, SECTION_LABEL, activeSection, swipeSection, type SectionKey } from '../core/absences';
+import { attachSwipe } from './swipe';
 
 /*
  * Maç sayfasındaki bölüm gezinme çubuğu: üst barın (telefonda skor çubuğunun) altında yapışkan; çipe dokununca bölüme kayar, ekrandaki bölümün çipi yeşil olur.
  * Bölümler data-section özniteliğiyle işaretlidir; maç makalesinde olmayan bölümün çipi çıkmaz (genişte sağ sütundaki puan durumu bölüm sayılmaz).
  * Bazı bölümler sonradan yüklenir (son 5 maç, puan durumu), bu yüzden liste makaledeki değişiklikler izlenerek (MutationObserver) güncellenir.
  * Katlanmış "Maç ayrıntıları" içindeki bölüme gidilirken bölüm önce açılır.
+ * Dokunmatik ekranda maç makalesinde sola kaydırınca sonraki, sağa kaydırınca önceki bölüme gidilir (swipeSection).
+ * Takım sekmeli bölümlerde (Son 5 Maç, Eksikler, İlk 11) önce takım değişir; son / ilk takımdayken hareket bölüm geçişine kalır (attachSwipe).
  * React karşılığı: frontend/src/components/SectionNav.tsx
  */
 @Component({
@@ -78,6 +81,22 @@ export class SectionNav {
       if (frame)
         cancelAnimationFrame(frame);
     });
+  });
+
+  // Maç makalesinde kaydırma: sonraki / önceki bölüm. Çubuk gizliyken (iki bölümden az) çalışmaz.
+  private readonly swipeWatcher = effect(onCleanup => {
+    const nav = this.nav()?.nativeElement;
+    if (!nav)
+      return;
+
+    onCleanup(attachSwipe(this.root(nav) as HTMLElement, dir => {
+      const keys = this.present();
+      const next = keys.length >= 2 ? swipeSection(keys, this.active(), dir) : null;
+      if (next)
+        this.go(next);
+
+      return next !== null;
+    }));
   });
 
   // Etkin çip çubukta görünür kalır (yatay kaydırma; sayfa dikeyde kaymaz).
