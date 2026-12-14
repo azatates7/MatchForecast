@@ -21,6 +21,8 @@ export interface Absence {
   number: number | null
   /** API-Football oyuncu numarası (Transfermarkt bağlantısı için); kadroyla eşleşmediyse null */
   playerId: number | null
+  /** Takımın kilit oyuncusuysa alan liderliği (en golcü…) ya da 'key'; değilse ya da form bilgisi yoksa null. */
+  key?: KeyPlayerRole | 'key' | null
 }
 
 // Mevki: kısa etiket (rozet) ve tam ad (ipucu).
@@ -141,22 +143,48 @@ export function absenceKind(status: TeamAbsence['status']): AbsenceKind {
   }
 }
 
-export function groupAbsences(match: MatchSummary, players: TeamAbsence[]): { team: string; absences: Absence[] }[] {
-  return [match.homeTeam, match.awayTeam].map(team => ({
-    team,
-    absences: players
-      .filter(p => p.team === team)
-      .map(p => ({
-        player: p.player,
-        kind: absenceKind(p.status),
-        reason: p.reason,
-        photo: p.photo ?? null,
-        initials: playerInitials(p.player),
-        position: p.position ?? null,
-        number: p.number ?? null,
-        playerId: p.playerId ?? null
-      }))
-  }))
+/**
+ * Eksikleri takıma göre gruplar. forms verilirse (maç günü formu) oyuncu takımın kilit oyuncularıyla (numara, yoksa soyadı) eşlenir ve key alanı dolar.
+ * Sıra: kilit oyuncular önce (alan lideri önce), sonra listedeki sıra.
+ */
+export function groupAbsences(match: MatchSummary, players: TeamAbsence[], forms?: TeamForm[] | null): { team: string; absences: Absence[] }[] {
+  return [match.homeTeam, match.awayTeam].map(team => {
+    const keys = (forms?.find(x => x.team === team)?.keyPlayers ?? []).filter(isKeyPlayer)
+    const keyOf = (p: TeamAbsence): Absence['key'] => {
+      const k = keys.find(x => (p.playerId != null && x.playerId === p.playerId) || surnameKey(x.name) === surnameKey(p.player))
+
+      return k ? mainRole(k) ?? 'key' : null
+    }
+    const rank = (a: Absence) => (a.key == null ? ROLE_ORDER.length + 1 : a.key === 'key' ? ROLE_ORDER.length : ROLE_ORDER.indexOf(a.key))
+
+    return {
+      team,
+      absences: players
+        .filter(p => p.team === team)
+        .map((p): Absence => ({
+          player: p.player,
+          kind: absenceKind(p.status),
+          reason: p.reason,
+          photo: p.photo ?? null,
+          initials: playerInitials(p.player),
+          position: p.position ?? null,
+          number: p.number ?? null,
+          playerId: p.playerId ?? null,
+          key: keyOf(p)
+        }))
+        .map((a, i) => ({ a, i }))
+        .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i)
+        .map(x => x.a)
+    }
+  })
+}
+
+/** Kilit oyuncu etiketi: alan lideriyse rolü ("en golcü"), değilse "kilit"; kilit değilse null. */
+export function absenceKeyLabel(a: Absence, t: Translate): string | null {
+  if (!a.key)
+    return null
+
+  return a.key === 'key' ? t('absences.key') : t(ROLE_KEYS[a.key])
 }
 
 // Eksik listesi gösterilebilir mi: maç günü taraması veya maç öncesi ön bilgi.
@@ -171,6 +199,37 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
   if (report?.state === 'Ready') return 'forecast.footnote' as const
   if (report?.state === 'Pending') return 'forecast.footnotePending' as const
   return 'forecast.footnoteNoAbsences' as const
+}
+
+// ---- Bölüm gezinme çubuğu ----
+
+/** Maç sayfasının bölümleri, sayfadaki sırayla; öğeler data-section özniteliğiyle işaretlidir. Puan durumu yalnızca dar ekranda bölümdür (genişte sağ sütunda). */
+export const SECTION_KEYS = ['highlight', 'context', 'recent', 'standings', 'referee', 'absences', 'lineups', 'outcomes', 'picks', 'stats'] as const
+
+/** Bu genişlikte ve üstünde puan durumu maç sayfasının sağ sütunundadır; altında "Maç ayrıntıları" içinde bir bölümdür (styles.css .match-view ile aynı eşik). */
+export const WIDE_ASIDE_QUERY = '(min-width: 1500px)'
+export type SectionKey = (typeof SECTION_KEYS)[number]
+
+export const SECTION_LABEL: Record<SectionKey, MessageKey> = {
+  highlight: 'nav.highlight',
+  context: 'nav.context',
+  recent: 'nav.recent',
+  referee: 'nav.referee',
+  absences: 'nav.absences',
+  lineups: 'nav.lineups',
+  outcomes: 'nav.outcomes',
+  picks: 'nav.picks',
+  stats: 'nav.stats',
+  standings: 'nav.standings',
+}
+
+/**
+ * Etkin bölüm: üst kenarı gezinme çubuğunun altına (line) en çok 40 px kala ulaşmış bölümlerden en aşağıdaki (çipe dokununca bölüm kaydırma payı kadar aşağıda durur). Hiçbiri ulaşmadıysa null (sayfanın başı).
+ */
+export function activeSection<K extends string>(tops: { key: K; top: number }[], line: number): K | null {
+  return tops
+    .filter(x => x.top <= line + 40)
+    .reduce<{ key: K; top: number } | null>((best, x) => (best === null || x.top >= best.top ? x : best), null)?.key ?? null
 }
 
 // ---- Hakem ----
@@ -230,21 +289,107 @@ export interface RefereeRecordRow {
 /**
  * Hakem istatistiği tablosunun satırları (React ve Angular aynı metni üretir). num: yerel ondalık biçimi.
  */
-export function refereeRecordRows(r: RefereeRecord, num: (n: number) => string): RefereeRecordRow[] {
+/** Hakem tablosunda sonuç ve dağılımın kimin gözünden yazıldığı: ev sahibi – deplasman ya da güçlü taraf – rakip. */
+export type RefereeSplit = 'home' | 'stronger'
+
+/** Kayıtta ev sahibi / deplasman dağılımı var mı (eski önbellek kayıtlarında yok; tablo güçlü taraf görünümüyle açılır). */
+export const hasHomeSplit = (r: RefereeRecord) => r.categories.some(c => c.homeWins !== undefined)
+
+export function refereeRecordRows(r: RefereeRecord, num: (n: number) => string, split: RefereeSplit = 'stronger'): RefereeRecordRow[] {
   return r.categories.map(c => {
-    const ranked = c.strongerWins + c.strongerDraws + c.strongerLosses
+    const pair = (a: number | null | undefined, b: number | null | undefined, f: (n: number) => string) => (a != null && b != null ? `${f(a)} – ${f(b)}` : null)
+    const [w, d, l] = split === 'home'
+      ? [c.homeWins ?? 0, c.homeDraws ?? 0, c.homeLosses ?? 0]
+      : [c.strongerWins, c.strongerDraws, c.strongerLosses]
+
     return {
       category: c.category,
       current: c.category === r.matchCategory,
       matches: c.matches,
-      results: ranked > 0 ? `${c.strongerWins}-${c.strongerDraws}-${c.strongerLosses}` : '–',
+      results: w + d + l > 0 ? `${w}-${d}-${l}` : '–',
       yellow: c.yellowPerMatch == null ? '–' : num(c.yellowPerMatch),
-      yellowSplit: c.strongerYellowPerMatch != null && c.weakerYellowPerMatch != null
-        ? `${num(c.strongerYellowPerMatch)} – ${num(c.weakerYellowPerMatch)}` : null,
+      yellowSplit: split === 'home' ? pair(c.homeYellowPerMatch, c.awayYellowPerMatch, num) : pair(c.strongerYellowPerMatch, c.weakerYellowPerMatch, num),
       penalties: c.penaltiesPerMatch == null ? '–' : num(c.penaltiesPerMatch),
-      penaltySplit: c.strongerPenalties != null && c.weakerPenalties != null ? `${c.strongerPenalties} – ${c.weakerPenalties}` : null,
+      penaltySplit: split === 'home' ? pair(c.homePenalties, c.awayPenalties, String) : pair(c.strongerPenalties, c.weakerPenalties, String),
     }
   })
+}
+
+/**
+ * Telefondaki hakem özeti (3 kutu): bu maçın türünde ve sezonda maç başı sarı kart, ev sahibinin bu hakemle sonuçları.
+ * Bilinmeyen kutu null; bu maçın türü bilinmiyorsa ya da "Tümü" ise ilk kutu null.
+ */
+export function refereeGlance(r: RefereeRecord): {
+  current: { category: RefereeCategory; yellow: number; matches: number } | null
+  season: { yellow: number; matches: number } | null
+  home: { w: number; d: number; l: number } | null
+} {
+  const all = r.categories.find(c => c.category === 'All')
+  const cur = r.matchCategory && r.matchCategory !== 'All' ? r.categories.find(c => c.category === r.matchCategory) : undefined
+  const homeTotal = (all?.homeWins ?? 0) + (all?.homeDraws ?? 0) + (all?.homeLosses ?? 0)
+
+  return {
+    current: cur?.yellowPerMatch != null ? { category: cur.category, yellow: cur.yellowPerMatch, matches: cur.matches } : null,
+    season: all?.yellowPerMatch != null ? { yellow: all.yellowPerMatch, matches: all.matches } : null,
+    home: all && homeTotal > 0 ? { w: all.homeWins ?? 0, d: all.homeDraws ?? 0, l: all.homeLosses ?? 0 } : null,
+  }
+}
+
+/**
+ * Kartçılık etiketi web aramasından gelmediyse hakemin bu sezonki maç başı sarı kart ortalamasından (Tümü satırı) hesaplanır.
+ * Eşikler backend ile aynı: 5 ve üstü kartçı, 3,5'in altı serbest bırakan; sarı kart bilinmiyorsa null.
+ */
+export function strictnessFromRecord(r: RefereeRecord): 'Strict' | 'Balanced' | 'Lenient' | null {
+  const yellow = r.categories.find(c => c.category === 'All')?.yellowPerMatch
+
+  if (yellow == null)
+    return null
+
+  return yellow >= 5 ? 'Strict' : yellow < 3.5 ? 'Lenient' : 'Balanced'
+}
+
+/**
+ * Hakem kartındaki kısa yorum: web aramasından istatistik ve tarz bulunamadığında hakemin bu sezonki maçlarından (API-Football) üretilir.
+ * 1. Sezon özeti: maç sayısı, maç başı sarı kart ve penaltı.
+ * 2. Bu maçın türünde kart eğilimi: sezon ortalamasından en az %25 fazla ya da az ise belirtilir, maç sayısıyla birlikte (az maçta yanıltıcı olmasın diye).
+ * 3. Bu maçın türünde güçlü tarafın sonuçları; sıfır olan sonuç yazılmaz.
+ * 4. Sezonda ev sahibinin sonuçları ve sarı kartın ev sahibi – deplasman dağılımı (eski önbellek kaydında yoksa yazılmaz).
+ */
+export function refereeRecordSummary(r: RefereeRecord, t: Translate, num: (n: number) => string): string[] {
+  const all = r.categories.find(c => c.category === 'All')
+  const current = r.matchCategory && r.matchCategory !== 'All' ? r.categories.find(c => c.category === r.matchCategory) : undefined
+  const lines: string[] = []
+
+  if (all && all.matches > 0 && all.yellowPerMatch != null)
+    lines.push(t('refereeSummary.season', { n: all.matches, yellow: num(all.yellowPerMatch), penalties: num(all.penaltiesPerMatch ?? 0) }))
+
+  if (current && current.matches > 0 && current.yellowPerMatch != null && all?.yellowPerMatch) {
+    const ratio = current.yellowPerMatch / all.yellowPerMatch
+    const key = ratio >= 1.25 ? 'refereeSummary.moreCards' : ratio <= 0.8 ? 'refereeSummary.fewerCards' : 'refereeSummary.sameCards'
+    lines.push(t(key, { category: t(REFEREE_CATEGORY_KEYS[current.category]), n: current.matches, yellow: num(current.yellowPerMatch) }))
+  }
+
+  if (current && current.strongerWins + current.strongerDraws + current.strongerLosses > 0) {
+    const results = [
+      current.strongerWins > 0 ? t('reasons.tallyW', { n: current.strongerWins }) : null,
+      current.strongerDraws > 0 ? t('reasons.tallyD', { n: current.strongerDraws }) : null,
+      current.strongerLosses > 0 ? t('reasons.tallyL', { n: current.strongerLosses }) : null
+    ].filter(Boolean).join(', ')
+    lines.push(t('refereeSummary.strongerResults', { results }))
+  }
+
+  // Ev sahibi / deplasman: sezonun bütün maçlarında ev sahibinin sonuçları ve sarı kart dağılımı.
+  const homeTotal = (all?.homeWins ?? 0) + (all?.homeDraws ?? 0) + (all?.homeLosses ?? 0)
+  if (all && homeTotal > 0 && all.homeYellowPerMatch != null && all.awayYellowPerMatch != null) {
+    const results = [
+      all.homeWins ? t('reasons.tallyW', { n: all.homeWins }) : null,
+      all.homeDraws ? t('reasons.tallyD', { n: all.homeDraws }) : null,
+      all.homeLosses ? t('reasons.tallyL', { n: all.homeLosses }) : null
+    ].filter(Boolean).join(', ')
+    lines.push(t('refereeSummary.homeAway', { results, home: num(all.homeYellowPerMatch), away: num(all.awayYellowPerMatch) }))
+  }
+
+  return lines
 }
 
 export function refereeStats(r: RefereeInfo): { label: (typeof STAT_LABEL)[keyof typeof STAT_LABEL]; value: number }[] {
@@ -615,6 +760,10 @@ const goalTotals = (recent: TeamRecentMatch[] | null | undefined) => {
     : null
 }
 
+// Soyadı anahtarı ("D. Vlahović" ve "Dušan Vlahović" → "vlahovic"): aksanlar atılır, küçük harf, son sözcük.
+const surnameKey = (name: string) =>
+  name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').toLowerCase().trim().split(/\s+/).pop() ?? ''
+
 /** Kilit oyuncu: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri. */
 export const isKeyPlayer = (p: KeyPlayer) =>
   (p.teamMatches > 0 && p.starts / p.teamMatches >= REASON_THRESHOLDS.keyStartShare)
@@ -692,9 +841,13 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
       primary.push({ kind: 'venueForm', home: favorite.side === 'home', tally, matches: fav.venueForm.length })
   }
 
-  // Formdaki oyuncu: eksik olmayan, sezonda en çok gol + asist yapan.
+  // Formdaki oyuncu: eksik listesinde hiç olmayan (şüpheli de dahil), sezonda en çok gol + asist yapan.
+  // Numarası eşleşmeyen eksik oyuncu takım + soyadıyla dışlanır; maça çıkıp çıkmayacağı belli olmayan oyuncu gerekçe olmaz.
+  const listed = f.absences?.players ?? []
+  const listedIds = new Set(listed.map(p => p.playerId).filter((id): id is number => id != null))
+  const listedSurnames = new Set(listed.filter(p => p.team === teamName).map(p => surnameKey(p.player)))
   const star = (fav?.keyPlayers ?? [])
-    .filter(p => !outIds.has(p.playerId) && p.goals + p.assists >= T.keyContributions)
+    .filter(p => !listedIds.has(p.playerId) && !listedSurnames.has(surnameKey(p.name)) && p.goals + p.assists >= T.keyContributions)
     .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
   if (star) primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
 
@@ -731,6 +884,36 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+/**
+ * Favorinin şüpheli kilit oyuncuları (maç günü netleşecek): gerekçenin altında "Belirsiz" notu olarak gösterilir.
+ * Favori yoksa (beraberlik) ya da şüpheli kilit oyuncu yoksa null; en çok MAX_ABSENT_NAMES oyuncu, gol + asisti çok olan önce.
+ */
+export function favoriteDoubts(f: ForecastResult): { team: string; players: { name: string; goals: number; assists: number }[]; count: number } | null {
+  const favorite = reasonsFavorite(f)
+
+  if (!favorite.team)
+    return null
+
+  const team = favorite.team
+  const keys = (f.absences?.form?.find(x => x.team === team)?.keyPlayers ?? []).filter(isKeyPlayer)
+  const players = (f.absences?.players ?? [])
+    .filter(p => p.team === team && p.status === 'Doubtful')
+    .map(p => ({ p, k: keys.find(x => (p.playerId != null && x.playerId === p.playerId) || surnameKey(x.name) === surnameKey(p.player)) }))
+    .filter((x): x is { p: TeamAbsence; k: KeyPlayer } => x.k !== undefined)
+    .map(x => ({ name: x.p.player, goals: x.k.goals, assists: x.k.assists }))
+    .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))
+
+  return players.length > 0 ? { team, players: players.slice(0, MAX_ABSENT_NAMES), count: players.length } : null
+}
+
+/** "Beşiktaş'ta Dušan Vlahović (13 gol) maç günü netleşecek." */
+export function favoriteDoubtsText(d: NonNullable<ReturnType<typeof favoriteDoubts>>, t: Translate): string {
+  const names = d.players.map(p => (p.goals > 0 ? t('reasons.playerGoals', { player: p.name, n: p.goals }) : p.name)).join(', ')
+    + (d.count > d.players.length ? ` +${d.count - d.players.length}` : '')
+
+  return t('reasons.favoriteDoubt', { team: d.team, teamIn: turkishLocative(d.team), names })
+}
 
 /**
  * Gerekçe maddesinin metni. React ve Angular aynı metni üretir.
@@ -777,7 +960,7 @@ export function reasonText(r: ForecastReason, t: Translate): string {
   }
 }
 
-const ROLE_KEYS: Record<KeyPlayerRole, MessageKey> = {
+export const ROLE_KEYS: Record<KeyPlayerRole, MessageKey> = {
   topScorer: 'reasons.role.topScorer',
   topAssister: 'reasons.role.topAssister',
   topTackler: 'reasons.role.topTackler',

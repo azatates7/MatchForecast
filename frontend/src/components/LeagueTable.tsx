@@ -48,7 +48,7 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
     (id !== null && (id === match.homeTeamId || id === match.awayTeamId)) || team === match.homeTeam || team === match.awayTeam
 
   return (
-    <section className="standings" aria-label={t('standings.title')}>
+    <section className="standings" aria-label={t('standings.title')} data-section="standings">
       <h3 className="section-title">
         {t('standings.title')}
         {live && <span className="standings-live-pill"> {t('standings.live')}</span>}

@@ -20,10 +20,18 @@ public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away
 /// Maç sayısı MinResultMatches'ten azsa oran null.
 /// <paramref name="Buckets"/>: güven aralıklarına göre isabet (ana sayfadaki "Ortalamalar" tablosu; yönetimdeki kalibrasyonla aynı).
 /// <paramref name="MarketStats"/>: tahmin türüne göre isabet, en çok tahmin yapılan önce (ana sayfadaki "Tahmin türüne göre" tablosu).
+/// <paramref name="RecentNext"/>: Recent'in sonraki sayfasının imleci (GET /api/accuracy/summary/recent?before=...); başka maç yoksa null.
 /// </summary>
 public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHitRate, IReadOnlyList<AccuracySummaryMarket> Markets,
     IReadOnlyList<AccuracyMatchResponse> Recent, IReadOnlyList<AccuracyDayResponse>? Daily = null, AccuracyBucketResponse? Calibration = null,
     int ResultMatches = 0, double? ResultAccuracy = null, IReadOnlyList<AccuracyBucketResponse>? Buckets = null,
-    IReadOnlyList<AccuracyMarketResponse>? MarketStats = null);
+    IReadOnlyList<AccuracyMarketResponse>? MarketStats = null, string? RecentNext = null);
+
+/// <summary>
+/// "Son değerlendirilen maçlar" listesinin bir sayfası (en yeni önce).
+/// </summary>
+/// <param name="Items">Sayfadaki maçlar.</param>
+/// <param name="NextCursor">Sonraki sayfanın imleci; son sayfadaysa null.</param>
+public sealed record AccuracyRecentPage(IReadOnlyList<AccuracyMatchResponse> Items, string? NextCursor);
 
 public sealed record AccuracySummaryMarket(string Market, LocalizedText Label, int Picks, double? HitRate);

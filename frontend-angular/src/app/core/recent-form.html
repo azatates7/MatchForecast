@@ -1,9 +1,10 @@
 @if (data(); as d) {
-  <section class="absences recent-form">
+  <section class="absences recent-form" data-section="recent">
     <h3 class="section-title">{{ i18n.t('recentForm.title') }}</h3>
+    <app-team-tabs [teams]="[{ name: d.home.team }, { name: d.away.team }]" [active]="active()" (activeChange)="active.set($event)" [label]="i18n.t('absences.teamTabs')" />
     <div class="absences-grid">
-      @for (form of [d.home, d.away]; track form.team) {
-        <div class="absences-team">
+      @for (form of [d.home, d.away]; track form.team; let i = $index) {
+        <div class="absences-team" [class.is-inactive]="i !== active()">
           <h4>{{ form.team }}</h4>
           <!-- API en yeni önce verir; en eski üstte, en yeni en altta gösterilir (form rozetleriyle aynı yön). -->
           <ng-container *ngTemplateOutlet="rows; context: { $implicit: form.last.slice().reverse() }" />

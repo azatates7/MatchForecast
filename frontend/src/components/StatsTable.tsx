@@ -20,7 +20,7 @@ export default function StatsTable({ stats }: Props) {
   if (stats.length === 0) return null
 
   return (
-    <section className="stats" aria-labelledby="stats-title">
+    <section className="stats" aria-labelledby="stats-title" data-section="stats">
       <h3 id="stats-title" className="section-title">{t('stats.title')}</h3>
       <div className="stats-scroll">
         <table className="stats-table">
@@ -39,8 +39,9 @@ export default function StatsTable({ stats }: Props) {
                   {loc(s.label)}
                   {loc(s.reasoning) && <span className="stats-reason">{loc(s.reasoning)}</span>}
                 </th>
-                <td className="num">{s.expected.toFixed(1)}</td>
-                <td className="num">{s.rangeMin}–{s.rangeMax}</td>
+                {/* Telefonda tablo kart olur; başlık satırı gizlendiği için değerin önünde kısa etiket görünür (genişte gizli). */}
+                <td className="num"><span className="stats-cell-label">{t('stats.expected')} </span>{s.expected.toFixed(1)}</td>
+                <td className="num"><span className="stats-cell-label">{t('stats.range')} </span>{s.rangeMin}–{s.rangeMax}</td>
                 <td className="stats-lines">
                   {s.lines.length === 0
                     ? <span className="muted">—</span>

@@ -55,8 +55,10 @@ public static class CacheKeys
     // Gemini eksik oyuncu / hakem / form / ilgi araştırması: ön araştırma (günler önce) ve maç günü
     public static string AbsencesPreliminary(int fixtureId) => $"absences:v1:pre:{fixtureId}";
     public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";
-    // v2: son değerlendirilen maçlar (recent) eklendi
-    public const string HomeAccuracy = "home:accuracy:v2";
+    // v2: son değerlendirilen maçlar (recent) eklendi; v3: sonraki sayfanın imleci (RecentNext)
+    public const string HomeAccuracy = "home:accuracy:v3";
+    // Ana sayfa "Son değerlendirilen maçlar" listesinin tamamı (son 30 gün, en yeni önce); sayfalar bundan kesilir. HomeAccuracy ile aynı anda yazılır ve silinir.
+    public const string HomeAccuracyRecent = "home:accuracy:recent:v1";
     // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür → yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
     public const string MatchOverrides = "match-overrides:v1";
 

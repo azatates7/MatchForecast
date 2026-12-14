@@ -66,5 +66,60 @@ public class AccuracySummaryRecentTests
 
         Assert.Null(summary.PickHitRate); // 10 < MinPicks
         Assert.Equal(Enumerable.Range(1, AccuracySummaryController.RecentCount), summary.Recent.Select(m => m.FixtureId));
+        Assert.Equal(AccuracySummaryController.Cursor(recent[9]), summary.RecentNext);
     }
+
+    // 25 maç: her saatte iki maç (aynı başlama saati), en yeni önce; fikstür numarası azalan.
+    private static List<AccuracyMatchResponse> Matches(int count)
+    {
+        var start = new DateTime(2026, 12, 13, 22, 0, 0);
+
+        return Enumerable.Range(0, count)
+            .Select(i => new AccuracyMatchResponse(1000 - i, start.AddHours(-(i / 2)), "Süper Lig", "A", "B", "1-0", null, "Home", 55, true, 5, 4, false))
+            .ToList();
+    }
+
+    [Fact]
+    public void Page_WalksTheListByCursor_WithoutGapsOrRepeats_EvenWithSameKickoff()
+    {
+        var all = Matches(25);
+        var seen = new List<int>();
+        string? cursor = null;
+        do
+        {
+            var page = AccuracySummaryController.Page(all, cursor is null ? null : AccuracySummaryController.ParseCursor(cursor));
+            seen.AddRange(page.Items.Select(m => m.FixtureId));
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        Assert.Equal(all.Select(m => m.FixtureId), seen);
+    }
+
+    [Fact]
+    public void Page_StaysInPlace_WhenNewMatchesArriveOrRowsAreDeleted()
+    {
+        var all = Matches(25);
+        var first = AccuracySummaryController.Page(all, null);
+        var cursor = AccuracySummaryController.ParseCursor(first.NextCursor!);
+
+        // Kullanıcı 1. sayfadayken en üste 3 yeni maç geldi, 1. sayfadan bir satır ve imlecin satırı silindi.
+        var changed = Enumerable.Range(1, 3)
+            .Select(i => all[0] with { FixtureId = 2000 + i, Kickoff = all[0].Kickoff.AddHours(i) })
+            .Concat(all.Where(m => m.FixtureId != all[3].FixtureId && m.FixtureId != all[9].FixtureId))
+            .OrderByDescending(m => m.Kickoff).ThenByDescending(m => m.FixtureId)
+            .ToList();
+        var second = AccuracySummaryController.Page(changed, cursor);
+
+        // 2. sayfa, değişiklik olmasaydı nasıl olacaksa öyle: 11. maçtan başlar, tekrar ve atlama yok.
+        Assert.Equal(all.Skip(10).Take(10).Select(m => m.FixtureId), second.Items.Select(m => m.FixtureId));
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1_2_3")]
+    [InlineData("-5_1")]
+    [InlineData("639000000000000000_x")]
+    public void ParseCursor_RejectsMalformedValues(string cursor) =>
+        Assert.Null(AccuracySummaryController.ParseCursor(cursor));
 }

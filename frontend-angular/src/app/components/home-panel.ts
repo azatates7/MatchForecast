@@ -1,11 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { getAccuracySummary } from '../core/api';
+import { getAccuracyRecent, getAccuracySummary } from '../core/api';
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
-import type { AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
+import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
 /*
  * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
@@ -97,9 +97,42 @@ export class HomePanel {
   private readonly summaryLoader = effect(onCleanup => {
     this.refresh();
     let cancelled = false;
-    getAccuracySummary().then(data => { if (!cancelled) this.summary.set(data); }).catch(() => {});
+    getAccuracySummary().then(data => {
+      if (cancelled)
+        return;
+
+      this.summary.set(data);
+      // Özet yenilenince "Son değerlendirilen maçlar" ilk sayfaya döner.
+      this.recentPage.set({ items: data.recent, next: data.recentNext ?? null });
+      this.recentCursors.set([null]);
+    }).catch(() => {});
     onCleanup(() => { cancelled = true; });
   });
+
+  /*
+   * Son değerlendirilen maçlar: 10'arlı sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
+   * Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
+   * Açılan sayfaların imleçleri saklanır; "Önceki" bu imleçle sayfayı yeniden ister. Bu arada yeni maç değerlendirildiyse yalnızca ilk sayfaya eklenir, diğer sayfalar kaymaz; silinen satır yalnızca kendi sayfasından düşer.
+   * İstek başarısız olursa mevcut sayfa kalır. React karşılığı: HomePanel içindeki RecentMatches.
+   */
+  protected readonly recentPage = signal<{ items: AccuracyMatch[]; next: string | null }>({ items: [], next: null });
+  // recentCursors[i]: (i + 1). sayfayı isteyen imleç; ilk sayfanınki null.
+  protected readonly recentCursors = signal<(string | null)[]>([null]);
+  protected readonly recentLoading = signal(false);
+
+  protected loadRecent(stack: (string | null)[], section: HTMLElement) {
+    this.recentLoading.set(true);
+    getAccuracyRecent(stack[stack.length - 1])
+      .then(p => {
+        this.recentPage.set({ items: p.items, next: p.nextCursor });
+        this.recentCursors.set(stack);
+        // Uzun sayfanın altındaki düğmeye basıldıysa tablonun başı görünür kalsın.
+        if (section.getBoundingClientRect().top < 0)
+          section.scrollIntoView({ block: 'start' });
+      })
+      .catch(() => { /* mevcut sayfa kalır */ })
+      .finally(() => this.recentLoading.set(false));
+  }
 
   protected minute(m: MatchSummary): string {
     this.i18n.lang();

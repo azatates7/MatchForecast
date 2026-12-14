@@ -1,4 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { SectionNav } from './section-nav';
+import { TeamTabs } from './team-tabs';
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, Prediction, ScoreChance } from '../core/types';
@@ -9,6 +11,7 @@ import {
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
+  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { ringDash, titleCase } from '../core/home';
@@ -34,7 +37,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, SectionNav, TeamTabs, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -143,6 +146,15 @@ export class ForecastPanel {
     return forecastReasons(f).map(r => ({ kind: r.kind, text: reasonText(r, this.i18n.t.bind(this.i18n)) }));
   }
 
+  /**
+   * Favorinin şüpheli kilit oyuncuları için "Belirsiz" notu; şüpheli kilit oyuncu yoksa null.
+   */
+  protected doubtsText(f: ForecastResult): string | null {
+    const d = favoriteDoubts(f);
+
+    return d ? favoriteDoubtsText(d, this.i18n.t.bind(this.i18n)) : null;
+  }
+
   /*
    * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
    * Metin (core/absences shareText): maç adı, bugün / yarın ve saat, muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler.
@@ -248,10 +260,12 @@ export class ForecastPanel {
     ForecastPanel.accuracyRequest.then(s => this.accuracySummary.set(s));
   }
 
-  // Maç değişince tahmin listesi yeniden kısalır.
+  // Maç değişince tahmin listesi yeniden kısalır, takım sekmeleri ilk takıma döner.
   private readonly picksReset = effect(() => {
     this.match()?.id;
     this.picksOpen.set(false);
+    this.absenceTeam.set(0);
+    this.lineupTeam.set(0);
   });
 
   /*
@@ -282,7 +296,45 @@ export class ForecastPanel {
   }
 
   protected absences(f: ForecastResult) {
-    return f.absences ? groupAbsences(f.match, f.absences.players) : [];
+    return f.absences ? groupAbsences(f.match, f.absences.players, f.absences.form) : [];
+  }
+
+  // Telefonda gösterilen takım (eksik oyuncular ve ilk 11 sekmeleri); genişte iki takım birlikte görünür. Maç değişince ilk takıma döner (picksReset).
+  protected readonly absenceTeam = signal(0);
+  protected readonly lineupTeam = signal(0);
+
+  protected absenceTabs(groups: { team: string; absences: Absence[] }[]) {
+    return groups.map(g => ({ name: g.team, badge: g.absences.length || null }));
+  }
+
+  protected lineupTabs(lineups: LineupView[]) {
+    return lineups.map(l => ({ name: l.team, badge: l.formation }));
+  }
+
+  protected outAbsences(list: Absence[]): Absence[] {
+    return list.filter(a => a.kind !== 'doubtful');
+  }
+
+  protected doubtfulAbsences(list: Absence[]): Absence[] {
+    return list.filter(a => a.kind === 'doubtful');
+  }
+
+  // Şablon bağlamından gelen listeyi türler (ngTemplateOutlet bağlamı any).
+  protected asAbsences(list: unknown): Absence[] {
+    return list as Absence[];
+  }
+
+  // Takım başlığındaki özet: "4 eksik · 1 şüpheli"; sıfır olan atlanır.
+  protected absenceCounts(list: Absence[]): string {
+    const out = this.outAbsences(list).length;
+    const doubtful = list.length - out;
+
+    return [out > 0 ? this.i18n.t('absences.countOut', { n: out }) : null, doubtful > 0 ? this.i18n.t('absences.countDoubtful', { n: doubtful }) : null]
+      .filter(Boolean).join(' · ');
+  }
+
+  protected keyLabel(a: Absence): string | null {
+    return absenceKeyLabel(a, this.i18n.t.bind(this.i18n));
   }
 
   // Mevki rozetinin ipucu: tam mevki adı ve (varsa) forma numarası.

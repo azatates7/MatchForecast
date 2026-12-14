@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getAccuracySummary } from '../api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getAccuracyRecent, getAccuracySummary } from '../api'
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
-import type { AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
+import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
  * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
@@ -45,7 +45,6 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   const featuredLoading = showFeatured && outcomes === null
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-  const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
 
   const team = (name: string, logo: string | null, goals: number | null) => (
     <div className="home-team">
@@ -138,48 +137,97 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 
     {summary && (summary.recent.length > 0 || rate !== null) && (
       <aside className="match-aside home-aside">
-      {summary.recent.length > 0 && (
-        <section className="home-recent">
-          <h2 className="home-title">{t('accuracy.recent')}</h2>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>{t('accuracy.col.match')}</th>
-                  <th>{t('accuracy.col.score')}</th>
-                  <th>{t('accuracy.col.predicted')}</th>
-                  <th className="usage-num">{t('accuracy.col.picksHit')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.recent.map(m => (
-                  <tr key={m.fixtureId}>
-                    <td>
-                      {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
-                      {linkRecent
-                        ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
-                            title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
-                        : <>{m.homeTeam} – {m.awayTeam}</>}
-                      <div className="admin-sub">{dayMonth(m.kickoff)} · {m.league}</div>
-                    </td>
-                    <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
-                    <td className="admin-nowrap">
-                      <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
-                      {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
-                    </td>
-                    <td className="usage-num">{m.pickHits} / {m.picks}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {summary.recent.length > 0 && <RecentMatches summary={summary} linkRecent={linkRecent} />}
 
       {rate !== null && <AccuracyCard summary={summary} rate={rate} />}
       </aside>
     )}
     </div>
+  )
+}
+
+/*
+ * Son değerlendirilen maçlar: 10'arlı sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
+ * İlk sayfa özetle gelir. Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
+ * Açılan sayfaların imleçleri saklanır; "Önceki" bu imleçle sayfayı yeniden ister. Bu arada yeni maç değerlendirildiyse yalnızca ilk sayfaya eklenir, diğer sayfalar kaymaz; silinen satır yalnızca kendi sayfasından düşer.
+ * İstek başarısız olursa mevcut sayfa kalır.
+ */
+function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; linkRecent: boolean }) {
+  const { t, pct, locale } = useI18n()
+  const ref = useRef<HTMLElement>(null)
+  const [page, setPage] = useState<{ items: AccuracyMatch[]; next: string | null }>({ items: summary.recent, next: summary.recentNext ?? null })
+  // cursors[i]: (i + 1). sayfayı isteyen imleç; ilk sayfanınki null.
+  const [cursors, setCursors] = useState<(string | null)[]>([null])
+  const [loading, setLoading] = useState(false)
+  const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+
+  // Özet yenilenince ilk sayfaya dönülür.
+  useEffect(() => {
+    setPage({ items: summary.recent, next: summary.recentNext ?? null })
+    setCursors([null])
+  }, [summary])
+
+  const load = (stack: (string | null)[]) => {
+    setLoading(true)
+    getAccuracyRecent(stack[stack.length - 1])
+      .then(p => {
+        setPage({ items: p.items, next: p.nextCursor })
+        setCursors(stack)
+        // Uzun sayfanın altındaki düğmeye basıldıysa tablonun başı görünür kalsın.
+        if ((ref.current?.getBoundingClientRect().top ?? 0) < 0)
+          ref.current?.scrollIntoView({ block: 'start' })
+      })
+      .catch(() => { /* mevcut sayfa kalır */ })
+      .finally(() => setLoading(false))
+  }
+
+  return (
+    <section className="home-recent" ref={ref} aria-busy={loading}>
+      <h2 className="home-title">{t('accuracy.recent')}</h2>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>{t('accuracy.col.match')}</th>
+              <th>{t('accuracy.col.score')}</th>
+              <th>{t('accuracy.col.predicted')}</th>
+              <th className="usage-num">{t('accuracy.col.picksHit')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.items.map(m => (
+              <tr key={m.fixtureId}>
+                <td>
+                  {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
+                  {linkRecent
+                    ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
+                        title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
+                    : <>{m.homeTeam} – {m.awayTeam}</>}
+                  <div className="admin-sub">{dayMonth(m.kickoff)} · {m.league}</div>
+                </td>
+                <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
+                <td className="admin-nowrap">
+                  <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
+                  {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
+                </td>
+                <td className="usage-num">{m.pickHits} / {m.picks}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(cursors.length > 1 || page.next) && (
+        <nav className="pager" aria-label={t('accuracy.pagerAria')}>
+          {cursors.length > 1
+            ? <button type="button" className="pager-btn" disabled={loading} onClick={() => load(cursors.slice(0, -1))}>‹ {t('accuracy.prev')}</button>
+            : <span />}
+          <span className="pager-page">{t('accuracy.page', { n: cursors.length })}</span>
+          {page.next
+            ? <button type="button" className="pager-btn" disabled={loading} onClick={() => load([...cursors, page.next])}>{t('accuracy.next')} ›</button>
+            : <span />}
+        </nav>
+      )}
+    </section>
   )
 }
 

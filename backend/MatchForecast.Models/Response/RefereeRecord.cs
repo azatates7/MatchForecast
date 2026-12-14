@@ -63,6 +63,8 @@ public sealed record RefereeRecord(
 /// </summary>
 /// <remarks>
 /// Kart ve penaltı alanları yalnızca olayları alınabilen maçlardan hesaplanır; hiçbiri yoksa null.
+/// Ev sahibi / deplasman alanları takım gücünden bağımsızdır, skoru bilinen bütün maçlardan hesaplanır.
+/// Bu alanlar sonradan eklendi; eski önbellek kayıtlarında varsayılan değerleriyle (0 / null) gelir.
 /// </remarks>
 /// <param name="Category">Maç türü (RefereeCategories).</param>
 /// <param name="Matches">Maç sayısı.</param>
@@ -77,6 +79,13 @@ public sealed record RefereeRecord(
 /// <param name="WeakerYellowPerMatch">Alt takımın maç başı sarı kartı.</param>
 /// <param name="StrongerPenalties">Üst takıma verilen penaltı sayısı.</param>
 /// <param name="WeakerPenalties">Alt takıma verilen penaltı sayısı.</param>
+/// <param name="HomeWins">Ev sahibinin galibiyetleri.</param>
+/// <param name="HomeDraws">Beraberlikler.</param>
+/// <param name="HomeLosses">Ev sahibinin mağlubiyetleri.</param>
+/// <param name="HomeYellowPerMatch">Ev sahibinin maç başı sarı kartı.</param>
+/// <param name="AwayYellowPerMatch">Deplasman takımının maç başı sarı kartı.</param>
+/// <param name="HomePenalties">Ev sahibine verilen penaltı sayısı.</param>
+/// <param name="AwayPenalties">Deplasman takımına verilen penaltı sayısı.</param>
 public sealed record RefereeCategoryStats(
     string Category,
     int Matches,
@@ -90,7 +99,14 @@ public sealed record RefereeCategoryStats(
     double? StrongerYellowPerMatch,
     double? WeakerYellowPerMatch,
     int? StrongerPenalties,
-    int? WeakerPenalties);
+    int? WeakerPenalties,
+    int HomeWins = 0,
+    int HomeDraws = 0,
+    int HomeLosses = 0,
+    double? HomeYellowPerMatch = null,
+    double? AwayYellowPerMatch = null,
+    int? HomePenalties = null,
+    int? AwayPenalties = null);
 
 /// <summary>
 /// Hakem istatistiğindeki maç türleri.

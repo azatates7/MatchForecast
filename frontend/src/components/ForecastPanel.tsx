@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AbsenceReport, AccuracySummary, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
 import { createSecondHalf, getAccuracySummary, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
@@ -7,7 +7,8 @@ import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
-  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText
+  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
+  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { ringDash, titleCase } from '../Home'
@@ -18,6 +19,8 @@ import MatchStats from './MatchStats'
 import RecentForm from './RecentForm'
 import PlayerRatings from './PlayerRatings'
 import RefereeRecord from './RefereeRecord'
+import SectionNav from './SectionNav'
+import TeamTabs from './TeamTabs'
 import ForecastSettlement from './ForecastSettlement'
 import { useGoalFlash } from './UseGoalFlash'
 
@@ -41,6 +44,8 @@ interface Props {
   pending?: boolean
   /** İkinci yarı analizi üretilince güncel tahmini üst bileşene verir (ekrandaki tahmin yenilenir). */
   onForecastUpdate?: (forecast: ForecastResult) => void
+  /** Dar ekranda "Maç ayrıntıları" içinde son 5 maçın altında gösterilen puan durumu (App verir; genişte sağ sütunda olduğu için verilmez). */
+  standings?: ReactNode
   /** Maç listesinin çekildiği an ve ekran saati (ms): canlı maçın dakikasını ilerletmek için */
   fetchedAt?: number
   now?: number
@@ -220,7 +225,7 @@ function Outcomes({ f }: { f: ForecastResult }) {
   const xg = expectedGoals(f.stats)
   const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return (
-    <section className="outcomes">
+    <section className="outcomes" data-section="outcomes">
       {/* Zaman sırasıyla: önce ilk yarı, sonra maç sonucu */}
       {o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null && (
         <ResultBar title={t('outcome.firstHalf')} prefix={t('outcome.firstHalfShort')} home={o.firstHalfHome} draw={o.firstHalfDraw} away={o.firstHalfAway} />
@@ -325,7 +330,7 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
     : <td className="context-muted">–</td>)
 
   return (
-    <section className="match-context">
+    <section className="match-context" data-section="context">
       <h3 className="section-title">{t('context.title')}</h3>
       <div className="context-card">
         <table className="context-table">
@@ -389,16 +394,20 @@ function Referee({ referee, country, matchId }: { referee: RefereeInfo; country?
   const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
   const style = referee.style ? loc(referee.style) : ''
   return (
-    <section className="referee">
+    <section className="referee" data-section="referee">
       <h3 className="section-title">{t('referee.title')}</h3>
       <div className="referee-card">
         <div className="referee-head">
-          {referee.photo && (
+          {referee.photo ? (
             <a className="referee-photo" href={referee.photoSource ?? referee.photo} target="_blank" rel="noopener noreferrer"
               title={t('referee.photoCredit')}>
-              <img src={referee.photo} alt={referee.name} loading="lazy"
-                onError={e => { e.currentTarget.parentElement!.style.display = 'none' }} />
+              <span className="absence-photo referee-avatar" aria-hidden="true">
+                {playerInitials(referee.name)}
+                <img src={referee.photo} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true }} />
+              </span>
             </a>
+          ) : (
+            <span className="absence-photo referee-avatar" aria-hidden="true">{playerInitials(referee.name)}</span>
           )}
           <span className="referee-name">{referee.name}</span>
           {country && (
@@ -432,48 +441,94 @@ function Referee({ referee, country, matchId }: { referee: RefereeInfo; country?
             {referee.avar && <span className="referee-matches"><span className="referee-var-key">{t('referee.avar')}</span>{referee.avar}</span>}
           </p>
         )}
-        <RefereeRecord matchId={matchId} />
+        <RefereeRecord matchId={matchId} summary={stats.length === 0 && !style} />
       </div>
     </section>
   )
 }
 
+/*
+ * Bir takımın eksik ya da şüpheli oyuncuları: fotoğraf | ad, mevki, kilit oyuncu etiketi (★ en golcü / kilit) ve altında neden | durum etiketi (sağda).
+ */
+function AbsenceList({ list }: { list: Absence[] }) {
+  const { t, loc } = useI18n()
+
+  return (
+    <ul className="absence-list">
+      {list.map(a => {
+        const key = absenceKeyLabel(a, t)
+
+        return (
+          <li key={a.player}>
+            <PlayerPhoto name={a.player} playerId={a.playerId} initials={a.initials} photo={a.photo} />
+            <span className="absence-main">
+              <span className="absence-name">
+                <span>{a.player}</span>
+                {a.position && (
+                  <span className="absence-pos"
+                    title={[t(POSITION_NAME[a.position]), a.number !== null ? t('absences.number', { n: a.number }) : ''].filter(Boolean).join(' · ')}>
+                    {t(POSITION_LABEL[a.position])}
+                  </span>
+                )}
+                {key && <span className="absence-key">★ {key}</span>}
+              </span>
+              {loc(a.reason) && <span className="absence-reason">{loc(a.reason)}</span>}
+            </span>
+            <span className={`absence-tag absence-${a.kind}`}>{t(ABSENCE_LABEL[a.kind])}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 // Modelin dikkate aldığı eksik oyuncular: maç günü resmi açıklamalardan; maç gününden önce şu ana kadar açıklananlar ("maç günü yeniden kontrol edilecek" notuyla). Ön bilgi kapalıysa "maç günü netleşir".
 function Absences({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
-  const { t, loc, locale } = useI18n()
+  const { t, locale } = useI18n()
+  // Telefonda tek takım görünür (sekme); genişte iki takım yan yana, sekmeler gizli.
+  const [active, setActive] = useState(0)
+  const groups = groupAbsences(match, report.players, report.form)
+  const counts = (list: Absence[]) => {
+    const out = list.filter(a => a.kind !== 'doubtful').length
+    const doubtful = list.length - out
+
+    return [out > 0 ? t('absences.countOut', { n: out }) : null, doubtful > 0 ? t('absences.countDoubtful', { n: doubtful }) : null].filter(Boolean).join(' · ')
+  }
+
   return (
-    <section className="absences">
+    <section className="absences" data-section="absences">
       <h3 className="section-title">{t('absences.title')}</h3>
       {report.state === 'Preliminary' && <p className="absences-note">{t('absences.preliminary')}</p>}
       {report.state === 'Pending' ? <p className="absences-none">{t('absences.pending')}</p>
         : !hasAbsenceList(report) ? <p className="absences-none">{t('absences.unavailable')}</p>
         : report.players.length === 0 ? <p className="absences-none">{t('absences.none')}</p>
         : (
-          <div className="absences-grid">
-            {groupAbsences(match, report.players).map(g => (
-              <div key={g.team} className="absences-team">
-                <h4>{g.team}</h4>
-                {g.absences.length === 0 ? <p className="absences-none">{t('absences.teamNone')}</p> : (
-                  <ul>
-                    {g.absences.map(a => (
-                      <li key={a.player}>
-                        <PlayerPhoto name={a.player} playerId={a.playerId} initials={a.initials} photo={a.photo} />
-                        <span>{a.player}</span>
-                        {a.position && (
-                          <span className="absence-pos"
-                            title={[t(POSITION_NAME[a.position]), a.number !== null ? t('absences.number', { n: a.number }) : ''].filter(Boolean).join(' · ')}>
-                            {t(POSITION_LABEL[a.position])}
-                          </span>
+          <>
+            <TeamTabs teams={groups.map(g => ({ name: g.team, badge: g.absences.length || null }))} active={active} onChange={setActive} label={t('absences.teamTabs')} />
+            <div className="absences-grid">
+              {groups.map((g, i) => {
+                const out = g.absences.filter(a => a.kind !== 'doubtful')
+                const doubtful = g.absences.filter(a => a.kind === 'doubtful')
+
+                return (
+                  <div key={g.team} className={`absences-team${i === active ? '' : ' is-inactive'}`}>
+                    <h4>{g.team}{g.absences.length > 0 && <span className="absences-count">{counts(g.absences)}</span>}</h4>
+                    {g.absences.length === 0 ? <p className="absences-none">{t('absences.teamNone')}</p> : (
+                      <>
+                        {out.length > 0 && <AbsenceList list={out} />}
+                        {doubtful.length > 0 && (
+                          <>
+                            <p className="absences-sub">{t('absences.doubtful')}</p>
+                            <AbsenceList list={doubtful} />
+                          </>
                         )}
-                        <span className={`absence-tag absence-${a.kind}`}>{t(ABSENCE_LABEL[a.kind])}</span>
-                        {loc(a.reason) && <span className="absence-reason">{loc(a.reason)}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
         )}
       {hasAbsenceList(report) && (
         <p className="absences-meta">
@@ -501,15 +556,18 @@ function Absences({ match, report }: { match: MatchSummary; report: AbsenceRepor
  */
 function Lineups({ lineups }: { lineups: LineupView[] }) {
   const { t } = useI18n()
+  // Telefonda tek takımın 11'i (sekme); genişte iki takım yan yana.
+  const [active, setActive] = useState(0)
   return (
-    <section className="absences lineups">
+    <section className="absences lineups" data-section="lineups">
       <h3 className="section-title">{t('lineups.title')}</h3>
       {lineups.every(l => l.kind === null)
         ? <p className="absences-note">{t('lineups.none')}</p>
         : lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
+      <TeamTabs teams={lineups.map(l => ({ name: l.team, badge: l.formation }))} active={active} onChange={setActive} label={t('absences.teamTabs')} />
       <div className="absences-grid">
-        {lineups.map(l => (
-          <div key={l.team} className="absences-team">
+        {lineups.map((l, i) => (
+          <div key={l.team} className={`absences-team${i === active ? '' : ' is-inactive'}`}>
             <div className="lineup-head">
               <h4>{l.team}</h4>
               {l.formation && <span className="lineup-formation">{l.formation}</span>}
@@ -626,15 +684,15 @@ function PeriodBox({ f }: { f: ForecastResult }) {
   const label = (o: 'home' | 'draw' | 'away') => (o === 'home' ? f.match.homeTeam : o === 'away' ? f.match.awayTeam : t('outcome.draw'))
   if (periods.length === 0) return null
   return (
-    <p className="highlight-periods">
+    <div className="highlight-periods">
       {periods.map(p => (
-        <span key={p.period} className="highlight-period">
+        <div key={p.period} className="highlight-period">
           <span className="highlight-period-key">{t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime')}</span>
           <strong>{label(p.outcome)} {pct(p.percent)}</strong>
-          {p.score && <span className="highlight-period-score"><span className="highlight-dot"> · </span>{t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
-        </span>
+          {p.score && <span className="highlight-period-score">{t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score })}</span>}
+        </div>
       ))}
-    </p>
+    </div>
   )
 }
 
@@ -660,13 +718,14 @@ function Highlight({ f }: { f: ForecastResult }) {
   const { t, loc, pct } = useI18n()
   const accuracy = accuracyBadge(useAccuracySummary(), f.predictions[0])
   const reasons = forecastReasons(f)
+  const doubts = favoriteDoubts(f)
   const top = f.predictions[0]
   const score = shareScore(f)
   const favorite = reasonsFavorite(f).team
   const reasonsTitle = favorite ? t('reasons.titleTeam', { team: favorite }) : t('reasons.titleDraw')
-  if (!top && reasons.length === 0) return null
+  if (!top && reasons.length === 0 && !doubts) return null
   return (
-    <section className={`highlight${top && reasons.length > 0 ? '' : ' is-single'}`}>
+    <section className={`highlight${top && (reasons.length > 0 || doubts) ? '' : ' is-single'}`} data-section="highlight">
       <div className="highlight-head">
         <p className="highlight-kicker">{top ? t('highlight.title') : reasonsTitle}</p>
         <ShareButton f={f} />
@@ -695,7 +754,7 @@ function Highlight({ f }: { f: ForecastResult }) {
           </div>
         </div>
       )}
-      {reasons.length > 0 && (
+      {(reasons.length > 0 || doubts) && (
         <div className="highlight-reasons">
           {top && <h3 className="section-title">{reasonsTitle}</h3>}
           <ul className="reason-list">
@@ -708,6 +767,15 @@ function Highlight({ f }: { f: ForecastResult }) {
               </li>
             ))}
           </ul>
+          {/* Favorinin şüpheli kilit oyuncuları: gerekçe değil, maç günü netleşecek uyarısı. */}
+          {doubts && (
+            <p className="reason-doubt">
+              <span className="reason-icon is-warn" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4 2.5 20h19zM12 10v4M12 17.2v.1" /></svg>
+              </span>
+              <span><strong>{t('reasons.doubtLabel')}:</strong> {favoriteDoubtsText(doubts, t)}</span>
+            </p>
+          )}
         </div>
       )}
       <PeriodBox f={f} />
@@ -728,7 +796,7 @@ function Picks({ f }: { f: ForecastResult }) {
   const anyMarket = f.predictions.some(p => pickMarket(p, f.market))
   return (
     <>
-      <h3 className="section-title">{t('forecast.top', { n: f.predictions.length })}</h3>
+      <h3 className="section-title" data-section="picks">{t('forecast.top', { n: f.predictions.length })}</h3>
       <ol className="picks">
         {shown.map(p => {
           const m = pickMarket(p, f.market)
@@ -797,7 +865,7 @@ function ShareButton({ f }: { f: ForecastResult }) {
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
       </svg>
-      {t(copied ? 'share.copied' : 'share.button')}
+      <span className="share-btn-text">{t(copied ? 'share.copied' : 'share.button')}</span>
     </button>
   )
 }
@@ -847,7 +915,7 @@ function ShareLink({ id }: { id: number }) {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
   const { t, loc, locale, pct } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -980,6 +1048,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           </p>
         )}
       </header>
+      {/* Bölüm gezinme çubuğu: tahmin gösterilirken (kapalı maçta kayıtlı tahmin istenince de). */}
+      {shown && <SectionNav matchId={shown.match.id} />}
       {stuck && (
         <div className="fixture-sticky" aria-hidden="true">
           <span className="fixture-sticky-team"><StickyLogo name={match.homeTeam} teamId={match.homeTeamId} /><span>{match.homeTeam}</span></span>
@@ -1052,6 +1122,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             </summary>
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
             <RecentForm matchId={shown.match.id} />
+            {standings}
             {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} matchId={shown.match.id} />}
             {shown.absences && <Absences match={shown.match} report={shown.absences} />}
             <Lineups lineups={matchLineups(shown)} />

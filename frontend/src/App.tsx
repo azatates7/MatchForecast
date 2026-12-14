@@ -30,6 +30,8 @@ import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userI
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { visibleInterval } from './Visibility'
+import { WIDE_ASIDE_QUERY } from './Absences'
+import { useMediaQuery } from './components/UseMediaQuery'
 
 // Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
 const LIVE_REFRESH_MS = 5 * 60_000
@@ -59,6 +61,8 @@ export default function App() {
   // Kayıtlı refresh token varsa giriş yapılmış sayılır; geçersizse ilk istekte login ekranına dönülür.
   const [loggedIn, setLoggedIn] = useState(hasSession)
   const { t, lang, locale } = useI18n()
+  // Puan durumu genişte maç sayfasının sağ sütununda, dar ekranda maç ayrıntılarının içinde.
+  const wideAside = useMediaQuery(WIDE_ASIDE_QUERY, true)
 
   const [date, setDate] = useState(todayInIstanbul)
   const [query, setQuery] = useState('')
@@ -798,8 +802,10 @@ export default function App() {
                 onForecastUpdate={setForecast}
                 fetchedAt={selectedFetchedAt}
                 now={now}
+                standings={selected && !wideAside ? <LeagueTable match={selected} showSource={isAdmin} /> : undefined}
               />
-              {selected && <aside className="match-aside"><LeagueTable match={selected} showSource={isAdmin} /></aside>}
+              {/* Puan durumu genişte sağ sütunda; dar ekranda maç ayrıntılarının içinde bir bölüm (ForecastPanel standings). */}
+              {selected && wideAside && <aside className="match-aside"><LeagueTable match={selected} showSource={isAdmin} /></aside>}
               </Suspense>
               </div>
             )}

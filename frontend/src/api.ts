@@ -1,5 +1,6 @@
 import type {
   AccuracyReport,
+  AccuracyRecentPage,
   AccuracySummary,
   AiUsageReport,
   RefereeRecord,
@@ -205,6 +206,9 @@ export const getPicked = (date: string) =>
 export const getFeatured = (date: string) =>
   request<FeaturedOutcome[]>(`/api/matches/featured?date=${date}`)
 export const getAccuracySummary = () => request<AccuracySummary>('/api/accuracy/summary')
+// "Son değerlendirilen maçlar": imleçten (önceki sayfanın son satırı) sonraki sayfa; imleç yoksa ilk sayfa.
+export const getAccuracyRecent = (before: string | null) =>
+  request<AccuracyRecentPage>(`/api/accuracy/summary/recent${before ? `?before=${encodeURIComponent(before)}` : ''}`)
 
 export const getForecast = (id: number, refresh = false) =>
   request<ForecastResult>(`/api/matches/${id}/forecast${refresh ? '?refresh=true' : ''}`)

@@ -247,9 +247,18 @@
                 [now]="now()"
                 (retry)="retry()"
                 (forecastUpdate)="forecast.set($event)"
-              />
+              >
+                <!-- Dar ekranda puan durumu maç ayrıntılarının içinde bir bölüm (ForecastPanel yansıtır); genişte sağ sütunda. -->
+                @if (!wideAside() && selected(); as sm) {
+                  <div standings>
+                    @defer {
+                      <app-league-table [match]="sm" [showSource]="isAdmin()" />
+                    }
+                  </div>
+                }
+              </app-forecast-panel>
             }
-            @if (selected(); as sm) {
+            @if (wideAside() && selected(); as sm) {
               <!-- Ayrı parça (lazy chunk): puan durumu yalnızca maç açılınca indirilir, ilk yükleme küçük kalır. -->
               <aside class="match-aside">
                 @defer {

@@ -155,7 +155,7 @@
   <!-- Geniş ekranda sağ sütun (maç sayfasındaki puan durumu gibi), dar ekranda altta. -->
   <aside class="match-aside home-aside">
     @if (s.recent.length > 0) {
-      <section class="home-recent">
+      <section class="home-recent" #recentSection [attr.aria-busy]="recentLoading()">
         <h2 class="home-title">{{ i18n.t('accuracy.recent') }}</h2>
         <div class="admin-table-wrap">
           <table class="admin-table">
@@ -168,7 +168,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (m of s.recent; track m.fixtureId) {
+              @for (m of recentPage().items; track m.fixtureId) {
                 <tr>
                   <td>
                     <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
@@ -191,6 +191,24 @@
             </tbody>
           </table>
         </div>
+        <!-- Sayfalar: solda Önceki (ilk sayfada yok), ortada sayfa numarası, sağda Sonraki (son sayfada yok). -->
+        @let cursors = recentCursors();
+        @let next = recentPage().next;
+        @if (cursors.length > 1 || next) {
+          <nav class="pager" [attr.aria-label]="i18n.t('accuracy.pagerAria')">
+            @if (cursors.length > 1) {
+              <button type="button" class="pager-btn" [disabled]="recentLoading()" (click)="loadRecent(cursors.slice(0, -1), recentSection)">‹ {{ i18n.t('accuracy.prev') }}</button>
+            } @else {
+              <span></span>
+            }
+            <span class="pager-page">{{ i18n.t('accuracy.page', { n: cursors.length }) }}</span>
+            @if (next) {
+              <button type="button" class="pager-btn" [disabled]="recentLoading()" (click)="loadRecent([...cursors, next], recentSection)">{{ i18n.t('accuracy.next') }} ›</button>
+            } @else {
+              <span></span>
+            }
+          </nav>
+        }
       </section>
     }
     @if (rate() !== null) {

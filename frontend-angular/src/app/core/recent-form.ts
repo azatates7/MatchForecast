@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { TeamTabs } from '../components/team-tabs';
 import { I18nService } from './i18n/i18n.service';
 import { getRecentForm } from './api';
 import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from './absences';
@@ -12,18 +13,23 @@ import type { MatchRecentForm, TeamRecentMatch } from './types';
 @Component({
   selector: 'app-recent-form',
   templateUrl: './recent-form.html',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, TeamTabs],
 })
 export class RecentForm {
   protected readonly i18n = inject(I18nService);
   readonly matchId = input.required<number>();
 
   protected readonly data = signal<MatchRecentForm | null>(null);
+  // Telefonda tek takımın maçları (sekme); genişte iki takım yan yana.
+  protected readonly active = signal(0);
 
   constructor() {
     effect(onCleanup => {
       const id = this.matchId();
-      untracked(() => this.data.set(null));
+      untracked(() => {
+        this.data.set(null);
+        this.active.set(0);
+      });
       let cancelled = false;
       getRecentForm(id)
         .then(d => { if (!cancelled) this.data.set(d ?? null); })

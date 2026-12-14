@@ -123,6 +123,11 @@
       </div>
     }
 
+    <!-- Bölüm gezinme çubuğu: tahmin gösterilirken (kapalı maçta kayıtlı tahmin istenince de). React: SectionNav. -->
+    @if (shown(); as sf) {
+      <app-section-nav [matchId]="sf.match.id" />
+    }
+
     <!-- Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. -->
     <app-match-events [match]="m" />
 
@@ -211,16 +216,17 @@
         en belirgin 3 bilgi; Paylaş başlık satırında. Dar ekranda alt alta. React: ForecastPanel içindeki Highlight.
       -->
       @let reasonList = reasons(f);
+      @let doubts = doubtsText(f);
       @let top = f.predictions[0];
-      @if (top || reasonList.length > 0) {
-        <section class="highlight" [class.is-single]="!top || reasonList.length === 0">
+      @if (top || reasonList.length > 0 || doubts) {
+        <section class="highlight" data-section="highlight" [class.is-single]="!top || (reasonList.length === 0 && !doubts)">
           <div class="highlight-head">
             <p class="highlight-kicker">{{ top ? i18n.t('highlight.title') : reasonsTitle(f) }}</p>
             <button type="button" class="share-btn" (click)="share(f)" [title]="i18n.t('share.shareTitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
               </svg>
-              {{ i18n.t(shareCopied() ? 'share.copied' : 'share.button') }}
+              <span class="share-btn-text">{{ i18n.t(shareCopied() ? 'share.copied' : 'share.button') }}</span>
             </button>
           </div>
           @if (top) {
@@ -246,7 +252,7 @@
               </div>
             </div>
           }
-          @if (reasonList.length > 0) {
+          @if (reasonList.length > 0 || doubts) {
             <div class="highlight-reasons">
               @if (top) {
                 <h3 class="section-title">{{ reasonsTitle(f) }}</h3>
@@ -261,22 +267,31 @@
                   </li>
                 }
               </ul>
+              <!-- Favorinin şüpheli kilit oyuncuları: gerekçe değil, maç günü netleşecek uyarısı. -->
+              @if (doubts) {
+                <p class="reason-doubt">
+                  <span class="reason-icon is-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19zM12 10v4M12 17.2v.1" /></svg>
+                  </span>
+                  <span><strong>{{ i18n.t('reasons.doubtLabel') }}:</strong> {{ doubts }}</span>
+                </p>
+              }
             </div>
           }
-          <!-- İlk yarı / maç sonu kutusu: "İlk Yarı Beraberlik %44 · En Olası 0-0", "Maç Sonucu Amed %53 · Muhtemel Skor 0-1" -->
+          <!-- İlk yarı / maç sonu: eşit iki kutu (başlık, taraf ve olasılık, muhtemel skor alt alta); dar ekranda gerekçeden önce. -->
           @let periods = periodSummaries(f);
           @if (periods.length > 0) {
-            <p class="highlight-periods">
+            <div class="highlight-periods">
               @for (p of periods; track p.period) {
-                <span class="highlight-period">
+                <div class="highlight-period">
                   <span class="highlight-period-key">{{ i18n.t(p.period === 'firstHalf' ? 'highlight.firstHalf' : 'highlight.fullTime') }}</span>
                   <strong>{{ p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : i18n.t('outcome.draw') }} {{ i18n.pct(p.percent) }}</strong>
                   @if (p.score) {
-                    <span class="highlight-period-score"><span class="highlight-dot"> · </span>{{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
+                    <span class="highlight-period-score">{{ i18n.t(p.scoreTop ? 'summary.likely' : 'summary.likelyScore', { score: p.score }) }}</span>
                   }
-                </span>
+                </div>
               }
-            </p>
+            </div>
           }
         </section>
       }
@@ -298,7 +313,7 @@
       -->
       @let ctx = context(f);
       @if (ctx) {
-        <section class="match-context">
+        <section class="match-context" data-section="context">
           <h3 class="section-title">{{ i18n.t('context.title') }}</h3>
           <div class="context-card">
             <table class="context-table">
@@ -370,18 +385,24 @@
 
       <!-- Son 5 maç tablosu (herkese açık; ev / otobüs / uçak rozetleriyle). -->
       <app-recent-form [matchId]="f.match.id" />
+      <!-- Dar ekranda puan durumu (app.html yansıtır; genişte sağ sütunda olduğu için verilmez). React: ForecastPanel standings. -->
+      <ng-content select="[standings]" />
 
       @if (f.absences?.referee; as referee) {
-        <section class="referee">
+        <section class="referee" data-section="referee">
           <h3 class="section-title">{{ i18n.t('referee.title') }}</h3>
           <div class="referee-card">
             <div class="referee-head">
               @if (referee.photo) {
                 <a class="referee-photo" [href]="referee.photoSource ?? referee.photo" target="_blank" rel="noopener noreferrer"
                   [title]="i18n.t('referee.photoCredit')">
-                  <img [src]="referee.photo" [alt]="referee.name" loading="lazy"
-                    (error)="$any($event.target).parentElement.style.display = 'none'" />
+                  <span class="absence-photo referee-avatar" aria-hidden="true">
+                    {{ playerInitials(referee.name) }}
+                    <img [src]="referee.photo" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
+                  </span>
                 </a>
+              } @else {
+                <span class="absence-photo referee-avatar" aria-hidden="true">{{ playerInitials(referee.name) }}</span>
               }
               <span class="referee-name">{{ referee.name }}</span>
               @if (f.match.refereeCountry ?? match()?.refereeCountry ?? referee.country; as country) {
@@ -428,13 +449,13 @@
             }
             <!-- Hakemin bu sezonki maçları, maç türüne göre (API-Football). -->
             @defer {
-              <app-referee-record [matchId]="f.match.id" />
+              <app-referee-record [matchId]="f.match.id" [summary]="stats.length === 0 && !(referee.style && i18n.loc(referee.style))" />
             }
           </div>
         </section>
       }
       @if (f.absences; as report) {
-        <section class="absences">
+        <section class="absences" data-section="absences">
           <h3 class="section-title">{{ i18n.t('absences.title') }}</h3>
           @if (report.state === 'Preliminary') {
             <p class="absences-note">{{ i18n.t('absences.preliminary') }}</p>
@@ -446,40 +467,67 @@
           } @else if (report.players.length === 0) {
             <p class="absences-none">{{ i18n.t('absences.none') }}</p>
           } @else {
+            <!-- Telefonda tek takım (sekme, eksik sayısıyla); genişte iki takım yan yana, sekmeler gizli. React: ForecastPanel içindeki Absences. -->
+            @let groups = absences(f);
+            <app-team-tabs [teams]="absenceTabs(groups)" [active]="absenceTeam()" (activeChange)="absenceTeam.set($event)" [label]="i18n.t('absences.teamTabs')" />
             <div class="absences-grid">
-              @for (g of absences(f); track g.team) {
-                <div class="absences-team">
-                  <h4>{{ g.team }}</h4>
+              @for (g of groups; track g.team; let i = $index) {
+                <div class="absences-team" [class.is-inactive]="i !== absenceTeam()">
+                  <h4>
+                    {{ g.team }}
+                    @if (g.absences.length > 0) {
+                      <span class="absences-count">{{ absenceCounts(g.absences) }}</span>
+                    }
+                  </h4>
                   @if (g.absences.length === 0) {
                     <p class="absences-none">{{ i18n.t('absences.teamNone') }}</p>
                   } @else {
-                    <ul>
-                      @for (a of g.absences; track a.player) {
-                        <li>
-                          <a class="tm-link" [href]="tmUrl('player', a.playerId, a.player)" target="_blank" rel="noopener noreferrer"
-                             [title]="i18n.t('links.transfermarkt', { name: a.player })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: a.player })">
-                            <span class="absence-photo" aria-hidden="true">
-                              {{ a.initials }}
-                              @if (a.photo) {
-                                <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                              }
-                            </span>
-                          </a>
-                          <span>{{ a.player }}</span>
-                          @if (a.position) {
-                            <span class="absence-pos" [title]="positionTitle(a)">{{ i18n.t(positionLabel[a.position]) }}</span>
-                          }
-                          <span [class]="'absence-tag absence-' + a.kind">{{ i18n.t(absenceLabel[a.kind]) }}</span>
-                          @if (i18n.loc(a.reason); as reason) {
-                            <span class="absence-reason">{{ reason }}</span>
-                          }
-                        </li>
-                      }
-                    </ul>
+                    @let out = outAbsences(g.absences);
+                    @let doubtful = doubtfulAbsences(g.absences);
+                    @if (out.length > 0) {
+                      <ng-container *ngTemplateOutlet="absenceList; context: { $implicit: out }" />
+                    }
+                    @if (doubtful.length > 0) {
+                      <p class="absences-sub">{{ i18n.t('absences.doubtful') }}</p>
+                      <ng-container *ngTemplateOutlet="absenceList; context: { $implicit: doubtful }" />
+                    }
                   }
                 </div>
               }
             </div>
+            <!-- Satır: fotoğraf | ad, mevki, kilit etiketi (★ en golcü / kilit) ve altında neden | durum etiketi (sağda). -->
+            <ng-template #absenceList let-list>
+              <ul class="absence-list">
+                @for (a of asAbsences(list); track a.player) {
+                  <li>
+                    <a class="tm-link" [href]="tmUrl('player', a.playerId, a.player)" target="_blank" rel="noopener noreferrer"
+                       [title]="i18n.t('links.transfermarkt', { name: a.player })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: a.player })">
+                      <span class="absence-photo" aria-hidden="true">
+                        {{ a.initials }}
+                        @if (a.photo) {
+                          <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                        }
+                      </span>
+                    </a>
+                    <span class="absence-main">
+                      <span class="absence-name">
+                        <span>{{ a.player }}</span>
+                        @if (a.position) {
+                          <span class="absence-pos" [title]="positionTitle(a)">{{ i18n.t(positionLabel[a.position]) }}</span>
+                        }
+                        @if (keyLabel(a); as key) {
+                          <span class="absence-key">★ {{ key }}</span>
+                        }
+                      </span>
+                      @if (i18n.loc(a.reason); as reason) {
+                        <span class="absence-reason">{{ reason }}</span>
+                      }
+                    </span>
+                    <span [class]="'absence-tag absence-' + a.kind">{{ i18n.t(absenceLabel[a.kind]) }}</span>
+                  </li>
+                }
+              </ul>
+            </ng-template>
           }
           @if (hasAbsenceList(report)) {
             <p class="absences-meta">
@@ -506,16 +554,17 @@
       @let lineups = matchLineups(f);
       @if (lineups.length > 0) {
         <!-- İlk 11: takım başına resmi 11, yoksa basının muhtemel 11'i; ikisi de yoksa "bulunamadı". -->
-        <section class="absences lineups">
+        <section class="absences lineups" data-section="lineups">
           <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
           @if (noLineups(lineups)) {
             <p class="absences-note">{{ i18n.t('lineups.none') }}</p>
           } @else if (hasProbable(lineups)) {
             <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
           }
+          <app-team-tabs [teams]="lineupTabs(lineups)" [active]="lineupTeam()" (activeChange)="lineupTeam.set($event)" [label]="i18n.t('absences.teamTabs')" />
           <div class="absences-grid">
-            @for (l of lineups; track l.team) {
-              <div class="absences-team">
+            @for (l of lineups; track l.team; let i = $index) {
+              <div class="absences-team" [class.is-inactive]="i !== lineupTeam()">
                 <div class="lineup-head">
                   <h4>{{ l.team }}</h4>
                   @if (l.formation) {
@@ -587,7 +636,7 @@
 
       </details>
 
-      <section class="outcomes">
+      <section class="outcomes" data-section="outcomes">
         @for (b of resultBars(f); track b.title) {
           <div class="result">
             <p class="result-title">{{ b.title }}</p>
@@ -687,7 +736,7 @@
 
       <!-- En olası tahminler: uzun listede ilk 3, kalanı "Tümünü göster" ile; piyasa verisi varsa her tahminin altında piyasa satırı. React: Picks. -->
       @let collapsible = picksCollapsible(f.predictions.length);
-      <h3 class="section-title">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
+      <h3 class="section-title" data-section="picks">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
       <ol class="picks">
         @for (p of (collapsible && !picksOpen() ? f.predictions.slice(0, picksCollapsed) : f.predictions); track p.market + '-' + p.selection) {
           <li class="pick">

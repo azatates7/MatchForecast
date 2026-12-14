@@ -11,6 +11,7 @@ namespace MatchForecast.Api.Services.Referees;
  * - Hakem adı eşleşmesi: soyadı aynı ve ilk adın baş harfi aynı ("Fatih Tokail" ~ "F. Tokail"); aksan / büyük harf yok sayılır.
  * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen takımın maçı yalnızca "tümü"nde sayılır.
  * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı hakemin güçlü / zayıf takıma tutumunu gösterir.
+ * - Ev sahibi / deplasman dağılımı (sonuç, sarı kart, penaltı) takım gücünden bağımsızdır; hakemin iç saha avantajına tutumunu gösterir.
  */
 public static class RefereeRecordBuilder
 {
@@ -172,7 +173,14 @@ public static class RefereeRecordBuilder
             Average(rankedCards, r => Side(r, d => d.HomeYellow, d => d.AwayYellow).Stronger),
             Average(rankedCards, r => Side(r, d => d.HomeYellow, d => d.AwayYellow).Weaker),
             rankedCards.Count == 0 ? null : rankedCards.Sum(r => Side(r, d => d.HomePenalties, d => d.AwayPenalties).Stronger),
-            rankedCards.Count == 0 ? null : rankedCards.Sum(r => Side(r, d => d.HomePenalties, d => d.AwayPenalties).Weaker));
+            rankedCards.Count == 0 ? null : rankedCards.Sum(r => Side(r, d => d.HomePenalties, d => d.AwayPenalties).Weaker),
+            scored.Count(r => r.Fixture.HomeGoals > r.Fixture.AwayGoals),
+            scored.Count(r => r.Fixture.HomeGoals == r.Fixture.AwayGoals),
+            scored.Count(r => r.Fixture.HomeGoals < r.Fixture.AwayGoals),
+            Average(withCards, r => r.Discipline!.HomeYellow),
+            Average(withCards, r => r.Discipline!.AwayYellow),
+            withCards.Count == 0 ? null : withCards.Sum(r => r.Discipline!.HomePenalties),
+            withCards.Count == 0 ? null : withCards.Sum(r => r.Discipline!.AwayPenalties));
     }
 
     private static double? Average(IReadOnlyList<Row> rows, Func<Row, int> value) =>

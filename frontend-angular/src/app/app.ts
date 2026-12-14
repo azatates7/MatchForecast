@@ -26,6 +26,7 @@ import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/ad
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 import { visibleInterval } from './core/visibility';
+import { WIDE_ASIDE_QUERY } from './core/absences';
 import { OfflineBanner } from './components/offline-banner';
 import { ScoreAnnouncer } from './components/score-announcer';
 
@@ -66,6 +67,10 @@ export class App {
 
   // Kayıtlı refresh token varsa giriş yapılmış sayılır; geçersizse ilk istekte login ekranına dönülür.
   protected readonly loggedIn = signal(hasSession());
+
+  // Puan durumu genişte maç sayfasının sağ sütununda, dar ekranda maç ayrıntılarının içinde; pencere boyutu değişince güncellenir.
+  private readonly wideQuery = globalThis.matchMedia?.(WIDE_ASIDE_QUERY);
+  protected readonly wideAside = signal(this.wideQuery?.matches ?? true);
 
   protected readonly date = signal(todayInIstanbul());
   protected readonly query = signal('');
@@ -341,6 +346,7 @@ export class App {
   private requestSeq = 0;
 
   constructor() {
+    this.wideQuery?.addEventListener('change', e => this.wideAside.set(e.matches));
     // Refresh token da geçersizse (süresi doldu, iptal edildi) api.ts haber verir: login ekranına dön.
     onSessionExpired(() => this.loggedIn.set(false));
 

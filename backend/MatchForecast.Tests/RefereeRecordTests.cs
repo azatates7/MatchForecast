@@ -61,6 +61,13 @@ public class RefereeRecordTests
         Assert.Equal(5.0, strongWeak.YellowPerMatch);
         Assert.Equal(0.5, strongWeak.RedPerMatch);
 
+        // Ev sahibi / deplasman: güçten bağımsız (maç 2 deplasman, maç 3 ev sahibi kazandı); sarı kart ev 3 + 2, deplasman 1 + 4.
+        Assert.Equal((1, 0, 1), (strongWeak.HomeWins, strongWeak.HomeDraws, strongWeak.HomeLosses));
+        Assert.Equal(2.5, strongWeak.HomeYellowPerMatch);
+        Assert.Equal(2.5, strongWeak.AwayYellowPerMatch);
+        Assert.Equal((1, 1), (strongWeak.HomePenalties, strongWeak.AwayPenalties));
+        Assert.Equal((2, 2, 1), (record.Categories[0].HomeWins, record.Categories[0].HomeDraws, record.Categories[0].HomeLosses));
+
         // Olayı olmayan türde kart / penaltı yok; aynı seviyede üst takım puan durumundan.
         var big = record.Categories.Single(c => c.Category == RefereeCategories.BigMatch);
         Assert.Null(big.YellowPerMatch);

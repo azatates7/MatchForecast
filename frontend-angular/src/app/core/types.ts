@@ -245,6 +245,14 @@ export interface RefereeCategoryStats {
   weakerYellowPerMatch: number | null
   strongerPenalties: number | null
   weakerPenalties: number | null
+  /** Ev sahibi / deplasman dağılımı (güçten bağımsız); eski önbellek kayıtlarında yok. */
+  homeWins?: number
+  homeDraws?: number
+  homeLosses?: number
+  homeYellowPerMatch?: number | null
+  awayYellowPerMatch?: number | null
+  homePenalties?: number | null
+  awayPenalties?: number | null
 }
 
 /** Hakemin bu sezon bu ligdeki maçlarının türe göre özeti (API-Football). matchCategory: bu maçın türü; bilinmiyorsa null. */
@@ -961,6 +969,14 @@ export interface AccuracySummary {
   buckets?: AccuracyBucket[] | null
   /** Tahmin türüne göre isabet, en çok tahmin yapılan önce; seçilmiş tahmin azsa yok. */
   marketStats?: AccuracyMarket[] | null
+  /** recent'in sonraki sayfasının imleci (getAccuracyRecent); başka maç yoksa null, eski önbellekte yok. */
+  recentNext?: string | null
+}
+
+/** "Son değerlendirilen maçlar" listesinin bir sayfası (en yeni önce); nextCursor son sayfada null. */
+export interface AccuracyRecentPage {
+  items: AccuracyMatch[]
+  nextCursor: string | null
 }
 
 export interface AccuracyDay {

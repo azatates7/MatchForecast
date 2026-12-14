@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, refereeRecordRows, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -53,6 +53,17 @@ describe('forecastReasons', () => {
       players: [{ team: 'Trabzonspor', player: 'A. Şimşir', status: 'Injured', playerId: 1 }],
       form: [form('Trabzonspor', 'WDWLW', { keyPlayers: [key(1, 'A. Şimşir', 15, 6, 3), key(2, 'P. Onuachu', 12, 9, 2)] })],
     })).map(r => reasonText(r, t))).toEqual(["Trabzonspor'da P. Onuachu formda, sezonda 9 gol ve 2 asist katkısı var."]);
+  });
+
+  it('does not name a doubtful player as the in-form player, also when only the surname matches', () => {
+    // Şüpheli Vlahović (eksik listesinde farklı adla, numarasız) formdaki oyuncu sayılmaz; sıradaki oyuncu seçilir.
+    expect(forecastReasons(forecast({ home: 57, draw: 25, away: 18 }, {
+      players: [
+        { team: 'Trabzonspor', player: 'Dušan Vlahović', status: 'Doubtful', playerId: null },
+        { team: 'Trabzonspor', player: 'P. Onuachu', status: 'Doubtful', playerId: 2 },
+      ],
+      form: [form('Trabzonspor', 'WDWLW', { keyPlayers: [key(1, 'D. Vlahović', 15, 13, 1), key(2, 'P. Onuachu', 12, 9, 2), key(3, 'E. Visca', 14, 3, 4)] })],
+    })).map(r => reasonText(r, t))).toEqual(["Trabzonspor'da E. Visca formda, sezonda 3 gol ve 4 asist katkısı var."]);
   });
 
   it('shows nothing when no data favours the team', () => {
@@ -135,6 +146,97 @@ describe('refereeRecordRows', () => {
     expect(rows[1]).toEqual({
       category: 'StrongVsWeak', current: true, matches: 5, results: '4-1-0', yellow: '4,2', yellowSplit: '1,4 – 2,8', penalties: '0,4', penaltySplit: '2 – 0',
     });
+  });
+});
+
+describe('refereeRecordSummary', () => {
+  it('summarises the season, compares this match type and writes the stronger side results', () => {
+    const stats = (category: 'All' | 'StrongVsWeak', extra: Record<string, unknown> = {}) => ({
+      category, matches: 5, goalsPerMatch: 2.6, yellowPerMatch: 3.6, redPerMatch: 0, penaltiesPerMatch: 0.2,
+      strongerWins: 3, strongerDraws: 1, strongerLosses: 1, strongerYellowPerMatch: 1.8, weakerYellowPerMatch: 1.8,
+      strongerPenalties: 1, weakerPenalties: 0, ...extra,
+    });
+    const record = {
+      referee: 'Mehmet Türkmen', league: 'Süper Lig', matchCategory: 'StrongVsWeak' as const,
+      categories: [stats('All'), stats('StrongVsWeak', { matches: 1, yellowPerMatch: 7, penaltiesPerMatch: 0, strongerWins: 0, strongerLosses: 0 })],
+    };
+    const num = (n: number) => n.toLocaleString('tr-TR');
+
+    expect(refereeRecordSummary(record, t, num)).toEqual([
+      'Bu sezon 5 maçta maç başı 3,6 sarı kart ve 0,2 penaltı.',
+      'Güçlü – Zayıf maçlarında daha çok kart gösteriyor: 1 maçta maç başı 7 sarı.',
+      'Bu maç türünde güçlü taraf: 1 beraberlik.',
+    ]);
+    expect(strictnessFromRecord(record)).toBe('Balanced');
+    expect(strictnessFromRecord({ ...record, categories: [stats('All', { yellowPerMatch: 5.1 })] })).toBe('Strict');
+    expect(strictnessFromRecord({ ...record, categories: [stats('All', { yellowPerMatch: null })] })).toBeNull();
+  });
+});
+
+describe('home / away split and glance', () => {
+  const stats = (category: 'All' | 'StrongVsWeak', extra: Record<string, unknown> = {}) => ({
+    category, matches: 5, goalsPerMatch: 2.6, yellowPerMatch: 3.6, redPerMatch: 0, penaltiesPerMatch: 0.2,
+    strongerWins: 3, strongerDraws: 1, strongerLosses: 1, strongerYellowPerMatch: 1.8, weakerYellowPerMatch: 1.8, strongerPenalties: 1, weakerPenalties: 0,
+    homeWins: 2, homeDraws: 1, homeLosses: 2, homeYellowPerMatch: 1.6, awayYellowPerMatch: 2, homePenalties: 1, awayPenalties: 0, ...extra,
+  });
+  const record = {
+    referee: 'Mehmet Türkmen', league: 'Süper Lig', matchCategory: 'StrongVsWeak' as const,
+    categories: [stats('All'), stats('StrongVsWeak', { matches: 1, yellowPerMatch: 7, homeWins: 0, homeDraws: 1, homeLosses: 0, homeYellowPerMatch: 4, awayYellowPerMatch: 3 })],
+  };
+  const num = (n: number) => n.toLocaleString('tr-TR');
+
+  it('writes results and splits from the home team\'s view when asked', () => {
+    expect(refereeRecordRows(record, num, 'home')[0]).toEqual({
+      category: 'All', current: false, matches: 5, results: '2-1-2', yellow: '3,6', yellowSplit: '1,6 – 2', penalties: '0,2', penaltySplit: '1 – 0',
+    });
+    expect(refereeRecordRows(record, num, 'stronger')[0].results).toBe('3-1-1');
+    expect(refereeRecordSummary(record, t, num).at(-1)).toBe('Ev sahipleri bu hakemle 2 galibiyet, 1 beraberlik, 2 mağlubiyet aldı; maç başı sarı kart ev 1,6 – deplasman 2.');
+  });
+
+  it('builds the phone glance and skips the home box for old cache records', () => {
+    expect(refereeGlance(record)).toEqual({
+      current: { category: 'StrongVsWeak', yellow: 7, matches: 1 }, season: { yellow: 3.6, matches: 5 }, home: { w: 2, d: 1, l: 2 },
+    });
+    const old = { ...record, categories: record.categories.map(c => ({ ...c, homeWins: undefined, homeDraws: undefined, homeLosses: undefined })) };
+    expect(refereeGlance(old).home).toBeNull();
+  });
+});
+
+describe('absences', () => {
+  const f = forecast({ home: 20, draw: 24, away: 56 }, {
+    players: [
+      { team: 'Trabzonspor', player: 'Fuat Bavuk', status: 'Injured', playerId: 11 },
+      { team: 'Trabzonspor', player: 'Drissa Camara', status: 'Injured', playerId: 14 },
+      { team: 'FK Jablonec', player: 'Dušan Vlahović', status: 'Doubtful', playerId: null },
+      { team: 'FK Jablonec', player: 'Amir Murillo', status: 'Doubtful', playerId: 25 },
+    ],
+    form: [
+      form('Trabzonspor', 'LDWLL', { keyPlayers: [{ ...key(14, 'D. Camara', 13, 2, 3), roles: ['topDribbler'] }] }),
+      form('FK Jablonec', 'WWLWD', { keyPlayers: [{ ...key(24, 'D. Vlahović', 14, 13, 1), roles: ['topScorer'] }] }),
+    ],
+  });
+
+  it('puts key players first with their role', () => {
+    const [home] = groupAbsences(f.match, f.absences!.players, f.absences!.form);
+
+    expect(home.absences.map(a => [a.player, absenceKeyLabel(a, t)])).toEqual([['Drissa Camara', 'en çok çalım atan'], ['Fuat Bavuk', null]]);
+  });
+
+  it('warns about the favourite\'s doubtful key players', () => {
+    const d = favoriteDoubts(f)!;
+
+    expect(favoriteDoubtsText(d, t)).toBe('FK Jablonec\'de Dušan Vlahović (13 gol) maç günü netleşecek.');
+    expect(favoriteDoubts(forecast({ home: 56, draw: 24, away: 20 }, f.absences as unknown as Record<string, unknown>))).toBeNull();
+  });
+});
+
+describe('activeSection', () => {
+  it('picks the lowest section that reached the nav bar and nothing at the top of the page', () => {
+    const tops = [{ key: 'highlight', top: -400 }, { key: 'context', top: 90 }, { key: 'referee', top: 600 }];
+
+    expect(activeSection(tops, 100)).toBe('context');
+    expect(activeSection(tops, 50)).toBe('context'); // 40 px pay: çipe dokununca bölüm kaydırma payı kadar aşağıda durur
+    expect(activeSection([{ key: 'highlight', top: 300 }], 100)).toBeNull();
   });
 });
 

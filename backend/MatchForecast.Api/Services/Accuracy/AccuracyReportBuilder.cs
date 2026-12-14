@@ -105,7 +105,8 @@ public static class AccuracyReportBuilder
 
     // Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların raporu: tahminler ve sonuçlar okunup Build'e verilir.
     // now: sunucu yerel saati (çağıran TimeProvider'dan verir: clock.GetLocalNow().DateTime).
-    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, DateTime now, CancellationToken ct)
+    // recentCount: Recent listesinin uzunluğu (yönetim raporu 30; ana sayfanın sayfalı listesi dönemin bütün maçlarını ister).
+    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, DateTime now, CancellationToken ct, int recentCount = RecentCount)
     {
         var to = DateOnly.FromDateTime(now);
         var from = to.AddDays(1 - days);
@@ -121,11 +122,11 @@ public static class AccuracyReportBuilder
             .Where(r => ids.Contains(r.FixtureId))
             .ToDictionaryAsync(r => r.FixtureId, ct);
 
-        return Build(forecasts, results, from, to);
+        return Build(forecasts, results, from, to, recentCount);
     }
 
     public static AccuracyReportResponse Build(
-        IReadOnlyList<AccuracyForecast> forecasts, IReadOnlyDictionary<int, MatchResult> results, DateOnly from, DateOnly to)
+        IReadOnlyList<AccuracyForecast> forecasts, IReadOnlyDictionary<int, MatchResult> results, DateOnly from, DateOnly to, int recentCount = RecentCount)
     {
         int pending = 0, voided = 0, excluded = 0;
         var evaluated = new List<Evaluated>();
@@ -196,9 +197,11 @@ public static class AccuracyReportBuilder
             })
             .ToList();
 
+        // Sıra: başlama saati, aynı saatte fikstür numarası (azalan). İkinci anahtar sayfalamanın (AccuracySummaryController.Page) kararlı olması için gerekir: aynı saatte başlayan maçlar her istekte aynı sırada gelir.
         var recent = evaluated
             .OrderByDescending(e => e.Forecast.Kickoff)
-            .Take(RecentCount)
+            .ThenByDescending(e => e.Forecast.FixtureId)
+            .Take(recentCount)
             .Select(e => new AccuracyMatchResponse(
                 e.Forecast.FixtureId, e.Forecast.Kickoff, e.Forecast.League, e.Forecast.HomeTeam, e.Forecast.AwayTeam,
                 $"{e.Result.HomeGoals}-{e.Result.AwayGoals}",

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MatchRecentForm, TeamRecentMatch } from '../types'
 import { getRecentForm } from '../api'
 import { useI18n } from '../i18n/useI18n'
+import TeamTabs from './TeamTabs'
 import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from '../Absences'
 
 /*
@@ -11,6 +12,8 @@ import { FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL_TITLE_KEYS, travelOf } from
 export default function RecentForm({ matchId }: { matchId: number }) {
   const { t, locale } = useI18n()
   const [data, setData] = useState<MatchRecentForm | null>(null)
+  // Telefonda tek takımın maçları (sekme); genişte iki takım yan yana.
+  const [active, setActive] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -39,11 +42,12 @@ export default function RecentForm({ matchId }: { matchId: number }) {
     )
 
   return (
-    <section className="absences recent-form">
+    <section className="absences recent-form" data-section="recent">
       <h3 className="section-title">{t('recentForm.title')}</h3>
+      <TeamTabs teams={[{ name: data.home.team }, { name: data.away.team }]} active={active} onChange={setActive} label={t('absences.teamTabs')} />
       <div className="absences-grid">
-        {[data.home, data.away].map(form => (
-          <div key={form.team} className="absences-team">
+        {[data.home, data.away].map((form, i) => (
+          <div key={form.team} className={`absences-team${i === active ? '' : ' is-inactive'}`}>
             <h4>{form.team}</h4>
             {rows(form.last)}
           </div>
