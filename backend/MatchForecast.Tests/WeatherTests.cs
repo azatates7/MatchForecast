@@ -49,11 +49,11 @@ public class WeatherTests
     }
 
     [Theory]
-    [InlineData(15, 0.5, 0, 10, null, 61, new string[0])]                 // hafif yağmur: zorlu değil
-    [InlineData(-1, 1, 0.7, 10, null, 73, new[] { "snow" })]             // kar
-    [InlineData(20, 2, 0, 15, null, 95, new[] { "storm" })]              // fırtına
-    [InlineData(34, 0, 0, 10, null, 0, new[] { "heat" })]                // aşırı sıcak
-    [InlineData(-7, 0, 0, 42, null, 3, new[] { "wind", "cold" })]        // sert rüzgâr + soğuk
+    [InlineData(15, 0.5, 0, 10, null, 61, new string[0])]                 // Hafif yağmur: zorlu değil
+    [InlineData(-1, 1, 0.7, 10, null, 73, new[] { "snow" })]             // Kar
+    [InlineData(20, 2, 0, 15, null, 95, new[] { "storm" })]              // Fırtına
+    [InlineData(34, 0, 0, 10, null, 0, new[] { "heat" })]                // Aşırı sıcak
+    [InlineData(-7, 0, 0, 42, null, 3, new[] { "wind", "cold" })]        // Sert rüzgâr + soğuk
     public void Conditions_UseThresholds(double temp, double rain, double snow, double wind, double? gusts, int wmo, string[] expected)
     {
         Assert.Equal(expected, OpenMeteoWeatherProvider.Conditions(temp, rain, snow, wind, gusts, wmo, Opt));

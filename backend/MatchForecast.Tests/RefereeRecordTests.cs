@@ -31,11 +31,11 @@ public class RefereeRecordTests
     {
         var fixtures = new[]
         {
-            Fixture(1, 1, 2, 1, 1),   // büyük maç
-            Fixture(2, 16, 1, 0, 2),  // güçlü – zayıf: üst takım (deplasman) kazandı
-            Fixture(3, 7, 15, 1, 0),  // güçlü (listede, 7. sırada) – zayıf (hattın 2 puan üstünde)
-            Fixture(4, 17, 18, 2, 2), // zayıf – zayıf
-            Fixture(5, 5, 8, 3, 1),   // orta – orta
+            Fixture(1, 1, 2, 1, 1),   // Büyük maç
+            Fixture(2, 16, 1, 0, 2),  // Güçlü – zayıf: üst takım (deplasman) kazandı
+            Fixture(3, 7, 15, 1, 0),  // Güçlü (listede, 7. sırada) – zayıf (hattın 2 puan üstünde)
+            Fixture(4, 17, 18, 2, 2), // Zayıf – zayıf
+            Fixture(5, 5, 8, 3, 1),   // Orta – orta
         };
         var discipline = new[]
         {
@@ -108,10 +108,10 @@ public class RefereeRecordTests
     }
 
     [Theory]
-    [InlineData("Trabzonspor", "Inter Turku", RefereeCategories.StrongVsWeak)]   // popüler (zayıf sıralı) – popüler olmayan zayıf
-    [InlineData("Trabzonspor", "Samsunspor", RefereeCategories.BigMatch)]       // iki popüler kulüp de zayıf sıralı
-    [InlineData("Galatasaray", "Inter Turku", RefereeCategories.StrongVsWeak)]  // popüler (orta) – popüler olmayan zayıf
-    [InlineData("Galatasaray", "Trabzonspor", RefereeCategories.AverageVsWeak)] // biri orta: düzeltme yok
+    [InlineData("Trabzonspor", "Inter Turku", RefereeCategories.StrongVsWeak)]   // Popüler (zayıf sıralı) – popüler olmayan zayıf
+    [InlineData("Trabzonspor", "Samsunspor", RefereeCategories.BigMatch)]       // İki popüler kulüp de zayıf sıralı
+    [InlineData("Galatasaray", "Inter Turku", RefereeCategories.StrongVsWeak)]  // Popüler (orta) – popüler olmayan zayıf
+    [InlineData("Galatasaray", "Trabzonspor", RefereeCategories.AverageVsWeak)] // Biri orta: düzeltme yok
     [InlineData("Arsenal", "Galatasaray", RefereeCategories.StrongVsAverage)]
     public void Category_InEuropeanCup_LiftsPopularLeagueClubs(string home, string away, string category)
     {

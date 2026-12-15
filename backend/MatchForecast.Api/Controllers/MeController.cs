@@ -20,7 +20,7 @@ namespace MatchForecast.Api.Controllers;
 public sealed class MeController(AppDbContext db, AuthService auth) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<MeResponse>> Get(CancellationToken ct)
+    public async Task<ActionResult<MeResponse>> Get(CancellationToken cancellationToken)
     {
         var userName = User.FindFirst(JwtTokenService.NameClaimType)?.Value ?? string.Empty;
         var roles = User.FindAll(JwtTokenService.RoleClaimType).Select(x => x.Value).ToList();
@@ -35,7 +35,7 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
         if (int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
             var row = await db.Users.AsNoTracking().Where(x => x.Id == id)
-                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, HasPassword = x.PasswordHash != null }).FirstOrDefaultAsync(ct);
+                .Select(x => new { x.DisplayName, x.Email, x.TwoFactorEnabled, x.CreatedAt, HasPassword = x.PasswordHash != null }).FirstOrDefaultAsync(cancellationToken);
             displayName = row?.DisplayName;
             // "Hesabım" bilgileri yalnızca üyeye; misafir ortak hesaptır. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (ilk kayıt anı FirstCreatedAt kullanıcıya gösterilmez: hesap yepyeni görünür).
             if (row is not null && !roles.Contains(RoleNames.Guest))
@@ -47,7 +47,7 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
             email = roles.Contains(RoleNames.Guest) || string.IsNullOrWhiteSpace(row?.Email) ? null : row.Email;
             // Admin rolü token'dan çıkarıldığı için (AuthService) veritabanından bakılır: doğrudan veya grup üzerinden Admin.
             twoFactorRequired = row is { TwoFactorEnabled: false }
-                && await db.Users.Where(x => x.Id == id).AnyAsync(AdminGuard.IsAdmin, ct);
+                && await db.Users.Where(x => x.Id == id).AnyAsync(AdminGuard.IsAdmin, cancellationToken);
         }
 
         var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueKey(GuestAccess.IsAbroad(HttpContext)) : null;
@@ -63,16 +63,16 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
     /// Hatalı mevcut şifre giriş kilidi sayacına eklenir ve IP başına giriş isteği sınırı uygulanır.
     /// </remarks>
     /// <param name="request">Mevcut ve yeni şifre</param>
-    /// <param name="ct">İptal belirteci</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>Yeni token çifti ya da 400 ve hata metni</returns>
     [HttpPost("password")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
+    public async Task<ActionResult<TokenResponse>> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Hesap bulunamadı.", "Account not found."));
 
-        var (token, error) = await auth.ChangePasswordAsync(id, request.CurrentPassword, request.NewPassword, ct);
+        var (token, error) = await auth.ChangePasswordAsync(id, request.CurrentPassword, request.NewPassword, cancellationToken);
         if (token is null)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
 
@@ -85,15 +85,15 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
     /// <remarks>
     /// Aynı e-postayla yeniden kayıt hesabı geri açar. Misafir ve son aktif Admin silinemez (400).
     /// </remarks>
-    /// <param name="ct">İptal belirteci</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>204 ya da 400 ve hata metni</returns>
     [HttpDelete]
-    public async Task<IActionResult> Delete(CancellationToken ct)
+    public async Task<IActionResult> Delete(CancellationToken cancellationToken)
     {
         if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Hesap bulunamadı.", "Account not found."));
 
-        if (await auth.DeleteAccountAsync(id, ct) is { } error)
+        if (await auth.DeleteAccountAsync(id, cancellationToken) is { } error)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
 
         return NoContent();

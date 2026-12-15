@@ -40,7 +40,7 @@ public static class RateLimitingRegistration
                 "global", rateLimit.CacheClearPermitLimit, TimeSpan.FromMinutes(rateLimit.CacheClearWindowMinutes)));
 
             // Frontend (api.ts) hata mesajını ProblemDetails "detail" alanından okuduğu için 429 da aynı formatta döner.
-            o.OnRejected = (ctx, ct) =>
+            o.OnRejected = (ctx, cancellationToken) =>
             {
                 var http = ctx.HttpContext;
                 var policy = http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;

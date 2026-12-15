@@ -37,8 +37,8 @@ public class MatchEventsTests
             Ev(45, 1, 159, "Var", "Goal cancelled", 31, "K. Sessa"),
             Ev(70, null, 159, "Goal", "Missed Penalty", 32, "F. Reese"),
             Ev(80, null, 159, "Card", "Second Yellow card", 30, "N. Codjo-Evora"),
-            Ev(120, null, 157, "Goal", "Penalty", 9, "H. Kane", comments: "Penalty Shootout"), // atışlar dahil değil
-            Ev(50, null, 999, "Card", "Yellow Card", 1, "Bilinmeyen takım"));                     // eşleşmeyen takım atlanır
+            Ev(120, null, 157, "Goal", "Penalty", 9, "H. Kane", comments: "Penalty Shootout"), // Atışlar dahil değil
+            Ev(50, null, 999, "Card", "Yellow Card", 1, "Bilinmeyen takım"));                     // Eşleşmeyen takım atlanır
 
         var events = ApiFootballOddsProvider.ParseEvents(root, Match, []);
 
@@ -75,8 +75,8 @@ public class MatchEventsTests
     }
 
     [Theory]
-    [InlineData(1, 1, "1-1")] // güncel skor 1-1: kendi kalesine gol rakibe yazılmış
-    [InlineData(2, 0, "2-0")] // güncel skor 2-0: API golü atan takımın lehine saymış
+    [InlineData(1, 1, "1-1")] // Güncel skor 1-1: kendi kalesine gol rakibe yazılmış
+    [InlineData(2, 0, "2-0")] // Güncel skor 2-0: API golü atan takımın lehine saymış
     public void OwnGoal_Direction_FollowsCurrentScore(int home, int away, string expected)
     {
         var root = Response(

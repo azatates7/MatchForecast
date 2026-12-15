@@ -14,10 +14,10 @@ key="${SONAR_PROJECT_KEY:-azatates7_MatchForecast}"
 
 dotnet tool update --global dotnet-sonarscanner >/dev/null
 export PATH="$PATH:$HOME/.dotnet/tools"
-rm -rf backend/MatchForecast.Tests/TestResults   # eski kapsama raporları karışmasın
+rm -rf backend/MatchForecast.Tests/TestResults   # Eski kapsama raporları karışmasın
 
 # Frontend (TypeScript / CSS) varsayılan olarak taranmaz: JS/TS analizi için tarayıcı ayrıca ~1 GB'lık bir Node.js süreci
-# açar; 2 GB'lık sunucuda (canlı konteynerlerle birlikte) bellek bitiyor ve analiz 5 dakika bekleyip düşüyor.
+# Açar; 2 GB'lık sunucuda (canlı konteynerlerle birlikte) bellek bitiyor ve analiz 5 dakika bekleyip düşüyor.
 # Belleği yeterli bir makinede frontend'i de taramak için: SONAR_FRONTEND=1 ./scripts/sonar.sh
 # Not: her analiz öncekinin yerine geçer; frontend'li ve frontend'siz analiz karıştırılırsa TS bulguları gidip gelir.
 exclusions="**/Migrations/**,**/node_modules/**,**/dist/**,**/.angular/**,**/bin/**,**/obj/**,**/public/icons/**"

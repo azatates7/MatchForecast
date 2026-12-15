@@ -23,9 +23,9 @@ public class CoachLineupsTests
     }
 
     [Theory]
-    [InlineData("A. Schreuder", "Alfred Schreuder", "Alfred Schreuder")]   // kısaltma, kayıt aynı kişi: tam ad
-    [InlineData("A. Schreuder", "Emre Belozoglu", "A. Schreuder")]         // kayıt eski hoca: resmi 11 kalır
-    [InlineData(null, "Emre Belozoglu", "Emre Belozoglu")]                 // resmi 11 yok: kayıt
+    [InlineData("A. Schreuder", "Alfred Schreuder", "Alfred Schreuder")]   // Kısaltma, kayıt aynı kişi: tam ad
+    [InlineData("A. Schreuder", "Emre Belozoglu", "A. Schreuder")]         // Kayıt eski hoca: resmi 11 kalır
+    [InlineData(null, "Emre Belozoglu", "Emre Belozoglu")]                 // Resmi 11 yok: kayıt
     [InlineData("A. Schreuder", null, "A. Schreuder")]
     public void Prefer_KeepsLineupCoach_UnlessRegisteredExpandsSameSurname(string? lineup, string? registered, string? expected) =>
         Assert.Equal(expected, CoachLineups.Prefer(lineup, registered));
@@ -36,7 +36,7 @@ public class CoachLineupsTests
         IReadOnlyList<TeamLineup> last = [Lineup("Kayserispor", "Sinan Kaloğlu"), Lineup("Fenerbahçe", "Emre Belözoğlu")];
 
         Assert.Equal("Emre Belözoğlu", CoachLineups.ForTeam(last, "Fenerbahçe"));
-        Assert.Null(CoachLineups.ForTeam(last, "Fenerbahce")); // ad tutmazsa sıraya güvenilmez
+        Assert.Null(CoachLineups.ForTeam(last, "Fenerbahce")); // Ad tutmazsa sıraya güvenilmez
         Assert.Null(CoachLineups.ForTeam([], "Fenerbahçe"));
     }
 }

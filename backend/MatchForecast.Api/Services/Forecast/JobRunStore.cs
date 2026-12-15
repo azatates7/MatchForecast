@@ -37,13 +37,13 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
         }
     }
 
-    public async Task<IReadOnlyList<DailyForecastRunResponse>> RecentAsync(string job, int count, CancellationToken ct)
+    public async Task<IReadOnlyList<DailyForecastRunResponse>> RecentAsync(string job, int count, CancellationToken cancellationToken)
     {
         var rows = await db.JobRunDetails.AsNoTracking()
             .Where(x => x.Job == job)
             .OrderByDescending(x => x.StartedAt)
             .Take(count)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return rows.Select(x => new DailyForecastRunResponse(
             FromIstanbul(x.StartedAt), FromIstanbul(x.FinishedAt), x.Force, x.TriggeredBy,
@@ -54,7 +54,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
      * "Günün popüler maçları": day gününde (İstanbul saati) başlayan SON gece analizi çalışmasının hazırladığı maçlar.
      * O gün çalışma yoksa boş. Fail-open: okunamazsa boş liste (liste filtresi boş görünür, uygulama çalışmaya devam eder).
      */
-    public async Task<IReadOnlyList<int>> LatestPickedAsync(DateOnly day, CancellationToken ct)
+    public async Task<IReadOnlyList<int>> LatestPickedAsync(DateOnly day, CancellationToken cancellationToken)
     {
         try
         {
@@ -65,7 +65,7 @@ public sealed class JobRunStore(AppDbContext db, ILogger<JobRunStore> logger)
                 .Where(x => x.Job == JobRunNames.DailyForecasts && x.StartedAt >= from && x.StartedAt < to)
                 .OrderByDescending(x => x.StartedAt)
                 .Select(x => x.FixtureIds)
-                .FirstOrDefaultAsync(ct) ?? [];
+                .FirstOrDefaultAsync(cancellationToken) ?? [];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

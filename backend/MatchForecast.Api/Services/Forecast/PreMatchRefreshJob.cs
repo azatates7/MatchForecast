@@ -21,9 +21,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Zaman: maça Forecast:PreMatchMinutes (60) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 60-55 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
  * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
  * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
- * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈60 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk)
- *   kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir;
- *   mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
+ * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈60 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk) kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir; mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
  * - Yenileme: eksik oyuncu önbelleği silinmez, Google araması tekrarlanmaz (kadroda olmayan oyuncu zaten oynamaz).
  *   Tahmin refresh=true ile resmi 11'le üretilir; sonuç önbelleğe ve veritabanına yazılır (✓ geri gelir).
  *   Not: eksik oyuncu önbelleği (Absences:CacheMinutes) o sırada dolmuşsa tahmin üretimi aramayı yine yapar.
@@ -78,19 +76,19 @@ public sealed class PreMatchRefreshJob(
         match.Kickoff - now <= LastLineupCheckLead;
 
     [AutomaticRetry(Attempts = 0)]
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
         var opt = options.Value;
         if (!opt.PreMatchRefresh)
             return;
 
-        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
+        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, cancellationToken);
         if (!running.Acquired)
             return;
 
         try
         {
-            await RefreshDueAsync(opt, ct);
+            await RefreshDueAsync(opt, cancellationToken);
         }
         finally
         {
@@ -98,17 +96,17 @@ public sealed class PreMatchRefreshJob(
         }
     }
 
-    private async Task RefreshDueAsync(ForecastOptions opt, CancellationToken ct)
+    private async Task RefreshDueAsync(ForecastOptions opt, CancellationToken cancellationToken)
     {
         var started = clock.GetLocalNow();
-        var due = await DueMatchesAsync(started, opt.PreMatchMinutes, ct);
+        var due = await DueMatchesAsync(started, opt.PreMatchMinutes, cancellationToken);
         if (due.Count == 0)
             return;
 
         // Günlük AI çağrı sınırı (Ai:DailyCallLimit) dolduysa maç öncesi yenileme de yapılmaz; hazır tahminler değişmeden kalır.
         await using (var limitScope = scopes.CreateAsyncScope())
         {
-            if (await limitScope.ServiceProvider.GetRequiredService<ForecastService>().DailyCallLimitReachedAsync(ct))
+            if (await limitScope.ServiceProvider.GetRequiredService<ForecastService>().DailyCallLimitReachedAsync(cancellationToken))
             {
                 if (logger.IsEnabled(LogLevel.Information))
                     logger.LogInformation("Pre-match refresh skipped: daily AI call limit reached ({Total} matches due).", due.Count);
@@ -121,7 +119,7 @@ public sealed class PreMatchRefreshJob(
         var failed = new ConcurrentBag<string>();
         var changed = new ConcurrentBag<ForecastResult>();
         await Parallel.ForEachAsync(due,
-            new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(opt.PreMatchParallelism, 1, 4), CancellationToken = ct },
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(opt.PreMatchParallelism, 1, 4), CancellationToken = cancellationToken },
             async (match, token) =>
             {
                 var name = $"{match.HomeTeam} – {match.AwayTeam}";
@@ -141,7 +139,7 @@ public sealed class PreMatchRefreshJob(
                 }
             });
 
-        await NotifyChangedAsync(changed, ct);
+        await NotifyChangedAsync(changed, cancellationToken);
 
         var run = new DailyForecastRunResponse(started, clock.GetLocalNow(), true, null, due.Count, generated, 0, failed.ToList());
         await runs.AddAsync(JobRunNames.PreMatch, run);
@@ -151,12 +149,11 @@ public sealed class PreMatchRefreshJob(
     /*
      * Aday: forecasts tablosunda başlama saati yakın olan kayıtlar (geniş pencere; kayıttaki saat eskimiş olabilir).
      * Kesin karar maçın güncel bilgisine (API-Football, önbellekli) göre IsDue ile verilir.
-     * - İlk bakış (30 dk'dan fazla kala): FirstCheckKey alınabildiyse (SET NX, maç başına bir kez) resmi 11'e bakılır;
-     *   alınamadıysa (zaten bakıldı) API'ye sorulmadan atlanır.
+     * - İlk bakış (30 dk'dan fazla kala): FirstCheckKey alınabildiyse (SET NX, maç başına bir kez) resmi 11'e bakılır; alınamadıysa (zaten bakıldı) API'ye sorulmadan atlanır.
      * - Son bakış (≤ 30 dk): önce DoneKey alınır (işlenmiş maç API'ye sorulmaz), sonra resmi 11'e bakılır.
      * Resmi 11 varsa DoneKey ile işaretlenip listeye alınır; son bakışta da yoksa işaretlenir ama listeye alınmaz.
      */
-    private async Task<IReadOnlyList<MatchSummary>> DueMatchesAsync(DateTimeOffset now, int preMatchMinutes, CancellationToken ct)
+    private async Task<IReadOnlyList<MatchSummary>> DueMatchesAsync(DateTimeOffset now, int preMatchMinutes, CancellationToken cancellationToken)
     {
         var local = TimeZoneInfo.ConvertTime(now, IstanbulTime.Zone).DateTime;
         var from = local.AddHours(-1);
@@ -164,31 +161,31 @@ public sealed class PreMatchRefreshJob(
         var ids = await db.Forecasts.AsNoTracking()
             .Where(f => f.Kickoff >= from && f.Kickoff <= to)
             .Select(f => f.FixtureId)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var due = new List<MatchSummary>();
         foreach (var id in ids.Distinct())
         {
             try
             {
-                if (await odds.GetMatchAsync(id, ct) is not { } match || !IsDue(match, now, preMatchMinutes))
+                if (await odds.GetMatchAsync(id, cancellationToken) is not { } match || !IsDue(match, now, preMatchMinutes))
                     continue;
 
                 if (!IsLastLineupCheck(match, now))
                 {
-                    if (!(await locks.AcquireAsync(FirstCheckKey(id), DoneTtl, failOpen: false, ct)).Acquired)
+                    if (!(await locks.AcquireAsync(FirstCheckKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
                         continue;
 
-                    if (await LineupsReadyAsync(id, ct) && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
+                    if (await LineupsReadyAsync(id, cancellationToken) && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
                         due.Add(match);
 
                     continue;
                 }
 
-                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
+                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
                     continue;
 
-                if (await LineupsReadyAsync(id, ct))
+                if (await LineupsReadyAsync(id, cancellationToken))
                     due.Add(match);
                 else
                     logger.LogInformation("Pre-match refresh: no official lineups for fixture {Id} at the last check; skipped (no search).", id);
@@ -203,11 +200,11 @@ public sealed class PreMatchRefreshJob(
     }
 
     // İki takımın resmi 11'i açıklandı mı. Hata false sayılır (ilk bakışta son bakışa kalır, son bakışta yenileme yapılmaz).
-    private async Task<bool> LineupsReadyAsync(int fixtureId, CancellationToken ct)
+    private async Task<bool> LineupsReadyAsync(int fixtureId, CancellationToken cancellationToken)
     {
         try
         {
-            return (await odds.GetLineupsAsync(fixtureId, ct))?.Count >= 2;
+            return (await odds.GetLineupsAsync(fixtureId, cancellationToken))?.Count >= 2;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -218,7 +215,7 @@ public sealed class PreMatchRefreshJob(
     }
 
     // Tahmini değişen maçların favorileyenlerine bildirim; hata yenilemeyi bozmaz (Warning loglanır).
-    private async Task NotifyChangedAsync(IReadOnlyCollection<ForecastResult> changed, CancellationToken ct)
+    private async Task NotifyChangedAsync(IReadOnlyCollection<ForecastResult> changed, CancellationToken cancellationToken)
     {
         foreach (var result in changed)
         {
@@ -228,7 +225,7 @@ public sealed class PreMatchRefreshJob(
                 var services = scope.ServiceProvider;
                 await FavoriteNotificationWorker.NotifyForecastChangedAsync(services.GetRequiredService<AppDbContext>(),
                     services.GetRequiredService<PushNotifier>(), result.Match,
-                    lang => ForecastChange.Message(result.Match, result.Previous!, result.Outcomes, lang), ct);
+                    lang => ForecastChange.Message(result.Match, result.Previous!, result.Outcomes, lang), cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

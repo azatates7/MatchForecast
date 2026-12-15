@@ -30,23 +30,23 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
         p.RolePermissions.Select(rp => rp.RoleId).OrderBy(x => x).ToList());
 
     [HttpGet]
-    public async Task<ActionResult<List<PermissionResponse>>> GetAll(CancellationToken ct) =>
-        await db.Permissions.AsNoTracking().OrderBy(x => x.Key).Select(ToResponse).ToListAsync(ct);
+    public async Task<ActionResult<List<PermissionResponse>>> GetAll(CancellationToken cancellationToken) =>
+        await db.Permissions.AsNoTracking().OrderBy(x => x.Key).Select(ToResponse).ToListAsync(cancellationToken);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<PermissionResponse>> Get(int id, CancellationToken ct)
+    public async Task<ActionResult<PermissionResponse>> Get(int id, CancellationToken cancellationToken)
     {
-        var permission = await db.Permissions.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+        var permission = await db.Permissions.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(cancellationToken);
 
         return permission is null ? NotFound() : permission;
     }
 
     [RequirePermission(PermissionKeys.PermissionsManage)]
     [HttpPost]
-    public async Task<ActionResult<PermissionResponse>> Create(CreatePermissionRequest request, CancellationToken ct)
+    public async Task<ActionResult<PermissionResponse>> Create(CreatePermissionRequest request, CancellationToken cancellationToken)
     {
         var key = Normalize(request.Key);
-        if (await db.Permissions.AnyAsync(x => x.Key == key, ct))
+        if (await db.Permissions.AnyAsync(x => x.Key == key, cancellationToken))
             return DuplicateKey();
 
         var permission = new Permission
@@ -57,18 +57,18 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
             Description = request.Description
         };
         db.Permissions.Add(permission);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        var response = await db.Permissions.AsNoTracking().Where(x => x.Id == permission.Id).Select(ToResponse).FirstAsync(ct);
+        var response = await db.Permissions.AsNoTracking().Where(x => x.Id == permission.Id).Select(ToResponse).FirstAsync(cancellationToken);
 
         return CreatedAtAction(nameof(Get), new { id = permission.Id }, response);
     }
 
     [RequirePermission(PermissionKeys.PermissionsManage)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, UpdatePermissionRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, UpdatePermissionRequest request, CancellationToken cancellationToken)
     {
-        var permission = await db.Permissions.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var permission = await db.Permissions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (permission is null)
             return NotFound();
 
@@ -79,7 +79,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
                     "Sistem yetkilerinin anahtarı değiştirilemez; kod bu anahtarı kontrol ediyor.",
                     "The key of a system permission cannot be changed; the code checks this key."));
 
-            if (await db.Permissions.AnyAsync(x => x.Key == key, ct))
+            if (await db.Permissions.AnyAsync(x => x.Key == key, cancellationToken))
                 return DuplicateKey();
 
             permission.Key = key;
@@ -89,7 +89,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
         permission.NameEn = request.NameEn.Trim();
         permission.Description = request.Description;
         permission.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -97,10 +97,10 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
     // Rollere yapılmış atamaları da (cascade) silinir; token'larda bir sonraki yenilemeye kadar kalır.
     [RequirePermission(PermissionKeys.PermissionsManage)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         // Atamalar yüklenir ki takip edilen kayıtlar da silinsin (DB'de FK cascade zaten var).
-        var permission = await db.Permissions.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var permission = await db.Permissions.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (permission is null)
             return NotFound();
 
@@ -109,7 +109,7 @@ public sealed class PermissionsController(AppDbContext db, TimeProvider clock) :
                 "Sistem yetkileri silinemez.", "System permissions cannot be deleted."));
 
         db.Permissions.Remove(permission);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }

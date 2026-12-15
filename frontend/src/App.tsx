@@ -737,7 +737,7 @@ export default function App() {
                 aria-pressed={pickedFilter}
                 title={t('matches.pickedHint')}
                 onClick={() => {
-                  if (!isAdmin && pickedFilter) return // üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+                  if (!isAdmin && pickedFilter) return // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
                   setOnlyPicked(isAdmin ? !pickedFilter : true)
                   setOnlyFavorites(false)
                 }}

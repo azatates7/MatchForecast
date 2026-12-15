@@ -98,8 +98,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         setState(s => ({ ...s, loading: false }))
       }
     } catch (e) {
-      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır;
-      // aynı e-postayla kayıt hesabı geri açar.
+      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır; aynı e-postayla kayıt hesabı geri açar.
       const deleted = deletedAccountOf(e)
       if (deleted) {
         setUserName(deleted.userName)

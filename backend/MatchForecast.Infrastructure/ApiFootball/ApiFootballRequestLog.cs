@@ -85,7 +85,7 @@ public sealed class ApiFootballRequestLogWriter(ApiFootballRequestLog log, IServ
         }
     }
 
-    private async Task FlushAsync(List<ApiFootballRequest> batch, CancellationToken ct)
+    private async Task FlushAsync(List<ApiFootballRequest> batch, CancellationToken cancellationToken)
     {
         if (batch.Count == 0)
             return;
@@ -95,14 +95,14 @@ public sealed class ApiFootballRequestLogWriter(ApiFootballRequestLog log, IServ
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.ApiFootballRequests.AddRange(batch);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
 
             if (DateTime.Now - _lastCleanup > TimeSpan.FromDays(1))
             {
                 _lastCleanup = DateTime.Now;
                 var cutoff = DateTime.Now.AddDays(-ApiFootballRequestLog.RetentionDays);
                 var old = db.ApiFootballRequests.Where(x => x.CreatedAt < cutoff);
-                var deleted = db.Database.IsRelational() ? await old.ExecuteDeleteAsync(ct) : 0;
+                var deleted = db.Database.IsRelational() ? await old.ExecuteDeleteAsync(cancellationToken) : 0;
                 if (deleted > 0)
                     logger.LogInformation("{Count} API-Football request logs older than {Days} days deleted.", deleted, ApiFootballRequestLog.RetentionDays);
             }

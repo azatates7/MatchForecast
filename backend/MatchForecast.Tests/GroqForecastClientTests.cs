@@ -112,10 +112,10 @@ public class GroqForecastClientTests
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder, Action<HttpRequestMessage, string>? capture) : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (capture is not null)
-                capture(request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+                capture(request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
 
             return responder(request);
         }

@@ -25,22 +25,21 @@ public interface IMatchResultProvider
     /// En fazla 20 maçın güncel durumunu ve skorunu tek istekte döndürür.
     /// Sağlayıcıda bulunamayan maç listede olmaz.
     /// </summary>
-    Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct);
+    Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken cancellationToken);
 }
 
 /*
  * API-Football fixtures?ids=1-2-3 (en fazla 20 id). Fikstür listesini sağlayan IOddsProvider'dan ayrı bir arayüzdür.
  * Skor kaynağı score.fulltime / score.halftime: uzatmalı (AET) ve penaltılı (PEN) maçlarda da 90 dakikanın skorudur;
  * "goals" alanı uzatma gollerini de içerdiği için kullanılmaz.
- * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" dizisi de gelir (ek istek yok). İstatistik tüm maçı kapsar;
- * uzatmalı maçlarda 90 dakikaya ayrılamadığı için kullanılmaz (null).
+ * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" dizisi de gelir (ek istek yok). İstatistik tüm maçı kapsar; uzatmalı maçlarda 90 dakikaya ayrılamadığı için kullanılmaz (null).
  */
 public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProviderOptions> options, ILogger<ApiFootballResultProvider> logger)
     : IMatchResultProvider
 {
     public const int MaxIdsPerRequest = 20;
 
-    public async Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct)
+    public async Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken cancellationToken)
     {
         if (fixtureIds.Count == 0)
             return [];
@@ -48,12 +47,12 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
         if (fixtureIds.Count > MaxIdsPerRequest)
             throw new ArgumentException($"API-Football accepts at most {MaxIdsPerRequest} ids per request.", nameof(fixtureIds));
 
-        var tz = Uri.EscapeDataString(options.Value.Timezone);
-        using var res = await http.GetAsync($"fixtures?ids={string.Join('-', fixtureIds)}&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(options.Value.Timezone);
+        using var res = await http.GetAsync($"fixtures?ids={string.Join('-', fixtureIds)}&timezone={timeZone}", cancellationToken);
         if (!res.IsSuccessStatusCode)
             throw new HttpRequestException($"API-Football returned HTTP {(int)res.StatusCode} for results.", null, res.StatusCode);
 
-        using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
 
         // Hatalar (kota, plan kısıtı) 200 ile "errors" alanında döner.
         if (doc.RootElement.TryGetProperty("errors", out var errors)
@@ -124,7 +123,7 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
                 }
             }
 
-            return null; // takımın istatistiği var ama sarı kart satırı yok
+            return null; // Takımın istatistiği var ama sarı kart satırı yok
         }
 
         return null;

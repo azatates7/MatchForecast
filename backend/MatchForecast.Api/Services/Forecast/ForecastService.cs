@@ -69,17 +69,17 @@ public sealed class ForecastService(
 
     public static string FixtureLockKey(int fixtureId) => CacheKeys.ForecastLock(fixtureId);
 
-    private async Task<FixtureLock> LockFixtureAsync(int fixtureId, CancellationToken ct)
+    private async Task<FixtureLock> LockFixtureAsync(int fixtureId, CancellationToken cancellationToken)
     {
         var gate = FixtureLocks[(fixtureId & int.MaxValue) % FixtureLocks.Length];
-        await gate.WaitAsync(ct);
+        await gate.WaitAsync(cancellationToken);
         try
         {
             var key = FixtureLockKey(fixtureId);
             var waitUntil = _clock.GetUtcNow() + FixtureLockTtl;
             while (true)
             {
-                var lease = await _locks.AcquireAsync(key, FixtureLockTtl, failOpen: true, ct);
+                var lease = await _locks.AcquireAsync(key, FixtureLockTtl, failOpen: true, cancellationToken);
                 if (lease.Acquired)
                     return new FixtureLock(_locks, key, lease, gate);
 
@@ -91,7 +91,7 @@ public sealed class ForecastService(
                     return new FixtureLock(_locks, key, LockLease.Unlocked, gate);
                 }
 
-                await Task.Delay(FixtureLockPoll, ct);
+                await Task.Delay(FixtureLockPoll, cancellationToken);
             }
         }
         catch
@@ -124,17 +124,17 @@ public sealed class ForecastService(
     };
 
     // Yalnızca kullanıcı isteği (MatchesController) çağırır: kayıtlı tahmin varsa o döner (useSaved), AI çağrılmaz.
-    public async Task<IReadOnlyList<ForecastResult>> GetPopularForecastsAsync(DateOnly date, int count, bool refresh, CancellationToken ct,
+    public async Task<IReadOnlyList<ForecastResult>> GetPopularForecastsAsync(DateOnly date, int count, bool refresh, CancellationToken cancellationToken,
         string? initiatedBy = null)
     {
-        var popularMatches = await odds.GetPopularMatchesAsync(date, count, ct);
+        var popularMatches = await odds.GetPopularMatchesAsync(date, count, cancellationToken);
         var results = new List<ForecastResult>();
 
         foreach (var match in popularMatches)
         {
             try
             {
-                var forecast = await GetForecastAsync(match.Id, refresh, ct, initiatedBy, useSaved: true);
+                var forecast = await GetForecastAsync(match.Id, refresh, cancellationToken, initiatedBy, useSaved: true);
                 results.Add(forecast);
             }
             catch (Exception ex)
@@ -154,7 +154,7 @@ public sealed class ForecastService(
     /// </summary>
     /// <param name="fixtureId">Maç numarası.</param>
     /// <param name="refresh">true: önbellek atlanır, tahmin yeniden üretilir.</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <param name="initiatedBy">
     /// İşlem kaydına (forecast_requests) yazılan başlatan: kullanıcı adı ya da iş adı (ForecastInitiators).
     /// Yalnızca tahmin üretilirse kullanılır; önbellekten dönen cevap işlem sayılmaz.
@@ -168,19 +168,19 @@ public sealed class ForecastService(
     /// İşler false bırakır; onlar yalnızca tahmini (ve maç öncesi yenilemede eksik oyuncu aramasını) yeniler. Canlı akış anahtarlarına (istatistik, olaylar, oyuncu puanları) dokunulmaz.
     /// </param>
     /// <returns>Tahmin (hakem fotoğrafı eklenmiş)</returns>
-    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null,
+    public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken cancellationToken, string? initiatedBy = null,
         bool useSaved = false, bool freshInputs = false) =>
-        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, initiatedBy, useSaved, freshInputs, ct), ct);
+        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, initiatedBy, useSaved, freshInputs, cancellationToken), cancellationToken);
 
     /*
      * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
      */
-    private async Task<ForecastResult> WithRefereePhotoAsync(ForecastResult result, CancellationToken ct)
+    private async Task<ForecastResult> WithRefereePhotoAsync(ForecastResult result, CancellationToken cancellationToken)
     {
         if (refereePhotos is null || result.Absences?.Referee is not { Photo: null } referee)
             return result;
 
-        var photo = await refereePhotos.GetAsync(referee.Name, ct);
+        var photo = await refereePhotos.GetAsync(referee.Name, cancellationToken);
 
         return photo is null
             ? result
@@ -188,7 +188,7 @@ public sealed class ForecastService(
     }
 
     private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, string? initiatedBy, bool useSaved,
-        bool freshInputs, CancellationToken ct)
+        bool freshInputs, CancellationToken cancellationToken)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -200,21 +200,20 @@ public sealed class ForecastService(
         if (!refresh)
         {
             /*
-             * Kayıtlı tahmin önbelleğe geri yazılmaz: gece işi önbelleğe bakarak (force=false) maç günü yeniden üretir;
-             * yazılsaydı o maçı atlardı. Kapanmış maçta (bitti, 60. dk geçti) önbellekteki gibi gösterilmez.
+             * Kayıtlı tahmin önbelleğe geri yazılmaz: gece işi önbelleğe bakarak (force=false) maç günü yeniden üretir; yazılsaydı o maçı atlardı. Kapanmış maçta (bitti, 60. dk geçti) önbellekteki gibi gösterilmez.
              */
             var fromCache = await cache.GetAsync<ForecastResult>(key);
-            var cached = fromCache ?? (useSaved ? await LoadSavedAsync(fixtureId, ct) : null);
+            var cached = fromCache ?? (useSaved ? await LoadSavedAsync(fixtureId, cancellationToken) : null);
             if (cached is not null)
             {
-                await EnsureOpenAsync(cached.Match, ct);
+                await EnsureOpenAsync(cached.Match, cancellationToken);
                 AppMetrics.ForecastServed(fromCache is not null ? AppMetrics.FromCache : AppMetrics.FromSaved);
 
-                return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
+                return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), cancellationToken), initiatedBy);
             }
         }
 
-        var fixtureLock = await LockFixtureAsync(fixtureId, ct);
+        var fixtureLock = await LockFixtureAsync(fixtureId, cancellationToken);
         try
         {
             // Kilit beklenirken başka bir istek (ör. ön ısıtma) aynı tahmini üretip cache'e yazmış olabilir.
@@ -223,10 +222,10 @@ public sealed class ForecastService(
                 var cached = await cache.GetAsync<ForecastResult>(key);
                 if (cached is not null)
                 {
-                    await EnsureOpenAsync(cached.Match, ct);
+                    await EnsureOpenAsync(cached.Match, cancellationToken);
                     AppMetrics.ForecastServed(AppMetrics.FromCache);
 
-                    return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), ct), initiatedBy);
+                    return await ViewedAsync(await WithFullCoachNamesAsync(WithSquadValues(cached), cancellationToken), initiatedBy);
                 }
             }
 
@@ -235,7 +234,7 @@ public sealed class ForecastService(
             if (evictInputs)
                 await EvictMatchInputsAsync(fixtureId);
 
-            var generated = await GenerateAsync(fixtureId, key, initiatedBy, evictInputs, ct);
+            var generated = await GenerateAsync(fixtureId, key, initiatedBy, evictInputs, cancellationToken);
             AppMetrics.ForecastServed(AppMetrics.Generated);
 
             return generated;
@@ -299,7 +298,7 @@ public sealed class ForecastService(
     /*
      * Önbellekteki tahmin dönmeden önce maçın analize kapanıp kapanmadığı kontrol edilir. Kayıttaki maç bilgisi üretim anının kopyasıdır; başlama saatinin üzerinden 60 dakika geçmediyse kapanamaz (ek istek yok). Geçtiyse güncel durum fikstürden alınır (canlıda 1 dk önbellekli); alınamazsa tahmin döner (fail-open).
      */
-    private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken ct)
+    private async Task EnsureOpenAsync(MatchSummary cachedMatch, CancellationToken cancellationToken)
     {
         var now = _clock.GetLocalNow();
         if (ClosedReason(cachedMatch, now) is { } known)
@@ -311,7 +310,7 @@ public sealed class ForecastService(
         MatchSummary? current;
         try
         {
-            current = await odds.GetMatchAsync(cachedMatch.Id, ct);
+            current = await odds.GetMatchAsync(cachedMatch.Id, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -324,14 +323,14 @@ public sealed class ForecastService(
     }
 
     // Ana sayfa (öne çıkan maçlar): önbellekteki ya da kayıtlı tahmin (olasılıklar, yayıncı). AI çağrılmaz; tahmin yoksa null.
-    public async Task<ForecastResult?> GetStoredForecastAsync(int fixtureId, CancellationToken ct) =>
-        await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, ct);
+    public async Task<ForecastResult?> GetStoredForecastAsync(int fixtureId, CancellationToken cancellationToken) =>
+        await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, cancellationToken);
 
     /*
      * Günlük AI çağrı sınırına (Ai:DailyCallLimit; 0 = sınırsız) ulaşıldı mı: bugün ai_usages'a yazılan çağrı sayısı (araştırma + tahmin + ikinci yarı, başarısızlar dahil).
      * Sayı veritabanından okunur (paneldeki "Çağrı" ile aynı; Redis sıfırlansa da kaybolmaz). Okunamazsa sınır yok sayılır (fail-open).
      */
-    public async Task<bool> DailyCallLimitReachedAsync(CancellationToken ct)
+    public async Task<bool> DailyCallLimitReachedAsync(CancellationToken cancellationToken)
     {
         var limit = aiOptions.Value.DailyCallLimit;
         if (limit <= 0)
@@ -339,7 +338,7 @@ public sealed class ForecastService(
 
         try
         {
-            return await usageStore.CallsTodayAsync(ct) >= limit;
+            return await usageStore.CallsTodayAsync(cancellationToken) >= limit;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -401,11 +400,11 @@ public sealed class ForecastService(
     }
 
     // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
-    private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken ct)
+    private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken cancellationToken)
     {
         try
         {
-            return await store.GetSavedAsync(fixtureId, ct);
+            return await store.GetSavedAsync(fixtureId, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -416,33 +415,32 @@ public sealed class ForecastService(
     }
 
     /*
-     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan
-     * "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
+     * Formu API-Football'un oynanmış maçlarından günceller (RecentForm). Takım numarası bilinmiyorsa ya da istek başarısız olursa rapor olduğu gibi döner (Gemini'nin formu kalır). Rapor yoksa ve API verisi varsa yalnızca formu taşıyan "bilgi alınamadı" raporu oluşturulur (ekranda form satırı görünsün diye).
      */
-    private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken ct)
+    private async Task<AbsenceReport?> WithRecentFormAsync(MatchSummary match, AbsenceReport? report, CancellationToken cancellationToken)
     {
         if (match.HomeTeamId is null || match.AwayTeamId is null)
             return SquadValues.Apply(match, report);
 
-        var home = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
-        var away = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
-        var homeNext = NextMatchesAsync(match.HomeTeamId, match.Id, ct);
-        var awayNext = NextMatchesAsync(match.AwayTeamId, match.Id, ct);
-        var standings = StandingsAsync(match, ct);
-        var homePlayers = PlayerStatsAsync(match.HomeTeamId, match, ct);
-        var awayPlayers = PlayerStatsAsync(match.AwayTeamId, match, ct);
+        var home = RecentMatchesAsync(match.HomeTeamId, match.Id, cancellationToken);
+        var away = RecentMatchesAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var homeNext = NextMatchesAsync(match.HomeTeamId, match.Id, cancellationToken);
+        var awayNext = NextMatchesAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var standings = StandingsAsync(match, cancellationToken);
+        var homePlayers = PlayerStatsAsync(match.HomeTeamId, match, cancellationToken);
+        var awayPlayers = PlayerStatsAsync(match.AwayTeamId, match, cancellationToken);
         var withForm = ApplyRecentForm(match, report, await home, await away, await standings, await homeNext, await awayNext);
 
         return WithKeyPlayers(match, withForm, await homePlayers, await awayPlayers);
     }
 
     // Takım oyuncularının sezon istatistiği (gerekçe kartı); sezon / takım bilinmiyorsa ya da istek başarısızsa boş (fail-open).
-    private async Task<IReadOnlyList<PlayerSeasonStats>> PlayerStatsAsync(int? teamId, MatchSummary match, CancellationToken ct)
+    private async Task<IReadOnlyList<PlayerSeasonStats>> PlayerStatsAsync(int? teamId, MatchSummary match, CancellationToken cancellationToken)
     {
         if (teamId is not { } id || match.Season is not { } season)
             return [];
 
-        return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, ct), "player stats", match.Id) ?? [];
+        return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, cancellationToken), "player stats", match.Id) ?? [];
     }
 
     // Öne çıkan oyuncular form satırına eklenir (yalnızca formu olan takıma; form satırı yoksa eklenmez).
@@ -479,25 +477,25 @@ public sealed class ForecastService(
     }
 
     // Takımın oynanacak sonraki maçları; takım numarası yoksa ya da istek başarısızsa boş (fail-open).
-    private async Task<IReadOnlyList<TeamNextMatch>> NextMatchesAsync(int? teamId, int fixtureId, CancellationToken ct)
+    private async Task<IReadOnlyList<TeamNextMatch>> NextMatchesAsync(int? teamId, int fixtureId, CancellationToken cancellationToken)
     {
         if (teamId is not { } id)
             return [];
 
-        return await FailOpenAsync(() => odds.GetNextMatchesAsync(id, ct), "next matches", fixtureId) ?? [];
+        return await FailOpenAsync(() => odds.GetNextMatchesAsync(id, cancellationToken), "next matches", fixtureId) ?? [];
     }
 
     // Maçın liginin puan durumu (sıra, iç saha / deplasman ortalamaları için); yoksa ya da istek başarısızsa null (fail-open).
-    private Task<LeagueStandings?> StandingsAsync(MatchSummary match, CancellationToken ct) =>
-        FailOpenAsync(() => odds.GetStandingsAsync(match, ct), "standings", match.Id);
+    private Task<LeagueStandings?> StandingsAsync(MatchSummary match, CancellationToken cancellationToken) =>
+        FailOpenAsync(() => odds.GetStandingsAsync(match, cancellationToken), "standings", match.Id);
 
     // Takımın oynanmış son maçları; takım numarası yoksa ya da istek başarısızsa boş (fail-open).
-    private async Task<IReadOnlyList<TeamRecentMatch>> RecentMatchesAsync(int? teamId, int fixtureId, CancellationToken ct)
+    private async Task<IReadOnlyList<TeamRecentMatch>> RecentMatchesAsync(int? teamId, int fixtureId, CancellationToken cancellationToken)
     {
         if (teamId is not { } id)
             return [];
 
-        return await FailOpenAsync(() => odds.GetRecentMatchesAsync(id, ct), "form", fixtureId) ?? [];
+        return await FailOpenAsync(() => odds.GetRecentMatchesAsync(id, cancellationToken), "form", fixtureId) ?? [];
     }
 
     /*
@@ -546,28 +544,27 @@ public sealed class ForecastService(
     /*
      * İkinci yarı analizi (ForecastResult.SecondHalf). Kurallar:
      * - Bir kez: maçın tahmininde zaten varsa olduğu gibi döner; yeniden üretilmez (kim isterse istesin).
-     * - Yalnızca devre arasında (durum HT) üretilir. Önce: "devre arasında açılır"; sonra (2. yarı, bitmiş): üretilmediyse
-     *   "yalnızca devre arasında üretilir" (409).
+     * - Yalnızca devre arasında (durum HT) üretilir. Önce: "devre arasında açılır"; sonra (2. yarı, bitmiş): üretilmediyse "yalnızca devre arasında üretilir" (409).
      * - Maç öncesi tahmin gerekir (başlangıç noktası): önbellekte ya da veritabanında yoksa 409; burada yeni maç analizi başlatılmaz.
      * - Girdi: güncel maç (devre arası skoru), ilk yarı istatistikleri ve olayları (alınamazsa onlarsız), maç öncesi tahmin.
      *   AI çağrısı AiUsagePurpose.SecondHalf olarak kaydedilir; sonuç tahminle birlikte önbelleğe ve veritabanına yazılır, işlem kaydı Kind = SecondHalf.
      * - Aynı maç için eşzamanlı istekler (kullanıcılar + HalfTimeAnalysisJob) maç kilidiyle tek üretime iner.
      */
-    public async Task<ForecastResult> GetSecondHalfAsync(int fixtureId, string? initiatedBy, CancellationToken ct)
+    public async Task<ForecastResult> GetSecondHalfAsync(int fixtureId, string? initiatedBy, CancellationToken cancellationToken)
     {
         var opt = forecastOptions.Value;
         if (!opt.SecondHalf)
             throw new ForecastException(Lang.T("İkinci yarı analizi kapalı.", "Second-half analysis is disabled."), StatusCodes.Status404NotFound);
 
         var key = CacheKey(fixtureId);
-        var fixtureLock = await LockFixtureAsync(fixtureId, ct);
+        var fixtureLock = await LockFixtureAsync(fixtureId, cancellationToken);
         try
         {
-            var baseline = await cache.GetAsync<ForecastResult>(key) ?? await LoadSavedAsync(fixtureId, ct);
+            var baseline = await cache.GetAsync<ForecastResult>(key) ?? await LoadSavedAsync(fixtureId, cancellationToken);
             if (baseline?.SecondHalf is not null)
                 return baseline;
 
-            var match = await odds.GetMatchAsync(fixtureId, ct)
+            var match = await odds.GetMatchAsync(fixtureId, cancellationToken)
                         ?? throw new ForecastException(Lang.T("Maç bulunamadı.", "Match not found."), StatusCodes.Status404NotFound);
             if (!string.Equals(match.Status, "HT", StringComparison.OrdinalIgnoreCase))
                 throw new ForecastException(match.Status is "NS" or "TBD" or "1H"
@@ -581,10 +578,10 @@ public sealed class ForecastService(
                     "Bu maçın maç öncesi analizi yok; ikinci yarı analizi bunun üzerine kurulur.",
                     "This match has no pre-match analysis; the second-half analysis builds on it."), StatusCodes.Status409Conflict);
 
-            var stats = await FailOpenAsync(() => odds.GetStatisticsAsync(match, ct), "statistics", fixtureId);
-            var events = await FailOpenAsync(() => odds.GetEventsAsync(match, ct), "events", fixtureId) ?? [];
+            var stats = await FailOpenAsync(() => odds.GetStatisticsAsync(match, cancellationToken), "statistics", fixtureId);
+            var events = await FailOpenAsync(() => odds.GetEventsAsync(match, cancellationToken), "events", fixtureId) ?? [];
             var raw = (await CallAiAsync(fixtureId, SecondHalfPrompt.System, SecondHalfPrompt.BuildUser(match, baseline, stats, events),
-                AiUsagePurpose.SecondHalf, ct)).Text;
+                AiUsagePurpose.SecondHalf, cancellationToken)).Text;
 
             SecondHalfBuilder.AiResponse parsed;
             try
@@ -648,9 +645,9 @@ public sealed class ForecastService(
         return cached;
     }
 
-    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, string? initiatedBy, bool evictInputs, CancellationToken ct)
+    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, string? initiatedBy, bool evictInputs, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(fixtureId, ct);
+        var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
         if (match is null)
         {
             logger.LogWarning("Fixture {FixtureId} not found.", fixtureId);
@@ -662,7 +659,7 @@ public sealed class ForecastService(
             throw Closed(match, reason);
 
         // Günlük AI çağrı sınırı (Ai:DailyCallLimit): dolunca yeni analiz üretilmez. Admin'in "Yeniden analiz et"i (evictInputs) sınırdan etkilenmez.
-        if (!evictInputs && await DailyCallLimitReachedAsync(ct))
+        if (!evictInputs && await DailyCallLimitReachedAsync(cancellationToken))
             throw new ForecastException(
                 Lang.T("Bugünkü AI analiz kapasitesi doldu. Hazır tahminler görünmeye devam eder; yeni analizler yarın açılır.",
                     "Today's AI analysis capacity has been reached. Ready forecasts remain available; new analyses open tomorrow."),
@@ -675,25 +672,25 @@ public sealed class ForecastService(
         /*
          * Birbirinden bağımsız veriler aynı anda istenir (hepsi fail-open: hata olursa o bilgi olmadan devam edilir). En uzunu Gemini araştırmasıdır (web araması); diğerleri onun süresi içinde biter. AI çağrısı yalnızca prompt'a girenleri bekler (araştırma + form, resmi 11, hava); teknik direktör ve piyasa oranları AI çalışırken tamamlanır.
          */
-        var absencesTask = GetAbsencesAsync(match, ct);
-        var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, ct);
-        var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, ct);
-        var homeNextTask = NextMatchesAsync(match.HomeTeamId, match.Id, ct);
-        var awayNextTask = NextMatchesAsync(match.AwayTeamId, match.Id, ct);
-        var homePlayersTask = PlayerStatsAsync(match.HomeTeamId, match, ct);
-        var awayPlayersTask = PlayerStatsAsync(match.AwayTeamId, match, ct);
-        var standingsTask = StandingsAsync(match, ct);
+        var absencesTask = GetAbsencesAsync(match, cancellationToken);
+        var homeRecentTask = RecentMatchesAsync(match.HomeTeamId, match.Id, cancellationToken);
+        var awayRecentTask = RecentMatchesAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var homeNextTask = NextMatchesAsync(match.HomeTeamId, match.Id, cancellationToken);
+        var awayNextTask = NextMatchesAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var homePlayersTask = PlayerStatsAsync(match.HomeTeamId, match, cancellationToken);
+        var awayPlayersTask = PlayerStatsAsync(match.AwayTeamId, match, cancellationToken);
+        var standingsTask = StandingsAsync(match, cancellationToken);
         // Hakemin bu sezonki maçları (API-Football; maç türü için puan durumunu bekler).
         var refereeTask = RefereeRecordAsync();
         async Task<RefereeRecord?> RefereeRecordAsync() =>
-            await FailOpenAsync(async () => await RefereeRecordBuilder.LoadAsync(odds, match, await standingsTask, ct), "referee record", match.Id);
-        var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), ct);
+            await FailOpenAsync(async () => await RefereeRecordBuilder.LoadAsync(odds, match, await standingsTask, cancellationToken), "referee record", match.Id);
+        var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), cancellationToken);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
-        var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, ct);
+        var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, cancellationToken);
         // Teknik direktör resmi 11 varsa ondan (maça özel), yoksa API-Football'un teknik direktör kaydından.
         var coachesTask = CoachesAfterLineupsAsync();
-        async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, ct);
-        var marketTask = GetMarketOddsAsync(fixtureId, ct);
+        async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, cancellationToken);
+        var marketTask = GetMarketOddsAsync(fixtureId, cancellationToken);
 
         /*
          * Form (son 5 maç, son maç tarihi, sıra, iç saha / deplasman ortalamaları, sonraki maç) API-Football'dan; prompt'a da bu girer.
@@ -705,7 +702,7 @@ public sealed class ForecastService(
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
                        ?? AbsenceReport.UnavailableReport();
         var conditions = await weatherTask;
-        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask), ct)).Text;
+        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask), cancellationToken)).Text;
         var response = Parse(raw);
 
         var opt = forecastOptions.Value;
@@ -732,7 +729,7 @@ public sealed class ForecastService(
             result = result with { SecondHalf = secondHalf };
 
         // Maç öncesi yenilemede önceki tahmin saklanır (ekranda "tahmin değişti" notu, favorilere bildirim: ForecastChange).
-        if (initiatedBy == ForecastInitiators.PreMatch && (earlier ?? await LoadSavedAsync(fixtureId, ct)) is { } previous)
+        if (initiatedBy == ForecastInitiators.PreMatch && (earlier ?? await LoadSavedAsync(fixtureId, cancellationToken)) is { } previous)
             result = result with { Previous = new PreviousForecast(previous.GeneratedAt, previous.Outcomes) };
 
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, _clock.GetLocalNow().DateTime));
@@ -748,14 +745,14 @@ public sealed class ForecastService(
      * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli) alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
      * - Form: API-Football'un oynanmış maçlarından maç anına göre yeniden hesaplanır (RecentForm); önbellekteki form üretim anının kopyasıdır, maç bittikten sonra bu maçın sonucunu da içermesi için okumada güncellenir.
      */
-    public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken ct)
+    public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken cancellationToken)
     {
         var now = _clock.GetLocalNow();
         if (now > result.Match.Kickoff && !MatchStatus.IsFinished(result.Match.Status))
         {
             try
             {
-                if (await odds.GetMatchAsync(result.Match.Id, ct) is { } current)
+                if (await odds.GetMatchAsync(result.Match.Id, cancellationToken) is { } current)
                     result = result with { Match = current };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -766,7 +763,7 @@ public sealed class ForecastService(
 
         if (result.Lineups is not { Count: > 0 })
         {
-            var lineups = await GetOfficialLineupsAsync(result.Match, now, ct);
+            var lineups = await GetOfficialLineupsAsync(result.Match, now, cancellationToken);
             if (lineups.Count > 0)
                 result = result with { Lineups = lineups };
         }
@@ -778,10 +775,10 @@ public sealed class ForecastService(
             result = result with { PreMatchRefreshAt = refreshAt };
 
         if (result.Absences is not null)
-            result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, ct), result.Lineups) };
+            result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, cancellationToken), result.Lineups) };
 
         // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
-        var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(ct)).GetValueOrDefault(result.Match.Id);
+        var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(cancellationToken)).GetValueOrDefault(result.Match.Id);
         if (result.Absences is not null && (manual ?? result.Absences.Broadcast) is { } channel)
             result = result with { Absences = result.Absences with { Broadcast = GeminiAbsenceResearcher.BroadcasterName(channel) } };
 
@@ -789,7 +786,7 @@ public sealed class ForecastService(
     }
 
     // Resmi 11 yalnızca maça PreMatchMinutes kala ve maçtan en fazla 3 saat sonrasına kadar sorulur (öncesinde açıklanmaz).
-    private async Task<IReadOnlyList<TeamLineup>> GetOfficialLineupsAsync(MatchSummary match, DateTimeOffset now, CancellationToken ct)
+    private async Task<IReadOnlyList<TeamLineup>> GetOfficialLineupsAsync(MatchSummary match, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var untilKickoff = match.Kickoff - now;
         if (untilKickoff > TimeSpan.FromMinutes(Math.Max(1, forecastOptions.Value.PreMatchMinutes)) || untilKickoff < TimeSpan.FromHours(-3))
@@ -797,7 +794,7 @@ public sealed class ForecastService(
 
         try
         {
-            return await odds.GetLineupsAsync(match.Id, ct) ?? [];
+            return await odds.GetLineupsAsync(match.Id, cancellationToken) ?? [];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -811,12 +808,12 @@ public sealed class ForecastService(
      * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" → "Okan Buruk") önce üretilmiş olabilir.
      * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v3 önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi dolup tahmin yeniden üretilince tam ad zaten içinde olur.
      */
-    private async Task<ForecastResult> WithFullCoachNamesAsync(ForecastResult cached, CancellationToken ct)
+    private async Task<ForecastResult> WithFullCoachNamesAsync(ForecastResult cached, CancellationToken cancellationToken)
     {
         if (cached.Coaches is not { } coaches || !(IsAbbreviated(coaches.Home) || IsAbbreviated(coaches.Away)))
             return cached;
 
-        var fresh = await GetCoachesAsync(cached.Match, cached.Lineups, ct);
+        var fresh = await GetCoachesAsync(cached.Match, cached.Lineups, cancellationToken);
 
         return fresh is null ? cached : cached with { Coaches = new MatchCoaches(fresh.Home ?? coaches.Home, fresh.Away ?? coaches.Away) };
     }
@@ -838,7 +835,7 @@ public sealed class ForecastService(
      * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" → "Burak Yılmaz", ManualNames) o ad kullanılır.
      * MatchesController.GetCoaches da kullanır.
      */
-    public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken ct)
+    public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken cancellationToken)
     {
         var fromLineups = CoachLineups.FromLineups(match, lineups);
         async Task<string?> Coach(int? teamId)
@@ -848,7 +845,7 @@ public sealed class ForecastService(
 
             try
             {
-                return await odds.GetCoachAsync(teamId.Value, ct);
+                return await odds.GetCoachAsync(teamId.Value, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -865,10 +862,10 @@ public sealed class ForecastService(
 
             try
             {
-                var last = (await odds.GetRecentMatchesAsync(teamId.Value, ct))
+                var last = (await odds.GetRecentMatchesAsync(teamId.Value, cancellationToken))
                     .FirstOrDefault(m => m.FixtureId > 0 && m.FixtureId != match.Id && m.Kickoff < match.Kickoff);
 
-                return last is null ? null : CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, ct), team);
+                return last is null ? null : CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, cancellationToken), team);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -895,14 +892,14 @@ public sealed class ForecastService(
     }
 
     // Fail-open: oran alınamazsa (kota, ağ, sağlayıcı hatası) karşılaştırma olmadan devam edilir.
-    private async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
+    private async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken cancellationToken)
     {
         if (!forecastOptions.Value.MarketComparison)
             return null;
 
         try
         {
-            return await odds.GetMarketOddsAsync(fixtureId, ct);
+            return await odds.GetMarketOddsAsync(fixtureId, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -913,11 +910,11 @@ public sealed class ForecastService(
     }
 
     // Fail-open: araştırma hata verirse (veya null dönerse) tahmin yine üretilir; prompt'ta "bilgi alınamadı" yazar.
-    private async Task<AbsenceReport> GetAbsencesAsync(MatchSummary match, CancellationToken ct)
+    private async Task<AbsenceReport> GetAbsencesAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         try
         {
-            return await absenceResearcher.GetAsync(match, ct) ?? AbsenceReport.UnavailableReport();
+            return await absenceResearcher.GetAsync(match, cancellationToken) ?? AbsenceReport.UnavailableReport();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -959,15 +956,15 @@ public sealed class ForecastService(
      * AI çağrısı ölçülür ve başarılı/başarısız her çağrı ai_usages'a yazılır (admin maliyet raporu).
      * İstemci iptali (OperationCanceledException) sağlayıcı hatası değildir, kaydedilmez.
      */
-    private Task<AiCompletion> CallAiAsync(int fixtureId, string userPrompt, CancellationToken ct) =>
-        CallAiAsync(fixtureId, ForecastPrompt.System, userPrompt, AiUsagePurpose.Forecast, ct);
+    private Task<AiCompletion> CallAiAsync(int fixtureId, string userPrompt, CancellationToken cancellationToken) =>
+        CallAiAsync(fixtureId, ForecastPrompt.System, userPrompt, AiUsagePurpose.Forecast, cancellationToken);
 
-    private async Task<AiCompletion> CallAiAsync(int fixtureId, string systemPrompt, string userPrompt, string purpose, CancellationToken ct)
+    private async Task<AiCompletion> CallAiAsync(int fixtureId, string systemPrompt, string userPrompt, string purpose, CancellationToken cancellationToken)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            var completion = await ai.CompleteAsync(systemPrompt, userPrompt, ct);
+            var completion = await ai.CompleteAsync(systemPrompt, userPrompt, cancellationToken);
             await RecordUsageAsync(fixtureId, purpose, completion, null, started);
 
             return completion;

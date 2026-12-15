@@ -10,8 +10,7 @@ public static class IstanbulTime
 
     public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById(ZoneId);
 
-    // Şu an, İstanbul saatiyle (sistem saati). Uygulama kodu DI'daki TimeProvider'ı kullanır: clock.GetIstanbulNow();
-    // bu özellik yalnızca TimeProvider'ın bulunmadığı yerler (testler, statik varsayılanlar) için kalır.
+    // Şu an, İstanbul saatiyle (sistem saati). Uygulama kodu DI'daki TimeProvider'ı kullanır: clock.GetIstanbulNow(); bu özellik yalnızca TimeProvider'ın bulunmadığı yerler (testler, statik varsayılanlar) için kalır.
     public static DateTimeOffset Now => TimeProvider.System.GetIstanbulNow();
 
     // Bugünün tarihi, İstanbul saatiyle.

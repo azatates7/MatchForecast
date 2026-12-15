@@ -43,8 +43,8 @@ public sealed class DailyForecastCatchUpService(
                 .Max();
             var latest = new[] { lastRun, lastTrigger }.Max();
 
-            var tz = TimeZoneInfo.FindSystemTimeZoneById(o.TimeZone);
-            if (MissedRun(times, tz, clock.GetLocalNow(), latest) is not { } missed)
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(o.TimeZone);
+            if (MissedRun(times, timeZone, clock.GetLocalNow(), latest) is not { } missed)
                 return;
 
             var jobId = sp.GetRequiredService<IBackgroundJobClient>()
@@ -64,15 +64,15 @@ public sealed class DailyForecastCatchUpService(
     /*
      * Kaçan planlı çalışmanın zamanı; kaçan yoksa null. Bugünün (tz'ye göre) şu ana kadar geçmiş en geç planlı saati alınır; latestStart o saatten (Tolerance payıyla) önceyse ya da hiç yoksa kaçmıştır.
      */
-    public static DateTimeOffset? MissedRun(IReadOnlyList<TimeOnly> times, TimeZoneInfo tz, DateTimeOffset now, DateTimeOffset? latestStart)
+    public static DateTimeOffset? MissedRun(IReadOnlyList<TimeOnly> times, TimeZoneInfo timeZone, DateTimeOffset now, DateTimeOffset? latestStart)
     {
-        var local = TimeZoneInfo.ConvertTime(now, tz);
+        var local = TimeZoneInfo.ConvertTime(now, timeZone);
         var passed = times.Where(t => t <= TimeOnly.FromDateTime(local.DateTime)).Cast<TimeOnly?>().Max();
         if (passed is not { } time)
             return null;
 
         var scheduledLocal = local.Date + time.ToTimeSpan();
-        var scheduled = new DateTimeOffset(scheduledLocal, tz.GetUtcOffset(scheduledLocal));
+        var scheduled = new DateTimeOffset(scheduledLocal, timeZone.GetUtcOffset(scheduledLocal));
 
         return latestStart is { } start && start >= scheduled - Tolerance ? null : scheduled;
     }

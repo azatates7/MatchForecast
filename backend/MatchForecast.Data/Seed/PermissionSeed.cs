@@ -71,12 +71,12 @@ public static class PermissionSeed
         db.SaveChanges();
     }
 
-    public static async Task SeedAsync(DbContext context, bool storeManagementPerformed, CancellationToken ct)
+    public static async Task SeedAsync(DbContext context, bool storeManagementPerformed, CancellationToken cancellationToken)
     {
         var db = (AppDbContext)context;
-        var existing = await db.Permissions.ToListAsync(ct);
+        var existing = await db.Permissions.ToListAsync(cancellationToken);
         Apply(db, existing);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static void Apply(AppDbContext db, List<Permission> existing)

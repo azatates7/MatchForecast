@@ -33,15 +33,15 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         try
         {
             // DbContext scoped; singleton worker her turda kendi scope'unu açar.
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var (refreshTokens, resetTokens) = await CleanupAsync(db, clock.GetLocalNow().DateTime, ct);
-            var (registrations, locks) = await CleanupTransientAsync(db, clock.GetLocalNow().DateTime, ct);
+            var (refreshTokens, resetTokens) = await CleanupAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
+            var (registrations, locks) = await CleanupTransientAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
             logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı silindi.",
                 refreshTokens, resetTokens, registrations, locks);
         }
@@ -53,38 +53,38 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
     }
 
     // Uygulamanın geri kalanı gibi DateTime.Now (İstanbul saati) kullanılır; değerler DB'ye aynı dönüştürücüyle gider.
-    public static async Task<(int RefreshTokens, int ResetTokens)> CleanupAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    public static async Task<(int RefreshTokens, int ResetTokens)> CleanupAsync(AppDbContext db, DateTime now, CancellationToken cancellationToken)
     {
         var expiredRefresh = db.RefreshTokens.Where(x => x.ExpiresAt <= now);
         var unusableReset = db.PasswordResetTokens.Where(x => x.UsedAt != null || x.ExpiresAt <= now);
 
         if (db.Database.IsRelational())
-            return (await expiredRefresh.ExecuteDeleteAsync(ct), await unusableReset.ExecuteDeleteAsync(ct));
+            return (await expiredRefresh.ExecuteDeleteAsync(cancellationToken), await unusableReset.ExecuteDeleteAsync(cancellationToken));
 
         // Testlerdeki bellek içi sağlayıcı ExecuteDelete desteklemez; kayıtlar yüklenip silinir.
-        var refresh = await expiredRefresh.ToListAsync(ct);
-        var reset = await unusableReset.ToListAsync(ct);
+        var refresh = await expiredRefresh.ToListAsync(cancellationToken);
+        var reset = await unusableReset.ToListAsync(cancellationToken);
         db.RefreshTokens.RemoveRange(refresh);
         db.PasswordResetTokens.RemoveRange(reset);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return (refresh.Count, reset.Count);
     }
 
     // Süresi dolmuş bekleyen kayıtlar ve yedek kilitler (ikisi de artık geçersiz; tablolar büyümesin).
-    public static async Task<(int Registrations, int Locks)> CleanupTransientAsync(AppDbContext db, DateTime now, CancellationToken ct)
+    public static async Task<(int Registrations, int Locks)> CleanupTransientAsync(AppDbContext db, DateTime now, CancellationToken cancellationToken)
     {
         var registrations = db.PendingRegistrations.Where(x => x.ExpiresAt <= now);
         var locks = db.Locks.Where(x => x.ExpiresAt <= now);
 
         if (db.Database.IsRelational())
-            return (await registrations.ExecuteDeleteAsync(ct), await locks.ExecuteDeleteAsync(ct));
+            return (await registrations.ExecuteDeleteAsync(cancellationToken), await locks.ExecuteDeleteAsync(cancellationToken));
 
-        var r = await registrations.ToListAsync(ct);
-        var l = await locks.ToListAsync(ct);
+        var r = await registrations.ToListAsync(cancellationToken);
+        var l = await locks.ToListAsync(cancellationToken);
         db.PendingRegistrations.RemoveRange(r);
         db.Locks.RemoveRange(l);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return (r.Count, l.Count);
     }

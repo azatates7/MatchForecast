@@ -15,7 +15,7 @@ public sealed class ClaudeForecastClient(
     private readonly AiProviderOptions _opt = options.Value.Claude;
     private readonly int _maxTokens = options.Value.MaxTokens;
 
-    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct)
+    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_opt.ApiKey))
         {
@@ -32,8 +32,8 @@ public sealed class ClaudeForecastClient(
             messages = new[] { new { role = "user", content = userPrompt } }
         };
 
-        using var res = await http.PostAsJsonAsync("v1/messages", body, ct);
-        var raw = await res.Content.ReadAsStringAsync(ct);
+        using var res = await http.PostAsJsonAsync("v1/messages", body, cancellationToken);
+        var raw = await res.Content.ReadAsStringAsync(cancellationToken);
         if (!res.IsSuccessStatusCode)
         {
             logger.LogError("Claude API call failed with status code {StatusCode}. ApiKey: {ApiKey}. Raw response: {Raw}", (int)res.StatusCode, _opt.MaskedApiKey(), raw);

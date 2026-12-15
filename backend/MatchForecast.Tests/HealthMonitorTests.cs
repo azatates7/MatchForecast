@@ -18,7 +18,7 @@ public class HealthMonitorTests
         var change = Assert.Single(tracker.Update(State(HealthStatus.Degraded))); // 2. kontrol: onaylandı
 
         Assert.Equal(("kafka", HealthStatus.Healthy, HealthStatus.Degraded), (change.Name, change.From, change.To));
-        Assert.Empty(tracker.Update(State(HealthStatus.Degraded)));              // aynı sorun tekrar bildirilmez
+        Assert.Empty(tracker.Update(State(HealthStatus.Degraded)));              // Aynı sorun tekrar bildirilmez
     }
 
     [Fact]
@@ -27,8 +27,8 @@ public class HealthMonitorTests
         var tracker = new HealthStateTracker(2);
 
         Assert.Empty(tracker.Update(State(HealthStatus.Degraded)));
-        Assert.Empty(tracker.Update(State(HealthStatus.Healthy)));  // tek seferlik dalgalanma
-        Assert.Empty(tracker.Update(State(HealthStatus.Degraded))); // sayaç baştan başlar
+        Assert.Empty(tracker.Update(State(HealthStatus.Healthy)));  // Tek seferlik dalgalanma
+        Assert.Empty(tracker.Update(State(HealthStatus.Degraded))); // Sayaç baştan başlar
     }
 
     [Fact]

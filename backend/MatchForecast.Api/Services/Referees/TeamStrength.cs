@@ -7,8 +7,7 @@ namespace MatchForecast.Api.Services.Referees;
 
 /*
  * Takım gücü (güçlü / orta / zayıf), hakem istatistiğindeki maç türü için. Kaynak: Data/team-strength.json (gömülü kaynak).
- * - Ulusal yarışma (ülke "World" değil): o ülkenin güçlü takımlar listesi (strongTeams) güçlü. Diğerleri puan durumuna göre: küme düşme hattında ya da hattın en çok WeakMargin puan üstünde ise zayıf, değilse orta. Bölge açıklamasında
- *   "Relegation" yoksa (ör. küme düşmeyen lig) ya da puan durumu yoksa (kupa) listede olmayanlar orta sayılır.
+ * - Ulusal yarışma (ülke "World" değil): o ülkenin güçlü takımlar listesi (strongTeams) güçlü. Diğerleri puan durumuna göre: küme düşme hattında ya da hattın en çok WeakMargin puan üstünde ise zayıf, değilse orta. Bölge açıklamasında "Relegation" yoksa (ör. küme düşmeyen lig) ya da puan durumu yoksa (kupa) listede olmayanlar orta sayılır.
  * - Uluslararası yarışma ("World"): UEFA kulüp katsayısı sırası (uefaClubRanking) ya da FIFA sırası (fifaRanking); ilk StrongRank güçlü, AverageRank'e kadar orta, sonrası zayıf. Kulüp yarışmasında listede olmayan kulüp zayıf (ilk 150'de değil); milli takım listede yoksa bilinmez (yalnızca "tümü"nde sayılır).
  * - Avrupa kupasında popüler ligden kulüp (PopularLeagues'teki bir ülke ligi: UEFA listesindeki ülke kodu ya da squad-values.json'daki lig kadroları) maça göre yükseltilir (AdjustPair): popüler olmayan zayıf takıma karşı güçlü (güçlü – zayıf); iki popüler kulüp de zayıf görünüyorsa ikisi de güçlü (büyük maç).
  * - Aynı seviyedeki iki takımdan "üstteki" puan durumu ya da sıralama sırası küçük olandır (Order).

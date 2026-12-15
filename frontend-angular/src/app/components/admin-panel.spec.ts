@@ -87,7 +87,7 @@ describe('AdminPanel', () => {
   it('shows the permissions tab and the security tab to a permissions.manage user', async () => {
     const fixture = TestBed.createComponent(AdminPanel);
     fixture.componentRef.setInput('me', permissionManager);
-    fixture.componentRef.setInput('tab', 'users'); // göremediği sekme istenirse ilk görünen açılır
+    fixture.componentRef.setInput('tab', 'users'); // Göremediği sekme istenirse ilk görünen açılır
     const el = fixture.nativeElement as HTMLElement;
 
     await eventually(() => el.querySelectorAll('.admin-table tbody tr').length === 2);

@@ -99,8 +99,7 @@ public sealed class AiProviderOptions
 
 /*
  * Ollama ayarları (Ai:Ollama).
- * - BaseUrl: Ollama varsayılan olarak http://localhost:11434 adresinde dinler. API Docker içinde çalışıyorsa
- *   "http://host.docker.internal:11434/" kullanılmalı. Sondaki "/" zorunlu.
+ * - BaseUrl: Ollama varsayılan olarak http://localhost:11434 adresinde dinler. API Docker içinde çalışıyorsa "http://host.docker.internal:11434/" kullanılmalı. Sondaki "/" zorunlu.
  * - Model: Önceden "ollama pull <model>" ile indirilmiş olmalı; yoksa Ollama 404 döner.
  * - ApiKey: Yerel Ollama anahtar istemez. Ollama Cloud veya önünde kimlik doğrulamalı bir reverse proxy varsa doldurulur ve "Authorization: Bearer {ApiKey}" olarak gönderilir.
  * - TimeoutSeconds: Yerel modeller (özellikle CPU'da) bulut API'lerinden çok daha yavaştır; 90 sn yetmeyebilir.

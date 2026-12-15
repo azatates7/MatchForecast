@@ -70,10 +70,10 @@ public class DailyForecastJobTests
         var all = new[]
         {
             Match(1, "Süper Lig", "Turkey", hour: 22, status: "NS"),
-            Match(2, "Süper Lig", "Turkey", hour: 20, status: "FT"),       // biten maç da kalır (Çorum – Amed)
-            Match(3, "Süper Lig", "Turkey", hour: 21, status: "2H"),       // devam eden maç
-            Match(4, "Süper Lig", "Turkey", hour: -1, status: "FT"),       // önceki gün: alınmaz
-            Match(5, "Premier League", "England", hour: 18),               // kontenjanlı lig: seçime bağlı, eklenmez
+            Match(2, "Süper Lig", "Turkey", hour: 20, status: "FT"),       // Biten maç da kalır (Çorum – Amed)
+            Match(3, "Süper Lig", "Turkey", hour: 21, status: "2H"),       // Devam eden maç
+            Match(4, "Süper Lig", "Turkey", hour: -1, status: "FT"),       // Önceki gün: alınmaz
+            Match(5, "Premier League", "England", hour: 18),               // Kontenjanlı lig: seçime bağlı, eklenmez
             TeamMatch(6, "Copa Federación", homeId: 900, awayId: 541, hour: 19),
         };
 
@@ -88,11 +88,11 @@ public class DailyForecastJobTests
     {
         var all = new[]
         {
-            Match(1, "Ligue 1", "France", hour: -2, status: "2H"),               // popüler lig (kontenjan dışı kalmış olabilir)
-            Match(2, "Süper Lig", "Turkey", hour: -1.5, status: "HT"),           // kontenjansız
-            Match(3, "Premier League", "Armenia", hour: -1, status: "1H"),        // popüler değil: alınmaz
-            TeamMatch(4, "Copa Federación", homeId: 900, awayId: 541, hour: -2),  // popüler takım
-            Match(5, "Premier League", "England", hour: 20),                      // bugünün maçı: alınmaz
+            Match(1, "Ligue 1", "France", hour: -2, status: "2H"),               // Popüler lig (kontenjan dışı kalmış olabilir)
+            Match(2, "Süper Lig", "Turkey", hour: -1.5, status: "HT"),           // Kontenjansız
+            Match(3, "Premier League", "Armenia", hour: -1, status: "1H"),        // Popüler değil: alınmaz
+            TeamMatch(4, "Copa Federación", homeId: 900, awayId: 541, hour: -2),  // Popüler takım
+            Match(5, "Premier League", "England", hour: 20),                      // Bugünün maçı: alınmaz
         };
 
         var ids = DailyForecastJob.CarriedOverOfDay(all, Today, new HashSet<int> { 541 }).Select(m => m.Id);
@@ -108,7 +108,7 @@ public class DailyForecastJobTests
         {
             TeamMatch(40, "Copa Federación", homeId: 900, awayId: 541, hour: 21),       // Real Madrid deplasmanda
             TeamMatch(41, "Friendlies Clubs", homeId: 541, awayId: 901, hour: 15),   // hazırlık: alınmaz
-            TeamMatch(42, "Copa Federación", homeId: 902, awayId: 903, hour: 19),       // popüler takım yok: alınmaz
+            TeamMatch(42, "Copa Federación", homeId: 902, awayId: 903, hour: 19),       // Popüler takım yok: alınmaz
             Match(43, "Premier League", "England", hour: 17),
             Match(44, "La Liga", "Spain", hour: 22),
         };
@@ -201,10 +201,10 @@ public class DailyForecastJobTests
     {
         var all = new[]
         {
-            SuperLig(1, hour: -0.5),                          // önceki gün 23:30 TSİ → dahil değil
+            SuperLig(1, hour: -0.5),                          // Önceki gün 23:30 TSİ → dahil değil
             SuperLig(2, hour: 0),                             // 00:00 TSİ → dahil
             SuperLig(3, hour: 23.5),                          // 23:30 TSİ → dahil
-            Match(10, "Premier League", "England", hour: 24.5), // ertesi gün 00:30 → dahil değil
+            Match(10, "Premier League", "England", hour: 24.5), // Ertesi gün 00:30 → dahil değil
             Match(11, "Premier League", "England", hour: 21),
         };
 
@@ -223,8 +223,8 @@ public class DailyForecastJobTests
     }
 
     [Theory]
-    [InlineData("15 0,10,14 * * *")] // günde birkaç kez: panelde tek saat gösterilemez
-    [InlineData("0 3 * * 1")]        // yalnızca pazartesi
+    [InlineData("15 0,10,14 * * *")] // Günde birkaç kez: panelde tek saat gösterilemez
+    [InlineData("0 3 * * 1")]        // Yalnızca pazartesi
     [InlineData("")]
     [InlineData(null)]
     public void TimeOf_NonDailyCron_IsNull(string? cron)
@@ -245,7 +245,7 @@ public class DailyForecastJobTests
     [Theory]
     [InlineData("00:15,12:15", "15 0 * * *", new[] { "00:15", "12:15" })] // Times önceliklidir
     [InlineData("", "30 1 * * *", new[] { "01:30" })]                      // Times boş: eski günlük cron saate çevrilir
-    [InlineData("", "0 3 * * 1", new string[0])]                            // günlük olmayan cron: saat listesi yok (legacy job)
+    [InlineData("", "0 3 * * 1", new string[0])]                            // Günlük olmayan cron: saat listesi yok (legacy job)
     public void Resolve_UsesTimesThenCron(string times, string cron, string[] expected)
     {
         var resolved = DailyForecastSchedule.Resolve(new DailyForecastOptions { Times = times, Cron = cron });

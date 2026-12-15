@@ -21,13 +21,13 @@ namespace MatchForecast.Api.Controllers;
 public sealed class KafkaDlqController(KafkaDlqService dlq) : ControllerBase
 {
     [HttpGet]
-    public Task<KafkaDlqReportResponse> Get(CancellationToken ct) => dlq.GetReportAsync(ct);
+    public Task<KafkaDlqReportResponse> Get(CancellationToken cancellationToken) => dlq.GetReportAsync(cancellationToken);
 
     [HttpPost("{partition:int}/{offset:long}/replay")]
-    public Task<KafkaDlqReplayResponse> Replay(int partition, long offset, CancellationToken ct) => dlq.ReplayAsync(partition, offset, ct);
+    public Task<KafkaDlqReplayResponse> Replay(int partition, long offset, CancellationToken cancellationToken) => dlq.ReplayAsync(partition, offset, cancellationToken);
 
     [HttpPost("replay-all")]
-    public Task<KafkaDlqReplayResponse> ReplayAll(CancellationToken ct) => dlq.ReplayAllAsync(ct);
+    public Task<KafkaDlqReplayResponse> ReplayAll(CancellationToken cancellationToken) => dlq.ReplayAllAsync(cancellationToken);
 
     [HttpDelete("{partition:int}/{offset:long}")]
     public async Task<IActionResult> Dismiss(int partition, long offset)
@@ -38,5 +38,5 @@ public sealed class KafkaDlqController(KafkaDlqService dlq) : ControllerBase
     }
 
     [HttpDelete]
-    public async Task<KafkaDlqPurgeResponse> Purge(CancellationToken ct) => new(await dlq.PurgeAsync(ct));
+    public async Task<KafkaDlqPurgeResponse> Purge(CancellationToken cancellationToken) => new(await dlq.PurgeAsync(cancellationToken));
 }

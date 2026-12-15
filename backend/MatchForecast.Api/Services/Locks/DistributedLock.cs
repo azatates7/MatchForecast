@@ -26,7 +26,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-    public async Task<LockLease> AcquireAsync(string key, TimeSpan ttl, bool failOpen, CancellationToken ct = default)
+    public async Task<LockLease> AcquireAsync(string key, TimeSpan ttl, bool failOpen, CancellationToken cancellationToken = default)
     {
         var redis = await cache.AcquireLockAsync(key, ttl);
         if (!redis.Acquired)
@@ -41,7 +41,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
 
         try
         {
-            var token = await TryDatabaseAsync(key, ttl, ct);
+            var token = await TryDatabaseAsync(key, ttl, cancellationToken);
 
             return token is null ? LockLease.Busy : new LockLease(true, token, LockStore.Database);
         }
@@ -87,14 +87,14 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
     }
 
     // Alınırsa token, kilit başkasındaysa null. Veritabanına ulaşılamazsa exception.
-    private async Task<string?> TryDatabaseAsync(string key, TimeSpan ttl, CancellationToken ct)
+    private async Task<string?> TryDatabaseAsync(string key, TimeSpan ttl, CancellationToken cancellationToken)
     {
         await using var scope = scopes!.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var now = _clock.GetLocalNow().DateTime;
         var token = Guid.NewGuid().ToString("N");
 
-        var row = await db.Locks.FirstOrDefaultAsync(x => x.Key == key, ct);
+        var row = await db.Locks.FirstOrDefaultAsync(x => x.Key == key, cancellationToken);
         if (row is null)
             db.Locks.Add(new LockEntry { Key = key, Token = token, ExpiresAt = now + ttl });
         else if (row.ExpiresAt <= now)
@@ -107,7 +107,7 @@ public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFacto
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
 
             return token;
         }

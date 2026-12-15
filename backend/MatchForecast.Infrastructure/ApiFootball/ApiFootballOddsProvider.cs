@@ -61,15 +61,15 @@ public sealed class ApiFootballOddsProvider(
     // fixtures?ids= tek istekte en çok bu kadar maç alır.
     private const int MaxFixtureIds = 20;
 
-    public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken ct)
+    public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Fixtures(date);
         var cached = await cache.GetAsync<List<MatchSummary>>(key);
         if (cached is not null)
             return cached;
 
-        var tz = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?date={date:yyyy-MM-dd}&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?date={date:yyyy-MM-dd}&timezone={timeZone}", cancellationToken);
         var list = doc.RootElement.GetProperty("response")
             .EnumerateArray()
             .Select(ParseFixture)
@@ -78,18 +78,16 @@ public sealed class ApiFootballOddsProvider(
             .OrderBy(m => m.Kickoff)
             .ToList();
 
-        // Süre maç maç hesaplanır (MatchCacheTtl), en kısası kullanılır: canlı ya da başlama saati gelmiş maç varsa 1 dk,
-        // yoksa en yakın başlama saatine kadar (en çok normal süre). Önceden canlı maç yoksa normal süre (30 dk) kullanılıyordu;
-        // bu sürede başlayan maçlar listede "NS" kalıyordu.
+        // Süre maç maç hesaplanır (MatchCacheTtl), en kısası kullanılır: canlı ya da başlama saati gelmiş maç varsa 1 dk, yoksa en yakın başlama saatine kadar (en çok normal süre). Önceden canlı maç yoksa normal süre (30 dk) kullanılıyordu; bu sürede başlayan maçlar listede "NS" kalıyordu.
         var now = _clock.GetLocalNow();
         await cache.SetAsync(key, list, list.Count == 0 ? CacheTtl : list.Min(m => MatchCacheTtl(m, now)));
 
         return list;
     }
 
-    public async Task<IReadOnlyList<MatchSummary>> GetPopularMatchesAsync(DateOnly date, int count, CancellationToken ct)
+    public async Task<IReadOnlyList<MatchSummary>> GetPopularMatchesAsync(DateOnly date, int count, CancellationToken cancellationToken)
     {
-        var all = await GetMatchesAsync(date, ct);
+        var all = await GetMatchesAsync(date, cancellationToken);
         // Önce popüler ligler (PopularLeagues sırasıyla, ülke + lig adına göre), sonra diğerleri başlama saatine göre.
         return all
             .OrderBy(m => PopularLeagues.Rank(m) ?? int.MaxValue)
@@ -98,15 +96,15 @@ public sealed class ApiFootballOddsProvider(
             .ToList();
     }
 
-    public async Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken ct)
+    public async Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Fixture(fixtureId);
         var cached = await cache.GetAsync<MatchSummary>(key);
         if (cached is not null)
             return cached;
 
-        var tz = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?id={fixtureId}&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?id={fixtureId}&timezone={timeZone}", cancellationToken);
         var items = doc.RootElement.GetProperty("response");
         if (items.GetArrayLength() == 0)
             return null;
@@ -133,42 +131,42 @@ public sealed class ApiFootballOddsProvider(
     }
 
     // Oran yoksa (ör. alt lig, çok uzak tarih) boş sonuç da önbelleğe alınır; aynı maç için tekrar tekrar istek yapılmaz.
-    public async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken ct)
+    public async Task<MarketOdds?> GetMarketOddsAsync(int fixtureId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Odds(fixtureId);
         var cached = await cache.GetAsync<MarketOdds>(key);
         if (cached is not null)
             return cached.Bookmakers == 0 ? null : cached;
 
-        using var doc = await GetAsync($"odds?fixture={fixtureId}", ct);
+        using var doc = await GetAsync($"odds?fixture={fixtureId}", cancellationToken);
         var odds = MarketOddsParser.Parse(doc.RootElement);
         await cache.SetAsync(key, odds, OddsCacheTtl);
 
         return odds.Bookmakers == 0 ? null : odds;
     }
 
-    public async Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken ct)
+    public async Task<IReadOnlyList<SquadPlayer>> GetSquadAsync(int teamId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Squad(teamId);
         var cached = await cache.GetAsync<List<SquadPlayer>>(key);
         if (cached is not null)
             return cached;
 
-        using var doc = await GetAsync($"players/squads?team={teamId}", ct);
+        using var doc = await GetAsync($"players/squads?team={teamId}", cancellationToken);
         var squad = ParseSquad(doc.RootElement);
         await cache.SetAsync(key, squad, squad.Count == 0 ? EmptySquadCacheTtl : SquadCacheTtl);
 
         return squad;
     }
 
-    public async Task<string?> GetCoachAsync(int teamId, CancellationToken ct)
+    public async Task<string?> GetCoachAsync(int teamId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Coach(teamId);
         var cached = await cache.GetAsync<CachedCoach>(key);
         if (cached is not null)
             return cached.Name;
 
-        using var doc = await GetAsync($"coachs?team={teamId}", ct);
+        using var doc = await GetAsync($"coachs?team={teamId}", cancellationToken);
         var name = ParseCoach(doc.RootElement, teamId);
         await cache.SetAsync(key, new CachedCoach(name), name is null ? EmptySquadCacheTtl : CoachCacheTtl);
 
@@ -234,27 +232,27 @@ public sealed class ApiFootballOddsProvider(
         return surname.Length == 0 ? name : $"{first} {surname}";
     }
 
-    public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken ct) =>
-        LoadLineupsAsync(fixtureId, LineupCacheTtl, EmptyLineupCacheTtl, ct);
+    public Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken cancellationToken) =>
+        LoadLineupsAsync(fixtureId, LineupCacheTtl, EmptyLineupCacheTtl, cancellationToken);
 
     /// <summary>
     /// Bitmiş maçın resmi 11'leri; değişmeyecekleri için uzun önbelleklenir (yedek muhtemel 11 için son maçlar).
     /// Önbellek anahtarı GetLineupsAsync ile aynıdır.
     /// </summary>
     /// <param name="fixtureId">Bitmiş maçın API-Football numarası.</param>
-    /// <param name="ct">İptal tokenı.</param>
+    /// <param name="cancellationToken">İptal tokenı.</param>
     /// <returns>Resmi 11'ler; API'de yoksa boş liste.</returns>
-    public Task<IReadOnlyList<TeamLineup>> GetFinishedLineupsAsync(int fixtureId, CancellationToken ct) =>
-        LoadLineupsAsync(fixtureId, FinishedLineupCacheTtl, EmptyFinishedLineupCacheTtl, ct);
+    public Task<IReadOnlyList<TeamLineup>> GetFinishedLineupsAsync(int fixtureId, CancellationToken cancellationToken) =>
+        LoadLineupsAsync(fixtureId, FinishedLineupCacheTtl, EmptyFinishedLineupCacheTtl, cancellationToken);
 
-    private async Task<IReadOnlyList<TeamLineup>> LoadLineupsAsync(int fixtureId, TimeSpan ttl, TimeSpan emptyTtl, CancellationToken ct)
+    private async Task<IReadOnlyList<TeamLineup>> LoadLineupsAsync(int fixtureId, TimeSpan ttl, TimeSpan emptyTtl, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Lineups(fixtureId);
         var cached = await cache.GetAsync<List<TeamLineup>>(key);
         if (cached is not null)
             return cached;
 
-        using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", ct);
+        using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", cancellationToken);
         var lineups = ParseLineups(doc.RootElement);
         await cache.SetAsync(key, lineups, lineups.Count == 0 ? emptyTtl : ttl);
 
@@ -266,16 +264,16 @@ public sealed class ApiFootballOddsProvider(
     /// 24 saat önbelleklenir; kayıt yoksa 12 saat sonra yeniden sorulur.
     /// </summary>
     /// <param name="fixtureId">Maçın API-Football numarası.</param>
-    /// <param name="ct">İptal tokenı.</param>
+    /// <param name="cancellationToken">İptal tokenı.</param>
     /// <returns>Eksik oyuncular; yoksa boş liste.</returns>
-    public async Task<IReadOnlyList<FixtureInjury>> GetInjuriesAsync(int fixtureId, CancellationToken ct)
+    public async Task<IReadOnlyList<FixtureInjury>> GetInjuriesAsync(int fixtureId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Injuries(fixtureId);
         var cached = await cache.GetAsync<List<FixtureInjury>>(key);
         if (cached is not null)
             return cached;
 
-        using var doc = await GetAsync($"injuries?fixture={fixtureId}", ct);
+        using var doc = await GetAsync($"injuries?fixture={fixtureId}", cancellationToken);
         var injuries = ParseInjuries(doc.RootElement);
         await cache.SetAsync(key, injuries, injuries.Count == 0 ? EmptyInjuryCacheTtl : InjuryCacheTtl);
 
@@ -358,15 +356,15 @@ public sealed class ApiFootballOddsProvider(
      * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
      * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek 24 saat: takım başına günde tek istek; maç bitince form en geç bu süre sonra güncellenir.
      */
-    public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken ct)
+    public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.TeamRecent(teamId);
         var cached = await cache.GetAsync<List<TeamRecentMatch>>(key);
         if (cached is not null)
             return cached;
 
-        var tz = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={timeZone}", cancellationToken);
         var matches = ParseRecentMatches(doc.RootElement, teamId);
         await cache.SetAsync(key, matches, RecentMatchesCacheTtl);
 
@@ -376,15 +374,15 @@ public sealed class ApiFootballOddsProvider(
     /*
      * Ligin bu sezon bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN): hakem adı, takımlar ve skor. Hakem istatistiği bundan hesaplanır (RefereeRecordBuilder). Önbellek 12 saat: lig başına günde en çok iki istek.
      */
-    public async Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken ct)
+    public async Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken cancellationToken)
     {
         var key = CacheKeys.SeasonFixtures(leagueId, season);
         var cached = await cache.GetAsync<List<RefereeFixture>>(key);
         if (cached is not null)
             return cached;
 
-        var tz = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?league={leagueId}&season={season}&status=FT-AET-PEN&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?league={leagueId}&season={season}&status=FT-AET-PEN&timezone={timeZone}", cancellationToken);
         var fixtures = ParseSeasonFixtures(doc.RootElement);
         await cache.SetAsync(key, fixtures, SeasonFixturesCacheTtl);
 
@@ -427,7 +425,7 @@ public sealed class ApiFootballOddsProvider(
     /*
      * Bitmiş maçların kart ve penaltı sayıları: önce maç başına önbellek (30 gün; bitmiş maç değişmez), eksikler fixtures?ids= ile 20'şerli tek istekte (cevapta maç olayları da gelir). Olayı gelmeyen maç önbelleğe yazılmaz.
      */
-    public async Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken ct)
+    public async Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken cancellationToken)
     {
         var result = new List<FixtureDiscipline>();
         var missing = new List<int>();
@@ -441,7 +439,7 @@ public sealed class ApiFootballOddsProvider(
 
         foreach (var chunk in missing.Chunk(MaxFixtureIds))
         {
-            using var doc = await GetAsync($"fixtures?ids={string.Join('-', chunk)}", ct);
+            using var doc = await GetAsync($"fixtures?ids={string.Join('-', chunk)}", cancellationToken);
             foreach (var discipline in ParseDiscipline(doc.RootElement))
             {
                 await cache.SetAsync(CacheKeys.Discipline(discipline.FixtureId), discipline, DisciplineCacheTtl);
@@ -520,15 +518,15 @@ public sealed class ApiFootballOddsProvider(
      * Takımın oynanacak sonraki 3 maçı (fixtures?team=&next=3): hazırlık maçları ve ertelenmiş / iptal maçlar hariç, en yakın önce.
      * Maçın önceliği için (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir). Önbellek normal süre (OddsProvider:CacheMinutes): takım başına bu sürede tek istek.
      */
-    public async Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken ct)
+    public async Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.TeamNext(teamId);
         var cached = await cache.GetAsync<List<TeamNextMatch>>(key);
         if (cached is not null)
             return cached;
 
-        var tz = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?team={teamId}&next=3&timezone={tz}", ct);
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?team={teamId}&next=3&timezone={timeZone}", cancellationToken);
         var matches = ParseNextMatches(doc.RootElement, teamId);
         await cache.SetAsync(key, matches, CacheTtl);
 
@@ -636,7 +634,7 @@ public sealed class ApiFootballOddsProvider(
     /*
      * Takım istatistikleri (fixtures/statistics). Devre arasında istenince değerler ilk yarınınkidir; ayrıca "half" parametresine gerek yoktur. Önbellek olaylarla aynı: canlıda 60 sn, bitmişte 12 saat.
      */
-    public async Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken ct)
+    public async Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var finished = MatchStatus.IsFinished(match.Status);
         if (!finished && !MatchStatus.IsLive(match.Status))
@@ -647,7 +645,7 @@ public sealed class ApiFootballOddsProvider(
         if (cached is not null)
             return cached;
 
-        using var doc = await GetAsync($"fixtures/statistics?fixture={match.Id}", ct);
+        using var doc = await GetAsync($"fixtures/statistics?fixture={match.Id}", cancellationToken);
         var stats = ParseStatistics(doc.RootElement, match);
         if (stats is not null)
             await cache.SetAsync(key, stats, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
@@ -698,10 +696,9 @@ public sealed class ApiFootballOddsProvider(
     };
 
     /*
-     * Bitmiş maçta oyuncu puanları (fixtures/players). Sıra ve diziliş resmi ilk 11'den (lineups, ayrı önbellekli) gelir;
-     * kadro alınamazsa mevkiye göre sıralanır. Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan henüz yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
+     * Bitmiş maçta oyuncu puanları (fixtures/players). Sıra ve diziliş resmi ilk 11'den (lineups, ayrı önbellekli) gelir; kadro alınamazsa mevkiye göre sıralanır. Bitmiş maçın verisi değişmediği için olaylar gibi 12 saat; puan henüz yoksa 15 dk önbellekte tutulur. Maç bitmediyse istek yapılmaz.
      */
-    public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken ct)
+    public async Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var live = MatchStatus.IsLive(match.Status);
         if (!live && !MatchStatus.IsFinished(match.Status))
@@ -712,20 +709,20 @@ public sealed class ApiFootballOddsProvider(
         if (cached is not null)
             return cached.Ratings;
 
-        using var doc = await GetAsync($"fixtures/players?fixture={match.Id}", ct);
+        using var doc = await GetAsync($"fixtures/players?fixture={match.Id}", cancellationToken);
         IReadOnlyList<TeamLineup> lineups = [];
-        try { lineups = await GetLineupsAsync(match.Id, ct); }
+        try { lineups = await GetLineupsAsync(match.Id, cancellationToken); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; ratings are ordered by position.", match.Id);
         }
         var ratings = ParsePlayerRatings(doc.RootElement, match, lineups);
         if (ratings is not null && match.Season is { } season)
-            ratings = await WithFullNamesAsync(ratings, match, season, ct);
+            ratings = await WithFullNamesAsync(ratings, match, season, cancellationToken);
 
         if (ratings is not null)
         {
-            try { ratings = ApplyEvents(ratings, await GetEventsAsync(match, ct)); }
+            try { ratings = ApplyEvents(ratings, await GetEventsAsync(match, cancellationToken)); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Events for fixture {FixtureId} could not be loaded; substitution marks are skipped.", match.Id);
@@ -775,7 +772,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     // Kısaltılmış adlar ("J. Oblak") takım kadrosunun ilk adıyla açılır ("Jan Oblak"); alınamazsa kısaltma kalır.
-    private async Task<MatchPlayerRatings> WithFullNamesAsync(MatchPlayerRatings ratings, MatchSummary match, int season, CancellationToken ct)
+    private async Task<MatchPlayerRatings> WithFullNamesAsync(MatchPlayerRatings ratings, MatchSummary match, int season, CancellationToken cancellationToken)
     {
         async Task<IReadOnlyList<PlayerRating>> Expand(IReadOnlyList<PlayerRating> players, int? teamId)
         {
@@ -784,7 +781,7 @@ public sealed class ApiFootballOddsProvider(
 
             try
             {
-                var names = await GetPlayerNamesAsync(id, season, ct);
+                var names = await GetPlayerNamesAsync(id, season, cancellationToken);
 
                 return players.Select(p => p.PlayerId is { } pid && names.TryGetValue(pid, out var full) ? p with { Name = full } : p).ToList();
             }
@@ -803,7 +800,7 @@ public sealed class ApiFootballOddsProvider(
      * Takımın sezon oyuncularının açılmış adları (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa).
      * "J. Oblak" + firstname "Jan" → "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
      */
-    public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken cancellationToken)
     {
         var key = CacheKeys.PlayerNames(teamId, season);
         var cached = await cache.GetAsync<Dictionary<int, string>>(key);
@@ -813,7 +810,7 @@ public sealed class ApiFootballOddsProvider(
         var names = new Dictionary<int, string>();
         for (var page = 1; page <= PlayerNamePages; page++)
         {
-            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", ct);
+            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", cancellationToken);
             foreach (var (id, name) in ParsePlayerNames(doc.RootElement))
                 names.TryAdd(id, name);
             var total = doc.RootElement.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object
@@ -831,7 +828,7 @@ public sealed class ApiFootballOddsProvider(
     /*
      * Takımın oyuncularının bu sezonki istatistiği (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa). İstatistik her maçtan sonra değiştiği için 12 saat önbellek; boşsa 1 gün. Takım başına günde en çok iki kez 4 istek.
      */
-    public async Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken ct)
+    public async Task<IReadOnlyList<PlayerSeasonStats>> GetPlayerSeasonStatsAsync(int teamId, int season, CancellationToken cancellationToken)
     {
         var key = CacheKeys.PlayerSeasonStats(teamId, season);
         var cached = await cache.GetAsync<List<PlayerSeasonStats>>(key);
@@ -841,7 +838,7 @@ public sealed class ApiFootballOddsProvider(
         var stats = new List<PlayerSeasonStats>();
         for (var page = 1; page <= PlayerNamePages; page++)
         {
-            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", ct);
+            using var doc = await GetAsync($"players?team={teamId}&season={season}&page={page}", cancellationToken);
             stats.AddRange(ParsePlayerSeasonStats(doc.RootElement, teamId));
             var total = doc.RootElement.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object
                 ? OptionalInt(paging, "total") ?? 1 : 1;
@@ -1026,13 +1023,13 @@ public sealed class ApiFootballOddsProvider(
      * Puan durumu (standings?league=&season=). Lig ve sezon başına bir kez alınır, aynı ligin bütün maçları paylaşır;
      * 15 dk önbellek (lig usulü olmayan turnuvada boş cevap da tutulur). Maçın takımlarını içeren grup döner.
      */
-    public async Task<LeagueStandings?> GetStandingsAsync(MatchSummary match, CancellationToken ct)
+    public async Task<LeagueStandings?> GetStandingsAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         // Lig / sezon bilgisi eklenmeden önce önbelleğe yazılmış maç: kayıt silinip fikstür yeniden alınır.
         if (match.LeagueId is null || match.Season is null)
         {
             await cache.RemoveAsync(CacheKeys.Fixture(match.Id));
-            match = await GetMatchAsync(match.Id, ct) ?? match;
+            match = await GetMatchAsync(match.Id, cancellationToken) ?? match;
         }
 
         if (match.LeagueId is not { } league || match.Season is not { } season)
@@ -1042,7 +1039,7 @@ public sealed class ApiFootballOddsProvider(
         var cached = await cache.GetAsync<CachedStandings>(key);
         if (cached is null)
         {
-            using var doc = await GetAsync($"standings?league={league}&season={season}", ct);
+            using var doc = await GetAsync($"standings?league={league}&season={season}", cancellationToken);
             cached = ParseStandingGroups(doc.RootElement);
             await cache.SetAsync(key, cached, StandingsCacheTtl);
         }
@@ -1198,7 +1195,7 @@ public sealed class ApiFootballOddsProvider(
         _ => null
     };
 
-    public async Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken ct)
+    public async Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var finished = MatchStatus.IsFinished(match.Status);
         if (!finished && !MatchStatus.IsLive(match.Status))
@@ -1209,12 +1206,12 @@ public sealed class ApiFootballOddsProvider(
         if (cached is not null)
             return cached;
 
-        using var doc = await GetAsync($"fixtures/events?fixture={match.Id}", ct);
+        using var doc = await GetAsync($"fixtures/events?fixture={match.Id}", cancellationToken);
         // Oyuncu değişikliğinde giren/çıkan ayrımı resmi ilk 11'den yapılır; değişiklik yoksa kadro hiç istenmez.
         IReadOnlyList<TeamLineup> lineups = [];
         if (HasSubstitution(doc.RootElement))
         {
-            try { lineups = await GetLineupsAsync(match.Id, ct); }
+            try { lineups = await GetLineupsAsync(match.Id, cancellationToken); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Lineups for fixture {FixtureId} could not be loaded; substitutions use the default order.", match.Id);
@@ -1384,8 +1381,7 @@ public sealed class ApiFootballOddsProvider(
     private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
 
     /*
-     * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" → "Martínez",
-     * "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
+     * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" → "Martínez", "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
      */
     public static string? RepairMojibake(string? text)
     {
@@ -1404,16 +1400,16 @@ public sealed class ApiFootballOddsProvider(
         }
     }
 
-    private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)
+    private async Task<JsonDocument> GetAsync(string path, CancellationToken cancellationToken)
     {
-        using var res = await http.GetAsync(path, ct);
+        using var res = await http.GetAsync(path, cancellationToken);
         if (!res.IsSuccessStatusCode)
         {
             logger.LogError("API-Football HTTP request to {Path} failed with status code {StatusCode}", path, (int)res.StatusCode);
             throw new ForecastException(Lang.T($"API-Football HTTP {(int)res.StatusCode} döndü.", $"API-Football returned HTTP {(int)res.StatusCode}."));
         }
 
-        var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
 
         // API-Football hataları 200 ile "errors" alanında döner (hatalı anahtar, kota, plan kısıtı vb.)
         if (doc.RootElement.TryGetProperty("errors", out var errors) && HasItems(errors))

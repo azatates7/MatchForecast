@@ -36,21 +36,21 @@ public sealed class MatchInfoController(
     private const int ListLimit = 100;
 
     [HttpGet]
-    public async Task<IReadOnlyList<MatchInfoResponse>> GetAll(CancellationToken ct) =>
+    public async Task<IReadOnlyList<MatchInfoResponse>> GetAll(CancellationToken cancellationToken) =>
         (await db.MatchOverrides.AsNoTracking()
             .OrderByDescending(x => x.Kickoff).ThenByDescending(x => x.UpdatedAt)
-            .Take(ListLimit).ToListAsync(ct))
+            .Take(ListLimit).ToListAsync(cancellationToken))
         .Select(x => ToResponse(x, null)).ToList();
 
     [HttpGet("{fixtureId:int}")]
-    public async Task<ActionResult<MatchInfoResponse>> Get(int fixtureId, CancellationToken ct)
+    public async Task<ActionResult<MatchInfoResponse>> Get(int fixtureId, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(fixtureId, ct);
+        var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
         if (match is null)
             return MatchNotFound(fixtureId);
 
-        var saved = await db.MatchOverrides.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
-        var detected = (await forecasts.GetStoredForecastAsync(fixtureId, ct))?.Absences?.Broadcast;
+        var saved = await db.MatchOverrides.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, cancellationToken);
+        var detected = (await forecasts.GetStoredForecastAsync(fixtureId, cancellationToken))?.Absences?.Broadcast;
 
         return saved is null
             ? new MatchInfoResponse(fixtureId, Label(match), match.League, match.Kickoff, null, Normalize(detected), null, null)
@@ -58,26 +58,26 @@ public sealed class MatchInfoController(
     }
 
     [HttpPut("{fixtureId:int}")]
-    public async Task<ActionResult<MatchInfoResponse>> Save(int fixtureId, MatchInfoRequest request, CancellationToken ct)
+    public async Task<ActionResult<MatchInfoResponse>> Save(int fixtureId, MatchInfoRequest request, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(fixtureId, ct);
+        var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
         if (match is null)
             return MatchNotFound(fixtureId);
 
         var broadcast = Normalize(request.Broadcast);
-        var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
+        var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, cancellationToken);
         if (broadcast is null)
         {
             // Tüm düzeltme alanları boş: satır tutulmaz.
             if (saved is not null)
             {
                 db.MatchOverrides.Remove(saved);
-                await db.SaveChangesAsync(ct);
+                await db.SaveChangesAsync(cancellationToken);
                 await overrides.InvalidateAsync();
                 logger.LogInformation("Match info override {FixtureId} cleared by {User}", fixtureId, User.Identity?.Name);
             }
 
-            return await Get(fixtureId, ct);
+            return await Get(fixtureId, cancellationToken);
         }
 
         if (saved is null)
@@ -92,23 +92,23 @@ public sealed class MatchInfoController(
         saved.Broadcast = broadcast;
         saved.UpdatedAt = clock.GetLocalNow().DateTime;
         saved.UpdatedBy = User.Identity?.Name;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         await overrides.InvalidateAsync();
         logger.LogInformation("Match info override {FixtureId} set (broadcast {Broadcast}) by {User}", fixtureId, broadcast, saved.UpdatedBy);
 
-        return await Get(fixtureId, ct);
+        return await Get(fixtureId, cancellationToken);
     }
 
     [HttpDelete("{fixtureId:int}")]
-    public async Task<IActionResult> Remove(int fixtureId, CancellationToken ct)
+    public async Task<IActionResult> Remove(int fixtureId, CancellationToken cancellationToken)
     {
         // ExecuteDeleteAsync yerine bul + sil: tablo küçük, testlerdeki InMemory sağlayıcı toplu silmeyi desteklemez.
-        var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
+        var saved = await db.MatchOverrides.FirstOrDefaultAsync(x => x.FixtureId == fixtureId, cancellationToken);
         if (saved is null)
             return NotFound();
 
         db.MatchOverrides.Remove(saved);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         await overrides.InvalidateAsync();
         logger.LogInformation("Match info override {FixtureId} removed by {User}", fixtureId, User.Identity?.Name);
 

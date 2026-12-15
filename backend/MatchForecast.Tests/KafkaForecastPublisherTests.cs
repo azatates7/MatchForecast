@@ -107,6 +107,6 @@ public class KafkaForecastPublisherTests
 
         var row = Assert.Single(await _db.ForecastRequests.ToListAsync());
         Assert.Equal((ForecastRequestKind.View, "guest", 7), (row.Kind, row.InitiatedBy, row.FixtureId));
-        Assert.Empty(await _db.Forecasts.ToListAsync()); // görüntüleme tahmin kaydına dokunmaz
+        Assert.Empty(await _db.Forecasts.ToListAsync()); // Görüntüleme tahmin kaydına dokunmaz
     }
 }

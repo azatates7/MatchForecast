@@ -87,8 +87,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .date-nav { display: flex; gap: 0.25rem; }
 
 /*
- * Masaüstünde üst bar sayfa kaydırılsa da görünür (sticky). Telefonda (≤ 760px) sabit değil; tarih üst bardan kalkar ve
- * "Maçlar" çekmecesinin başına taşınır (.list-date), üst barda logo + zil + profil düğmesi tek satırda kalır.
+ * Masaüstünde üst bar sayfa kaydırılsa da görünür (sticky). Telefonda (≤ 760px) sabit değil; tarih üst bardan kalkar ve "Maçlar" çekmecesinin başına taşınır (.list-date), üst barda logo + zil + profil düğmesi tek satırda kalır.
  */
 .list-date { display: none; }
 @media (min-width: 761px) {

@@ -32,8 +32,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Tahminler normal akışla (ForecastService) üretilir; maç listesindeki "analiz edildi" işareti kendiliğinden görünür.
  * - Maçlar sırayla işlenir (AI'a aynı anda tek istek). Bir maçın hatası diğerlerini durdurmaz.
  * - Kullanıcıların günlük analiz hakkından düşmez (sistem işi).
- * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
- *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
+ * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds); maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
  * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore) yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
  * - Başlangıç ve yarıda kesilme (ör. çalışırken dağıtım) loglanır: aynı günün iki kez üretilmesi (AI maliyeti) nedeni log'dan görülebilsin.
  */
@@ -58,7 +57,7 @@ public sealed class DailyForecastJob(
     // Hangfire'ın otomatik tekrarı kapalı: başarısız maçlar zaten tek tek loglanır, tüm işi baştan çalıştırmak AI maliyetini katlar.
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
-    public async Task RunAsync(bool force, string? triggeredBy, CancellationToken ct)
+    public async Task RunAsync(bool force, string? triggeredBy, CancellationToken cancellationToken)
     {
         var started = clock.GetLocalNow();
         await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, 0, 0, null), RunningTtl);
@@ -68,8 +67,8 @@ public sealed class DailyForecastJob(
         try
         {
             var today = MatchDay.Target(clock.GetUtcNow());
-            var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
-            var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
+            var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(cancellationToken)).ToHashSet();
+            var targets = SelectTargets(await odds.GetMatchesAsync(today, cancellationToken), today, Math.Max(0, options.Value.PopularCount),
                 popularTeams, clock.GetLocalNow(), options.Value.MaxMatches > 0 ? options.Value.MaxMatches : int.MaxValue);
 
             // Elle yeniden çalıştırma: eski tahminlerin ✓ işareti yeniden üretim başlamadan kalksın.
@@ -88,7 +87,7 @@ public sealed class DailyForecastJob(
                 {
                     if (!force && await IsMatchDayForecastCachedAsync(match.Id))
                         cached++;
-                    else if (await forecasts.DailyCallLimitReachedAsync(ct))
+                    else if (await forecasts.DailyCallLimitReachedAsync(cancellationToken))
                     {
                         // Günlük AI çağrı sınırı doldu: bu maç üretilmez (kullanıcı açınca ya da ertesi gün üretilir) ve seçime yazılmaz.
                         failed.Add($"{name} (günlük AI sınırı)");
@@ -97,7 +96,7 @@ public sealed class DailyForecastJob(
                     }
                     else
                     {
-                        await forecasts.GetForecastAsync(match.Id, refresh: force, ct,
+                        await forecasts.GetForecastAsync(match.Id, refresh: force, cancellationToken,
                             ForecastInitiators.SchedulerRun(triggeredBy));
                         generated++;
                     }
@@ -113,10 +112,9 @@ public sealed class DailyForecastJob(
             }
 
             /*
-             * Gün içinde yeniden çalışmada başlamış / bitmiş maçlar hedefe girmez; günün önceki seçimindeki bu maçlar
-             * "Günün popüler maçları"ndan düşmesin diye korunur (sonra eklenir). Artık uygun olmayanları (listeden çıkarılan lig / takım) okuma tarafı süzer (MatchesController.PickedAsync).
+             * Gün içinde yeniden çalışmada başlamış / bitmiş maçlar hedefe girmez; günün önceki seçimindeki bu maçlar "Günün popüler maçları"ndan düşmesin diye korunur (sonra eklenir). Artık uygun olmayanları (listeden çıkarılan lig / takım) okuma tarafı süzer (MatchesController.PickedAsync).
              */
-            var earlier = await runs.LatestPickedAsync(today, ct);
+            var earlier = await runs.LatestPickedAsync(today, cancellationToken);
             picked.AddRange(earlier.Where(id => !picked.Contains(id)));
 
             var run = new DailyForecastRunResponse(started, clock.GetLocalNow(), force, triggeredBy, targets.Count, generated, cached, failed, picked);

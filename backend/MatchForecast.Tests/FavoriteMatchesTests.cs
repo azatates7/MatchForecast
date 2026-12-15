@@ -98,10 +98,10 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
                 LineupsNotifiedAt = lineups, KickoffNotifiedAt = started
             };
             db.MatchFavorites.AddRange(
-                Fav(701, now.AddHours(5)),                                   // kadro bekliyor, başlama kapalı
-                Fav(702, now.AddMinutes(30), lineups: now.AddMinutes(-5)),   // kadro gitti, başlama kapalı: beklenen yok
-                Fav(703, now.AddHours(-3)),                                  // çoktan başladı: listede yok
-                Fav(704, now.AddHours(2), now, now));                        // ikisi de gitti
+                Fav(701, now.AddHours(5)),                                   // Kadro bekliyor, başlama kapalı
+                Fav(702, now.AddMinutes(30), lineups: now.AddMinutes(-5)),   // Kadro gitti, başlama kapalı: beklenen yok
+                Fav(703, now.AddHours(-3)),                                  // Çoktan başladı: listede yok
+                Fav(704, now.AddHours(2), now, now));                        // İkisi de gitti
             await db.SaveChangesAsync();
         }
         var client = testFactory.CreateClientFor(38, [RoleNames.User]);
@@ -121,7 +121,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
     [InlineData("https://web.push.apple.com/QK0abc", true)]
     [InlineData("https://wns2-db5p.notify.windows.com/w/?token=abc", true)]
     [InlineData("http://fcm.googleapis.com/fcm/send/abc", false)]       // https değil
-    [InlineData("https://fcm.googleapis.com:8443/fcm/send/abc", false)] // varsayılan port değil
+    [InlineData("https://fcm.googleapis.com:8443/fcm/send/abc", false)] // Varsayılan port değil
     [InlineData("https://googleapis.com.evil.example/abc", false)]
     [InlineData("https://169.254.169.254/latest", false)]
     public void IsPushEndpoint_AcceptsOnlyBrowserPushServices(string endpoint, bool expected)
@@ -140,7 +140,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         public HashSet<string> GoneEndpoints { get; } = [];
         public bool Enabled => true;
 
-        public Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken ct)
+        public Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken cancellationToken)
         {
             if (GoneEndpoints.Contains(subscription.Endpoint))
                 return Task.FromResult(PushSendResult.Gone);
@@ -168,7 +168,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         db.PushSubscriptions.AddRange(
             new UserPushSubscription { UserId = 1, Endpoint = "https://fcm.googleapis.com/u1", P256dh = "k", Auth = "a", Language = "tr" },
             new UserPushSubscription { UserId = 2, Endpoint = "https://fcm.googleapis.com/u2", P256dh = "k", Auth = "a", Language = "en" },
-            new UserPushSubscription { UserId = 3, Endpoint = "https://fcm.googleapis.com/u3", P256dh = "k", Auth = "a" }); // favorisi yok
+            new UserPushSubscription { UserId = 3, Endpoint = "https://fcm.googleapis.com/u3", P256dh = "k", Auth = "a" }); // Favorisi yok
         await db.SaveChangesAsync();
     }
 
@@ -195,7 +195,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         var odds = Odds(Match(kickoff), lineups: 2);
 
         Assert.Equal(2, await ScanAsync(db, odds.Object, sender, Now));
-        Assert.Equal(0, await ScanAsync(db, odds.Object, sender, Now.AddMinutes(1))); // bir kez
+        Assert.Equal(0, await ScanAsync(db, odds.Object, sender, Now.AddMinutes(1))); // Bir kez
 
         Assert.Equal(["https://fcm.googleapis.com/u1", "https://fcm.googleapis.com/u2"], sender.Sent.Select(s => s.Endpoint).Order());
         Assert.Equal("Kadrolar açıklandı", sender.Sent.Single(s => s.Endpoint.EndsWith("u1")).Message.Title);
@@ -216,12 +216,12 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         var sender = new FakeSender();
 
         Assert.Equal(1, await ScanAsync(db, Odds(Match(kickoff), lineups: 2).Object, sender, Now));
-        Assert.EndsWith("u2", Assert.Single(sender.Sent).Endpoint); // kadro bildirimi yalnızca açık olana
-        Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.NotNull(f.LineupsNotifiedAt)); // kapalı olan da işaretlenir
+        Assert.EndsWith("u2", Assert.Single(sender.Sent).Endpoint); // Kadro bildirimi yalnızca açık olana
+        Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.NotNull(f.LineupsNotifiedAt)); // Kapalı olan da işaretlenir
 
         sender.Sent.Clear();
         Assert.Equal(1, await ScanAsync(db, Odds(Match(kickoff, "1H"), lineups: 2).Object, sender, kickoff.AddMinutes(1)));
-        Assert.EndsWith("u1", Assert.Single(sender.Sent).Endpoint); // başlama bildirimi yalnızca açık olana
+        Assert.EndsWith("u1", Assert.Single(sender.Sent).Endpoint); // Başlama bildirimi yalnızca açık olana
     }
 
     [Fact]
@@ -233,16 +233,16 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         var sender = new FakeSender();
 
         Assert.Equal(0, await ScanAsync(db, Odds(Match(kickoff), lineups: 0).Object, sender, Now));
-        Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.Null(f.LineupsNotifiedAt)); // sonra tekrar bakılır
+        Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.Null(f.LineupsNotifiedAt)); // Sonra tekrar bakılır
 
         // 60 dakikadan fazla kala resmi 11'e hiç bakılmaz.
         var odds = Odds(Match(Now.AddMinutes(90)), lineups: 2);
         await using var db2 = NewDb();
-        await SeedAsync(db2, Now.AddMinutes(55)); // kayıttaki saat eski; güncel saat 90 dk sonra
+        await SeedAsync(db2, Now.AddMinutes(55)); // Kayıttaki saat eski; güncel saat 90 dk sonra
         Assert.Equal(0, await ScanAsync(db2, odds.Object, sender, Now));
         odds.Verify(o => o.GetLineupsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         var moved = TimeZoneInfo.ConvertTime(Now.AddMinutes(90), Common.Extensions.IstanbulTime.Zone).DateTime;
-        Assert.All(await db2.MatchFavorites.ToListAsync(), f => Assert.Equal(moved, f.Kickoff)); // saat değişikliği kayda yazılır
+        Assert.All(await db2.MatchFavorites.ToListAsync(), f => Assert.Equal(moved, f.Kickoff)); // Saat değişikliği kayda yazılır
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         var sender = new FakeSender { GoneEndpoints = { "https://fcm.googleapis.com/u2" } };
 
         Assert.Equal(1, await ScanAsync(db, Odds(Match(kickoff, "1H"), lineups: 2).Object, sender, Now));
-        Assert.Equal("Maç başladı", Assert.Single(sender.Sent).Message.Title); // kadro bildirimi maç başlayınca kapanır
+        Assert.Equal("Maç başladı", Assert.Single(sender.Sent).Message.Title); // Kadro bildirimi maç başlayınca kapanır
         Assert.All(await db.MatchFavorites.ToListAsync(), f => Assert.NotNull(f.LineupsNotifiedAt));
         Assert.DoesNotContain(await db.PushSubscriptions.ToListAsync(), s => s.UserId == 2); // 410: abonelik silindi
 

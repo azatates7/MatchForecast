@@ -139,7 +139,7 @@ public class ForecastServiceTests
 
         var pending = CreateService().GetForecastAsync(id, false, CancellationToken.None);
         await Task.Delay(300);
-        Assert.False(pending.IsCompleted); // kilit diğer örnekte: bekliyor
+        Assert.False(pending.IsCompleted); // Kilit diğer örnekte: bekliyor
 
         await _cache.SetAsync(ForecastService.CacheKey(id), produced);
         await _cache.ReleaseLockAsync(ForecastService.FixtureLockKey(id), held.Token!);
@@ -382,7 +382,7 @@ public class ForecastServiceTests
         var result = await service.GetForecastAsync(7, false, CancellationToken.None, "azat");
         await service.GetForecastAsync(7, false, CancellationToken.None, "ali"); // Redis'ten gelir: görüntüleme
         await service.GetForecastAsync(7, false, CancellationToken.None, ForecastInitiators.Prewarm); // iş: kaydedilmez
-        await service.GetForecastAsync(7, false, CancellationToken.None, ForecastInitiators.SchedulerRun("azat")); // elle gece işi: kaydedilmez
+        await service.GetForecastAsync(7, false, CancellationToken.None, ForecastInitiators.SchedulerRun("azat")); // Elle gece işi: kaydedilmez
 
         // Üretim başına bir işlem kaydı (başlatan ve UUIDv7 kimlikle); önbellekten dönen cevap yalnızca kullanıcıda görüntüleme.
         _mockStore.Verify(s => s.SaveAsync(
@@ -493,19 +493,19 @@ public class ForecastServiceTests
     }
 
     [Theory]
-    [InlineData("NS", null, 10, null)]          // başlamadı
+    [InlineData("NS", null, 10, null)]          // Başlamadı
     [InlineData("1H", 30, 30, null)]
-    [InlineData("HT", 45, 60, null)]            // devre arası: açık (ikinci yarı analizi bu sırada üretilir)
-    [InlineData("2H", 60, 75, null)]            // tam 60: henüz geçmedi
+    [InlineData("HT", 45, 60, null)]            // Devre arası: açık (ikinci yarı analizi bu sırada üretilir)
+    [InlineData("2H", 60, 75, null)]            // Tam 60: henüz geçmedi
     [InlineData("2H", 61, 76, "late")]
-    [InlineData("2H", null, 80, "late")]        // dakika yok: 80 - 15 = 65
+    [InlineData("2H", null, 80, "late")]        // Dakika yok: 80 - 15 = 65
     [InlineData("ET", 95, 110, "late")]
     [InlineData("FT", null, 120, "finished")]
     [InlineData("NS", null, 200, "finished")]   // 3 saat sonra hâlâ NS
     [InlineData("PST", null, -60, "cancelled")]
     [InlineData("CANC", null, 30, "cancelled")]
-    [InlineData("INT", 69, 85, "suspended")]    // kesinti (hava, saha olayı)
-    [InlineData("SUSP", 20, 25, "suspended")]   // askıya alındı: ilk yarıda bile kapalı
+    [InlineData("INT", 69, 85, "suspended")]    // Kesinti (hava, saha olayı)
+    [InlineData("SUSP", 20, 25, "suspended")]   // Askıya alındı: ilk yarıda bile kapalı
     public void ClosedReason_FollowsStatusAndMinute(string status, int? elapsed, int minutesSinceKickoff, string? expected)
     {
         var now = DateTimeOffset.Now;
@@ -570,7 +570,7 @@ public class ForecastServiceTests
         SetupMatch(8);
         SetupAi(ValidAiJson);
         var service = CreateService();
-        await service.GetForecastAsync(8, false, CancellationToken.None, "azat"); // maç öncesi tahmin
+        await service.GetForecastAsync(8, false, CancellationToken.None, "azat"); // Maç öncesi tahmin
 
         SetupStatus(8, "HT", 1, 0);
         SetupAi(SecondHalfJson);
@@ -636,7 +636,7 @@ public class ForecastServiceTests
 
         Assert.Equal(kickoff.AddMinutes(-60), scheduled.PreMatchRefreshAt);
         Assert.Null(notScheduled.PreMatchRefreshAt);
-        Assert.Null(soon.PreMatchRefreshAt); // yenileme zamanı geçti
+        Assert.Null(soon.PreMatchRefreshAt); // Yenileme zamanı geçti
         // Maça 3 saat varken resmi 11 sorulmaz (henüz açıklanmaz; kota harcanmasın).
         _mockOdds.Verify(o => o.GetLineupsAsync(1, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -667,6 +667,6 @@ public class ForecastServiceTests
 
         Assert.Equal(finished, result.Match);
         Assert.Equal(finished, again.Match);
-        _mockOdds.Verify(o => o.GetMatchAsync(3, It.IsAny<CancellationToken>()), Times.Once); // bitmiş maç tekrar sorulmaz
+        _mockOdds.Verify(o => o.GetMatchAsync(3, It.IsAny<CancellationToken>()), Times.Once); // Bitmiş maç tekrar sorulmaz
     }
 }

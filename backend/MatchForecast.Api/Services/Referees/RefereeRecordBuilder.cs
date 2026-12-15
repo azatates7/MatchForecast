@@ -32,14 +32,14 @@ public static class RefereeRecordBuilder
     /// <param name="odds">API-Football sağlayıcısı.</param>
     /// <param name="match">Maç.</param>
     /// <param name="standings">Ligin puan durumu (takım gücü için); yoksa yalnızca güçlü takım listesi ve sıralamalar kullanılır.</param>
-    /// <param name="ct">İptal belirteci.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
     /// <returns>Hakem özeti veya null.</returns>
-    public static async Task<RefereeRecord?> LoadAsync(IOddsProvider odds, MatchSummary match, LeagueStandings? standings, CancellationToken ct)
+    public static async Task<RefereeRecord?> LoadAsync(IOddsProvider odds, MatchSummary match, LeagueStandings? standings, CancellationToken cancellationToken)
     {
         if (match.Referee is not { } referee || match.LeagueId is not { } league || match.Season is not { } season)
             return null;
 
-        var fixtures = (await odds.GetSeasonFixturesAsync(league, season, ct) ?? [])
+        var fixtures = (await odds.GetSeasonFixturesAsync(league, season, cancellationToken) ?? [])
             .Where(f => f.FixtureId != match.Id && f.Kickoff < match.Kickoff && f.Referee is { } r && SameReferee(r, referee))
             .OrderByDescending(f => f.Kickoff)
             .Take(MaxFixtures)
@@ -47,7 +47,7 @@ public static class RefereeRecordBuilder
         if (fixtures.Count == 0)
             return null;
 
-        var discipline = await odds.GetFixtureDisciplineAsync(fixtures.Select(f => f.FixtureId).ToList(), ct) ?? [];
+        var discipline = await odds.GetFixtureDisciplineAsync(fixtures.Select(f => f.FixtureId).ToList(), cancellationToken) ?? [];
 
         return Build(match, referee, fixtures, discipline, standings);
     }

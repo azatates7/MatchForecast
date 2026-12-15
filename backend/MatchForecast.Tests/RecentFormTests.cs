@@ -36,9 +36,9 @@ public class RecentFormTests
 
         var matches = ApiFootballOddsProvider.ParseRecentMatches(root, 645);
 
-        Assert.Equal(new[] { "D", "W", "L" }, matches.Select(m => m.Result)); // en yeni önce; hazırlık ve oynanmamış maç yok
+        Assert.Equal(new[] { "D", "W", "L" }, matches.Select(m => m.Result)); // En yeni önce; hazırlık ve oynanmamış maç yok
         Assert.Equal("Türkiye Kupası", matches[1].Competition);
-        Assert.Equal((1501, 0), (matches[0].FixtureId, matches[1].FixtureId)); // son maçın kadrosundan teknik direktör için
+        Assert.Equal((1501, 0), (matches[0].FixtureId, matches[1].FixtureId)); // Son maçın kadrosundan teknik direktör için
     }
 
     // Yöneticiye gösterilen son maçlar için rakip, saha ve skor takımın gözünden okunur.
@@ -126,7 +126,7 @@ public class RecentFormTests
         var recent = new[] { M(26, "W") with { Opponent = "Rizespor", GoalsFor = 2, GoalsAgainst = 0 } };
 
         Assert.Equal("Rizespor", Assert.Single(RecentForm.Apply(null, "Trabzonspor", recent, Day(30))!.Recent!).Opponent);
-        Assert.Null(RecentForm.Apply(null, "Trabzonspor", [M(26, "W")], Day(30))!.Recent); // eski önbellek kaydı: harf dizisi
+        Assert.Null(RecentForm.Apply(null, "Trabzonspor", [M(26, "W")], Day(30))!.Recent); // Eski önbellek kaydı: harf dizisi
     }
 
     // Seriler ve saha formu maç öncesinden (bu maç hariç), en yeni maçtan geriye sayılır.
@@ -139,7 +139,7 @@ public class RecentFormTests
         var form = RecentForm.ApplyStreaks(null, "Trabzonspor", true, recent, Day(30))!; // 30'undaki maç bu maç: sayılmaz
 
         Assert.Equal(new FormStreaks(Wins: 2, Unbeaten: 3, Scoring: 3, CleanSheets: 2, Winless: 0, Conceding: 0), form.Streaks);
-        Assert.Equal("WD", form.VenueForm); // iç saha: 26 G, 18 B
+        Assert.Equal("WD", form.VenueForm); // İç saha: 26 G, 18 B
     }
 
     // Öne çıkan oyuncular: ilk 11'de en çok başlayanlar ve golcüler, tekrarsız; payda takımın en yüksek maç sayısı.
@@ -174,7 +174,7 @@ public class RecentFormTests
 
         Assert.Equal(new[] { KeyPlayerRoles.TopInterceptor }, players.Single(p => p.PlayerId == 50).Roles!);
         Assert.Equal(new[] { KeyPlayerRoles.TopTackler, KeyPlayerRoles.TopDribbler }, players.Single(p => p.PlayerId == 51).Roles!);
-        Assert.DoesNotContain(players, p => p.Roles?.Contains(KeyPlayerRoles.TopScorer) == true); // kimse gol atmadı
+        Assert.DoesNotContain(players, p => p.Roles?.Contains(KeyPlayerRoles.TopScorer) == true); // Kimse gol atmadı
     }
 
     // Yolculuk: iç saha ev; deplasmanda aynı şehir ya da 300 km'ye kadar otobüs, daha uzak uçak; şehir / mesafe yoksa boş.
@@ -205,7 +205,7 @@ public class RecentFormTests
 
         var p = Assert.Single(ApiFootballOddsProvider.ParsePlayerSeasonStats(root, 998));
 
-        Assert.Equal("Aykut Şimşir", p.Name); // kısaltılmış ad firstname'in ilk adıyla açılır
+        Assert.Equal("Aykut Şimşir", p.Name); // Kısaltılmış ad firstname'in ilk adıyla açılır
         Assert.Equal((15, 14, 1250, 6, 2, (double?)7.3), (p.Appearances, p.Starts, p.Minutes, p.Goals, p.Assists, p.Rating));
         Assert.Equal((14, 6, 11), (p.Tackles, p.Interceptions, p.Dribbles));
     }

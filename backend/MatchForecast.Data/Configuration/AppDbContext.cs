@@ -61,10 +61,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 RoleSeed.Seed(context, performed);
                 PermissionSeed.Seed(context, performed);
             })
-            .UseAsyncSeeding(async (context, performed, ct) =>
+            .UseAsyncSeeding(async (context, performed, cancellationToken) =>
             {
-                await RoleSeed.SeedAsync(context, performed, ct);
-                await PermissionSeed.SeedAsync(context, performed, ct);
+                await RoleSeed.SeedAsync(context, performed, cancellationToken);
+                await PermissionSeed.SeedAsync(context, performed, cancellationToken);
             });
     }
 

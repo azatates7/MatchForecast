@@ -11,11 +11,9 @@ namespace MatchForecast.Models.Response;
  *   - "Unavailable": özellik kapalı ya da arama başarısız; model ve ekran bu konuda varsayım yapmaz.
  * Broadcast: maçı Türkiye'de yayınlayan kanal ("beIN SPORTS 1"); aynı aramada bulunur, emin olunmazsa null. Başlıkta gösterilir.
  * Referee: aynı aramada (ön bilgi veya maç günü) bulunan hakem bilgisi (ek arama yapılmaz). Bulunamadıysa null; o durumda ekranda hakem bölümü ve prompt'ta hakem satırı olmaz. Sources her ikisinin kaynaklarını içerir.
- * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz;
- * liste boşsa prompt'ta form satırı olmaz.
+ * Form: aynı aramada bulunan takımların güncel form verisi (ek arama yapılmaz). Bulunamayan takım listede yer almaz; liste boşsa prompt'ta form satırı olmaz.
  * Lineups: aynı aramada bulunan basının muhtemel 11'leri (Kind = "Probable"); bulunamayan takım listede yer almaz.
- * GlobalInterest: maçın dünya genelindeki ilgisi 0-100 (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi);
- * aynı aramada modelin verdiği puan, okunamazsa null. Ana sayfadaki "Günün öne çıkan maçları" sırası için kullanılır.
+ * GlobalInterest: maçın dünya genelindeki ilgisi 0-100 (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi); aynı aramada modelin verdiği puan, okunamazsa null. Ana sayfadaki "Günün öne çıkan maçları" sırası için kullanılır.
  */
 public sealed record AbsenceReport(
     string State,
@@ -102,8 +100,7 @@ public sealed record RefereeInfo(
  * Takımın bu sezonki güncel formu. Team dışındaki her alan bulunamadıysa null'dır (uydurulmaz).
  * - Last5: son 5 resmi maç, en yeni önce, W/D/L harfleriyle (ör. "WWDLW"). API-Football (RecentForm); yoksa Gemini.
  * - LeaguePosition ve Venue*: API-Football puan durumundan (StandingsForm): sıra ve bu maçtaki sahaya göre (ev sahibi için iç saha, deplasman takımı için deplasman) maç sayısı ile maç başına attığı / yediği gol. Tablo yoksa (kupa) null.
- * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar);
- *   dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
+ * - LastMatchDate / LastMatchCompetition: bu maçtan önceki son resmi maçın tarihi ve turnuvası (tüm organizasyonlar); dinlenme süresi bundan kodda hesaplanır. API-Football'dan; yoksa Gemini. Tarih maçtan önce ve en fazla 30 gün önce değilse atılır.
  * - SquadValueEur: kadronun toplam piyasa değeri (euro), statik dosyadan (SquadValues, Data/squad-values.json); takım dosyada yoksa null. Ekranda her ligde gösterilir, tahmin prompt'una yalnızca UEFA turnuvalarında girer.
  * - Recent: Last5'in maçları (rakip, saha, skor; en yeni önce). API-Football (RecentForm); Gemini formunda ve eski kayıtlarda null.
  *   Prompt'ta harf dizisi yerine "G 3-1 Samsunspor (iç saha)" biçiminde yazılır.

@@ -21,14 +21,14 @@ public sealed class ShareController(IRedisCacheService cache, ForecastService fo
     /// </summary>
     /// <param name="id">Maç numarası.</param>
     /// <param name="forwardedProto">nginx'in ilettiği X-Forwarded-Proto başlığı; yoksa istekteki şema kullanılır.</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>text/html sayfa (5 dakika önbelleklenebilir).</returns>
     [AllowAnonymous]
     [HttpGet("api/share/{id:int}")]
-    public async Task<ContentResult> Preview(int id, [FromHeader(Name = "X-Forwarded-Proto")] string? forwardedProto, CancellationToken ct)
+    public async Task<ContentResult> Preview(int id, [FromHeader(Name = "X-Forwarded-Proto")] string? forwardedProto, CancellationToken cancellationToken)
     {
         var match = await cache.GetAsync<MatchSummary>(CacheKeys.Fixture(id))
-                    ?? (await forecasts.GetStoredForecastAsync(id, ct))?.Match;
+                    ?? (await forecasts.GetStoredForecastAsync(id, cancellationToken))?.Match;
         Response.Headers.CacheControl = "public, max-age=300";
 
         return Content(Html(match, id, Origin(forwardedProto), clock.GetLocalNow()), "text/html; charset=utf-8");

@@ -46,9 +46,9 @@ public sealed class ForecastPersistenceConsumer(
         }
     }, stoppingToken);
 
-    private async Task RunAsync(CancellationToken ct)
+    private async Task RunAsync(CancellationToken cancellationToken)
     {
-        await EnsureTopicsAsync(ct);
+        await EnsureTopicsAsync(cancellationToken);
 
         using var consumer = KafkaClientFactory.CreateConsumer(_opt, logger);
         consumer.Subscribe(_opt.ForecastGeneratedTopic);
@@ -56,19 +56,19 @@ public sealed class ForecastPersistenceConsumer(
 
         try
         {
-            while (!ct.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested)
             {
                 ConsumeResult<int, string>? result = null;
                 try
                 {
-                    result = consumer.Consume(ct);
+                    result = consumer.Consume(cancellationToken);
                     if (result?.Message is null)
                         continue;
 
-                    await HandleAsync(result, ct);
+                    await HandleAsync(result, cancellationToken);
                     consumer.Commit(result);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     break;
                 }
@@ -76,14 +76,14 @@ public sealed class ForecastPersistenceConsumer(
                 {
                     // Broker geçici olarak yok, topic henüz yok vb. librdkafka kendisi yeniden bağlanır.
                     logger.LogWarning(ex, "Kafka consume error: {Reason}", ex.Error.Reason);
-                    await DelayAsync(RetryDelay, ct);
+                    await DelayAsync(RetryDelay, cancellationToken);
                 }
                 catch (Exception ex)
                 {
                     // Mesaj işlenemedi ve DLQ'ya da taşınamadı: commit edilmez, offset geri sarılır, biraz sonra tekrar denenir.
                     logger.LogError(ex, "Kafka message could not be processed; it will be retried. Offset: {Offset}", result?.TopicPartitionOffset);
                     TrySeek(consumer, result);
-                    await DelayAsync(RetryDelay, ct);
+                    await DelayAsync(RetryDelay, cancellationToken);
                 }
             }
         }
@@ -97,7 +97,7 @@ public sealed class ForecastPersistenceConsumer(
     /*
      * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
      */
-    private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken ct)
+    private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken cancellationToken)
     {
         var request = ReadRequest(result.Message.Headers);
         var isView = ReadHeader(result.Message.Headers, KafkaClientFactory.EventTypeHeader) == KafkaClientFactory.ForecastViewedEventType;
@@ -110,19 +110,19 @@ public sealed class ForecastPersistenceConsumer(
                 var view = DeserializeView(result.Message.Value);
                 var info = request ?? throw new JsonException("Forecast view message has no request-id header.");
                 fixtureId = view.FixtureId;
-                persist = () => PersistViewAsync(view, info, ct);
+                persist = () => PersistViewAsync(view, info, cancellationToken);
             }
             else
             {
                 var forecast = Deserialize(result.Message.Value);
                 fixtureId = forecast.Match.Id;
-                persist = () => PersistAsync(forecast, request, ct);
+                persist = () => PersistAsync(forecast, request, cancellationToken);
             }
         }
         catch (JsonException ex)
         {
             logger.LogError(ex, "Invalid forecast message at {Offset}; moving to DLQ.", result.TopicPartitionOffset);
-            await SendToDlqAsync(result, ex, ct);
+            await SendToDlqAsync(result, ex, cancellationToken);
 
             return;
         }
@@ -140,13 +140,13 @@ public sealed class ForecastPersistenceConsumer(
                 if (attempt >= _opt.MaxPersistAttempts)
                 {
                     logger.LogError(ex, "Forecast message for fixture {FixtureId} could not be saved after {Attempts} attempts; moving to DLQ.", fixtureId, attempt);
-                    await SendToDlqAsync(result, ex, ct);
+                    await SendToDlqAsync(result, ex, cancellationToken);
 
                     return;
                 }
 
                 logger.LogWarning(ex, "Saving forecast message for fixture {FixtureId} failed (attempt {Attempt}/{Max}).", fixtureId, attempt, _opt.MaxPersistAttempts);
-                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), ct);
+                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), cancellationToken);
             }
         }
     }
@@ -193,23 +193,23 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     // ForecastStore ve AppDbContext scoped; singleton consumer her mesaj için kendi scope'unu açar.
-    public Task PersistAsync(ForecastResult forecast, CancellationToken ct) => PersistAsync(forecast, null, ct);
+    public Task PersistAsync(ForecastResult forecast, CancellationToken cancellationToken) => PersistAsync(forecast, null, cancellationToken);
 
-    public async Task PersistAsync(ForecastResult forecast, ForecastRequestInfo? request, CancellationToken ct)
+    public async Task PersistAsync(ForecastResult forecast, ForecastRequestInfo? request, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<ForecastStore>();
-        await store.SaveAsync(forecast, request, ct);
+        await store.SaveAsync(forecast, request, cancellationToken);
     }
 
-    public async Task PersistViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
+    public async Task PersistViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<ForecastStore>();
-        await store.SaveViewAsync(view, request, ct);
+        await store.SaveViewAsync(view, request, cancellationToken);
     }
 
-    private async Task SendToDlqAsync(ConsumeResult<int, string> result, Exception error, CancellationToken ct)
+    private async Task SendToDlqAsync(ConsumeResult<int, string> result, Exception error, CancellationToken cancellationToken)
     {
         // Orijinal başlıklar korunur, hata nedeni eklenir; DLQ'daki mesaj sorun giderildikten sonra elle yeniden işlenebilir.
         var headers = result.Message.Headers ?? new Headers();
@@ -220,15 +220,15 @@ public sealed class ForecastPersistenceConsumer(
             Key = result.Message.Key,
             Value = result.Message.Value,
             Headers = headers
-        }, ct);
+        }, cancellationToken);
     }
 
     /*
      * Topic'leri yoksa oluşturur (varsa dokunmaz). Kafka henüz ayağa kalkmadıysa (docker compose'da API önce açılabilir) erişilene kadar bekler; bu sırada API çalışmaya devam eder, publisher da DB fallback'ine düşer.
      */
-    private async Task EnsureTopicsAsync(CancellationToken ct)
+    private async Task EnsureTopicsAsync(CancellationToken cancellationToken)
     {
-        while (!ct.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
@@ -249,7 +249,7 @@ public sealed class ForecastPersistenceConsumer(
             catch (Exception ex) when (ex is KafkaException)
             {
                 logger.LogWarning(ex, "Kafka is not reachable at {Servers}; retrying topic setup in {Delay}s.", _opt.BootstrapServers, RetryDelay.TotalSeconds);
-                await DelayAsync(RetryDelay, ct);
+                await DelayAsync(RetryDelay, cancellationToken);
             }
         }
     }
@@ -270,9 +270,9 @@ public sealed class ForecastPersistenceConsumer(
         }
     }
 
-    private static async Task DelayAsync(TimeSpan delay, CancellationToken ct)
+    private static async Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
     {
-        try { await Task.Delay(delay, ct); }
+        try { await Task.Delay(delay, cancellationToken); }
         catch (OperationCanceledException) { }
     }
 }

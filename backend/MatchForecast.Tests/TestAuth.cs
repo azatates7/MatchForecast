@@ -119,7 +119,7 @@ internal sealed class FakeEmailSender : IEmailSender
 {
     public ConcurrentQueue<(string To, string Subject, string Body)> Sent { get; } = new();
 
-    public Task SendAsync(IEnumerable<string> to, string subject, string body, bool isHtml, CancellationToken ct)
+    public Task SendAsync(IEnumerable<string> to, string subject, string body, bool isHtml, CancellationToken cancellationToken)
     {
         foreach (var address in to)
             Sent.Enqueue((address, subject, body));
@@ -148,6 +148,6 @@ internal sealed class FakeGoogleIdTokenValidator() : GoogleIdTokenValidator(Opti
     public const string ValidToken = "valid-google-token";
     public static readonly GoogleUser User = new("google-sub-123", "google.user@gmail.com", true, "Google User");
 
-    public override Task<GoogleUser?> ValidateAsync(string idToken, CancellationToken ct) =>
+    public override Task<GoogleUser?> ValidateAsync(string idToken, CancellationToken cancellationToken) =>
         Task.FromResult(idToken == ValidToken ? User : null);
 }

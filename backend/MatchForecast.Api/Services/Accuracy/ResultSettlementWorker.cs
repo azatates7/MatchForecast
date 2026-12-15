@@ -13,8 +13,7 @@ namespace MatchForecast.Api.Services.Accuracy;
  * Tahmini yapılmış ve bitmiş olması gereken maçların sonucunu toplar (match_results), isabet raporu bunu kullanır.
  * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
- * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı,
- *   "NS") kaydedilmez, sonraki turda tekrar sorulur.
+ * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı, "NS") kaydedilmez, sonraki turda tekrar sorulur.
  * - Fail-open: API-Football hatası (kota vb.) loglanır, tur atlanır; uygulamanın geri kalanı etkilenmez.
  * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) silinir; "Son sonuçlar" 1 saat beklemez.
  * - API-Football anahtarı yoksa (testler, yerel geliştirme) hiçbir şey yapılmaz.
@@ -59,7 +58,7 @@ public sealed class ResultSettlementWorker(
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -67,7 +66,7 @@ public sealed class ResultSettlementWorker(
             var (requested, saved) = await SettleAsync(
                 scope.ServiceProvider.GetRequiredService<AppDbContext>(),
                 scope.ServiceProvider.GetRequiredService<IMatchResultProvider>(),
-                options.Value, clock.GetLocalNow().DateTime, ct);
+                options.Value, clock.GetLocalNow().DateTime, cancellationToken);
             if (requested > 0)
                 logger.LogInformation("Maç sonucu toplama: {Requested} maç soruldu, {Saved} sonuç kaydedildi.", requested, saved);
 
@@ -82,7 +81,7 @@ public sealed class ResultSettlementWorker(
 
     // Test edilebilsin diye zaman ve bağımlılıklar parametre. Dönüş: sorulan maç sayısı, kaydedilen sonuç sayısı.
     public static async Task<(int Requested, int Saved)> SettleAsync(
-        AppDbContext db, IMatchResultProvider provider, AccuracyOptions opt, DateTime now, CancellationToken ct)
+        AppDbContext db, IMatchResultProvider provider, AccuracyOptions opt, DateTime now, CancellationToken cancellationToken)
     {
         var settleBefore = now - SettleAfterKickoff;
         var lookbackFrom = now.AddDays(-Math.Max(1, opt.LookbackDays));
@@ -94,12 +93,12 @@ public sealed class ResultSettlementWorker(
             .OrderBy(f => f.Kickoff)
             .Select(f => f.FixtureId)
             .Take(take)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var saved = 0;
         foreach (var batch in pending.Chunk(ApiFootballResultProvider.MaxIdsPerRequest))
         {
-            var results = await provider.GetResultsAsync(batch, ct);
+            var results = await provider.GetResultsAsync(batch, cancellationToken);
             foreach (var r in results.Where(r => batch.Contains(r.FixtureId)))
             {
                 var final = Final.Contains(r.Status) && r.HomeGoals is not null && r.AwayGoals is not null;
@@ -128,13 +127,13 @@ public sealed class ResultSettlementWorker(
             if (settled.Count > 0)
             {
                 var ids = settled.Keys.ToList();
-                var requests = await db.ForecastRequests.Where(x => ids.Contains(x.FixtureId) && x.MatchResultScore == null).ToListAsync(ct);
+                var requests = await db.ForecastRequests.Where(x => ids.Contains(x.FixtureId) && x.MatchResultScore == null).ToListAsync(cancellationToken);
                 foreach (var request in requests)
                     request.MatchResultScore = ForecastStore.ResultScore(settled[request.FixtureId]);
             }
 
             // Her istekten sonra kaydedilir: sonraki istek kotaya takılırsa alınan sonuçlar kaybolmasın.
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         return (pending.Count, saved);

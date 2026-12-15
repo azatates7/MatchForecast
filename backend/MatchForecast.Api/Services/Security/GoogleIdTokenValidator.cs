@@ -23,13 +23,13 @@ public class GoogleIdTokenValidator(IOptions<AuthOptions> options)
     private static readonly JsonWebTokenHandler Handler = new();
 
     // virtual: testlerde Google'a gitmeden sahte kullanıcı döndürmek için.
-    public virtual async Task<GoogleUser?> ValidateAsync(string idToken, CancellationToken ct)
+    public virtual async Task<GoogleUser?> ValidateAsync(string idToken, CancellationToken cancellationToken)
     {
         var clientId = options.Value.GoogleClientId;
         if (string.IsNullOrWhiteSpace(clientId))
             return null;
 
-        var config = await Configuration.GetConfigurationAsync(ct);
+        var config = await Configuration.GetConfigurationAsync(cancellationToken);
         var result = await Handler.ValidateTokenAsync(idToken, new TokenValidationParameters
         {
             ValidIssuers = ["https://accounts.google.com", "accounts.google.com"],

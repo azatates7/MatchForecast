@@ -30,21 +30,21 @@ def process_text(path,text):
         if ext=='.md' and line.strip().startswith('```'):
             in_fence=not in_fence; out.append(line); continue
         if ext=='.md' and in_fence: out.append(line); continue
-        # determine editable spans
+        # Determine editable spans
         spans=[]
         s=line.lstrip()
         if ext=='.md':
-            # exclude inline code and urls
+            # Exclude inline code and urls
             spans=[(0,len(line))]
             excl=[m.span() for m in re.finditer(r'`[^`]*`|https?://\S+|\]\([^)]*\)',line)]
         else:
             excl=[]
-            # comments
+            # Comments
             ci=None
             for mk in ['///','//']:
                 k=line.find(mk)
                 if k!=-1 and (ci is None or k<ci):
-                    # avoid // inside strings like http://
+                    # Avoid // inside strings like http://
                     if not re.search(r'https?:$',line[:k]): ci=k
             if s.startswith('*') or s.startswith('/*') or s.startswith('<!--') or s.startswith('#') and ext in {'.yml','.yaml','.sh','.properties','.conf','.env','.example'}:
                 spans=[(0,len(line))]
@@ -73,7 +73,7 @@ def process_text(path,text):
                 if line[i+1:i+2] in ('?','.') : continue
                 if line[i-1:i] in ('?',): continue
                 if not ok_word(line,i): continue
-                # skip code-ish: preceded by ) and followed by ' ' then identifier with '.' => ternary? only in comments, allow
+                # Skip code-ish: preceded by ) and followed by ' ' then identifier with '.' => ternary? only in comments, allow
                 new[i]=' ?'; n+=1
         out.append(''.join(new))
     return '\n'.join(out),n

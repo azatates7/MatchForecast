@@ -10,8 +10,7 @@ namespace MatchForecast.Api.Options;
  * - CacheMinutes: Maç günü aynı maç için aramanın tekrarlanma aralığı; tahmin önbelleği de maç günü bu süreyi aşmaz.
  *   Varsayılan 1440 (24 saat): gece işinin (00:15) araması bütün maç gününü kapsar. Gün içinde arama tekrarlanmaz; maça yakın son durum maç öncesi yenilemeyle (resmi 11, aramasız) gelir. 240 iken önbellek sabah düşüyor, maç öncesi yenileme ve "Eksikleri tamamla" aramayı / tahmini yeniden yapıyordu.
  * - SearchPricePer1K / FreeSearchesPerMonth: Google araması maliyeti (AI kullanım raporu için). Gemini 3 modelleri her arama sorgusunu ayrı faturalar; ayın ilk FreeSearchesPerMonth sorgusu ücretsizdir. Token maliyeti ayrıca Ai:Gemini:InputPricePer1M / OutputPricePer1M ile hesaplanır. Fiyat değişirse yalnızca bu ayarlar güncellenir.
- * - MonthlySearchLimit: Bu ay yapılan Google araması sorgusu bu sayıya ulaşınca arama durur (rapor "Unavailable",
- *   tahminler aramasız üretilir), ay başında kendiliğinden açılır. Varsayılan ücretsiz kota kadardır (ücret çıkmaz);
+ * - MonthlySearchLimit: Bu ay yapılan Google araması sorgusu bu sayıya ulaşınca arama durur (rapor "Unavailable", tahminler aramasız üretilir), ay başında kendiliğinden açılır. Varsayılan ücretsiz kota kadardır (ücret çıkmaz);
  *   0 = sınırsız. Sayaç ai_usages tablosundan okunur (AI kullanım raporundaki "Google araması" ile aynı sayı).
  */
 public sealed class AbsencesOptions

@@ -13,9 +13,7 @@ namespace MatchForecast.Api.Controllers;
 
 /*
  * Dış bağlantılar.
- * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla
- *   Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam);
- *   o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json, ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
+ * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam); o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json, ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
  */
@@ -26,7 +24,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
 
     [AllowAnonymous]
     [HttpGet("api/links/transfermarkt/{kind}/{id:int}")]
-    public async Task<IActionResult> Transfermarkt(string kind, int id, [FromQuery] string? name, [FromQuery] string? lang, CancellationToken ct)
+    public async Task<IActionResult> Transfermarkt(string kind, int id, [FromQuery] string? name, [FromQuery] string? lang, CancellationToken cancellationToken)
     {
         if (kind is not (TransfermarktLinkKinds.Team or TransfermarktLinkKinds.Player or TransfermarktLinkKinds.Coach))
             return NotFound();
@@ -44,22 +42,22 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         var link = await db.TransfermarktLinks.AsNoTracking()
             .Where(x => x.Kind == kind && x.ApiFootballId == id)
             .Select(x => new { x.TransfermarktId, x.Name })
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(cancellationToken);
         // Adreste Transfermarkt'taki ad kullanılır ("Coventry" → "coventry-city"); kayıtta ad yoksa gelen ad.
         if (link is not null)
             return Redirect(TransfermarktLinks.ProfileUrl(kind, link.TransfermarktId, link.Name.Length > 0 ? link.Name : name, lang));
 
-        if (kind == TransfermarktLinkKinds.Team && name is not null && await FindTeamByNameAsync(name, ct) is { } team)
+        if (kind == TransfermarktLinkKinds.Team && name is not null && await FindTeamByNameAsync(name, cancellationToken) is { } team)
             return Redirect(TransfermarktLinks.ProfileUrl(kind, team.TransfermarktId, team.Name, lang));
 
         return Redirect(TransfermarktLinks.SearchUrl(name, lang));
     }
 
     // Önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" → "muenchen") denenir (TransfermarktLinks.NameKeys).
-    private async Task<(int TransfermarktId, string Name)?> FindTeamByNameAsync(string name, CancellationToken ct)
+    private async Task<(int TransfermarktId, string Name)?> FindTeamByNameAsync(string name, CancellationToken cancellationToken)
     {
         foreach (var key in TransfermarktLinks.NameKeys(name))
-            if (await FindTeamByKeyAsync(key, ct) is { } found)
+            if (await FindTeamByKeyAsync(key, cancellationToken) is { } found)
                 return found;
 
         return null;
@@ -70,7 +68,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
      * Tam eşleşen önce, sonra Transfermarkt numarası küçükten büyüğe sıralanıp sınırlanır: aday 200'den fazlaysa bile PickTeam'in aradığı kulüpler (tam eşleşen, numarası en küçük) listede kalır ve sonuç her seferinde aynı olur.
      * (Sırasız Take EF Core'da RowLimitingOperationWithoutOrderByWarning uyarısı verir.)
      */
-    private async Task<(int TransfermarktId, string Name)?> FindTeamByKeyAsync(string key, CancellationToken ct)
+    private async Task<(int TransfermarktId, string Name)?> FindTeamByKeyAsync(string key, CancellationToken cancellationToken)
     {
         if (key.Length < 3)
             return null;
@@ -82,7 +80,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
             .ThenBy(x => x.TransfermarktId)
             .Select(x => new { x.NameKey, x.TransfermarktId, x.Name })
             .Take(200)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return TransfermarktLinks.PickTeam(candidates.Select(c => (c.NameKey, c.TransfermarktId)), key) is { } id
             ? (id, candidates.First(c => c.TransfermarktId == id).Name)
@@ -93,11 +91,11 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
 
     [RequirePermission(PermissionKeys.JobsManage)]
     [HttpGet("api/admin/links/transfermarkt")]
-    public async Task<TransfermarktLinkStatus> Status(CancellationToken ct) => new(
+    public async Task<TransfermarktLinkStatus> Status(CancellationToken cancellationToken) => new(
         // Kulüpte ek ad satırları da olduğundan farklı Transfermarkt numarası sayılır.
-        await db.TransfermarktLinks.Where(x => x.Kind == TransfermarktLinkKinds.Team).Select(x => x.TransfermarktId).Distinct().CountAsync(ct),
-        await db.TransfermarktLinks.CountAsync(x => x.Kind == TransfermarktLinkKinds.Player, ct),
-        await db.TransfermarktLinks.MaxAsync(x => (DateTime?)x.ImportedAt, ct));
+        await db.TransfermarktLinks.Where(x => x.Kind == TransfermarktLinkKinds.Team).Select(x => x.TransfermarktId).Distinct().CountAsync(cancellationToken),
+        await db.TransfermarktLinks.CountAsync(x => x.Kind == TransfermarktLinkKinds.Player, cancellationToken),
+        await db.TransfermarktLinks.MaxAsync(x => (DateTime?)x.ImportedAt, cancellationToken));
 
     // İçe aktarma birkaç dakika sürebilir: Hangfire kuyruğuna alınır. Hangfire kapalıysa (DailyForecast:Enabled=false) 409.
     [RequirePermission(PermissionKeys.JobsManage)]

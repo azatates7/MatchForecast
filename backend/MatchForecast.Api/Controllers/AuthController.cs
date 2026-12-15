@@ -23,11 +23,11 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// Frontend'in giriş ekranı için ayarlar (ör. Google Client ID; boşsa Google butonu gösterilmez).
     /// </summary>
     [HttpGet("config")]
-    public async Task<ActionResult<AuthConfigResponse>> GetConfig(CancellationToken ct)
+    public async Task<ActionResult<AuthConfigResponse>> GetConfig(CancellationToken cancellationToken)
     {
         var clientId = authOptions.Value.GoogleClientId;
 
-        return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(ct));
+        return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(cancellationToken));
     }
 
     /// <summary>
@@ -35,8 +35,8 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("token")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)] // IP başına dakikada en fazla TokenPermitLimit deneme; şifre denemeye karşı da koruma.
-    public async Task<IActionResult> GetToken(GetTokenRequest request, CancellationToken ct) =>
-        ToResult(await auth.LoginAsync(request.Username, request.Password, ct),
+    public async Task<IActionResult> GetToken(GetTokenRequest request, CancellationToken cancellationToken) =>
+        ToResult(await auth.LoginAsync(request.Username, request.Password, cancellationToken),
             Lang.T("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
 
     /// <summary>
@@ -44,8 +44,8 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("2fa")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<IActionResult> TwoFactor(TwoFactorLoginRequest request, CancellationToken ct) =>
-        ToResult(await auth.CompleteTwoFactorAsync(request.TwoFactorToken, request.Code, ct),
+    public async Task<IActionResult> TwoFactor(TwoFactorLoginRequest request, CancellationToken cancellationToken) =>
+        ToResult(await auth.CompleteTwoFactorAsync(request.TwoFactorToken, request.Code, cancellationToken),
             Lang.T("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired."));
 
     // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla açılır), diğer her şey 401 (sebep sızdırılmaz).
@@ -86,9 +86,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("refresh")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> Refresh(RefreshTokenRequest request, CancellationToken ct)
+    public async Task<ActionResult<TokenResponse>> Refresh(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
-        var token = await auth.RefreshAsync(request.RefreshToken, ct);
+        var token = await auth.RefreshAsync(request.RefreshToken, cancellationToken);
         if (token is null)
             return Problem(statusCode: StatusCodes.Status401Unauthorized, detail: Lang.T("Oturumun süresi doldu, tekrar giriş yapın.", "Your session has expired, please sign in again."));
 
@@ -101,9 +101,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("register")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<RegistrationPendingResponse>> Register(RegisterRequest request, CancellationToken ct)
+    public async Task<ActionResult<RegistrationPendingResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
-        var (pending, error, conflict) = await auth.StartRegistrationAsync(request, ct);
+        var (pending, error, conflict) = await auth.StartRegistrationAsync(request, cancellationToken);
         if (pending is null)
             return Problem(statusCode: conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest, detail: error);
 
@@ -115,9 +115,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("register/verify")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> VerifyRegistration(VerifyRegistrationRequest request, CancellationToken ct)
+    public async Task<ActionResult<TokenResponse>> VerifyRegistration(VerifyRegistrationRequest request, CancellationToken cancellationToken)
     {
-        var (token, error) = await auth.CompleteRegistrationAsync(request, ct);
+        var (token, error) = await auth.CompleteRegistrationAsync(request, cancellationToken);
         if (token is null)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
 
@@ -129,9 +129,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("guest")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TokenResponse>> Guest(CancellationToken ct)
+    public async Task<ActionResult<TokenResponse>> Guest(CancellationToken cancellationToken)
     {
-        var token = await auth.GuestLoginAsync(ct);
+        var token = await auth.GuestLoginAsync(cancellationToken);
         if (token is null)
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Misafir girişi şu an kapalı.", "Guest sign-in is currently disabled."));
 
@@ -144,10 +144,10 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("google")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<IActionResult> Google(GoogleLoginRequest request, CancellationToken ct)
+    public async Task<IActionResult> Google(GoogleLoginRequest request, CancellationToken cancellationToken)
     {
-        var googleUser = await google.ValidateAsync(request.IdToken, ct);
-        var outcome = googleUser is null ? LoginOutcome.Failed : await auth.GoogleLoginAsync(googleUser, ct);
+        var googleUser = await google.ValidateAsync(request.IdToken, cancellationToken);
+        var outcome = googleUser is null ? LoginOutcome.Failed : await auth.GoogleLoginAsync(googleUser, cancellationToken);
 
         return ToResult(outcome, Lang.T("Google ile giriş yapılamadı.", "Google sign-in failed."));
     }
@@ -157,9 +157,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("forgot-password")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
-        await auth.RequestPasswordResetAsync(request.Email, ct);
+        await auth.RequestPasswordResetAsync(request.Email, cancellationToken);
 
         return NoContent();
     }
@@ -169,9 +169,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// </summary>
     [HttpPost("reset-password")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken ct)
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
-        if (!await auth.ResetPasswordAsync(request.Token, request.Password, ct))
+        if (!await auth.ResetPasswordAsync(request.Token, request.Password, cancellationToken))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Bağlantı geçersiz veya süresi dolmuş. Yeni bir sıfırlama bağlantısı isteyin.", "The link is invalid or has expired. Request a new reset link."));
 
         return NoContent();
@@ -181,9 +181,9 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     /// Çıkış: refresh token'ı iptal eder. Access token süresi dolana kadar geçerli kalır (kısa ömürlüdür).
     /// </summary>
     [HttpPost("revoke")]
-    public async Task<IActionResult> Revoke(RefreshTokenRequest request, CancellationToken ct)
+    public async Task<IActionResult> Revoke(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
-        await auth.RevokeAsync(request.RefreshToken, ct);
+        await auth.RevokeAsync(request.RefreshToken, cancellationToken);
 
         return NoContent();
     }

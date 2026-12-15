@@ -22,9 +22,9 @@ public class MatchCacheTtlTests
         new(1, kickoff, "Liga 1", "Indonesia", "PSIM", "Persikad", status);
 
     [Theory]
-    [InlineData("NS", 120, 30)]   // uzak maç: normal süre
-    [InlineData("NS", 10, 10)]    // başlamaya 10 dk: başlama saatine kadar
-    [InlineData("NS", -30, 1)]    // başlama saati geçti, hâlâ NS: 1 dk
+    [InlineData("NS", 120, 30)]   // Uzak maç: normal süre
+    [InlineData("NS", 10, 10)]    // Başlamaya 10 dk: başlama saatine kadar
+    [InlineData("NS", -30, 1)]    // Başlama saati geçti, hâlâ NS: 1 dk
     [InlineData("2H", -70, 1)]    // canlı: 1 dk
     [InlineData("FT", -120, 30)]  // bitti: normal süre
     public void MatchCacheTtl_FollowsMatchState(string status, int minutesToKickoff, int expectedMinutes)

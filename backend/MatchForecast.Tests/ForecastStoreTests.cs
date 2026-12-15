@@ -62,7 +62,7 @@ public class ForecastStoreTests
 
         await store.SaveAsync(Forecast(42, "ilk", at), new ForecastRequestInfo(Guid.CreateVersion7(), "azat", at), CancellationToken.None);
         await store.SaveAsync(Forecast(42, "ikinci", at.AddHours(1)), new ForecastRequestInfo(Guid.CreateVersion7(), "scheduler", at.AddHours(1)), CancellationToken.None);
-        await store.SaveAsync(Forecast(43, "x", at), null, CancellationToken.None); // işlem bilgisi yok: satır yazılmaz
+        await store.SaveAsync(Forecast(43, "x", at), null, CancellationToken.None); // İşlem bilgisi yok: satır yazılmaz
 
         Assert.Equal(2, await _db.Forecasts.CountAsync());
         var rows = await _db.ForecastRequests.OrderBy(x => x.RequestedAt).ToListAsync();

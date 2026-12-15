@@ -24,14 +24,14 @@ namespace MatchForecast.Api.Controllers;
 public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFactor, TimeProvider clock) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<TwoFactorStatusResponse>> Get(CancellationToken ct) =>
-        await CurrentUserAsync(ct) is { } user ? TwoFactorService.Status(user) : NotFound();
+    public async Task<ActionResult<TwoFactorStatusResponse>> Get(CancellationToken cancellationToken) =>
+        await CurrentUserAsync(cancellationToken) is { } user ? TwoFactorService.Status(user) : NotFound();
 
     [HttpPost("setup")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TwoFactorSetupResponse>> Setup(CancellationToken ct)
+    public async Task<ActionResult<TwoFactorSetupResponse>> Setup(CancellationToken cancellationToken)
     {
-        if (await CurrentUserAsync(ct) is not { } user)
+        if (await CurrentUserAsync(cancellationToken) is not { } user)
             return NotFound();
 
         if (user.TwoFactorEnabled)
@@ -39,36 +39,36 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
                 "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again."));
 
         var setup = twoFactor.Setup(user);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return setup;
     }
 
     [HttpPost("enable")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TwoFactorRecoveryCodesResponse>> Enable(TwoFactorCodeRequest request, CancellationToken ct)
+    public async Task<ActionResult<TwoFactorRecoveryCodesResponse>> Enable(TwoFactorCodeRequest request, CancellationToken cancellationToken)
     {
-        if (await CurrentUserAsync(ct) is not { } user)
+        if (await CurrentUserAsync(cancellationToken) is not { } user)
             return NotFound();
 
         var codes = twoFactor.Enable(user, request.Code, clock.GetLocalNow());
         if (codes is null)
             return InvalidCode();
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return new TwoFactorRecoveryCodesResponse(codes);
     }
 
     [HttpPost("disable")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<IActionResult> Disable(TwoFactorCodeRequest request, CancellationToken ct)
+    public async Task<IActionResult> Disable(TwoFactorCodeRequest request, CancellationToken cancellationToken)
     {
-        if (await CurrentUserAsync(ct) is not { } user)
+        if (await CurrentUserAsync(cancellationToken) is not { } user)
             return NotFound();
 
         // Admin için 2FA zorunlu; kapatılamaz. (Telefonu kaybeden Admin'in 2FA'sını başka bir yönetici sıfırlar.)
-        if (await db.Users.Where(x => x.Id == user.Id).AnyAsync(AdminGuard.IsAdmin, ct))
+        if (await db.Users.Where(x => x.Id == user.Id).AnyAsync(AdminGuard.IsAdmin, cancellationToken))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                 "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
                 "Two-step verification is mandatory for admin accounts and cannot be turned off."));
@@ -77,29 +77,29 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
             return InvalidCode();
 
         TwoFactorService.Disable(user);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
 
     [HttpPost("recovery-codes")]
     [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
-    public async Task<ActionResult<TwoFactorRecoveryCodesResponse>> RegenerateRecoveryCodes(TwoFactorCodeRequest request, CancellationToken ct)
+    public async Task<ActionResult<TwoFactorRecoveryCodesResponse>> RegenerateRecoveryCodes(TwoFactorCodeRequest request, CancellationToken cancellationToken)
     {
-        if (await CurrentUserAsync(ct) is not { } user)
+        if (await CurrentUserAsync(cancellationToken) is not { } user)
             return NotFound();
 
         if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
 
         var codes = TwoFactorService.NewRecoveryCodes(user);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return new TwoFactorRecoveryCodesResponse(codes);
     }
 
-    private async Task<User?> CurrentUserAsync(CancellationToken ct) =>
-        User.GetUserId() is { } id ? await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct) : null;
+    private async Task<User?> CurrentUserAsync(CancellationToken cancellationToken) =>
+        User.GetUserId() is { } id ? await db.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken) : null;
 
     private ObjectResult InvalidCode() => Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
         "Doğrulama kodu hatalı. Authenticator uygulamasındaki güncel 6 haneli kodu girin.",

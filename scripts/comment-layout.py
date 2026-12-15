@@ -4,19 +4,20 @@ Yorum satır düzeni (docs/coding-standards.md "Yorum satırları"):
   1. <summary> / <remarks> etiketleri kendi satırında: "/// <summary>Metin</summary>" üç satıra, "/// <summary>Metin" ve
      "/// Metin</summary>" iki satıra ayrılır.
   2. Cümlenin devamı aynı satırda: ///, /* * */ ve art arda gelen // yorumlarında alt satıra kaymış devam satırı bir üst
-     satırın sonuna eklenir. Üst satır nokta, soru, ünlem ya da noktalı virgülle bitmiyorsa devam satırıdır:
+     satırın sonuna eklenir. Üst satır nokta, soru ya da ünlemle bitmiyorsa devam satırıdır:
        - küçük harf, rakam ya da "(" ile başlıyorsa,
        - tırnakla ("bilgi alınamadı", 'x', “…”) başlıyor ve üst satır cümlenin ortasında bitiyorsa (küçük harf, rakam, virgül, kapanan parantez) veya
        - büyük harfle başlıyor ve üst satır uzunsa (>= 50 karakter; kısa satır başlık olabilir).
-     Üst satır iki noktayla bitiyorsa yalnızca küçük harfli düz bir kelimeyle başlayan satır devamdır.
+     Üst satır iki noktayla bitiyorsa yalnızca küçük harfli düz bir kelimeyle başlayan satır devamdır; noktalı virgül ya da
+     virgülle bitiyorsa küçük harfle başlayan satır devamdır.
      Birleştirilmez: madde başı ("- ", "* ", "1.", "•"), etiket (<param> vb.), @ ile başlayan JSDoc etiketi, kod gibi duran
-     satır ({ } [ ] ` | # = ile başlar ya da ; { } ile biter), hizalanmış sütun (üç boşluk), "İçerik:" gibi başlık, boş
+     satır ({ } [ ] ` | # = ile başlar, "x = 1;", "foo(bar)", "return x;" gibi ya da { ile biter), hizalanmış sütun (üç boşluk), "İçerik:" gibi başlık, boş
      satır; ayraç ("----") ya da dosya adıyla (".ts") biten satırdan sonraki satır.
   3. Yorumun ilk karakteri harfse büyük harftir ("// yorumlarda" -> "// Yorumlarda"; Türkçe kuralıyla i -> İ, ı -> I). Tam satır
      yorumlarda, /* */ bloklarında, madde başından ("- ") sonra ve satır sonundaki yorumlarda ("x = 1; // açıklama") uygulanır.
      Büyütülmez: ilk kelime kod gibiyse (büyük harf içerir: iOS, onSwipe; rakam ya da işaret içerir: v2:, null:, force=true,
      eslint-disable) ya da aynı dosyanın kodunda ad olarak geçiyorsa (scopes, response, export) ya da sık kod / araç kelimesiyse
-     (if, null, npm, dotnet, img); boşluksuz bir metin değerinde geçiyorsa ("action=wbgetentities", "ali"); iki ve daha fazla
+     (if, null, npm, dotnet, img); satır kod gibiyse (x = 1;, foo(bar)); boşluksuz bir metin değerinde geçiyorsa ("action=wbgetentities", "ali"); iki ve daha fazla
      boşlukla girintili örnek satırıysa.
      Satır sonundaki yorum yalnızca öncesindeki kodda tırnaklar dengeliyse (yorum işareti bir metnin içinde değilse) sayılır.
 Yalnızca yorum satırlarına dokunur; kod satırları aynen kalır. C# ham metni ("\"\"\"") atlanır. Migrations, bin, obj,
@@ -53,24 +54,37 @@ CLOSE = re.compile(r'^(\s*///\s*)(.*\S)\s*</(summary|remarks)>\s*$')
 LONG_LINE = 50
 
 
+def looks_like_code(text):
+    """Yorumdaki kod satırı mı ("x = 1;", "foo(bar)", "return x;", "var a = …", "{", "}") ?"""
+    # Çağrıda parantez ada bitişiktir ("foo(bar)"); "metriği (OTel ..." düzyazıdır.
+    return bool(re.match(r'(var|let|const|return|await|using|if|for|foreach|new)\s|[\w.\[\]]+(\(|\s*=(?![=>])|\s*=>)', text)) \
+        or text.endswith('{') or text == '}'
+
+
 def is_continuation(prev, cur):
     """prev / cur: iki ardışık yorum satırının metni (işaretsiz). cur, prev'in devamı mı ?"""
     if not prev or not cur:
         return False
+    # Yorumdaki kod satırının arkasına metin eklenmez.
+    if looks_like_code(prev):
+        return False
     # Nokta, soru, ünlem ile biten satırdan sonra yeni cümle başlar (her cümle kendi satırında kalabilir).
-    if prev[-1] in '.!?;{}' or prev.startswith('<'):
+    if prev[-1] in '.!?{}' or prev.startswith('<'):
         return False
     # İki noktadan sonra yalnızca küçük harfli düz kelimeyle süren cümle birleşir ("yazılmaz: misafir sınırları ...");
     # "Kullanım:" altındaki komut, "JSON şeması:" altındaki örnek ya da büyük harfli yeni satır kendi satırında kalır.
     if prev.endswith(':'):
         word = cur.split(' ', 1)[0]
         return cur[0] in LOWER and word.isalpha() and '   ' not in cur
-    if LIST_ITEM.match(cur) or cur[0] in '<@{}[]`|#=' or cur.endswith(';') or cur.endswith('{') or cur == '}':
+    if LIST_ITEM.match(cur) or cur[0] in '<@{}[]`|#=' or looks_like_code(cur):
         return False
     # Hizalanmış sütunlar (ayar tablosu, örnek) satır satır kalır.
     if '   ' in prev or '   ' in cur:
         return False
     first = cur[0]
+    # Noktalı virgülden sonra alt satıra inip küçük harfle süren satır aynı cümlenin devamıdır ("...alınabildiyse atlanır;" + "alınamadıysa ...").
+    if prev[-1] == ';':
+        return first in LOWER and not looks_like_code(prev)
     if first in LOWER or first.isdigit() or first == '(':
         return True
 
@@ -232,6 +246,9 @@ def upper_first(text, words):
     offset = lead + (bullet.end() if bullet else 0)
     rest = text[offset:]
     if not rest or rest[0] not in LOWER:
+        return text
+    # Yorumdaki kod satırı ("x = 1;", "foo(bar)", "items[0]") olduğu gibi kalır.
+    if looks_like_code(rest):
         return text
     word = rest.split(' ', 1)[0]
     core = WORD.match(word).group(0)

@@ -240,8 +240,7 @@ export class AuthPanel implements OnInit {
         this.state.update(s => ({ ...s, loading: false }));
       }
     } catch (e) {
-      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır;
-      // aynı e-postayla kayıt hesabı geri açar.
+      // Silinmiş hesaba doğru bilgilerle giriş (şifre ya da Google): giriş yapılmaz, kayıt formu ad / e-postayla açılır; aynı e-postayla kayıt hesabı geri açar.
       const deleted = deletedAccountOf(e);
       if (deleted) {
         this.userName.set(deleted.userName);

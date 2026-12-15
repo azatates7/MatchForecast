@@ -17,8 +17,7 @@ namespace MatchForecast.Api.Services.Push;
  * Favori maç bildirimleri; dakikada bir tarar. Push kapalıysa (VAPID anahtarı yok) hiçbir şey yapmaz.
  * - Aday: başlamasına LineupLeadMinutes (60) kalmış ya da KickoffGraceMinutes (20) önce başlamış, bildirimi bitmemiş favoriler.
  *   Maç başına bir kez API-Football'a sorulur (önbellekli); aynı maçı favorileyen herkes aynı sonucu kullanır.
- * - Kadro: maç başlamadan resmi 11'ler (iki takım) açıklanınca "kadrolar açıklandı". Açıklanmadıysa bildirim gitmez;
- *   boş kadro 5 dk önbellekte durduğu için API'ye en fazla 5 dakikada bir sorulur. Maç başlayınca kadro bildirimi kapanır.
+ * - Kadro: maç başlamadan resmi 11'ler (iki takım) açıklanınca "kadrolar açıklandı". Açıklanmadıysa bildirim gitmez; boş kadro 5 dk önbellekte durduğu için API'ye en fazla 5 dakikada bir sorulur. Maç başlayınca kadro bildirimi kapanır.
  * - Başlama: durum canlıya geçince "maç başladı" (başlama saatinden en geç KickoffGraceMinutes sonra; daha geç kalan bildirim gönderilmez, yalnızca işaretlenir). Bitmiş / ertelenmiş / iptal maçta ikisi de sessizce kapanır.
  * - En fazla bir kez: alanlar önce veritabanına yazılır, sonra gönderilir (gönderim başarısızsa tekrar denenmez).
  * - Birden fazla API örneği varsa aynı anda tek tarama (RunningKey kilidi; Redis ve veritabanı yoksa yine çalışır).
@@ -56,21 +55,21 @@ public sealed class FavoriteNotificationWorker(
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var services = scope.ServiceProvider;
             var locks = services.GetRequiredService<DistributedLock>();
-            var lease = await locks.AcquireAsync(CacheKeys.FavoriteNotifyRunning, RunningTtl, failOpen: true, ct);
+            var lease = await locks.AcquireAsync(CacheKeys.FavoriteNotifyRunning, RunningTtl, failOpen: true, cancellationToken);
             if (!lease.Acquired)
                 return;
 
             try
             {
                 var sent = await ScanAsync(services.GetRequiredService<AppDbContext>(), services.GetRequiredService<IOddsProvider>(),
-                    services.GetRequiredService<PushNotifier>(), options.Value, clock.GetLocalNow(), logger, ct);
+                    services.GetRequiredService<PushNotifier>(), options.Value, clock.GetLocalNow(), logger, cancellationToken);
                 if (sent > 0)
                     logger.LogInformation("Favori maç bildirimleri: {Sent} bildirim gönderildi.", sent);
             }
@@ -89,11 +88,11 @@ public sealed class FavoriteNotificationWorker(
 
     // Test edilebilsin diye zaman ve bağımlılıklar parametre. Dönüş: gönderilen bildirim sayısı (cihaz başına).
     public static async Task<int> ScanAsync(AppDbContext db, IOddsProvider odds, PushNotifier notifier, PushOptions opt,
-        DateTimeOffset now, ILogger logger, CancellationToken ct)
+        DateTimeOffset now, ILogger logger, CancellationToken cancellationToken)
     {
         var local = TimeZoneInfo.ConvertTime(now, IstanbulTime.Zone).DateTime;
         var expired = local.AddDays(-RetentionDays);
-        db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(f => f.Kickoff < expired).ToListAsync(ct));
+        db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(f => f.Kickoff < expired).ToListAsync(cancellationToken));
 
         var lead = TimeSpan.FromMinutes(Math.Max(1, opt.LineupLeadMinutes));
         var grace = TimeSpan.FromMinutes(Math.Max(1, opt.KickoffGraceMinutes));
@@ -101,14 +100,14 @@ public sealed class FavoriteNotificationWorker(
         var to = local + lead;
         var rows = await db.MatchFavorites
             .Where(f => f.Kickoff >= from && f.Kickoff <= to && (f.LineupsNotifiedAt == null || f.KickoffNotifiedAt == null))
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş bir maç için bildirim gelmez. Kayıt yoksa (ör. testte) ikisi de açık sayılır.
         var userIds = rows.Select(r => r.UserId).Distinct().ToList();
         var muted = await db.Users
             .Where(u => userIds.Contains(u.Id) && (u.LineupNotificationsOff || u.KickoffNotificationsOff))
             .Select(u => new { u.Id, u.LineupNotificationsOff, u.KickoffNotificationsOff })
-            .ToDictionaryAsync(u => u.Id, ct);
+            .ToDictionaryAsync(u => u.Id, cancellationToken);
         bool Wants(int userId, bool lineups) =>
             !muted.TryGetValue(userId, out var m) || !(lineups ? m.LineupNotificationsOff : m.KickoffNotificationsOff);
 
@@ -118,7 +117,7 @@ public sealed class FavoriteNotificationWorker(
             MatchSummary? match;
             try
             {
-                match = await odds.GetMatchAsync(group.Key, ct);
+                match = await odds.GetMatchAsync(group.Key, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -130,7 +129,7 @@ public sealed class FavoriteNotificationWorker(
 
             var kickoff = TimeZoneInfo.ConvertTime(match.Kickoff, IstanbulTime.Zone).DateTime;
             foreach (var row in group.Where(r => r.Kickoff != kickoff))
-                row.Kickoff = kickoff; // saat değişti: sonraki taramalar yeni saate göre
+                row.Kickoff = kickoff; // Saat değişti: sonraki taramalar yeni saate göre
 
             var live = MatchStatus.IsLive(match.Status);
             var over = MatchStatus.IsFinished(match.Status);
@@ -141,7 +140,7 @@ public sealed class FavoriteNotificationWorker(
             {
                 if (live || over)
                     Mark(waitingLineups, lineups: true, local);
-                else if (match.Kickoff - now <= lead && await LineupsReadyAsync(odds, match.Id, logger, ct))
+                else if (match.Kickoff - now <= lead && await LineupsReadyAsync(odds, match.Id, logger, cancellationToken))
                 {
                     Mark(waitingLineups, lineups: true, local);
                     outgoing.Add(new Outgoing(waitingLineups.Select(r => r.UserId).Where(id => Wants(id, lineups: true)).ToList(), lang => LineupsMessage(match, lang)));
@@ -156,11 +155,11 @@ public sealed class FavoriteNotificationWorker(
             }
         }
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         var sent = 0;
         foreach (var o in outgoing)
-            sent += await notifier.NotifyAsync(o.UserIds, o.Message, ct);
+            sent += await notifier.NotifyAsync(o.UserIds, o.Message, cancellationToken);
 
         return sent;
     }
@@ -176,11 +175,11 @@ public sealed class FavoriteNotificationWorker(
         }
     }
 
-    private static async Task<bool> LineupsReadyAsync(IOddsProvider odds, int fixtureId, ILogger logger, CancellationToken ct)
+    private static async Task<bool> LineupsReadyAsync(IOddsProvider odds, int fixtureId, ILogger logger, CancellationToken cancellationToken)
     {
         try
         {
-            return (await odds.GetLineupsAsync(fixtureId, ct))?.Count >= 2;
+            return (await odds.GetLineupsAsync(fixtureId, cancellationToken))?.Count >= 2;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -200,18 +199,18 @@ public sealed class FavoriteNotificationWorker(
     /// <param name="notifier">Push gönderici; push kapalıysa hiçbir şey göndermez.</param>
     /// <param name="match">Maç.</param>
     /// <param name="message">Kullanıcının diline göre bildirim.</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Gönderilen bildirim sayısı (cihaz başına).</returns>
     public static async Task<int> NotifyForecastChangedAsync(AppDbContext db, PushNotifier notifier, MatchSummary match,
-        Func<string, PushMessage> message, CancellationToken ct)
+        Func<string, PushMessage> message, CancellationToken cancellationToken)
     {
-        var userIds = await db.MatchFavorites.Where(f => f.FixtureId == match.Id).Select(f => f.UserId).Distinct().ToListAsync(ct);
+        var userIds = await db.MatchFavorites.Where(f => f.FixtureId == match.Id).Select(f => f.UserId).Distinct().ToListAsync(cancellationToken);
         if (userIds.Count == 0)
             return 0;
 
-        var muted = await db.Users.Where(u => userIds.Contains(u.Id) && u.LineupNotificationsOff).Select(u => u.Id).ToListAsync(ct);
+        var muted = await db.Users.Where(u => userIds.Contains(u.Id) && u.LineupNotificationsOff).Select(u => u.Id).ToListAsync(cancellationToken);
 
-        return await notifier.NotifyAsync(userIds.Except(muted).ToList(), message, ct);
+        return await notifier.NotifyAsync(userIds.Except(muted).ToList(), message, cancellationToken);
     }
 
     public static PushMessage LineupsMessage(MatchSummary match, string lang)

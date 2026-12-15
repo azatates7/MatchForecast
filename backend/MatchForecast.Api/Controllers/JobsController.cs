@@ -45,7 +45,7 @@ public sealed class JobsController(
     private const string TimesSettingKey = DailyForecastOptions.Section + ":Times";
 
     [HttpGet("daily-forecasts")]
-    public async Task<ActionResult<DailyForecastJobStatusResponse>> GetStatus(CancellationToken ct)
+    public async Task<ActionResult<DailyForecastJobStatusResponse>> GetStatus(CancellationToken cancellationToken)
     {
         var storage = services.GetService<JobStorage>();
         var enabled = storage is not null && services.GetService<IBackgroundJobClient>() is not null;
@@ -59,7 +59,7 @@ public sealed class JobsController(
         var legacyCron = jobs.FirstOrDefault(j => j.Id == DailyForecastSchedule.LegacyJobId && DailyForecastSchedule.TimeOf(j.Cron) is null)?.Cron;
         var nextRun = jobs.Select(j => j.NextExecution).OfType<DateTime>().Order().Cast<DateTime?>().FirstOrDefault();
 
-        var setting = await TimesSettingQuery().AsNoTracking().FirstOrDefaultAsync(ct);
+        var setting = await TimesSettingQuery().AsNoTracking().FirstOrDefaultAsync(cancellationToken);
 
         return Ok(new DailyForecastJobStatusResponse(
             enabled,
@@ -70,10 +70,10 @@ public sealed class JobsController(
             setting is null ? null : setting.UpdatedBy ?? setting.CreatedBy,
             setting is null ? null : Istanbul(setting.UpdatedAt ?? setting.CreatedAt),
             await cache.GetAsync<DailyForecastProgressResponse>(DailyForecastJob.RunningKey),
-            await RecentRunsAsync(ct),
+            await RecentRunsAsync(cancellationToken),
             enabled && forecastOptions.Value.PreMatchRefresh,
             forecastOptions.Value.PreMatchMinutes,
-            await runs.RecentAsync(JobRunNames.PreMatch, RecentPreMatchCount, ct)));
+            await runs.RecentAsync(JobRunNames.PreMatch, RecentPreMatchCount, cancellationToken)));
     }
 
     /*
@@ -122,7 +122,7 @@ public sealed class JobsController(
     }
 
     [HttpPut("daily-forecasts/schedule")]
-    public async Task<IActionResult> UpdateSchedule(UpdateJobScheduleRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateSchedule(UpdateJobScheduleRequest request, CancellationToken cancellationToken)
     {
         var recurring = services.GetService<IRecurringJobManager>();
         var storage = services.GetService<JobStorage>();
@@ -140,7 +140,7 @@ public sealed class JobsController(
 
         // 1) Hangfire: hemen geçerli. 2) app_settings: yeniden başlatınca da aynı saatler kalsın.
         DailyForecastSchedule.Replace(recurring, storage, distinct, options.Value.TimeZone);
-        await SaveTimesSettingAsync(DailyForecastSchedule.Format(distinct), ct);
+        await SaveTimesSettingAsync(DailyForecastSchedule.Format(distinct), cancellationToken);
 
         logger.LogInformation("Daily forecast schedule changed to {Times} by {User}", DailyForecastSchedule.Format(distinct), User.Identity?.Name);
 
@@ -148,33 +148,33 @@ public sealed class JobsController(
     }
 
     [HttpGet("popular-teams")]
-    public async Task<IReadOnlyList<PopularTeamResponse>> GetPopularTeams(CancellationToken ct) =>
-        (await db.PopularTeams.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct))
+    public async Task<IReadOnlyList<PopularTeamResponse>> GetPopularTeams(CancellationToken cancellationToken) =>
+        (await db.PopularTeams.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancellationToken))
             .Select(ToResponse).ToList();
 
     [HttpPost("popular-teams")]
-    public async Task<ActionResult<PopularTeamResponse>> AddPopularTeam(PopularTeamRequest request, CancellationToken ct)
+    public async Task<ActionResult<PopularTeamResponse>> AddPopularTeam(PopularTeamRequest request, CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
         if (name.Length == 0)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Takım adı boş olamaz.", "Team name cannot be empty."));
 
-        if (await db.PopularTeams.AnyAsync(x => x.TeamId == request.TeamId, ct))
+        if (await db.PopularTeams.AnyAsync(x => x.TeamId == request.TeamId, cancellationToken))
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
                 $"{request.TeamId} numaralı takım zaten listede.", $"Team {request.TeamId} is already in the list."));
 
         var team = new PopularTeam { TeamId = request.TeamId, Name = name, CreatedAt = clock.GetLocalNow().DateTime, CreatedBy = User.Identity?.Name };
         db.PopularTeams.Add(team);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Popular team {TeamId} ({Name}) added by {User}", team.TeamId, team.Name, team.CreatedBy);
 
         return ToResponse(team);
     }
 
     [HttpDelete("popular-teams/{teamId:int}")]
-    public async Task<IActionResult> RemovePopularTeam(int teamId, CancellationToken ct)
+    public async Task<IActionResult> RemovePopularTeam(int teamId, CancellationToken cancellationToken)
     {
-        var removed = await db.PopularTeams.Where(x => x.TeamId == teamId).ExecuteDeleteAsync(ct);
+        var removed = await db.PopularTeams.Where(x => x.TeamId == teamId).ExecuteDeleteAsync(cancellationToken);
         if (removed == 0)
             return NotFound();
 
@@ -189,9 +189,9 @@ public sealed class JobsController(
     private const int RecentPreMatchCount = 5;
 
     // Kalıcı kayıt (job_runs). Tablo henüz boşsa (yeni sürüme geçiş) Redis'teki eski geçmiş gösterilir.
-    private async Task<IReadOnlyList<DailyForecastRunResponse>> RecentRunsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<DailyForecastRunResponse>> RecentRunsAsync(CancellationToken cancellationToken)
     {
-        var stored = await runs.RecentAsync(JobRunNames.DailyForecasts, RecentRunCount, ct);
+        var stored = await runs.RecentAsync(JobRunNames.DailyForecasts, RecentRunCount, cancellationToken);
         if (stored.Count > 0)
             return stored;
 
@@ -212,12 +212,12 @@ public sealed class JobsController(
             x.Environment == env && x.TargetProject == DatabaseSettings.TargetProject && x.Key == TimesSettingKey && !x.IsDeleted);
     }
 
-    private async Task SaveTimesSettingAsync(string value, CancellationToken ct)
+    private async Task SaveTimesSettingAsync(string value, CancellationToken cancellationToken)
     {
         var env = environment.EnvironmentName;
         // IsDeleted filtresi olmadan aranır: silinmiş bir satır varsa tekrar kullanılır (benzersiz indeks: ortam + proje + anahtar).
         var setting = await db.AppSettings.FirstOrDefaultAsync(x =>
-            x.Environment == env && x.TargetProject == DatabaseSettings.TargetProject && x.Key == TimesSettingKey, ct);
+            x.Environment == env && x.TargetProject == DatabaseSettings.TargetProject && x.Key == TimesSettingKey, cancellationToken);
         if (setting is null)
         {
             db.AppSettings.Add(new AppSetting
@@ -239,7 +239,7 @@ public sealed class JobsController(
             setting.UpdatedBy = User.Identity?.Name;
         }
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     // app_settings zamanları İstanbul yerel saatiyle (Kind = Unspecified) tutulur.

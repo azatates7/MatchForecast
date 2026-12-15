@@ -5,8 +5,7 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * Form satırının sıra ve saha alanları API-Football puan durumundan (maçın liginin / grubunun tablosu, önbellek 15 dk):
  * - LeaguePosition: tablodaki sıra.
- * - VenueMatches / VenueGoalsFor / VenueGoalsAgainst: ev sahibi için iç saha, deplasman takımı için deplasman maçları;
- *   maç başına ortalama (2 ondalık). O sahada henüz maçı yoksa ortalama null.
+ * - VenueMatches / VenueGoalsFor / VenueGoalsAgainst: ev sahibi için iç saha, deplasman takımı için deplasman maçları; maç başına ortalama (2 ondalık). O sahada henüz maçı yoksa ortalama null.
  * - Points / Played / PointsToLeader / RelegationMargin / Zone: motivasyon (şampiyonluk, Avrupa, küme düşme yarışı) için.
  *   Küme düşme bölgesi satır açıklamasında "Relegation" geçen ilk sıradan başlar; açıklama yoksa RelegationMargin null.
  * Takım tabloda id ile, yoksa adla bulunur. Tablo yoksa (kupa, veri yok) ya da takım tabloda değilse form değişmez.

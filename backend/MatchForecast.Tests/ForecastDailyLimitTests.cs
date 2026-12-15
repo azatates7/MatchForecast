@@ -20,11 +20,11 @@ public class ForecastDailyLimitTests
             UniqueId = Guid.NewGuid(), InitiatedBy = user, FixtureId = fixture, RequestedAt = at, MatchStartDate = at, Kind = kind
         });
         var today = Today.ToDateTime(new TimeOnly(10, 0));
-        Add("ali", 1, today, ForecastRequestKind.View);        // popüler maç, önbellekten görüntülendi: sayılır
-        Add("ali", 1, today.AddHours(1), ForecastRequestKind.View); // aynı maç ikinci kez: tek sayılır
+        Add("ali", 1, today, ForecastRequestKind.View);        // Popüler maç, önbellekten görüntülendi: sayılır
+        Add("ali", 1, today.AddHours(1), ForecastRequestKind.View); // Aynı maç ikinci kez: tek sayılır
         Add("ali", 2, today, ForecastRequestKind.Generated);
         Add("ali", 3, today.AddDays(-1), ForecastRequestKind.View); // dün: sayılmaz
-        Add("scheduler", 4, today, ForecastRequestKind.Generated);  // gece işi: kullanıcıya sayılmaz
+        Add("scheduler", 4, today, ForecastRequestKind.Generated);  // Gece işi: kullanıcıya sayılmaz
         Add("veli", 5, today, ForecastRequestKind.View);
         db.SaveChanges();
 

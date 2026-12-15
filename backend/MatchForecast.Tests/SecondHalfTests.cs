@@ -24,7 +24,7 @@ public class SecondHalfTests
 
         Assert.InRange(r.FinalHome + r.FinalDraw + r.FinalAway, 99, 101);
         Assert.True(r.FinalHome > r.FinalDraw && r.FinalDraw > r.FinalAway);
-        Assert.All(r.LikelyFinalScores, s => Assert.True(s.Home >= 1)); // ilk yarı skoru korunur
+        Assert.All(r.LikelyFinalScores, s => Assert.True(s.Home >= 1)); // İlk yarı skoru korunur
         Assert.Equal((1, 0), (r.HalftimeHome, r.HalftimeAway));
         Assert.Equal(Now, r.GeneratedAt);
         Assert.Equal("Ev sahibi baskılı.", r.Summary.Tr);
@@ -49,7 +49,7 @@ public class SecondHalfTests
         Assert.Equal(4.5m, r.CornersLine);
         Assert.Equal(0.5m, r.YellowCardsLine);
         Assert.InRange(r.CornersOver, 40, 70);
-        Assert.Equal(Opt.MaxTeamGoals / 2, r.ExpectedHomeGoals); // uç değer sıkıştırılır
+        Assert.Equal(Opt.MaxTeamGoals / 2, r.ExpectedHomeGoals); // Uç değer sıkıştırılır
         Assert.Equal(0.05, r.ExpectedAwayGoals);
     }
 
@@ -117,7 +117,7 @@ public class SecondHalfTests
 
         Assert.Equal(new[] { "Home Mid", "Home Striker" }, r.Home.Select(p => p.Name));
         Assert.Equal((8.1, true, 2, 30), (r.Home[1].Rating!.Value, r.Home[1].Substitute, r.Home[1].Goals, r.Home[1].Minutes!.Value));
-        Assert.Null(r.HomeFormation); // kadro verilmedi: mevkiye göre sıralı, saha yok
+        Assert.Null(r.HomeFormation); // Kadro verilmedi: mevkiye göre sıralı, saha yok
         Assert.Equal((11, "Goalkeeper", true, 0), (r.Away.Single().PlayerId!.Value, r.Away[0].Position, r.Away[0].Captain, r.Away[0].Goals));
         Assert.Null(ApiFootballOddsProvider.ParsePlayerRatings(JsonDocument.Parse("""{ "response": [] }""").RootElement, match));
     }

@@ -34,28 +34,28 @@ public sealed class HalfTimeAnalysisJob(
     public static string DoneKey(int fixtureId) => CacheKeys.HalfTimeDone(fixtureId);
 
     [AutomaticRetry(Attempts = 0)]
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
         var opt = options.Value;
         if (!opt.SecondHalf)
             return;
 
-        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, ct);
+        var running = await locks.AcquireAsync(RunningKey, RunningTtl, failOpen: false, cancellationToken);
         if (!running.Acquired)
             return;
 
         try
         {
-            foreach (var id in await HalfTimeMatchesAsync(ct))
+            foreach (var id in await HalfTimeMatchesAsync(cancellationToken))
             {
                 // Redis yoksa veritabanı kilidi (DistributedLock); ikisi de yoksa maç atlanır.
-                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, ct)).Acquired)
+                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
                     continue;
 
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<ForecastService>().GetSecondHalfAsync(id, ForecastInitiators.HalfTime, ct);
+                    await scope.ServiceProvider.GetRequiredService<ForecastService>().GetSecondHalfAsync(id, ForecastInitiators.HalfTime, cancellationToken);
                     logger.LogInformation("Second-half analysis produced for fixture {FixtureId}.", id);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -71,7 +71,7 @@ public sealed class HalfTimeAnalysisJob(
     }
 
     // Devre arasındaki maçlardan analizi olanlar.
-    private async Task<IReadOnlyList<int>> HalfTimeMatchesAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<int>> HalfTimeMatchesAsync(CancellationToken cancellationToken)
     {
         var now = TimeZoneInfo.ConvertTime(clock.GetLocalNow(), IstanbulTime.Zone);
         var days = new List<DateOnly> { DateOnly.FromDateTime(now.DateTime) };
@@ -80,12 +80,12 @@ public sealed class HalfTimeAnalysisJob(
 
         var halfTime = new List<int>();
         foreach (var day in days)
-            halfTime.AddRange((await odds.GetMatchesAsync(day, ct))
+            halfTime.AddRange((await odds.GetMatchesAsync(day, cancellationToken))
                 .Where(m => string.Equals(m.Status, "HT", StringComparison.OrdinalIgnoreCase))
                 .Select(m => m.Id));
         if (halfTime.Count == 0)
             return [];
 
-        return await db.Forecasts.AsNoTracking().Where(f => halfTime.Contains(f.FixtureId)).Select(f => f.FixtureId).ToListAsync(ct);
+        return await db.Forecasts.AsNoTracking().Where(f => halfTime.Contains(f.FixtureId)).Select(f => f.FixtureId).ToListAsync(cancellationToken);
     }
 }

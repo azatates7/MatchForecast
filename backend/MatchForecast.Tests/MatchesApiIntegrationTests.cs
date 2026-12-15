@@ -141,7 +141,7 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         var response = await user.GetAsync("/api/matches/21/coaches");
 
         Assert.Equal(new MatchCoaches("Dietmar Kühbauer", "Emre Belözoğlu"), await response.Content.ReadFromJsonAsync<MatchCoaches>());
-        mockOdds.Verify(o => o.GetLineupsAsync(21, It.IsAny<CancellationToken>()), Times.Never); // maça 90 dk'dan çok var
+        mockOdds.Verify(o => o.GetLineupsAsync(21, It.IsAny<CancellationToken>()), Times.Never); // Maça 90 dk'dan çok var
     }
 
     // Son 5 maç tablosu herkese açık (üye ve admin aynı veriyi alır).

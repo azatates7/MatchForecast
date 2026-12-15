@@ -5,9 +5,7 @@ using MatchForecast.Data.Entity;
 namespace MatchForecast.Infrastructure.Links;
 
 /*
- * Transfermarkt adresleri. Profil: "/{ad}/profil/spieler/{id}" (oyuncu), "/{ad}/startseite/verein/{id}" (kulüp),
- * "/{ad}/profil/trainer/{id}" (teknik direktör);
- * sayfayı belirleyen numaradır, ad kısmı okunurluk içindir. Eşleşme yoksa hızlı arama sayfası.
+ * Transfermarkt adresleri. Profil: "/{ad}/profil/spieler/{id}" (oyuncu), "/{ad}/startseite/verein/{id}" (kulüp), "/{ad}/profil/trainer/{id}" (teknik direktör); sayfayı belirleyen numaradır, ad kısmı okunurluk içindir. Eşleşme yoksa hızlı arama sayfası.
  * Dil: İngilizce arayüzde transfermarkt.com, diğerlerinde transfermarkt.com.tr.
  */
 public static class TransfermarktLinks
@@ -59,8 +57,7 @@ public static class TransfermarktLinks
     }
 
     /*
-     * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da
-     * "key " ile başlayanlardır ("Coventry" → "Coventry City"). Tam eşit olan önce gelir; ana takım olmayanlar (kadın, genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası küçüktür: "Inter" → Inter Milan, Inter Turku değil). Aday yoksa null (bağlantı aramaya düşer).
+     * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da "key " ile başlayanlardır ("Coventry" → "Coventry City"). Tam eşit olan önce gelir; ana takım olmayanlar (kadın, genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası küçüktür: "Inter" → Inter Milan, Inter Turku değil). Aday yoksa null (bağlantı aramaya düşer).
      */
     public static int? PickTeam(IEnumerable<(string NameKey, int TransfermarktId)> candidates, string key)
     {

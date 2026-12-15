@@ -157,7 +157,7 @@ export class ForecastPanel {
     const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`;
     const text = shareText(f, this.i18n.t.bind(this.i18n), this.i18n.locale());
     if (navigator.share) {
-      navigator.share({ title: teams, text, url }).catch(() => undefined); // kullanıcı kapattıysa sessiz
+      navigator.share({ title: teams, text, url }).catch(() => undefined); // Kullanıcı kapattıysa sessiz
       return;
     }
     navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {

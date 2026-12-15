@@ -40,7 +40,7 @@ public class ForecastSettlementTests
         var s = ForecastSettlement.Build(Forecast(Kickoff.AddMinutes(-62), lineups: true), result)!;
 
         Assert.Equal([1, 2, 3, 4], s.Picks.Select(p => p.Rank));
-        Assert.Equal(new bool?[] { true, true, null, false }, s.Picks.Select(p => p.Hit)); // sarı kart istatistiği yok
+        Assert.Equal(new bool?[] { true, true, null, false }, s.Picks.Select(p => p.Hit)); // Sarı kart istatistiği yok
         Assert.Equal((2, 3), (s.Hits, s.Settled));
         Assert.True(s.BeforeKickoff);
         Assert.True(s.WithLineups);
@@ -73,7 +73,7 @@ public class ForecastSettlementTests
 
     [Theory]
     [InlineData("FT", true)]
-    [InlineData("AET", false)] // maç bilgisindeki skor uzatmayı içerir; kayıt beklenir
+    [InlineData("AET", false)] // Maç bilgisindeki skor uzatmayı içerir; kayıt beklenir
     [InlineData("PST", false)]
     public void FromMatch_UsesListScore_OnlyForRegularTime(string status, bool expected)
     {

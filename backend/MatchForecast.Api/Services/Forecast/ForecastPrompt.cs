@@ -128,8 +128,7 @@ public static class ForecastPrompt
     }
 
     /*
-     * Ör: "Stat: RAMS Park (Istanbul)" ve
-     * "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur." Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
+     * Ör: "Stat: RAMS Park (Istanbul)" ve "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur." Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
      */
     private static void AppendVenueAndWeather(StringBuilder sb, MatchSummary match, MatchWeather? weather)
     {

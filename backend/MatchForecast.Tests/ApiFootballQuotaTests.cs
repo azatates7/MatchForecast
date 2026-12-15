@@ -65,8 +65,8 @@ public class ApiFootballQuotaTests
         var now = DateTimeOffset.Now;
 
         await tracker.RecordAsync(100, 20, now);
-        await tracker.RecordAsync(100, 15, now); // aynı gün, aynı seviye: yeni mail yok
-        await tracker.RecordAsync(100, 0, now);  // kota bitti: ayrı mail
+        await tracker.RecordAsync(100, 15, now); // Aynı gün, aynı seviye: yeni mail yok
+        await tracker.RecordAsync(100, 0, now);  // Kota bitti: ayrı mail
 
         await WaitForMailsAsync(2);
         Assert.Equal(2, _email.Sent.Count);
@@ -138,6 +138,6 @@ public class ApiFootballQuotaTests
 
     private sealed class StubHandler(Func<HttpResponseMessage> responder) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(responder());
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(responder());
     }
 }

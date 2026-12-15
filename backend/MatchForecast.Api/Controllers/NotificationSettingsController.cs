@@ -20,7 +20,7 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
     public sealed record NotificationSettings(bool Lineups, bool Kickoff);
 
     [HttpGet]
-    public async Task<ActionResult<NotificationSettings>> Get(CancellationToken ct)
+    public async Task<ActionResult<NotificationSettings>> Get(CancellationToken cancellationToken)
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
@@ -28,7 +28,7 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
         var settings = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new NotificationSettings(!u.LineupNotificationsOff, !u.KickoffNotificationsOff))
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
             return NotFound();
 
@@ -36,18 +36,18 @@ public sealed class NotificationSettingsController(AppDbContext db) : Controller
     }
 
     [HttpPut]
-    public async Task<ActionResult<NotificationSettings>> Save([FromBody] NotificationSettings request, CancellationToken ct)
+    public async Task<ActionResult<NotificationSettings>> Save([FromBody] NotificationSettings request, CancellationToken cancellationToken)
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
             return NotFound();
 
         user.LineupNotificationsOff = !request.Lineups;
         user.KickoffNotificationsOff = !request.Kickoff;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return new NotificationSettings(request.Lineups, request.Kickoff);
     }

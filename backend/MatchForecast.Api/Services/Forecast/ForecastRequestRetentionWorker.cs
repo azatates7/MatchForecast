@@ -34,14 +34,14 @@ public sealed class ForecastRequestRetentionWorker(
         }
     }
 
-    private async Task RunOnceAsync(CancellationToken ct)
+    private async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         try
         {
             var days = Math.Max(1, configuration.GetValue("ForecastRequests:RetentionDays", DefaultRetentionDays));
             using var scope = scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var deleted = await CleanupAsync(db, clock.GetLocalNow().DateTime.AddDays(-days), ct);
+            var deleted = await CleanupAsync(db, clock.GetLocalNow().DateTime.AddDays(-days), cancellationToken);
             logger.LogInformation("Tahmin işlem kaydı temizliği: {Count} satır silindi ({Days} günden eski).", deleted, days);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -51,16 +51,16 @@ public sealed class ForecastRequestRetentionWorker(
     }
 
     // Uygulamanın geri kalanı gibi İstanbul saati; DB'ye aynı dönüştürücüyle (UTC) gider.
-    public static async Task<int> CleanupAsync(AppDbContext db, DateTime olderThan, CancellationToken ct)
+    public static async Task<int> CleanupAsync(AppDbContext db, DateTime olderThan, CancellationToken cancellationToken)
     {
         var old = db.ForecastRequests.Where(x => x.RequestedAt < olderThan);
         if (db.Database.IsRelational())
-            return await old.ExecuteDeleteAsync(ct);
+            return await old.ExecuteDeleteAsync(cancellationToken);
 
         // Testlerdeki bellek içi sağlayıcı ExecuteDelete desteklemez; kayıtlar yüklenip silinir.
-        var rows = await old.ToListAsync(ct);
+        var rows = await old.ToListAsync(cancellationToken);
         db.ForecastRequests.RemoveRange(rows);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return rows.Count;
     }

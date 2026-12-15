@@ -35,14 +35,14 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
      * Zil panelindeki liste ve rozet: en az bir bildirimi hâlâ bekleyen favoriler (başlama saatine göre). Veri yalnızca match_favorites ve kullanıcı tercihinden okunur (API-Football'a gidilmez). Başlama saatinden KickoffGraceMinutes fazla geçmiş maç listede yoktur (bildirim taraması onu artık göndermez).
      */
     [HttpGet("pending")]
-    public async Task<ActionResult<List<PendingFavorite>>> GetPending(CancellationToken ct)
+    public async Task<ActionResult<List<PendingFavorite>>> GetPending(CancellationToken cancellationToken)
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
 
         var prefs = await db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => new { u.LineupNotificationsOff, u.KickoffNotificationsOff })
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(cancellationToken);
         var lineupsOff = prefs?.LineupNotificationsOff ?? false;
         var kickoffOff = prefs?.KickoffNotificationsOff ?? false;
 
@@ -50,7 +50,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
         var rows = await db.MatchFavorites.AsNoTracking()
             .Where(x => x.UserId == userId && x.Kickoff >= from && (x.LineupsNotifiedAt == null || x.KickoffNotifiedAt == null))
             .OrderBy(x => x.Kickoff)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         static string Status(DateTime? notifiedAt, bool off) => notifiedAt is not null ? Sent : off ? Off : Pending;
 
@@ -63,19 +63,19 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<int>>> Get(CancellationToken ct) =>
-        User.GetUserId() is { } userId ? await ListAsync(userId, ct) : Unauthorized();
+    public async Task<ActionResult<List<int>>> Get(CancellationToken cancellationToken) =>
+        User.GetUserId() is { } userId ? await ListAsync(userId, cancellationToken) : Unauthorized();
 
     [HttpPut("{fixtureId:int}")]
-    public async Task<ActionResult<List<int>>> Add(int fixtureId, CancellationToken ct)
+    public async Task<ActionResult<List<int>>> Add(int fixtureId, CancellationToken cancellationToken)
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
 
-        if (await db.MatchFavorites.AnyAsync(x => x.UserId == userId && x.FixtureId == fixtureId, ct))
-            return await ListAsync(userId, ct);
+        if (await db.MatchFavorites.AnyAsync(x => x.UserId == userId && x.FixtureId == fixtureId, cancellationToken))
+            return await ListAsync(userId, cancellationToken);
 
-        var match = await odds.GetMatchAsync(fixtureId, ct);
+        var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
         if (match is null)
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
@@ -83,7 +83,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
             return Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: Lang.T("Bitmiş ya da ertelenmiş maç favorilere eklenemez.", "A finished or postponed match cannot be added to favourites."));
 
-        if (await db.MatchFavorites.CountAsync(x => x.UserId == userId && x.Kickoff >= Since(), ct) >= MaxFavorites)
+        if (await db.MatchFavorites.CountAsync(x => x.UserId == userId && x.Kickoff >= Since(), cancellationToken) >= MaxFavorites)
             return Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: Lang.T($"En fazla {MaxFavorites} favori maç eklenebilir.", $"You can add at most {MaxFavorites} favourite matches."));
 
@@ -95,25 +95,25 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
             HomeTeam = Trim(match.HomeTeam),
             AwayTeam = Trim(match.AwayTeam)
         });
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        return await ListAsync(userId, ct);
+        return await ListAsync(userId, cancellationToken);
     }
 
     [HttpDelete("{fixtureId:int}")]
-    public async Task<ActionResult<List<int>>> Remove(int fixtureId, CancellationToken ct)
+    public async Task<ActionResult<List<int>>> Remove(int fixtureId, CancellationToken cancellationToken)
     {
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
 
-        var existing = await db.MatchFavorites.FirstOrDefaultAsync(x => x.UserId == userId && x.FixtureId == fixtureId, ct);
+        var existing = await db.MatchFavorites.FirstOrDefaultAsync(x => x.UserId == userId && x.FixtureId == fixtureId, cancellationToken);
         if (existing is not null)
         {
             db.MatchFavorites.Remove(existing);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await ListAsync(userId, ct);
+        return await ListAsync(userId, cancellationToken);
     }
 
     // Dünün başı (İstanbul): gece yarısını geçen maç da listede kalsın.
@@ -121,7 +121,7 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
 
     private static string Trim(string name) => name.Length > 200 ? name[..200] : name;
 
-    private Task<List<int>> ListAsync(int userId, CancellationToken ct)
+    private Task<List<int>> ListAsync(int userId, CancellationToken cancellationToken)
     {
         var since = Since();
 
@@ -129,6 +129,6 @@ public sealed class FavoriteMatchesController(AppDbContext db, IOddsProvider odd
             .Where(x => x.UserId == userId && x.Kickoff >= since)
             .OrderBy(x => x.Kickoff)
             .Select(x => x.FixtureId)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
     }
 }

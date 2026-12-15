@@ -91,10 +91,10 @@ public class OllamaForecastClientTests
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder, Action<string>? captureBody) : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (captureBody is not null && request.Content is not null)
-                captureBody(await request.Content.ReadAsStringAsync(ct));
+                captureBody(await request.Content.ReadAsStringAsync(cancellationToken));
 
             return responder(request);
         }

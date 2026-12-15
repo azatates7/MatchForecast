@@ -18,12 +18,12 @@ public static class AppSettingSeeder
         string targetProject,
         IEnumerable<KeyValuePair<string, string?>> currentValues,
         IReadOnlySet<string> secretKeys,
-        CancellationToken ct = default)
+        CancellationToken cancellationToken = default)
     {
         var existing = (await db.AppSettings
                 .Where(x => x.Environment == environment && x.TargetProject == targetProject)
                 .Select(x => x.Key)
-                .ToListAsync(ct))
+                .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var missing = currentValues
@@ -48,7 +48,7 @@ public static class AppSettingSeeder
             return [];
 
         db.AppSettings.AddRange(missing);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return missing.Select(x => x.Key).ToList();
     }

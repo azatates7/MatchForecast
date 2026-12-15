@@ -15,7 +15,7 @@ public sealed class GeminiForecastClient(
     private readonly AiProviderOptions _opt = options.Value.Gemini;
     private readonly int _maxTokens = options.Value.MaxTokens;
 
-    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct)
+    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_opt.ApiKey))
         {
@@ -32,7 +32,7 @@ public sealed class GeminiForecastClient(
         };
 
         // BaseUrl ".../v1beta/" olmalı; istek ".../v1beta/models/{model}:generateContent" adresine gider.
-        var (status, raw) = await PostWithRetryAsync($"models/{_opt.Model}:generateContent", body, ct);
+        var (status, raw) = await PostWithRetryAsync($"models/{_opt.Model}:generateContent", body, cancellationToken);
 
         if (status is < 200 or >= 300)
         {
@@ -75,12 +75,12 @@ public sealed class GeminiForecastClient(
 
     private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
 
-    private async Task<(int Status, string Raw)> PostWithRetryAsync(string url, object body, CancellationToken ct)
+    private async Task<(int Status, string Raw)> PostWithRetryAsync(string url, object body, CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
-            using var res = await http.PostAsJsonAsync(url, body, ct);
-            var raw = await res.Content.ReadAsStringAsync(ct);
+            using var res = await http.PostAsJsonAsync(url, body, cancellationToken);
+            var raw = await res.Content.ReadAsStringAsync(cancellationToken);
             var status = (int)res.StatusCode;
 
             // Sadece geçici sunucu hatalarında tekrar dene
@@ -89,7 +89,7 @@ public sealed class GeminiForecastClient(
 
             logger.LogWarning("Gemini API returned {Status}, retrying in {Delay}s (attempt {Attempt})",
                 status, RetryDelays[attempt].TotalSeconds, attempt + 1);
-            await Task.Delay(RetryDelays[attempt], ct);
+            await Task.Delay(RetryDelays[attempt], cancellationToken);
         }
     }
 }

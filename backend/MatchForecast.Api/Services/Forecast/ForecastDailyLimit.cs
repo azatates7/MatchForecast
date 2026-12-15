@@ -73,15 +73,15 @@ public sealed class ForecastDailyLimit(
     }
 
     // Kullanıcının bugün (İstanbul) ürettiği ya da görüntülediği farklı maçlar; Redis kesintisinde sayaç yerine kullanılır.
-    public static async Task<bool> CanOpenFromLogAsync(AppDbContext db, string userName, int fixtureId, int limit, DateOnly today, CancellationToken ct)
+    public static async Task<bool> CanOpenFromLogAsync(AppDbContext db, string userName, int fixtureId, int limit, DateOnly today, CancellationToken cancellationToken)
     {
-        var since = today.ToDateTime(TimeOnly.MinValue); // entity'de İstanbul saati
+        var since = today.ToDateTime(TimeOnly.MinValue); // Entity'de İstanbul saati
         var opened = await db.ForecastRequests.AsNoTracking()
             .Where(x => x.InitiatedBy == userName && x.RequestedAt >= since
                         && (x.Kind == ForecastRequestKind.Generated || x.Kind == ForecastRequestKind.View))
             .Select(x => x.FixtureId)
             .Distinct()
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         return opened.Contains(fixtureId) || opened.Count < limit;
     }

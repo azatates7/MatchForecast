@@ -146,7 +146,7 @@ public class AiUsageTests(WebApplicationFactory<Program> factory) : IClassFixtur
         Assert.Equal(1_100, report.Totals.OutputTokens);
         Assert.Equal(0.003m, report.Totals.EstimatedCostUsd);
         Assert.Equal(2, report.Daily.Count);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Now), report.Daily[0].Date); // en yeni gün önce
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Now), report.Daily[0].Date); // En yeni gün önce
         Assert.Equal(2, report.Daily[0].Calls);
     }
 

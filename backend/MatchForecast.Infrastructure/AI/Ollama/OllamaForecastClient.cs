@@ -18,7 +18,7 @@ public sealed class OllamaForecastClient(
     private readonly OllamaOptions _opt = options.Value.Ollama;
     private readonly int _maxTokens = options.Value.MaxTokens;
 
-    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct)
+    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
     {
         /*
          * stream=false: cevap tek JSON nesnesi olarak gelir (varsayılan true'dur ve satır satır parça döner).
@@ -42,7 +42,7 @@ public sealed class OllamaForecastClient(
         HttpResponseMessage res;
         try
         {
-            res = await http.PostAsJsonAsync("api/chat", body, ct);
+            res = await http.PostAsJsonAsync("api/chat", body, cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -51,7 +51,7 @@ public sealed class OllamaForecastClient(
             throw new ForecastException(Lang.T($"Ollama sunucusuna ulaşılamadı ({_opt.BaseUrl}). 'ollama serve' çalışıyor mu ?", $"Could not reach the Ollama server ({_opt.BaseUrl}). Is 'ollama serve' running ?"),
                 StatusCodes.Status503ServiceUnavailable);
         }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             // İstemci iptal etmediyse bu HttpClient.Timeout'tur (model yavaş veya ilk yükleniyor).
             logger.LogError(ex, "Ollama request timed out after {Timeout}s. Model: {Model}", _opt.TimeoutSeconds, _opt.Model);
@@ -61,7 +61,7 @@ public sealed class OllamaForecastClient(
 
         using (res)
         {
-            var raw = await res.Content.ReadAsStringAsync(ct);
+            var raw = await res.Content.ReadAsStringAsync(cancellationToken);
             if (!res.IsSuccessStatusCode)
             {
                 // Ollama hataları {"error":"..."} formatında döner; 404 genelde modelin indirilmediği anlamına gelir.

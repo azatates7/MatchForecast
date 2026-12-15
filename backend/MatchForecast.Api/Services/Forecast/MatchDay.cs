@@ -18,8 +18,7 @@ namespace MatchForecast.Api.Services.Forecast;
 public static class MatchDay
 {
     /*
-     * Gece analizi için maç günü bir saat önce başlar: 23:00'ten sonraki çalışma (varsayılan 23:45) ERTESİ günün maçlarını hazırlar (DailyForecastJob), eksik oyuncu araması o maçlar için maç günü araması yapar (GeminiAbsenceResearcher) ve
-     * "günün popüler maçları" penceresi buna göre kayar (JobRunStore.LatestPickedAsync).
+     * Gece analizi için maç günü bir saat önce başlar: 23:00'ten sonraki çalışma (varsayılan 23:45) ERTESİ günün maçlarını hazırlar (DailyForecastJob), eksik oyuncu araması o maçlar için maç günü araması yapar (GeminiAbsenceResearcher) ve "günün popüler maçları" penceresi buna göre kayar (JobRunStore.LatestPickedAsync).
      */
     public static readonly TimeSpan Lead = TimeSpan.FromHours(1);
 
@@ -48,7 +47,7 @@ public static class MatchDay
         && !MatchStatus.IsStaleNotStarted(match.Status, match.Kickoff, now);
 
     // Dünden devam eden maçlar (pencere dışında ya da hata olursa boş).
-    public static async Task<IReadOnlyList<MatchSummary>> CarriedOverAsync(IOddsProvider odds, DateOnly day, CancellationToken ct,
+    public static async Task<IReadOnlyList<MatchSummary>> CarriedOverAsync(IOddsProvider odds, DateOnly day, CancellationToken cancellationToken,
         DateTimeOffset? now = null)
     {
         var at = now ?? IstanbulTime.Now;
@@ -57,7 +56,7 @@ public static class MatchDay
 
         try
         {
-            return (await odds.GetMatchesAsync(day.AddDays(-1), ct)).Where(m => IsCarriedOver(m, at)).ToList();
+            return (await odds.GetMatchesAsync(day.AddDays(-1), cancellationToken)).Where(m => IsCarriedOver(m, at)).ToList();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -66,11 +65,11 @@ public static class MatchDay
     }
 
     // Günün listesi + dünden devam eden maçlar (önce, başlama saatine göre sıralı).
-    public static async Task<IReadOnlyList<MatchSummary>> WithCarryOverAsync(IOddsProvider odds, DateOnly day, CancellationToken ct,
+    public static async Task<IReadOnlyList<MatchSummary>> WithCarryOverAsync(IOddsProvider odds, DateOnly day, CancellationToken cancellationToken,
         DateTimeOffset? now = null)
     {
-        var list = await odds.GetMatchesAsync(day, ct);
-        var carried = await CarriedOverAsync(odds, day, ct, now);
+        var list = await odds.GetMatchesAsync(day, cancellationToken);
+        var carried = await CarriedOverAsync(odds, day, cancellationToken, now);
         if (carried.Count == 0)
             return list;
 

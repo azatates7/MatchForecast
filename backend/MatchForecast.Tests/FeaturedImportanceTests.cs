@@ -111,7 +111,7 @@ public class AccuracySummaryRecentTests
             .ToList();
         var second = AccuracySummaryController.Page(changed, cursor);
 
-        // 2. sayfa, değişiklik olmasaydı nasıl olacaksa öyle: 11. maçtan başlar, tekrar ve atlama yok.
+        // 2. Sayfa, değişiklik olmasaydı nasıl olacaksa öyle: 11. maçtan başlar, tekrar ve atlama yok.
         Assert.Equal(all.Skip(10).Take(10).Select(m => m.FixtureId), second.Items.Select(m => m.FixtureId));
     }
 

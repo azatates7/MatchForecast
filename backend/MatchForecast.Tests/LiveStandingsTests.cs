@@ -34,7 +34,7 @@ public class LiveStandingsTests
         Assert.Equal((1, 26, 11, 7, "2-0", "A", 67, 2), (c.Rank, c.Points, c.Played, c.GoalsDiff, c.LiveScore, c.LiveVs, c.LiveMinute!.Value, c.RankChange!.Value));
         Assert.Equal("Champions League", c.Description);
         Assert.Equal(("0-2", -1, 0), (live.Rows[1].LiveScore, live.Rows[1].RankChange!.Value, live.Rows[1].Win));
-        Assert.Null(live.Rows[2].LiveScore); // başlamamış maç işlenmez
+        Assert.Null(live.Rows[2].LiveScore); // Başlamamış maç işlenmez
     }
 
     [Fact]

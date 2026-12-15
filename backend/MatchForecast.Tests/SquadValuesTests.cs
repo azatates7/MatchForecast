@@ -29,7 +29,7 @@ public class SquadValuesTests
     [InlineData("Paris Saint Germain", 1_360_000_000L)]
     [InlineData("Inter", 730_300_000L)]
     [InlineData("Amed", 31_800_000L)] // API-Football adı; dosyada Amedspor
-    [InlineData("LASK Linz", null)] // dosyada yok: değer gösterilmez
+    [InlineData("LASK Linz", null)] // Dosyada yok: değer gösterilmez
     public void Find_MatchesApiFootballNames(string team, long? expected) =>
         Assert.Equal(expected, SquadValues.Find(team));
 
@@ -55,6 +55,6 @@ public class SquadValuesTests
         var league = Uefa("Çorum FK", "Amed") with { League = "Süper Lig", Country = "Turkey" };
         var leagueForm = SquadValues.Apply(league, null)!.Form!;
         Assert.Equal(new long?[] { 61_700_000L, 31_800_000L }, leagueForm.Select(f => f.SquadValueEur));
-        Assert.Null(SquadValues.Apply(Uefa("LASK Linz", "Sturm Graz"), null)); // iki takım da yok: değişmez
+        Assert.Null(SquadValues.Apply(Uefa("LASK Linz", "Sturm Graz"), null)); // İki takım da yok: değişmez
     }
 }

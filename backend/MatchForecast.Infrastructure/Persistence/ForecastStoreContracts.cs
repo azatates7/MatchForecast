@@ -19,13 +19,13 @@ public sealed record ForecastRequestInfo(Guid UniqueId, string InitiatedBy, Date
 public interface IForecastStore
 {
     // request null ise (eski mesaj, test) yalnızca tahmin kaydı güncellenir, işlem satırı yazılmaz.
-    Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct);
+    Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken cancellationToken);
 
     // Hazır tahminin görüntülenmesi: yalnızca işlem satırı (Kind = View); tahmin kaydına dokunulmaz.
-    Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct);
+    Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken cancellationToken);
 
     // Maç için kaydedilmiş son tahmin (forecasts.result_json); yoksa null. Önbellekten düşmüş bitmiş maçlar için.
-    Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct);
+    Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken cancellationToken);
 }
 
 /// <summary>

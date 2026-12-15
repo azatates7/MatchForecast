@@ -11,7 +11,7 @@ public sealed record RefereePhoto(string Url, string SourcePage);
 public interface IRefereePhotoProvider
 {
     // Bulunamazsa ya da kaynağa ulaşılamazsa null (fail-open: hakem bölümü fotoğrafsız gösterilir).
-    Task<RefereePhoto?> GetAsync(string refereeName, CancellationToken ct);
+    Task<RefereePhoto?> GetAsync(string refereeName, CancellationToken cancellationToken);
 }
 
 /*
@@ -31,7 +31,7 @@ public sealed class WikidataRefereePhotoProvider(
     private static readonly TimeSpan FoundTtl = TimeSpan.FromDays(30);
     private static readonly TimeSpan NotFoundTtl = TimeSpan.FromDays(7);
 
-    public async Task<RefereePhoto?> GetAsync(string refereeName, CancellationToken ct)
+    public async Task<RefereePhoto?> GetAsync(string refereeName, CancellationToken cancellationToken)
     {
         var name = refereeName.Trim();
         if (name.Length < 3)
@@ -45,11 +45,11 @@ public sealed class WikidataRefereePhotoProvider(
         RefereePhoto? photo;
         try
         {
-            var id = await FindRefereeAsync(name, "en", ct) ?? await FindRefereeAsync(name, "tr", ct);
-            photo = id is null ? null : await GetImageAsync(id, ct);
+            var id = await FindRefereeAsync(name, "en", cancellationToken) ?? await FindRefereeAsync(name, "tr", cancellationToken);
+            photo = id is null ? null : await GetImageAsync(id, cancellationToken);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or Polly.ExecutionRejectedException
-                                   && !ct.IsCancellationRequested)
+                                   && !cancellationToken.IsCancellationRequested)
         {
             // Geçici hata: önbelleğe yazılmaz, bir sonraki görüntülemede yeniden denenir.
             // ExecutionRejectedException: dayanıklılık hattının zaman aşımı (TimeoutRejectedException) ve açık devre (BrokenCircuitException).
@@ -63,11 +63,11 @@ public sealed class WikidataRefereePhotoProvider(
         return photo;
     }
 
-    private async Task<string?> FindRefereeAsync(string name, string language, CancellationToken ct)
+    private async Task<string?> FindRefereeAsync(string name, string language, CancellationToken cancellationToken)
     {
         var url = $"{Api}?action=wbsearchentities&format=json&type=item&limit=5&language={language}&uselang={language}" +
                   $"&search={Uri.EscapeDataString(name)}";
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken));
         if (!doc.RootElement.TryGetProperty("search", out var results))
             return null;
 
@@ -81,10 +81,10 @@ public sealed class WikidataRefereePhotoProvider(
         return null;
     }
 
-    private async Task<RefereePhoto?> GetImageAsync(string id, CancellationToken ct)
+    private async Task<RefereePhoto?> GetImageAsync(string id, CancellationToken cancellationToken)
     {
         var url = $"{Api}?action=wbgetentities&format=json&props=claims&ids={Uri.EscapeDataString(id)}";
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken));
 
         return ParseImage(doc.RootElement, id);
     }

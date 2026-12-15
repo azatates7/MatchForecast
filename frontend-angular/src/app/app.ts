@@ -265,7 +265,7 @@ export class App {
   protected readonly listedMatches = computed(() => (this.liveFilter() ? this.shown().filter(isLive) : this.shown()));
 
   protected togglePicked() {
-    if (!this.isAdmin() && this.pickedFilter()) return; // üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+    if (!this.isAdmin() && this.pickedFilter()) return; // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
     this.onlyPicked.set(this.isAdmin() ? !this.pickedFilter() : true);
     this.onlyFavorites.set(false);
   }

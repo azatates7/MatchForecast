@@ -41,7 +41,7 @@ public class ScaleOutTests
 
         Assert.True(first.Acquired);
         Assert.Equal(LockStore.Database, first.Store);
-        Assert.False(second.Acquired); // başka örnek / tarama aynı kilidi alamaz
+        Assert.False(second.Acquired); // Başka örnek / tarama aynı kilidi alamaz
 
         await locks.ReleaseAsync("jobs:test", first);
         Assert.True((await locks.AcquireAsync("jobs:test", TimeSpan.FromMinutes(5), failOpen: false)).Acquired);

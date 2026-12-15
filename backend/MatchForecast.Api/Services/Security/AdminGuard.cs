@@ -29,20 +29,20 @@ public sealed class AdminGuard(AppDbContext db)
     public static string LastAdminMessage =>
         Lang.T("Sistemde en az bir aktif Admin kalmalı.", "At least one active Admin must remain.");
 
-    public Task<bool> IsAdminAsync(int userId, CancellationToken ct) =>
-        db.Users.Where(x => x.Id == userId).AnyAsync(IsAdmin, ct);
+    public Task<bool> IsAdminAsync(int userId, CancellationToken cancellationToken) =>
+        db.Users.Where(x => x.Id == userId).AnyAsync(IsAdmin, cancellationToken);
 
     // groupIds içindeki gruplardan en az biri Admin rolü veriyor mu ?
-    public Task<bool> AnyGroupGrantsAdminAsync(IReadOnlyCollection<int> groupIds, CancellationToken ct) =>
-        db.Groups.AnyAsync(x => groupIds.Contains(x.Id) && x.GroupRoles.Any(gr => gr.Role.Name == RoleNames.Admin), ct);
+    public Task<bool> AnyGroupGrantsAdminAsync(IReadOnlyCollection<int> groupIds, CancellationToken cancellationToken) =>
+        db.Groups.AnyAsync(x => groupIds.Contains(x.Id) && x.GroupRoles.Any(gr => gr.Role.Name == RoleNames.Admin), cancellationToken);
 
     /*
      * Admin'liği YALNIZCA bu gruptan gelen kullanıcılar (doğrudan Admin rolü veya Admin veren başka grubu olmayanlar).
      * Grup silinir / Admin rolünü kaybeder / üyeler çıkarılırsa bunlar Admin'liği kaybeder. among verilirse yalnızca onlar.
      */
-    public async Task<List<int>> AdminsOnlyViaGroupAsync(int groupId, IReadOnlyCollection<int>? among, CancellationToken ct)
+    public async Task<List<int>> AdminsOnlyViaGroupAsync(int groupId, IReadOnlyCollection<int>? among, CancellationToken cancellationToken)
     {
-        if (!await AnyGroupGrantsAdminAsync([groupId], ct))
+        if (!await AnyGroupGrantsAdminAsync([groupId], cancellationToken))
             return [];
 
         var query = db.Users.Where(u =>
@@ -52,11 +52,11 @@ public sealed class AdminGuard(AppDbContext db)
         if (among is not null)
             query = query.Where(u => among.Contains(u.Id));
 
-        return await query.Select(u => u.Id).ToListAsync(ct);
+        return await query.Select(u => u.Id).ToListAsync(cancellationToken);
     }
 
     // null: değişiklik yapılabilir; değilse kullanıcıya gösterilecek hata metni (400).
-    public async Task<string?> CheckLossAsync(IReadOnlyCollection<int> losing, int? currentUserId, CancellationToken ct)
+    public async Task<string?> CheckLossAsync(IReadOnlyCollection<int> losing, int? currentUserId, CancellationToken cancellationToken)
     {
         if (losing.Count == 0)
             return null;
@@ -66,7 +66,7 @@ public sealed class AdminGuard(AppDbContext db)
 
         var anyAdminRemains = await db.Users
             .Where(u => u.IsActive && !u.IsDeleted && !losing.Contains(u.Id))
-            .AnyAsync(IsAdmin, ct);
+            .AnyAsync(IsAdmin, cancellationToken);
 
         return anyAdminRemains ? null : LastAdminMessage;
     }

@@ -40,12 +40,12 @@ public sealed class KafkaDlqService(
 
     private KafkaOptions Opt => options.Value;
 
-    public async Task<KafkaDlqReportResponse> GetReportAsync(CancellationToken ct)
+    public async Task<KafkaDlqReportResponse> GetReportAsync(CancellationToken cancellationToken)
     {
         if (!Opt.Enabled)
             return new KafkaDlqReportResponse(false, Opt.ForecastGeneratedDlqTopic, 0, 0, false, []);
 
-        var (records, total) = await Task.Run(() => ReadLatest(MaxMessages, ct), ct);
+        var (records, total) = await Task.Run(() => ReadLatest(MaxMessages, cancellationToken), cancellationToken);
         var messages = new List<KafkaDlqMessageResponse>(records.Count);
         var dismissed = 0;
         foreach (var r in records.OrderByDescending(r => r.Message.Timestamp.UnixTimestampMs))
@@ -76,7 +76,7 @@ public sealed class KafkaDlqService(
     }
 
     // DLQ'daki bütün kayıtları Kafka'dan kalıcı olarak siler (her partition'da son offset'e kadar). Dönüş: silinen kayıt sayısı.
-    public async Task<int> PurgeAsync(CancellationToken ct)
+    public async Task<int> PurgeAsync(CancellationToken cancellationToken)
     {
         EnsureEnabled();
         var targets = await Task.Run(() =>
@@ -87,7 +87,7 @@ public sealed class KafkaDlqService(
                 .Select(p => (Tp: p, W: consumer.QueryWatermarkOffsets(p, TimeSpan.FromSeconds(5))))
                 .Where(x => x.W.High.Value > x.W.Low.Value)
                 .ToList();
-        }, ct);
+        }, cancellationToken);
         if (targets.Count == 0)
             return 0;
 
@@ -99,27 +99,27 @@ public sealed class KafkaDlqService(
         return deleted;
     }
 
-    public async Task<KafkaDlqReplayResponse> ReplayAsync(int partition, long offset, CancellationToken ct)
+    public async Task<KafkaDlqReplayResponse> ReplayAsync(int partition, long offset, CancellationToken cancellationToken)
     {
         EnsureEnabled();
         if (await cache.ExistsAsync(ReplayKey(partition, offset)))
             return new KafkaDlqReplayResponse(0, 1, 0);
 
-        var record = await Task.Run(() => ReadOne(partition, offset, ct), ct)
+        var record = await Task.Run(() => ReadOne(partition, offset, cancellationToken), cancellationToken)
                      ?? throw new ForecastException(Lang.T(
                          "Kayıt bulunamadı; saklama süresi dolmuş olabilir.", "Message not found; its retention period may have expired."),
                          StatusCodes.Status404NotFound);
 
-        return await ProduceAsync(record, ct)
+        return await ProduceAsync(record, cancellationToken)
             ? new KafkaDlqReplayResponse(1, 0, 0)
             : new KafkaDlqReplayResponse(0, 0, 1);
     }
 
     // Listede görünen (en yeni MaxMessages) ve henüz yeniden işlenmemiş tüm kayıtlar.
-    public async Task<KafkaDlqReplayResponse> ReplayAllAsync(CancellationToken ct)
+    public async Task<KafkaDlqReplayResponse> ReplayAllAsync(CancellationToken cancellationToken)
     {
         EnsureEnabled();
-        var (records, _) = await Task.Run(() => ReadLatest(MaxMessages, ct), ct);
+        var (records, _) = await Task.Run(() => ReadLatest(MaxMessages, cancellationToken), cancellationToken);
         int replayed = 0, skipped = 0, failed = 0;
         foreach (var r in records.OrderBy(r => r.Message.Timestamp.UnixTimestampMs))
         {
@@ -129,7 +129,7 @@ public sealed class KafkaDlqService(
 
             if (await cache.ExistsAsync(ReplayKey(r.Partition.Value, r.Offset.Value)))
                 skipped++;
-            else if (await ProduceAsync(r, ct))
+            else if (await ProduceAsync(r, cancellationToken))
                 replayed++;
             else
                 failed++;
@@ -138,7 +138,7 @@ public sealed class KafkaDlqService(
         return new KafkaDlqReplayResponse(replayed, skipped, failed);
     }
 
-    private async Task<bool> ProduceAsync(ConsumeResult<int, string> record, CancellationToken ct)
+    private async Task<bool> ProduceAsync(ConsumeResult<int, string> record, CancellationToken cancellationToken)
     {
         var producer = services.GetRequiredService<IProducer<int, string>>();
         var headers = new Headers();
@@ -156,7 +156,7 @@ public sealed class KafkaDlqService(
                 Key = record.Message.Key,
                 Value = record.Message.Value,
                 Headers = headers
-            }, ct);
+            }, cancellationToken);
             await cache.SetAsync(ReplayKey(record.Partition.Value, record.Offset.Value), (DateTimeOffset?)DateTimeOffset.Now, ReplayMarkTtl);
             logger.LogInformation("DLQ message {Offset} replayed to {Topic}.", record.TopicPartitionOffset, Opt.ForecastGeneratedTopic);
 
@@ -180,7 +180,7 @@ public sealed class KafkaDlqService(
     private static string DismissKey(int partition, long offset) => CacheKeys.KafkaDlqDismissed(partition, offset);
 
     // Her partition'ın son kayıtlarını okur (toplamda en yeni `max` kadar). Dönüş: kayıtlar ve DLQ'daki toplam mesaj sayısı.
-    private (List<ConsumeResult<int, string>> Records, int Total) ReadLatest(int max, CancellationToken ct)
+    private (List<ConsumeResult<int, string>> Records, int Total) ReadLatest(int max, CancellationToken cancellationToken)
     {
         using var consumer = CreateReader();
         var partitions = Partitions();
@@ -197,7 +197,7 @@ public sealed class KafkaDlqService(
         var ends = ranges.ToDictionary(x => x.Tp.Partition.Value, x => x.W.High.Value);
         var records = new List<ConsumeResult<int, string>>();
         var deadline = DateTime.UtcNow + ReadTimeout;
-        while (ends.Count > 0 && DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        while (ends.Count > 0 && DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
         {
             var r = consumer.Consume(TimeSpan.FromMilliseconds(500));
             if (r is null)
@@ -215,12 +215,12 @@ public sealed class KafkaDlqService(
         return (latest, total);
     }
 
-    private ConsumeResult<int, string>? ReadOne(int partition, long offset, CancellationToken ct)
+    private ConsumeResult<int, string>? ReadOne(int partition, long offset, CancellationToken cancellationToken)
     {
         using var consumer = CreateReader();
         consumer.Assign(new TopicPartitionOffset(Opt.ForecastGeneratedDlqTopic, partition, offset));
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
         {
             var r = consumer.Consume(TimeSpan.FromMilliseconds(500));
             if (r is null)

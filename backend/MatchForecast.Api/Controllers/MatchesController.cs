@@ -36,17 +36,17 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken cancellationToken)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct), Abroad));
+            return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), cancellationToken), Abroad));
 
         var day = ParseDate(date);
         if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
         // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
-        var result = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
+        var result = await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
 
         return Ok(result);
     }
@@ -55,18 +55,18 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
      */
     [HttpGet("analyzed")]
-    public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, CancellationToken cancellationToken)
     {
         IReadOnlyList<MatchSummary> matches;
         if (GuestAccess.IsGuest(User))
-            matches = GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), ct), Abroad);
+            matches = GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), cancellationToken), Abroad);
         else
         {
             var day = ParseDate(date);
             if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
                 return DateNotAllowed();
 
-            matches = await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
+            matches = await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
         }
 
         var checks = await Task.WhenAll(matches.Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
@@ -81,8 +81,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpGet("picked")]
     public async Task<ActionResult<IReadOnlyList<int>>> GetPicked([FromQuery] string? date, [FromServices] JobRunStore runs,
-        [FromServices] AppDbContext db, CancellationToken ct) =>
-        await PickedAsync(date, runs, db, ct) is { } picked ? Ok(picked.Ids) : DateNotAllowed();
+        [FromServices] AppDbContext db, CancellationToken cancellationToken) =>
+        await PickedAsync(date, runs, db, cancellationToken) is { } picked ? Ok(picked.Ids) : DateNotAllowed();
 
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
@@ -91,9 +91,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
-        [FromServices] AppDbContext db, [FromServices] MatchOverrideStore overrides, CancellationToken ct)
+        [FromServices] AppDbContext db, [FromServices] MatchOverrideStore overrides, CancellationToken cancellationToken)
     {
-        if (await PickedAsync(date, runs, db, ct) is not { } picked)
+        if (await PickedAsync(date, runs, db, cancellationToken) is not { } picked)
             return DateNotAllowed();
 
         // Popüler takımın maçları önce alınır: MaxFeatured sınırına takılmasınlar.
@@ -102,12 +102,12 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         // Önce küçük özet kayıtları (Redis, paralel); yalnızca eksikler için tam tahmin okunur (önbellek, yoksa DB; DbContext paralel kullanılamadığı için sırayla) ve özeti yazılır. Tam tahmin büyük JSON'dur: her açılışta 60 tanesini okumak ana sayfayı geciktiriyordu. Özet, tahmin yeniden kaydedilince silinir.
         var top = ids.Take(MaxFeatured).ToList();
         var cached = await Task.WhenAll(top.Select(id => cache.GetAsync<FeaturedOutcome>(CacheKeys.FeaturedOutcome(id))));
-        var broadcasts = await overrides.GetBroadcastsAsync(ct);
+        var broadcasts = await overrides.GetBroadcastsAsync(cancellationToken);
         var outcomes = new List<FeaturedOutcome>();
         for (var i = 0; i < top.Count; i++)
         {
             var outcome = cached[i];
-            if (outcome is null && await forecastService.GetStoredForecastAsync(top[i], ct) is { Outcomes: var o } f)
+            if (outcome is null && await forecastService.GetStoredForecastAsync(top[i], cancellationToken) is { Outcomes: var o } f)
             {
                 outcome = new FeaturedOutcome(top[i], o.Home, o.Draw, o.Away, f.Absences?.Broadcast,
                     FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest));
@@ -139,20 +139,20 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     private sealed record PickedMatches(IReadOnlyList<int> Ids, IReadOnlySet<int> PopularTeamFixtures);
 
-    private async Task<PickedMatches?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken ct)
+    private async Task<PickedMatches?> PickedAsync(string? date, JobRunStore runs, AppDbContext db, CancellationToken cancellationToken)
     {
         var guest = GuestAccess.IsGuest(User);
         var day = guest ? clock.GetIstanbulToday() : ParseDate(date);
         if (!guest && !MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return null;
 
-        var ids = await runs.LatestPickedAsync(day, ct);
+        var ids = await runs.LatestPickedAsync(day, cancellationToken);
         IReadOnlyList<MatchSummary> matches;
         IReadOnlySet<int> popularTeams;
         try
         {
-            matches = guest ? await odds.GetMatchesAsync(day, ct) : await MatchDay.WithCarryOverAsync(odds, day, ct, clock.GetIstanbulNow());
-            popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
+            matches = guest ? await odds.GetMatchesAsync(day, cancellationToken) : await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
+            popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(cancellationToken)).ToHashSet();
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !guest)
         {
@@ -171,8 +171,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             .Select(m => m.Id));
 
         /*
-         * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış / bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar
-         * "Günün popüler maçları"ndan düşmesin. Yalnızca o günün maçları (gece yarısını geçen dünkü maçlar zaten yukarıda).
+         * Kontenjansız maçlar (Süper Lig, Türkiye Kupası, popüler takımlar) seçimde olmasa da eklenir: gece işi başlamış / bitmiş maçı hedeflemez, maçın tahmini üretilemediyse de kayda girmez; o gün oynanan, devam eden ve biten bu maçlar "Günün popüler maçları"ndan düşmesin. Yalnızca o günün maçları (gece yarısını geçen dünkü maçlar zaten yukarıda).
          */
         eligible.AddRange(DailyForecastJob.DomesticOfDay(matches, day, popularTeams)
             .Where(m => (!guest || GuestAccess.IsAllowed(m, Abroad)) && !eligible.Contains(m.Id))
@@ -186,16 +185,16 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// Günün popüler maçlarını döner (varsayılan 10).
     /// </summary>
     [HttpGet("popular")]
-    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetPopular([FromQuery] string? date, [FromQuery] int? count, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetPopular([FromQuery] string? date, [FromQuery] int? count, CancellationToken cancellationToken)
     {
         if (GuestAccess.IsGuest(User))
-            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(clock.GetIstanbulToday(), ClampCount(count), ct), Abroad));
+            return Ok(GuestAccess.Filter(await odds.GetPopularMatchesAsync(clock.GetIstanbulToday(), ClampCount(count), cancellationToken), Abroad));
 
         var day = ParseDate(date);
         if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
-        var result = await odds.GetPopularMatchesAsync(day, ClampCount(count), ct);
+        var result = await odds.GetPopularMatchesAsync(day, ClampCount(count), cancellationToken);
 
         return Ok(result);
     }
@@ -208,13 +207,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Toplu AI çağrısı (10 maça kadar); günlük maç sınırını atlamasın diye yalnızca sınırsız kullanıcılara (Admin dahil) açık. Misafire kapalı.
     [RequirePermission(PermissionKeys.ForecastUnlimited)]
     public async Task<ActionResult<IReadOnlyList<ForecastResult>>> GetPopularForecasts(
-        [FromQuery] string? date, [FromQuery] int? count, [FromQuery] bool? refresh, CancellationToken ct)
+        [FromQuery] string? date, [FromQuery] int? count, [FromQuery] bool? refresh, CancellationToken cancellationToken)
     {
         var day = ParseDate(date);
         if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
             return DateNotAllowed();
 
-        var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), ct, Initiator);
+        var result = await forecastService.GetPopularForecastsAsync(day, ClampCount(count), CanRefresh(refresh), cancellationToken, Initiator);
 
         return Ok(result.Select(ForViewer).ToList());
     }
@@ -223,9 +222,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Tek maçın güncel durumu (skor, dakika, İY, stat). Listede olmayan seçili maç için: bitince listeden düşen maç ya da başka günden bağlantıyla açılan maç. Ekran canlıyken dakikada bir sorar; önbellek canlıda 1 dk olduğundan maç başına dakikada en fazla bir API-Football isteği olur.
      */
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken ct)
+    public async Task<ActionResult<MatchSummary>> GetMatch(int id, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
@@ -236,13 +235,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     // Ekran canlı maçta dakikada bir sorar; sağlayıcı 60 sn önbellekler (maç başına dakikada en fazla 1 API isteği).
     // Misafir yalnızca analiz edebildiği maçları görür (bugünün izinli maçları).
     [HttpGet("{id:int}/events")]
-    public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken ct)
+    public async Task<ActionResult<IReadOnlyList<MatchEvent>>> GetEvents(int id, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        return Ok(await odds.GetEventsAsync(match, ct));
+        return Ok(await odds.GetEventsAsync(match, cancellationToken));
     }
 
     /*
@@ -250,35 +249,33 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Önbellek canlıda kısa, bitende uzun (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt).
      */
     [HttpGet("{id:int}/statistics")]
-    public async Task<ActionResult<MatchStatistics>> GetStatistics(int id, CancellationToken ct)
+    public async Task<ActionResult<MatchStatistics>> GetStatistics(int id, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        var stats = await odds.GetStatisticsAsync(match, ct);
+        var stats = await odds.GetStatisticsAsync(match, cancellationToken);
 
         return stats is null ? NoContent() : Ok(stats);
     }
 
     /*
-     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden
-     * (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli);
-     * ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli); ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
      */
     [HttpGet("{id:int}/recent-form")]
-    public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, [FromServices] IWeatherProvider geo, CancellationToken ct)
+    public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, [FromServices] IWeatherProvider geo, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         if (match.HomeTeamId is not { } homeId || match.AwayTeamId is not { } awayId)
             return NoContent();
 
-        var home = await odds.GetRecentMatchesAsync(homeId, ct);
-        var away = await odds.GetRecentMatchesAsync(awayId, ct);
-        Task<double?> Distance(string from, string to) => geo.DistanceKmAsync(from, to, ct);
+        var home = await odds.GetRecentMatchesAsync(homeId, cancellationToken);
+        var away = await odds.GetRecentMatchesAsync(awayId, cancellationToken);
+        Task<double?> Distance(string from, string to) => geo.DistanceKmAsync(from, to, cancellationToken);
 
         return Ok(new MatchRecentForm(
             await RecentForm.WithTravelAsync(RecentForm.Before(match.HomeTeam, home, match.Kickoff), home, match.VenueCity, Distance),
@@ -289,13 +286,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Canlı ya da bitmiş maçta oyuncu puanları (herkese açık; misafir yalnızca bugünün izinli maçlarında). Maç başlamadıysa ya da puan henüz yoksa 204. Önbellek: canlıda 3 dk, bitmişte 12 saat, puan yoksa 15 dk (ApiFootballOddsProvider.GetPlayerRatingsAsync).
      */
     [HttpGet("{id:int}/ratings")]
-    public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken ct)
+    public async Task<ActionResult<MatchPlayerRatings>> GetPlayerRatings(int id, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        var ratings = await odds.GetPlayerRatingsAsync(match, ct);
+        var ratings = await odds.GetPlayerRatingsAsync(match, cancellationToken);
 
         return ratings is null ? NoContent() : Ok(ratings);
     }
@@ -304,13 +301,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf, orta – zayıf ...; TeamStrength): sonuç, kart ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
      */
     [HttpGet("{id:int}/referee-record")]
-    public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, CancellationToken ct)
+    public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        var record = await RefereeRecordBuilder.LoadAsync(odds, match, await odds.GetStandingsAsync(match, ct), ct);
+        var record = await RefereeRecordBuilder.LoadAsync(odds, match, await odds.GetStandingsAsync(match, cancellationToken), cancellationToken);
 
         return record is null ? NoContent() : Ok(record);
     }
@@ -323,24 +320,24 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Misafir kuralı diğer maç uçlarıyla aynı. Maç bitmediyse, tahmini yoksa ya da skor henüz yoksa 204. AI çağrılmaz.
      */
     [HttpGet("{id:int}/settlement")]
-    public async Task<ActionResult<MatchSettlementResponse>> GetSettlement(int id, [FromServices] AppDbContext db, CancellationToken ct)
+    public async Task<ActionResult<MatchSettlementResponse>> GetSettlement(int id, [FromServices] AppDbContext db, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         if (!MatchStatus.IsFinished(match.Status))
             return NoContent();
 
-        var settlement = await ForecastSettlement.LoadAsync(db, match, ct);
+        var settlement = await ForecastSettlement.LoadAsync(db, match, cancellationToken);
 
         return settlement is null ? NoContent() : Ok(settlement);
     }
 
     [HttpGet("{id:int}/coaches")]
-    public async Task<ActionResult<MatchCoaches>> GetCoaches(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
+    public async Task<ActionResult<MatchCoaches>> GetCoaches(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
@@ -348,14 +345,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (match.Kickoff - clock.GetLocalNow() <= LineupCoachLead)
             try
             {
-                lineups = await odds.GetLineupsAsync(id, ct);
+                lineups = await odds.GetLineupsAsync(id, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Lineups for the coaches of fixture {FixtureId} could not be loaded.", id);
             }
 
-        return await forecastService.GetCoachesAsync(match, lineups, ct) is { } coaches ? Ok(coaches) : NoContent();
+        return await forecastService.GetCoachesAsync(match, lineups, cancellationToken) is { } coaches ? Ok(coaches) : NoContent();
     }
 
     // Resmi 11 bu süreden önce açıklanmaz; daha önce sorulmaz (boş cevap da API isteği harcar).
@@ -365,24 +362,24 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Maçın liginin puan durumu (maçın grubu; herkese açık, misafir yalnızca bugünün izinli maçlarında). Lig usulü olmayan turnuvada ya da veri yoksa 204. Önbellek lig ve sezon başına 15 dk (ApiFootballOddsProvider.GetStandingsAsync).
      */
     [HttpGet("{id:int}/standings")]
-    public async Task<ActionResult<LeagueStandings>> GetStandings(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken ct)
+    public async Task<ActionResult<LeagueStandings>> GetStandings(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken cancellationToken)
     {
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        var standings = await odds.GetStandingsAsync(match, ct);
+        var standings = await odds.GetStandingsAsync(match, cancellationToken);
         if (standings is null)
             return NoContent();
 
         // Canlı puan durumu: bugünün (ve maçın gününün) listesinden ligin oynanan maçları işlenir; liste önbellekte (canlı maç varken 1 dk). Seçili maç ayrıca kendi kaydından (canlıyken 1 dk) eklenir: listede bulunamasa ya da lig / sezon eşleşmese de kendi skoru tabloya yansır (listedeki kopya varsa o kullanılır). Alınamazsa tablo canlı skorlarsız döner (uyarı loglanır).
         try
         {
-            var current = await odds.GetMatchAsync(id, ct) ?? match;
+            var current = await odds.GetMatchAsync(id, cancellationToken) ?? match;
             var league = new List<MatchSummary>();
             if (current.LeagueId is { } leagueId)
                 foreach (var day in new[] { clock.GetIstanbulToday(), IstanbulTime.LocalDate(current.Kickoff) }.Distinct())
-                    league.AddRange((await odds.GetMatchesAsync(day, ct)).Where(m =>
+                    league.AddRange((await odds.GetMatchesAsync(day, cancellationToken)).Where(m =>
                         m.LeagueId == leagueId && (m.Season is null || current.Season is null || m.Season == current.Season)));
 
             league.Add(current);
@@ -401,19 +398,19 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// </summary>
     [HttpGet("{id:int}/forecast")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
-    public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken ct)
+    public async Task<ActionResult<ForecastResult>> GetForecast(int id, [FromQuery] bool? refresh, CancellationToken cancellationToken)
     {
         // Misafir yalnızca bugünün izinli ligindeki (GuestAccess) maçları analiz edebilir; diğerleri yokmuş gibi 404 döner (AI çağrılmaz).
         if (GuestAccess.IsGuest(User))
         {
-            var match = await odds.GetMatchAsync(id, ct);
+            var match = await odds.GetMatchAsync(id, cancellationToken);
             if (match is null || !GuestAccess.IsAllowedToday(match, Abroad))
                 return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         }
 
         // Günlük maç sınırı (ForecastDailyLimit): bugün açılmış maçlar sınırdan bağımsız tekrar açılır.
         // Tahmini önbellekte olan açık maç ve kapalı maç (bitmiş / ertelenmiş / durdurulmuş / 60. dk geçmiş) sayılmaz.
-        var counted = await CountsTowardsDailyLimitAsync(id, CanRefresh(refresh), ct);
+        var counted = await CountsTowardsDailyLimitAsync(id, CanRefresh(refresh), cancellationToken);
         if (counted && !await dailyLimit.CanOpenAsync(User, id))
         {
             AppMetrics.DailyLimitHit();
@@ -428,12 +425,11 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         try
         {
             // freshInputs yalnızca refresh=true (Yeniden analiz et, forecast.refresh yetkisi) iken etkilidir: araştırma ve veri önbellekleri de atlanır.
-            result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true, freshInputs: true);
+            result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), cancellationToken, Initiator, useSaved: true, freshInputs: true);
         }
         catch (OperationCanceledException) when (counted)
         {
-            // İstemci ayrıldı ama tahmin üretilip önbelleğe yazıldıysa (iptal son adımlara denk geldi) hak yine düşer;
-            // yoksa sonraki açılış "önbellekte" sayılıp hak düşmeden tahmin alınabilirdi. Üretim yarıda kaldıysa (Gemini çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
+            // İstemci ayrıldı ama tahmin üretilip önbelleğe yazıldıysa (iptal son adımlara denk geldi) hak yine düşer; yoksa sonraki açılış "önbellekte" sayılıp hak düşmeden tahmin alınabilirdi. Üretim yarıda kaldıysa (Gemini çağrısı iptal edildi) önbellek yoktur, hak düşmez. Kayıt iptalden bağımsız yazılır.
             if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
                 await dailyLimit.RecordAsync(User, id);
 
@@ -444,7 +440,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         // Resmi 11 (sonradan açıklandıysa) ve maç öncesi yenileme zamanı; Hangfire kapalıysa yenileme planlanmaz.
         result = await forecastService.WithLiveDetailsAsync(result,
-            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
+            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, cancellationToken);
 
         return Ok(ForViewer(result));
     }
@@ -457,13 +453,13 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// AI çağrılmaz, günlük hakka sayılmaz. Kayıt yoksa 204.
     /// </remarks>
     /// <param name="id">Maç numarası.</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Kayıtlı tahmin ya da 204</returns>
     [HttpGet("{id:int}/forecast/saved")]
     [RequirePermission(PermissionKeys.AccuracyView)]
-    public async Task<ActionResult<ForecastResult>> GetSavedForecast(int id, CancellationToken ct)
+    public async Task<ActionResult<ForecastResult>> GetSavedForecast(int id, CancellationToken cancellationToken)
     {
-        var saved = await forecastService.GetStoredForecastAsync(id, ct);
+        var saved = await forecastService.GetStoredForecastAsync(id, cancellationToken);
         if (saved is null)
             return NoContent();
 
@@ -477,7 +473,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * - Kapalı maç (bitmiş, ertelenmiş, durdurulmuş, 60. dakikayı geçmiş) sayılmaz: analiz üretilmez, kapalı mesajı döner.
      * Muaf kullanıcıda (Admin, misafir, forecast.unlimited) maç sorgusu yapılmaz.
      */
-    private async Task<bool> CountsTowardsDailyLimitAsync(int id, bool refresh, CancellationToken ct)
+    private async Task<bool> CountsTowardsDailyLimitAsync(int id, bool refresh, CancellationToken cancellationToken)
     {
         if (dailyLimit.IsExempt(User))
             return false;
@@ -488,7 +484,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (await cache.ExistsAsync(ForecastService.CacheKey(id)))
             return false;
 
-        var match = await odds.GetMatchAsync(id, ct);
+        var match = await odds.GetMatchAsync(id, cancellationToken);
 
         return match is not null && ForecastService.ClosedReason(match, clock.GetLocalNow()) is null;
     }
@@ -499,7 +495,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpPost("{id:int}/second-half")]
     [EnableRateLimiting(RateLimitOptions.AiPolicy)]
-    public async Task<ActionResult<ForecastResult>> CreateSecondHalf(int id, CancellationToken ct)
+    public async Task<ActionResult<ForecastResult>> CreateSecondHalf(int id, CancellationToken cancellationToken)
     {
         if (!CanSeeSecondHalf())
             return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T(
@@ -507,14 +503,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         if (GuestAccess.IsGuest(User))
         {
-            var match = await odds.GetMatchAsync(id, ct);
+            var match = await odds.GetMatchAsync(id, cancellationToken);
             if (match is null || !GuestAccess.IsAllowedToday(match, Abroad))
                 return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
         }
 
-        var result = await forecastService.GetSecondHalfAsync(id, Initiator, ct);
+        var result = await forecastService.GetSecondHalfAsync(id, Initiator, cancellationToken);
         result = await forecastService.WithLiveDetailsAsync(result,
-            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, ct);
+            HttpContext.RequestServices.GetService<Hangfire.IRecurringJobManager>() is not null, cancellationToken);
 
         return Ok(ForViewer(result));
     }

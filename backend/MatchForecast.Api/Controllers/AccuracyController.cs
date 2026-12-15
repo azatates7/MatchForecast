@@ -22,6 +22,6 @@ public sealed class AccuracyController(AppDbContext db, TimeProvider clock) : Co
     /// Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların isabet raporu. days 1–180, varsayılan 30.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<AccuracyReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default) =>
-        await AccuracyReportBuilder.LoadAsync(db, Math.Clamp(days, 1, MaxDays), clock.GetLocalNow().DateTime, ct);
+    public async Task<ActionResult<AccuracyReportResponse>> Get([FromQuery] int days = 30, CancellationToken cancellationToken = default) =>
+        await AccuracyReportBuilder.LoadAsync(db, Math.Clamp(days, 1, MaxDays), clock.GetLocalNow().DateTime, cancellationToken);
 }

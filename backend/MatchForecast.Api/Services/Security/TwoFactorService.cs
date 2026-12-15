@@ -21,7 +21,7 @@ namespace MatchForecast.Api.Services.Security;
 public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOptions> jwtOptions, IOptions<AuthOptions> authOptions)
 {
     public const int RecoveryCodeCount = 8;
-    private const string RecoveryAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // karışan karakterler (0/O, 1/I/L) yok
+    private const string RecoveryAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // Karışan karakterler (0/O, 1/I/L) yok
 
     private IAppSettingsCrypto Crypto => services.GetRequiredService<IAppSettingsCrypto>();
 

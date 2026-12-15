@@ -23,9 +23,9 @@ public interface IAbsenceResearcher
     /// Hiçbir zaman exception fırlatmaz.
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Eksik oyuncu raporu</returns>
-    Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken ct);
+    Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken cancellationToken);
 }
 
 /*
@@ -44,10 +44,8 @@ public interface IAbsenceResearcher
  *   Hakem bulunamazsa Referee null'dır; makul aralık dışındaki sayılar atılır. Hakem kısmı ayrıştırılamazsa eksik oyuncu listesi yine kullanılır.
  * - Form: aynı aramada yalnızca son 5 maç ve önceki maç istenir (API-Football'un verisi yoksa yedek; ForecastService API'den gelenle değiştirir). Lig sırası ve iç saha / deplasman ortalamaları API-Football puan durumundan gelir (StandingsForm); xG ve PPDA kaldırıldı. Hiç verisi olmayan takım listeye girmez. Ayrıştırılamazsa form boş kalır, eksik oyuncu ve hakem bilgisi yine kullanılır.
  * - Dinlenme: aynı aramada her takımın bir önceki resmi maçının tarihi ve turnuvası istenir (ek maliyet yok). Gün farkı modele bırakılmaz, prompt hazırlanırken kodda hesaplanır; maçtan sonraki veya 30 günden eski tarih atılır.
- * - Kadro: arama öncesi iki takımın kadrosu (API-Football /players/squads, takım başına haftada bir istek) prompt'a
- *   "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata) liste eskisi gibi yalnızca adla döner (fail-open).
- * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır;
- *   oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
+ * - Kadro: arama öncesi iki takımın kadrosu (API-Football /players/squads, takım başına haftada bir istek) prompt'a "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata) liste eskisi gibi yalnızca adla döner (fail-open).
+ * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır; oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
  */
 /// <summary>
@@ -196,7 +194,7 @@ public sealed class GeminiAbsenceResearcher(
         Hakem bulunamazsa: "referee": null. Yayıncı bulunamazsa: "broadcast": null
         """;
 
-    public async Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken ct)
+    public async Task<AbsenceReport> GetAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var opt = absenceOptions.Value;
         var gemini = aiOptions.Value.Gemini;
@@ -215,9 +213,9 @@ public sealed class GeminiAbsenceResearcher(
         var key = preliminary ? CacheKeys.AbsencesPreliminary(match.Id) : MatchDayCacheKey(match.Id);
         var cached = await cache.GetAsync<AbsenceReport>(key);
         if (cached is not null)
-            return await SupplementAsync(match, cached, ct);
+            return await SupplementAsync(match, cached, cancellationToken);
 
-        if (await MonthlyLimitReachedAsync(opt, ct))
+        if (await MonthlyLimitReachedAsync(opt, cancellationToken))
         {
             // Sınır dolu: her istekte DB'ye sorulmasın diye kısa süre önbelleğe alınır (başarısızlıkla aynı süre).
             var limited = AbsenceReport.UnavailableReport();
@@ -234,7 +232,7 @@ public sealed class GeminiAbsenceResearcher(
         try
         {
             // VAR/AVAR yalnızca bu aramada aranır; bulunamazsa ayrıca aranmaz (maç öncesi yenileme aramayı tekrarlamaz).
-            report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, ct);
+            report = await SearchAsync(match, model, usage, preliminary ? daysAhead : 0, cancellationToken);
             if (preliminary && report.State == AbsenceReport.Ready)
                 report = report with { State = AbsenceReport.Preliminary };
 
@@ -242,7 +240,7 @@ public sealed class GeminiAbsenceResearcher(
                 ? PreliminaryTtl(matchDay - _clock.GetLocalNow().DateTime, opt)
                 : TimeSpan.FromMinutes(Math.Max(1, opt.CacheMinutes));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Absences for fixture {FixtureId} could not be researched; forecasting without them.", match.Id);
             report = AbsenceReport.UnavailableReport();
@@ -282,16 +280,16 @@ public sealed class GeminiAbsenceResearcher(
     /// Sayaç okunamazsa (DB hatası) arama engellenmez: maliyet koruması, özelliği tamamen durdurmamalı.
     /// </summary>
     /// <param name="opt">Eksik oyuncu seçenekleri</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Bu ayki arama sınırı dolmuşsa true</returns>
-    private async Task<bool> MonthlyLimitReachedAsync(AbsencesOptions opt, CancellationToken ct)
+    private async Task<bool> MonthlyLimitReachedAsync(AbsencesOptions opt, CancellationToken cancellationToken)
     {
         if (opt.MonthlySearchLimit <= 0)
             return false;
 
         try
         {
-            var used = await usageStore.SearchQueriesThisMonthAsync(ct);
+            var used = await usageStore.SearchQueriesThisMonthAsync(cancellationToken);
             if (used < opt.MonthlySearchLimit)
                 return false;
 
@@ -349,13 +347,13 @@ public sealed class GeminiAbsenceResearcher(
     /// <param name="model">Gemini model adı</param>
     /// <param name="usage">Faturalanan arama kullanımı</param>
     /// <param name="daysAhead">Maç gününe kaç gün kaldı; 0 ise maç günü</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Eksik oyuncu raporu</returns>
-    private async Task<AbsenceReport> SearchAsync(MatchSummary match, string model, SearchUsage usage, int daysAhead, CancellationToken ct)
+    private async Task<AbsenceReport> SearchAsync(MatchSummary match, string model, SearchUsage usage, int daysAhead, CancellationToken cancellationToken)
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
-        var teamSquads = await LoadSquadsAsync(match, ct);
-        var apiAbsences = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, ct), match, teamSquads);
+        var teamSquads = await LoadSquadsAsync(match, cancellationToken);
+        var apiAbsences = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, cancellationToken), match, teamSquads);
         var user = $"""
             Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)
             Turnuva: {match.League} ({match.Country})
@@ -371,15 +369,15 @@ public sealed class GeminiAbsenceResearcher(
             {ApiFootballInjuries.Prompt(apiAbsences)}
             """;
 
-        var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, ct);
+        var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, cancellationToken);
 
         var parsed = ParseResponse(text);
         var players = ApiFootballInjuries.Merge(ParsePlayers(parsed, match, teamSquads), apiAbsences);
         var sources = ParseSources(candidate);
         if (sources.Count == 0)
-            sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), ct);
+            sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), cancellationToken);
 
-        var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, ct);
+        var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, cancellationToken);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
             ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest));
@@ -393,22 +391,22 @@ public sealed class GeminiAbsenceResearcher(
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
     /// <param name="report">Önbellekteki rapor</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Tamamlanmış rapor; arama yapılmamış (Pending / Unavailable) raporda değişiklik yok</returns>
-    private async Task<AbsenceReport> SupplementAsync(MatchSummary match, AbsenceReport report, CancellationToken ct)
+    private async Task<AbsenceReport> SupplementAsync(MatchSummary match, AbsenceReport report, CancellationToken cancellationToken)
     {
         if (report.State is not (AbsenceReport.Ready or AbsenceReport.Preliminary))
             return report;
 
         try
         {
-            var api = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, ct), match, await LoadSquadsAsync(match, ct));
+            var api = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, cancellationToken), match, await LoadSquadsAsync(match, cancellationToken));
             var players = ApiFootballInjuries.Merge(report.Players, api);
             var lineups = (report.Lineups ?? []).Where(l => !RecentLineups.IncludesRuledOut(l, players)).ToList();
 
-            return report with { Players = players, Lineups = await WithRecentLineupsAsync(match, lineups, players, ct) };
+            return report with { Players = players, Lineups = await WithRecentLineupsAsync(match, lineups, players, cancellationToken) };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Absences for fixture {FixtureId} could not be supplemented; using the cached report.", match.Id);
 
@@ -421,15 +419,15 @@ public sealed class GeminiAbsenceResearcher(
     /// Hata olursa boş liste (fail-open).
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>API'deki eksik oyuncular</returns>
-    private async Task<IReadOnlyList<FixtureInjury>> LoadInjuriesAsync(MatchSummary match, CancellationToken ct)
+    private async Task<IReadOnlyList<FixtureInjury>> LoadInjuriesAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         try
         {
-            return await squads.GetInjuriesAsync(match.Id, ct) ?? [];
+            return await squads.GetInjuriesAsync(match.Id, cancellationToken) ?? [];
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Injuries for fixture {FixtureId} could not be loaded; using the search only.", match.Id);
 
@@ -444,10 +442,10 @@ public sealed class GeminiAbsenceResearcher(
     /// <param name="match">Maç özet bilgisi</param>
     /// <param name="lineups">Gemini'nin muhtemel 11'leri</param>
     /// <param name="players">Eksik oyuncular (kesin eksikler 11'e alınmaz)</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Muhtemel 11'ler, ev sahibi önce</returns>
     private async Task<IReadOnlyList<TeamLineup>> WithRecentLineupsAsync(MatchSummary match, IReadOnlyList<TeamLineup> lineups,
-        IReadOnlyList<TeamAbsence> players, CancellationToken ct)
+        IReadOnlyList<TeamAbsence> players, CancellationToken cancellationToken)
     {
         var result = lineups.ToList();
         foreach (var (team, id) in new[] { (match.HomeTeam, match.HomeTeamId), (match.AwayTeam, match.AwayTeamId) })
@@ -457,7 +455,7 @@ public sealed class GeminiAbsenceResearcher(
 
             try
             {
-                var recent = (await squads.GetRecentMatchesAsync(id.Value, ct))
+                var recent = (await squads.GetRecentMatchesAsync(id.Value, cancellationToken))
                     .Where(m => m.FixtureId > 0 && m.Kickoff < match.Kickoff.AddMinutes(-30))
                     .OrderByDescending(m => m.Kickoff)
                     .Take(RecentLineupScan)
@@ -467,7 +465,7 @@ public sealed class GeminiAbsenceResearcher(
                 var xis = new List<TeamLineup>();
                 foreach (var m in recent)
                 {
-                    if ((await squads.GetFinishedLineupsAsync(m.FixtureId, ct) ?? [])
+                    if ((await squads.GetFinishedLineupsAsync(m.FixtureId, cancellationToken) ?? [])
                         .FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)) is { Players.Count: 11 } xi)
                         xis.Add(xi);
 
@@ -484,7 +482,7 @@ public sealed class GeminiAbsenceResearcher(
                 else if (xis.Count > 0 && logger.IsEnabled(LogLevel.Information))
                     logger.LogInformation("Probable XI of team {TeamId} not built: a ruled-out starter has no replacement in the same position.", id);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Recent line-ups for team {TeamId} could not be loaded; no probable XI.", id);
             }
@@ -498,9 +496,9 @@ public sealed class GeminiAbsenceResearcher(
     /// Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Takım kadroları</returns>
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>>> LoadSquadsAsync(MatchSummary match, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>>> LoadSquadsAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var result = new Dictionary<string, IReadOnlyList<SquadPlayer>>();
         foreach (var (team, id) in new[] { (match.HomeTeam, match.HomeTeamId), (match.AwayTeam, match.AwayTeamId) })
@@ -510,11 +508,11 @@ public sealed class GeminiAbsenceResearcher(
 
             try
             {
-                var squad = await squads.GetSquadAsync(id.Value, ct);
+                var squad = await squads.GetSquadAsync(id.Value, cancellationToken);
                 if (squad is { Count: > 0 })
                     result[team] = squad;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Squad of team {TeamId} could not be loaded; absences of fixture {FixtureId} are listed by name only.", id, match.Id);
             }
@@ -550,10 +548,10 @@ public sealed class GeminiAbsenceResearcher(
     /// <param name="system">Sistem mesajı</param>
     /// <param name="user">Kullanıcı mesajı</param>
     /// <param name="usage">Faturalanan arama kullanımı</param>
-    /// <param name="ct">İptal tokenı</param>
+    /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Üretim sonucu</returns>
     private async Task<(JsonElement Candidate, string Text)> GenerateWithSearchAsync(
-        string model, string system, string user, SearchUsage usage, CancellationToken ct)
+        string model, string system, string user, SearchUsage usage, CancellationToken cancellationToken)
     {
         var body = new
         {
@@ -563,8 +561,8 @@ public sealed class GeminiAbsenceResearcher(
             generationConfig = MatchForecast.Infrastructure.AI.Gemini.GeminiThinking.GenerationConfig(aiOptions.Value.MaxTokens, absenceOptions.Value.ThinkingLevel)
         };
 
-        using var res = await http.PostAsJsonAsync($"models/{model}:generateContent", body, ct);
-        var raw = await res.Content.ReadAsStringAsync(ct);
+        using var res = await http.PostAsJsonAsync($"models/{model}:generateContent", body, cancellationToken);
+        var raw = await res.Content.ReadAsStringAsync(cancellationToken);
         if (!res.IsSuccessStatusCode)
         {
             usage.FailedStatusCode = (int)res.StatusCode;
@@ -761,7 +759,7 @@ public sealed class GeminiAbsenceResearcher(
             };
 
             if (mapped == '?')
-                return null; // bilinmeyen harf, sonuçlara güvenilmez
+                return null; // Bilinmeyen harf, sonuçlara güvenilmez
 
             if (mapped != '\0')
                 letters.Append(mapped);

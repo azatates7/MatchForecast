@@ -27,7 +27,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
     /// Son {days} günün (bugün dahil) AI kullanımı. days 1–90 arası, varsayılan 30.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<AiUsageReportResponse>> Get([FromQuery] int days = 30, CancellationToken ct = default)
+    public async Task<ActionResult<AiUsageReportResponse>> Get([FromQuery] int days = 30, CancellationToken cancellationToken = default)
     {
         days = Math.Clamp(days, 1, MaxDays);
         var to = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
@@ -37,7 +37,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
         var rows = await db.AiUsages.AsNoTracking()
             .Where(x => x.CreatedAt >= fromTime)
             .Select(x => new { x.CreatedAt, x.Purpose, x.Provider, x.Model, x.Success, x.InputTokens, x.OutputTokens, x.SearchQueries, x.DurationMs, x.EstimatedCostUsd })
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var daily = rows
             .GroupBy(x => (Date: DateOnly.FromDateTime(x.CreatedAt), x.Purpose, x.Provider, x.Model))
@@ -66,13 +66,13 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
 
         // Aylık arama sayacı seçilen dönemden bağımsızdır (ör. 7 gün seçiliyken de ayın tamamı).
         var monthStart = new DateTime(to.Year, to.Month, 1);
-        var monthSearches = await db.AiUsages.AsNoTracking().Where(x => x.CreatedAt >= monthStart).SumAsync(x => x.SearchQueries, ct);
+        var monthSearches = await db.AiUsages.AsNoTracking().Where(x => x.CreatedAt >= monthStart).SumAsync(x => x.SearchQueries, cancellationToken);
         var opt = absenceOptions.Value;
 
         return new AiUsageReportResponse(from, to, totals, daily,
             new AiUsageSearchMonthResponse(monthSearches, Math.Max(0, opt.MonthlySearchLimit), Math.Max(0, opt.FreeSearchesPerMonth)),
             await apiFootballQuota.GetAsync(),
-            await ApiFootballRequestsAsync(fromTime, ct));
+            await ApiFootballRequestsAsync(fromTime, cancellationToken));
     }
 
     private const int RecentRequests = 50;
@@ -80,26 +80,26 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
     /*
      * API-Football istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
      */
-    private async Task<ApiFootballRequestsResponse> ApiFootballRequestsAsync(DateTime fromTime, CancellationToken ct)
+    private async Task<ApiFootballRequestsResponse> ApiFootballRequestsAsync(DateTime fromTime, CancellationToken cancellationToken)
     {
         var rows = db.ApiFootballRequests.AsNoTracking().Where(x => x.CreatedAt >= fromTime);
 
         var endpoints = (await rows
                 .GroupBy(x => x.Endpoint)
                 .Select(g => new { Endpoint = g.Key, Requests = g.Count(), Failures = g.Count(x => !x.Success), Duration = g.Average(x => (double)x.DurationMs) })
-                .ToListAsync(ct))
+                .ToListAsync(cancellationToken))
             .Select(x => new ApiFootballEndpointResponse(x.Endpoint, x.Requests, x.Failures, (int)Math.Round(x.Duration)))
             .OrderByDescending(x => x.Requests).ThenBy(x => x.Endpoint)
             .ToList();
 
         // Güne göre bellekte gruplanır: CreatedAt İstanbul saatine dönüştürülerek okunur (DB'de UTC), gün sınırı kaymaz.
-        var daily = (await rows.Select(x => new { x.CreatedAt, x.Success }).ToListAsync(ct))
+        var daily = (await rows.Select(x => new { x.CreatedAt, x.Success }).ToListAsync(cancellationToken))
             .GroupBy(x => DateOnly.FromDateTime(x.CreatedAt))
             .Select(g => new ApiFootballDailyResponse(g.Key, g.Count(), g.Count(x => !x.Success)))
             .OrderByDescending(x => x.Date)
             .ToList();
 
-        var recent = (await rows.OrderByDescending(x => x.Id).Take(RecentRequests).ToListAsync(ct))
+        var recent = (await rows.OrderByDescending(x => x.Id).Take(RecentRequests).ToListAsync(cancellationToken))
             .Select(x => new ApiFootballRequestResponse(new DateTimeOffset(DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Unspecified), IstanbulTime.Zone.GetUtcOffset(x.CreatedAt)), x.Endpoint, x.Query,
                 x.StatusCode, x.Success, x.Error, x.DurationMs, x.Remaining))
             .ToList();

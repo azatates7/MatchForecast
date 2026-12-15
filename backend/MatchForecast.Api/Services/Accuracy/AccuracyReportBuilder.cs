@@ -106,7 +106,7 @@ public static class AccuracyReportBuilder
     // Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların raporu: tahminler ve sonuçlar okunup Build'e verilir.
     // now: sunucu yerel saati (çağıran TimeProvider'dan verir: clock.GetLocalNow().DateTime).
     // recentCount: Recent listesinin uzunluğu (yönetim raporu 30; ana sayfanın sayfalı listesi dönemin bütün maçlarını ister).
-    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, DateTime now, CancellationToken ct, int recentCount = RecentCount)
+    public static async Task<AccuracyReportResponse> LoadAsync(AppDbContext db, int days, DateTime now, CancellationToken cancellationToken, int recentCount = RecentCount)
     {
         var to = DateOnly.FromDateTime(now);
         var from = to.AddDays(1 - days);
@@ -115,12 +115,12 @@ public static class AccuracyReportBuilder
         var forecasts = await db.Forecasts.AsNoTracking()
             .Where(f => f.Kickoff >= fromTime && f.Kickoff <= now)
             .Select(f => new AccuracyForecast(f.FixtureId, f.Kickoff, f.League, f.HomeTeam, f.AwayTeam, f.GeneratedAt, f.ResultJson))
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         var ids = forecasts.Select(f => f.FixtureId).ToList();
         var results = await db.MatchResults.AsNoTracking()
             .Where(r => ids.Contains(r.FixtureId))
-            .ToDictionaryAsync(r => r.FixtureId, ct);
+            .ToDictionaryAsync(r => r.FixtureId, cancellationToken);
 
         return Build(forecasts, results, from, to, recentCount);
     }

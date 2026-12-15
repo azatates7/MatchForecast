@@ -31,11 +31,11 @@ public sealed class TransfermarktImportJob(
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
         var now = DateTime.SpecifyKind(_clock.GetIstanbulNow().DateTime, DateTimeKind.Unspecified);
-        var teams = await DownloadAsync(options.Value.TeamsCsvUrl, TransfermarktLinkKinds.Team, now, ct);
-        var players = await DownloadAsync(options.Value.PeopleCsvUrl, TransfermarktLinkKinds.Player, now, ct);
+        var teams = await DownloadAsync(options.Value.TeamsCsvUrl, TransfermarktLinkKinds.Team, now, cancellationToken);
+        var players = await DownloadAsync(options.Value.PeopleCsvUrl, TransfermarktLinkKinds.Player, now, cancellationToken);
         if (teams.Count == 0 && players.Count == 0)
         {
             logger.LogError("Transfermarkt import read no rows; existing links are kept. Check Transfermarkt:TeamsCsvUrl / PeopleCsvUrl.");
@@ -43,26 +43,26 @@ public sealed class TransfermarktImportJob(
             return;
         }
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.TransfermarktLinks.ExecuteDeleteAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.TransfermarktLinks.ExecuteDeleteAsync(cancellationToken);
         foreach (var batch in teams.Concat(players).Chunk(BatchSize))
         {
             db.TransfermarktLinks.AddRange(batch);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
             db.ChangeTracker.Clear();
         }
-        await tx.CommitAsync(ct);
+        await tx.CommitAsync(cancellationToken);
         logger.LogInformation("Transfermarkt import: {Teams} teams ({TeamsWithApiId} with API-Football id), {Players} players.",
             teams.Count, teams.Count(t => t.ApiFootballId > 0), players.Count);
     }
 
-    private async Task<List<TransfermarktLink>> DownloadAsync(string url, string kind, DateTime now, CancellationToken ct)
+    private async Task<List<TransfermarktLink>> DownloadAsync(string url, string kind, DateTime now, CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var links = Parse(reader, kind, now);
             if (links.Count == 0)

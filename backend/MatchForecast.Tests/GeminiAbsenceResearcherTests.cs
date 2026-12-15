@@ -97,10 +97,10 @@ public class GeminiAbsenceResearcherTests
     public async Task DayBeforeMatch_SearchesOnce_AsPreliminary()
     {
         var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
-        var match = Match(DateTime.Now.Date.AddDays(1).AddHours(20)); // yarın 20:00
+        var match = Match(DateTime.Now.Date.AddDays(1).AddHours(20)); // Yarın 20:00
 
         var report = await researcher.GetAsync(match, CancellationToken.None);
-        await researcher.GetAsync(match, CancellationToken.None); // önbellekten
+        await researcher.GetAsync(match, CancellationToken.None); // Önbellekten
 
         Assert.Equal(AbsenceReport.Preliminary, report.State);
         Assert.True(report.IsResearched);
@@ -218,7 +218,7 @@ public class GeminiAbsenceResearcherTests
         var report = await researcher.GetAsync(Match(DateTimeOffset.Now), CancellationToken.None);
 
         Assert.Equal(AbsenceReport.Ready, report.State);
-        var source = Assert.Single(report.Sources); // tekrar eden adres bir kez, açılamayan adres hiç gösterilmez
+        var source = Assert.Single(report.Sources); // Tekrar eden adres bir kez, açılamayan adres hiç gösterilmez
         Assert.Equal(("Kulüp", "https://club.example/news"), (source.Title, source.Url));
         _usage.Verify(x => x.RecordSearchAsync(1636402, "gemini-test", It.IsNotNull<AiCompletion>(), 1, null,
             It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -238,7 +238,7 @@ public class GeminiAbsenceResearcherTests
     [Fact]
     public async Task SkipsSearch_WhenMonthlySearchLimitIsReached()
     {
-        _usage.Setup(x => x.SearchQueriesThisMonthAsync(It.IsAny<CancellationToken>())).ReturnsAsync(5000); // varsayılan sınır 5000
+        _usage.Setup(x => x.SearchQueriesThisMonthAsync(It.IsAny<CancellationToken>())).ReturnsAsync(5000); // Varsayılan sınır 5000
         var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
 
         var report = await researcher.GetAsync(Match(DateTimeOffset.Now), CancellationToken.None);
@@ -290,9 +290,9 @@ public class GeminiAbsenceResearcherTests
 
     private sealed class StubHandler(Func<HttpResponseMessage> responder, List<string> bodies) : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+            bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
 
             return responder();
         }
@@ -330,7 +330,7 @@ public class GeminiAbsenceResearcherTests
 
         Assert.NotNull(r);
         Assert.Equal(("Halil Umut Meler", 12, 5.3, 0.2, 0.3), (r!.Name, r.Matches, r.YellowPerMatch, r.RedPerMatch, r.PenaltiesPerMatch));
-        Assert.Null(r.FoulsPerMatch); // maç başı 140 faul makul değil
+        Assert.Null(r.FoulsPerMatch); // Maç başı 140 faul makul değil
         Assert.Equal(RefereeInfo.Strict, r.Strictness);
         Assert.Equal("Books early.", r.Style!.En);
     }
@@ -468,7 +468,7 @@ public class GeminiAbsenceResearcherTests
 
         var report = await researcher.GetAsync(Match(DateTimeOffset.Now), CancellationToken.None);
 
-        Assert.Single(bodies); // ek arama yok
+        Assert.Single(bodies); // Ek arama yok
         var f = Assert.Single(report.Form!);
         // Sıra API-Football puan durumundan gelir (StandingsForm): modelin yazdığı leaguePosition alınmaz.
         Assert.Equal(("Trabzonspor", "WDW", (int?)null), (f.Team, f.Last5, f.LeaguePosition));
@@ -486,7 +486,7 @@ public class GeminiAbsenceResearcherTests
         _squads.Setup(x => x.GetSquadAsync(611, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<SquadPlayer>)[Okay, Nayir, OtherYokuslu]);
         _squads.Setup(x => x.GetSquadAsync(700, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("quota")); // kadro alınamayan takım: yalnızca adla
+            .ThrowsAsync(new InvalidOperationException("quota")); // Kadro alınamayan takım: yalnızca adla
         const string body = """
             { "candidates": [{ "content": { "parts": [ { "text": "{\"players\":[{\"team\":\"Trabzonspor\",\"player\":\"Okay Yokuşlu\",\"playerId\":501,\"status\":\"Injured\"},{\"team\":\"Trabzonspor\",\"player\":\"Umut Nayir\",\"playerId\":999,\"status\":\"Suspended\"},{\"team\":\"CSKA Sofia\",\"player\":\"X. Player\",\"status\":\"Injured\"}]}" } ] } }] }
             """;
@@ -516,12 +516,12 @@ public class GeminiAbsenceResearcherTests
     }
 
     [Theory]
-    [InlineData("Okay Yokuşlu", 501)]   // soyadı iki adayda var, baş harf ayırır
-    [InlineData("okay yokuslu", 501)]   // aksan ve büyük/küçük harf yok sayılır
-    [InlineData("U. Nayir", 502)]       // tam ad eşit
-    [InlineData("Nayir", 502)]          // yalnızca soyadı
-    [InlineData("Emre Yokuşlu", null)]  // baş harf hiçbir adaya uymuyor: eşleştirme yok
-    [InlineData("Mauro Icardi", null)]  // kadroda yok
+    [InlineData("Okay Yokuşlu", 501)]   // Soyadı iki adayda var, baş harf ayırır
+    [InlineData("okay yokuslu", 501)]   // Aksan ve büyük/küçük harf yok sayılır
+    [InlineData("U. Nayir", 502)]       // Tam ad eşit
+    [InlineData("Nayir", 502)]          // Yalnızca soyadı
+    [InlineData("Emre Yokuşlu", null)]  // Baş harf hiçbir adaya uymuyor: eşleştirme yok
+    [InlineData("Mauro Icardi", null)]  // Kadroda yok
     public void SquadMatcher_MatchesByName_OnlyWhenUnique(string player, int? expected)
     {
         Assert.Equal(expected, SquadMatcher.Find(player, null, [Okay, Nayir, OtherYokuslu])?.Id);

@@ -32,39 +32,39 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
         r.GroupRoles.Count);
 
     [HttpGet]
-    public async Task<ActionResult<List<RoleResponse>>> GetAll(CancellationToken ct) =>
-        await db.Roles.AsNoTracking().OrderBy(x => x.Name).Select(ToResponse).ToListAsync(ct);
+    public async Task<ActionResult<List<RoleResponse>>> GetAll(CancellationToken cancellationToken) =>
+        await db.Roles.AsNoTracking().OrderBy(x => x.Name).Select(ToResponse).ToListAsync(cancellationToken);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<RoleResponse>> Get(int id, CancellationToken ct)
+    public async Task<ActionResult<RoleResponse>> Get(int id, CancellationToken cancellationToken)
     {
-        var role = await db.Roles.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+        var role = await db.Roles.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(cancellationToken);
 
         return role is null ? NotFound() : role;
     }
 
     [RequirePermission(PermissionKeys.RolesManage)]
     [HttpPost]
-    public async Task<ActionResult<RoleResponse>> Create(RoleRequest request, CancellationToken ct)
+    public async Task<ActionResult<RoleResponse>> Create(RoleRequest request, CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
-        if (await NameTakenAsync(name, exceptId: null, ct))
+        if (await NameTakenAsync(name, exceptId: null, cancellationToken))
             return DuplicateName();
 
         var role = new Role { Name = name, Description = request.Description };
         db.Roles.Add(role);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        var response = await db.Roles.AsNoTracking().Where(x => x.Id == role.Id).Select(ToResponse).FirstAsync(ct);
+        var response = await db.Roles.AsNoTracking().Where(x => x.Id == role.Id).Select(ToResponse).FirstAsync(cancellationToken);
 
         return CreatedAtAction(nameof(Get), new { id = role.Id }, response);
     }
 
     [RequirePermission(PermissionKeys.RolesManage)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, RoleRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, RoleRequest request, CancellationToken cancellationToken)
     {
-        var role = await db.Roles.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var role = await db.Roles.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (role is null)
             return NotFound();
 
@@ -74,7 +74,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
             if (role.IsSystem)
                 return Refuse(Lang.T("Sistem rollerinin adı değiştirilemez.", "System roles cannot be renamed."));
 
-            if (await NameTakenAsync(name, exceptId: id, ct))
+            if (await NameTakenAsync(name, exceptId: id, cancellationToken))
                 return DuplicateName();
 
             role.Name = name;
@@ -82,7 +82,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
 
         role.Description = request.Description;
         role.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -90,14 +90,14 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
     // Kullanıcıya veya gruba atanmış bir rol yalnızca force=true ile silinir (atamalar da silinir).
     [RequirePermission(PermissionKeys.RolesManage)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, [FromQuery] bool force, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, [FromQuery] bool force, CancellationToken cancellationToken)
     {
         // Atamalar yüklenir ki takip edilen kayıtlar da silinsin (DB'de FK cascade zaten var).
         var role = await db.Roles
             .Include(x => x.UserRoles)
             .Include(x => x.GroupRoles)
             .Include(x => x.RolePermissions)
-            .FirstOrDefaultAsync(x => x.Id == id, ct);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (role is null)
             return NotFound();
 
@@ -110,7 +110,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
                 $"This role is assigned to {role.UserRoles.Count} users and {role.GroupRoles.Count} groups. Confirm to delete anyway (force=true)."));
 
         db.Roles.Remove(role);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -120,9 +120,9 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
     /// </summary>
     [RequirePermission(PermissionKeys.RolesManage)]
     [HttpPut("{id:int}/permissions")]
-    public async Task<IActionResult> SetPermissions(int id, RolePermissionsRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetPermissions(int id, RolePermissionsRequest request, CancellationToken cancellationToken)
     {
-        var role = await db.Roles.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var role = await db.Roles.Include(x => x.RolePermissions).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (role is null)
             return NotFound();
 
@@ -130,7 +130,7 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
             return Refuse(Lang.T("Admin rolü tüm yetkilere sahiptir; yetkileri düzenlenemez.", "The Admin role has every permission; its permissions cannot be edited."));
 
         var permissionIds = request.PermissionIds.Distinct().ToList();
-        if (await db.Permissions.CountAsync(x => permissionIds.Contains(x.Id), ct) != permissionIds.Count)
+        if (await db.Permissions.CountAsync(x => permissionIds.Contains(x.Id), cancellationToken) != permissionIds.Count)
             return Refuse(Lang.T("Listede bulunmayan bir yetki id'si var.", "The list contains an unknown permission id."));
 
         // Mevcut atamalar korunur (AssignedAt değişmez); yalnızca fark uygulanır.
@@ -139,17 +139,17 @@ public sealed class RolesController(AppDbContext db, TimeProvider clock) : Contr
             role.RolePermissions.Add(new RolePermission { PermissionId = permissionId });
 
         role.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         
         return NoContent();
     }
 
     // Unique index büyük/küçük harf duyarlı; "editor" ile "Editor" iki ayrı rol olmasın.
-    private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken ct)
+    private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken cancellationToken)
     {
         var lower = name.ToLowerInvariant();
 
-        return db.Roles.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, ct);
+        return db.Roles.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, cancellationToken);
     }
 
     private ObjectResult DuplicateName() =>

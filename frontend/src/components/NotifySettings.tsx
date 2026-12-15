@@ -62,7 +62,7 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
       .then(saved => {
         setSettings(saved)
         setStatus('saved')
-        return getPendingFavorites().then(setPending) // kapatılan tür listede "kapalı" görünsün
+        return getPendingFavorites().then(setPending) // Kapatılan tür listede "kapalı" görünsün
       })
       .catch(() => { setSettings(previous); setStatus('failed') })
   }

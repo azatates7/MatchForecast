@@ -15,17 +15,17 @@ public sealed class PushNotifier(AppDbContext db, IPushSender sender, TimeProvid
 
     public bool Enabled => sender.Enabled;
 
-    public async Task<int> NotifyAsync(IReadOnlyCollection<int> userIds, Func<string, PushMessage> message, CancellationToken ct)
+    public async Task<int> NotifyAsync(IReadOnlyCollection<int> userIds, Func<string, PushMessage> message, CancellationToken cancellationToken)
     {
         if (!sender.Enabled || userIds.Count == 0)
             return 0;
 
-        var subscriptions = await db.PushSubscriptions.Where(s => userIds.Contains(s.UserId)).ToListAsync(ct);
+        var subscriptions = await db.PushSubscriptions.Where(s => userIds.Contains(s.UserId)).ToListAsync(cancellationToken);
         var sent = 0;
         foreach (var subscription in subscriptions)
         {
             var text = message(subscription.Language);
-            switch (await sender.SendAsync(subscription, text, ct))
+            switch (await sender.SendAsync(subscription, text, cancellationToken))
             {
                 case PushSendResult.Sent:
                     subscription.LastSentAt = _clock.GetLocalNow().DateTime;
@@ -41,7 +41,7 @@ public sealed class PushNotifier(AppDbContext db, IPushSender sender, TimeProvid
                     break;
             }
         }
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return sent;
     }

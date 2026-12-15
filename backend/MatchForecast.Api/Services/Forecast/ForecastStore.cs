@@ -22,17 +22,17 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     // API yanıtıyla aynı biçim (camelCase, enum adları); frontend tipleriyle birebir okunabilir.
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public Task SaveAsync(ForecastResult result, CancellationToken ct) => SaveAsync(result, null, ct);
+    public Task SaveAsync(ForecastResult result, CancellationToken cancellationToken) => SaveAsync(result, null, cancellationToken);
 
     /*
      * Tahmini (fixture başına tek satır, upsert) ve işlem kaydını (üretim başına bir satır) aynı SaveChanges'te yazar.
      * İşlem satırı UniqueId ile tekildir: Kafka aynı mesajı tekrar verirse ikinci satır eklenmez (idempotent).
      * Maç sonucu zaten biliniyorsa (geç üretilen tahmin) skor hemen yazılır; değilse sonuç toplayıcı doldurur.
      */
-    public async Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken ct)
+    public async Task SaveAsync(ForecastResult result, ForecastRequestInfo? request, CancellationToken cancellationToken)
     {
         var match = result.Match;
-        var record = await db.Forecasts.FirstOrDefaultAsync(x => x.FixtureId == match.Id, ct);
+        var record = await db.Forecasts.FirstOrDefaultAsync(x => x.FixtureId == match.Id, cancellationToken);
         if (record is null)
         {
             record = new ForecastRecord { FixtureId = match.Id };
@@ -54,11 +54,11 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
         record.GeneratedAt = TimeZoneInfo.ConvertTime(result.GeneratedAt, Istanbul).DateTime;
 
         if (request is not null)
-            await AddRequestAsync(request, match.Id, match.Kickoff, request.Kind, ct);
+            await AddRequestAsync(request, match.Id, match.Kickoff, request.Kind, cancellationToken);
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
         catch
         {
@@ -68,21 +68,21 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
         }
     }
 
-    public async Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken ct)
+    public async Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken cancellationToken)
     {
-        var json = await db.Forecasts.AsNoTracking().Where(x => x.FixtureId == fixtureId).Select(x => x.ResultJson).FirstOrDefaultAsync(ct);
+        var json = await db.Forecasts.AsNoTracking().Where(x => x.FixtureId == fixtureId).Select(x => x.ResultJson).FirstOrDefaultAsync(cancellationToken);
 
         return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
     }
 
-    public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken ct)
+    public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken cancellationToken)
     {
-        if (!await AddRequestAsync(request, view.FixtureId, view.Kickoff, ForecastRequestKind.View, ct))
+        if (!await AddRequestAsync(request, view.FixtureId, view.Kickoff, ForecastRequestKind.View, cancellationToken))
             return;
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
         catch
         {
@@ -94,12 +94,12 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     /*
      * İşlem satırını ekler (kaydetmez; çağıran SaveChanges yapar). UniqueId zaten varsa eklemez ve false döner: Kafka aynı mesajı tekrar verirse ikinci satır oluşmaz. Maç sonucu zaten biliniyorsa skor hemen yazılır; değilse sonuç toplayıcı doldurur.
      */
-    private async Task<bool> AddRequestAsync(ForecastRequestInfo request, int fixtureId, DateTimeOffset kickoff, ForecastRequestKind kind, CancellationToken ct)
+    private async Task<bool> AddRequestAsync(ForecastRequestInfo request, int fixtureId, DateTimeOffset kickoff, ForecastRequestKind kind, CancellationToken cancellationToken)
     {
-        if (await db.ForecastRequests.AnyAsync(x => x.UniqueId == request.UniqueId, ct))
+        if (await db.ForecastRequests.AnyAsync(x => x.UniqueId == request.UniqueId, cancellationToken))
             return false;
 
-        var settled = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, ct);
+        var settled = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(x => x.FixtureId == fixtureId, cancellationToken);
         db.ForecastRequests.Add(new ForecastRequest
         {
             UniqueId = request.UniqueId,

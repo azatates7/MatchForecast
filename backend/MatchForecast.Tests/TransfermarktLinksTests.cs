@@ -37,9 +37,9 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
     {
         const string csv = "﻿reep_id,type,name,key_api_football,key_transfermarkt\n"
                            + "r1,player,\"Icardi, Mauro\",1100,68863\n"
-                           + "r2,coach,Okan Buruk,9999,50100\n"          // teknik direktör: oyuncu içe aktarmasına girmez
+                           + "r2,coach,Okan Buruk,9999,50100\n"          // Teknik direktör: oyuncu içe aktarmasına girmez
                            + "r3,player,No Tm,1200,\n"                   // Transfermarkt numarası yok
-                           + "r4,player,Duplicate,1100,1\n"              // aynı API numarası: ilki kalır
+                           + "r4,player,Duplicate,1100,1\n"              // Aynı API numarası: ilki kalır
                            + "r5,player,\"Quote \"\"Q\"\" Name\",1300,555\r\n";
 
         var links = TransfermarktImportJob.Parse(new StringReader(csv), TransfermarktLinkKinds.Player, Now);
@@ -109,11 +109,11 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         Assert.Equal(expected, TransfermarktLinks.NameKey(name));
 
     [Theory]
-    [InlineData("Coventry", 990)]     // ön ek: Coventry City (kadın takımı ve daha yeni kulüpler elenir/sonra gelir)
+    [InlineData("Coventry", 990)]     // Ön ek: Coventry City (kadın takımı ve daha yeni kulüpler elenir/sonra gelir)
     [InlineData("Ipswich", 677)]
-    [InlineData("Konyaspor", 2293)]   // tam eşleşme, U19 takımına bakılmaz
-    [InlineData("Inter", 46)]         // birden fazla "Inter ...": numarası en küçük olan
-    [InlineData("Xy", null)]          // çok kısa
+    [InlineData("Konyaspor", 2293)]   // Tam eşleşme, U19 takımına bakılmaz
+    [InlineData("Inter", 46)]         // Birden fazla "Inter ...": numarası en küçük olan
+    [InlineData("Xy", null)]          // Çok kısa
     [InlineData("Unknown FC", null)]
     public void PickTeam_PrefersExact_ThenPrefix_SkipsNonFirstTeams_LowestId(string apiName, int? expected)
     {

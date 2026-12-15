@@ -490,8 +490,7 @@ export interface TeamContext {
 }
 
 /*
- * Dinlenme satırının alt yazısı: "(önceki maç: Süper Lig · Samsunspor · Deplasman)". Rakip bilinmiyorsa yalnızca turnuva;
- * ikisi de yoksa null. Rakip ve saha kendi içinde bölünmez (dar sütunda "İç / saha" diye kırılmasın); satır " · " ayraçlarında kırılır.
+ * Dinlenme satırının alt yazısı: "(önceki maç: Süper Lig · Samsunspor · Deplasman)". Rakip bilinmiyorsa yalnızca turnuva; ikisi de yoksa null. Rakip ve saha kendi içinde bölünmez (dar sütunda "İç / saha" diye kırılmasın); satır " · " ayraçlarında kırılır.
  */
 export function previousMatchText(c: TeamContext, t: Translate): string | null {
   const keep = (s: string | null | undefined) => s?.replace(/ /g, '\u00a0')
@@ -727,8 +726,7 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
 /*
  * Öne çıkan tahmin kartındaki gerekçe ("Trabzonspor neden favori ?"): favoriyi rakibinden üstün kılan en belirgin 3 bilgi.
  * Saf veri + metin (reasonText); React ve Angular aynı fonksiyonu kullanır. Kaynak: API-Football (backend form satırı).
- * - Kazanma olasılığı, lig sırası, kadro değeri ve favorinin kendi eksikleri gerekçe değildir (olasılık zaten başlıkta;
- *   sıra ve kadro değeri yanıltıcı olabilir).
+ * - Kazanma olasılığı, lig sırası, kadro değeri ve favorinin kendi eksikleri gerekçe değildir (olasılık zaten başlıkta; sıra ve kadro değeri yanıltıcı olabilir).
  * - Eksiklerden yalnızca rakibin KİLİT oyuncusu madde olur: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri (en golcü, en çok asist, en çok top kapan, en çok top kesen, en çok çalım atan). Alan lideri önce ve rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
  * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe, yenilmezlik, gol atma) → saha formu (iç saha / deplasman) → formdaki oyuncu → gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") → ikinci seri → rakibin olumsuz serisi (kazanamama, gol yeme) → rakibin çok gol yemesi → rakibin yakın maçı → puan farkı (en son; daha somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
  * - Beraberlik öne çıkıyorsa takımların beraberlik eğilimi ve benzer formu anlatılır.

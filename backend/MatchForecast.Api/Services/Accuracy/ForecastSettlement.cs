@@ -16,9 +16,9 @@ public static class ForecastSettlement
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public static async Task<MatchSettlementResponse?> LoadAsync(AppDbContext db, MatchSummary match, CancellationToken ct)
+    public static async Task<MatchSettlementResponse?> LoadAsync(AppDbContext db, MatchSummary match, CancellationToken cancellationToken)
     {
-        var json = await db.Forecasts.AsNoTracking().Where(f => f.FixtureId == match.Id).Select(f => f.ResultJson).FirstOrDefaultAsync(ct);
+        var json = await db.Forecasts.AsNoTracking().Where(f => f.FixtureId == match.Id).Select(f => f.ResultJson).FirstOrDefaultAsync(cancellationToken);
         if (string.IsNullOrEmpty(json))
             return null;
 
@@ -34,7 +34,7 @@ public static class ForecastSettlement
         if (forecast is null)
             return null;
 
-        var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, ct) ?? FromMatch(match);
+        var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, cancellationToken) ?? FromMatch(match);
 
         return result is null ? null : Build(forecast, result);
     }

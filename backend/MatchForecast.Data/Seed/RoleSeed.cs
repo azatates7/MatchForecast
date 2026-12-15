@@ -34,12 +34,12 @@ public static class RoleSeed
         db.SaveChanges();
     }
 
-    public static async Task SeedAsync(DbContext context, bool storeManagementPerformed, CancellationToken ct)
+    public static async Task SeedAsync(DbContext context, bool storeManagementPerformed, CancellationToken cancellationToken)
     {
         var db = (AppDbContext)context;
-        var existing = await db.Roles.Where(x => SystemRoleNames.Contains(x.Name)).ToListAsync(ct);
+        var existing = await db.Roles.Where(x => SystemRoleNames.Contains(x.Name)).ToListAsync(cancellationToken);
         Apply(db, existing);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     // Eksik sistem rollerini ekler; IsSystem eklenmeden önce oluşmuş kayıtları işaretler.

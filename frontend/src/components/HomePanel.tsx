@@ -276,8 +276,7 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
 }
 
 /*
- * "Günün öne çıkan maçları"nın altında iki tablo: "Ortalamalar" (güven aralığına göre ortalama güven ve gerçekleşme;
- * yönetimdeki kalibrasyon) ve "Tahmin türüne göre". Sayılar isabet özetinden (son 30 gün); seçilmiş tahmin azsa gösterilmez.
+ * "Günün öne çıkan maçları"nın altında iki tablo: "Ortalamalar" (güven aralığına göre ortalama güven ve gerçekleşme; yönetimdeki kalibrasyon) ve "Tahmin türüne göre". Sayılar isabet özetinden (son 30 gün); seçilmiş tahmin azsa gösterilmez.
  */
 function AccuracyTables({ summary }: { summary: AccuracySummary }) {
   const { t, pct, loc, locale, lang } = useI18n()

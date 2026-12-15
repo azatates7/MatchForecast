@@ -870,7 +870,7 @@ function ShareButton({ f }: { f: ForecastResult }) {
     const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`
     const text = shareText(f, t, locale)
     if (navigator.share) {
-      navigator.share({ title: teams, text, url }).catch(() => undefined) // kullanıcı kapattıysa sessiz
+      navigator.share({ title: teams, text, url }).catch(() => undefined) // Kullanıcı kapattıysa sessiz
       return
     }
     navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {

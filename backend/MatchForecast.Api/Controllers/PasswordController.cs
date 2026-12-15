@@ -6,8 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MatchForecast.Api.Controllers;
 
-// Kayıt ekranında (henüz token yokken) kullanıldığı için anonim. Hiçbir veriye erişmez, hiçbir şey saklamaz;
-// yalnızca CPU açısından ucuz bir rastgele değer üretir.
+// Kayıt ekranında (henüz token yokken) kullanıldığı için anonim. Hiçbir veriye erişmez, hiçbir şey saklamaz; yalnızca CPU açısından ucuz bir rastgele değer üretir.
 [ApiController]
 [Route("api/password")]
 [AllowAnonymous]

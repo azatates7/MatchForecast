@@ -23,17 +23,17 @@ public sealed class FavoriteLeaguesController(AppDbContext db) : ControllerBase
     private const int MaxLeagueLength = 200;
 
     [HttpGet]
-    public async Task<ActionResult<List<string>>> Get(CancellationToken ct)
+    public async Task<ActionResult<List<string>>> Get(CancellationToken cancellationToken)
     {
         if (CurrentUserId() is not { } userId)
             return Unauthorized();
 
-        return await ListAsync(userId, ct);
+        return await ListAsync(userId, cancellationToken);
     }
 
     // Örnek: PUT /api/me/favorite-leagues?league=Turkey%20%2F%20S%C3%BCper%20Lig
     [HttpPut]
-    public async Task<ActionResult<List<string>>> Add([FromQuery] string? league, CancellationToken ct)
+    public async Task<ActionResult<List<string>>> Add([FromQuery] string? league, CancellationToken cancellationToken)
     {
         if (CurrentUserId() is not { } userId)
             return Unauthorized();
@@ -42,17 +42,17 @@ public sealed class FavoriteLeaguesController(AppDbContext db) : ControllerBase
             return problem;
 
         var key = league!.Trim();
-        if (!await db.UserFavoriteLeagues.AnyAsync(x => x.UserId == userId && x.League == key, ct))
+        if (!await db.UserFavoriteLeagues.AnyAsync(x => x.UserId == userId && x.League == key, cancellationToken))
         {
             db.UserFavoriteLeagues.Add(new UserFavoriteLeague { UserId = userId, League = key });
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await ListAsync(userId, ct);
+        return await ListAsync(userId, cancellationToken);
     }
 
     [HttpDelete]
-    public async Task<ActionResult<List<string>>> Remove([FromQuery] string? league, CancellationToken ct)
+    public async Task<ActionResult<List<string>>> Remove([FromQuery] string? league, CancellationToken cancellationToken)
     {
         if (CurrentUserId() is not { } userId)
             return Unauthorized();
@@ -61,14 +61,14 @@ public sealed class FavoriteLeaguesController(AppDbContext db) : ControllerBase
             return problem;
 
         var key = league!.Trim();
-        var existing = await db.UserFavoriteLeagues.FirstOrDefaultAsync(x => x.UserId == userId && x.League == key, ct);
+        var existing = await db.UserFavoriteLeagues.FirstOrDefaultAsync(x => x.UserId == userId && x.League == key, cancellationToken);
         if (existing is not null)
         {
             db.UserFavoriteLeagues.Remove(existing);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await ListAsync(userId, ct);
+        return await ListAsync(userId, cancellationToken);
     }
 
     private int? CurrentUserId() =>
@@ -83,10 +83,10 @@ public sealed class FavoriteLeaguesController(AppDbContext db) : ControllerBase
                 detail: Lang.T($"Lig adı boş olamaz ve en fazla {MaxLeagueLength} karakter olabilir.", $"League must not be empty and can be at most {MaxLeagueLength} characters."))
             : null;
 
-    private Task<List<string>> ListAsync(int userId, CancellationToken ct) =>
+    private Task<List<string>> ListAsync(int userId, CancellationToken cancellationToken) =>
         db.UserFavoriteLeagues.AsNoTracking()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.League)
             .Select(x => x.League)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 }

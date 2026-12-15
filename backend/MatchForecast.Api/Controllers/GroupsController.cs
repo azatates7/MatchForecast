@@ -29,50 +29,50 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
         g.UserGroups.Select(x => x.UserId).OrderBy(x => x).ToList());
 
     [HttpGet]
-    public async Task<ActionResult<List<GroupResponse>>> GetAll(CancellationToken ct) =>
-        await db.Groups.AsNoTracking().OrderBy(x => x.Name).Select(ToResponse).ToListAsync(ct);
+    public async Task<ActionResult<List<GroupResponse>>> GetAll(CancellationToken cancellationToken) =>
+        await db.Groups.AsNoTracking().OrderBy(x => x.Name).Select(ToResponse).ToListAsync(cancellationToken);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<GroupResponse>> Get(int id, CancellationToken ct)
+    public async Task<ActionResult<GroupResponse>> Get(int id, CancellationToken cancellationToken)
     {
-        var group = await db.Groups.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+        var group = await db.Groups.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(cancellationToken);
 
         return group is null ? NotFound() : group;
     }
 
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPost]
-    public async Task<ActionResult<GroupResponse>> Create(GroupRequest request, CancellationToken ct)
+    public async Task<ActionResult<GroupResponse>> Create(GroupRequest request, CancellationToken cancellationToken)
     {
         var name = request.Name.Trim();
-        if (await NameTakenAsync(name, exceptId: null, ct))
+        if (await NameTakenAsync(name, exceptId: null, cancellationToken))
             return DuplicateName();
 
         var group = new Group { Name = name, Description = request.Description };
         db.Groups.Add(group);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
-        var response = await db.Groups.AsNoTracking().Where(x => x.Id == group.Id).Select(ToResponse).FirstAsync(ct);
+        var response = await db.Groups.AsNoTracking().Where(x => x.Id == group.Id).Select(ToResponse).FirstAsync(cancellationToken);
 
         return CreatedAtAction(nameof(Get), new { id = group.Id }, response);
     }
 
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, GroupRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, GroupRequest request, CancellationToken cancellationToken)
     {
-        var group = await db.Groups.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var group = await db.Groups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (group is null)
             return NotFound();
 
         var name = request.Name.Trim();
-        if (name != group.Name && await NameTakenAsync(name, exceptId: id, ct))
+        if (name != group.Name && await NameTakenAsync(name, exceptId: id, cancellationToken))
             return DuplicateName();
 
         group.Name = name;
         group.Description = request.Description;
         group.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -80,22 +80,22 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
     // Üyelikler ve rol atamaları da silinir; kullanıcıların kendisi silinmez.
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         // Atamalar yüklenir ki takip edilen kayıtlar da silinsin (DB'de FK cascade zaten var).
         var group = await db.Groups
             .Include(x => x.UserGroups)
             .Include(x => x.GroupRoles)
-            .FirstOrDefaultAsync(x => x.Id == id, ct);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (group is null)
             return NotFound();
 
-        var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, among: null, ct);
-        if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), ct) is { } error)
+        var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, among: null, cancellationToken);
+        if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), cancellationToken) is { } error)
             return Refuse(error);
 
         db.Groups.Remove(group);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -105,22 +105,22 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
     /// </summary>
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPut("{id:int}/roles")]
-    public async Task<IActionResult> SetRoles(int id, GroupRolesRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetRoles(int id, GroupRolesRequest request, CancellationToken cancellationToken)
     {
-        var group = await db.Groups.Include(x => x.GroupRoles).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var group = await db.Groups.Include(x => x.GroupRoles).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (group is null)
             return NotFound();
 
         var roleIds = request.RoleIds.Distinct().ToList();
-        if (await db.Roles.CountAsync(x => roleIds.Contains(x.Id), ct) != roleIds.Count)
+        if (await db.Roles.CountAsync(x => roleIds.Contains(x.Id), cancellationToken) != roleIds.Count)
             return Refuse(Lang.T("Listede bulunmayan bir rol id'si var.", "The list contains an unknown role id."));
 
         // Grup Admin rolünü kaybediyorsa, Admin'liği yalnızca bu gruptan gelen üyeler etkilenir.
-        var adminRoleId = await db.Roles.Where(x => x.Name == RoleNames.Admin).Select(x => x.Id).FirstOrDefaultAsync(ct);
+        var adminRoleId = await db.Roles.Where(x => x.Name == RoleNames.Admin).Select(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         if (!roleIds.Contains(adminRoleId))
         {
-            var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, among: null, ct);
-            if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), ct) is { } error)
+            var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, among: null, cancellationToken);
+            if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), cancellationToken) is { } error)
                 return Refuse(error);
         }
 
@@ -130,7 +130,7 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
             group.GroupRoles.Add(new GroupRole { RoleId = roleId });
 
         group.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -140,22 +140,22 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
     /// </summary>
     [RequirePermission(PermissionKeys.GroupsManage)]
     [HttpPut("{id:int}/users")]
-    public async Task<IActionResult> SetUsers(int id, GroupUsersRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetUsers(int id, GroupUsersRequest request, CancellationToken cancellationToken)
     {
-        var group = await db.Groups.Include(x => x.UserGroups).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var group = await db.Groups.Include(x => x.UserGroups).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (group is null)
             return NotFound();
 
         var userIds = request.UserIds.Distinct().ToList();
-        if (await db.Users.CountAsync(x => userIds.Contains(x.Id), ct) != userIds.Count)
+        if (await db.Users.CountAsync(x => userIds.Contains(x.Id), cancellationToken) != userIds.Count)
             return Refuse(Lang.T("Listede bulunmayan bir kullanıcı id'si var.", "The list contains an unknown user id."));
 
         // Çıkarılan üyelerden Admin'liği yalnızca bu gruptan gelenler etkilenir (grup Admin vermiyorsa liste boştur).
         var removed = group.UserGroups.Select(x => x.UserId).Where(uid => !userIds.Contains(uid)).ToList();
         if (removed.Count > 0)
         {
-            var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, removed, ct);
-            if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), ct) is { } error)
+            var losing = await adminGuard.AdminsOnlyViaGroupAsync(id, removed, cancellationToken);
+            if (await adminGuard.CheckLossAsync(losing, User.GetUserId(), cancellationToken) is { } error)
                 return Refuse(error);
         }
 
@@ -164,17 +164,17 @@ public sealed class GroupsController(AppDbContext db, AdminGuard adminGuard, Tim
             group.UserGroups.Add(new UserGroup { UserId = userId });
 
         group.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         
         return NoContent();
     }
 
     // Unique index büyük/küçük harf duyarlı; "Ekip" ile "ekip" iki ayrı grup olmasın.
-    private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken ct)
+    private Task<bool> NameTakenAsync(string name, int? exceptId, CancellationToken cancellationToken)
     {
         var lower = name.ToLowerInvariant();
 
-        return db.Groups.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, ct);
+        return db.Groups.AnyAsync(x => x.Name.ToLower() == lower && x.Id != exceptId, cancellationToken);
     }
 
     private ObjectResult DuplicateName() =>

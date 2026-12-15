@@ -47,10 +47,10 @@ public sealed partial class AuthService(
     // Kullanıcı bulunamadığında da bir hash doğrulaması yapılır; yanıt süresinden kullanıcı adının var olup olmadığı anlaşılmasın.
     private static readonly string DummyPasswordHash = new PasswordHasher<User>().HashPassword(new User(), "dummy-password");
 
-    public async Task<LoginOutcome> LoginAsync(string userName, string password, CancellationToken ct)
+    public async Task<LoginOutcome> LoginAsync(string userName, string password, CancellationToken cancellationToken)
     {
         var normalized = userName.Trim().ToLowerInvariant();
-        var user = await db.Users.FirstOrDefaultAsync(x => x.UserName == normalized, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.UserName == normalized, cancellationToken);
 
         if (user?.PasswordHash is null)
         {
@@ -69,7 +69,7 @@ public sealed partial class AuthService(
 
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, password);
         if (result == PasswordVerificationResult.Failed)
-            return await RegisterFailureAsync(user, ct);
+            return await RegisterFailureAsync(user, cancellationToken);
 
         if (!user.IsActive)
             return LoginOutcome.Failed;
@@ -81,18 +81,18 @@ public sealed partial class AuthService(
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = hasher.HashPassword(user, password);
 
-        return await FirstFactorPassedAsync(user, ct);
+        return await FirstFactorPassedAsync(user, cancellationToken);
     }
 
     /*
      * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu). Hatalı kod da kilitleme sayacına eklenir. Challenge geçersiz/süresi dolmuşsa Failed (kullanıcı şifre adımına döner).
      */
-    public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct)
+    public async Task<LoginOutcome> CompleteTwoFactorAsync(string twoFactorToken, string code, CancellationToken cancellationToken)
     {
         if (twoFactor.ReadChallenge(twoFactorToken, clock.GetLocalNow()) is not { } userId)
             return LoginOutcome.Failed;
 
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, cancellationToken);
         if (user is null || !user.IsActive || user.IsDeleted || !user.TwoFactorEnabled)
             return LoginOutcome.Failed;
 
@@ -100,20 +100,20 @@ public sealed partial class AuthService(
             return new LoginOutcome(LockedUntil: lockedUntil);
 
         if (!twoFactor.VerifyCode(user, code, clock.GetLocalNow()))
-            return await RegisterFailureAsync(user, ct);
+            return await RegisterFailureAsync(user, cancellationToken);
 
         ResetFailures(user);
         user.LastLoginAt = clock.GetLocalNow().DateTime;
 
-        return new LoginOutcome(await IssueTokensAsync(user, ct));
+        return new LoginOutcome(await IssueTokensAsync(user, cancellationToken));
     }
 
     // Şifre (veya Google) doğru: 2FA açıksa challenge (değişiklikler, ör. yeni hash, kaydedilir), değilse token.
-    private async Task<LoginOutcome> FirstFactorPassedAsync(User user, CancellationToken ct)
+    private async Task<LoginOutcome> FirstFactorPassedAsync(User user, CancellationToken cancellationToken)
     {
         if (user.TwoFactorEnabled)
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
 
             return new LoginOutcome(Challenge: twoFactor.CreateChallenge(user, clock.GetLocalNow()));
         }
@@ -121,14 +121,14 @@ public sealed partial class AuthService(
         ResetFailures(user);
         user.LastLoginAt = clock.GetLocalNow().DateTime;
 
-        return new LoginOutcome(await IssueTokensAsync(user, ct));
+        return new LoginOutcome(await IssueTokensAsync(user, cancellationToken));
     }
 
     private DateTime? LockedUntil(User user) =>
         user.LockoutEndAt is { } end && end > clock.GetLocalNow().DateTime ? end : null;
 
     // Hatalı şifre/kod: sayaç artar; sınıra ulaşınca hesap kilitlenir ve sayaç sıfırlanır (kilit bitince yeniden 5 hak).
-    private async Task<LoginOutcome> RegisterFailureAsync(User user, CancellationToken ct)
+    private async Task<LoginOutcome> RegisterFailureAsync(User user, CancellationToken cancellationToken)
     {
         var opt = authOptions.Value;
         if (opt.MaxFailedLoginAttempts <= 0 || opt.LockoutMinutes <= 0)
@@ -145,7 +145,7 @@ public sealed partial class AuthService(
                 user.Id, lockedUntil, opt.MaxFailedLoginAttempts);
         }
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return lockedUntil is null ? LoginOutcome.Failed : new LoginOutcome(LockedUntil: lockedUntil);
     }
@@ -160,26 +160,26 @@ public sealed partial class AuthService(
      * Şifresiz misafir girişi: Guest rolündeki aktif kullanıcı (GuestUserBootstrapper ile oluşturulur) için token üretilir.
      * Herkes aynı misafir hesabını kullanır; kısıtlar API'de Guest rolüne göre uygulanır (bkz. GuestAccess).
      */
-    public async Task<TokenResponse?> GuestLoginAsync(CancellationToken ct)
+    public async Task<TokenResponse?> GuestLoginAsync(CancellationToken cancellationToken)
     {
-        var guest = await FindGuestQuery().FirstOrDefaultAsync(ct);
+        var guest = await FindGuestQuery().FirstOrDefaultAsync(cancellationToken);
         if (guest is null)
             return null;
 
         guest.LastLoginAt = clock.GetLocalNow().DateTime;
 
-        return await IssueTokensAsync(guest, ct);
+        return await IssueTokensAsync(guest, cancellationToken);
     }
 
-    public Task<bool> IsGuestLoginEnabledAsync(CancellationToken ct) => FindGuestQuery().AnyAsync(ct);
+    public Task<bool> IsGuestLoginEnabledAsync(CancellationToken cancellationToken) => FindGuestQuery().AnyAsync(cancellationToken);
 
     private IQueryable<User> FindGuestQuery() =>
         db.Users.Where(x => x.IsActive && !x.IsDeleted && x.UserRoles.Any(r => r.Role.Name == RoleNames.Guest)).OrderBy(x => x.Id);
 
-    public async Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken ct)
+    public async Task<TokenResponse?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var hash = Hash(refreshToken);
-        var stored = await db.RefreshTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
+        var stored = await db.RefreshTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
 
         if (stored is null)
             return null;
@@ -188,7 +188,7 @@ public sealed partial class AuthService(
         {
             // Misafir hesabı herkesin paylaştığı tek hesap: toplu iptal o an girişli tüm misafirleri düşürürdü.
             // Bu yüzden misafirde yalnızca gelen token reddedilir (zaten iptal edilmiş), diğer oturumlara dokunulmaz.
-            if (await db.UserRoles.AnyAsync(x => x.UserId == stored.UserId && x.Role.Name == RoleNames.Guest, ct))
+            if (await db.UserRoles.AnyAsync(x => x.UserId == stored.UserId && x.Role.Name == RoleNames.Guest, cancellationToken))
             {
                 logger.LogInformation("Misafir hesabında iptal edilmiş refresh token tekrar kullanıldı; yalnızca bu istek reddedildi.");
 
@@ -196,7 +196,7 @@ public sealed partial class AuthService(
             }
 
             logger.LogWarning("İptal edilmiş refresh token tekrar kullanıldı; kullanıcının tüm oturumları kapatılıyor. UserId: {UserId}", stored.UserId);
-            await RevokeAllAsync(stored.UserId, ct);
+            await RevokeAllAsync(stored.UserId, cancellationToken);
 
             return null;
         }
@@ -206,19 +206,19 @@ public sealed partial class AuthService(
 
         stored.RevokedAt = clock.GetLocalNow().DateTime;
 
-        return await IssueTokensAsync(stored.User, ct, replaced: stored);
+        return await IssueTokensAsync(stored.User, cancellationToken, replaced: stored);
     }
 
     // Çıkış: verilen refresh token iptal edilir. Token bulunamasa da hata verilmez (çağırana bilgi sızmasın).
-    public async Task RevokeAsync(string refreshToken, CancellationToken ct)
+    public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var hash = Hash(refreshToken);
-        var stored = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
+        var stored = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
         if (stored is null || stored.RevokedAt is not null)
             return;
 
         stored.RevokedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
@@ -231,19 +231,19 @@ public sealed partial class AuthService(
     /// - Misafir hesabı (ortak hesap) ve sistemde kalan son aktif Admin silinemez.
     /// </remarks>
     /// <param name="userId">Hesabı silinecek (isteği yapan) kullanıcı</param>
-    /// <param name="ct">İptal belirteci</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>null: silindi; değilse kullanıcıya gösterilecek hata metni</returns>
-    public async Task<string?> DeleteAccountAsync(int userId, CancellationToken ct)
+    public async Task<string?> DeleteAccountAsync(int userId, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && !x.IsDeleted, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && !x.IsDeleted, cancellationToken);
         if (user is null)
             return Lang.T("Hesap bulunamadı.", "Account not found.");
 
-        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, ct))
+        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, cancellationToken))
             return Lang.T("Misafir hesabı silinemez.", "The guest account cannot be deleted.");
 
-        var isAdmin = await db.Users.Where(x => x.Id == userId).AnyAsync(AdminGuard.IsAdmin, ct);
-        if (isAdmin && !await db.Users.Where(x => x.Id != userId && x.IsActive && !x.IsDeleted).AnyAsync(AdminGuard.IsAdmin, ct))
+        var isAdmin = await db.Users.Where(x => x.Id == userId).AnyAsync(AdminGuard.IsAdmin, cancellationToken);
+        if (isAdmin && !await db.Users.Where(x => x.Id != userId && x.IsActive && !x.IsDeleted).AnyAsync(AdminGuard.IsAdmin, cancellationToken))
             return AdminGuard.LastAdminMessage;
 
         var now = clock.GetLocalNow().DateTime;
@@ -254,15 +254,15 @@ public sealed partial class AuthService(
         user.LineupNotificationsOff = false;
         user.KickoffNotificationsOff = false;
         ResetTwoFactor(user);
-        db.PushSubscriptions.RemoveRange(await db.PushSubscriptions.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.UserFavoriteLeagues.RemoveRange(await db.UserFavoriteLeagues.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.UserLogins.RemoveRange(await db.UserLogins.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.UserRoles.RemoveRange(await db.UserRoles.Where(x => x.UserId == userId).ToListAsync(ct));
-        db.UserGroups.RemoveRange(await db.UserGroups.Where(x => x.UserId == userId).ToListAsync(ct));
-        await db.SaveChangesAsync(ct);
-        await RevokeAllAsync(userId, ct);
+        db.PushSubscriptions.RemoveRange(await db.PushSubscriptions.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.UserFavoriteLeagues.RemoveRange(await db.UserFavoriteLeagues.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.UserLogins.RemoveRange(await db.UserLogins.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.UserRoles.RemoveRange(await db.UserRoles.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        db.UserGroups.RemoveRange(await db.UserGroups.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+        await RevokeAllAsync(userId, cancellationToken);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Account deleted by its owner (soft delete). UserId: {UserId}", userId);
 
@@ -271,13 +271,13 @@ public sealed partial class AuthService(
 
     // Şifre değişimi, kullanıcı pasife alınması veya token çalınması şüphesinde kullanıcının tüm oturumlarını kapatır.
     // Kullanıcı başına aktif token sayısı az olduğu için yükleyip güncellemek yeterli (ExecuteUpdate testlerdeki bellek içi DB'de yok).
-    public async Task RevokeAllAsync(int userId, CancellationToken ct)
+    public async Task RevokeAllAsync(int userId, CancellationToken cancellationToken)
     {
-        var active = await db.RefreshTokens.Where(x => x.UserId == userId && x.RevokedAt == null).ToListAsync(ct);
+        var active = await db.RefreshTokens.Where(x => x.UserId == userId && x.RevokedAt == null).ToListAsync(cancellationToken);
         foreach (var token in active)
             token.RevokedAt = clock.GetLocalNow().DateTime;
 
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /*
@@ -290,7 +290,7 @@ public sealed partial class AuthService(
      */
     public const int RegistrationMaxAttempts = 5;
 
-    public async Task<(RegistrationPendingResponse? Pending, string? Error, bool Conflict)> StartRegistrationAsync(RegisterRequest request, CancellationToken ct)
+    public async Task<(RegistrationPendingResponse? Pending, string? Error, bool Conflict)> StartRegistrationAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         var userName = request.UserName.Trim().ToLowerInvariant();
         var email = request.Email.Trim().ToLowerInvariant();
@@ -299,7 +299,7 @@ public sealed partial class AuthService(
             return (null, Lang.T("Geçici e-posta adresleriyle kayıt olunamaz; kalıcı bir adres kullanın.",
                 "Disposable e-mail addresses cannot be used; please use a permanent address."), false);
 
-        if (await TakenErrorAsync(userName, email, ct) is { } taken)
+        if (await TakenErrorAsync(userName, email, cancellationToken) is { } taken)
             return (null, taken, true);
 
         var minutes = Math.Max(1, authOptions.Value.RegistrationCodeMinutes);
@@ -308,7 +308,7 @@ public sealed partial class AuthService(
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
 
         // Aynı e-postayla bekleyen kayıt varsa yeni kodla güncellenir (eski kod geçersiz olur).
-        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
+        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
         if (pending is null)
             db.PendingRegistrations.Add(pending = new PendingRegistration { Email = email });
 
@@ -321,7 +321,7 @@ public sealed partial class AuthService(
         pending.ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(minutes);
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException ex)
         {
@@ -351,7 +351,7 @@ public sealed partial class AuthService(
                 """;
         try
         {
-            await emailSender.SendAsync([email], subject, body, isHtml: true, ct);
+            await emailSender.SendAsync([email], subject, body, isHtml: true, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -366,10 +366,10 @@ public sealed partial class AuthService(
         return (new RegistrationPendingResponse(email, expiresAt, CodeLength: 6), null, false);
     }
 
-    public async Task<(TokenResponse? Token, string? Error)> CompleteRegistrationAsync(VerifyRegistrationRequest request, CancellationToken ct)
+    public async Task<(TokenResponse? Token, string? Error)> CompleteRegistrationAsync(VerifyRegistrationRequest request, CancellationToken cancellationToken)
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, ct);
+        var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
         if (pending is null || pending.ExpiresAt <= clock.GetLocalNow().DateTime)
             return (null, Lang.T("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
                 "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
@@ -381,14 +381,14 @@ public sealed partial class AuthService(
             if (attempts >= RegistrationMaxAttempts)
             {
                 db.PendingRegistrations.Remove(pending);
-                await db.SaveChangesAsync(ct);
+                await db.SaveChangesAsync(cancellationToken);
 
                 return (null, Lang.T("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
                     "Too many wrong attempts. Please submit the sign-up form again."));
             }
 
             pending.Attempts = attempts;
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
 
             return (null, Lang.T($"Kod hatalı. Kalan deneme: {RegistrationMaxAttempts - attempts}.",
                 $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}."));
@@ -396,23 +396,23 @@ public sealed partial class AuthService(
 
         // Kod bir kez kullanılır; aynı kodla ikinci istek (çift tıklama) kayıt bulunamadı hatası alır.
         db.PendingRegistrations.Remove(pending);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         // Kod gönderildikten sonra aynı ad / e-postayla başka biri kaydolmuş olabilir.
-        if (await TakenErrorAsync(pending.UserName, pending.Email, ct) is { } taken)
+        if (await TakenErrorAsync(pending.UserName, pending.Email, cancellationToken) is { } taken)
             return (null, taken);
 
-        var deleted = await db.Users.Include(x => x.UserRoles).FirstOrDefaultAsync(x => x.Email == pending.Email && x.IsDeleted, ct);
+        var deleted = await db.Users.Include(x => x.UserRoles).FirstOrDefaultAsync(x => x.Email == pending.Email && x.IsDeleted, cancellationToken);
         if (deleted is not null)
         {
             if (!deleted.IsActive)
                 return (null, Lang.T("Bu hesap yönetici tarafından kapatılmış.", "This account has been disabled by an administrator."));
 
-            await ReactivateAsync(deleted, pending, ct);
-            await db.SaveChangesAsync(ct);
+            await ReactivateAsync(deleted, pending, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
             SendWelcomeEmail(deleted, viaGoogle: false);
 
-            return (await IssueTokensAsync(deleted, ct), null);
+            return (await IssueTokensAsync(deleted, cancellationToken), null);
         }
 
         var user = new User
@@ -424,11 +424,11 @@ public sealed partial class AuthService(
             EmailConfirmed = true,
             LastLoginAt = clock.GetLocalNow().DateTime
         };
-        await AddDefaultRoleAsync(user, ct);
+        await AddDefaultRoleAsync(user, cancellationToken);
         db.Users.Add(user);
         try
         {
-            await db.SaveChangesAsync(ct); // Token üretmeden önce kullanıcının Id'si oluşmalı.
+            await db.SaveChangesAsync(cancellationToken); // Token üretmeden önce kullanıcının Id'si oluşmalı.
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
@@ -438,12 +438,12 @@ public sealed partial class AuthService(
              */
             db.ChangeTracker.Clear();
 
-            return (null, await TakenErrorAsync(pending.UserName, pending.Email, ct) ?? UserNameTaken);
+            return (null, await TakenErrorAsync(pending.UserName, pending.Email, cancellationToken) ?? UserNameTaken);
         }
 
         SendWelcomeEmail(user, viaGoogle: false);
 
-        return (await IssueTokensAsync(user, ct), null);
+        return (await IssueTokensAsync(user, cancellationToken), null);
     }
 
     /*
@@ -509,9 +509,9 @@ public sealed partial class AuthService(
     /// </remarks>
     /// <param name="user">Silinmiş hesap (UserRoles yüklü)</param>
     /// <param name="pending">Doğrulanmış bekleyen kayıt</param>
-    /// <param name="ct">İptal belirteci</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>Tamamlandığında biten görev</returns>
-    private async Task ReactivateAsync(User user, PendingRegistration pending, CancellationToken ct)
+    private async Task ReactivateAsync(User user, PendingRegistration pending, CancellationToken cancellationToken)
     {
         var now = clock.GetLocalNow().DateTime;
         user.UserName = pending.UserName;
@@ -527,7 +527,7 @@ public sealed partial class AuthService(
         user.LockoutEndAt = null;
         ResetTwoFactor(user);
         if (user.UserRoles.Count == 0)
-            await AddDefaultRoleAsync(user, ct);
+            await AddDefaultRoleAsync(user, cancellationToken);
     }
 
     private static void ResetTwoFactor(User user)
@@ -549,15 +549,15 @@ public sealed partial class AuthService(
     /// <param name="userId">İsteği yapan kullanıcı</param>
     /// <param name="currentPassword">Mevcut şifre (şifresi olmayan hesapta yok sayılır)</param>
     /// <param name="newPassword">Yeni şifre</param>
-    /// <param name="ct">İptal belirteci</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>Yeni token çifti ya da kullanıcıya gösterilecek hata metni</returns>
-    public async Task<(TokenResponse? Token, string? Error)> ChangePasswordAsync(int userId, string? currentPassword, string newPassword, CancellationToken ct)
+    public async Task<(TokenResponse? Token, string? Error)> ChangePasswordAsync(int userId, string? currentPassword, string newPassword, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && x.IsActive && !x.IsDeleted, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && x.IsActive && !x.IsDeleted, cancellationToken);
         if (user is null)
             return (null, Lang.T("Hesap bulunamadı.", "Account not found."));
 
-        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, ct))
+        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, cancellationToken))
             return (null, Lang.T("Misafir hesabının şifresi değiştirilemez.", "The guest account's password cannot be changed."));
 
         if (LockedUntil(user) is { } lockedUntil)
@@ -570,7 +570,7 @@ public sealed partial class AuthService(
         if (user.PasswordHash is not null
             && hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword ?? string.Empty) == PasswordVerificationResult.Failed)
         {
-            await RegisterFailureAsync(user, ct);
+            await RegisterFailureAsync(user, cancellationToken);
 
             return (null, Lang.T("Mevcut şifre hatalı.", "The current password is incorrect."));
         }
@@ -579,15 +579,15 @@ public sealed partial class AuthService(
         user.PasswordHash = hasher.HashPassword(user, newPassword);
         user.UpdatedAt = now;
         ResetFailures(user);
-        foreach (var reset in await db.PasswordResetTokens.Where(x => x.UserId == userId && x.UsedAt == null).ToListAsync(ct))
+        foreach (var reset in await db.PasswordResetTokens.Where(x => x.UserId == userId && x.UsedAt == null).ToListAsync(cancellationToken))
             reset.UsedAt = now;
 
-        await db.SaveChangesAsync(ct);
-        await RevokeAllAsync(userId, ct);
+        await db.SaveChangesAsync(cancellationToken);
+        await RevokeAllAsync(userId, cancellationToken);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Password changed by its owner. UserId: {UserId}", userId);
 
-        return (await IssueTokensAsync(user, ct), null);
+        return (await IssueTokensAsync(user, cancellationToken), null);
     }
 
     private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
@@ -595,9 +595,9 @@ public sealed partial class AuthService(
     /*
      * Ad / e-posta dolu mu. Silinmiş hesabın e-postası boşta sayılır (yeniden kayıt o hesabı geri açar); kullanıcı adı ise yalnızca aynı e-postalı silinmiş hesabın kendisine açıktır, başkası alamaz.
      */
-    private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken ct) =>
-        await db.Users.AnyAsync(x => x.UserName == userName && !(x.IsDeleted && x.Email == email), ct) ? UserNameTaken
-        : await db.Users.AnyAsync(x => x.Email == email && !x.IsDeleted, ct)
+    private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken cancellationToken) =>
+        await db.Users.AnyAsync(x => x.UserName == userName && !(x.IsDeleted && x.Email == email), cancellationToken) ? UserNameTaken
+        : await db.Users.AnyAsync(x => x.Email == email && !x.IsDeleted, cancellationToken)
             ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.")
             : null;
 
@@ -608,10 +608,10 @@ public sealed partial class AuthService(
     /*
      * Google hesabı daha önce bağlandıysa o kullanıcıyla girer. Bağlı değilse, Google'ın DOĞRULADIĞI e-posta ile eşleşen mevcut hesaba bağlanır; o da yoksa yeni kullanıcı açılır. Doğrulanmamış e-postayla eşleştirme yapılmaz: aksi halde başkasının e-postasını yazan biri o kişinin hesabına girebilirdi.
      */
-    public async Task<LoginOutcome> GoogleLoginAsync(GoogleUser google, CancellationToken ct)
+    public async Task<LoginOutcome> GoogleLoginAsync(GoogleUser google, CancellationToken cancellationToken)
     {
         var login = await db.UserLogins.Include(x => x.User)
-            .FirstOrDefaultAsync(x => x.Provider == GoogleProvider && x.ProviderKey == google.Subject, ct);
+            .FirstOrDefaultAsync(x => x.Provider == GoogleProvider && x.ProviderKey == google.Subject, cancellationToken);
 
         User user;
         var created = false;
@@ -626,12 +626,12 @@ public sealed partial class AuthService(
                 return LoginOutcome.Failed;
 
             var email = google.Email.Trim().ToLowerInvariant();
-            var existing = await db.Users.FirstOrDefaultAsync(x => x.Email == email, ct);
+            var existing = await db.Users.FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
             if (existing is { EmailConfirmed: false })
-                await DetachUnverifiedCredentialsAsync(existing, ct);
+                await DetachUnverifiedCredentialsAsync(existing, cancellationToken);
 
             created = existing is null;
-            user = existing ?? await CreateGoogleUserAsync(google, email, ct);
+            user = existing ?? await CreateGoogleUserAsync(google, email, cancellationToken);
             user.EmailConfirmed = true;
             user.Logins.Add(new UserLogin
             {
@@ -649,22 +649,22 @@ public sealed partial class AuthService(
         if (user.IsDeleted)
             return LoginOutcome.DeletedAccount(user);
 
-        await db.SaveChangesAsync(ct); // Yeni kullanıcıysa Id oluşsun.
+        await db.SaveChangesAsync(cancellationToken); // Yeni kullanıcıysa Id oluşsun.
         if (created && user.IsActive)
             SendWelcomeEmail(user, viaGoogle: true);
 
         // Google girişi şifre kilidine takılmaz (şifre denemesi değil), ama 2FA açıksa kod yine istenir.
-        return await FirstFactorPassedAsync(user, ct);
+        return await FirstFactorPassedAsync(user, cancellationToken);
     }
 
     /*
      * Her durumda aynı şekilde döner (e-posta kayıtlı olsun olmasın): yanıttan hangi e-postaların kayıtlı olduğu anlaşılmasın.
      * E-posta arka planda gönderilir; SMTP süresi yanıt süresine yansıyıp aynı bilgiyi sızdırmasın.
      */
-    public async Task RequestPasswordResetAsync(string email, CancellationToken ct)
+    public async Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken)
     {
         var normalized = email.Trim().ToLowerInvariant();
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == normalized && x.IsActive && !x.IsDeleted, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Email == normalized && x.IsActive && !x.IsDeleted, cancellationToken);
         if (user is null)
             return;
 
@@ -676,7 +676,7 @@ public sealed partial class AuthService(
             TokenHash = Hash(rawToken),
             ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(o.PasswordResetTokenMinutes)
         });
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         // E-posta, isteği yapan sayfanın dilinde (Accept-Language) yazılır; bağlantıdaki lang da sıfırlama ekranını aynı dilde açar.
         var english = Lang.IsEnglish;
@@ -713,22 +713,22 @@ public sealed partial class AuthService(
     }
 
     // Başarılıysa yeni şifre kaydedilir, bekleyen tüm sıfırlama bağlantıları ve açık oturumlar geçersiz olur.
-    public async Task<bool> ResetPasswordAsync(string token, string newPassword, CancellationToken ct)
+    public async Task<bool> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken)
     {
         var hash = Hash(token);
-        var reset = await db.PasswordResetTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
+        var reset = await db.PasswordResetTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
         if (reset is null || reset.UsedAt is not null || reset.ExpiresAt <= clock.GetLocalNow().DateTime || !reset.User.IsActive || reset.User.IsDeleted)
             return false;
 
         reset.User.PasswordHash = hasher.HashPassword(reset.User, newPassword);
         reset.User.UpdatedAt = clock.GetLocalNow().DateTime;
 
-        var pending = await db.PasswordResetTokens.Where(x => x.UserId == reset.UserId && x.UsedAt == null).ToListAsync(ct);
+        var pending = await db.PasswordResetTokens.Where(x => x.UserId == reset.UserId && x.UsedAt == null).ToListAsync(cancellationToken);
         foreach (var item in pending)
             item.UsedAt = clock.GetLocalNow().DateTime;
 
-        await db.SaveChangesAsync(ct);
-        await RevokeAllAsync(reset.UserId, ct);
+        await db.SaveChangesAsync(cancellationToken);
+        await RevokeAllAsync(reset.UserId, cancellationToken);
 
         return true;
     }
@@ -738,19 +738,18 @@ public sealed partial class AuthService(
      * Kurban sonra Google ile girince hesap ona bağlanır ama saldırgan şifreyle girmeye devam ederdi (pre-account hijacking).
      * Google e-postanın sahibini doğruladığı için bu noktada doğrulanmamış şifre ve eski oturumlar geçersiz sayılır.
      * Refresh token'lar iptal edilmez, SİLİNİR: iptal edilmiş bir token tekrar gelince reuse detection kullanıcının tüm oturumlarını kapatır; saldırgan elindeki eski token'la gerçek sahibin yeni oturumunu tekrar tekrar düşürebilirdi.
-     * Silinen token ise bilinmeyen token gibi yalnızca 401 alır. Hesabın sahibi şifreyle de girmek isterse
-     * "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
+     * Silinen token ise bilinmeyen token gibi yalnızca 401 alır. Hesabın sahibi şifreyle de girmek isterse "Şifremi unuttum" ile yeni şifre belirler. Değişiklikler çağıranın SaveChanges'ında (giriş kaydıyla aynı transaction'da) yazılır; kullanıcı pasifse hiçbiri kaydedilmez.
      */
-    private async Task DetachUnverifiedCredentialsAsync(User user, CancellationToken ct)
+    private async Task DetachUnverifiedCredentialsAsync(User user, CancellationToken cancellationToken)
     {
         logger.LogWarning("Doğrulanmamış e-postalı hesap Google girişine bağlanıyor; şifre ve eski oturumlar silindi. UserId: {UserId}", user.Id);
 
         user.PasswordHash = null;
-        db.RefreshTokens.RemoveRange(await db.RefreshTokens.Where(x => x.UserId == user.Id).ToListAsync(ct));
+        db.RefreshTokens.RemoveRange(await db.RefreshTokens.Where(x => x.UserId == user.Id).ToListAsync(cancellationToken));
     }
 
     // Kullanıcı adı e-postanın @ öncesinden türetilir; doluysa sonuna rastgele sayı eklenir.
-    private async Task<User> CreateGoogleUserAsync(GoogleUser google, string email, CancellationToken ct)
+    private async Task<User> CreateGoogleUserAsync(GoogleUser google, string email, CancellationToken cancellationToken)
     {
         var baseName = InvalidUserNameChars().Replace(email.Split('@')[0], "");
         if (baseName.Length < 3)
@@ -759,19 +758,19 @@ public sealed partial class AuthService(
         baseName = baseName[..Math.Min(baseName.Length, 40)];
 
         var userName = baseName;
-        while (await db.Users.AnyAsync(x => x.UserName == userName, ct))
+        while (await db.Users.AnyAsync(x => x.UserName == userName, cancellationToken))
             userName = $"{baseName}{RandomNumberGenerator.GetInt32(1000, 10000)}";
 
         var user = new User { UserName = userName, Email = email, DisplayName = google.Name };
-        await AddDefaultRoleAsync(user, ct);
+        await AddDefaultRoleAsync(user, cancellationToken);
         db.Users.Add(user);
 
         return user;
     }
 
-    private async Task AddDefaultRoleAsync(User user, CancellationToken ct)
+    private async Task AddDefaultRoleAsync(User user, CancellationToken cancellationToken)
     {
-        var roleId = await db.Roles.Where(x => x.Name == RoleNames.User).Select(x => x.Id).FirstOrDefaultAsync(ct);
+        var roleId = await db.Roles.Where(x => x.Name == RoleNames.User).Select(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         if (roleId != 0)
             user.UserRoles.Add(new UserRole { RoleId = roleId });
     }
@@ -779,17 +778,17 @@ public sealed partial class AuthService(
     [GeneratedRegex("[^a-z0-9._-]")]
     private static partial Regex InvalidUserNameChars();
 
-    private async Task<TokenResponse> IssueTokensAsync(User user, CancellationToken ct, RefreshToken? replaced = null)
+    private async Task<TokenResponse> IssueTokensAsync(User user, CancellationToken cancellationToken, RefreshToken? replaced = null)
     {
         // Etkin roller: kullanıcıya doğrudan verilenler + üyesi olduğu grupların rolleri.
         var roles = await db.Roles
             .Where(r => r.UserRoles.Any(ur => ur.UserId == user.Id)
                         || r.GroupRoles.Any(gr => gr.Group.UserGroups.Any(ug => ug.UserId == user.Id)))
             .Select(r => r.Name)
-            .ToListAsync(ct);
+            .ToListAsync(cancellationToken);
 
         // Etkin yetkiler (Admin → tümü). Token'a yazılır; rol/yetki değişikliği bir sonraki token yenilemesinde yansır.
-        var permissions = (await permissionResolver.ForUsersAsync([user.Id], ct))[user.Id];
+        var permissions = (await permissionResolver.ForUsersAsync([user.Id], cancellationToken))[user.Id];
 
         // Admin için 2FA zorunlu (geçiş süresi yok): 2FA'sı kapalı Admin'in token'ına Admin rolü ve hiçbir yetki yazılmaz.
         // /api/me twoFactorRequired döner; kullanıcı 2FA'yı açınca token yenilemesiyle yetkileri gelir.
@@ -811,7 +810,7 @@ public sealed partial class AuthService(
             replaced.ReplacedByTokenHash = refresh.TokenHash;
 
         // Kullanıcı güncellemesi (LastLoginAt), eski token'ın iptali ve yeni token tek SaveChanges'ta (tek transaction).
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return new TokenResponse(access.Token, "Bearer", access.ExpiresAt, rawRefreshToken, new DateTimeOffset(refresh.ExpiresAt));
     }
@@ -822,8 +821,7 @@ public sealed partial class AuthService(
     private static string Hash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
 /// <summary>
-/// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız;
-/// sebebi dışarı sızdırılmaz).
+/// Giriş sonucu: Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli) veya hiçbiri (başarısız; sebebi dışarı sızdırılmaz).
 /// Deleted: bilgiler doğru ama hesap silinmiş; kayıt ekranına yönlendirilir.
 /// </summary>
 public sealed record LoginOutcome(TokenResponse? Token = null, TwoFactorChallengeResponse? Challenge = null, DateTime? LockedUntil = null,

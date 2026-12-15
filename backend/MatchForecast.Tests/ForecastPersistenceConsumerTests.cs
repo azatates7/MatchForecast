@@ -118,7 +118,7 @@ public class ForecastPersistenceConsumerTests
         var view = new ForecastView(9, new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.FromHours(3)));
 
         await consumer.PersistViewAsync(view, request, CancellationToken.None);
-        await consumer.PersistViewAsync(view, request, CancellationToken.None); // tekrar teslim
+        await consumer.PersistViewAsync(view, request, CancellationToken.None); // Tekrar teslim
 
         await using var db = new AppDbContext(_dbOptions);
         var row = Assert.Single(await db.ForecastRequests.ToListAsync());

@@ -48,51 +48,51 @@ public sealed class UsersController(
         u.IsDeleted);
 
     [HttpGet]
-    public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<List<UserResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        var users = await db.Users.AsNoTracking().OrderBy(x => x.Id).Select(ToResponse).ToListAsync(ct);
+        var users = await db.Users.AsNoTracking().OrderBy(x => x.Id).Select(ToResponse).ToListAsync(cancellationToken);
 
-        return await WithPermissionsAsync(users, ct);
+        return await WithPermissionsAsync(users, cancellationToken);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<UserResponse>> Get(int id, CancellationToken ct)
+    public async Task<ActionResult<UserResponse>> Get(int id, CancellationToken cancellationToken)
     {
-        var user = await db.Users.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(ct);
+        var user = await db.Users.AsNoTracking().Where(x => x.Id == id).Select(ToResponse).FirstOrDefaultAsync(cancellationToken);
         if (user is null)
             return NotFound();
 
-        return (await WithPermissionsAsync([user], ct))[0];
+        return (await WithPermissionsAsync([user], cancellationToken))[0];
     }
 
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPost]
-    public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request, CancellationToken ct)
+    public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request, CancellationToken cancellationToken)
     {
         var userName = Normalize(request.UserName);
         var email = Normalize(request.Email);
 
-        if (await db.Users.AnyAsync(x => x.UserName == userName, ct))
+        if (await db.Users.AnyAsync(x => x.UserName == userName, cancellationToken))
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken."));
 
-        if (await db.Users.AnyAsync(x => x.Email == email, ct))
+        if (await db.Users.AnyAsync(x => x.Email == email, cancellationToken))
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T("Bu e-posta adresi kullanılıyor.", "This e-mail address is already in use."));
 
         var user = new User { UserName = userName, Email = email, DisplayName = request.DisplayName };
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         db.Users.Add(user);
-        await db.SaveChangesAsync(ct); // Id ve CreatedAt veritabanından geri okunur.
+        await db.SaveChangesAsync(cancellationToken); // Id ve CreatedAt veritabanından geri okunur.
 
-        var response = await db.Users.AsNoTracking().Where(x => x.Id == user.Id).Select(ToResponse).FirstAsync(ct);
+        var response = await db.Users.AsNoTracking().Where(x => x.Id == user.Id).Select(ToResponse).FirstAsync(cancellationToken);
 
         return CreatedAtAction(nameof(Get), new { id = user.Id }, response); // Yeni kullanıcının rolü/yetkisi yok.
     }
 
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, UpdateUserRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, UpdateUserRequest request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
             return NotFound();
 
@@ -101,14 +101,14 @@ public sealed class UsersController(
             if (id == User.GetUserId())
                 return Refuse(Lang.T("Kendi hesabınızı pasife alamazsınız.", "You cannot deactivate your own account."));
 
-            if (await CheckAdminLossAsync(id, ct) is { } refused)
+            if (await CheckAdminLossAsync(id, cancellationToken) is { } refused)
                 return refused;
         }
 
         var email = Normalize(request.Email);
         if (email != user.Email)
         {
-            if (await db.Users.AnyAsync(x => x.Email == email, ct))
+            if (await db.Users.AnyAsync(x => x.Email == email, cancellationToken))
                 return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T("Bu e-posta adresi kullanılıyor.", "This e-mail address is already in use."));
 
             user.Email = email;
@@ -118,11 +118,11 @@ public sealed class UsersController(
         user.DisplayName = request.DisplayName;
         user.IsActive = request.IsActive;
         user.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         // Pasife alınan kullanıcı refresh token ile oturumunu uzatamasın.
         if (!user.IsActive)
-            await auth.RevokeAllAsync(user.Id, ct);
+            await auth.RevokeAllAsync(user.Id, cancellationToken);
 
         return NoContent();
     }
@@ -132,16 +132,16 @@ public sealed class UsersController(
     /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/password")]
-    public async Task<IActionResult> SetPassword(int id, SetPasswordRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetPassword(int id, SetPasswordRequest request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
             return NotFound();
 
         user.PasswordHash = hasher.HashPassword(user, request.Password);
         user.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
-        await auth.RevokeAllAsync(user.Id, ct);
+        await db.SaveChangesAsync(cancellationToken);
+        await auth.RevokeAllAsync(user.Id, cancellationToken);
 
         return NoContent();
     }
@@ -151,16 +151,16 @@ public sealed class UsersController(
     /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpDelete("{id:int}/2fa")]
-    public async Task<IActionResult> ResetTwoFactor(int id, CancellationToken ct)
+    public async Task<IActionResult> ResetTwoFactor(int id, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
             return NotFound();
 
         TwoFactorService.Disable(user);
         user.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
-        await auth.RevokeAllAsync(user.Id, ct);
+        await db.SaveChangesAsync(cancellationToken);
+        await auth.RevokeAllAsync(user.Id, cancellationToken);
 
         return NoContent();
     }
@@ -170,10 +170,10 @@ public sealed class UsersController(
     /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpDelete("{id:int}/lockout")]
-    public async Task<IActionResult> Unlock(int id, CancellationToken ct)
+    public async Task<IActionResult> Unlock(int id, CancellationToken cancellationToken)
     {
         var updated = await db.Users.Where(x => x.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedLoginCount, 0).SetProperty(x => x.LockoutEndAt, (DateTime?)null), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedLoginCount, 0).SetProperty(x => x.LockoutEndAt, (DateTime?)null), cancellationToken);
 
         return updated == 0 ? NotFound() : NoContent();
     }
@@ -181,15 +181,15 @@ public sealed class UsersController(
     // Rol/grup atamaları, harici login hesapları ve refresh token'lar DB'de cascade ile birlikte silinir.
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         if (id == User.GetUserId())
             return Refuse(Lang.T("Kendi hesabınızı silemezsiniz.", "You cannot delete your own account."));
 
-        if (await CheckAdminLossAsync(id, ct) is { } refused)
+        if (await CheckAdminLossAsync(id, cancellationToken) is { } refused)
             return refused;
 
-        var deleted = await db.Users.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        var deleted = await db.Users.Where(x => x.Id == id).ExecuteDeleteAsync(cancellationToken);
 
         return deleted == 0 ? NotFound() : NoContent();
     }
@@ -199,21 +199,21 @@ public sealed class UsersController(
     /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/roles")]
-    public async Task<IActionResult> SetRoles(int id, UserRolesRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetRoles(int id, UserRolesRequest request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.Include(x => x.UserRoles).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var user = await db.Users.Include(x => x.UserRoles).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
             return NotFound();
 
         var roleIds = request.RoleIds.Distinct().ToList();
-        if (await db.Roles.CountAsync(x => roleIds.Contains(x.Id), ct) != roleIds.Count)
+        if (await db.Roles.CountAsync(x => roleIds.Contains(x.Id), cancellationToken) != roleIds.Count)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Listede bulunmayan bir rol id'si var.", "The list contains an unknown role id."));
 
-        var adminRoleId = await db.Roles.Where(x => x.Name == RoleNames.Admin).Select(x => x.Id).FirstOrDefaultAsync(ct);
+        var adminRoleId = await db.Roles.Where(x => x.Name == RoleNames.Admin).Select(x => x.Id).FirstOrDefaultAsync(cancellationToken);
         var adminViaGroups = await db.UserGroups
             .Where(x => x.UserId == id)
-            .AnyAsync(x => x.Group.GroupRoles.Any(gr => gr.Role.Name == RoleNames.Admin), ct);
-        if (!roleIds.Contains(adminRoleId) && !adminViaGroups && await CheckAdminLossAsync(id, ct) is { } refused)
+            .AnyAsync(x => x.Group.GroupRoles.Any(gr => gr.Role.Name == RoleNames.Admin), cancellationToken);
+        if (!roleIds.Contains(adminRoleId) && !adminViaGroups && await CheckAdminLossAsync(id, cancellationToken) is { } refused)
             return refused;
 
         // Mevcut atamalar korunur (AssignedAt değişmez); yalnızca fark uygulanır.
@@ -222,7 +222,7 @@ public sealed class UsersController(
             user.UserRoles.Add(new UserRole { RoleId = roleId });
 
         user.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -232,20 +232,20 @@ public sealed class UsersController(
     /// </summary>
     [RequirePermission(PermissionKeys.UsersManage)]
     [HttpPut("{id:int}/groups")]
-    public async Task<IActionResult> SetGroups(int id, UserGroupsRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetGroups(int id, UserGroupsRequest request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.Include(x => x.UserGroups).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var user = await db.Users.Include(x => x.UserGroups).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
             return NotFound();
 
         var groupIds = request.GroupIds.Distinct().ToList();
-        if (await db.Groups.CountAsync(x => groupIds.Contains(x.Id), ct) != groupIds.Count)
+        if (await db.Groups.CountAsync(x => groupIds.Contains(x.Id), cancellationToken) != groupIds.Count)
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T("Listede bulunmayan bir grup id'si var.", "The list contains an unknown group id."));
 
         // Admin'liği yalnızca bir gruptan geliyorsa o gruptan çıkarmak da Admin'liği kaldırır.
-        var adminAfter = await db.UserRoles.AnyAsync(x => x.UserId == id && x.Role.Name == RoleNames.Admin, ct)
-                         || await adminGuard.AnyGroupGrantsAdminAsync(groupIds, ct);
-        if (!adminAfter && await CheckAdminLossAsync(id, ct) is { } refused)
+        var adminAfter = await db.UserRoles.AnyAsync(x => x.UserId == id && x.Role.Name == RoleNames.Admin, cancellationToken)
+                         || await adminGuard.AnyGroupGrantsAdminAsync(groupIds, cancellationToken);
+        if (!adminAfter && await CheckAdminLossAsync(id, cancellationToken) is { } refused)
             return refused;
 
         user.UserGroups.RemoveAll(x => !groupIds.Contains(x.GroupId));
@@ -253,25 +253,25 @@ public sealed class UsersController(
             user.UserGroups.Add(new UserGroup { GroupId = groupId });
 
         user.UpdatedAt = clock.GetLocalNow().DateTime;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
         
         return NoContent();
     }
 
-    private async Task<List<UserResponse>> WithPermissionsAsync(List<UserResponse> users, CancellationToken ct)
+    private async Task<List<UserResponse>> WithPermissionsAsync(List<UserResponse> users, CancellationToken cancellationToken)
     {
-        var permissions = await permissionResolver.ForUsersAsync(users.Select(x => x.Id).ToList(), ct);
+        var permissions = await permissionResolver.ForUsersAsync(users.Select(x => x.Id).ToList(), cancellationToken);
 
         return users.Select(x => x with { Permissions = permissions[x.Id] }).ToList();
     }
 
     // Kullanıcı Admin ise ve bu değişiklikle Admin'liğini kaybedecekse: kendisi veya son aktif Admin ise reddedilir.
-    private async Task<IActionResult?> CheckAdminLossAsync(int userId, CancellationToken ct)
+    private async Task<IActionResult?> CheckAdminLossAsync(int userId, CancellationToken cancellationToken)
     {
-        if (!await adminGuard.IsAdminAsync(userId, ct))
+        if (!await adminGuard.IsAdminAsync(userId, cancellationToken))
             return null;
 
-        return await adminGuard.CheckLossAsync([userId], User.GetUserId(), ct) is { } error ? Refuse(error) : null;
+        return await adminGuard.CheckLossAsync([userId], User.GetUserId(), cancellationToken) is { } error ? Refuse(error) : null;
     }
 
     private ObjectResult Refuse(string detail) => Problem(statusCode: StatusCodes.Status400BadRequest, detail: detail);

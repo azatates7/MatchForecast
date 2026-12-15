@@ -31,10 +31,10 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     [InlineData("Both Teams Score", "No", 2, 0, true)]
     [InlineData("Home Team Goals", "Over 1.5", 2, 0, true)]
     [InlineData("Away Team Goals", "Under 0.5", 2, 0, true)]
-    [InlineData("First Half Winner", "Away", 2, 1, true)]    // ilk yarı 0-1
+    [InlineData("First Half Winner", "Away", 2, 1, true)]    // İlk yarı 0-1
     [InlineData("Goals Over/Under First Half", "Over 0.5", 2, 1, true)]
-    [InlineData("Goals Over/Under Second Half", "Over 1.5", 2, 1, true)]   // ikinci yarı 3 − 1 = 2 gol
-    [InlineData("Goals Over/Under Second Half", "Under 0.5", 0, 1, true)]  // ikinci yarı golsüz
+    [InlineData("Goals Over/Under Second Half", "Over 1.5", 2, 1, true)]   // İkinci yarı 3 − 1 = 2 gol
+    [InlineData("Goals Over/Under Second Half", "Under 0.5", 0, 1, true)]  // İkinci yarı golsüz
     public void Settle_UsesFullTimeAndHalfTimeScores(string market, string selection, int home, int away, bool expected)
     {
         var result = Result(1, home, away, htHome: 0, htAway: 1);
@@ -43,9 +43,9 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     }
 
     [Theory]
-    [InlineData("Yellow Cards Over/Under", "Over 3.5")] // sarı kart istatistiği yok
-    [InlineData("First Half Winner", "Home")]           // ilk yarı skoru yok
-    [InlineData("Goals Over/Under Second Half", "Over 0.5")] // ilk yarı skoru yok, ikinci yarı hesaplanamaz
+    [InlineData("Yellow Cards Over/Under", "Over 3.5")] // Sarı kart istatistiği yok
+    [InlineData("First Half Winner", "Home")]           // İlk yarı skoru yok
+    [InlineData("Goals Over/Under Second Half", "Over 0.5")] // İlk yarı skoru yok, ikinci yarı hesaplanamaz
     [InlineData("Unknown", "Home")]
     public void Settle_ReturnsNull_WhenItCannotBeDecided(string market, string selection)
     {
@@ -76,9 +76,9 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
                 ("Match Winner", "Home", 60), ("Goals Over/Under", "Under 2.5", 72), ("Yellow Cards Over/Under", "Over 3.5", 66)),
             // 2) Deplasman %50 → 1-1 tutmadı; KG Var tuttu; eksik listesi yoktu.
             Forecast(2, (20, 30, 50), absences: "Unavailable", ("Both Teams Score", "Yes", 64)),
-            Forecast(3, (40, 30, 30), absences: null),                 // sonuç yok → bekliyor
-            Forecast(4, (40, 30, 30), absences: null),                 // ertelendi → void
-            Forecast(5, (40, 30, 30), absences: null, generatedAfterKickoff: true) // maç başladıktan sonra üretildi
+            Forecast(3, (40, 30, 30), absences: null),                 // Sonuç yok → bekliyor
+            Forecast(4, (40, 30, 30), absences: null),                 // Ertelendi → void
+            Forecast(5, (40, 30, 30), absences: null, generatedAfterKickoff: true) // Maç başladıktan sonra üretildi
         };
         var results = new Dictionary<int, MatchResult>
         {
@@ -108,7 +108,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var without = Assert.Single(report.ByAbsences, g => g.Key == "WithoutAbsences");
         Assert.Equal((1, 0, 0.0), (without.Matches, without.ResultHits, without.ResultAccuracy));
 
-        Assert.Equal(new[] { 2, 1 }, report.Recent.Select(r => r.FixtureId)); // en yeni önce
+        Assert.Equal(new[] { 2, 1 }, report.Recent.Select(r => r.FixtureId)); // En yeni önce
         Assert.Equal(("2-1", "1-0", "Home", true), (report.Recent[1].Score, report.Recent[1].HalfTimeScore, report.Recent[1].PredictedResult, report.Recent[1].ResultHit));
         Assert.Equal("Maç sonucu", Assert.Single(report.Markets, m => m.Market == "Match Winner").Label.Tr);
 
@@ -127,7 +127,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         await using var db = new AppDbContext(options);
         db.Forecasts.AddRange(
             Record(1, now - ResultSettlementWorker.SettleAfterKickoff), // 21:05 başladı → sorulur
-            Record(2, now.AddMinutes(-114)));                             // henüz erken
+            Record(2, now.AddMinutes(-114)));                             // Henüz erken
         await db.SaveChangesAsync();
         var provider = new FakeResultProvider(new FixtureResult(1, "FT", 1, 0, 0, 0));
 
@@ -144,12 +144,12 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new AppDbContext(options);
         db.Forecasts.AddRange(
-            Record(1, now.AddHours(-20)),  // bitti
-            Record(2, now.AddHours(-18)),  // ertelendi
-            Record(3, now.AddHours(-3)),   // hâlâ canlı görünüyor
+            Record(1, now.AddHours(-20)),  // Bitti
+            Record(2, now.AddHours(-18)),  // Ertelendi
+            Record(3, now.AddHours(-3)),   // Hâlâ canlı görünüyor
             Record(4, now.AddHours(-1)),   // 115 dk dolmadı → sorulmaz
             Record(5, now.AddDays(-10)),   // LookbackDays dışında → vazgeçildi
-            Record(6, now.AddHours(-30)));  // sonucu zaten var
+            Record(6, now.AddHours(-30)));  // Sonucu zaten var
         db.MatchResults.Add(new MatchResult { FixtureId = 6, Status = "FT", HomeGoals = 0, AwayGoals = 0 });
         await db.SaveChangesAsync();
 
@@ -312,7 +312,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     {
         public List<int> Requested { get; } = [];
 
-        public Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken ct)
+        public Task<IReadOnlyList<FixtureResult>> GetResultsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken cancellationToken)
         {
             Requested.AddRange(fixtureIds);
 

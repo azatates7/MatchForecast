@@ -3,9 +3,7 @@ using System.Diagnostics.Metrics;
 namespace MatchForecast.Infrastructure.Observability;
 
 /*
- * API-Football kota metriği (OpenTelemetry, "MatchForecast" meter'ı; Api projesindeki AppMetrics ile aynı ad, OTel ikisini
- * birlikte toplar). Kota her API-Football yanıtındaki başlıklardan ApiFootballQuotaTracker.RecordAsync ile güncellenir;
- * gauge son bilinen değeri verir, henüz yanıt gelmediyse ölçüm üretmez. OTel kapalıyken yalnızca iki alan yazılır.
+ * API-Football kota metriği (OpenTelemetry, "MatchForecast" meter'ı; Api projesindeki AppMetrics ile aynı ad, OTel ikisini birlikte toplar). Kota her API-Football yanıtındaki başlıklardan ApiFootballQuotaTracker.RecordAsync ile güncellenir; gauge son bilinen değeri verir, henüz yanıt gelmediyse ölçüm üretmez. OTel kapalıyken yalnızca iki alan yazılır.
  */
 public static class ApiFootballMetrics
 {

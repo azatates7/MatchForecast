@@ -47,7 +47,7 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
 
         Assert.Equal(step - 1, Totp.Verify(secret, Totp.Code(secret, step - 1), now, null)); // 30 sn önceki kod
         Assert.Null(Totp.Verify(secret, Totp.Code(secret, step - 2), now, null));           // 60 sn önceki kod
-        Assert.Null(Totp.Verify(secret, Totp.Code(secret, step), now, lastUsedStep: step));   // aynı kod ikinci kez
+        Assert.Null(Totp.Verify(secret, Totp.Code(secret, step), now, lastUsedStep: step));   // Aynı kod ikinci kez
         Assert.Equal(step, Totp.Verify(secret, "  " + Totp.Code(secret, step)[..3] + " " + Totp.Code(secret, step)[3..], now, null));
         Assert.Null(Totp.Verify(secret, "12345", now, null));
     }
@@ -76,9 +76,9 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
 
         Assert.True(challenge.TwoFactorRequired);
         Assert.Equal(42, service.ReadChallenge(challenge.TwoFactorToken, now));
-        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken, now.AddMinutes(6)));                // süresi doldu
-        Assert.Null(Service("another-secret-key-another-secret-key!!").ReadChallenge(challenge.TwoFactorToken, now)); // başka anahtar
-        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken[..^2] + "AA", now));                  // imza bozuk
+        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken, now.AddMinutes(6)));                // Süresi doldu
+        Assert.Null(Service("another-secret-key-another-secret-key!!").ReadChallenge(challenge.TwoFactorToken, now)); // Başka anahtar
+        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken[..^2] + "AA", now));                  // İmza bozuk
         Assert.Null(service.ReadChallenge("bozuk", now));
     }
 
@@ -95,13 +95,13 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
         Assert.False(user.TwoFactorEnabled);
 
         var secret = Convert.FromBase64String(Crypto.Decrypt(user.TwoFactorSecret!));
-        Assert.Null(service.Enable(user, "000000" == Totp.Code(secret, Totp.StepAt(now)) ? "111111" : "000000", now)); // yanlış kod
+        Assert.Null(service.Enable(user, "000000" == Totp.Code(secret, Totp.StepAt(now)) ? "111111" : "000000", now)); // Yanlış kod
         var codes = service.Enable(user, Totp.Code(secret, Totp.StepAt(now)), now)!;
 
         Assert.True(user.TwoFactorEnabled);
         Assert.Equal(TwoFactorService.RecoveryCodeCount, codes.Count);
         Assert.True(service.VerifyCode(user, codes[0].ToLowerInvariant(), now));  // büyük/küçük harf ve tire önemsiz
-        Assert.False(service.VerifyCode(user, codes[0], now));                    // tek kullanımlık
+        Assert.False(service.VerifyCode(user, codes[0], now));                    // Tek kullanımlık
         Assert.Equal(TwoFactorService.RecoveryCodeCount - 1, TwoFactorService.Status(user).RecoveryCodesLeft);
     }
 
@@ -119,8 +119,8 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
 
         for (var i = 1; i <= 4; i++)
             Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, "wrong")).StatusCode);
-        Assert.Equal(HttpStatusCode.Locked, (await Login(client, "wrong")).StatusCode);   // 5. hata kilitler
-        Assert.Equal(HttpStatusCode.Locked, (await Login(client)).StatusCode);            // doğru şifre de kilitli
+        Assert.Equal(HttpStatusCode.Locked, (await Login(client, "wrong")).StatusCode);   // 5. Hata kilitler
+        Assert.Equal(HttpStatusCode.Locked, (await Login(client)).StatusCode);            // Doğru şifre de kilitli
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
             await Login(client, "wrong");
         Assert.Equal(HttpStatusCode.OK, (await Login(client)).StatusCode);
         for (var i = 0; i < 4; i++)
-            Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, "wrong")).StatusCode); // sayaç sıfırlandı, kilit yok
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, "wrong")).StatusCode); // Sayaç sıfırlandı, kilit yok
     }
 
     [Fact]

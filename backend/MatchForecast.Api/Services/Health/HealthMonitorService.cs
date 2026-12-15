@@ -82,17 +82,17 @@ public sealed class HealthMonitorService(
         }
     }
 
-    private async Task CheckAsync(HealthStateTracker tracker, CancellationToken ct)
+    private async Task CheckAsync(HealthStateTracker tracker, CancellationToken cancellationToken)
     {
         try
         {
-            var report = await healthChecks.CheckHealthAsync(c => c.Tags.Contains("ready"), ct);
+            var report = await healthChecks.CheckHealthAsync(c => c.Tags.Contains("ready"), cancellationToken);
             var current = report.Entries.ToDictionary(e => e.Key, e => (e.Value.Status, e.Value.Description));
             foreach (var change in tracker.Update(current))
             {
                 logger.Log(change.To == HealthStatus.Healthy ? LogLevel.Information : LogLevel.Warning,
                     "Health of {Component} changed: {From} -> {To}. {Description}", change.Name, change.From, change.To, change.Description);
-                await NotifyAsync(change, ct);
+                await NotifyAsync(change, cancellationToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -101,7 +101,7 @@ public sealed class HealthMonitorService(
         }
     }
 
-    private async Task NotifyAsync(HealthStateTracker.Change change, CancellationToken ct)
+    private async Task NotifyAsync(HealthStateTracker.Change change, CancellationToken cancellationToken)
     {
         var smtp = smtpOptions.Value;
         if (!smtp.Enabled || smtp.AdminEmails.Length == 0)
@@ -109,7 +109,7 @@ public sealed class HealthMonitorService(
 
         try
         {
-            await emailSender.SendAsync(smtp.AdminEmails, Subject(change, environment.EnvironmentName), Body(change), isHtml: false, ct);
+            await emailSender.SendAsync(smtp.AdminEmails, Subject(change, environment.EnvironmentName), Body(change), isHtml: false, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

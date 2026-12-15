@@ -33,10 +33,10 @@ public class StandingsFormTests
     {
         var byName = StandingsForm.Apply(null, "Eyüpspor", null, Table, home: true)!;
         Assert.Equal((18, 0), (byName.LeaguePosition!.Value, byName.VenueMatches!.Value));
-        Assert.Null(byName.VenueGoalsFor); // o sahada henüz maç yok: ortalama yok
+        Assert.Null(byName.VenueGoalsFor); // O sahada henüz maç yok: ortalama yok
 
         var current = new TeamForm("Galatasaray", "WWWWW", null, null, null, null);
-        Assert.Same(current, StandingsForm.Apply(current, "Galatasaray", 645, Table, home: true)); // tabloda yok
+        Assert.Same(current, StandingsForm.Apply(current, "Galatasaray", 645, Table, home: true)); // Tabloda yok
         Assert.Same(current, StandingsForm.Apply(current, "Galatasaray", 645, null, home: true));  // kupa: tablo yok
     }
 
@@ -53,8 +53,8 @@ public class StandingsFormTests
         var inZone = StandingsForm.Apply(null, "T5", 5, table, home: false)!;
 
         Assert.Equal((38, 15, 0, 26, "Promotion - Champions League"), (leader.Points!.Value, leader.Played!.Value, leader.PointsToLeader!.Value, leader.RelegationMargin!.Value, leader.Zone));
-        Assert.Equal((29, -5), (inZone.PointsToLeader!.Value, inZone.RelegationMargin!.Value)); // güvenli son sıra (14 puan) ile fark
-        Assert.Null(StandingsForm.RelegationMargin(Table.Rows, Table.Rows[0])); // tabloda bölge açıklaması yok
+        Assert.Equal((29, -5), (inZone.PointsToLeader!.Value, inZone.RelegationMargin!.Value)); // Güvenli son sıra (14 puan) ile fark
+        Assert.Null(StandingsForm.RelegationMargin(Table.Rows, Table.Rows[0])); // Tabloda bölge açıklaması yok
     }
 
     [Fact]

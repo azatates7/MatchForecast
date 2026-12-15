@@ -18,7 +18,7 @@ public static class GuestUserBootstrapper
     public const string DisplayName = "Misafir Kullanıcı";
 
     public static async Task EnsureGuestAsync(
-        AppDbContext db, IPasswordHasher<User> hasher, IConfiguration configuration, ILogger logger, CancellationToken ct = default)
+        AppDbContext db, IPasswordHasher<User> hasher, IConfiguration configuration, ILogger logger, CancellationToken cancellationToken = default)
     {
         var section = configuration.GetSection(Section);
         var userName = section["UserName"]?.Trim().ToLowerInvariant();
@@ -28,10 +28,10 @@ public static class GuestUserBootstrapper
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(email))
             return;
 
-        if (await db.Users.AnyAsync(x => x.UserName == userName || x.Email == email, ct))
+        if (await db.Users.AnyAsync(x => x.UserName == userName || x.Email == email, cancellationToken))
             return;
 
-        var guestRole = await db.Roles.FirstAsync(x => x.Name == RoleNames.Guest, ct);
+        var guestRole = await db.Roles.FirstAsync(x => x.Name == RoleNames.Guest, cancellationToken);
 
         var user = new User { UserName = userName, Email = email, DisplayName = DisplayName, EmailConfirmed = true };
         if (!string.IsNullOrWhiteSpace(password))
@@ -39,7 +39,7 @@ public static class GuestUserBootstrapper
         
         user.UserRoles.Add(new UserRole { RoleId = guestRole.Id });
         db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Misafir kullanıcısı hazırlandı: {UserName}", userName);
     }

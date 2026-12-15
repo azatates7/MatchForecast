@@ -36,12 +36,12 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
     [HttpGet]
-    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken ct)
+    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken cancellationToken)
     {
         if (await cache.GetAsync<AccuracySummaryResponse>(CacheKey) is { } cached)
             return cached;
 
-        var report = await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, ct, int.MaxValue);
+        var report = await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, cancellationToken, int.MaxValue);
         var summary = Summarize(report);
         await cache.SetAsync(CacheKey, summary, CacheTtl);
         await cache.SetAsync(RecentCacheKey, report.Recent, CacheTtl);
@@ -57,10 +57,10 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     /// Geçersiz imleç 400 döner.
     /// </remarks>
     /// <param name="before">Önceki sayfanın son satırının imleci (AccuracyRecentPage.NextCursor); yoksa ilk sayfa.</param>
-    /// <param name="ct">İptal belirteci.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
     /// <returns>Sayfa ve sonraki sayfanın imleci.</returns>
     [HttpGet("recent")]
-    public async Task<ActionResult<AccuracyRecentPage>> GetRecent([FromQuery] string? before, CancellationToken ct)
+    public async Task<ActionResult<AccuracyRecentPage>> GetRecent([FromQuery] string? before, CancellationToken cancellationToken)
     {
         (DateTime Kickoff, int FixtureId)? cursor = null;
         if (before is not null)
@@ -73,7 +73,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
         var recent = await cache.GetAsync<List<AccuracyMatchResponse>>(RecentCacheKey);
         if (recent is null)
         {
-            recent = (await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, ct, int.MaxValue)).Recent.ToList();
+            recent = (await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, cancellationToken, int.MaxValue)).Recent.ToList();
             await cache.SetAsync(RecentCacheKey, recent, CacheTtl);
         }
 

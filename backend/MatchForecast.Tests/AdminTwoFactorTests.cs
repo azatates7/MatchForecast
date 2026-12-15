@@ -69,7 +69,7 @@ public class AdminTwoFactorTests(WebApplicationFactory<Program> factory) : IClas
         var me = await client.GetFromJsonAsync<MeResponse>("/api/me");
         Assert.True(me!.TwoFactorRequired);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/users")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/me/2fa")).StatusCode); // kurulum ekranı açılabilir
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/me/2fa")).StatusCode); // Kurulum ekranı açılabilir
     }
 
     [Fact]

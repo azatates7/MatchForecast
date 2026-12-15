@@ -64,10 +64,10 @@ public class MatchDetailsTests
 
     [Theory]
     [InlineData("O. Buruk", "Okan", "Okan Buruk")]
-    [InlineData("J. Mourinho", "José Mário", "José Mourinho")]          // uzun resmi ad yerine yalnızca ilk ad
+    [InlineData("J. Mourinho", "José Mário", "José Mourinho")]          // Uzun resmi ad yerine yalnızca ilk ad
     [InlineData("İ. Palut", "İlhan", "İlhan Palut")]
-    [InlineData("Pep Guardiola", "Josep", "Pep Guardiola")]             // kısaltma değil: olduğu gibi
-    [InlineData("O. Buruk", "Ahmet", "O. Buruk")]                       // baş harf uyuşmuyor: dokunma
+    [InlineData("Pep Guardiola", "Josep", "Pep Guardiola")]             // Kısaltma değil: olduğu gibi
+    [InlineData("O. Buruk", "Ahmet", "O. Buruk")]                       // Baş harf uyuşmuyor: dokunma
     [InlineData("O. Buruk", null, "O. Buruk")]                          // firstname yok
     [InlineData("  ", "Okan", null)]
     public void CoachName_ExpandsOnlyTheInitial(string? name, string? firstName, string? expected) =>
@@ -76,8 +76,8 @@ public class MatchDetailsTests
     [Theory]
     [InlineData("Halil Umut Meler, Turkey", "tr")]
     [InlineData("Anthony Taylor, England", "gb-eng")]
-    [InlineData("Halil Umut Meler", null)]          // ülke eki yok
-    [InlineData("X Y, Atlantis", null)]             // tanınmayan ülke
+    [InlineData("Halil Umut Meler", null)]          // Ülke eki yok
+    [InlineData("X Y, Atlantis", null)]             // Tanınmayan ülke
     public void ParseRefereeCountry_MapsCountrySuffixToFlagCode(string referee, string? expected)
     {
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(new { referee }));
@@ -157,7 +157,7 @@ public class MatchDetailsTests
     [Theory]
     [InlineData("4-2-3-1", "4-2-3-1")]
     [InlineData(" 3-5-2 ", "3-5-2")]
-    [InlineData("4-4-3", null)]   // toplam 11
+    [InlineData("4-4-3", null)]   // Toplam 11
     [InlineData("442", null)]
     [InlineData(null, null)]
     public void NormalizeFormation_AcceptsOnlyTenOutfieldPlayers(string? input, string? expected) =>
@@ -191,11 +191,11 @@ public class MatchDetailsTests
     // ---- Maç öncesi yenileme ----
 
     [Theory]
-    [InlineData(61, "NS", false)]  // henüz erken
+    [InlineData(61, "NS", false)]  // Henüz erken
     [InlineData(60, "NS", true)]
-    [InlineData(30, "NS", true)]   // kesinti sonrası geç kalınmış: hâlâ anlamlı
-    [InlineData(4, "NS", false)]   // çok geç
-    [InlineData(30, "PST", false)] // ertelendi
+    [InlineData(30, "NS", true)]   // Kesinti sonrası geç kalınmış: hâlâ anlamlı
+    [InlineData(4, "NS", false)]   // Çok geç
+    [InlineData(30, "PST", false)] // Ertelendi
     [InlineData(30, "1H", false)]
     public void PreMatch_IsDue_OnlyInsideTheWindow(int minutesLeft, string status, bool expected)
     {
@@ -206,10 +206,10 @@ public class MatchDetailsTests
     }
 
     [Theory]
-    [InlineData(60, false)] // ilk bakış
+    [InlineData(60, false)] // İlk bakış
     [InlineData(31, false)]
-    [InlineData(30, true)]  // son bakış: yoksa yenileme yok
-    [InlineData(10, true)]  // kesinti sonrası geç kalınmış: tek (son) bakış
+    [InlineData(30, true)]  // Son bakış: yoksa yenileme yok
+    [InlineData(10, true)]  // Kesinti sonrası geç kalınmış: tek (son) bakış
     public void PreMatch_LastLineupCheck_At30Minutes(int minutesLeft, bool expected)
     {
         var now = DateTimeOffset.Now;

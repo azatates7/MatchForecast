@@ -48,10 +48,10 @@ public class MatchDayTests
     }
 
     [Theory]
-    [InlineData("2H", 23, true)]    // sürüyor
+    [InlineData("2H", 23, true)]    // Sürüyor
     [InlineData("HT", 23, true)]
-    [InlineData("NS", 23, true)]    // başlama saati geçti, canlı veri henüz gelmedi (3 saat dolmadı)
-    [InlineData("FT", 23, false)]   // bitti
+    [InlineData("NS", 23, true)]    // Başlama saati geçti, canlı veri henüz gelmedi (3 saat dolmadı)
+    [InlineData("FT", 23, false)]   // Bitti
     [InlineData("AET", 23, false)]
     [InlineData("NS", 20, false)]   // 20:00 "NS" ve 4 saat 40 dk geçti: takılı kalmış, canlı takibi yok
     public void IsCarriedOver(string status, int kickoffHour, bool expected)

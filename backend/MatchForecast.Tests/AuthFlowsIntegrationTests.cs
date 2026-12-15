@@ -79,7 +79,7 @@ public class AuthFlowsIntegrationTests(WebApplicationFactory<Program> factory) :
             Assert.Equal(HttpStatusCode.BadRequest,
                 (await client.PostAsJsonAsync("/api/auth/register/verify", new VerifyRegistrationRequest(email, wrong))).StatusCode);
 
-        // 5. hatalı denemede bekleyen kayıt silindi: doğru kod da artık işe yaramaz.
+        // 5. Hatalı denemede bekleyen kayıt silindi: doğru kod da artık işe yaramaz.
         Assert.Equal(HttpStatusCode.BadRequest,
             (await client.PostAsJsonAsync("/api/auth/register/verify", new VerifyRegistrationRequest(email, code))).StatusCode);
     }

@@ -46,7 +46,7 @@ describe('forecastReasons', () => {
       // Alan lideri (az oynasa da) rolüyle ve önce yazılır.
       'FK Jablonec kilit oyuncularından yoksun: T. Sobotka (en çok top kesen), J. Hübschman',
       'Son 5 maçını kazandı',
-      'İç sahada son 4 maçta 3 galibiyet, 1 beraberlik', // sıfır olan sonuç yazılmaz
+      'İç sahada son 4 maçta 3 galibiyet, 1 beraberlik', // Sıfır olan sonuç yazılmaz
     ]);
     // Eksik Şimşir formdaki oyuncu sayılmaz; sıradaki Onuachu seçilir.
     expect(forecastReasons(forecast({ home: 57, draw: 25, away: 18 }, {
@@ -246,10 +246,10 @@ describe('swipe', () => {
   it('reads a fast horizontal move as a swipe and ignores vertical, slow, short or edge moves', () => {
     expect(swipeDirection(at(300), at(100, 320, 200), 390)).toBe('left');
     expect(swipeDirection(at(100), at(300, 290, 200), 390)).toBe('right');
-    expect(swipeDirection(at(200), at(150, 300, 200), 390)).toBeNull(); // kısa
-    expect(swipeDirection(at(300), at(150, 450, 200), 390)).toBeNull(); // eğik (dikey kaydırma)
-    expect(swipeDirection(at(300), at(100, 300, 900), 390)).toBeNull(); // yavaş
-    expect(swipeDirection(at(10), at(250, 300, 200), 390)).toBeNull(); // kenardan (tarayıcının geri hareketi)
+    expect(swipeDirection(at(200), at(150, 300, 200), 390)).toBeNull(); // Kısa
+    expect(swipeDirection(at(300), at(150, 450, 200), 390)).toBeNull(); // Eğik (dikey kaydırma)
+    expect(swipeDirection(at(300), at(100, 300, 900), 390)).toBeNull(); // Yavaş
+    expect(swipeDirection(at(10), at(250, 300, 200), 390)).toBeNull(); // Kenardan (tarayıcının geri hareketi)
   });
 
   it('moves between teams, then leaves the move to the section nav at the ends', () => {

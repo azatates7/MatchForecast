@@ -107,15 +107,15 @@ public sealed class ApiFootballQuotaTracker(
 public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, ApiFootballRequestLog requestLog, ILogger<ApiFootballQuotaHandler> logger)
     : DelegatingHandler
 {
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         HttpResponseMessage res;
         try
         {
-            res = await base.SendAsync(request, ct);
+            res = await base.SendAsync(request, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Bağlantı hatası / zaman aşımı da kayda girer (durum 0).
             requestLog.Record(request.RequestUri, 0, ex.Message, Elapsed(started), null, DateTime.Now);
@@ -140,8 +140,8 @@ public sealed class ApiFootballQuotaHandler(ApiFootballQuotaTracker tracker, Api
             string? error = null;
             if (res.IsSuccessStatusCode)
             {
-                await res.Content.LoadIntoBufferAsync(ct);
-                error = ApiFootballRequestLog.ErrorsOf(await res.Content.ReadAsByteArrayAsync(ct));
+                await res.Content.LoadIntoBufferAsync(cancellationToken);
+                error = ApiFootballRequestLog.ErrorsOf(await res.Content.ReadAsByteArrayAsync(cancellationToken));
             }
             else
                 error = $"HTTP {(int)res.StatusCode}";

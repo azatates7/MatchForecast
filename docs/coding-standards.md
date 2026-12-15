@@ -52,8 +52,17 @@ alt satıra geçmez. Satır uzunluğu için cümle bölünmez; madde (`- `) ve y
 
 Denetim: `python3 scripts/comment-layout.py` (check.sh içinde), düzeltme: `--apply`. `<summary>` / `<remarks>` etiketlerini
 kendi satırına ayırır, devam satırlarını üst satıra ekler; yalnızca yorum satırlarına dokunur. Kapsam: backend `.cs`,
-frontend ve frontend-angular `src` altındaki `.ts`, `.tsx`, `.css`. Üst satır nokta, soru, ünlem, iki nokta ya da noktalı
-virgülle bitiyorsa ya da alt satır madde, etiket, kod veya hizalanmış tablo satırıysa birleştirmez. Tırnakla başlayan
+frontend ve frontend-angular `src` altındaki `.ts`, `.tsx`, `.css`. Üst satır nokta, soru, ünlem ya da iki noktayla bitiyorsa
+ya da alt satır madde, etiket, kod (`x = 1;`, `foo(bar)`, `return x;`) veya hizalanmış tablo satırıysa birleştirmez. Üst satır
+virgül ya da noktalı virgülle bitip alt satır küçük harfle başlıyorsa aynı cümledir, birleştirilir:
+
+```csharp
+// Yanlış
+ * - İlk bakış (30 dk'dan fazla kala): FirstCheckKey alınabildiyse resmi 11'e bakılır;
+ *   alınamadıysa (zaten bakıldı) API'ye sorulmadan atlanır.
+// Doğru
+ * - İlk bakış (30 dk'dan fazla kala): FirstCheckKey alınabildiyse resmi 11'e bakılır; alınamadıysa (zaten bakıldı) API'ye sorulmadan atlanır.
+``` Tırnakla başlayan
 satır, üst satır cümlenin ortasında bittiyse devam sayılır ("... yalnızca formu taşıyan" + `"bilgi alınamadı" raporu ...`).
 
 **İlk harf büyük:** yorumun ilk karakteri harfse büyük harftir (Türkçe kuralıyla `i` → `İ`, `ı` → `I`); tam satır yorumlarda,

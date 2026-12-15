@@ -27,14 +27,14 @@ public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment h
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<List<AppSettingResponse>>> GetAll(
-        [FromQuery] string? environment, [FromQuery] string? targetProject, CancellationToken ct)
+        [FromQuery] string? environment, [FromQuery] string? targetProject, CancellationToken cancellationToken)
     {
         var env = string.IsNullOrWhiteSpace(environment) ? hostEnvironment.EnvironmentName : environment;
         var query = db.AppSettings.AsNoTracking().Where(x => x.Environment == env);
         if (!string.IsNullOrWhiteSpace(targetProject))
             query = query.Where(x => x.TargetProject == targetProject);
 
-        var items = await query.OrderBy(x => x.TargetProject).ThenBy(x => x.Key).ToListAsync(ct);
+        var items = await query.OrderBy(x => x.TargetProject).ThenBy(x => x.Key).ToListAsync(cancellationToken);
         
         return items.Select(ToResponse).ToList();
     }
@@ -44,9 +44,9 @@ public sealed class AppSettingsController(AppDbContext db, IWebHostEnvironment h
     /// </summary>
 [HttpGet("{id:guid}")]
 public async Task<ActionResult<AppSettingResponse>> Get(
-    Guid id, [FromQuery] bool reveal, [FromServices] IAppSettingsCrypto crypto, CancellationToken ct)
+    Guid id, [FromQuery] bool reveal, [FromServices] IAppSettingsCrypto crypto, CancellationToken cancellationToken)
 {
-    var setting = await db.AppSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+    var setting = await db.AppSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     if (setting is null)
         return NotFound();
 
@@ -62,9 +62,9 @@ public async Task<ActionResult<AppSettingResponse>> Get(
     /// </summary>
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(
-        Guid id, UpdateAppSettingRequest request, [FromServices] IAppSettingsCrypto crypto, CancellationToken ct)
+        Guid id, UpdateAppSettingRequest request, [FromServices] IAppSettingsCrypto crypto, CancellationToken cancellationToken)
     {
-        var setting = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var setting = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (setting is null)
             return NotFound();
 
@@ -75,7 +75,7 @@ public async Task<ActionResult<AppSettingResponse>> Get(
         setting.Description = request.Description;
         setting.UpdatedAt = clock.GetLocalNow().DateTime;
         setting.UpdatedBy = User.Identity?.Name;
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
@@ -84,9 +84,9 @@ public async Task<ActionResult<AppSettingResponse>> Get(
     /// Ayarı siler. Anahtar appsettings.json / user-secrets / env'de de tanımlıysa, sonraki açılışta oradaki değerle yeniden eklenir; yani silmek "varsayılan değere dön" anlamına gelir.
     /// </summary>
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await db.AppSettings.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+        var deleted = await db.AppSettings.Where(x => x.Id == id).ExecuteDeleteAsync(cancellationToken);
 
         return deleted == 0 ? NotFound() : NoContent();
     }

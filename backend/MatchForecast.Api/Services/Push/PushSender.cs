@@ -23,7 +23,7 @@ public enum PushSendResult
 public interface IPushSender
 {
     bool Enabled { get; }
-    Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken ct);
+    Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken cancellationToken);
 }
 
 /*
@@ -37,7 +37,7 @@ public sealed class WebPushSender(HttpClient http, IOptions<PushOptions> options
 
     public bool Enabled => options.Value.Enabled;
 
-    public async Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken ct)
+    public async Task<PushSendResult> SendAsync(UserPushSubscription subscription, PushMessage message, CancellationToken cancellationToken)
     {
         var opt = options.Value;
         if (!opt.Enabled)
@@ -51,7 +51,7 @@ public sealed class WebPushSender(HttpClient http, IOptions<PushOptions> options
         };
         try
         {
-            await _client.SendNotificationAsync(target, JsonSerializer.Serialize(message, JsonOpts), settings, ct);
+            await _client.SendNotificationAsync(target, JsonSerializer.Serialize(message, JsonOpts), settings, cancellationToken);
 
             return PushSendResult.Sent;
         }

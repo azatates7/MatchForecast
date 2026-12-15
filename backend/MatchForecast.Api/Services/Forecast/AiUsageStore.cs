@@ -12,26 +12,26 @@ namespace MatchForecast.Api.Services.Forecast;
 // AI çağrılarının kaydı (ai_usages). ForecastService her tahmin çağrısından, GeminiAbsenceResearcher her aramadan sonra bir kez çağırır.
 public interface IAiUsageStore
 {
-    Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct);
+    Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken cancellationToken);
 
     // Tahmin modeliyle yapılan başka amaçlı çağrı (ör. AiUsagePurpose.SecondHalf); fiyatlandırma RecordAsync ile aynı.
-    Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct);
+    Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken cancellationToken);
 
     /// <summary>
     /// Eksik oyuncu araması (Gemini + Google araması). completion null ise çağrı başarısızdır.
     /// </summary>
     Task RecordSearchAsync(int fixtureId, string model, AiCompletion? completion, int searchQueries, int? failedStatusCode,
-        TimeSpan duration, CancellationToken ct);
+        TimeSpan duration, CancellationToken cancellationToken);
 
     /// <summary>
     /// Bu ay (İstanbul takvimi) yapılan Google araması sorgusu sayısı (Absences:MonthlySearchLimit için).
     /// </summary>
-    Task<int> SearchQueriesThisMonthAsync(CancellationToken ct);
+    Task<int> SearchQueriesThisMonthAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil (Ai:DailyCallLimit için).
     /// </summary>
-    Task<int> CallsTodayAsync(CancellationToken ct);
+    Task<int> CallsTodayAsync(CancellationToken cancellationToken);
 }
 
 public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions,
@@ -40,11 +40,11 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-    public Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken ct) =>
-        RecordPurposeAsync(fixtureId, AiUsagePurpose.Forecast, completion, failedStatusCode, duration, ct);
+    public Task RecordAsync(int fixtureId, AiCompletion? completion, int? failedStatusCode, TimeSpan duration, CancellationToken cancellationToken) =>
+        RecordPurposeAsync(fixtureId, AiUsagePurpose.Forecast, completion, failedStatusCode, duration, cancellationToken);
 
     public async Task RecordPurposeAsync(int fixtureId, string purpose, AiCompletion? completion, int? failedStatusCode, TimeSpan duration,
-        CancellationToken ct)
+        CancellationToken cancellationToken)
     {
         var ai = aiOptions.Value;
         var (provider, model) = ai.CurrentModel();
@@ -63,7 +63,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
             DurationMs = Milliseconds(duration),
             EstimatedCostUsd = Cost(completion?.InputTokens, inputPrice) + Cost(completion?.OutputTokens, outputPrice),
             CreatedAt = _clock.GetLocalNow().DateTime
-        }, ct);
+        }, cancellationToken);
     }
 
     /*
@@ -72,7 +72,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
      * Ay, kayıtların saat dilimine (İstanbul) göre hesaplanır; Google'ın sayaç sınırıyla birkaç saat kayabilir.
      */
     public async Task RecordSearchAsync(int fixtureId, string model, AiCompletion? completion, int searchQueries, int? failedStatusCode,
-        TimeSpan duration, CancellationToken ct)
+        TimeSpan duration, CancellationToken cancellationToken)
     {
         var gemini = aiOptions.Value.Gemini;
         var now = _clock.GetLocalNow().DateTime;
@@ -92,19 +92,19 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
             DurationMs = Milliseconds(duration),
             EstimatedCostUsd = Cost(completion?.InputTokens, gemini.InputPricePer1M)
                                + Cost(completion?.OutputTokens, gemini.OutputPricePer1M)
-                               + await SearchCostAsync(searchQueries, now, ct),
+                               + await SearchCostAsync(searchQueries, now, cancellationToken),
             CreatedAt = now
-        }, ct);
+        }, cancellationToken);
     }
 
     // Bu ay daha önce yapılan sorgular ücretsiz kotadan düşülür; yalnızca kotayı aşan kısım ücretlenir.
-    private async Task<decimal> SearchCostAsync(int queries, DateTime now, CancellationToken ct)
+    private async Task<decimal> SearchCostAsync(int queries, DateTime now, CancellationToken cancellationToken)
     {
         var opt = absenceOptions.Value;
         if (queries == 0 || opt.SearchPricePer1K <= 0)
             return 0m;
 
-        var usedThisMonth = await SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), ct);
+        var usedThisMonth = await SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), cancellationToken);
 
         var free = Math.Max(0, opt.FreeSearchesPerMonth);
         var billable = Math.Max(0, usedThisMonth + queries - free) - Math.Max(0, usedThisMonth - free);
@@ -112,24 +112,24 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
         return Math.Round(billable * opt.SearchPricePer1K / 1000m, 6);
     }
 
-    public Task<int> SearchQueriesThisMonthAsync(CancellationToken ct)
+    public Task<int> SearchQueriesThisMonthAsync(CancellationToken cancellationToken)
     {
         var now = _clock.GetLocalNow().DateTime;
 
-        return SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), ct);
+        return SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), cancellationToken);
     }
 
-    public Task<int> CallsTodayAsync(CancellationToken ct)
+    public Task<int> CallsTodayAsync(CancellationToken cancellationToken)
     {
         var today = _clock.GetLocalNow().DateTime.Date;
 
-        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today, ct);
+        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today, cancellationToken);
     }
 
-    private Task<int> SearchQueriesSinceAsync(DateTime from, CancellationToken ct) =>
-        db.AiUsages.AsNoTracking().Where(x => x.CreatedAt >= from).SumAsync(x => x.SearchQueries, ct);
+    private Task<int> SearchQueriesSinceAsync(DateTime from, CancellationToken cancellationToken) =>
+        db.AiUsages.AsNoTracking().Where(x => x.CreatedAt >= from).SumAsync(x => x.SearchQueries, cancellationToken);
 
-    private async Task SaveAsync(AiUsage usage, CancellationToken ct)
+    private async Task SaveAsync(AiUsage usage, CancellationToken cancellationToken)
     {
         // Metrik veritabanı kaydından önce: kayıt başarısız olsa da çağrı yapılmış ve süresi / maliyeti oluşmuştur.
         AppMetrics.AiCall(usage.Provider, usage.Purpose, usage.Success, TimeSpan.FromMilliseconds(usage.DurationMs),
@@ -137,7 +137,7 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
         db.AiUsages.Add(usage);
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(cancellationToken);
         }
         catch
         {

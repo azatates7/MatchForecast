@@ -127,7 +127,7 @@ export class NotifySettings {
       .then(saved => {
         this.settings.set(saved);
         this.status.set('saved');
-        return getPendingFavorites().then(list => this.pending.set(list)); // kapatılan tür listede "kapalı" görünsün
+        return getPendingFavorites().then(list => this.pending.set(list)); // Kapatılan tür listede "kapalı" görünsün
       })
       .catch(() => { this.settings.set(previous); this.status.set('failed'); });
   }

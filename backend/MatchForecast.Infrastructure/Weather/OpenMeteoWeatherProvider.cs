@@ -12,7 +12,7 @@ public interface IWeatherProvider
     /// <summary>
     /// Başlama saatindeki hava; şehir yoksa, tahmin aralığı dışındaysa veya hata olursa null (fail-open).
     /// </summary>
-    Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken ct);
+    Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken cancellationToken);
 
     /// <summary>
     /// İki şehir arasındaki kuş uçuşu mesafe (km); şehir koordinatları geocoding ile bulunur (30 gün önbellek).
@@ -20,9 +20,9 @@ public interface IWeatherProvider
     /// </summary>
     /// <param name="fromCity">Başlangıç şehri.</param>
     /// <param name="toCity">Varış şehri.</param>
-    /// <param name="ct">İptal belirteci.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
     /// <returns>Mesafe (km) veya null.</returns>
-    Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken ct);
+    Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken cancellationToken);
 }
 
 /*
@@ -45,7 +45,7 @@ public sealed class OpenMeteoWeatherProvider(
 
     private sealed record GeoPoint(double Latitude, double Longitude);
 
-    public async Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken ct)
+    public async Task<MatchWeather?> GetAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         var opt = options.Value;
         if (!opt.Enabled || string.IsNullOrWhiteSpace(match.VenueCity))
@@ -61,7 +61,7 @@ public sealed class OpenMeteoWeatherProvider(
             if (await cache.GetAsync<MatchWeather>(key) is { } cached)
                 return cached;
 
-            var point = await GeocodeAsync(match.VenueCity!, match.Country, ct);
+            var point = await GeocodeAsync(match.VenueCity!, match.Country, cancellationToken);
             if (point is null)
                 return null;
 
@@ -71,7 +71,7 @@ public sealed class OpenMeteoWeatherProvider(
                       $"&longitude={point.Longitude.ToString(CultureInfo.InvariantCulture)}" +
                       "&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m" +
                       $"&timezone=UTC&start_hour={hour}&end_hour={hour}{ApiKey(opt)}";
-            using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+            using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken));
             var weather = Parse(doc.RootElement, match.VenueCity!, opt);
             if (weather is not null)
                 await cache.SetAsync(key, weather, WeatherTtl);
@@ -86,11 +86,11 @@ public sealed class OpenMeteoWeatherProvider(
         }
     }
 
-    public async Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken ct)
+    public async Task<double?> DistanceKmAsync(string fromCity, string toCity, CancellationToken cancellationToken)
     {
         try
         {
-            if (await GeocodeAsync(fromCity, "", ct) is not { } a || await GeocodeAsync(toCity, "", ct) is not { } b)
+            if (await GeocodeAsync(fromCity, "", cancellationToken) is not { } a || await GeocodeAsync(toCity, "", cancellationToken) is not { } b)
                 return null;
 
             return HaversineKm(a.Latitude, a.Longitude, b.Latitude, b.Longitude);
@@ -121,7 +121,7 @@ public sealed class OpenMeteoWeatherProvider(
         return 2 * 6371 * Math.Asin(Math.Sqrt(h));
     }
 
-    private async Task<GeoPoint?> GeocodeAsync(string city, string country, CancellationToken ct)
+    private async Task<GeoPoint?> GeocodeAsync(string city, string country, CancellationToken cancellationToken)
     {
         var key = CacheKeys.WeatherGeo(city, country);
         if (await cache.GetAsync<GeoPoint>(key) is { } cached)
@@ -129,7 +129,7 @@ public sealed class OpenMeteoWeatherProvider(
 
         var opt = options.Value;
         var url = $"{opt.GeocodingUrl}?name={Uri.EscapeDataString(city)}&count=10&language=en&format=json{ApiKey(opt)}";
-        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, ct));
+        using var doc = JsonDocument.Parse(await http.GetStringAsync(url, cancellationToken));
         var point = PickPlace(doc.RootElement, country);
         if (point is not null)
             await cache.SetAsync(key, point, GeoTtl);

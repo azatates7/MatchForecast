@@ -68,7 +68,7 @@ public class AccuracySummaryTests
         Assert.Equal(to.AddDays(1 - AccuracySummaryController.TrendDays), trend[0].Date);
         Assert.Equal(to, trend[^1].Date);
         Assert.Equal(75.0, trend.Single(d => d.Date == to.AddDays(-3)).HitRate);
-        Assert.Null(trend[^1].HitRate); // az tahmin: çizgide boşluk
+        Assert.Null(trend[^1].HitRate); // Az tahmin: çizgide boşluk
         Assert.Equal(1, trend.Count(d => d.HitRate is not null));
     }
 

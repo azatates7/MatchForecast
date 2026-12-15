@@ -23,7 +23,7 @@ export async function loadPushKey(): Promise<void> {
   try {
     publicKey = (await getPushPublicKey())?.publicKey ?? null
   } catch {
-    publicKey = undefined // sonraki denemede tekrar sorulur
+    publicKey = undefined // Sonraki denemede tekrar sorulur
   }
 }
 
@@ -34,8 +34,7 @@ export function resetPush(): void {
 }
 
 /*
- * Cihaz kontrolü: iPhone / iPod / iPad mi ? iPad Safari kendini Mac olarak tanıtır; Mac'te dokunmatik ekran olmadığı için
- * "MacIntel + dokunma noktası" iPad demektir. Android, Windows ve Mac'te false: iPhone notu yalnızca iOS cihazda çıkar.
+ * Cihaz kontrolü: iPhone / iPod / iPad mi ? iPad Safari kendini Mac olarak tanıtır; Mac'te dokunmatik ekran olmadığı için "MacIntel + dokunma noktası" iPad demektir. Android, Windows ve Mac'te false: iPhone notu yalnızca iOS cihazda çıkar.
  */
 export function isIosDevice(): boolean {
   const nav = navigator

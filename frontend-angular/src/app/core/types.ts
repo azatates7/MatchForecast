@@ -725,8 +725,7 @@ export interface TeamForm {
   /** Bu maçtan sonraki ilk resmi maç (maçın önceliği); bilinmiyorsa yok. */
   nextMatch?: TeamNextMatch | null
   /**
-   * Resmi ilk 11'de olmayan düzenli oyuncular (sakat / cezalı değil, dinlendirilmiş olabilir). Resmi 11 açıklanmadıysa yok;
-   * boş dizi "rotasyon yok" demektir.
+   * Resmi ilk 11'de olmayan düzenli oyuncular (sakat / cezalı değil, dinlendirilmiş olabilir). Resmi 11 açıklanmadıysa yok; boş dizi "rotasyon yok" demektir.
    */
   restedRegulars?: string[] | null
 }

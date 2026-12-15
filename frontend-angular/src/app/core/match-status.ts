@@ -179,8 +179,7 @@ function eventRow(e: MatchEvent, i: number): TimelineRow {
 const SUPER_LIG_KEY = 'Turkey / Süper Lig'
 
 /**
- * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur;
- * listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
+ * Maçları "Ülke / Lig" başlığına göre gruplar. Gruplar ve içleri API sırasını (başlama saati) korur; listede Türkiye Süper Lig maçı varsa (filtre ne olursa olsun) o grup en üstte gösterilir.
  */
 /*
  * Maç istatistikleri tablosunun satırları (kadroların altında, yalnızca Admin). İki takımda da değeri olmayan satır atlanır. homePct / awayPct: çubuk doluluğu (takımın toplamdaki payı, %); ikisi de 0 ise ikisi de boş. Yüzde ve xG biçimi burada verilir.

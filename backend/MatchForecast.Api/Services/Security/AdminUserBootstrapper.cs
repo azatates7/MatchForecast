@@ -15,7 +15,7 @@ public static class AdminUserBootstrapper
     public const string Section = "Admin";
 
     public static async Task EnsureAdminAsync(
-        AppDbContext db, IPasswordHasher<User> hasher, IConfiguration configuration, ILogger logger, CancellationToken ct = default)
+        AppDbContext db, IPasswordHasher<User> hasher, IConfiguration configuration, ILogger logger, CancellationToken cancellationToken = default)
     {
         var section = configuration.GetSection(Section);
         var userName = section["UserName"]?.Trim().ToLowerInvariant();
@@ -25,13 +25,13 @@ public static class AdminUserBootstrapper
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return;
 
-        if (await db.UserRoles.AnyAsync(x => x.Role.Name == RoleNames.Admin, ct))
+        if (await db.UserRoles.AnyAsync(x => x.Role.Name == RoleNames.Admin, cancellationToken))
             return;
 
-        var adminRole = await db.Roles.FirstAsync(x => x.Name == RoleNames.Admin, ct);
+        var adminRole = await db.Roles.FirstAsync(x => x.Name == RoleNames.Admin, cancellationToken);
 
         // Aynı kullanıcı adıyla (admin olmayan) bir kullanıcı varsa yenisi açılmaz, ona Admin rolü verilir.
-        var user = await db.Users.FirstOrDefaultAsync(x => x.UserName == userName, ct);
+        var user = await db.Users.FirstOrDefaultAsync(x => x.UserName == userName, cancellationToken);
         if (user is null)
         {
             user = new User { UserName = userName, Email = email, DisplayName = "Administrator", EmailConfirmed = true };
@@ -40,7 +40,7 @@ public static class AdminUserBootstrapper
 
         user.PasswordHash ??= hasher.HashPassword(user, password);
         user.UserRoles.Add(new UserRole { RoleId = adminRole.Id });
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("İlk admin kullanıcısı hazırlandı: {UserName}", userName);
     }
