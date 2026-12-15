@@ -170,7 +170,7 @@ public sealed class ForecastService(
     /// <returns>Tahmin (hakem fotoğrafı eklenmiş)</returns>
     public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null,
         bool useSaved = false, bool freshInputs = false) =>
-        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved, freshInputs), ct);
+        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, initiatedBy, useSaved, freshInputs, ct), ct);
 
     /*
      * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
@@ -187,8 +187,8 @@ public sealed class ForecastService(
             : result with { Absences = result.Absences with { Referee = referee with { Photo = photo.Url, PhotoSource = photo.SourcePage } } };
     }
 
-    private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy,
-        bool useSaved, bool freshInputs)
+    private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, string? initiatedBy, bool useSaved,
+        bool freshInputs, CancellationToken ct)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -235,7 +235,7 @@ public sealed class ForecastService(
             if (evictInputs)
                 await EvictMatchInputsAsync(fixtureId);
 
-            var generated = await GenerateAsync(fixtureId, key, ct, initiatedBy, evictInputs);
+            var generated = await GenerateAsync(fixtureId, key, initiatedBy, evictInputs, ct);
             AppMetrics.ForecastServed(AppMetrics.Generated);
 
             return generated;
@@ -648,7 +648,7 @@ public sealed class ForecastService(
         return cached;
     }
 
-    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct, string? initiatedBy, bool evictInputs = false)
+    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, string? initiatedBy, bool evictInputs, CancellationToken ct)
     {
         var match = await odds.GetMatchAsync(fixtureId, ct);
         if (match is null)
