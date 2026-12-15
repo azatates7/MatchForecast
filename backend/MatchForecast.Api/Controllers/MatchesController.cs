@@ -427,7 +427,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         ForecastResult result;
         try
         {
-            result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true);
+            // freshInputs yalnızca refresh=true (Yeniden analiz et, forecast.refresh yetkisi) iken etkilidir: araştırma ve veri önbellekleri de atlanır.
+            result = await forecastService.GetForecastAsync(id, CanRefresh(refresh), ct, Initiator, useSaved: true, freshInputs: true);
         }
         catch (OperationCanceledException) when (counted)
         {

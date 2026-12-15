@@ -105,6 +105,18 @@ public sealed class PreMatchRefreshJob(
         if (due.Count == 0)
             return;
 
+        // Günlük AI çağrı sınırı (Ai:DailyCallLimit) dolduysa maç öncesi yenileme de yapılmaz; hazır tahminler değişmeden kalır.
+        await using (var limitScope = scopes.CreateAsyncScope())
+        {
+            if (await limitScope.ServiceProvider.GetRequiredService<ForecastService>().DailyCallLimitReachedAsync(ct))
+            {
+                if (logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Pre-match refresh skipped: daily AI call limit reached ({Total} matches due).", due.Count);
+
+                return;
+            }
+        }
+
         var generated = 0;
         var failed = new ConcurrentBag<string>();
         var changed = new ConcurrentBag<ForecastResult>();

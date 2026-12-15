@@ -22,6 +22,8 @@ namespace MatchForecast.Api.Services.Forecast;
  *   Tablo her çalışmada okunur; panelden eklenen takım bir sonraki çalışmada geçerlidir.
  *   Popüler lig listesi ve sırası PopularLeagues'tedir (ülke + lig adı; ör. Ermenistan "Premier League" sayılmaz).
  *   Önce lig sırası (Şampiyonlar Ligi, Premier League, La Liga, ...), sonra başlama saati. O gün popüler ligde yeterli maç yoksa liste kısa kalır; popüler olmayan liglerle tamamlanmaz.
+ * - Üst sınır: DailyForecast:MaxMatches (40) maçtan fazlası alınmaz (Süper Lig / Türkiye Kupası / popüler takım önce, popüler ligler lig sırasıyla sonra kesilir).
+ * - Günlük AI çağrı sınırı (Ai:DailyCallLimit) dolduysa kalan maçlar üretilmez; çalışma özetinde "günlük AI sınırı" notuyla başarısız görünür.
  * - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan maçlar alınır; önceki gece ör. 23:30'da başlamış maç listede görünse bile dahil edilmez. Başlamış/bitmiş maçlar da atlanır (elle yeniden çalıştırmada dahil).
  * - force=false (zamanlanmış çalışma): önbellekte olan maç atlanır, AI çağrılmaz.
  *   force=true (admin panelinden elle): önce hedef maçların önbellekteki tahminleri silinir (listedeki ✓ hemen kalkar), sonra sırayla yeniden üretilir ve ✓ maç maç geri gelir; veritabanındaki kayıtların üzerine yazılır. Bedeli: bir maçın yeniden üretimi başarısız olursa o maçın eski tahmini de gitmiş olur (kullanıcı açınca normal akışla yeniden üretilir).
@@ -33,6 +35,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Başarıyla hazırlanan (üretilen ya da önbellekte olan) maçların numaraları çalışma kaydına yazılır (FixtureIds);
  *   maç listesindeki "Günün popüler maçları" yalnızca o günün SON çalışmasındaki maçları gösterir. Önbellekteki diğer tahminler (kullanıcıların açtığı maçlar) korunur ve ✓ ile görünür ama bu listeye girmez.
  * - Sürerken ilerleme RunningKey'de (Redis, her maçtan sonra) tutulur. Bitince özet veritabanına (job_runs, JobRunStore) yazılır; admin paneli son 3'ünü gösterir. Redis sıfırlansa da geçmiş kaybolmaz.
+ * - Başlangıç ve yarıda kesilme (ör. çalışırken dağıtım) loglanır: aynı günün iki kez üretilmesi (AI maliyeti) nedeni log'dan görülebilsin.
  */
 public sealed class DailyForecastJob(
     IOddsProvider odds,
@@ -59,12 +62,15 @@ public sealed class DailyForecastJob(
     {
         var started = clock.GetLocalNow();
         await cache.SetAsync(RunningKey, new DailyForecastProgressResponse(started, force, triggeredBy, 0, 0, null), RunningTtl);
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Daily forecast run started. Force: {Force}, triggered by: {TriggeredBy}.", force, triggeredBy ?? "scheduler");
+
         try
         {
             var today = MatchDay.Target(clock.GetUtcNow());
             var popularTeams = (await db.PopularTeams.AsNoTracking().Select(x => x.TeamId).ToListAsync(ct)).ToHashSet();
             var targets = SelectTargets(await odds.GetMatchesAsync(today, ct), today, Math.Max(0, options.Value.PopularCount),
-                popularTeams, clock.GetLocalNow());
+                popularTeams, clock.GetLocalNow(), options.Value.MaxMatches > 0 ? options.Value.MaxMatches : int.MaxValue);
 
             // Elle yeniden çalıştırma: eski tahminlerin ✓ işareti yeniden üretim başlamadan kalksın.
             if (force)
@@ -82,6 +88,13 @@ public sealed class DailyForecastJob(
                 {
                     if (!force && await IsMatchDayForecastCachedAsync(match.Id))
                         cached++;
+                    else if (await forecasts.DailyCallLimitReachedAsync(ct))
+                    {
+                        // Günlük AI çağrı sınırı doldu: bu maç üretilmez (kullanıcı açınca ya da ertesi gün üretilir) ve seçime yazılmaz.
+                        failed.Add($"{name} (günlük AI sınırı)");
+                        done++;
+                        continue;
+                    }
                     else
                     {
                         await forecasts.GetForecastAsync(match.Id, refresh: force, ct,
@@ -110,6 +123,12 @@ public sealed class DailyForecastJob(
             await runs.AddAsync(JobRunNames.DailyForecasts, run);
             logger.LogInformation("Daily forecasts for {Date} (force: {Force}): {Total} matches, {Generated} generated, {Cached} already cached, {Failed} failed.",
                 today, force, run.Total, generated, cached, failed.Count);
+        }
+        catch (OperationCanceledException)
+        {
+            // Dağıtım ya da yeniden başlatma işi yarıda keser; özet satırı yazılmayacağı için iz burada bırakılır.
+            logger.LogWarning("Daily forecast run was interrupted. Force: {Force}, triggered by: {TriggeredBy}.", force, triggeredBy ?? "scheduler");
+            throw;
         }
         finally
         {
@@ -140,7 +159,7 @@ public sealed class DailyForecastJob(
 
     // Süper Lig ve Türkiye Kupası maçlarının hepsi + popüler liglerden (bunlar hariç) ilk popularCount maç. Yalnızca başlama saati İstanbul saatiyle day günü olan ve henüz başlamamış maçlar. Sıra: Süper Lig ve kupa (başlama saatine göre), sonra popüler ligler (lig sırası, sonra başlama saati).
     public static IReadOnlyList<MatchSummary> SelectTargets(IReadOnlyList<MatchSummary> all, DateOnly day, int popularCount,
-        IReadOnlySet<int>? popularTeams = null, DateTimeOffset? now = null)
+        IReadOnlySet<int>? popularTeams = null, DateTimeOffset? now = null, int maxMatches = int.MaxValue)
     {
         /*
          * Analizi hâlâ açık maçlar alınır: başlamamış maçlar ve devam eden maçlar (60. dakikaya kadar, devre arası dahil).
@@ -158,7 +177,8 @@ public sealed class DailyForecastJob(
             .ThenBy(m => m.Kickoff)
             .Take(popularCount);
 
-        return superLig.Concat(popular).DistinctBy(m => m.Id).ToList();
+        // Kontenjansız maçlar önce gelir: üst sınır aşılırsa kesilen önce popüler liglerin son sıradaki maçları olur.
+        return superLig.Concat(popular).DistinctBy(m => m.Id).Take(Math.Max(0, maxMatches)).ToList();
     }
 
     /*

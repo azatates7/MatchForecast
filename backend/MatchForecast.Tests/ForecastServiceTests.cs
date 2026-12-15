@@ -39,14 +39,14 @@ public class ForecastServiceTests
     private readonly Mock<IAiUsageStore> _mockUsage = new();
     private readonly Mock<IAbsenceResearcher> _mockAbsences = new();
 
-    private ForecastService CreateService() => new(
+    private ForecastService CreateService(int dailyCallLimit = 0) => new(
         _mockOdds.Object,
         _mockAi.Object,
         _cache,
         _mockStore.Object,
         _mockUsage.Object,
         _mockAbsences.Object,
-        Options.Create(new AiOptions { CacheMinutes = 30 }),
+        Options.Create(new AiOptions { CacheMinutes = 30, DailyCallLimit = dailyCallLimit }),
         Options.Create(new AbsencesOptions { CacheMinutes = 240 }),
         Options.Create(new ForecastOptions { PredictionCount = 5 }),
         NullLogger<ForecastService>.Instance);
@@ -58,6 +58,66 @@ public class ForecastServiceTests
     private void SetupAi(string response) =>
         _mockAi.Setup(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AiCompletion(response));
+
+    // Günlük AI çağrı sınırı (Ai:DailyCallLimit) dolunca yeni analiz üretilmez: 429 döner, AI çağrılmaz.
+    [Fact]
+    public async Task GetForecastAsync_DailyCallLimitReached_ThrowsWithoutCallingAi()
+    {
+        const int id = 9203;
+        SetupMatch(id);
+        SetupAi(ValidAiJson);
+        _mockUsage.Setup(u => u.CallsTodayAsync(It.IsAny<CancellationToken>())).ReturnsAsync(200);
+
+        var ex = await Assert.ThrowsAsync<ForecastException>(() =>
+            CreateService(dailyCallLimit: 200).GetForecastAsync(id, false, CancellationToken.None));
+
+        Assert.Equal(429, ex.StatusCode);
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // Admin'in "Yeniden analiz et"i (refresh + freshInputs) günlük sınırdan etkilenmez.
+    [Fact]
+    public async Task GetForecastAsync_DailyCallLimitReached_AdminReanalysisStillRuns()
+    {
+        const int id = 9204;
+        SetupMatch(id);
+        SetupAi(ValidAiJson);
+        _mockUsage.Setup(u => u.CallsTodayAsync(It.IsAny<CancellationToken>())).ReturnsAsync(200);
+
+        await CreateService(dailyCallLimit: 200).GetForecastAsync(id, true, CancellationToken.None, freshInputs: true);
+
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // "Yeniden analiz et" (refresh + freshInputs): maçın önbellekteki girdileri (eksik oyuncu raporu, kadro, oranlar) silinir, tahmin yeniden toplanan verilerle üretilir.
+    [Fact]
+    public async Task GetForecastAsync_RefreshWithFreshInputs_ClearsCachedMatchInputs()
+    {
+        const int id = 9201;
+        SetupMatch(id);
+        SetupAi(ValidAiJson);
+        await _cache.SetAsync(CacheKeys.AbsencesMatchDay(id), "eski", TimeSpan.FromMinutes(5));
+        await _cache.SetAsync(CacheKeys.Lineups(id), "eski", TimeSpan.FromMinutes(5));
+
+        await CreateService().GetForecastAsync(id, true, CancellationToken.None, freshInputs: true);
+
+        Assert.False(await _cache.ExistsAsync(CacheKeys.AbsencesMatchDay(id)));
+        Assert.False(await _cache.ExistsAsync(CacheKeys.Lineups(id)));
+    }
+
+    // Maç öncesi yenileme (refresh, freshInputs yok) yalnızca tahmini yeniler; önbellekteki girdilere dokunmaz.
+    [Fact]
+    public async Task GetForecastAsync_RefreshWithoutFreshInputs_KeepsCachedMatchInputs()
+    {
+        const int id = 9202;
+        SetupMatch(id);
+        SetupAi(ValidAiJson);
+        await _cache.SetAsync(CacheKeys.Lineups(id), "eski", TimeSpan.FromMinutes(5));
+
+        await CreateService().GetForecastAsync(id, true, CancellationToken.None);
+
+        Assert.True(await _cache.ExistsAsync(CacheKeys.Lineups(id)));
+    }
 
     // Maç kilidi başka bir API örneğindeyse (Redis kilidi) üretim beklenir; o örnek tahmini yazınca AI çağrılmadan okunur.
     [Fact]

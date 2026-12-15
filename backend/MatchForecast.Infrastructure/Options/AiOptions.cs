@@ -9,11 +9,18 @@ public sealed class AiOptions
     public int MaxTokens { get; set; } = 8000;
     public int CacheMinutes { get; set; } = 1440;
 
+    /*
+     * Günlük AI çağrı sınırı (İstanbul takvim günü; araştırma + tahmin + ikinci yarı, başarısızlar dahil; ai_usages satır sayısı). 0 = sınırsız.
+     * Dolunca yeni analiz üretilmez (gece işi, maç öncesi yenileme ve kullanıcı isteği); hazır tahminler görünmeye devam eder. Admin'in "Yeniden analiz et"i sınırdan etkilenmez.
+     * Yumuşak sınır: aynı anda çalışan birkaç çağrı sınırı biraz aşabilir. Önerilen: gece işi (en çok 40 maç x 2 çağrı) + maç öncesi yenileme (40 x 2) + kullanıcı / yedek payı = 200.
+     */
+    public int DailyCallLimit { get; set; }
+
     // Sondaki "/" zorunlu: HttpClient göreli yolu bu adrese ekler.
     public AiProviderOptions Gemini { get; set; } = new()
     {
         BaseUrl = "https://generativelanguage.googleapis.com/v1beta/",
-        Model = "gemini-3.6-flash"
+        Model = "gemini-3.1-flash-lite"
     };
 
     public AiProviderOptions Claude { get; set; } = new()

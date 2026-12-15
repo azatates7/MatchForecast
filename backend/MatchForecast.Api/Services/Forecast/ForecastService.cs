@@ -163,10 +163,14 @@ public sealed class ForecastService(
     /// Kullanıcı istekleri (maça tıklama, popüler maçlar, girişte ısıtma) için true: önbellekte yoksa veritabanındaki son tahmin döner; araştırma ve tahmin (Gemini) yalnızca maçın hiç tahmini yoksa çalışır.
     /// İşler (gece analizi, maç öncesi yenileme) false bırakır: önbellek düştüyse tahmin yeniden üretilir.
     /// </param>
+    /// <param name="freshInputs">
+    /// true ve refresh true ise maçın girdileri de önbellekten okunmaz (eksik oyuncu araması, kadro, oranlar, takım formu, puan durumu, hava): "Yeniden analiz et" butonu.
+    /// İşler false bırakır; onlar yalnızca tahmini (ve maç öncesi yenilemede eksik oyuncu aramasını) yeniler. Canlı akış anahtarlarına (istatistik, olaylar, oyuncu puanları) dokunulmaz.
+    /// </param>
     /// <returns>Tahmin (hakem fotoğrafı eklenmiş)</returns>
     public async Task<ForecastResult> GetForecastAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy = null,
-        bool useSaved = false) =>
-        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved), ct);
+        bool useSaved = false, bool freshInputs = false) =>
+        await WithRefereePhotoAsync(await GetForecastCoreAsync(fixtureId, refresh, ct, initiatedBy, useSaved, freshInputs), ct);
 
     /*
      * Hakem fotoğrafı gösterilirken eklenir (önbellekteki / kayıttaki tahmine yazılmaz): eski tahminlerde de görünür ve Wikidata sonucu ayrı önbellekte tutulduğu için hakem başına ayda en fazla birkaç istek yapılır. Fail-open.
@@ -184,7 +188,7 @@ public sealed class ForecastService(
     }
 
     private async Task<ForecastResult> GetForecastCoreAsync(int fixtureId, bool refresh, CancellationToken ct, string? initiatedBy,
-        bool useSaved)
+        bool useSaved, bool freshInputs)
     {
         /*
          * Sonucun biçimi ya da prompt'un içeriği değişince sürüm artırılır; eski anahtarlı kayıtlar yok sayılır, süreleri dolunca silinir.
@@ -226,7 +230,12 @@ public sealed class ForecastService(
                 }
             }
 
-            var generated = await GenerateAsync(fixtureId, key, ct, initiatedBy);
+            // Kilit alındıktan sonra silinir: aynı maçı aynı anda üreten başka bir istek silinen girdileri geri yazmasın.
+            var evictInputs = refresh && freshInputs;
+            if (evictInputs)
+                await EvictMatchInputsAsync(fixtureId);
+
+            var generated = await GenerateAsync(fixtureId, key, ct, initiatedBy, evictInputs);
             AppMetrics.ForecastServed(AppMetrics.Generated);
 
             return generated;
@@ -317,6 +326,79 @@ public sealed class ForecastService(
     // Ana sayfa (öne çıkan maçlar): önbellekteki ya da kayıtlı tahmin (olasılıklar, yayıncı). AI çağrılmaz; tahmin yoksa null.
     public async Task<ForecastResult?> GetStoredForecastAsync(int fixtureId, CancellationToken ct) =>
         await cache.GetAsync<ForecastResult>(CacheKey(fixtureId)) ?? await LoadSavedAsync(fixtureId, ct);
+
+    /*
+     * Günlük AI çağrı sınırına (Ai:DailyCallLimit; 0 = sınırsız) ulaşıldı mı: bugün ai_usages'a yazılan çağrı sayısı (araştırma + tahmin + ikinci yarı, başarısızlar dahil).
+     * Sayı veritabanından okunur (paneldeki "Çağrı" ile aynı; Redis sıfırlansa da kaybolmaz). Okunamazsa sınır yok sayılır (fail-open).
+     */
+    public async Task<bool> DailyCallLimitReachedAsync(CancellationToken ct)
+    {
+        var limit = aiOptions.Value.DailyCallLimit;
+        if (limit <= 0)
+            return false;
+
+        try
+        {
+            return await usageStore.CallsTodayAsync(ct) >= limit;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Today's AI call count could not be read; continuing without the daily limit.");
+
+            return false;
+        }
+    }
+
+    /*
+     * "Yeniden analiz et" için: maça ait önbellek girdileri silinir; bir sonraki toplama API-Football'dan ve Gemini araştırmasından taze gelir.
+     * Silinen: maç, oranlar, resmi kadro, sakatlık listesi, eksik oyuncu raporları (ön bilgi ve maç günü). Canlı akış anahtarları (istatistik, olaylar, oyuncu puanları) ve tahmin anahtarı bırakılır.
+     * Silme başarısız olursa (Redis hatası) eski girdilerle devam edilir (fail-open).
+     */
+    private async Task EvictMatchInputsAsync(int fixtureId) =>
+        await RemoveKeysAsync([
+            CacheKeys.Fixture(fixtureId),
+            CacheKeys.Odds(fixtureId),
+            CacheKeys.Lineups(fixtureId),
+            CacheKeys.Injuries(fixtureId),
+            CacheKeys.AbsencesPreliminary(fixtureId),
+            CacheKeys.AbsencesMatchDay(fixtureId)
+        ]);
+
+    // Maçtan sonra bilinen takım ve lig düzeyindeki girdiler: form, sıradaki maçlar, kadro, teknik direktör, sezon istatistikleri, puan durumu, hakem için sezon maçları, hava.
+    private async Task EvictTeamInputsAsync(MatchSummary match)
+    {
+        var keys = new List<string> { CacheKeys.Weather(match.Id, match.Kickoff) };
+        foreach (var teamId in new[] { match.HomeTeamId, match.AwayTeamId }.OfType<int>())
+        {
+            keys.Add(CacheKeys.TeamRecent(teamId));
+            keys.Add(CacheKeys.TeamNext(teamId));
+            keys.Add(CacheKeys.Squad(teamId));
+            keys.Add(CacheKeys.Coach(teamId));
+            if (match.Season is { } season)
+                keys.Add(CacheKeys.PlayerSeasonStats(teamId, season));
+        }
+
+        if (match.LeagueId is { } leagueId && match.Season is { } leagueSeason)
+        {
+            keys.Add(CacheKeys.Standings(leagueId, leagueSeason));
+            keys.Add(CacheKeys.SeasonFixtures(leagueId, leagueSeason));
+        }
+
+        await RemoveKeysAsync(keys);
+    }
+
+    private async Task RemoveKeysAsync(IEnumerable<string> keys)
+    {
+        try
+        {
+            foreach (var key in keys)
+                await cache.RemoveAsync(key);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Cached inputs could not be cleared for re-analysis; continuing with the cached ones.");
+        }
+    }
 
     // Veritabanındaki son tahmin (önbellekten düşmüşse); okunamazsa null (fail-open).
     private async Task<ForecastResult?> LoadSavedAsync(int fixtureId, CancellationToken ct)
@@ -566,7 +648,7 @@ public sealed class ForecastService(
         return cached;
     }
 
-    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct, string? initiatedBy)
+    private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, CancellationToken ct, string? initiatedBy, bool evictInputs = false)
     {
         var match = await odds.GetMatchAsync(fixtureId, ct);
         if (match is null)
@@ -578,6 +660,17 @@ public sealed class ForecastService(
         // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta Gemini ve arama hiç çağrılmaz.
         if (ClosedReason(match, _clock.GetLocalNow()) is { } reason)
             throw Closed(match, reason);
+
+        // Günlük AI çağrı sınırı (Ai:DailyCallLimit): dolunca yeni analiz üretilmez. Admin'in "Yeniden analiz et"i (evictInputs) sınırdan etkilenmez.
+        if (!evictInputs && await DailyCallLimitReachedAsync(ct))
+            throw new ForecastException(
+                Lang.T("Bugünkü AI analiz kapasitesi doldu. Hazır tahminler görünmeye devam eder; yeni analizler yarın açılır.",
+                    "Today's AI analysis capacity has been reached. Ready forecasts remain available; new analyses open tomorrow."),
+                StatusCodes.Status429TooManyRequests);
+
+        // "Yeniden analiz et": takım ve lig düzeyindeki girdiler de (form, sıradaki maçlar, kadro, puan durumu, hava) yeniden toplanır.
+        if (evictInputs)
+            await EvictTeamInputsAsync(match);
 
         /*
          * Birbirinden bağımsız veriler aynı anda istenir (hepsi fail-open: hata olursa o bilgi olmadan devam edilir). En uzunu Gemini araştırmasıdır (web araması); diğerleri onun süresi içinde biter. AI çağrısı yalnızca prompt'a girenleri bekler (araştırma + form, resmi 11, hava); teknik direktör ve piyasa oranları AI çalışırken tamamlanır.

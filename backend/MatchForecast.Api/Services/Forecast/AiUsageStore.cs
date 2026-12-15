@@ -27,6 +27,11 @@ public interface IAiUsageStore
     /// Bu ay (İstanbul takvimi) yapılan Google araması sorgusu sayısı (Absences:MonthlySearchLimit için).
     /// </summary>
     Task<int> SearchQueriesThisMonthAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil (Ai:DailyCallLimit için).
+    /// </summary>
+    Task<int> CallsTodayAsync(CancellationToken ct);
 }
 
 public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions,
@@ -112,6 +117,13 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
         var now = _clock.GetLocalNow().DateTime;
 
         return SearchQueriesSinceAsync(new DateTime(now.Year, now.Month, 1), ct);
+    }
+
+    public Task<int> CallsTodayAsync(CancellationToken ct)
+    {
+        var today = _clock.GetLocalNow().DateTime.Date;
+
+        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today, ct);
     }
 
     private Task<int> SearchQueriesSinceAsync(DateTime from, CancellationToken ct) =>

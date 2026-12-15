@@ -13,12 +13,30 @@ public class DailyForecastJobTests
     private static readonly DateOnly Today = new(2026, 11, 30);
     private static readonly int[] ExpectedDomesticIds = [6, 2, 3, 1];
     private static readonly int[] ExpectedCarriedOverIds = [1, 2, 4];
+    private static readonly int[] ExpectedCappedIds = [1, 2, 3];
 
     private static MatchSummary Match(int id, string league, string country, double hour = 20, string status = "NS") =>
         new(id, Day.AddHours(hour), league, country, $"Ev {id}", $"Dep {id}", status);
 
     private static MatchSummary TeamMatch(int id, string league, int homeId, int awayId, double hour = 20) =>
         Match(id, league, "Spain", hour) with { HomeTeamId = homeId, AwayTeamId = awayId };
+
+    // Günlük üst sınır (DailyForecast:MaxMatches): kontenjansız Süper Lig maçları önce kalır, popüler lig maçları lig sırasıyla sonra; sınırı aşan son maç alınmaz.
+    [Fact]
+    public void SelectTargets_MaxMatches_KeepsSuperLigFirstThenPopularLeagues()
+    {
+        var all = new[]
+        {
+            Match(1, "Süper Lig", "Turkey", hour: 19),
+            Match(2, "Süper Lig", "Turkey", hour: 21),
+            Match(3, "Premier League", "England", hour: 18),
+            Match(4, "Premier League", "England", hour: 20),
+        };
+
+        var targets = DailyForecastJob.SelectTargets(all, Today, popularCount: 10, maxMatches: 3);
+
+        Assert.Equal(ExpectedCappedIds, targets.Select(m => m.Id));
+    }
 
     // Kayıtlı seçim okunurken: PopularLeagues'te olmayan lig ve listeden çıkarılan popüler takımın maçı düşer.
     [Fact]
