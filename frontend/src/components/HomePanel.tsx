@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { getAccuracyRecent, getAccuracySummary } from '../api'
-import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../Home'
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
-import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
+import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
  * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
@@ -249,14 +249,7 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
       <p className="home-hint">{t('home.accuracyMeta', { days: summary.days, picks: summary.picks.toLocaleString(locale) })}</p>
       <div className="home-accuracy-main">
         <span className="home-accuracy-rate">{pct(rate)}</span>
-        {path && (
-          <figure className="home-accuracy-trend">
-            <svg viewBox={`-3 -3 ${TREND_W + 6} ${TREND_H + 6}`} role="img" aria-label={t('home.accuracyTrendAria', { days, values })}>
-              <path d={path} />
-            </svg>
-            <figcaption>{t('home.accuracyTrend', { days })}</figcaption>
-          </figure>
-        )}
+        {path && <AccuracyTrend daily={summary.daily ?? []} path={path} ariaLabel={t('home.accuracyTrendAria', { days, values })} caption={t('home.accuracyTrend', { days })} />}
       </div>
       {summary.resultAccuracy != null && (
         <p className="home-accuracy-result">
@@ -272,6 +265,82 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
         <p className="home-hint">{t('home.accuracyCalibration', { from: cal.from, to: cal.to, rate: pct(Math.round(cal.hitRate)) })}</p>
       )}
     </section>
+  )
+}
+
+/*
+ * İsabet kartındaki günlük çizgi ve değer ipucu: fare, dokunma veya ←/→ tuşlarıyla gezilen günün noktası işaretlenir, balonda tarih ve tek ondalıklı oran (%72,6) görünür.
+ * Konum, SVG'nin ekran dönüşümüyle (getScreenCTM) hesaplanır; kutu oranı değişse de en yakın gün doğru seçilir. Tüm değerler aria etiketinde de bulunur, balon yalnızca görsel ipucudur.
+ */
+function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay[]; path: string; ariaLabel: string; caption: string }) {
+  const { t, locale, lang } = useI18n()
+  const points = useMemo(() => trendPoints(daily, TREND_W, TREND_H), [daily])
+  const figRef = useRef<HTMLElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [tip, setTip] = useState<{ index: number; left: number } | null>(null)
+
+  // Dokunmayla açılan balon, çizginin dışına dokununca kapanır (fare ayrılınca zaten kapanır).
+  useEffect(() => {
+    if (!tip) return
+    const close = (e: PointerEvent) => { if (!figRef.current?.contains(e.target as Node)) setTip(null) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [tip])
+
+  const show = (index: number) => {
+    const svg = svgRef.current
+    const fig = figRef.current
+    const ctm = svg?.getScreenCTM()
+    const p = points[index]
+    if (!svg || !fig || !ctm || !p) return
+    const pt = svg.createSVGPoint()
+    pt.x = p.x
+    pt.y = p.y ?? TREND_H
+    const rect = fig.getBoundingClientRect()
+    // Balon kartın dışına taşmasın: yarı genişliği kadar içeride tutulur.
+    setTip({ index, left: Math.min(Math.max(pt.matrixTransform(ctm).x - rect.left, 80), Math.max(80, rect.width - 80)) })
+  }
+
+  const showAt = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current
+    const ctm = svg?.getScreenCTM()
+    if (!svg || !ctm || points.length < 2) return
+    const pt = svg.createSVGPoint()
+    pt.x = e.clientX
+    pt.y = e.clientY
+    const x = pt.matrixTransform(ctm.inverse()).x
+    show(Math.min(points.length - 1, Math.max(0, Math.round(x / (TREND_W / (points.length - 1))))))
+  }
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const last = points.length - 1
+    const current = tip?.index ?? last
+    const next = e.key === 'ArrowLeft' ? current - 1 : e.key === 'ArrowRight' ? current + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? last : null
+    if (e.key === 'Escape') setTip(null)
+    if (next === null) return
+    e.preventDefault()
+    show(Math.min(last, Math.max(0, next)))
+  }
+
+  const point = tip ? points[tip.index] : undefined
+  const date = point ? new Date(`${point.day.date}T00:00:00`).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' }) : ''
+
+  return (
+    <figure className="home-accuracy-trend" ref={figRef} tabIndex={0} onKeyDown={onKeyDown} onFocus={() => { if (!tip) show(points.length - 1) }} onBlur={() => setTip(null)}>
+      <svg ref={svgRef} viewBox={`-3 -3 ${TREND_W + 6} ${TREND_H + 6}`} role="img" aria-label={ariaLabel}
+        onPointerMove={showAt} onPointerDown={showAt} onPointerLeave={e => { if (e.pointerType === 'mouse') setTip(null) }}>
+        <path d={path} />
+        {point && point.y !== null && <circle className="home-accuracy-dot" cx={point.x} cy={point.y} r={3} />}
+      </svg>
+      {point && tip && (
+        <div className="home-accuracy-tip" style={{ left: tip.left }} aria-hidden="true">
+          {point.day.hitRate == null
+            ? t('home.accuracyTipFew', { date, picks: point.day.picks })
+            : t('home.accuracyTip', { date, rate: rateText(point.day.hitRate, locale, lang), hits: point.day.hits, picks: point.day.picks })}
+        </div>
+      )}
+      <figcaption>{caption}</figcaption>
+    </figure>
   )
 }
 

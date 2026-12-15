@@ -91,12 +91,8 @@ export const accuracyRate = (s: AccuracySummary | null): number | null =>
  */
 export function trendPath(daily: AccuracyDay[] | null | undefined, width: number, height: number): string | null {
   const days = daily ?? []
-  const values = days.map(d => d.hitRate).filter((v): v is number => v != null)
-  if (values.length < 2 || days.length < 2) return null
-  const pad = Math.max(0, 20 - (Math.max(...values) - Math.min(...values))) / 2 + 2
-  const lo = Math.max(0, Math.min(...values) - pad)
-  const hi = Math.min(100, Math.max(...values) + pad)
-  const step = width / (days.length - 1)
+  const scale = trendScale(days, width)
+  if (!scale) return null
   let path = ''
   let pen = false
   days.forEach((d, i) => {
@@ -104,12 +100,47 @@ export function trendPath(daily: AccuracyDay[] | null | undefined, width: number
       pen = false
       return
     }
-    const x = Math.round(i * step * 10) / 10
-    const y = Math.round((height - ((d.hitRate - lo) / (hi - lo)) * height) * 10) / 10
+    const x = Math.round(i * scale.step * 10) / 10
+    const y = trendY(d.hitRate, scale, height)
     path += pen ? `L${x} ${y}` : `M${x} ${y}h0`
     pen = true
   })
   return path
+}
+
+// Çizginin ortak ölçeği: dikey pencere (lo–hi) verinin aralığından, yatay adım gün sayısından gelir. Oranlı gün 2'den azsa null.
+interface TrendScale { lo: number; hi: number; step: number }
+
+function trendScale(days: AccuracyDay[], width: number): TrendScale | null {
+  const values = days.map(d => d.hitRate).filter((v): v is number => v != null)
+  if (values.length < 2 || days.length < 2) return null
+  const pad = Math.max(0, 20 - (Math.max(...values) - Math.min(...values))) / 2 + 2
+  return { lo: Math.max(0, Math.min(...values) - pad), hi: Math.min(100, Math.max(...values) + pad), step: width / (days.length - 1) }
+}
+
+const trendY = (hitRate: number, scale: TrendScale, height: number) =>
+  Math.round((height - ((hitRate - scale.lo) / (scale.hi - scale.lo)) * height) * 10) / 10
+
+/** Çizgi üzerindeki bir günün noktası (isabet kartındaki ipucu ve işaret için); y: oranı olmayan (az tahminli) günde null. */
+export interface TrendPoint { index: number; x: number; y: number | null; day: AccuracyDay }
+
+/* trendPath ile aynı ölçek ve koordinatlar (SVG kutusunda): fareyle gezilen gün, çizgideki noktasıyla birebir eşleşir. Çizgi gösterilmiyorsa (trendPath null) boş dizi. */
+export function trendPoints(daily: AccuracyDay[] | null | undefined, width: number, height: number): TrendPoint[] {
+  const days = daily ?? []
+  const scale = trendScale(days, width)
+  if (!scale) return []
+  return days.map((day, index) => ({
+    index,
+    x: Math.round(index * scale.step * 10) / 10,
+    y: day.hitRate == null ? null : trendY(day.hitRate, scale, height),
+    day
+  }))
+}
+
+// Tek ondalıklı oran: 72.6 → "%72,6" (tr) / "72.6%" (en); ipucunda yuvarlanmamış günlük değer görünsün diye.
+export function rateText(value: number, locale: string, lang: string): string {
+  const n = value.toLocaleString(locale, { maximumFractionDigits: 1 })
+  return lang === 'en' ? `${n}%` : `%${n}`
 }
 
 // Bitmiş maç kartındaki halka: tutan / değerlendirilen oranı kadar dolu çevre (stroke-dasharray, r yarıçaplı daire).

@@ -1093,6 +1093,11 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .security-codes code { display: block; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; text-align: center; letter-spacing: 0.08em; }
 .admin-table .usage-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .usage-range { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* AI kullanımı: çalışma satırındaki Toplu / Tekil etiketi ve güne göre özetin açılır başlığı */
+.usage-kind { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.usage-kind.is-batch { color: var(--pitch); border-color: var(--pitch); }
+.usage-daily { margin: 1rem 0; }
+.usage-daily > summary { cursor: pointer; margin-bottom: 0.5rem; font-weight: 600; }
 .usage-range select {
   padding: 0.35rem 0.6rem;
   background: var(--surface);
@@ -1614,6 +1619,19 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .home-accuracy-trend svg { display: block; width: 100%; max-width: 14rem; height: 3rem; }
 .home-accuracy-trend path { fill: none; stroke: var(--pitch); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .home-accuracy-trend figcaption { font-size: 0.75rem; color: var(--muted); }
+/* İsabet çizgisi: fare / dokunma / ok tuşlarıyla gezilen günün noktası ve değer balonu. */
+.home-accuracy-trend { position: relative; border-radius: 6px; }
+.home-accuracy-trend svg { touch-action: pan-y; cursor: crosshair; }
+.home-accuracy-trend:focus-visible { outline: 2px solid var(--pitch); outline-offset: 2px; }
+.home-accuracy-dot { fill: var(--pitch); stroke: var(--surface); stroke-width: 1.5; pointer-events: none; }
+.home-accuracy-tip {
+  position: absolute; top: 0; z-index: 2;
+  transform: translate(-50%, -100%);
+  padding: 0.2rem 0.5rem;
+  background: var(--ink); color: var(--surface);
+  border-radius: 6px; font-size: 0.78rem; white-space: nowrap;
+  pointer-events: none;
+}
 .home-accuracy-result { margin: 0; font-size: 0.9rem; }
 .home-accuracy-result b { font-weight: 700; color: var(--pitch); }
 .home-accuracy-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }

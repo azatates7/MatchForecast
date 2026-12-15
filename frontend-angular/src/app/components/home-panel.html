@@ -219,10 +219,17 @@
         <div class="home-accuracy-main">
           <span class="home-accuracy-rate">{{ i18n.pct(rate()!) }}</span>
           @if (trend(); as path) {
-            <figure class="home-accuracy-trend">
-              <svg [attr.viewBox]="'-3 -3 ' + (trendW + 6) + ' ' + (trendH + 6)" role="img" [attr.aria-label]="trendAria()">
+            <figure class="home-accuracy-trend" #trendFig tabindex="0" (keydown)="trendKey($event, trendSvg, trendFig)" (focus)="trendFocus(trendSvg, trendFig)" (blur)="trendHide()">
+              <svg #trendSvg [attr.viewBox]="'-3 -3 ' + (trendW + 6) + ' ' + (trendH + 6)" role="img" [attr.aria-label]="trendAria()"
+                (pointermove)="trendMove($event, trendSvg, trendFig)" (pointerdown)="trendMove($event, trendSvg, trendFig)" (pointerleave)="trendHide($event)">
                 <path [attr.d]="path" />
+                @if (trendDot(); as dot) {
+                  <circle class="home-accuracy-dot" [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" />
+                }
               </svg>
+              @if (trendTip(); as tip) {
+                <div class="home-accuracy-tip" aria-hidden="true" [style.left.px]="tip.left">{{ tip.text }}</div>
+              }
               <figcaption>{{ i18n.t('home.accuracyTrend', { days: trendDays() }) }}</figcaption>
             </figure>
           }

@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { getAiUsage } from '../../api'
-import type { AiUsagePurpose, AiUsageReport, AiUsageSearchMonth, ApiFootballQuota, ApiFootballRequests } from '../../types'
+import type { AiUsagePurpose, AiUsageReport, AiUsageRun, AiUsageSearchMonth, ApiFootballQuota, ApiFootballRequests } from '../../types'
 import type { MessageKey } from '../../i18n/messages'
 
 const RANGES = [7, 30, 90] as const
+// Çalışmalar tablosunun sayfa boyu ("Son değerlendirilen maçlar" gibi 10'ar satır; liste istemcide sayfalanır).
+const RUNS_PAGE_SIZE = 10
 
 const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
   Forecast: 'admin.usage.purpose.Forecast',
-  Absences: 'admin.usage.purpose.Absences'
+  Absences: 'admin.usage.purpose.Absences',
+  SecondHalf: 'admin.usage.purpose.SecondHalf'
 }
 
 /*
@@ -143,6 +146,94 @@ function ApiFootballRequestsSection({ data }: { data: ApiFootballRequests }) {
   )
 }
 
+/*
+ * Çalışmalar: art arda AI çağrıları zaman aralığıyla tek satırda (backend AiUsageRuns). Birden çok çağrı "Toplu" (başlangıç – bitiş ve toplam süre), tek çağrı "Tekil" (istek zamanı ve çağrı süresi) görünür. Aynı iş araya giren uzun bir beklemeyle birkaç satıra bölünebilir.
+ */
+function RunsTable({ runs }: { runs: AiUsageRun[] }) {
+  const { t, locale } = useI18n()
+  const [page, setPage] = useState(0)
+  // Dönem değişince / yenilenince ilk sayfaya dön.
+  useEffect(() => { setPage(0) }, [runs])
+  const pages = Math.max(1, Math.ceil(runs.length / RUNS_PAGE_SIZE))
+  const visible = runs.slice(page * RUNS_PAGE_SIZE, (page + 1) * RUNS_PAGE_SIZE)
+  const num = (n: number) => n.toLocaleString(locale)
+  const usd = (n: number) => {
+    const digits = n === 0 ? 2 : 4
+    return n.toLocaleString(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits })
+  }
+  const day = (d: Date) => d.toLocaleDateString(locale)
+  const clock = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  // Tekil: istek zamanı. Toplu: başlangıç – bitiş; farklı günlere sarkarsa bitişe de tarih eklenir.
+  const range = (r: AiUsageRun) => {
+    const start = new Date(r.start)
+    const end = new Date(r.end)
+    if (r.calls === 1) return `${day(start)} ${clock(start)}`
+    return day(start) === day(end) ? `${day(start)} ${clock(start)} – ${clock(end)}` : `${day(start)} ${clock(start)} – ${day(end)} ${clock(end)}`
+  }
+  const duration = (ms: number) => {
+    const total = Math.round(ms / 1000)
+    if (total >= 3600) return t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
+    if (total >= 60) return t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 })
+    return t('admin.usage.dur.s', { s: total })
+  }
+  return (
+    <section className="usage-runs">
+      <h3 className="section-title">{t('admin.usage.runs.title')}</h3>
+      <p className="admin-hint">{t('admin.usage.runs.note')}</p>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>{t('admin.usage.col.time')}</th>
+              <th className="usage-num">{t('admin.usage.col.elapsed')}</th>
+              <th>{t('admin.usage.col.purpose')}</th>
+              <th>{t('admin.usage.col.model')}</th>
+              <th className="usage-num">{t('admin.usage.col.fixtures')}</th>
+              <th className="usage-num">{t('admin.usage.calls')}</th>
+              <th className="usage-num">{t('admin.usage.failures')}</th>
+              <th className="usage-num">{t('admin.usage.inputTokens')}</th>
+              <th className="usage-num">{t('admin.usage.outputTokens')}</th>
+              <th className="usage-num">{t('admin.usage.searches')}</th>
+              <th className="usage-num">{t('admin.usage.cost')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(r => (
+              <tr key={`${r.start}|${r.purpose}|${r.provider}|${r.model}`}>
+                <td className="admin-nowrap">{range(r)}</td>
+                <td className="usage-num">{duration(r.elapsedMs)}</td>
+                <td className="admin-nowrap">
+                  {PURPOSE_LABEL[r.purpose] ? t(PURPOSE_LABEL[r.purpose]) : r.purpose}
+                  <span className={`usage-kind${r.calls > 1 ? ' is-batch' : ''}`}>{t(r.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single')}</span>
+                </td>
+                <td className="admin-nowrap">{r.model}<div className="admin-sub">{r.provider}</div></td>
+                <td className="usage-num">{num(r.fixtures)}</td>
+                <td className="usage-num">{num(r.calls)}</td>
+                <td className="usage-num">{num(r.failures)}</td>
+                <td className="usage-num">{num(r.inputTokens)}</td>
+                <td className="usage-num">{num(r.outputTokens)}</td>
+                <td className="usage-num">{num(r.searchQueries)}</td>
+                <td className="usage-num">{usd(r.estimatedCostUsd)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <nav className="pager" aria-label={t('accuracy.pagerAria')}>
+          {page > 0
+            ? <button type="button" className="pager-btn" onClick={() => setPage(page - 1)}>‹ {t('accuracy.prev')}</button>
+            : <span />}
+          <span className="pager-page">{t('accuracy.page', { n: page + 1 })} / {pages}</span>
+          {page < pages - 1
+            ? <button type="button" className="pager-btn" onClick={() => setPage(page + 1)}>{t('accuracy.next')} ›</button>
+            : <span />}
+        </nav>
+      )}
+    </section>
+  )
+}
+
 export default function UsageTab() {
   const { t, locale } = useI18n()
   const [days, setDays] = useState<number>(30)
@@ -200,40 +291,46 @@ export default function UsageTab() {
           </dl>
 
           {report.daily.length === 0 ? <p className="admin-placeholder">{t('admin.usage.empty')}</p> : (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{t('admin.usage.col.date')}</th>
-                    <th>{t('admin.usage.col.purpose')}</th>
-                    <th>{t('admin.usage.col.provider')}</th>
-                    <th>{t('admin.usage.col.model')}</th>
-                    <th className="usage-num">{t('admin.usage.calls')}</th>
-                    <th className="usage-num">{t('admin.usage.failures')}</th>
-                    <th className="usage-num">{t('admin.usage.inputTokens')}</th>
-                    <th className="usage-num">{t('admin.usage.outputTokens')}</th>
-                    <th className="usage-num">{t('admin.usage.searches')}</th>
-                    <th className="usage-num">{t('admin.usage.cost')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.daily.map(d => (
-                    <tr key={`${d.date}|${d.purpose}|${d.provider}|${d.model}`}>
-                      <td className="admin-nowrap">{date(d.date)}</td>
-                      <td>{PURPOSE_LABEL[d.purpose] ? t(PURPOSE_LABEL[d.purpose]) : d.purpose}</td>
-                      <td>{d.provider}</td>
-                      <td className="admin-nowrap">{d.model}</td>
-                      <td className="usage-num">{num(d.calls)}</td>
-                      <td className="usage-num">{num(d.failures)}</td>
-                      <td className="usage-num">{num(d.inputTokens)}</td>
-                      <td className="usage-num">{num(d.outputTokens)}</td>
-                      <td className="usage-num">{num(d.searchQueries)}</td>
-                      <td className="usage-num">{usd(d.estimatedCostUsd)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <RunsTable runs={report.runs ?? []} />
+              <details className="usage-daily">
+                <summary>{t('admin.usage.daily.title')}</summary>
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>{t('admin.usage.col.date')}</th>
+                        <th>{t('admin.usage.col.purpose')}</th>
+                        <th>{t('admin.usage.col.provider')}</th>
+                        <th>{t('admin.usage.col.model')}</th>
+                        <th className="usage-num">{t('admin.usage.calls')}</th>
+                        <th className="usage-num">{t('admin.usage.failures')}</th>
+                        <th className="usage-num">{t('admin.usage.inputTokens')}</th>
+                        <th className="usage-num">{t('admin.usage.outputTokens')}</th>
+                        <th className="usage-num">{t('admin.usage.searches')}</th>
+                        <th className="usage-num">{t('admin.usage.cost')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.daily.map(d => (
+                        <tr key={`${d.date}|${d.purpose}|${d.provider}|${d.model}`}>
+                          <td className="admin-nowrap">{date(d.date)}</td>
+                          <td>{PURPOSE_LABEL[d.purpose] ? t(PURPOSE_LABEL[d.purpose]) : d.purpose}</td>
+                          <td>{d.provider}</td>
+                          <td className="admin-nowrap">{d.model}</td>
+                          <td className="usage-num">{num(d.calls)}</td>
+                          <td className="usage-num">{num(d.failures)}</td>
+                          <td className="usage-num">{num(d.inputTokens)}</td>
+                          <td className="usage-num">{num(d.outputTokens)}</td>
+                          <td className="usage-num">{num(d.searchQueries)}</td>
+                          <td className="usage-num">{usd(d.estimatedCostUsd)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </>
           )}
 
           {report.apiFootballRequests && <ApiFootballRequestsSection data={report.apiFootballRequests} />}

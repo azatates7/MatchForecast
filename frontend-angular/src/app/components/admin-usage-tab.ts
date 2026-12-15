@@ -1,12 +1,13 @@
 import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAiUsage } from '../core/api';
-import type { AiUsagePurpose, AiUsageReport, AiUsageSearchMonth, ApiFootballQuota } from '../core/types';
+import type { AiUsagePurpose, AiUsageReport, AiUsageRun, AiUsageSearchMonth, ApiFootballQuota } from '../core/types';
 import type { MessageKey } from '../core/i18n/messages';
 
 const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
   Forecast: 'admin.usage.purpose.Forecast',
   Absences: 'admin.usage.purpose.Absences',
+  SecondHalf: 'admin.usage.purpose.SecondHalf',
 };
 
 /*
@@ -21,6 +22,9 @@ export class UsageTab implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly ranges = [7, 30, 90] as const;
 
+  // Çalışmalar tablosu 10'ar satır sayfalanır (React: RunsTable); dönem değişince / yenilenince ilk sayfaya dönülür.
+  protected readonly runsPageSize = 10;
+  protected readonly runsPage = signal(0);
   protected readonly days = signal(30);
   protected readonly report = signal<AiUsageReport | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
@@ -36,6 +40,7 @@ export class UsageTab implements OnInit {
 
   protected async reload() {
     this.state.set({ loading: true });
+    this.runsPage.set(0);
     try {
       this.report.set(await getAiUsage(this.days()));
       this.state.set({ loading: false });
@@ -88,5 +93,33 @@ export class UsageTab implements OnInit {
 
   protected seconds(ms: number): string {
     return this.num(Math.round(ms / 100) / 10);
+  }
+
+  /*
+   * Çalışma satırları (React: UsageTab RunsTable). Tekil: istek zamanı; toplu: başlangıç – bitiş, farklı günlere sarkarsa bitişe de tarih eklenir.
+   */
+  protected runRange(r: AiUsageRun): string {
+    const locale = this.i18n.locale();
+    const start = new Date(r.start);
+    const end = new Date(r.end);
+    const day = (d: Date) => d.toLocaleDateString(locale);
+    const clock = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (r.calls === 1) return `${day(start)} ${clock(start)}`;
+    return day(start) === day(end) ? `${day(start)} ${clock(start)} – ${clock(end)}` : `${day(start)} ${clock(start)} – ${day(end)} ${clock(end)}`;
+  }
+
+  protected pagedRuns(runs: AiUsageRun[] | null | undefined): AiUsageRun[] {
+    return (runs ?? []).slice(this.runsPage() * this.runsPageSize, (this.runsPage() + 1) * this.runsPageSize);
+  }
+
+  protected runPages(runs: AiUsageRun[] | null | undefined): number {
+    return Math.max(1, Math.ceil((runs ?? []).length / this.runsPageSize));
+  }
+
+  protected duration(ms: number): string {
+    const total = Math.round(ms / 1000);
+    if (total >= 3600) return this.i18n.t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) });
+    if (total >= 60) return this.i18n.t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 });
+    return this.i18n.t('admin.usage.dur.s', { s: total });
   }
 }

@@ -1,6 +1,6 @@
 namespace MatchForecast.Models.Response;
 
-// GET /api/ai-usage: seçilen dönemin toplamları ve gün/amaç/sağlayıcı/model kırılımı (en yeni gün önce). Tarihler İstanbul saatidir.
+// GET /api/ai-usage: seçilen dönemin toplamları, gün/amaç/sağlayıcı/model kırılımı (en yeni gün önce) ve zaman aralıklı çalışmalar (Runs). Tarihler İstanbul saatidir.
 // Purpose: "Forecast" (tahmin üretimi) | "Absences" (eksik oyuncu araması). SearchQueries: Google araması sorgu sayısı.
 public sealed record AiUsageReportResponse(
     DateOnly From,
@@ -9,7 +9,8 @@ public sealed record AiUsageReportResponse(
     IReadOnlyList<AiUsageDailyResponse> Daily,
     AiUsageSearchMonthResponse SearchMonth,
     ApiFootballQuotaResponse? ApiFootball = null, // Henüz API-Football isteği yapılmadıysa null
-    ApiFootballRequestsResponse? ApiFootballRequests = null);
+    ApiFootballRequestsResponse? ApiFootballRequests = null,
+    IReadOnlyList<AiUsageRunResponse>? Runs = null); // Zaman aralıklı çalışmalar (en yeni önce); eski istemcilerde yok
 
 /*
  * Seçilen dönemdeki API-Football istekleri (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
@@ -62,3 +63,22 @@ public sealed record AiUsageDailyResponse(
     long OutputTokens,
     int SearchQueries,
     decimal EstimatedCostUsd);
+
+/// <summary>
+/// Art arda yapılan AI çağrılarının tek satırı (aynı tür + sağlayıcı + model; çağrılar arası en çok 10 dk). Calls = 1 ise tekil, &gt; 1 ise toplu çalışmadır.
+/// Start: ilk çağrının başladığı, End: son çağrının bittiği an (İstanbul ofsetli); ElapsedMs = End − Start. Fixtures: çağrılan farklı maç sayısı.
+/// </summary>
+public sealed record AiUsageRunResponse(
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string Purpose,
+    string Provider,
+    string Model,
+    int Calls,
+    int Failures,
+    int Fixtures,
+    long InputTokens,
+    long OutputTokens,
+    int SearchQueries,
+    decimal EstimatedCostUsd,
+    int ElapsedMs);

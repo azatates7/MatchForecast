@@ -532,7 +532,27 @@ export interface AiUsageDaily {
   estimatedCostUsd: number
 }
 
-export type AiUsagePurpose = 'Forecast' | 'Absences'
+export type AiUsagePurpose = 'Forecast' | 'Absences' | 'SecondHalf'
+
+/**
+ * Art arda yapılan AI çağrılarının tek satırı (aynı tür + sağlayıcı + model; çağrılar arası en çok 10 dk). calls 1 ise tekil, birden çoksa toplu çalışma.
+ * start: ilk çağrının başladığı, end: son çağrının bittiği an (ISO, İstanbul ofsetli); elapsedMs = end − start; fixtures: çağrılan farklı maç sayısı.
+ */
+export interface AiUsageRun {
+  start: string
+  end: string
+  purpose: AiUsagePurpose
+  provider: string
+  model: string
+  calls: number
+  failures: number
+  fixtures: number
+  inputTokens: number
+  outputTokens: number
+  searchQueries: number
+  estimatedCostUsd: number
+  elapsedMs: number
+}
 
 /** Bu ayın Google araması sayacı (dönemden bağımsız). limit 0 = sınırsız; used >= limit iken eksik oyuncu araması durur. */
 export interface AiUsageSearchMonth {
@@ -553,6 +573,8 @@ export interface AiUsageReport {
   to: string
   totals: AiUsageTotals
   daily: AiUsageDaily[]
+  /** Zaman aralıklı çalışmalar (en yeni önce, en çok 300); eski API'de yok */
+  runs?: AiUsageRun[] | null
   searchMonth: AiUsageSearchMonth
   /** Henüz API-Football isteği yapılmadıysa null */
   apiFootball: ApiFootballQuota | null

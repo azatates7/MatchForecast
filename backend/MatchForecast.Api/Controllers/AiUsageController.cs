@@ -1,5 +1,6 @@
 using MatchForecast.Common.Extensions;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Seed;
@@ -12,7 +13,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 namespace MatchForecast.Api.Controllers;
 
 /*
- * AI kullanım ve tahmini maliyet raporu (tahmin üretimi ve eksik oyuncu araması; arama maliyeti dahil). Yalnızca ai-usage.view yetkisi (Admin örtük olarak sahip) ile açılır; misafir ve normal kullanıcılar 403 alır.
+ * AI kullanım ve tahmini maliyet raporu (tahmin üretimi ve eksik oyuncu araması; arama maliyeti dahil). Runs: art arda çağrılar zaman aralıklı satırlarda (toplu / tekil; bkz. AiUsageRuns). Yalnızca ai-usage.view yetkisi (Admin örtük olarak sahip) ile açılır; misafir ve normal kullanıcılar 403 alır.
  * Gruplama bellekte yapılır: CreatedAt İstanbul saatine dönüştürülerek okunur, gün sınırı DB'deki UTC'ye göre kaymaz.
  * Satır sayısı küçüktür (günde birkaç yüz çağrı, en fazla 90 gün).
  */
@@ -22,6 +23,10 @@ namespace MatchForecast.Api.Controllers;
 public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions> absenceOptions, ApiFootballQuotaTracker apiFootballQuota, TimeProvider clock) : ControllerBase
 {
     private const int MaxDays = 90;
+
+    // Aynı türdeki çağrılar arası bu süreyi aşan boşluk yeni bir çalışma (satır) başlatır; en çok bu kadar çalışma listelenir (toplamlar etkilenmez).
+    private static readonly TimeSpan RunGap = TimeSpan.FromMinutes(10);
+    private const int MaxRuns = 300;
 
     /// <summary>
     /// Son {days} günün (bugün dahil) AI kullanımı. days 1–90 arası, varsayılan 30.
@@ -36,7 +41,7 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
 
         var rows = await db.AiUsages.AsNoTracking()
             .Where(x => x.CreatedAt >= fromTime)
-            .Select(x => new { x.CreatedAt, x.Purpose, x.Provider, x.Model, x.Success, x.InputTokens, x.OutputTokens, x.SearchQueries, x.DurationMs, x.EstimatedCostUsd })
+            .Select(x => new AiUsageRunRow(x.CreatedAt, x.FixtureId, x.Purpose, x.Provider, x.Model, x.Success, x.InputTokens, x.OutputTokens, x.SearchQueries, x.DurationMs, x.EstimatedCostUsd))
             .ToListAsync(cancellationToken);
 
         var daily = rows
@@ -72,7 +77,8 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
         return new AiUsageReportResponse(from, to, totals, daily,
             new AiUsageSearchMonthResponse(monthSearches, Math.Max(0, opt.MonthlySearchLimit), Math.Max(0, opt.FreeSearchesPerMonth)),
             await apiFootballQuota.GetAsync(),
-            await ApiFootballRequestsAsync(fromTime, cancellationToken));
+            await ApiFootballRequestsAsync(fromTime, cancellationToken),
+            AiUsageRuns.Build(rows, RunGap, MaxRuns));
     }
 
     private const int RecentRequests = 50;

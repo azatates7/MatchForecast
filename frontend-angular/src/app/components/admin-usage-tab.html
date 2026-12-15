@@ -53,40 +53,103 @@
   @if (r.daily.length === 0) {
     <p class="admin-placeholder">{{ i18n.t('admin.usage.empty') }}</p>
   } @else {
-    <div class="admin-table-wrap">
-      <table class="admin-table">
-        <thead>
-          <tr>
-            <th>{{ i18n.t('admin.usage.col.date') }}</th>
-            <th>{{ i18n.t('admin.usage.col.purpose') }}</th>
-            <th>{{ i18n.t('admin.usage.col.provider') }}</th>
-            <th>{{ i18n.t('admin.usage.col.model') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.calls') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.failures') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.inputTokens') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.outputTokens') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.searches') }}</th>
-            <th class="usage-num">{{ i18n.t('admin.usage.cost') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (d of r.daily; track d.date + '|' + d.purpose + '|' + d.provider + '|' + d.model) {
+    <!-- Çalışmalar: art arda AI çağrıları zaman aralığıyla (toplu / tekil). React: UsageTab.tsx RunsTable -->
+    <section class="usage-runs">
+      <h3 class="section-title">{{ i18n.t('admin.usage.runs.title') }}</h3>
+      <p class="admin-hint">{{ i18n.t('admin.usage.runs.note') }}</p>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
             <tr>
-              <td class="admin-nowrap">{{ date(d.date) }}</td>
-              <td>{{ purpose(d.purpose) }}</td>
-              <td>{{ d.provider }}</td>
-              <td class="admin-nowrap">{{ d.model }}</td>
-              <td class="usage-num">{{ num(d.calls) }}</td>
-              <td class="usage-num">{{ num(d.failures) }}</td>
-              <td class="usage-num">{{ num(d.inputTokens) }}</td>
-              <td class="usage-num">{{ num(d.outputTokens) }}</td>
-              <td class="usage-num">{{ num(d.searchQueries) }}</td>
-              <td class="usage-num">{{ usd(d.estimatedCostUsd) }}</td>
+              <th>{{ i18n.t('admin.usage.col.time') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.col.elapsed') }}</th>
+              <th>{{ i18n.t('admin.usage.col.purpose') }}</th>
+              <th>{{ i18n.t('admin.usage.col.model') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.col.fixtures') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.calls') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.failures') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.inputTokens') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.outputTokens') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.searches') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.cost') }}</th>
             </tr>
+          </thead>
+          <tbody>
+            @for (run of pagedRuns(r.runs); track run.start + '|' + run.purpose + '|' + run.provider + '|' + run.model) {
+              <tr>
+                <td class="admin-nowrap">{{ runRange(run) }}</td>
+                <td class="usage-num">{{ duration(run.elapsedMs) }}</td>
+                <td class="admin-nowrap">
+                  {{ purpose(run.purpose) }}
+                  <span class="usage-kind" [class.is-batch]="run.calls > 1">{{ i18n.t(run.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single') }}</span>
+                </td>
+                <td class="admin-nowrap">{{ run.model }}<div class="admin-sub">{{ run.provider }}</div></td>
+                <td class="usage-num">{{ num(run.fixtures) }}</td>
+                <td class="usage-num">{{ num(run.calls) }}</td>
+                <td class="usage-num">{{ num(run.failures) }}</td>
+                <td class="usage-num">{{ num(run.inputTokens) }}</td>
+                <td class="usage-num">{{ num(run.outputTokens) }}</td>
+                <td class="usage-num">{{ num(run.searchQueries) }}</td>
+                <td class="usage-num">{{ usd(run.estimatedCostUsd) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @let pages = runPages(r.runs);
+      @if (pages > 1) {
+        <nav class="pager" [attr.aria-label]="i18n.t('accuracy.pagerAria')">
+          @if (runsPage() > 0) {
+            <button type="button" class="pager-btn" (click)="runsPage.set(runsPage() - 1)">‹ {{ i18n.t('accuracy.prev') }}</button>
+          } @else {
+            <span></span>
           }
-        </tbody>
-      </table>
-    </div>
+          <span class="pager-page">{{ i18n.t('accuracy.page', { n: runsPage() + 1 }) }} / {{ pages }}</span>
+          @if (runsPage() < pages - 1) {
+            <button type="button" class="pager-btn" (click)="runsPage.set(runsPage() + 1)">{{ i18n.t('accuracy.next') }} ›</button>
+          } @else {
+            <span></span>
+          }
+        </nav>
+      }
+    </section>
+    <details class="usage-daily">
+      <summary>{{ i18n.t('admin.usage.daily.title') }}</summary>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('admin.usage.col.date') }}</th>
+                <th>{{ i18n.t('admin.usage.col.purpose') }}</th>
+                <th>{{ i18n.t('admin.usage.col.provider') }}</th>
+                <th>{{ i18n.t('admin.usage.col.model') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.calls') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.failures') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.inputTokens') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.outputTokens') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.searches') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.cost') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of r.daily; track d.date + '|' + d.purpose + '|' + d.provider + '|' + d.model) {
+                <tr>
+                  <td class="admin-nowrap">{{ date(d.date) }}</td>
+                  <td>{{ purpose(d.purpose) }}</td>
+                  <td>{{ d.provider }}</td>
+                  <td class="admin-nowrap">{{ d.model }}</td>
+                  <td class="usage-num">{{ num(d.calls) }}</td>
+                  <td class="usage-num">{{ num(d.failures) }}</td>
+                  <td class="usage-num">{{ num(d.inputTokens) }}</td>
+                  <td class="usage-num">{{ num(d.outputTokens) }}</td>
+                  <td class="usage-num">{{ num(d.searchQueries) }}</td>
+                  <td class="usage-num">{{ usd(d.estimatedCostUsd) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+    </details>
   }
 
   <!-- API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur). React: UsageTab.tsx ApiFootballRequestsSection -->

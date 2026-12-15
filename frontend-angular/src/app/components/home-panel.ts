@@ -1,7 +1,7 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
-import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, teamInitials, trendPath } from '../core/home';
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../core/home';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -61,6 +61,77 @@ export class HomePanel {
     const values = (this.summary()?.daily ?? []).map(d => (d.hitRate == null ? '–' : this.i18n.pct(Math.round(d.hitRate)))).join(', ');
     return this.i18n.t('home.accuracyTrendAria', { days: this.trendDays(), values });
   });
+  // Çizgi ipucu (React: HomePanel AccuracyTrend): fare / dokunma / ok tuşlarıyla gezilen günün noktası ve balonu.
+  protected readonly trendPoints = computed(() => trendPoints(this.summary()?.daily, this.trendW, this.trendH));
+  private readonly trendActive = signal<{ index: number; left: number } | null>(null);
+  private trendFigure: HTMLElement | null = null;
+  protected readonly trendDot = computed(() => {
+    const a = this.trendActive();
+    const p = a ? this.trendPoints()[a.index] : undefined;
+    return p && p.y !== null ? { x: p.x, y: p.y } : null;
+  });
+  protected readonly trendTip = computed(() => {
+    this.i18n.lang();
+    const a = this.trendActive();
+    const p = a ? this.trendPoints()[a.index] : undefined;
+    if (!a || !p) return null;
+    const date = new Date(`${p.day.date}T00:00:00`).toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
+    const text = p.day.hitRate == null
+      ? this.i18n.t('home.accuracyTipFew', { date, picks: p.day.picks })
+      : this.i18n.t('home.accuracyTip', { date, rate: rateText(p.day.hitRate, this.i18n.locale(), this.i18n.lang()), hits: p.day.hits, picks: p.day.picks });
+    return { left: a.left, text };
+  });
+
+  protected trendShow(index: number, svgRef: Element, fig: HTMLElement) {
+    // Şablondaki #trendSvg başvurusu Angular'ın tip denetiminde HTMLElement görünür; gerçekte SVGSVGElement'tir.
+    const svg = svgRef as SVGSVGElement;
+    const ctm = svg.getScreenCTM();
+    const p = this.trendPoints()[index];
+    if (!ctm || !p) return;
+    const pt = svg.createSVGPoint();
+    pt.x = p.x;
+    pt.y = p.y ?? this.trendH;
+    const rect = fig.getBoundingClientRect();
+    this.trendFigure = fig;
+    // Balon kartın dışına taşmasın: yarı genişliği kadar içeride tutulur.
+    this.trendActive.set({ index, left: Math.min(Math.max(pt.matrixTransform(ctm).x - rect.left, 80), Math.max(80, rect.width - 80)) });
+  }
+
+  protected trendMove(e: PointerEvent, svgRef: Element, fig: HTMLElement) {
+    const svg = svgRef as SVGSVGElement;
+    const ctm = svg.getScreenCTM();
+    const count = this.trendPoints().length;
+    if (!ctm || count < 2) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const x = pt.matrixTransform(ctm.inverse()).x;
+    this.trendShow(Math.min(count - 1, Math.max(0, Math.round(x / (this.trendW / (count - 1))))), svgRef, fig);
+  }
+
+  protected trendKey(e: KeyboardEvent, svgRef: Element, fig: HTMLElement) {
+    const last = this.trendPoints().length - 1;
+    const current = this.trendActive()?.index ?? last;
+    const next = e.key === 'ArrowLeft' ? current - 1 : e.key === 'ArrowRight' ? current + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
+    if (e.key === 'Escape') this.trendActive.set(null);
+    if (next === null) return;
+    e.preventDefault();
+    this.trendShow(Math.min(last, Math.max(0, next)), svgRef, fig);
+  }
+
+  protected trendFocus(svgRef: Element, fig: HTMLElement) {
+    if (!this.trendActive()) this.trendShow(this.trendPoints().length - 1, svgRef, fig);
+  }
+
+  protected trendHide(e?: PointerEvent) {
+    if (!e || e.pointerType === 'mouse') this.trendActive.set(null);
+  }
+
+  // Dokunmayla açılan balon, çizginin dışına dokununca kapanır.
+  @HostListener('document:pointerdown', ['$event'])
+  protected onDocumentPointerDown(e: PointerEvent) {
+    if (this.trendActive() && !this.trendFigure?.contains(e.target as Node)) this.trendActive.set(null);
+  }
   protected readonly calibration = computed(() => {
     this.i18n.lang();
     const c = this.summary()?.calibration;
