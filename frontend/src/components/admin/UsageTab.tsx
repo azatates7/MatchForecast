@@ -24,30 +24,32 @@ function SearchMonth({ month }: { month: AiUsageSearchMonth }) {
   const { t, locale } = useI18n()
   const num = (n: number) => n.toLocaleString(locale)
   const level = month.limit <= 0 ? 'ok' : month.used >= month.limit ? 'full' : month.used >= month.limit * 0.9 ? 'near' : 'ok'
+  const percent = month.limit > 0 ? Math.min(100, Math.round((month.used / month.limit) * 100)) : 0
   return (
-    <div className={`usage-month${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
-      <p>
-        {month.limit > 0
-          ? t('admin.usage.month', { used: num(month.used), limit: num(month.limit), free: num(month.freeQuota) })
-          : t('admin.usage.monthUnlimited', { used: num(month.used), free: num(month.freeQuota) })}
-      </p>
+    <div className={`usage-quota${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
+      <div className="usage-quota-head"><span>{t('admin.usage.quota.google')}</span><b>{month.limit > 0 ? `${num(month.used)} / ${num(month.limit)}` : num(month.used)}</b></div>
+      {month.limit > 0 && <div className="usage-quota-bar" role="img" aria-label={`${num(month.used)} / ${num(month.limit)}`}><i style={{ width: `${percent}%` }} /></div>}
+      <p>{t('admin.usage.quota.free', { free: num(month.freeQuota) })}{month.limit <= 0 && ` · ${t('admin.usage.quota.unlimited')}`}</p>
       {level !== 'ok' && <p>{t(level === 'full' ? 'admin.usage.monthFull' : 'admin.usage.monthNear')}</p>}
     </div>
   )
 }
 
 /*
- * API-Football günlük istek kotası (son API-Football cevabının başlıklarından). Kalan istek %20'ye inince uyarı, bitince "doldu" uyarısı gösterilir (backend aynı eşikle yöneticiye günde bir kez mail atar: OddsProvider:QuotaWarnPercent).
+ * API-Football günlük istek kotası (son API-Football cevabının başlıklarından): kalan / limit çubuğu. Kalan istek %20'ye inince uyarı, bitince "doldu" uyarısı gösterilir (backend aynı eşikle yöneticiye günde bir kez mail atar: OddsProvider:QuotaWarnPercent).
  */
 function ApiFootballQuotaLine({ quota }: { quota: ApiFootballQuota | null }) {
   const { t, locale } = useI18n()
-  if (!quota) return <div className="usage-month"><p>{t('admin.usage.apiFootballNone')}</p></div>
+  if (!quota) return <div className="usage-quota"><p>{t('admin.usage.apiFootballNone')}</p></div>
   const num = (n: number) => n.toLocaleString(locale)
   const time = new Date(quota.updatedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   const level = quota.remaining <= 0 ? 'full' : quota.remaining * 100 <= quota.limit * 20 ? 'near' : 'ok'
+  const percent = quota.limit > 0 ? Math.min(100, Math.max(0, Math.round((quota.remaining / quota.limit) * 100))) : 0
   return (
-    <div className={`usage-month${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
-      <p>{t('admin.usage.apiFootball', { remaining: num(quota.remaining), limit: num(quota.limit), time })}</p>
+    <div className={`usage-quota${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
+      <div className="usage-quota-head"><span>{t('admin.usage.quota.apiFootball')}</span><b>{num(quota.remaining)} / {num(quota.limit)}</b></div>
+      <div className="usage-quota-bar" role="img" aria-label={`${num(quota.remaining)} / ${num(quota.limit)}`}><i style={{ width: `${percent}%` }} /></div>
+      <p>{t('admin.usage.quota.updated', { time })}</p>
       {level !== 'ok' && <p>{t(level === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow')}</p>}
     </div>
   )
@@ -253,6 +255,8 @@ export default function UsageTab() {
   useEffect(() => { reload() }, [reload])
 
   const num = (n: number) => n.toLocaleString(locale)
+  // Büyük token sayıları kartta kısaltılır (3,73 Mn); tam değer ipucunda.
+  const compact = (n: number) => n.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: 2 })
   // Küçük tutarlar ($0,0012 gibi) yuvarlanıp 0 görünmesin diye sabit 4 ondalık (kolon hizalı kalır); 0 ise $0,00.
   const usd = (n: number) => {
     const digits = n === 0 ? 2 : 4
@@ -278,15 +282,18 @@ export default function UsageTab() {
 
       {!state.loading && !state.error && report && (
         <>
-          <SearchMonth month={report.searchMonth} />
-          <ApiFootballQuotaLine quota={report.apiFootball ?? null} />
-          <dl className="usage-stats">
+          <div className="usage-quotas">
+            <SearchMonth month={report.searchMonth} />
+            <ApiFootballQuotaLine quota={report.apiFootball ?? null} />
+          </div>
+          <dl className="usage-stats is-grid4">
             <div><dt>{t('admin.usage.calls')}</dt><dd>{num(report.totals.calls)}</dd></div>
-            <div><dt>{t('admin.usage.failures')}</dt><dd>{num(report.totals.failures)}</dd></div>
-            <div><dt>{t('admin.usage.inputTokens')}</dt><dd>{num(report.totals.inputTokens)}</dd></div>
-            <div><dt>{t('admin.usage.outputTokens')}</dt><dd>{num(report.totals.outputTokens)}</dd></div>
-            <div><dt>{t('admin.usage.searches')}</dt><dd>{num(report.totals.searchQueries)}</dd></div>
+            <div><dt>{t('admin.usage.failures')}</dt><dd className={report.totals.failures > 0 ? 'usage-danger' : undefined}>{num(report.totals.failures)}</dd></div>
             <div><dt>{t('admin.usage.cost')}</dt><dd>{usd(report.totals.estimatedCostUsd)}</dd></div>
+            <div><dt>{t('admin.usage.perCall')}</dt><dd>{usd(report.totals.calls > 0 ? report.totals.estimatedCostUsd / report.totals.calls : 0)}</dd></div>
+            <div><dt>{t('admin.usage.inputTokens')}</dt><dd title={num(report.totals.inputTokens)}>{compact(report.totals.inputTokens)}</dd></div>
+            <div><dt>{t('admin.usage.outputTokens')}</dt><dd title={num(report.totals.outputTokens)}>{compact(report.totals.outputTokens)}</dd></div>
+            <div><dt>{t('admin.usage.searches')}</dt><dd>{num(report.totals.searchQueries)}</dd></div>
             <div><dt>{t('admin.usage.avgDuration')}</dt><dd>{num(Math.round(report.totals.averageDurationMs / 100) / 10)} s</dd></div>
           </dl>
 

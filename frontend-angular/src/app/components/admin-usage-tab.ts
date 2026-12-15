@@ -53,6 +53,16 @@ export class UsageTab implements OnInit {
     return n.toLocaleString(this.i18n.locale());
   }
 
+  // Büyük token sayıları kartta kısaltılır (3,73 Mn); tam değer ipucunda.
+  protected compact(n: number): string {
+    return n.toLocaleString(this.i18n.locale(), { notation: 'compact', maximumFractionDigits: 2 });
+  }
+
+  // Kota çubuğunun doluluğu (0–100).
+  protected percent(value: number, total: number): number {
+    return total > 0 ? Math.min(100, Math.max(0, Math.round((value / total) * 100))) : 0;
+  }
+
   // Küçük tutarlar ($0,0012 gibi) yuvarlanıp 0 görünmesin diye sabit 4 ondalık (kolon hizalı kalır); 0 ise $0,00.
   protected usd(n: number): string {
     const digits = n === 0 ? 2 : 4;

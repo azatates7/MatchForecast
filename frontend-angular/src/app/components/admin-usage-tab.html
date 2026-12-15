@@ -16,37 +16,41 @@
 } @else if (state().error) {
   <p class="note-error" role="alert">{{ state().error }}</p>
 } @else if (report(); as r) {
-  @let level = monthLevel(r.searchMonth);
-  <div class="usage-month" [class.is-near]="level === 'near'" [class.is-full]="level === 'full'" [attr.role]="level === 'ok' ? null : 'status'">
-    <p>
+  <!-- Kota çubukları (React: UsageTab SearchMonth / ApiFootballQuotaLine) -->
+  <div class="usage-quotas">
+    @let level = monthLevel(r.searchMonth);
+    <div class="usage-quota" [class.is-near]="level === 'near'" [class.is-full]="level === 'full'" [attr.role]="level === 'ok' ? null : 'status'">
+      <div class="usage-quota-head"><span>{{ i18n.t('admin.usage.quota.google') }}</span><b>{{ r.searchMonth.limit > 0 ? num(r.searchMonth.used) + ' / ' + num(r.searchMonth.limit) : num(r.searchMonth.used) }}</b></div>
       @if (r.searchMonth.limit > 0) {
-        {{ i18n.t('admin.usage.month', { used: num(r.searchMonth.used), limit: num(r.searchMonth.limit), free: num(r.searchMonth.freeQuota) }) }}
-      } @else {
-        {{ i18n.t('admin.usage.monthUnlimited', { used: num(r.searchMonth.used), free: num(r.searchMonth.freeQuota) }) }}
+        <div class="usage-quota-bar" role="img" [attr.aria-label]="num(r.searchMonth.used) + ' / ' + num(r.searchMonth.limit)"><i [style.width.%]="percent(r.searchMonth.used, r.searchMonth.limit)"></i></div>
       }
-    </p>
-    @if (level !== 'ok') {
-      <p>{{ i18n.t(level === 'full' ? 'admin.usage.monthFull' : 'admin.usage.monthNear') }}</p>
-    }
-  </div>
-  @if (r.apiFootball; as q) {
-    @let qLevel = quotaLevel(q);
-    <div class="usage-month" [class.is-near]="qLevel === 'near'" [class.is-full]="qLevel === 'full'" [attr.role]="qLevel === 'ok' ? null : 'status'">
-      <p>{{ i18n.t('admin.usage.apiFootball', { remaining: num(q.remaining), limit: num(q.limit), time: quotaTime(q.updatedAt) }) }}</p>
-      @if (qLevel !== 'ok') {
-        <p>{{ i18n.t(qLevel === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow') }}</p>
+      <p>{{ i18n.t('admin.usage.quota.free', { free: num(r.searchMonth.freeQuota) }) }}@if (r.searchMonth.limit <= 0) { · {{ i18n.t('admin.usage.quota.unlimited') }}}</p>
+      @if (level !== 'ok') {
+        <p>{{ i18n.t(level === 'full' ? 'admin.usage.monthFull' : 'admin.usage.monthNear') }}</p>
       }
     </div>
-  } @else {
-    <div class="usage-month"><p>{{ i18n.t('admin.usage.apiFootballNone') }}</p></div>
-  }
-  <dl class="usage-stats">
+    @if (r.apiFootball; as q) {
+      @let qLevel = quotaLevel(q);
+      <div class="usage-quota" [class.is-near]="qLevel === 'near'" [class.is-full]="qLevel === 'full'" [attr.role]="qLevel === 'ok' ? null : 'status'">
+        <div class="usage-quota-head"><span>{{ i18n.t('admin.usage.quota.apiFootball') }}</span><b>{{ num(q.remaining) }} / {{ num(q.limit) }}</b></div>
+        <div class="usage-quota-bar" role="img" [attr.aria-label]="num(q.remaining) + ' / ' + num(q.limit)"><i [style.width.%]="percent(q.remaining, q.limit)"></i></div>
+        <p>{{ i18n.t('admin.usage.quota.updated', { time: quotaTime(q.updatedAt) }) }}</p>
+        @if (qLevel !== 'ok') {
+          <p>{{ i18n.t(qLevel === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow') }}</p>
+        }
+      </div>
+    } @else {
+      <div class="usage-quota"><p>{{ i18n.t('admin.usage.apiFootballNone') }}</p></div>
+    }
+  </div>
+  <dl class="usage-stats is-grid4">
     <div><dt>{{ i18n.t('admin.usage.calls') }}</dt><dd>{{ num(r.totals.calls) }}</dd></div>
-    <div><dt>{{ i18n.t('admin.usage.failures') }}</dt><dd>{{ num(r.totals.failures) }}</dd></div>
-    <div><dt>{{ i18n.t('admin.usage.inputTokens') }}</dt><dd>{{ num(r.totals.inputTokens) }}</dd></div>
-    <div><dt>{{ i18n.t('admin.usage.outputTokens') }}</dt><dd>{{ num(r.totals.outputTokens) }}</dd></div>
-    <div><dt>{{ i18n.t('admin.usage.searches') }}</dt><dd>{{ num(r.totals.searchQueries) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.failures') }}</dt><dd [class.usage-danger]="r.totals.failures > 0">{{ num(r.totals.failures) }}</dd></div>
     <div><dt>{{ i18n.t('admin.usage.cost') }}</dt><dd>{{ usd(r.totals.estimatedCostUsd) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.perCall') }}</dt><dd>{{ usd(r.totals.calls > 0 ? r.totals.estimatedCostUsd / r.totals.calls : 0) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.inputTokens') }}</dt><dd [attr.title]="num(r.totals.inputTokens)">{{ compact(r.totals.inputTokens) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.outputTokens') }}</dt><dd [attr.title]="num(r.totals.outputTokens)">{{ compact(r.totals.outputTokens) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.searches') }}</dt><dd>{{ num(r.totals.searchQueries) }}</dd></div>
     <div><dt>{{ i18n.t('admin.usage.avgDuration') }}</dt><dd>{{ seconds(r.totals.averageDurationMs) }} s</dd></div>
   </dl>
 

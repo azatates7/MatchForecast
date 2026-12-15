@@ -157,40 +157,34 @@
     @if (s.recent.length > 0) {
       <section class="home-recent" #recentSection [attr.aria-busy]="recentLoading()">
         <h2 class="home-title">{{ i18n.t('accuracy.recent') }}</h2>
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>{{ i18n.t('accuracy.col.match') }}</th>
-                <th>{{ i18n.t('accuracy.col.score') }}</th>
-                <th>{{ i18n.t('accuracy.col.predicted') }}</th>
-                <th class="usage-num">{{ i18n.t('accuracy.col.picksHit') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (m of recentPage().items; track m.fixtureId) {
-                <tr>
-                  <td>
-                    <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
-                    @if (linkRecent()) {
-                      <a class="home-recent-link" [href]="matchHash(m.fixtureId)" target="_blank" rel="noopener"
-                        [title]="i18n.t('accuracy.openMatch', { match: m.homeTeam + ' – ' + m.awayTeam })">{{ m.homeTeam }} – {{ m.awayTeam }}</a>
-                    } @else {
-                      {{ m.homeTeam }} – {{ m.awayTeam }}
-                    }
-                    <div class="admin-sub">{{ dayMonth(m.kickoff) }} · {{ m.league }}</div>
-                  </td>
-                  <td class="admin-nowrap">{{ m.score }}@if (m.halfTimeScore) {<span class="admin-sub"> ({{ m.halfTimeScore }})</span>}</td>
-                  <td class="admin-nowrap">
-                    <span [class]="m.resultHit ? 'acc-hit' : 'acc-miss'" aria-hidden="true">{{ m.resultHit ? '✓' : '✗' }}</span>
-                    {{ outcome(m.predictedResult) }} {{ i18n.pct(m.predictedProbability) }}
-                  </td>
-                  <td class="usage-num">{{ m.pickHits }} / {{ m.picks }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <ul class="recent-cards">
+          @for (m of recentPage().items; track m.fixtureId) {
+            <li class="recent-card">
+              <div class="recent-card-title">
+                <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
+                @if (linkRecent()) {
+                  <a class="home-recent-link" [href]="matchHash(m.fixtureId)" target="_blank" rel="noopener"
+                    [title]="i18n.t('accuracy.openMatch', { match: m.homeTeam + ' – ' + m.awayTeam })">{{ m.homeTeam }} – {{ m.awayTeam }}</a>
+                } @else {
+                  {{ m.homeTeam }} – {{ m.awayTeam }}
+                }
+              </div>
+              <div class="recent-card-meta">
+                {{ dayMonth(m.kickoff) }} · {{ m.league }} · {{ i18n.t('accuracy.col.score') }} <b>{{ m.score }}</b>@if (m.halfTimeScore) { ({{ m.halfTimeScore }})}
+              </div>
+              <div class="recent-card-foot">
+                <span class="recent-card-pick">
+                  <span [class]="m.resultHit ? 'acc-hit' : 'acc-miss'" aria-hidden="true">{{ m.resultHit ? '✓' : '✗' }}</span>
+                  {{ outcome(m.predictedResult) }} {{ i18n.pct(m.predictedProbability) }}
+                </span>
+                <div class="recent-card-bar" role="img" [attr.aria-label]="i18n.t('accuracy.col.picksHit') + ': ' + m.pickHits + ' / ' + m.picks">
+                  <i [style.width.%]="m.picks > 0 ? round((m.pickHits / m.picks) * 100) : 0"></i>
+                </div>
+                <span class="recent-card-count">{{ m.pickHits }}/{{ m.picks }}</span>
+              </div>
+            </li>
+          }
+        </ul>
         <!-- Sayfalar: solda Önceki (ilk sayfada yok), ortada sayfa numarası, sağda Sonraki (son sayfada yok). -->
         @let cursors = recentCursors();
         @let next = recentPage().next;

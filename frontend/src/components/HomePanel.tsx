@@ -184,38 +184,32 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
   return (
     <section className="home-recent" ref={ref} aria-busy={loading}>
       <h2 className="home-title">{t('accuracy.recent')}</h2>
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>{t('accuracy.col.match')}</th>
-              <th>{t('accuracy.col.score')}</th>
-              <th>{t('accuracy.col.predicted')}</th>
-              <th className="usage-num">{t('accuracy.col.picksHit')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {page.items.map(m => (
-              <tr key={m.fixtureId}>
-                <td>
-                  {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
-                  {linkRecent
-                    ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
-                        title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
-                    : <>{m.homeTeam} – {m.awayTeam}</>}
-                  <div className="admin-sub">{dayMonth(m.kickoff)} · {m.league}</div>
-                </td>
-                <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
-                <td className="admin-nowrap">
-                  <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
-                  {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
-                </td>
-                <td className="usage-num">{m.pickHits} / {m.picks}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="recent-cards">
+        {page.items.map(m => (
+          <li key={m.fixtureId} className="recent-card">
+            <div className="recent-card-title">
+              {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
+              {linkRecent
+                ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
+                    title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
+                : <>{m.homeTeam} – {m.awayTeam}</>}
+            </div>
+            <div className="recent-card-meta">
+              {dayMonth(m.kickoff)} · {m.league} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
+            </div>
+            <div className="recent-card-foot">
+              <span className="recent-card-pick">
+                <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
+                {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
+              </span>
+              <div className="recent-card-bar" role="img" aria-label={`${t('accuracy.col.picksHit')}: ${m.pickHits} / ${m.picks}`}>
+                <i style={{ width: `${m.picks > 0 ? Math.round((m.pickHits / m.picks) * 100) : 0}%` }} />
+              </div>
+              <span className="recent-card-count">{m.pickHits}/{m.picks}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
       {(cursors.length > 1 || page.next) && (
         <nav className="pager" aria-label={t('accuracy.pagerAria')}>
           {cursors.length > 1
