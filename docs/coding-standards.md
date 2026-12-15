@@ -53,7 +53,21 @@ alt satıra geçmez. Satır uzunluğu için cümle bölünmez; madde (`- `) ve y
 Denetim: `python3 scripts/comment-layout.py` (check.sh içinde), düzeltme: `--apply`. `<summary>` / `<remarks>` etiketlerini
 kendi satırına ayırır, devam satırlarını üst satıra ekler; yalnızca yorum satırlarına dokunur. Kapsam: backend `.cs`,
 frontend ve frontend-angular `src` altındaki `.ts`, `.tsx`, `.css`. Üst satır nokta, soru, ünlem, iki nokta ya da noktalı
-virgülle bitiyorsa ya da alt satır madde, etiket, kod veya hizalanmış tablo satırıysa birleştirmez.
+virgülle bitiyorsa ya da alt satır madde, etiket, kod veya hizalanmış tablo satırıysa birleştirmez. Tırnakla başlayan
+satır, üst satır cümlenin ortasında bittiyse devam sayılır ("... yalnızca formu taşıyan" + `"bilgi alınamadı" raporu ...`).
+
+**İlk harf büyük:** yorumun ilk karakteri harfse büyük harftir (Türkçe kuralıyla `i` → `İ`, `ı` → `I`); tam satır yorumlarda,
+`/* */` bloklarında, madde başından (`- `) sonra ve satır sonundaki yorumlarda (`return null; // Bilinmeyen harf`) aynı.
+Backend, frontend ve `scripts` / `.githooks` (`#` yorumları) için geçerlidir. Yorum bir kod adıyla başlıyorsa olduğu gibi kalır
+(`// cancellationToken iletilir`, `// onSwipe true dönerse`, `// null: bilinmiyor`); `comment-layout.py` ilk kelime aynı dosyanın
+kodunda geçiyorsa, büyük harf / rakam / işaret içeriyorsa ya da sık kod kelimesiyse (`npm`, `dotnet`, `img`…) dokunmaz.
+
+```csharp
+// Yanlış
+return null; // bilinmeyen harf, sonuçlara güvenilmez
+// Doğru
+return null; // Bilinmeyen harf, sonuçlara güvenilmez
+```
 
 **Sınıf açıklaması:** sınıfın ne olduğu tek satır `<summary>`, madde madde tasarım kararları `<remarks>` içinde.
 
@@ -99,6 +113,23 @@ public sealed class GeminiAbsenceResearcher(...)
 - Satır sonunda boşluk yok, dosya sonunda yeni satır var, girinti 4 boşluk (frontend ve yapılandırma 2).
 - Adlandırma: private alan `_camelCase`, sabit ve `static readonly` `PascalCase`, async metot `...Async`
   (controller eylemleri ve testler hariç).
+- **Kısaltılmış ad yok:** değişken ve parametre adları tam yazılır. `CancellationToken` her yerde `cancellationToken`
+  (`ct`, `token`, `cancel` değil; yalnızca `BackgroundService.ExecuteAsync`'in `stoppingToken`'ı ve kullanılmayan `_`
+  kalır), `CancellationTokenSource` `cancellationTokenSource` (`cts` değil), saat dilimi `timeZone` (`tz` değil). XML
+  belgesindeki `<param name="...">` / `<paramref name="..." />` de aynı adla yazılır. Denetim:
+  `python3 scripts/csharp-naming.py` (check.sh içinde), mevcut kodu düzeltmek: `--apply`; yorum içinde kalan kısaltmalar
+  ("tz'ye göre") elle düzeltilsin diye listelenir.
+
+  ```csharp
+  // Yanlış
+  public async Task<Report> LoadAsync(int fixtureId, CancellationToken ct)
+  {
+      var tz = Uri.EscapeDataString(options.Value.Timezone);
+  // Doğru
+  public async Task<Report> LoadAsync(int fixtureId, CancellationToken cancellationToken)
+  {
+      var timeZone = Uri.EscapeDataString(options.Value.Timezone);
+  ```
 
 ## Backend
 
@@ -108,7 +139,7 @@ public sealed class GeminiAbsenceResearcher(...)
   `CancellationToken.None` kullanılır ve nedeni yorumda yazılır.
 - **Fail-open:** dış servis hatası (Gemini, API-Football, Redis, SMTP, push) ana akışı durdurmaz; Warning loglanır, boş /
   "Unavailable" sonuç döner. Desen:
-  `catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)`
+  `catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)`
 - **Loglama:** mesaj şablonu + parametre (`"Fixture {FixtureId} ..."`), string interpolation yok. Yeni gizli alan
   (token, sır, anahtar) `LoggingMiddleware.SensitiveFields` listesine eklenir.
 - **Ayarlar:** her grup bir `XxxOptions` sınıfı ve `Section` sabiti; kritik olanlarda `ValidateOnStart`. Gizli değerler repoda,

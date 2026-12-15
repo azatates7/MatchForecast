@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Push etmeden önce yerelde: pipeline'ın yaptığı kontrollerin hepsi. İlk hatada durur.
-#   ./scripts/check.sh            # hepsi
-#   ./scripts/check.sh frontend   # yalnızca frontend (paylaşılan dosyalar + React + Angular)
+#   ./scripts/check.sh            # Hepsi
+#   ./scripts/check.sh frontend   # Yalnızca frontend (paylaşılan dosyalar + React + Angular)
 # İsteğe bağlı: her push'tan önce otomatik çalışsın diye (bir kez):  git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,13 +11,14 @@ step() { printf '\n\033[1;34m== %s\033[0m\n' "$1"; }
 
 step "Paylaşılan dosyalar (React <-> Angular)"
 bash scripts/check-shared.sh
-python3 scripts/question-spacing.py   # soru işaretinden önce boşluk (yorumlar ve arayüz metinleri)
+python3 scripts/question-spacing.py   # Soru işaretinden önce boşluk (yorumlar ve arayüz metinleri)
 python3 scripts/csharp-layout.py      # C# if / else / return satır düzeni (düzeltmek için --apply)
-#python3 scripts/comment-layout.py     # yorumlarda cümlenin devamı aynı satırda, <summary> kendi satırında (--apply)
+python3 scripts/comment-layout.py     # Yorumlarda cümlenin devamı aynı satırda, <summary> kendi satırında, ilk harf büyük (--apply)
+#python3 scripts/csharp-naming.py      # Kısaltılmış ad yok: ct -> cancellationToken, tz -> timeZone (--apply)
 
 step "nginx yapılandırması (nginx -t)"
 # Bozuk nginx.conf'ta web konteyneri hiç açılmaz ve site Cloudflare'de 502 verir. "api" adı compose ağında çözülür; burada
-# yerel adrese yönlendirilir. Docker yoksa adım atlanır.
+# Yerel adrese yönlendirilir. Docker yoksa adım atlanır.
 if command -v docker >/dev/null 2>&1; then
   for app in frontend frontend-angular; do
     docker run --rm --add-host api:127.0.0.1 \
