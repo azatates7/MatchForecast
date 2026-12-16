@@ -278,7 +278,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .auth-divider::before,
 .auth-divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 
-.google-button { display: flex; justify-content: center; min-height: 44px; }
+/* Google'ın iframe'i açık temalıdır; kapsayıcı koyu temadaysa tarayıcı iframe'in arkasını beyaz boyar (butonun çevresindeki beyaz kutu). */
+.google-button { display: flex; justify-content: center; min-height: 44px; color-scheme: light; }
 
 .password-tools { display: flex; gap: 1rem; margin-top: -0.5rem; font-size: 0.85rem; }
 
@@ -295,13 +296,25 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   width: min(100%, 72rem); margin: 0 auto; padding: 1.25rem 1rem 2rem;
   grid-template-areas: "hero" "form" "proof";
 }
-.login.has-showcase .login-card { grid-area: form; justify-self: center; align-self: start; width: min(100%, 26rem); }
+/* Sağ sütun: form ve altında isabet kartı. Tanıtımsız ekranlarda (şifre sıfırlama vb.) eski dar kart genişliği. */
+.login-side { display: grid; gap: 1rem; width: min(100%, 22rem); }
+.login-side .login-card { width: 100%; }
+.login.has-showcase .login-side { grid-area: form; justify-self: center; align-self: start; width: min(100%, 26rem); }
 .login-hero { grid-area: hero; display: grid; gap: 0.6rem; align-content: start; }
 .login-hero .brand { margin: 0; }
-.login-headline { margin: 0.3rem 0 0; max-width: 18ch; font-family: var(--font-display); font-size: clamp(1.7rem, 3.2vw, 2.6rem); font-weight: 700; line-height: 1.1; }
+/*
+ * Başlık tek satır: yazı boyutu tanıtım sütununun genişliğine göre (cqi) küçülür; İngilizce metin daha uzun olduğu için oranı küçüktür.
+ * Yazı tipi henüz yüklenmemişken (daha geniş yedek font) satır taşarsa sayfa yana kaymasın diye üç noktayla kesilir.
+ */
+.login-hero { container-type: inline-size; }
+.login-headline {
+  margin: 0.3rem 0 0; font-family: var(--font-display); font-size: clamp(1rem, 5.6cqi, 2.3rem); font-weight: 700; line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:lang(en) .login-headline { font-size: clamp(0.95rem, 4.6cqi, 2.1rem); }
 .login-subtitle { margin: 0; color: var(--muted); }
 .login-rate {
-  display: flex; align-items: center; gap: 1rem; width: fit-content; margin-top: 0.3rem; padding: 0.8rem 1.1rem;
+  display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1.1rem;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
 .login-rate strong { font-family: var(--font-display); font-size: 2.4rem; line-height: 1; color: var(--pitch); }
@@ -313,7 +326,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 @media (max-width: 560px) {
   .login.has-showcase .login-card { padding: 1.25rem; }
   .login-subtitle { display: none; }
-  .login-headline { font-size: 1.55rem; }
   .login-rate { padding: 0.5rem 0.8rem; }
   .login-rate strong { font-size: 1.7rem; }
 }
@@ -327,7 +339,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
     grid-template-columns: minmax(0, 1fr) 26rem; grid-template-areas: "hero form" "proof form";
     gap: 1.5rem 3rem; align-content: center; min-height: 100vh; padding-block: 3rem;
   }
-  .login.has-showcase .login-card { position: sticky; top: 2rem; width: 100%; }
+  .login.has-showcase .login-side { position: sticky; top: 2rem; }
 }
 
 /* Ana eylem: dolgulu yeşil; misafir girişi ikincil (kesikli çerçeve), altında neyi gösterdiği yazar. */

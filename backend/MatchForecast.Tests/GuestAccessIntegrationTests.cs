@@ -88,6 +88,22 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
         Assert.Equal(expected == "Arsenal" ? "England / Premier League" : "Turkey / Süper Lig", me!.GuestLeague);
     }
 
+    // Giriş ekranı (token yok): Türkiye dışından gelen istekte dil varsayılanı İngilizce, misafir notu Premier League olur.
+    [Theory]
+    [InlineData("GB", true, true, "England / Premier League")]
+    [InlineData("TR", true, false, "Turkey / Süper Lig")]
+    [InlineData("GB", false, false, "Turkey / Süper Lig")]
+    public async Task GetAuthConfig_ReportsAbroadAndGuestLeague(string country, bool trusted, bool expectedAbroad, string expectedLeague)
+    {
+        var client = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["RateLimiting:TrustCloudflareHeader"] = trusted ? "true" : "false" }))).CreateClient();
+        client.DefaultRequestHeaders.Add(GuestAccess.CountryHeader, country);
+
+        var config = await client.GetFromJsonAsync<AuthConfigResponse>("/api/auth/config");
+
+        Assert.Equal((expectedAbroad, expectedLeague), (config!.Abroad, config.GuestLeague));
+    }
+
     [Fact]
     public async Task ClearCache_Guest_ReturnsForbidden()
     {

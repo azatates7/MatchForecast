@@ -39,6 +39,20 @@ export function setLang(lang: Lang): void {
   listeners.forEach(l => l())
 }
 
+/**
+ * Sunucunun bildirdiği varsayılan dil (Türkiye dışından bağlantı → en).
+ * Yalnızca kullanıcı dili kendisi seçmediyse (kayıtlı seçim veya ?lang= yoksa) uygulanır ve seçim olarak kaydedilmez: Türkiye'ye dönünce tarayıcı dili yine geçerli olur.
+ */
+export function applyDefaultLang(lang: Lang): void {
+  let saved: string | null = null
+  try { saved = localStorage.getItem(LANG_KEY) } catch { /* yok say */ }
+  if (saved === 'tr' || saved === 'en' || lang === current) return
+  current = lang
+  document.documentElement.lang = lang
+  document.title = messages[lang].brand
+  listeners.forEach(l => l())
+}
+
 export function t(key: MessageKey, params?: Params, lang: Lang = current): string {
   let text = messages[lang][key]
   if (params) for (const [name, value] of Object.entries(params)) text = text.split(`{${name}}`).join(String(value))

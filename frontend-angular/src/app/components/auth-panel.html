@@ -4,6 +4,179 @@
       <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
       <p class="login-headline">{{ i18n.t('login.headline') }}</p>
       <p class="login-subtitle">{{ i18n.t('login.subtitle') }}</p>
+    </section>
+  }
+
+  <!-- Sağ sütun (telefonda tanıtım başlığının altı): form ve altında 30 günlük isabet kartı. -->
+  <div class="login-side">
+    <form class="login-card" (submit)="submit($event)">
+      <div class="login-head">
+        @if (withShowcase()) {
+          <h2 class="login-welcome">{{ i18n.t(mode() === 'login' ? 'login.welcome' : 'auth.register') }}</h2>
+        } @else {
+          <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
+        }
+        <app-language-toggle />
+      </div>
+
+      @switch (mode()) {
+        @case ('register') { <p class="auth-intro">{{ i18n.t('auth.intro.register') }}</p> }
+        @case ('forgot') { <p class="auth-intro">{{ i18n.t('auth.intro.forgot') }}</p> }
+        @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
+        @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
+        @case ('verifyEmail') { <p class="auth-intro">{{ i18n.t('auth.intro.verifyEmail', { email: pendingEmail() }) }}</p> }
+      }
+
+      <!-- Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. -->
+      @if (mode() === 'login' && googleClientId()) {
+        <div #googleButton class="google-button"></div>
+        <div class="auth-divider">{{ i18n.t('login.orUserName') }}</div>
+      }
+
+      @if (mode() === 'verifyEmail') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.code') }}</span>
+          <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d(–\d){5}" maxlength="11" required autofocus
+            class="code-input" [value]="code()" (input)="setCode($any($event.target), true)" />
+        </label>
+        <p class="auth-countdown" [class.is-expired]="codeExpired()" role="timer" aria-live="off">
+          {{ codeExpired() ? i18n.t('auth.codeExpired') : i18n.t('auth.codeExpiresIn', { time: countdown() }) }}
+        </p>
+      }
+
+      @if (mode() === 'twoFactor') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.code') }}</span>
+          <input type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="15" required autofocus
+            class="code-input" [class.is-long]="isLongCode(code())" [value]="code()" (input)="setCode($any($event.target))" />
+        </label>
+      }
+
+      @if (mode() === 'login' || mode() === 'register') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.userName') }}</span>
+          <input
+            #userNameInput
+            type="text"
+            autocomplete="username"
+            required
+            [value]="userName()"
+            (input)="userName.set($any($event.target).value)"
+          />
+        </label>
+      }
+
+      @if (mode() === 'register' || mode() === 'forgot') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.email') }}</span>
+          <input
+            type="email"
+            autocomplete="email"
+            required
+            [value]="email()"
+            (input)="email.set($any($event.target).value)"
+          />
+        </label>
+      }
+
+      @if (mode() === 'register') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.displayName') }}</span>
+          <input
+            type="text"
+            autocomplete="name"
+            [value]="displayName()"
+            (input)="displayName.set($any($event.target).value)"
+          />
+        </label>
+      }
+
+      @if (mode() !== 'forgot' && mode() !== 'twoFactor' && mode() !== 'verifyEmail') {
+        <label class="login-field">
+          <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
+          <span class="password-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              required
+              [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+              [attr.minlength]="mode() === 'login' ? null : 8"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)"
+            />
+            @if (mode() === 'login') {
+              <button type="button" class="link-btn password-toggle" [attr.aria-pressed]="showPassword()" (click)="showPassword.set(!showPassword())">
+                {{ i18n.t(showPassword() ? 'auth.hide' : 'auth.show') }}
+              </button>
+            }
+          </span>
+        </label>
+      }
+
+      @if (mode() === 'register') {
+        <div class="password-tools">
+          <button type="button" class="link-btn" (click)="handleGeneratePassword()" [disabled]="generating()">
+            {{ i18n.t(generating() ? 'auth.generating' : 'auth.generate') }}
+          </button>
+          @if (password()) {
+            <button type="button" class="link-btn" (click)="showPassword.set(!showPassword())">
+              {{ i18n.t(showPassword() ? 'auth.hide' : 'auth.show') }}
+            </button>
+          }
+          @if (showPassword() && password()) {
+            <button type="button" class="link-btn" (click)="handleCopyPassword()">{{ i18n.t(copied() ? 'auth.copied' : 'auth.copy') }}</button>
+          }
+        </div>
+      }
+
+      @if (mode() === 'reset') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.newPasswordRepeat') }}</span>
+          <input
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            [value]="passwordRepeat()"
+            (input)="passwordRepeat.set($any($event.target).value)"
+          />
+        </label>
+      }
+
+      @if (state().info) {
+        <p class="auth-info" role="status">{{ state().info }}</p>
+      }
+      @if (state().error) {
+        <p class="note-error" role="alert">{{ state().error }}</p>
+      }
+
+      <button type="submit" class="cache-btn login-btn is-primary" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
+
+      @if (mode() === 'login') {
+        <div class="auth-links">
+          <button type="button" class="link-btn" (click)="switchTo('forgot')">{{ i18n.t('auth.forgot') }}</button>
+          <button type="button" class="link-btn" (click)="switchTo('register')">{{ i18n.t('auth.register') }}</button>
+        </div>
+        <!-- Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. -->
+        @if (guestLoginEnabled()) {
+          <div class="guest-entry">
+            <button type="button" class="cache-btn login-btn is-guest" (click)="guestLogin()" [disabled]="state().loading">
+              {{ i18n.t('auth.guest') }} <span aria-hidden="true">→</span>
+            </button>
+            <span class="guest-entry-hint">{{ guestHint() }}</span>
+          </div>
+        }
+      } @else if (mode() === 'verifyEmail') {
+        <div class="auth-links">
+          <button type="button" class="link-btn" (click)="resendCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
+          <button type="button" class="link-btn" (click)="editSignUp()">{{ i18n.t('auth.editSignUp') }}</button>
+        </div>
+      } @else {
+        <div class="auth-links">
+          <button type="button" class="link-btn" (click)="switchTo('login')">{{ i18n.t('auth.back') }}</button>
+        </div>
+      }
+    </form>
+    @if (withShowcase()) {
       @if (showcase(); as sc) {
         @if (sc.pickHitRate != null) {
           <div class="login-rate">
@@ -12,176 +185,8 @@
           </div>
         }
       }
-    </section>
-  }
-
-  <form class="login-card" (submit)="submit($event)">
-    <div class="login-head">
-      @if (withShowcase()) {
-        <h2 class="login-welcome">{{ i18n.t(mode() === 'login' ? 'login.welcome' : 'auth.register') }}</h2>
-      } @else {
-        <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
-      }
-      <app-language-toggle />
-    </div>
-
-    @switch (mode()) {
-      @case ('register') { <p class="auth-intro">{{ i18n.t('auth.intro.register') }}</p> }
-      @case ('forgot') { <p class="auth-intro">{{ i18n.t('auth.intro.forgot') }}</p> }
-      @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
-      @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
-      @case ('verifyEmail') { <p class="auth-intro">{{ i18n.t('auth.intro.verifyEmail', { email: pendingEmail() }) }}</p> }
     }
-
-    <!-- Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. -->
-    @if (mode() === 'login' && googleClientId()) {
-      <div #googleButton class="google-button"></div>
-      <div class="auth-divider">{{ i18n.t('login.orUserName') }}</div>
-    }
-
-    @if (mode() === 'verifyEmail') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.code') }}</span>
-        <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d(–\d){5}" maxlength="11" required autofocus
-          class="code-input" [value]="code()" (input)="setCode($any($event.target), true)" />
-      </label>
-      <p class="auth-countdown" [class.is-expired]="codeExpired()" role="timer" aria-live="off">
-        {{ codeExpired() ? i18n.t('auth.codeExpired') : i18n.t('auth.codeExpiresIn', { time: countdown() }) }}
-      </p>
-    }
-
-    @if (mode() === 'twoFactor') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.code') }}</span>
-        <input type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="15" required autofocus
-          class="code-input" [class.is-long]="isLongCode(code())" [value]="code()" (input)="setCode($any($event.target))" />
-      </label>
-    }
-
-    @if (mode() === 'login' || mode() === 'register') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.userName') }}</span>
-        <input
-          #userNameInput
-          type="text"
-          autocomplete="username"
-          required
-          [value]="userName()"
-          (input)="userName.set($any($event.target).value)"
-        />
-      </label>
-    }
-
-    @if (mode() === 'register' || mode() === 'forgot') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.email') }}</span>
-        <input
-          type="email"
-          autocomplete="email"
-          required
-          [value]="email()"
-          (input)="email.set($any($event.target).value)"
-        />
-      </label>
-    }
-
-    @if (mode() === 'register') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.displayName') }}</span>
-        <input
-          type="text"
-          autocomplete="name"
-          [value]="displayName()"
-          (input)="displayName.set($any($event.target).value)"
-        />
-      </label>
-    }
-
-    @if (mode() !== 'forgot' && mode() !== 'twoFactor' && mode() !== 'verifyEmail') {
-      <label class="login-field">
-        <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
-        <span class="password-wrap">
-          <input
-            [type]="showPassword() ? 'text' : 'password'"
-            required
-            [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
-            [attr.minlength]="mode() === 'login' ? null : 8"
-            [value]="password()"
-            (input)="password.set($any($event.target).value)"
-          />
-          @if (mode() === 'login') {
-            <button type="button" class="link-btn password-toggle" [attr.aria-pressed]="showPassword()" (click)="showPassword.set(!showPassword())">
-              {{ i18n.t(showPassword() ? 'auth.hide' : 'auth.show') }}
-            </button>
-          }
-        </span>
-      </label>
-    }
-
-    @if (mode() === 'register') {
-      <div class="password-tools">
-        <button type="button" class="link-btn" (click)="handleGeneratePassword()" [disabled]="generating()">
-          {{ i18n.t(generating() ? 'auth.generating' : 'auth.generate') }}
-        </button>
-        @if (password()) {
-          <button type="button" class="link-btn" (click)="showPassword.set(!showPassword())">
-            {{ i18n.t(showPassword() ? 'auth.hide' : 'auth.show') }}
-          </button>
-        }
-        @if (showPassword() && password()) {
-          <button type="button" class="link-btn" (click)="handleCopyPassword()">{{ i18n.t(copied() ? 'auth.copied' : 'auth.copy') }}</button>
-        }
-      </div>
-    }
-
-    @if (mode() === 'reset') {
-      <label class="login-field">
-        <span>{{ i18n.t('auth.newPasswordRepeat') }}</span>
-        <input
-          type="password"
-          autocomplete="new-password"
-          required
-          minlength="8"
-          [value]="passwordRepeat()"
-          (input)="passwordRepeat.set($any($event.target).value)"
-        />
-      </label>
-    }
-
-    @if (state().info) {
-      <p class="auth-info" role="status">{{ state().info }}</p>
-    }
-    @if (state().error) {
-      <p class="note-error" role="alert">{{ state().error }}</p>
-    }
-
-    <button type="submit" class="cache-btn login-btn is-primary" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
-
-    @if (mode() === 'login') {
-      <div class="auth-links">
-        <button type="button" class="link-btn" (click)="switchTo('forgot')">{{ i18n.t('auth.forgot') }}</button>
-        <button type="button" class="link-btn" (click)="switchTo('register')">{{ i18n.t('auth.register') }}</button>
-      </div>
-      <!-- Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. -->
-      @if (guestLoginEnabled()) {
-        <div class="guest-entry">
-          <button type="button" class="cache-btn login-btn is-guest" (click)="guestLogin()" [disabled]="state().loading">
-            {{ i18n.t('auth.guest') }} <span aria-hidden="true">→</span>
-          </button>
-          <span class="guest-entry-hint">{{ i18n.t('login.guestHint') }}</span>
-        </div>
-      }
-    } @else if (mode() === 'verifyEmail') {
-      <div class="auth-links">
-        <button type="button" class="link-btn" (click)="resendCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
-        <button type="button" class="link-btn" (click)="editSignUp()">{{ i18n.t('auth.editSignUp') }}</button>
-      </div>
-    } @else {
-      <div class="auth-links">
-        <button type="button" class="link-btn" (click)="switchTo('login')">{{ i18n.t('auth.back') }}</button>
-      </div>
-    }
-  </form>
+  </div>
 
   @if (withShowcase()) {
     <section class="login-proof">

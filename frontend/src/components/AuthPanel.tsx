@@ -4,7 +4,7 @@ import {
   resetPassword, verifyRegistration
 } from '../api'
 import type { LoginShowcase, TwoFactorChallenge } from '../types'
-import { codeValue, formatCode, isLongCode } from '../Home'
+import { codeValue, formatCode, guestLeagueName, isLongCode } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
@@ -55,6 +55,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [state, setState] = useState<FormState>({ loading: false })
   const [googleClientId, setGoogleClientId] = useState<string | null>(null)
   const [guestLoginEnabled, setGuestLoginEnabled] = useState(false)
+  // Misafirin göreceği lig: Türkiye'den Süper Lig, dışarıdan Premier League (backend GuestAccess).
+  const [guestLeague, setGuestLeague] = useState<string | null>(null)
   // Kayıt ekranındaki şifre oluşturucu: oluşturulan şifre alana yazılır ve görünür yapılır ki kullanıcı kaydedebilsin.
   const [showPassword, setShowPassword] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -103,6 +105,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
       .then(c => {
         setGoogleClientId(c.googleClientId)
         setGuestLoginEnabled(c.guestLoginEnabled)
+        setGuestLeague(c.guestLeague ?? null)
       })
       .catch(() => undefined)
   }, [])
@@ -263,151 +266,154 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>
           <p className="login-headline">{t('login.headline')}</p>
           <p className="login-subtitle">{t('login.subtitle')}</p>
-          {showcase?.pickHitRate != null && (
-            <div className="login-rate">
-              <strong>{pct(Math.round(showcase.pickHitRate))}</strong>
-              <span>
-                {t('login.hitRate', { days: showcase.days })}
-                <br />
-                {t('login.hitRatePicks', { n: showcase.picks.toLocaleString(locale) })}
-              </span>
-            </div>
-          )}
         </section>
       )}
 
-      <form className="login-card" onSubmit={submit}>
-        <div className="login-head">
-          {withShowcase
-            ? <h2 className="login-welcome">{t(mode === 'login' ? 'login.welcome' : 'auth.register')}</h2>
-            : <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>}
-          <LanguageToggle />
-        </div>
+      {/* Sağ sütun (telefonda tanıtım başlığının altı): form ve altında 30 günlük isabet kartı. */}
+      <div className="login-side">
+        <form className="login-card" onSubmit={submit}>
+          <div className="login-head">
+            {withShowcase
+              ? <h2 className="login-welcome">{t(mode === 'login' ? 'login.welcome' : 'auth.register')}</h2>
+              : <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>}
+            <LanguageToggle />
+          </div>
 
-        {mode === 'register' && <p className="auth-intro">{t('auth.intro.register')}</p>}
-        {mode === 'forgot' && <p className="auth-intro">{t('auth.intro.forgot')}</p>}
-        {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
-        {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
-        {mode === 'verifyEmail' && <p className="auth-intro">{t('auth.intro.verifyEmail', { email: pendingEmail })}</p>}
+          {mode === 'register' && <p className="auth-intro">{t('auth.intro.register')}</p>}
+          {mode === 'forgot' && <p className="auth-intro">{t('auth.intro.forgot')}</p>}
+          {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
+          {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
+          {mode === 'verifyEmail' && <p className="auth-intro">{t('auth.intro.verifyEmail', { email: pendingEmail })}</p>}
 
-        {/* Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. */}
-        {mode === 'login' && googleClientId && (
-          <>
-            <div ref={googleButton} className="google-button" />
-            <div className="auth-divider">{t('login.orUserName')}</div>
-          </>
-        )}
+          {/* Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. */}
+          {mode === 'login' && googleClientId && (
+            <>
+              <div ref={googleButton} className="google-button" />
+              <div className="auth-divider">{t('login.orUserName')}</div>
+            </>
+          )}
 
-        {mode === 'verifyEmail' && (
-          <>
+          {mode === 'verifyEmail' && (
+            <>
+              <label className="login-field">
+                <span>{t('auth.code')}</span>
+                <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d(–\d){5}" maxLength={11} required autoFocus
+                  className="code-input" value={code} onChange={e => setCode(formatCode(e.target.value, true))} />
+              </label>
+              <p className={`auth-countdown${clock >= codeExpiresAt ? ' is-expired' : ''}`} role="timer" aria-live="off">
+                {clock >= codeExpiresAt ? t('auth.codeExpired') : t('auth.codeExpiresIn', { time: mmss(codeExpiresAt - clock) })}
+              </p>
+            </>
+          )}
+
+          {mode === 'twoFactor' && (
             <label className="login-field">
               <span>{t('auth.code')}</span>
-              <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d(–\d){5}" maxLength={11} required autoFocus
-                className="code-input" value={code} onChange={e => setCode(formatCode(e.target.value, true))} />
+              <input type="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={15} required autoFocus
+                className={`code-input${isLongCode(code) ? ' is-long' : ''}`} value={code} onChange={e => setCode(formatCode(e.target.value))} />
             </label>
-            <p className={`auth-countdown${clock >= codeExpiresAt ? ' is-expired' : ''}`} role="timer" aria-live="off">
-              {clock >= codeExpiresAt ? t('auth.codeExpired') : t('auth.codeExpiresIn', { time: mmss(codeExpiresAt - clock) })}
-            </p>
-          </>
-        )}
+          )}
 
-        {mode === 'twoFactor' && (
-          <label className="login-field">
-            <span>{t('auth.code')}</span>
-            <input type="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={15} required autoFocus
-              className={`code-input${isLongCode(code) ? ' is-long' : ''}`} value={code} onChange={e => setCode(formatCode(e.target.value))} />
-          </label>
-        )}
+          {(mode === 'login' || mode === 'register') && (
+            <label className="login-field">
+              <span>{t('auth.userName')}</span>
+              <input ref={userNameInput} type="text" autoComplete="username" required value={userName} onChange={e => setUserName(e.target.value)} />
+            </label>
+          )}
 
-        {(mode === 'login' || mode === 'register') && (
-          <label className="login-field">
-            <span>{t('auth.userName')}</span>
-            <input ref={userNameInput} type="text" autoComplete="username" required value={userName} onChange={e => setUserName(e.target.value)} />
-          </label>
-        )}
+          {(mode === 'register' || mode === 'forgot') && (
+            <label className="login-field">
+              <span>{t('auth.email')}</span>
+              <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            </label>
+          )}
 
-        {(mode === 'register' || mode === 'forgot') && (
-          <label className="login-field">
-            <span>{t('auth.email')}</span>
-            <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          </label>
-        )}
+          {mode === 'register' && (
+            <label className="login-field">
+              <span>{t('auth.displayName')}</span>
+              <input type="text" autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} />
+            </label>
+          )}
 
-        {mode === 'register' && (
-          <label className="login-field">
-            <span>{t('auth.displayName')}</span>
-            <input type="text" autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} />
-          </label>
-        )}
+          {passwordField}
 
-        {passwordField}
-
-        {mode === 'register' && (
-          <div className="password-tools">
-            <button type="button" className="link-btn" onClick={handleGeneratePassword} disabled={generating}>
-              {t(generating ? 'auth.generating' : 'auth.generate')}
-            </button>
-            {password && (
-              <button type="button" className="link-btn" onClick={() => setShowPassword(v => !v)}>
-                {t(showPassword ? 'auth.hide' : 'auth.show')}
+          {mode === 'register' && (
+            <div className="password-tools">
+              <button type="button" className="link-btn" onClick={handleGeneratePassword} disabled={generating}>
+                {t(generating ? 'auth.generating' : 'auth.generate')}
               </button>
-            )}
-            {showPassword && password && (
-              <button type="button" className="link-btn" onClick={handleCopyPassword}>{t(copied ? 'auth.copied' : 'auth.copy')}</button>
-            )}
-          </div>
-        )}
-
-        {mode === 'reset' && (
-          <label className="login-field">
-            <span>{t('auth.newPasswordRepeat')}</span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={passwordRepeat}
-              onChange={e => setPasswordRepeat(e.target.value)}
-            />
-          </label>
-        )}
-
-        {state.info && <p className="auth-info" role="status">{state.info}</p>}
-        {state.error && <p className="note-error" role="alert">{state.error}</p>}
-
-        <button type="submit" className="cache-btn login-btn is-primary" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
-          {t(SUBMIT_LABELS[mode][state.loading ? 1 : 0])}
-        </button>
-
-        {mode === 'login' ? (
-          <>
-            <div className="auth-links">
-              <button type="button" className="link-btn" onClick={() => switchTo('forgot')}>{t('auth.forgot')}</button>
-              <button type="button" className="link-btn" onClick={() => switchTo('register')}>{t('auth.register')}</button>
-            </div>
-            {/* Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. */}
-            {guestLoginEnabled && (
-              <div className="guest-entry">
-                <button type="button" className="cache-btn login-btn is-guest" onClick={() => void run(loginAsGuest, true)} disabled={state.loading}>
-                  {t('auth.guest')} <span aria-hidden="true">→</span>
+              {password && (
+                <button type="button" className="link-btn" onClick={() => setShowPassword(v => !v)}>
+                  {t(showPassword ? 'auth.hide' : 'auth.show')}
                 </button>
-                <span className="guest-entry-hint">{t('login.guestHint')}</span>
+              )}
+              {showPassword && password && (
+                <button type="button" className="link-btn" onClick={handleCopyPassword}>{t(copied ? 'auth.copied' : 'auth.copy')}</button>
+              )}
+            </div>
+          )}
+
+          {mode === 'reset' && (
+            <label className="login-field">
+              <span>{t('auth.newPasswordRepeat')}</span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={passwordRepeat}
+                onChange={e => setPasswordRepeat(e.target.value)}
+              />
+            </label>
+          )}
+
+          {state.info && <p className="auth-info" role="status">{state.info}</p>}
+          {state.error && <p className="note-error" role="alert">{state.error}</p>}
+
+          <button type="submit" className="cache-btn login-btn is-primary" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
+            {t(SUBMIT_LABELS[mode][state.loading ? 1 : 0])}
+          </button>
+
+          {mode === 'login' ? (
+            <>
+              <div className="auth-links">
+                <button type="button" className="link-btn" onClick={() => switchTo('forgot')}>{t('auth.forgot')}</button>
+                <button type="button" className="link-btn" onClick={() => switchTo('register')}>{t('auth.register')}</button>
               </div>
-            )}
-          </>
-        ) : mode === 'verifyEmail' ? (
-          <div className="auth-links">
-            <button type="button" className="link-btn" onClick={() => void run(() => sendCode(t('auth.codeResent')))} disabled={state.loading}>
-              {t('auth.resendCode')}
-            </button>
-            <button type="button" className="link-btn" onClick={() => { setMode('register'); setState({ loading: false }) }}>{t('auth.editSignUp')}</button>
-          </div>
-        ) : (
-          <div className="auth-links">
-            <button type="button" className="link-btn" onClick={() => switchTo('login')}>{t('auth.back')}</button>
+              {/* Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. */}
+              {guestLoginEnabled && (
+                <div className="guest-entry">
+                  <button type="button" className="cache-btn login-btn is-guest" onClick={() => void run(loginAsGuest, true)} disabled={state.loading}>
+                    {t('auth.guest')} <span aria-hidden="true">→</span>
+                  </button>
+                  <span className="guest-entry-hint">{t('login.guestHint', { league: guestLeagueName(guestLeague) })}</span>
+                </div>
+              )}
+            </>
+          ) : mode === 'verifyEmail' ? (
+            <div className="auth-links">
+              <button type="button" className="link-btn" onClick={() => void run(() => sendCode(t('auth.codeResent')))} disabled={state.loading}>
+                {t('auth.resendCode')}
+              </button>
+              <button type="button" className="link-btn" onClick={() => { setMode('register'); setState({ loading: false }) }}>{t('auth.editSignUp')}</button>
+            </div>
+          ) : (
+            <div className="auth-links">
+              <button type="button" className="link-btn" onClick={() => switchTo('login')}>{t('auth.back')}</button>
+            </div>
+          )}
+        </form>
+        {withShowcase && showcase?.pickHitRate != null && (
+          <div className="login-rate">
+            <strong>{pct(Math.round(showcase.pickHitRate))}</strong>
+            <span>
+              {t('login.hitRate', { days: showcase.days })}
+              <br />
+              {t('login.hitRatePicks', { n: showcase.picks.toLocaleString(locale) })}
+            </span>
           </div>
         )}
-      </form>
+      </div>
 
       {withShowcase && (
         <section className="login-proof">

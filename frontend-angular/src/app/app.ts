@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild, HostListener, type ElementRef } from '@angular/core';
-import { ApiError, addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
+import { ApiError, addFavoriteLeague, addFavoriteMatch, getAuthConfig, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './core/home';
@@ -25,6 +25,7 @@ import { SecurityTab } from './components/admin-security-tab';
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
+import { applyDefaultLang } from './core/i18n/i18n';
 import { visibleInterval } from './core/visibility';
 import { WIDE_ASIDE_QUERY } from './core/absences';
 import { Swipe } from './components/swipe';
@@ -358,6 +359,8 @@ export class App {
   private requestSeq = 0;
 
   constructor() {
+    // Türkiye dışından bağlantıda (VPN dahil) dil seçilmemişse varsayılan İngilizce; giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
+    getAuthConfig().then(c => { if (c.abroad) applyDefaultLang('en'); }).catch(() => undefined);
     this.wideQuery?.addEventListener('change', e => this.wideAside.set(e.matches));
     // Refresh token da geçersizse (süresi doldu, iptal edildi) api.ts haber verir: login ekranına dön.
     onSessionExpired(() => this.loggedIn.set(false));

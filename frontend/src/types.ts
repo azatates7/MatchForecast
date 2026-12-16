@@ -351,6 +351,10 @@ export interface MarketComparison {
 export interface AuthConfigResponse {
   googleClientId: string | null
   guestLoginEnabled: boolean
+  /** İstek Türkiye dışından (CF-IPCountry); dil seçilmemişse varsayılan İngilizce */
+  abroad?: boolean
+  /** Misafirin göreceği lig ("Ülke / Lig"), giriş ekranındaki "Bugünün ... maçları" notu için */
+  guestLeague?: string | null
 }
 
 export interface TokenResponse {

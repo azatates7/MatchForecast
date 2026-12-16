@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { ApiError, addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
+import { ApiError, addFavoriteLeague, addFavoriteMatch, getAuthConfig, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import InstallPrompt from './components/InstallPrompt'
@@ -29,6 +29,7 @@ import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminVi
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
 import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
+import { applyDefaultLang } from './i18n/i18n'
 import { visibleInterval } from './Visibility'
 import { WIDE_ASIDE_QUERY } from './Absences'
 import { useMediaQuery } from './components/UseMediaQuery'
@@ -96,6 +97,10 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Üst barın yüksekliği --topbar-h olarak yazılır: sabit üst barın altındaki sticky liste / yan panel onun altından başlar.
   const topbarRef = useRef<HTMLElement>(null)
+  // Türkiye dışından bağlantıda (VPN dahil) dil seçilmemişse varsayılan İngilizce; giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
+  useEffect(() => {
+    getAuthConfig().then(c => { if (c.abroad) applyDefaultLang('en') }).catch(() => undefined)
+  }, [])
   useEffect(() => {
     const el = topbarRef.current
     if (!el || typeof ResizeObserver === 'undefined') return

@@ -36,5 +36,7 @@ export async function renderGoogleButton(parent: HTMLElement, clientId: string, 
   id.initialize({ client_id: clientId, callback: response => onCredential(response.credential) })
   parent.replaceChildren()
   // Buton metni seçili dilde; dil değişince Auth-Panel butonu yeniden çizer.
-  id.renderButton(parent, { theme: 'outline', size: 'large', text: 'continue_with', locale: getLang(), width: 280 })
+  // Buton alanın genişliğini doldurur (Google'ın sınırı 200–400 px); alan ölçülemezse 280 px.
+  const width = Math.min(400, Math.max(200, parent.clientWidth || 280))
+  id.renderButton(parent, { theme: 'outline', size: 'large', text: 'continue_with', locale: getLang(), width })
 }

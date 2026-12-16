@@ -1,5 +1,6 @@
 using MatchForecast.Models.Common;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Models.Request;
 using MatchForecast.Models.Response;
@@ -21,13 +22,18 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
 {
     /// <summary>
     /// Frontend'in giriş ekranı için ayarlar (ör. Google Client ID; boşsa Google butonu gösterilmez).
+    /// Türkiye dışından gelen istekte Abroad true ve misafir ligi Premier League'dir (GuestAccess.IsAbroad).
     /// </summary>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <returns>Giriş ekranı ayarları.</returns>
     [HttpGet("config")]
     public async Task<ActionResult<AuthConfigResponse>> GetConfig(CancellationToken cancellationToken)
     {
         var clientId = authOptions.Value.GoogleClientId;
+        var abroad = GuestAccess.IsAbroad(HttpContext);
 
-        return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(cancellationToken));
+        return new AuthConfigResponse(string.IsNullOrWhiteSpace(clientId) ? null : clientId, await auth.IsGuestLoginEnabledAsync(cancellationToken),
+            abroad, GuestAccess.LeagueKey(abroad));
     }
 
     /// <summary>
