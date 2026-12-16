@@ -95,8 +95,9 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
     [InlineData("GB", false, false, "Turkey / Süper Lig")]
     public async Task GetAuthConfig_ReportsAbroadAndGuestLeague(string country, bool trusted, bool expectedAbroad, string expectedLeague)
     {
+        // WithTestJwt: test ortamı (SMTP kapalı, bellek içi DB ve Redis); token gerekmez, uç herkese açık.
         var client = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["RateLimiting:TrustCloudflareHeader"] = trusted ? "true" : "false" }))).CreateClient();
+            new Dictionary<string, string?> { ["RateLimiting:TrustCloudflareHeader"] = trusted ? "true" : "false" }))).WithTestJwt().CreateClient();
         client.DefaultRequestHeaders.Add(GuestAccess.CountryHeader, country);
 
         var config = await client.GetFromJsonAsync<AuthConfigResponse>("/api/auth/config");
