@@ -1,18 +1,21 @@
 <div class="match-view">
 <div class="home">
-  <div class="empty">
-    <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
-  </div>
+  <!-- Soldaki listede gösterilecek maç yoksa "Bir maç seçin" ve adımlar gizlenir (seçilecek maç yok). -->
+  @if (matches().length > 0) {
+    <div class="empty">
+      <p class="empty-title">{{ i18n.t('forecast.emptyTitle') }}</p>
+    </div>
 
-  <ol class="home-steps">
-    @for (s of steps; track s[0]; let i = $index) {
-      <li class="home-step">
-        <span class="home-step-n" aria-hidden="true">{{ i + 1 }}</span>
-        <h3>{{ i18n.t(s[0]) }}</h3>
-        <p>{{ i18n.t(s[1]) }}</p>
-      </li>
-    }
-  </ol>
+    <ol class="home-steps">
+      @for (s of steps; track s[0]; let i = $index) {
+        <li class="home-step">
+          <span class="home-step-n" aria-hidden="true">{{ i + 1 }}</span>
+          <h3>{{ i18n.t(s[0]) }}</h3>
+          <p>{{ i18n.t(s[1]) }}</p>
+        </li>
+      }
+    </ol>
+  }
 
   @if (featuredLoading()) {
     <section aria-busy="true">

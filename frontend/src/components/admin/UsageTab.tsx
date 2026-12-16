@@ -44,11 +44,12 @@ function ApiFootballQuotaLine({ quota }: { quota: ApiFootballQuota | null }) {
   const num = (n: number) => n.toLocaleString(locale)
   const time = new Date(quota.updatedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   const level = quota.remaining <= 0 ? 'full' : quota.remaining * 100 <= quota.limit * 20 ? 'near' : 'ok'
-  const percent = quota.limit > 0 ? Math.min(100, Math.max(0, Math.round((quota.remaining / quota.limit) * 100))) : 0
+  const used = Math.max(0, quota.limit - quota.remaining)
+  const percent = quota.limit > 0 ? Math.min(100, Math.round((used / quota.limit) * 100)) : 0
   return (
     <div className={`usage-quota${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
-      <div className="usage-quota-head"><span>{t('admin.usage.quota.apiFootball')}</span><b>{num(quota.remaining)} / {num(quota.limit)}</b></div>
-      <div className="usage-quota-bar" role="img" aria-label={`${num(quota.remaining)} / ${num(quota.limit)}`}><i style={{ width: `${percent}%` }} /></div>
+      <div className="usage-quota-head"><span>{t('admin.usage.quota.apiFootball')}</span><b>{num(used)} / {num(quota.limit)}</b></div>
+      <div className="usage-quota-bar" role="img" aria-label={`${num(used)} / ${num(quota.limit)}`}><i style={{ width: `${percent}%` }} /></div>
       <p>{t('admin.usage.quota.updated', { time })}</p>
       {level !== 'ok' && <p>{t(level === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow')}</p>}
     </div>

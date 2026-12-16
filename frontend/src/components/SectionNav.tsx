@@ -93,7 +93,7 @@ export default function SectionNav({ matchId }: { matchId: number }) {
   return (
     <nav ref={navRef} className="section-nav" aria-label={t('nav.aria')} hidden={present.length < 2}>
       {present.map(k => (
-        <button key={k} type="button" data-target={k} aria-current={k === active ? 'true' : undefined} onClick={() => go(k)}>
+        <button key={k} type="button" data-target={k} aria-current={k === (active ?? present[0]) ? 'true' : undefined} onClick={() => go(k)}>
           {t(SECTION_LABEL[k])}
         </button>
       ))}

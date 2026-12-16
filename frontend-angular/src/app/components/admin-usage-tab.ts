@@ -58,6 +58,11 @@ export class UsageTab implements OnInit {
     return n.toLocaleString(this.i18n.locale(), { notation: 'compact', maximumFractionDigits: 2 });
   }
 
+  // API-Football: bugün kullanılan istek (limit − kalan).
+  protected usedOf(q: ApiFootballQuota): number {
+    return Math.max(0, q.limit - q.remaining);
+  }
+
   // Kota çubuğunun doluluğu (0–100).
   protected percent(value: number, total: number): number {
     return total > 0 ? Math.min(100, Math.max(0, Math.round((value / total) * 100))) : 0;

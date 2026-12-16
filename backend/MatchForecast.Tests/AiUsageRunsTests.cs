@@ -8,6 +8,9 @@ public class AiUsageRunsTests
     private static readonly TimeSpan Gap = TimeSpan.FromMinutes(10);
     private static readonly DateTime Day = new(2026, 12, 13, 2, 0, 0);
 
+    // Sabit dizi her çağrıda yeniden oluşturulmasın (Sonar / CA1861).
+    private static readonly int[] ExpectedCallCounts = [1, 2, 2];
+
     // at: çağrının bittiği an; durationSeconds: süresi.
     private static AiUsageRunRow Row(DateTime at, int fixtureId = 1, string purpose = "Forecast", string model = "m", bool success = true, int seconds = 10) =>
         new(at, fixtureId, purpose, "Gemini", model, success, 100, 50, purpose == "Absences" ? 1 : 0, seconds * 1000, 0.01m);
@@ -44,7 +47,7 @@ public class AiUsageRunsTests
         var runs = AiUsageRuns.Build(rows, Gap, 100);
 
         // En yeni önce: tekil, ikinci parça, ilk parça.
-        Assert.Equal(new[] { 1, 2, 2 }, runs.Select(x => x.Calls));
+        Assert.Equal(ExpectedCallCounts, runs.Select(x => x.Calls));
     }
 
     [Fact]

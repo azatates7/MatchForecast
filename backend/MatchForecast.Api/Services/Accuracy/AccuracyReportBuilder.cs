@@ -74,9 +74,12 @@ public static class PredictionSettler
 public static class AccuracyReportBuilder
 {
     private const int RecentCount = 30;
+
+    // Güveni %50'nin altındaki seçenekler isabet hesabına (toplam, pazar, aralık, gün, maç) girmez; ayrıca "bekleyen" de sayılmaz.
+    private const int MinPickConfidence = 50;
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> VoidStatuses = new(StringComparer.OrdinalIgnoreCase) { "PST", "CANC", "ABD", "AWD", "WO" };
-    private static readonly (int From, int To)[] Buckets = [(0, 49), (50, 59), (60, 69), (70, 79), (80, 89), (90, 100)];
+    private static readonly (int From, int To)[] Buckets = [(50, 59), (60, 69), (70, 79), (80, 89), (90, 100)];
 
     private static readonly Dictionary<string, LocalizedText> MarketLabels = new()
     {
@@ -241,6 +244,9 @@ public static class AccuracyReportBuilder
         var unsettled = 0;
         foreach (var p in stored.Predictions ?? [])
         {
+            if (p.Confidence < MinPickConfidence)
+                continue;
+
             var hit = p.Market is null || p.Selection is null ? null : PredictionSettler.Settle(p.Market, p.Selection, r);
             if (hit is null)
                 unsettled++;

@@ -194,7 +194,8 @@ export class ForecastPanel {
     return {
       home, away,
       top: rows.filter(r => r.key === 'context.row.position'),
-      rest: rows.filter(r => r.key !== 'context.row.position'),
+      rest: rows.filter(r => r.key !== 'context.row.position' && r.key !== 'context.row.next'),
+      next: rows.filter(r => r.key === 'context.row.next'), // Dinlenme satırından sonra gösterilir
       hasForm: teams.some(c => c.form.length > 0),
       hasRest: teams.some(c => c.restDays !== null),
       squad: squadShare(home, away),
@@ -465,6 +466,11 @@ export class ForecastPanel {
 
   // minuteLabel o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
   // İkinci yarıdan itibaren skorun altında "(İY 3-1)".
+  // Bitmiş maçın başlangıç günü (ör. 16 Aralık 2026).
+  protected startDate(m: MatchSummary): string {
+    return new Date(m.kickoff).toLocaleDateString(this.i18n.locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
   protected halftime(m: MatchSummary): string | null {
     const score = halftimeScore(m);
     return score ? this.i18n.t('fixture.halftime', { score }) : null;

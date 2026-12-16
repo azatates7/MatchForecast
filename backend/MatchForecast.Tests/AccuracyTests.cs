@@ -276,6 +276,20 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal("3-0", Assert.Single(report.Recent).Score);
     }
 
+    [Fact]
+    public void Build_IgnoresPicksBelowFiftyPercent_InTotalsAndCalibration()
+    {
+        // 2-1: KG Var (%45) tutardı ama %50'nin altında olduğu için hiçbir hesaba girmez; Ev (%60) girer.
+        var forecasts = new List<AccuracyForecast> { Forecast(1, (60, 25, 15), absences: null, ("Match Winner", "Home", 60), ("Both Teams Score", "Yes", 45)) };
+        var results = new Dictionary<int, MatchResult> { [1] = Result(1, 2, 1) };
+
+        var report = AccuracyReportBuilder.Build(forecasts, results, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+
+        Assert.Equal((1, 1, 0), (report.Totals.Picks, report.Totals.PickHits, report.Totals.UnsettledPicks));
+        Assert.DoesNotContain(report.Calibration, b => b.From < 50);
+        Assert.Equal("Match Winner", Assert.Single(report.Markets).Market);
+    }
+
     // ---------- yardımcılar ----------
 
     private static MatchResult Result(int id, int home, int away, int? htHome = null, int? htAway = null) => new()

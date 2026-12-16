@@ -17,7 +17,7 @@ import { attachSwipe } from './swipe';
   template: `
     <nav #nav class="section-nav" [attr.aria-label]="i18n.t('nav.aria')" [hidden]="present().length < 2">
       @for (k of present(); track k) {
-        <button type="button" [attr.data-target]="k" [attr.aria-current]="k === active() ? 'true' : null" (click)="go(k)">{{ i18n.t(labels[k]) }}</button>
+        <button type="button" [attr.data-target]="k" [attr.aria-current]="k === (active() ?? present()[0]) ? 'true' : null" (click)="go(k)">{{ i18n.t(labels[k]) }}</button>
       }
     </nav>
   `,

@@ -348,10 +348,13 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
                 {[home, away].map((c, i) => <td key={i}>{c?.form.length ? <FormBadges c={c} /> : <span className="context-muted">–</span>}</td>)}
               </tr>
             )}
-            {rows.filter(r => r.key !== 'context.row.position').map(r => (
+            {rows.filter(r => r.key !== 'context.row.position' && r.key !== 'context.row.next').map(r => (
               <tr key={r.key}><th scope="row">{t(r.key)}</th>{cell(r.home, r.better === 'home')}{cell(r.away, r.better === 'away')}</tr>
             ))}
             {hasRest && <tr><th scope="row">{t('context.rest')}</th>{rest(home)}{rest(away)}</tr>}
+            {rows.filter(r => r.key === 'context.row.next').map(r => (
+              <tr key={r.key}><th scope="row">{t(r.key)}</th>{cell(r.home, r.better === 'home')}{cell(r.away, r.better === 'away')}</tr>
+            ))}
           </tbody>
         </table>
         {squad && home && away && (
@@ -1020,6 +1023,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                   </span>
                 : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
             {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
+            {/* Bitmiş maçta başlangıç tarihi ve saati (canlı / başlamamışta gün zaten yazar). */}
+            {final && <span className="fixture-start">{new Date(match.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })} · {time(match.kickoff)}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />

@@ -57,19 +57,24 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   return (
     <div className="match-view">
     <div className="home">
-      <div className="empty">
-        <p className="empty-title">{t('forecast.emptyTitle')}</p>
-      </div>
+      {/* Soldaki listede gösterilecek maç yoksa "Bir maç seçin" ve adımlar gizlenir (seçilecek maç yok). */}
+      {matches.length > 0 && (
+        <>
+          <div className="empty">
+            <p className="empty-title">{t('forecast.emptyTitle')}</p>
+          </div>
 
-      <ol className="home-steps">
-        {STEPS.map(([title, text], i) => (
-          <li className="home-step" key={title}>
-            <span className="home-step-n" aria-hidden="true">{i + 1}</span>
-            <h3>{t(title)}</h3>
-            <p>{t(text)}</p>
-          </li>
-        ))}
-      </ol>
+          <ol className="home-steps">
+            {STEPS.map(([title, text], i) => (
+              <li className="home-step" key={title}>
+                <span className="home-step-n" aria-hidden="true">{i + 1}</span>
+                <h3>{t(title)}</h3>
+                <p>{t(text)}</p>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
       {featuredLoading && (
         <section aria-busy="true">

@@ -32,8 +32,8 @@
     @if (r.apiFootball; as q) {
       @let qLevel = quotaLevel(q);
       <div class="usage-quota" [class.is-near]="qLevel === 'near'" [class.is-full]="qLevel === 'full'" [attr.role]="qLevel === 'ok' ? null : 'status'">
-        <div class="usage-quota-head"><span>{{ i18n.t('admin.usage.quota.apiFootball') }}</span><b>{{ num(q.remaining) }} / {{ num(q.limit) }}</b></div>
-        <div class="usage-quota-bar" role="img" [attr.aria-label]="num(q.remaining) + ' / ' + num(q.limit)"><i [style.width.%]="percent(q.remaining, q.limit)"></i></div>
+        <div class="usage-quota-head"><span>{{ i18n.t('admin.usage.quota.apiFootball') }}</span><b>{{ num(usedOf(q)) }} / {{ num(q.limit) }}</b></div>
+        <div class="usage-quota-bar" role="img" [attr.aria-label]="num(usedOf(q)) + ' / ' + num(q.limit)"><i [style.width.%]="percent(usedOf(q), q.limit)"></i></div>
         <p>{{ i18n.t('admin.usage.quota.updated', { time: quotaTime(q.updatedAt) }) }}</p>
         @if (qLevel !== 'ok') {
           <p>{{ i18n.t(qLevel === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow') }}</p>
