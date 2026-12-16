@@ -8,6 +8,8 @@
   --pitch-soft: #dcebe2;
   --card: #f2b91c;
   --danger: #b3261e;
+  /* Maç istatistiklerinde baskın tarafın çubuğu: bordoya yakın kırmızı. */
+  --stat-lead: #8c1d33;
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
   --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
@@ -28,6 +30,7 @@
   --pitch-soft: #1b3b2e;
   --card: #f2c23a;
   --danger: #ff8a80;
+  --stat-lead: #b0364f;
   color-scheme: dark;
 }
 
@@ -283,6 +286,62 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .auth-links { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.9rem; }
 
+/*
+ * Giriş / kayıt ekranında tanıtım düzeni (.has-showcase): genişte solda tanıtım (başlık, isabet, son değerlendirilen maç), sağda form; telefonda başlık, form, son maç sırasıyla.
+ * Form genişte yapışkan kalır; uzun maç tablosu kaydırılırken giriş alanı görünür.
+ */
+.login.has-showcase {
+  place-items: stretch; align-content: start; gap: 1.25rem;
+  width: min(100%, 72rem); margin: 0 auto; padding: 1.25rem 1rem 2rem;
+  grid-template-areas: "hero" "form" "proof";
+}
+.login.has-showcase .login-card { grid-area: form; justify-self: center; align-self: start; width: min(100%, 26rem); }
+.login-hero { grid-area: hero; display: grid; gap: 0.6rem; align-content: start; }
+.login-hero .brand { margin: 0; }
+.login-headline { margin: 0.3rem 0 0; max-width: 18ch; font-family: var(--font-display); font-size: clamp(1.7rem, 3.2vw, 2.6rem); font-weight: 700; line-height: 1.1; }
+.login-subtitle { margin: 0; color: var(--muted); }
+.login-rate {
+  display: flex; align-items: center; gap: 1rem; width: fit-content; margin-top: 0.3rem; padding: 0.8rem 1.1rem;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.login-rate strong { font-family: var(--font-display); font-size: 2.4rem; line-height: 1; color: var(--pitch); }
+.login-rate span { font-size: 0.85rem; color: var(--muted); }
+.login-proof { grid-area: proof; display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.login-proof .settlement { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-x: auto; }
+.login-proof .settlement .section-title { margin-top: 0; }
+/* Telefonda form ekranın üstüne yakın başlasın: alt başlık gizli, başlık ve isabet kartı küçük. */
+@media (max-width: 560px) {
+  .login.has-showcase .login-card { padding: 1.25rem; }
+  .login-subtitle { display: none; }
+  .login-headline { font-size: 1.55rem; }
+  .login-rate { padding: 0.5rem 0.8rem; }
+  .login-rate strong { font-size: 1.7rem; }
+}
+.settlement-more { justify-self: start; margin-top: 0.6rem; font-size: 0.9rem; }
+.login-proof-meta { margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.login-features { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; color: var(--muted); }
+.login-features li::before { content: '✓'; margin-right: 0.5rem; font-weight: 700; color: var(--pitch); }
+.login-welcome { margin: 0; font-family: var(--font-display); font-size: 1.5rem; }
+@media (min-width: 900px) {
+  .login.has-showcase {
+    grid-template-columns: minmax(0, 1fr) 26rem; grid-template-areas: "hero form" "proof form";
+    gap: 1.5rem 3rem; align-content: center; min-height: 100vh; padding-block: 3rem;
+  }
+  .login.has-showcase .login-card { position: sticky; top: 2rem; width: 100%; }
+}
+
+/* Ana eylem: dolgulu yeşil; misafir girişi ikincil (kesikli çerçeve), altında neyi gösterdiği yazar. */
+.login-btn.is-primary { background: var(--pitch); border-color: var(--pitch); color: var(--surface); font-weight: 700; }
+.login-btn.is-primary:hover:not(:disabled) { color: var(--surface); filter: brightness(1.08); }
+.login-btn.is-guest { width: 100%; background: none; border-style: dashed; font-weight: 600; }
+.guest-entry { display: grid; gap: 0.3rem; justify-items: center; }
+.guest-entry-hint { font-size: 0.8rem; color: var(--muted); }
+
+/* Şifre alanının içinde "Göster / Gizle" (giriş ekranı). */
+.password-wrap { position: relative; display: block; }
+.password-wrap input { width: 100%; padding-right: 4.5rem; }
+.link-btn.password-toggle { position: absolute; top: 50%; right: 0.7rem; transform: translateY(-50%); font-size: 0.85rem; text-decoration: none; }
+
 /* Düzen: üst bar, içerik ve ortak footer dikeyde; içerik kalan alanı doldurur, kısa sayfada footer ekranın altında kalır. */
 .app { display: flex; flex-direction: column; min-height: 100vh; }
 .app > main { flex: 1 0 auto; }
@@ -485,7 +544,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* Yönetim paneli (#admin) */
 /* width: dikey flex içinde margin: auto genişlemeyi kapatır; yoksa panel sekme şeridi kadar genişleyip mobilde taşar. */
-.admin { padding: 1.25rem clamp(1rem, 3vw, 2rem); width: 100%; max-width: 1100px; margin: 0 auto; }
+/* Yönetim geniş tablolar içerir (AI kullanımı, isabet, işler): büyük ekranda 1100px yerine 1680px'e kadar açılır; sekmeler tek satıra sığar, tablolar yatay kaydırma istemez. */
+.admin { padding: 1.25rem clamp(1rem, 3vw, 2.5rem); width: 100%; max-width: 1680px; margin: 0 auto; }
 
 .admin-title { margin: 0 0 1rem; font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; }
 
@@ -1128,6 +1188,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .usage-stats.is-grid4 { grid-template-columns: repeat(4, 1fr); }
 .usage-stats .usage-danger { color: var(--danger); }
 @media (max-width: 640px) { .usage-stats.is-grid4 { grid-template-columns: repeat(2, 1fr); } }
+/* Çok geniş ekranda sekiz özet kartı tek satırda. */
+@media (min-width: 1500px) { .usage-stats.is-grid4 { grid-template-columns: repeat(8, 1fr); } }
 
 /* Tahmin isabeti sekmesi */
 .usage-stats .acc-sub { margin-top: 0.15rem; color: var(--muted); font-size: 0.78rem; font-weight: 400; }
@@ -1347,8 +1409,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .match-stat-bar > span { display: block; height: 100%; border-radius: 999px; }
 .match-stat-bar.is-home > span { background: var(--pitch); }
 .match-stat-bar.is-away > span { background: var(--muted); }
-/* Satırda baskın olan tarafın çubuğu kırmızı (eşitlikte ikisi de nötr kalır). */
-.match-stat-bar.is-lead > span { background: var(--danger); }
+/* Satırda baskın olan tarafın çubuğu bordo (eşitlikte ikisi de nötr kalır). */
+.match-stat-bar.is-lead > span { background: var(--stat-lead); }
 .match-stats-note { font-size: 0.75rem; color: var(--muted); margin: 0.5rem 0 0; }
 @media (max-width: 560px) { .match-stat-row { grid-template-columns: 2.4rem minmax(0, 1fr) 6.5rem minmax(0, 1fr) 2.4rem; } }
 /* Hakemin ülkesi: bayrak + kısa kod, "🇹🇷 (TR)" gibi. */
@@ -1684,6 +1746,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .settlement-badge.is-hit { background: var(--pitch-soft); color: var(--pitch); }
 .settlement-badge.is-miss { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .settlement-badge.is-pending { background: var(--paper); color: var(--muted); }
+/* Telefonda rozet yalnızca ✓ / ✕ (metin ekran okuyucuda kalır): uzun tahmin adları satıra sığar. */
+@media (max-width: 560px) {
+  .settlement-badge { min-width: 0; padding: 0.15rem 0.5rem; font-size: 0; }
+  .settlement-badge > span { font-size: 0.9rem; }
+  .settlement-table .usage-num { white-space: nowrap; }
+}
 
 /* Maç listesinde favori yıldızı: satır düğmesinin yanında ayrı düğme. */
 .match-row { display: flex; align-items: stretch; }

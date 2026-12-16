@@ -254,9 +254,12 @@ public class DailyForecastJobTests
     }
 
     [Theory]
-    [InlineData("England", "Premier League", 2)]
+    [InlineData("England", "Premier League", 5)]
     [InlineData("Armenia", "Premier League", null)]
-    [InlineData("World", "UEFA Champions League", 1)]
+    [InlineData("World", "UEFA Champions League", 4)]
+    [InlineData("Netherlands", "Eredivisie", 1)]
+    [InlineData("World", "World Cup", 2)]
+    [InlineData("World", "UEFA Nations League", 3)]
     [InlineData("Turkey", "Süper Lig", 0)]
     [InlineData("Turkey", "Türkiye Kupası", 0)]
     [InlineData("Turkey", "Cup", 0)]

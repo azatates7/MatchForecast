@@ -1,7 +1,27 @@
-<main class="login">
+<main class="login" [class.has-showcase]="withShowcase()">
+  @if (withShowcase()) {
+    <section class="login-hero">
+      <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
+      <p class="login-headline">{{ i18n.t('login.headline') }}</p>
+      <p class="login-subtitle">{{ i18n.t('login.subtitle') }}</p>
+      @if (showcase(); as sc) {
+        @if (sc.pickHitRate != null) {
+          <div class="login-rate">
+            <strong>{{ rate(sc) }}</strong>
+            <span>{{ i18n.t('login.hitRate', { days: sc.days }) }}<br />{{ picksText(sc) }}</span>
+          </div>
+        }
+      }
+    </section>
+  }
+
   <form class="login-card" (submit)="submit($event)">
     <div class="login-head">
-      <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
+      @if (withShowcase()) {
+        <h2 class="login-welcome">{{ i18n.t(mode() === 'login' ? 'login.welcome' : 'auth.register') }}</h2>
+      } @else {
+        <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
+      }
       <app-language-toggle />
     </div>
 
@@ -11,6 +31,12 @@
       @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
       @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
       @case ('verifyEmail') { <p class="auth-intro">{{ i18n.t('auth.intro.verifyEmail', { email: pendingEmail() }) }}</p> }
+    }
+
+    <!-- Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. -->
+    @if (mode() === 'login' && googleClientId()) {
+      <div #googleButton class="google-button"></div>
+      <div class="auth-divider">{{ i18n.t('login.orUserName') }}</div>
     }
 
     @if (mode() === 'verifyEmail') {
@@ -36,6 +62,7 @@
       <label class="login-field">
         <span>{{ i18n.t('auth.userName') }}</span>
         <input
+          #userNameInput
           type="text"
           autocomplete="username"
           required
@@ -73,14 +100,21 @@
     @if (mode() !== 'forgot' && mode() !== 'twoFactor' && mode() !== 'verifyEmail') {
       <label class="login-field">
         <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
-        <input
-          [type]="showPassword() ? 'text' : 'password'"
-          required
-          [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
-          [attr.minlength]="mode() === 'login' ? null : 8"
-          [value]="password()"
-          (input)="password.set($any($event.target).value)"
-        />
+        <span class="password-wrap">
+          <input
+            [type]="showPassword() ? 'text' : 'password'"
+            required
+            [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+            [attr.minlength]="mode() === 'login' ? null : 8"
+            [value]="password()"
+            (input)="password.set($any($event.target).value)"
+          />
+          @if (mode() === 'login') {
+            <button type="button" class="link-btn password-toggle" [attr.aria-pressed]="showPassword()" (click)="showPassword.set(!showPassword())">
+              {{ i18n.t(showPassword() ? 'auth.hide' : 'auth.show') }}
+            </button>
+          }
+        </span>
       </label>
     }
 
@@ -121,24 +155,22 @@
       <p class="note-error" role="alert">{{ state().error }}</p>
     }
 
-    <button type="submit" class="cache-btn login-btn" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
+    <button type="submit" class="cache-btn login-btn is-primary" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
 
     @if (mode() === 'login') {
-      @if (googleClientId() || guestLoginEnabled()) {
-        <div class="auth-divider">{{ i18n.t('auth.or') }}</div>
-      }
-      @if (googleClientId()) {
-        <div #googleButton class="google-button"></div>
-      }
-      @if (guestLoginEnabled()) {
-        <button type="button" class="cache-btn login-btn" (click)="guestLogin()" [disabled]="state().loading">
-          {{ i18n.t('auth.guest') }}
-        </button>
-      }
       <div class="auth-links">
         <button type="button" class="link-btn" (click)="switchTo('forgot')">{{ i18n.t('auth.forgot') }}</button>
         <button type="button" class="link-btn" (click)="switchTo('register')">{{ i18n.t('auth.register') }}</button>
       </div>
+      <!-- Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. -->
+      @if (guestLoginEnabled()) {
+        <div class="guest-entry">
+          <button type="button" class="cache-btn login-btn is-guest" (click)="guestLogin()" [disabled]="state().loading">
+            {{ i18n.t('auth.guest') }} <span aria-hidden="true">→</span>
+          </button>
+          <span class="guest-entry-hint">{{ i18n.t('login.guestHint') }}</span>
+        </div>
+      }
     } @else if (mode() === 'verifyEmail') {
       <div class="auth-links">
         <button type="button" class="link-btn" (click)="resendCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
@@ -150,4 +182,18 @@
       </div>
     }
   </form>
+
+  @if (withShowcase()) {
+    <section class="login-proof">
+      @if (last(); as last) {
+        <p class="login-proof-meta">{{ i18n.t('login.lastMatch') }} · {{ last.league }} · {{ kickoffDate(last.kickoff) }}</p>
+        <app-forecast-settlement [match]="lastMatch()!" [preloaded]="last.settlement" [limit]="showcasePicks" (more)="showMore()" />
+      }
+      <ul class="login-features">
+        <li>{{ i18n.t('login.feature.absences') }}</li>
+        <li>{{ i18n.t('login.feature.stats') }}</li>
+        <li>{{ i18n.t('login.feature.market') }}</li>
+      </ul>
+    </section>
+  }
 </main>

@@ -35,3 +35,15 @@ public sealed record AccuracySummaryResponse(int Days, int Picks, double? PickHi
 public sealed record AccuracyRecentPage(IReadOnlyList<AccuracyMatchResponse> Items, string? NextCursor);
 
 public sealed record AccuracySummaryMarket(string Market, LocalizedText Label, int Picks, double? HitRate);
+
+/// <summary>
+/// Giriş ekranının sol bölümü (GET /api/accuracy/summary/showcase, token istemez).
+/// PickHitRate: son Days günün seçilmiş tahmin isabeti (%); örnek azsa null ve kart gösterilmez.
+/// LastMatch: son değerlendirilen maç ve tahmininin sonucu; yoksa null.
+/// </summary>
+public sealed record LoginShowcaseResponse(int Days, int Picks, double? PickHitRate, LoginShowcaseMatch? LastMatch);
+
+/// <summary>
+/// Giriş ekranında gösterilen son değerlendirilen maç; Settlement maç sayfasındaki "Tahmin nasıl sonuçlandı ?" ile aynıdır.
+/// </summary>
+public sealed record LoginShowcaseMatch(int FixtureId, DateTime Kickoff, string League, string HomeTeam, string AwayTeam, MatchSettlementResponse Settlement);

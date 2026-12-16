@@ -1017,6 +1017,25 @@ export interface SettledPick {
   hit: boolean | null
 }
 
+/** Giriş ekranının sol bölümü (GET /api/accuracy/summary/showcase, token istemez). */
+export interface LoginShowcase {
+  days: number
+  picks: number
+  /** Seçilmiş tahmin isabeti (%); örnek azsa null (kart gösterilmez) */
+  pickHitRate: number | null
+  /** Son değerlendirilen maç ve tahmininin sonucu */
+  lastMatch: LoginShowcaseMatch | null
+}
+
+export interface LoginShowcaseMatch {
+  fixtureId: number
+  kickoff: string
+  league: string
+  homeTeam: string
+  awayTeam: string
+  settlement: MatchSettlement
+}
+
 export interface MatchSettlement {
   fixtureId: number
   homeGoals: number

@@ -61,8 +61,9 @@ Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede 
 saati) zamanında çalışır.
 - Yalnızca o gün (İstanbul saatiyle 00:00 ve sonrası) başlayan, henüz başlamamış maçlar alınır.
 - Kapsam: günün **tüm Süper Lig maçları** + popüler liglerden en fazla `PopularCount` (10) maç. Popüler ligler
-  `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Şampiyonlar Ligi, Premier League, La Liga, Serie A,
-  Bundesliga, Avrupa Ligi, Ligue 1, Konferans Ligi, Eredivisie, Primeira Liga, Championship). Böylece ör. Ermenistan
+  `PopularLeagues`'te **ülke + lig adıyla** ve sırayla tanımlıdır (Hollanda (Eredivisie, KNVB Beker), FIFA A milli takım
+  turnuvaları, UEFA A milli takım organizasyonları, Şampiyonlar Ligi, Premier League, La Liga, Serie A, Bundesliga, Avrupa Ligi,
+  Ligue 1, Konferans Ligi, Primeira Liga, Championship). Böylece ör. Ermenistan
   "Premier League" veya Cezayir "Ligue 1" sayılmaz. O gün yeterli popüler maç yoksa liste kısa kalır.
 - API planlı saatte kapalıysa (deploy, yeniden başlatma) kaçan çalışmayı PostgreSQL depolamalı Hangfire açılışta bir kez
   tetikler. Bellek içi depolamada (connection string yok / testler) telafi `DailyForecastCatchUpService` ile yapılır: açılıştan 1 dk sonra bugünün geçmiş son planlı saatinden sonra başlamış çalışma yoksa

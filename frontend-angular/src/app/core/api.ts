@@ -4,7 +4,7 @@ import type {
   AccuracySummary,
   AiUsageReport,
   RefereeRecord,
-  AuthConfigResponse, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
+  AuthConfigResponse, LoginShowcase, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
   LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
@@ -94,6 +94,10 @@ export async function completeTwoFactor(twoFactorToken: string, code: string): P
 // Giriş ekranı ayarları (Google Client ID). Token gerektirmez.
 export const getAuthConfig = async (): Promise<AuthConfigResponse> =>
   readJson<AuthConfigResponse>(await apiFetch('/api/auth/config'))
+
+// Giriş ekranının sol bölümü: 30 günlük isabet ve son değerlendirilen maçın tahmin sonucu. Token gerektirmez.
+export const getLoginShowcase = async (): Promise<LoginShowcase> =>
+  readJson<LoginShowcase>(await apiFetch('/api/accuracy/summary/showcase'))
 
 // Kayıt iki adımlı: register e-postaya 6 haneli kod gönderir (hesap henüz açılmaz); verifyRegistration kod doğruysa hesabı açar ve doğrudan giriş yapılmış olur. Kod 3 dakika geçerlidir; aynı bilgilerle register yeniden çağrılırsa yeni kod gider.
 export async function register(userName: string, email: string, password: string, displayName: string): Promise<RegistrationPending> {

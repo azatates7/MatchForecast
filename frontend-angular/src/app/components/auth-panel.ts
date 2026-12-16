@@ -1,20 +1,23 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, viewChild, type OnInit } from '@angular/core';
 import {
-  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
-  verifyRegistration,
+  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, getLoginShowcase, login, loginAsGuest, loginWithGoogle, register,
+  resetPassword, verifyRegistration,
 } from '../core/api';
-import type { TwoFactorChallenge } from '../core/types';
+import type { LoginShowcase, TwoFactorChallenge } from '../core/types';
 import { renderGoogleButton } from '../core/google';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { MessageKey } from '../core/i18n/messages';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
+import { ForecastSettlement } from '../core/forecast-settlement';
 import { codeValue, formatCode, isLongCode } from '../core/home';
 
 type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor';
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000;
+// Giriş ekranındaki son maç tablosunda gösterilen seçenek sayısı; fazlası için "Daha fazlası için giriş yap".
+const SHOWCASE_PICKS = 4;
 interface FormState { loading: boolean; error?: string; info?: string }
 
 // E-postadaki bağlantı ?resetToken=... ile açılır. Token okunur ve adres çubuğundan hemen silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
@@ -45,10 +48,12 @@ const mmss = (ms: number) => {
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
 // Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
+// Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
+// Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
 // React karşılığı: frontend/src/components/AuthPanel.tsx
 @Component({
   selector: 'app-auth-panel',
-  imports: [LanguageToggle, BrandLogo],
+  imports: [LanguageToggle, BrandLogo, ForecastSettlement],
   templateUrl: './auth-panel.html',
 })
 export class AuthPanel implements OnInit {
@@ -84,9 +89,21 @@ export class AuthPanel implements OnInit {
   protected readonly generating = signal(false);
   protected readonly copied = signal(false);
 
+  // Tanıtım verisi alınamazsa (ağ, sunucu) bölüm yalnızca sabit metinlerle kalır.
+  protected readonly showcase = signal<LoginShowcase | null>(null);
+  protected readonly withShowcase = computed(() => this.mode() === 'login' || this.mode() === 'register');
+  protected readonly last = computed(() => this.showcase()?.lastMatch ?? null);
+  protected readonly lastMatch = computed(() => {
+    const last = this.last();
+
+    return last ? { id: last.fixtureId, homeTeam: last.homeTeam, awayTeam: last.awayTeam, status: 'FT' } : null;
+  });
+
   protected readonly submitLabel = computed(() => this.i18n.t(SUBMIT_LABELS[this.mode()][this.state().loading ? 1 : 0]));
 
   private readonly googleButton = viewChild<ElementRef<HTMLDivElement>>('googleButton');
+  private readonly userNameInput = viewChild<ElementRef<HTMLInputElement>>('userNameInput');
+  protected readonly showcasePicks = SHOWCASE_PICKS;
 
   constructor() {
     const timer = setInterval(() => { if (this.mode() === 'verifyEmail') this.clock.set(Date.now()); }, 1000);
@@ -106,6 +123,7 @@ export class AuthPanel implements OnInit {
   // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
   ngOnInit() {
     if (this.startWithRegister() && !this.resetToken) this.mode.set('register');
+    getLoginShowcase().then(s => this.showcase.set(s)).catch(() => undefined);
     getAuthConfig()
       .then(c => {
         this.googleClientId.set(c.googleClientId);
@@ -151,6 +169,30 @@ export class AuthPanel implements OnInit {
   }
 
   protected readonly isLongCode = isLongCode;
+
+  // "Daha fazlası için giriş yap": giriş formuna geçer ve kullanıcı adı alanına odaklanır (telefonda form görünür olur).
+  protected showMore() {
+    if (this.mode() !== 'login')
+      this.switchTo('login');
+
+    setTimeout(() => {
+      const input = this.userNameInput()?.nativeElement;
+      input?.focus();
+      input?.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  protected rate(s: LoginShowcase): string {
+    return this.i18n.pct(Math.round(s.pickHitRate ?? 0));
+  }
+
+  protected kickoffDate(iso: string): string {
+    return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: 'numeric', month: 'short' });
+  }
+
+  protected picksText(s: LoginShowcase): string {
+    return this.i18n.t('login.hitRatePicks', { n: s.picks.toLocaleString(this.i18n.locale()) });
+  }
 
   // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6" / "A–B–C–D–E–F–G–H"). Biçimli değer önceki değerle aynıysa (ör. ayraç silindi) sinyal değişmez ve [value] alanı güncellemez; bu yüzden alan da doğrudan yazılır.
   protected setCode(input: HTMLInputElement, digitsOnly = false) {

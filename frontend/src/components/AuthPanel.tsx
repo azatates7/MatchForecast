@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, login, loginAsGuest, loginWithGoogle, register, resetPassword,
-  verifyRegistration
+  completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, getLoginShowcase, login, loginAsGuest, loginWithGoogle, register,
+  resetPassword, verifyRegistration
 } from '../api'
-import type { TwoFactorChallenge } from '../types'
+import type { LoginShowcase, TwoFactorChallenge } from '../types'
 import { codeValue, formatCode, isLongCode } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
+import ForecastSettlement from './ForecastSettlement'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 
@@ -15,6 +16,8 @@ type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFact
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000
+// Giriş ekranındaki son maç tablosunda gösterilen seçenek sayısı; fazlası için "Daha fazlası için giriş yap".
+const SHOWCASE_PICKS = 4
 interface FormState { loading: boolean; error?: string; info?: string }
 
 // E-postadaki bağlantı ?resetToken=... ile açılır. Okuma saf tutulur (StrictMode useState başlatıcısını iki kez çağırır); token adres çubuğundan bir effect'te silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
@@ -38,8 +41,10 @@ const mmss = (ms: number) => {
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
 // Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
 // startWithRegister: misafirin "Ücretsiz kayıt ol" düğmesinden gelindiyse kayıt formuyla açılır.
+// Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
+// Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
 export default function AuthPanel({ onAuthenticated, startWithRegister = false }: { onAuthenticated: () => void; startWithRegister?: boolean }) {
-  const { t, lang } = useI18n()
+  const { t, lang, pct, locale } = useI18n()
   const [resetToken] = useState(readResetToken)
   const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : startWithRegister ? 'register' : 'login')
   const [userName, setUserName] = useState('')
@@ -55,6 +60,9 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [generating, setGenerating] = useState(false)
   const [copied, setCopied] = useState(false)
   const googleButton = useRef<HTMLDivElement>(null)
+  const userNameInput = useRef<HTMLInputElement>(null)
+  // "Daha fazlası için giriş yap": giriş formuna geçer ve kullanıcı adı alanına odaklanır (telefonda form görünür olur).
+  const [focusUserName, setFocusUserName] = useState(false)
   // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
   const [twoFactorToken, setTwoFactorToken] = useState('')
   const [code, setCode] = useState('')
@@ -62,6 +70,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [pendingEmail, setPendingEmail] = useState('')
   const [codeExpiresAt, setCodeExpiresAt] = useState(0)
   const [clock, setClock] = useState(() => Date.now())
+  const [showcase, setShowcase] = useState<LoginShowcase | null>(null)
 
   useEffect(() => {
     if (mode !== 'verifyEmail') return
@@ -74,6 +83,18 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
     if (!url.searchParams.has('resetToken')) return
     url.searchParams.delete('resetToken')
     history.replaceState(null, '', url)
+  }, [])
+
+  useEffect(() => {
+    if (!focusUserName) return
+    setFocusUserName(false)
+    userNameInput.current?.focus()
+    userNameInput.current?.scrollIntoView({ block: 'center' })
+  }, [focusUserName])
+
+  // Tanıtım verisi alınamazsa (ağ, sunucu) bölüm yalnızca sabit metinlerle kalır.
+  useEffect(() => {
+    getLoginShowcase().then(setShowcase).catch(() => undefined)
   }, [])
 
   // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
@@ -212,11 +233,54 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
     }
   }
 
+  const withShowcase = mode === 'login' || mode === 'register'
+  const last = showcase?.lastMatch ?? null
+  const passwordField = mode !== 'forgot' && mode !== 'twoFactor' && mode !== 'verifyEmail' && (
+    <label className="login-field">
+      <span>{t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')}</span>
+      <span className="password-wrap">
+        <input
+          type={showPassword ? 'text' : 'password'}
+          required
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          minLength={mode === 'login' ? undefined : 8}
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+        />
+        {mode === 'login' && (
+          <button type="button" className="link-btn password-toggle" aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>
+            {t(showPassword ? 'auth.hide' : 'auth.show')}
+          </button>
+        )}
+      </span>
+    </label>
+  )
+
   return (
-    <main className="login">
+    <main className={`login${withShowcase ? ' has-showcase' : ''}`}>
+      {withShowcase && (
+        <section className="login-hero">
+          <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>
+          <p className="login-headline">{t('login.headline')}</p>
+          <p className="login-subtitle">{t('login.subtitle')}</p>
+          {showcase?.pickHitRate != null && (
+            <div className="login-rate">
+              <strong>{pct(Math.round(showcase.pickHitRate))}</strong>
+              <span>
+                {t('login.hitRate', { days: showcase.days })}
+                <br />
+                {t('login.hitRatePicks', { n: showcase.picks.toLocaleString(locale) })}
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+
       <form className="login-card" onSubmit={submit}>
         <div className="login-head">
-          <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>
+          {withShowcase
+            ? <h2 className="login-welcome">{t(mode === 'login' ? 'login.welcome' : 'auth.register')}</h2>
+            : <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>}
           <LanguageToggle />
         </div>
 
@@ -225,6 +289,14 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
         {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
         {mode === 'verifyEmail' && <p className="auth-intro">{t('auth.intro.verifyEmail', { email: pendingEmail })}</p>}
+
+        {/* Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. */}
+        {mode === 'login' && googleClientId && (
+          <>
+            <div ref={googleButton} className="google-button" />
+            <div className="auth-divider">{t('login.orUserName')}</div>
+          </>
+        )}
 
         {mode === 'verifyEmail' && (
           <>
@@ -250,7 +322,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         {(mode === 'login' || mode === 'register') && (
           <label className="login-field">
             <span>{t('auth.userName')}</span>
-            <input type="text" autoComplete="username" required value={userName} onChange={e => setUserName(e.target.value)} />
+            <input ref={userNameInput} type="text" autoComplete="username" required value={userName} onChange={e => setUserName(e.target.value)} />
           </label>
         )}
 
@@ -268,19 +340,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           </label>
         )}
 
-        {mode !== 'forgot' && mode !== 'twoFactor' && mode !== 'verifyEmail' && (
-          <label className="login-field">
-            <span>{t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')}</span>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              required
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              minLength={mode === 'login' ? undefined : 8}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-            />
-          </label>
-        )}
+        {passwordField}
 
         {mode === 'register' && (
           <div className="password-tools">
@@ -315,28 +375,25 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         {state.info && <p className="auth-info" role="status">{state.info}</p>}
         {state.error && <p className="note-error" role="alert">{state.error}</p>}
 
-        <button type="submit" className="cache-btn login-btn" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
+        <button type="submit" className="cache-btn login-btn is-primary" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
           {t(SUBMIT_LABELS[mode][state.loading ? 1 : 0])}
         </button>
 
         {mode === 'login' ? (
           <>
-            {(googleClientId || guestLoginEnabled) && <div className="auth-divider">{t('auth.or')}</div>}
-            {googleClientId && <div ref={googleButton} className="google-button" />}
-            {guestLoginEnabled && (
-              <button
-                type="button"
-                className="cache-btn login-btn"
-                onClick={() => void run(loginAsGuest, true)}
-                disabled={state.loading}
-              >
-                {t('auth.guest')}
-              </button>
-            )}
             <div className="auth-links">
               <button type="button" className="link-btn" onClick={() => switchTo('forgot')}>{t('auth.forgot')}</button>
               <button type="button" className="link-btn" onClick={() => switchTo('register')}>{t('auth.register')}</button>
             </div>
+            {/* Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. */}
+            {guestLoginEnabled && (
+              <div className="guest-entry">
+                <button type="button" className="cache-btn login-btn is-guest" onClick={() => void run(loginAsGuest, true)} disabled={state.loading}>
+                  {t('auth.guest')} <span aria-hidden="true">→</span>
+                </button>
+                <span className="guest-entry-hint">{t('login.guestHint')}</span>
+              </div>
+            )}
           </>
         ) : mode === 'verifyEmail' ? (
           <div className="auth-links">
@@ -351,6 +408,29 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           </div>
         )}
       </form>
+
+      {withShowcase && (
+        <section className="login-proof">
+          {last && (
+            <>
+              <p className="login-proof-meta">
+                {t('login.lastMatch')} · {last.league} · {new Date(last.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
+              </p>
+              <ForecastSettlement
+                match={{ id: last.fixtureId, homeTeam: last.homeTeam, awayTeam: last.awayTeam, status: 'FT' }}
+                preloaded={last.settlement}
+                limit={SHOWCASE_PICKS}
+                onMore={() => { if (mode !== 'login') switchTo('login'); setFocusUserName(true) }}
+              />
+            </>
+          )}
+          <ul className="login-features">
+            <li>{t('login.feature.absences')}</li>
+            <li>{t('login.feature.stats')}</li>
+            <li>{t('login.feature.market')}</li>
+          </ul>
+        </section>
+      )}
     </main>
   )
 }

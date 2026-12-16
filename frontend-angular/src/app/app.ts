@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild, HostListener, type ElementRef } from '@angular/core';
-import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
+import { ApiError, addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './core/home';
@@ -91,6 +91,8 @@ export class App {
   // Favori maçlar (yıldız) ve yıldıza dokununca gösterilen bildirim notu (açıldı / iPhone / izin kapalı...).
   protected readonly favoriteMatches = signal<ReadonlySet<number>>(new Set());
   protected readonly pushNote = signal<PushSetup | null>(null);
+  // Favori kaydedilemediğinde sunucunun mesajı (ör. listede hâlâ 90+' görünen maç sunucuda bitmiş).
+  protected readonly favoriteError = signal<string | null>(null);
   private readonly shownPushNotes = new Set<PushSetup>();
   // Misafir yıldıza dokununca üyelik notu; "Ücretsiz kayıt ol" ile çıkış yapılınca giriş ekranı kayıt formuyla açılır.
   protected readonly guestFavNote = signal(false);
@@ -521,6 +523,7 @@ export class App {
     this.favorites.set([]);
     this.favoriteMatches.set(new Set());
     this.pushNote.set(null);
+    this.favoriteError.set(null);
     this.shownPushNotes.clear();
     this.guestFavNote.set(false);
     this.guestRedirected = false;
@@ -633,9 +636,12 @@ export class App {
     const saved = wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id);
     saved
       .then(ids => this.favoriteMatches.set(new Set(ids)))
-      .catch(() => {
+      .catch((e: unknown) => {
         this.favoriteMatches.update(prev => flip(prev, wasFavorite));
-        this.pushNote.set('failed');
+        this.favoriteError.set((e as Error).message);
+        // Maç listesi 5 dakikada bir yenilenir; sunucu maçı bitmiş saydıysa (400) liste hemen yenilenir ki yıldız kalksın ve skor güncellensin.
+        if (e instanceof ApiError && e.status === 400)
+          this.loadMatches(this.date(), true);
       });
     if (!wasFavorite)
       void enablePush(this.i18n.lang()).then(result => {

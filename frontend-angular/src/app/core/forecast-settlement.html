@@ -44,7 +44,7 @@
         }
       </tbody>
       <tbody>
-        @for (p of s.picks; track p.market + '-' + p.selection) {
+        @for (p of shownPicks(); track p.market + '-' + p.selection) {
           @let state = pickState(p);
           <tr>
             <td>{{ i18n.loc(p.label) }}</td>
@@ -58,6 +58,9 @@
         }
       </tbody>
     </table>
+    @if (hasMore()) {
+      <button type="button" class="link-btn settlement-more" (click)="more.emit()">{{ i18n.t('login.more') }}</button>
+    }
     @if (s.expectedHome != null && s.expectedAway != null) {
       <p class="settlement-meta">
         {{ i18n.t('settlement.expected', { home: num(s.expectedHome), away: num(s.expectedAway), score: s.homeGoals + ' – ' + s.awayGoals }) }}

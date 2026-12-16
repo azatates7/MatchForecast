@@ -59,6 +59,8 @@ public static class CacheKeys
     public const string HomeAccuracy = "home:accuracy:v3";
     // Ana sayfa "Son değerlendirilen maçlar" listesinin tamamı (son 30 gün, en yeni önce); sayfalar bundan kesilir. HomeAccuracy ile aynı anda yazılır ve silinir.
     public const string HomeAccuracyRecent = "home:accuracy:recent:v1";
+    // Giriş ekranı: 30 günlük isabet ve son değerlendirilen maçın sonucu. HomeAccuracy ile aynı anda silinir.
+    public const string LoginShowcase = "login:showcase:v1";
     // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür → yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
     public const string MatchOverrides = "match-overrides:v1";
 

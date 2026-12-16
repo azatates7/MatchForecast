@@ -29,7 +29,8 @@ public class FeaturedImportanceTests
         var researchedSmall = FeaturedImportance.Score(Match("Süper Lig", "Turkey"), 5);
         var unresearchedBigLeague = FeaturedImportance.Score(Match("Premier League", "England"), null);
 
-        Assert.Equal(26, unresearchedBigLeague);
+        // Premier League PopularLeagues'te 5. sırada (Hollanda ve milli takım turnuvaları önde): 30 - 2 × 5 = 20.
+        Assert.Equal(20, unresearchedBigLeague);
         Assert.True(researchedSmall > unresearchedBigLeague);
     }
 

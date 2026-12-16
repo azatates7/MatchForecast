@@ -18,25 +18,51 @@ public static class ForecastSettlement
 
     public static async Task<MatchSettlementResponse?> LoadAsync(AppDbContext db, MatchSummary match, CancellationToken cancellationToken)
     {
-        var json = await db.Forecasts.AsNoTracking().Where(f => f.FixtureId == match.Id).Select(f => f.ResultJson).FirstOrDefaultAsync(cancellationToken);
-        if (string.IsNullOrEmpty(json))
-            return null;
-
-        ForecastResult? forecast;
-        try
-        {
-            forecast = JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        var forecast = await ReadForecastAsync(db, match.Id, cancellationToken);
         if (forecast is null)
             return null;
 
         var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, cancellationToken) ?? FromMatch(match);
 
         return result is null ? null : Build(forecast, result);
+    }
+
+    /// <summary>
+    /// Sonucu match_results'a kaydedilmiş maçın tahmin sonucu; maç bilgisi (API-Football) istenmez.
+    /// </summary>
+    /// <remarks>
+    /// Giriş ekranındaki "son değerlendirilen maç" için: isabet listesindeki maçların sonucu zaten kayıtlıdır.
+    /// </remarks>
+    /// <param name="db">Veritabanı.</param>
+    /// <param name="fixtureId">Fikstür numarası.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <returns>Tahmin sonucu; tahmin ya da kayıtlı sonuç yoksa null.</returns>
+    public static async Task<MatchSettlementResponse?> LoadSettledAsync(AppDbContext db, int fixtureId, CancellationToken cancellationToken)
+    {
+        var forecast = await ReadForecastAsync(db, fixtureId, cancellationToken);
+        if (forecast is null)
+            return null;
+
+        var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == fixtureId, cancellationToken);
+
+        return result is null ? null : Build(forecast, result);
+    }
+
+    // Kayıtlı tahmin (forecasts.result_json); yoksa ya da okunamıyorsa null.
+    private static async Task<ForecastResult?> ReadForecastAsync(AppDbContext db, int fixtureId, CancellationToken cancellationToken)
+    {
+        var json = await db.Forecasts.AsNoTracking().Where(f => f.FixtureId == fixtureId).Select(f => f.ResultJson).FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrEmpty(json))
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // Kayıt yokken maç bilgisinden geçici sonuç (yalnızca normal sürede biten maç; sarı kart bilinmez).

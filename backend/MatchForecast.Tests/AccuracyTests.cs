@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatchForecast.Api.Controllers;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Data.Configuration;
@@ -274,6 +275,20 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
 
         Assert.Equal((1, 1, 100.0), (report.Totals.Evaluated, report.Totals.ResultHits, report.Totals.ResultAccuracy));
         Assert.Equal("3-0", Assert.Single(report.Recent).Score);
+    }
+
+    // Giriş ekranı: seçilmiş tahmini olmayan (hepsi %50 altı) en yeni maç atlanır, sonraki gösterilir.
+    [Fact]
+    public void ShowcaseCandidate_SkipsMatchesWithoutPicks()
+    {
+        var recent = new List<AccuracyMatchResponse>
+        {
+            new(3, Kickoff, "Süper Lig", "A", "B", "1-0", "0-0", "Home", 45, true, 0, 0, false),
+            new(2, Kickoff.AddHours(-1), "Copa del Rey", "Zaragoza", "Barcelona", "0-3", "0-3", "Away", 84, true, 10, 9, true),
+        };
+
+        Assert.Equal(2, AccuracySummaryController.ShowcaseCandidate(recent)?.FixtureId);
+        Assert.Null(AccuracySummaryController.ShowcaseCandidate([]));
     }
 
     [Fact]

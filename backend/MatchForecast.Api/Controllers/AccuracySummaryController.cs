@@ -2,6 +2,7 @@ using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatchForecast.Api.Controllers;
@@ -15,6 +16,7 @@ namespace MatchForecast.Api.Controllers;
  *   Liste değişse de (yeni sonuç geldi, kayıt silindi) sayfalar kaymaz: aynı maç iki sayfada görünmez, silinen satır yüzünden başka satır atlanmaz. Sayfa numarası (offset) bu yüzden kullanılmaz.
  * - Listenin tamamı (son 30 gün) özetle aynı anda HomeAccuracyRecent anahtarında 1 saat tutulur; sayfa istekleri veritabanına gitmez. Yeni sonuç kaydedilince iki anahtar da silinir (ResultSettlementWorker).
  * - ResultAccuracy: maç sonucu (1X2) tahmininin isabeti; değerlendirilen maç MinResultMatches'ten azsa null. Seçilmiş tahmin oranından bağımsızdır (seçilmiş tahmin az olsa da gösterilebilir).
+ * - Showcase: giriş ekranının sol bölümü (token istemez); 30 günlük isabet ve son değerlendirilen tek maçın tahmin sonucu.
  * - Buckets / MarketStats: güven aralığına ve tahmin türüne göre isabet (ana sayfadaki "Ortalamalar" ve "Tahmin türüne göre" tabloları; yönetimdeki raporla aynı sayılar). Seçilmiş tahmin az olduğunda dönmez.
  */
 [ApiController]
@@ -36,7 +38,49 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
     [HttpGet]
-    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken cancellationToken) => await SummaryAsync(cancellationToken);
+
+    /// <summary>
+    /// Giriş ekranının sol bölümü: son 30 günün seçilmiş tahmin isabeti ve son değerlendirilen maçın tahmin sonucu.
+    /// </summary>
+    /// <remarks>
+    /// - Token istemez; yalnızca tek maçın sonucu döner, liste ve ayrıntılı rapor yine giriş ister.
+    /// - Sonuç LoginShowcase anahtarında 1 saat tutulur; yeni sonuç kaydedilince silinir (ResultSettlementWorker).
+    /// - Tahmin sonucu okunamazsa LastMatch null döner; frontend yalnızca isabet kartını gösterir.
+    /// </remarks>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <returns>İsabet özeti ve son değerlendirilen maç.</returns>
+    [AllowAnonymous]
+    [HttpGet("showcase")]
+    public async Task<ActionResult<LoginShowcaseResponse>> GetShowcase(CancellationToken cancellationToken)
+    {
+        if (await cache.GetAsync<LoginShowcaseResponse>(CacheKeys.LoginShowcase) is { } cached)
+            return cached;
+
+        var summary = await SummaryAsync(cancellationToken);
+        LoginShowcaseMatch? last = null;
+        if (ShowcaseCandidate(summary.Recent) is { } candidate
+            && await ForecastSettlement.LoadSettledAsync(db, candidate.FixtureId, cancellationToken) is { Picks.Count: > 0 } settlement)
+        {
+            last = new LoginShowcaseMatch(candidate.FixtureId, candidate.Kickoff, candidate.League, candidate.HomeTeam, candidate.AwayTeam, settlement);
+        }
+
+        var showcase = new LoginShowcaseResponse(summary.Days, summary.Picks, summary.PickHitRate, last);
+        await cache.SetAsync(CacheKeys.LoginShowcase, showcase, CacheTtl);
+
+        return showcase;
+    }
+
+    /// <summary>
+    /// Giriş ekranında gösterilecek maç: en yeni değerlendirilen ve en az bir seçilmiş tahmini olan maç.
+    /// </summary>
+    /// <param name="recent">Son değerlendirilen maçlar (en yeni önce).</param>
+    /// <returns>Maç; uygun maç yoksa null.</returns>
+    public static AccuracyMatchResponse? ShowcaseCandidate(IReadOnlyList<AccuracyMatchResponse> recent) =>
+        recent.FirstOrDefault(m => m.Picks > 0);
+
+    // Özet önbellekten; yoksa hesaplanır ve liste ile birlikte yazılır.
+    private async Task<AccuracySummaryResponse> SummaryAsync(CancellationToken cancellationToken)
     {
         if (await cache.GetAsync<AccuracySummaryResponse>(CacheKey) is { } cached)
             return cached;

@@ -15,7 +15,7 @@ namespace MatchForecast.Api.Services.Accuracy;
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı, "NS") kaydedilmez, sonraki turda tekrar sorulur.
  * - Fail-open: API-Football hatası (kota vb.) loglanır, tur atlanır; uygulamanın geri kalanı etkilenmez.
- * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) silinir; "Son sonuçlar" 1 saat beklemez.
+ * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) ve giriş ekranı özeti (CacheKeys.LoginShowcase) silinir; "Son sonuçlar" 1 saat beklemez.
  * - API-Football anahtarı yoksa (testler, yerel geliştirme) hiçbir şey yapılmaz.
  */
 public sealed class ResultSettlementWorker(
@@ -71,7 +71,11 @@ public sealed class ResultSettlementWorker(
                 logger.LogInformation("Maç sonucu toplama: {Requested} maç soruldu, {Saved} sonuç kaydedildi.", requested, saved);
 
             if (saved > 0)
-                await scope.ServiceProvider.GetRequiredService<IRedisCacheService>().RemoveAsync(CacheKeys.HomeAccuracy);
+            {
+                var cache = scope.ServiceProvider.GetRequiredService<IRedisCacheService>();
+                await cache.RemoveAsync(CacheKeys.HomeAccuracy);
+                await cache.RemoveAsync(CacheKeys.LoginShowcase);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

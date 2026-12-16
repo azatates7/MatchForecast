@@ -6,28 +6,33 @@ import { pickState, ringDash, settledOutcomeRows } from '../Home'
 import { isFinished } from './MatchStatus'
 
 /*
- * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta, skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts
+ * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta, skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts preloaded: sonuç hazır verilir (giriş ekranı, token yok); istek atılmaz.
+ * limit: tabloda en çok bu kadar seçenek gösterilir, altında onMore düğmesi ("Daha fazlası için giriş yap") çıkar; halkadaki sayım tüm seçenekleri kapsar.
  */
+type SettlementMatch = Pick<MatchSummary, 'id' | 'homeTeam' | 'awayTeam' | 'status'>
+
 const RING_R = 26
 
-export default function ForecastSettlement({ match }: { match: MatchSummary }) {
+export default function ForecastSettlement({ match, preloaded, limit, onMore }: { match: SettlementMatch; preloaded?: MatchSettlement; limit?: number; onMore?: () => void }) {
   const { t, pct, loc, locale } = useI18n()
-  const [s, setS] = useState<MatchSettlement | null>(null)
+  const [fetched, setS] = useState<MatchSettlement | null>(null)
+  const s = preloaded ?? fetched
   const finished = isFinished(match)
 
   useEffect(() => {
     setS(null)
-    if (!finished) return
+    if (!finished || preloaded) return
     let cancelled = false
     getMatchSettlement(match.id).then(r => { if (!cancelled) setS(r ?? null) }).catch(() => { /* bölüm gizli kalır */ })
     return () => { cancelled = true }
-  }, [match.id, finished])
+  }, [match.id, finished, preloaded])
 
   if (!finished || !s || s.picks.length === 0) return null
   const time = new Date(s.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const ht = s.halfTimeHomeGoals != null && s.halfTimeAwayGoals != null ? `${s.halfTimeHomeGoals}-${s.halfTimeAwayGoals}` : null
   const num = (v: number) => v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const hasPending = s.picks.some(p => p.hit == null)
+  const shownPicks = limit ? s.picks.slice(0, limit) : s.picks
 
   return (
     <section className="settlement">
@@ -77,7 +82,7 @@ export default function ForecastSettlement({ match }: { match: MatchSummary }) {
           })}
         </tbody>
         <tbody>
-          {s.picks.map(p => {
+          {shownPicks.map(p => {
             const state = pickState(p)
             return (
               <tr key={`${p.market}-${p.selection}`}>
@@ -93,6 +98,9 @@ export default function ForecastSettlement({ match }: { match: MatchSummary }) {
           })}
         </tbody>
       </table>
+      {onMore && shownPicks.length < s.picks.length && (
+        <button type="button" className="link-btn settlement-more" onClick={onMore}>{t('login.more')}</button>
+      )}
       {s.expectedHome != null && s.expectedAway != null && (
         <p className="settlement-meta">
           {t('settlement.expected', { home: num(s.expectedHome), away: num(s.expectedAway), score: `${s.homeGoals} – ${s.awayGoals}` })}

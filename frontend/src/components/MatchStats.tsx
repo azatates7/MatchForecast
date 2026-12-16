@@ -9,7 +9,7 @@ import { visibleInterval } from '../Visibility'
 const STATS_REFRESH_MS = 60_000
 
 /*
- * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul, kart); satırda baskın olan tarafın çubuğu kırmızıdır (eşitlikte ikisi de nötr). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
+ * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul, kart); satırda baskın olan tarafın çubuğu bordodur (eşitlikte ikisi de nötr). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
  * Veri gelmezse "henüz yok" notu çıkar. Panel yalnızca canlı / bitmiş maçta ekler; "maç başlayınca görünecek" notu başka bir yerden başlamamış maçla çağrılırsa diye kalır.
  * Angular karşılığı: frontend-angular/src/app/components/match-stats.ts
  */

@@ -3,6 +3,9 @@ import { useI18n } from '../i18n/useI18n'
 import { SECTION_KEYS, SECTION_LABEL, activeSection, swipeSection, type SectionKey } from '../Absences'
 import { useSwipe } from './UseSwipe'
 
+// Bölüme gidilirken etkin çip kilidinin en uzun süresi (scrollend gelmeyen tarayıcı ya da kaydırma gerekmeyen hedef için).
+const SCROLL_LOCK_MS = 900
+
 /*
  * Maç sayfasındaki bölüm gezinme çubuğu: üst barın (telefonda skor çubuğunun) altında yapışkan; çipe dokununca bölüme kayar, ekrandaki bölümün çipi yeşil olur.
  * Bölümler data-section özniteliğiyle işaretlidir (ör. <section data-section="referee">); sayfada olmayan bölümün çipi çıkmaz.
@@ -10,6 +13,7 @@ import { useSwipe } from './UseSwipe'
  * Katlanmış "Maç ayrıntıları" içindeki bölüme gidilirken bölüm önce açılır.
  * Puan durumu dar ekranda "Maç ayrıntıları" içinde bir bölümdür; genişte sağ sütunda olduğu için çipi çıkmaz (WIDE_ASIDE_QUERY).
  * Dokunmatik ekranda maç sayfasında sola kaydırınca sonraki, sağa kaydırınca önceki bölüme gidilir (swipeSection).
+ * Çipe dokununca (ya da kaydırınca) hedef çip hemen etkin olur; sayfa kayarken aradan geçen bölümler çipi değiştirmez, çubuk da yatayda yumuşak kaydırılmaz (iki yumuşak kaydırma çakışınca sayfa kaydırması takılıyordu). Kilit scrollend ile, gelmezse SCROLL_LOCK_MS sonra kalkar.
  * Takım sekmeli bölümlerde (Son 5 Maç, Eksikler, İlk 11) önce takım değişir; son / ilk takımdayken hareket bölüm geçişine kalır (useSwipe).
  * Angular karşılığı: frontend-angular/src/app/components/section-nav.ts
  */
@@ -18,6 +22,8 @@ export default function SectionNav({ matchId }: { matchId: number }) {
   const navRef = useRef<HTMLElement>(null)
   const [present, setPresent] = useState<SectionKey[]>([])
   const [active, setActive] = useState<SectionKey | null>(null)
+  // Bölüme gidilirken hedef bölüm; doluyken kaydırma etkin çipi değiştirmez.
+  const lockRef = useRef<SectionKey | null>(null)
 
   // Sayfadaki bölümler: maç makalesi (dar ekranda puan durumu dahil) taranır; genişte sağ sütundaki puan durumu bölüm sayılmaz.
   useEffect(() => {
@@ -39,6 +45,9 @@ export default function SectionNav({ matchId }: { matchId: number }) {
     let frame = 0
     const update = () => {
       frame = 0
+      if (lockRef.current)
+        return
+
       const bottom = navRef.current?.getBoundingClientRect().bottom ?? 0
       const tops = present
         .map(k => ({ key: k, top: root.querySelector(`[data-section="${k}"]`)?.getBoundingClientRect().top ?? Infinity }))
@@ -59,7 +68,7 @@ export default function SectionNav({ matchId }: { matchId: number }) {
       return
 
     if (chip.offsetLeft < nav.scrollLeft || chip.offsetLeft + chip.offsetWidth > nav.scrollLeft + nav.clientWidth)
-      nav.scrollTo({ left: chip.offsetLeft - 16, behavior: 'smooth' })
+      nav.scrollTo({ left: chip.offsetLeft - 16, behavior: lockRef.current ? 'auto' : 'smooth' })
   }, [active])
 
   // Maç makalesinde kaydırma: sonraki / önceki bölüm. Çubuk gizliyken (iki bölümden az) çalışmaz.
@@ -86,7 +95,21 @@ export default function SectionNav({ matchId }: { matchId: number }) {
     if (details && !details.open)
       details.open = true
 
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // Hedef çip hemen etkin; kaydırma bitince (scrollend) ya da en geç SCROLL_LOCK_MS sonra kilit kalkar.
+    lockRef.current = key
+    setActive(key)
+    let timer = 0
+    const release = () => {
+      if (lockRef.current === key)
+        lockRef.current = null
+
+      clearTimeout(timer)
+      removeEventListener('scrollend', release)
+    }
+    timer = window.setTimeout(release, SCROLL_LOCK_MS)
+    addEventListener('scrollend', release, { once: true })
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
   // Çubuk her zaman çizilir (bölümler izlenebilsin diye); ikiden az bölüm varken gizli.

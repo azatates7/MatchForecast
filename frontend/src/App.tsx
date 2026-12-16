@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
+import { ApiError, addFavoriteLeague, addFavoriteMatch, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './api'
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './Push'
 import PushNote from './components/PushNote'
 import InstallPrompt from './components/InstallPrompt'
@@ -88,6 +88,8 @@ export default function App() {
   const [favoriteMatches, setFavoriteMatches] = useState<ReadonlySet<number>>(() => new Set())
   const [pushNote, setPushNote] = useState<PushSetup | null>(null)
   const shownPushNotes = useRef(new Set<PushSetup>())
+  // Favori kaydedilemediğinde sunucunun mesajı (ör. listede hâlâ 90+' görünen maç sunucuda bitmiş).
+  const [favoriteError, setFavoriteError] = useState<string | null>(null)
   // Misafir yıldıza dokununca üyelik notu; "Ücretsiz kayıt ol" ile çıkış yapılınca giriş ekranı kayıt formuyla açılır.
   const [guestFavNote, setGuestFavNote] = useState(false)
   // Telefondaki hesap menüsü (üst bar); Esc ile de kapanır.
@@ -380,9 +382,12 @@ export default function App() {
     const saved = wasFavorite ? removeFavoriteMatch(id) : addFavoriteMatch(id)
     saved
       .then(ids => setFavoriteMatches(new Set(ids)))
-      .catch(() => {
+      .catch((e: unknown) => {
         setFavoriteMatches(prev => flip(prev, wasFavorite))
-        setPushNote('failed')
+        setFavoriteError((e as Error).message)
+        // Maç listesi 5 dakikada bir yenilenir; sunucu maçı bitmiş saydıysa (400) liste hemen yenilenir ki yıldız kalksın ve skor güncellensin.
+        if (e instanceof ApiError && e.status === 400)
+          loadMatches(true)
       })
     if (!wasFavorite)
       void enablePush(lang).then(result => {
@@ -529,6 +534,7 @@ export default function App() {
     setFavorites([])
     setFavoriteMatches(new Set())
     setPushNote(null)
+    setFavoriteError(null)
     setGuestFavNote(false)
     shownPushNotes.current.clear()
     guestRedirected.current = false
@@ -761,6 +767,12 @@ export default function App() {
               </button>
             )}
             {pushNote && <PushNote result={pushNote} onClose={() => setPushNote(null)} />}
+            {favoriteError && (
+              <div className="push-note" role="alert">
+                <p>{favoriteError}</p>
+                <button type="button" onClick={() => setFavoriteError(null)} aria-label={t('push.close')} title={t('push.close')}>✕</button>
+              </div>
+            )}
             {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
             <MatchList
               day={date}

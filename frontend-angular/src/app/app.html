@@ -188,6 +188,12 @@
               <app-push-note [result]="note" (closed)="pushNote.set(null)" />
             }
           }
+          @if (favoriteError(); as message) {
+            <div class="push-note" role="alert">
+              <p>{{ message }}</p>
+              <button type="button" (click)="favoriteError.set(null)" [attr.aria-label]="i18n.t('push.close')" [attr.title]="i18n.t('push.close')">✕</button>
+            </div>
+          }
           @if (guestFavNote()) {
             <app-guest-favorite-note (closed)="guestFavNote.set(false)" (signUp)="signUp()" />
           }
