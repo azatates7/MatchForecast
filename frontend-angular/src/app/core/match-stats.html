@@ -8,9 +8,9 @@
     @for (r of rows(); track r.key) {
       <div class="match-stat-row">
         <span class="match-stat-value">{{ r.home }}</span>
-        <span class="match-stat-bar is-home"><span [style.width.%]="r.homePct"></span></span>
+        <span class="match-stat-bar is-home" [class.is-lead]="r.homePct > r.awayPct"><span [style.width.%]="r.homePct"></span></span>
         <span class="match-stat-label">{{ i18n.t(r.key) }}</span>
-        <span class="match-stat-bar is-away"><span [style.width.%]="r.awayPct"></span></span>
+        <span class="match-stat-bar is-away" [class.is-lead]="r.awayPct > r.homePct"><span [style.width.%]="r.awayPct"></span></span>
         <span class="match-stat-value is-away">{{ r.away }}</span>
       </div>
     }

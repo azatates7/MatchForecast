@@ -665,6 +665,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .prematch-note { margin: -0.75rem 0 1.25rem; font-size: 0.85rem; color: var(--muted); }
 /* Canlı maçta ikinci yarıdan itibaren skorun altındaki ilk yarı skoru: "(İY 3-1)" */
 .fixture-ht { margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; user-select: none; }
+.fixture-start { margin-top: 0.2rem; font-size: 0.8rem; color: var(--muted); user-select: none; }
 /* Canlı maçta skorun altındaki dakika / İY etiketi (yeşil nokta .match-live'dan) */
 .fixture-center .match-live { margin-top: 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--pitch); }
 .fixture-center .fixture-final { margin-top: 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
@@ -1346,6 +1347,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .match-stat-bar > span { display: block; height: 100%; border-radius: 999px; }
 .match-stat-bar.is-home > span { background: var(--pitch); }
 .match-stat-bar.is-away > span { background: var(--muted); }
+/* Satırda baskın olan tarafın çubuğu kırmızı (eşitlikte ikisi de nötr kalır). */
+.match-stat-bar.is-lead > span { background: var(--danger); }
 .match-stats-note { font-size: 0.75rem; color: var(--muted); margin: 0.5rem 0 0; }
 @media (max-width: 560px) { .match-stat-row { grid-template-columns: 2.4rem minmax(0, 1fr) 6.5rem minmax(0, 1fr) 2.4rem; } }
 /* Hakemin ülkesi: bayrak + kısa kod, "🇹🇷 (TR)" gibi. */
@@ -2074,24 +2077,24 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   text-align: center;
 }
 /*
- * Bölüm gezinme çubuğu (maç sayfası): masaüstünde üst barın, telefonda skor çubuğunun altında yapışkan; yatay kayar, kaydırma çubuğu gizli. Sekmeler alt çizgili: etkin bölümün sekmesi yeşil çizgili, sağ kenar sönümlü.
+ * Bölüm gezinme çubuğu (maç sayfası): masaüstünde üst barın, telefonda skor çubuğunun altında yapışkan; yatay kayar, kaydırma çubuğu gizli. Sekmeler kapsayıcılı çubukta: etkin bölümün sekmesi yeşil dolgulu, diğerleri üzerine gelince vurgulanır, sağ kenar sönümlü.
  * Bölümler (data-section) çubuğun altında kalmasın diye kaydırma payı bırakılır. Puan durumu genişte (≥ 1500px) sağ sütunda olduğu için orada bölüm değildir, çipi de çıkmaz.
  */
 .section-nav {
-  position: sticky; top: var(--topbar-h, 0px); z-index: 37; display: flex; gap: 1.2rem; overflow-x: auto; scrollbar-width: none;
-  margin: 0 0 1rem; padding: 0 1.5rem 0 0; background: var(--paper); box-shadow: inset 0 -1px 0 var(--line);
+  position: sticky; top: var(--topbar-h, 0px); z-index: 37; display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none;
+  margin: 0 0 1rem; padding: 0.3rem 1.8rem 0.3rem 0.3rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   /* Sağ kenarda sönüm: çubuğun kaydırılabildiğini gösterir; sağ boşluk (padding) sayesinde son sekme sona kaydırınca sönümün dışında kalır. */
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
 }
 .section-nav::-webkit-scrollbar { display: none; }
 .section-nav[hidden] { display: none; }
 .section-nav button {
-  flex: none; padding: 0.6rem 0.1rem; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
-  color: var(--muted); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  flex: none; padding: 0.45rem 0.85rem; border: 0; border-radius: 8px; background: none;
+  color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; opacity: 0.8;
 }
-@media (hover: hover) { .section-nav button:hover { color: var(--pitch); } }
-.section-nav button[aria-current="true"] { border-bottom-color: var(--pitch); color: var(--pitch); }
-.section-nav button:focus-visible { outline: 2px solid var(--pitch); outline-offset: -2px; border-radius: 4px; }
+@media (hover: hover) { .section-nav button:hover { background: var(--line); opacity: 1; } .section-nav button[aria-current="true"]:hover { background: var(--pitch-soft); } }
+.section-nav button[aria-current="true"] { background: var(--pitch-soft); color: var(--pitch); opacity: 1; }
+.section-nav button:focus-visible { outline: 2px solid var(--pitch); outline-offset: -2px; }
 [data-section] { scroll-margin-top: calc(var(--topbar-h, 0px) + 3.5rem); }
 @media (max-width: 760px) {
   .section-nav { top: 3.25rem; }

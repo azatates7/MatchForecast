@@ -9,7 +9,7 @@ import { visibleInterval } from '../Visibility'
 const STATS_REFRESH_MS = 60_000
 
 /*
- * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul, kart). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
+ * Maç istatistikleri (maç olaylarının altında): iki takımı karşılaştıran çubuklar (topa sahip olma, şut, xG, korner, faul, kart); satırda baskın olan tarafın çubuğu kırmızıdır (eşitlikte ikisi de nötr). Canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık; canlıda dakikada bir yenilenir.
  * Veri gelmezse "henüz yok" notu çıkar. Panel yalnızca canlı / bitmiş maçta ekler; "maç başlayınca görünecek" notu başka bir yerden başlamamış maçla çağrılırsa diye kalır.
  * Angular karşılığı: frontend-angular/src/app/components/match-stats.ts
  */
@@ -60,9 +60,9 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
       {rows.map(r => (
         <div key={r.key} className="match-stat-row">
           <span className="match-stat-value">{r.home}</span>
-          <span className="match-stat-bar is-home"><span style={{ width: `${r.homePct}%` }} /></span>
+          <span className={`match-stat-bar is-home${r.homePct > r.awayPct ? ' is-lead' : ''}`}><span style={{ width: `${r.homePct}%` }} /></span>
           <span className="match-stat-label">{t(r.key)}</span>
-          <span className="match-stat-bar is-away"><span style={{ width: `${r.awayPct}%` }} /></span>
+          <span className={`match-stat-bar is-away${r.awayPct > r.homePct ? ' is-lead' : ''}`}><span style={{ width: `${r.awayPct}%` }} /></span>
           <span className="match-stat-value is-away">{r.away}</span>
         </div>
       ))}

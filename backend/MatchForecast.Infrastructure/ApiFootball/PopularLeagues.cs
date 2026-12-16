@@ -39,7 +39,6 @@ public static class PopularLeagues
         ("World", "FIFA Club World Cup", 8),
         ("Netherlands", "Eredivisie", 9),
         ("Portugal", "Primeira Liga", 10),
-        ("Belgium", "Jupiler Pro League", 11),
         ("England", "Championship", 11),
 
         // Büyük ulusal kupalar
@@ -59,7 +58,6 @@ public static class PopularLeagues
         ("USA", "Major League Soccer", 16),
         ("Mexico", "Liga MX", 17),
         ("Brazil", "Copa Do Brasil", 17),
-        ("Scotland", "Premiership", 17),
 
         ("Turkey", "1. Lig", 18),
     ];
