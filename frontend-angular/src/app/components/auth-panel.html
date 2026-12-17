@@ -159,13 +159,12 @@
           <button type="button" class="link-btn" (click)="switchTo('forgot')">{{ i18n.t('auth.forgot') }}</button>
           <button type="button" class="link-btn" (click)="switchTo('register')">{{ i18n.t('auth.register') }}</button>
         </div>
-        <!-- Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. -->
+        <!-- Misafir girişi ikincil: kesikli çerçeveli düğme. -->
         @if (guestLoginEnabled()) {
           <div class="guest-entry">
             <button type="button" class="cache-btn login-btn is-guest" (click)="guestLogin()" [disabled]="state().loading">
               {{ i18n.t('auth.guest') }} <span aria-hidden="true">→</span>
             </button>
-            <span class="guest-entry-hint">{{ guestHint() }}</span>
           </div>
         }
       } @else if (mode() === 'verifyEmail') {

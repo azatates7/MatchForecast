@@ -11,7 +11,7 @@ import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
 import { ThemeToggle } from './theme-toggle';
 import { ForecastSettlement } from '../core/forecast-settlement';
-import { codeValue, formatCode, guestLeagueName, isLongCode } from '../core/home';
+import { codeValue, formatCode, isLongCode } from '../core/home';
 
 type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor';
 
@@ -76,7 +76,6 @@ export class AuthPanel implements OnInit {
   protected readonly googleClientId = signal<string | null>(null);
   protected readonly guestLoginEnabled = signal(false);
   // Misafirin göreceği lig: Türkiye'den Süper Lig, dışarıdan Premier League (backend GuestAccess).
-  protected readonly guestLeague = signal<string | null>(null);
   // İki adımlı doğrulama: şifre/Google adımından gelen kısa ömürlü token ve kullanıcının girdiği kod.
   private readonly twoFactorToken = signal('');
   protected readonly code = signal('');
@@ -131,7 +130,6 @@ export class AuthPanel implements OnInit {
       .then(c => {
         this.googleClientId.set(c.googleClientId);
         this.guestLoginEnabled.set(c.guestLoginEnabled);
-        this.guestLeague.set(c.guestLeague ?? null);
       })
       .catch(() => undefined);
   }
@@ -192,10 +190,6 @@ export class AuthPanel implements OnInit {
 
   protected kickoffDate(iso: string): string {
     return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: 'numeric', month: 'short' });
-  }
-
-  protected guestHint(): string {
-    return this.i18n.t('login.guestHint', { league: guestLeagueName(this.guestLeague()) });
   }
 
   protected picksText(s: LoginShowcase): string {

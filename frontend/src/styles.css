@@ -368,8 +368,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .login-btn.is-primary:hover:not(:disabled) { color: var(--surface); filter: brightness(1.08); }
 .login-btn.is-guest { width: 100%; background: none; border-style: dashed; font-weight: 600; }
 .guest-entry { display: grid; gap: 0.3rem; justify-items: center; }
-.guest-entry-hint { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
-.guest-entry-hint::before { content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.4rem; border-radius: 50%; background: var(--pitch); vertical-align: middle; }
 
 /* Şifre alanının içinde "Göster / Gizle" (giriş ekranı). */
 .password-wrap { position: relative; display: block; }
@@ -2086,7 +2084,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .top-menu-backdrop { background: rgb(0 0 0 / 0.4); }
 }
 @media (max-width: 360px) {
-  .brand-link > span { display: none; } /* çok dar ekranda yalnızca logo; kısayollar sığsın */
+  .topbar .brand-link > span { display: none; } /* çok dar ekranda üst çubukta yalnızca logo; kısayollar sığsın (giriş ekranında ad hep görünür) */
 }
 
 /* Maç listesi ilk yüklemede iskelet: lig başlığı + 3 satır (saat + iki takım), iki grup. */

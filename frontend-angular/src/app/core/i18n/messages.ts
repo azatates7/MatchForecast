@@ -1012,9 +1012,8 @@ export const tr = {
   'login.feature.absences': 'Eksik oyuncu ve muhtemel 11',
   'login.feature.stats': 'Gol, korner, kart tahminleri',
   'login.feature.market': 'Piyasa karşılaştırmaları',
-  'login.welcome': 'Tekrar hoş geldin',
+  'login.welcome': 'Hoş geldin',
   'login.orUserName': 'veya kullanıcı adıyla',
-  'login.guestHint': 'Bugünün {league} maçları',
   'login.more': 'Daha fazlası için giriş yap',
 
   'api.failed': 'İstek başarısız oldu (HTTP {status}).',
@@ -2034,9 +2033,8 @@ export const en: Dict = {
   'login.feature.absences': 'Absences and probable line-ups',
   'login.feature.stats': 'Goal, corner and card forecasts',
   'login.feature.market': 'Market comparisons',
-  'login.welcome': 'Welcome back',
+  'login.welcome': 'Welcome',
   'login.orUserName': 'or with your user name',
-  'login.guestHint': "Today's {league} matches",
   'login.more': 'Sign in to see more',
 
   'api.failed': 'Request failed (HTTP {status}).',

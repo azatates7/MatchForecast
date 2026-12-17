@@ -4,7 +4,7 @@ import {
   resetPassword, verifyRegistration
 } from '../api'
 import type { LoginShowcase, TwoFactorChallenge } from '../types'
-import { codeValue, formatCode, guestLeagueName, isLongCode } from '../Home'
+import { codeValue, formatCode, isLongCode } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
@@ -57,7 +57,6 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [googleClientId, setGoogleClientId] = useState<string | null>(null)
   const [guestLoginEnabled, setGuestLoginEnabled] = useState(false)
   // Misafirin göreceği lig: Türkiye'den Süper Lig, dışarıdan Premier League (backend GuestAccess).
-  const [guestLeague, setGuestLeague] = useState<string | null>(null)
   // Kayıt ekranındaki şifre oluşturucu: oluşturulan şifre alana yazılır ve görünür yapılır ki kullanıcı kaydedebilsin.
   const [showPassword, setShowPassword] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -106,7 +105,6 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
       .then(c => {
         setGoogleClientId(c.googleClientId)
         setGuestLoginEnabled(c.guestLoginEnabled)
-        setGuestLeague(c.guestLeague ?? null)
       })
       .catch(() => undefined)
   }, [])
@@ -384,13 +382,12 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
                 <button type="button" className="link-btn" onClick={() => switchTo('forgot')}>{t('auth.forgot')}</button>
                 <button type="button" className="link-btn" onClick={() => switchTo('register')}>{t('auth.register')}</button>
               </div>
-              {/* Misafir girişi ikincil: kesikli çerçeve, altında neyi gösterdiği. */}
+              {/* Misafir girişi ikincil: kesikli çerçeveli düğme. */}
               {guestLoginEnabled && (
                 <div className="guest-entry">
                   <button type="button" className="cache-btn login-btn is-guest" onClick={() => void run(loginAsGuest, true)} disabled={state.loading}>
                     {t('auth.guest')} <span aria-hidden="true">→</span>
                   </button>
-                  <span className="guest-entry-hint">{t('login.guestHint', { league: guestLeagueName(guestLeague) })}</span>
                 </div>
               )}
             </>
