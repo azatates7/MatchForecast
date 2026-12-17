@@ -37,6 +37,21 @@ public static class CoachLineups
             : lineupCoach;
     }
 
+    /// <summary>
+    /// İki ad aynı kişi mi: soyad (son kelime) büyük/küçük harf duyarsız karşılaştırılır ("G. van Bronckhorst" ile "Giovanni van Bronckhorst" aynı).
+    /// </summary>
+    /// <param name="a">Ad (kısaltma olabilir)</param>
+    /// <param name="b">Ad (kısaltma olabilir)</param>
+    /// <returns>Soyadlar aynıysa true</returns>
+    public static bool SamePerson(string a, string b) => string.Equals(Surname(a), Surname(b), StringComparison.OrdinalIgnoreCase);
+
+    private static string Surname(string name)
+    {
+        var trimmed = name.Trim();
+
+        return trimmed[(trimmed.LastIndexOf(' ') + 1)..];
+    }
+
     private static TeamLineup? Find(IReadOnlyList<TeamLineup> lineups, string team) =>
         lineups.FirstOrDefault(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase));
 

@@ -6,7 +6,7 @@ import type {
   RefereeRecord,
   AuthConfigResponse, LoginShowcase, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
-  TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus,
+  TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
   LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
@@ -122,6 +122,16 @@ export async function loginAsGuest(): Promise<void> {
 export async function forgotPassword(email: string): Promise<void> {
   const res = await postJson('/api/auth/forgot-password', { email })
   if (!res.ok) await readJson(res)
+}
+
+// SMS ile şifre kurtarma (yalnızca kurtarma telefonu doğrulanmış yöneticiler). 1. adım: bilgiler eşleşmese de aynı yanıt döner (hangi hesabın yönetici olduğu anlaşılmasın).
+export async function startPhoneRecovery(email: string, phone: string): Promise<PhoneCodeSent> {
+  return readJson<PhoneCodeSent>(await postJson('/api/auth/phone-recovery', { email, phone }))
+}
+
+// 2. adım: kod doğruysa şifre sıfırlama token'ı döner; e-postadaki bağlantıyla aynı resetPassword akışında kullanılır.
+export async function verifyPhoneRecovery(email: string, code: string): Promise<string> {
+  return (await readJson<{ resetToken: string }>(await postJson('/api/auth/phone-recovery/verify', { email, code }))).resetToken
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {
@@ -409,3 +419,8 @@ export const enableTwoFactor = (code: string) => request<TwoFactorRecoveryCodes>
 export const disableTwoFactor = (code: string) => request<void>('/api/me/2fa/disable', 'POST', { code })
 export const regenerateRecoveryCodes = (code: string) =>
   request<TwoFactorRecoveryCodes>('/api/me/2fa/recovery-codes', 'POST', { code })
+
+// Yöneticinin kendi kurtarma telefonu (yönetim paneli → Güvenlik). Yönetici değilse 403. Numara SMS koduyla doğrulanınca kaydedilir; silme yok.
+export const getPhone = () => request<PhoneStatus>('/api/me/phone')
+export const startPhoneChange = (phone: string) => request<PhoneCodeSent>('/api/me/phone', 'POST', { phone })
+export const verifyPhoneChange = (code: string) => request<PhoneStatus>('/api/me/phone/verify', 'POST', { code })

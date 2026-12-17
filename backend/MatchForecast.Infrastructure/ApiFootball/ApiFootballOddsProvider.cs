@@ -159,36 +159,44 @@ public sealed class ApiFootballOddsProvider(
         return squad;
     }
 
-    public async Task<string?> GetCoachAsync(int teamId, CancellationToken cancellationToken)
+    public async Task<string?> GetCoachAsync(int teamId, CancellationToken cancellationToken) =>
+        (await GetCoachRecordAsync(teamId, cancellationToken))?.Current;
+
+    public async Task<TeamCoachRecord?> GetCoachRecordAsync(int teamId, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Coach(teamId);
         var cached = await cache.GetAsync<CachedCoach>(key);
         if (cached is not null)
-            return cached.Name;
+            return new TeamCoachRecord(cached.Name, cached.Since, cached.Former ?? []);
 
         using var doc = await GetAsync($"coachs?team={teamId}", cancellationToken);
-        var name = ParseCoach(doc.RootElement, teamId);
-        await cache.SetAsync(key, new CachedCoach(name), name is null ? EmptySquadCacheTtl : CoachCacheTtl);
+        var record = ParseCoachRecord(doc.RootElement, teamId);
+        await cache.SetAsync(key, new CachedCoach(record.Current, record.CurrentSince, [.. record.Former]),
+            record.Current is null ? EmptySquadCacheTtl : CoachCacheTtl);
 
-        return name;
+        return record;
     }
 
-    // Önbellekte "bulunamadı" ile "hiç sorulmadı" ayrılsın diye sarmalanır.
-    private sealed record CachedCoach(string? Name);
+    // Önbellekte "bulunamadı" ile "hiç sorulmadı" ayrılsın diye sarmalanır. Since / Former sonradan eklendi: eski kayıtlarda null (bilinmiyor) okunur, anahtar sürümü değişmez.
+    private sealed record CachedCoach(string? Name, DateOnly? Since = null, string[]? Former = null);
+
+    public static string? ParseCoach(JsonElement root, int teamId) => ParseCoachRecord(root, teamId).Current;
 
     /*
      * /coachs?team= o takımda çalışmış (eski dahil) teknik direktörleri döndürür. Şu anki: kariyerinde bu takım için bitiş tarihi (end) boş olan; birden fazlaysa başlangıcı en yeni olan. Kariyer bilgisi yoksa üst düzey "team" bu takımsa o.
+     * Ayrılanlar (Former): bu takımdaki bir görevinin bitişi dolu olan ve şu an yeniden bu takımın başında olmayanlar.
      * Ad: "name" baş harfli kısaltmadır ("O. Buruk"); baş harf "firstname"in ilk kelimesiyle açılır ("Okan Buruk", CoachName).
      */
-    public static string? ParseCoach(JsonElement root, int teamId)
+    public static TeamCoachRecord ParseCoachRecord(JsonElement root, int teamId)
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
-            return null;
+            return new TeamCoachRecord(null, null, []);
 
         static int? TeamId(JsonElement e) =>
             e.TryGetProperty("team", out var t) && t.ValueKind == JsonValueKind.Object ? OptionalInt(t, "id") : null;
 
         (string? Name, string Start) best = (null, "");
+        var former = new List<string>();
         foreach (var c in response.EnumerateArray())
         {
             var name = CoachName(OptionalString(c, "name"), OptionalString(c, "firstname"));
@@ -196,20 +204,33 @@ public sealed class ApiFootballOddsProvider(
                 continue;
 
             string? start = null;
+            var ended = false;
             if (c.TryGetProperty("career", out var career) && career.ValueKind == JsonValueKind.Array && career.GetArrayLength() > 0)
             {
                 foreach (var stint in career.EnumerateArray())
-                    if (TeamId(stint) == teamId && (!stint.TryGetProperty("end", out var end) || end.ValueKind == JsonValueKind.Null))
+                {
+                    if (TeamId(stint) != teamId)
+                        continue;
+
+                    if (!stint.TryGetProperty("end", out var end) || end.ValueKind == JsonValueKind.Null)
                         start ??= OptionalString(stint, "start") ?? "";
+                    else
+                        ended = true;
+                }
             }
             else if (TeamId(c) == teamId)
                 start = "";
+
+            if (start is null && ended)
+                former.Add(name);
 
             if (start is not null && (best.Name is null || string.CompareOrdinal(start, best.Start) > 0))
                 best = (name, start);
         }
 
-        return best.Name;
+        var since = DateOnly.TryParse(best.Start, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (DateOnly?)null;
+
+        return new TeamCoachRecord(best.Name, best.Name is null ? null : since, former);
     }
 
     /*

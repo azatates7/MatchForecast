@@ -44,6 +44,8 @@
               >
                 @if (isLive(m)) {
                   <span class="match-time match-live" [attr.aria-label]="i18n.t('matches.live', { minute: minute(m) })">{{ minute(m) }}</span>
+                } @else if (finalScore(m)) {
+                  <span class="match-time match-ft" [title]="time(m.kickoff)">{{ finished(m) }}</span>
                 } @else {
                   <span class="match-time">{{ time(m.kickoff) }}</span>
                 }
@@ -60,8 +62,8 @@
                     </span>
                   }
                 </span>
-                @if (liveScore(m); as score) {
-                  <span class="match-score" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">
+                @if (score(m); as score) {
+                  <span class="match-score" [class.is-final]="!!finalScore(m)" [attr.aria-label]="i18n.t('matches.score', { home: score[0], away: score[1] })">
                     <span>{{ score[0] }}</span>
                     <span>{{ score[1] }}</span>
                   </span>

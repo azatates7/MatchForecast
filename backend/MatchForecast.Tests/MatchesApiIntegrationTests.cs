@@ -144,6 +144,34 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         mockOdds.Verify(o => o.GetLineupsAsync(21, It.IsAny<CancellationToken>()), Times.Never); // Maça 90 dk'dan çok var
     }
 
+    // Hoca son maçından sonra ayrıldı (Feyenoord, Aralık 2026): kayıt ayrılışı ya da yeni hocayı gösteriyorsa son maçın kadrosundaki eski hoca gösterilmez.
+    [Theory]
+    [InlineData(true, "Pascal Bosschaart")]   // Yeni (geçici) hoca son maçtan sonra başladı
+    [InlineData(false, null)]                 // Ayrılış kayıtta, yeni hoca henüz yok: eski hoca yerine boş
+    public async Task GetCoaches_BeforeLineups_DropsLastMatchCoach_WhoLeftAfterIt(bool successorKnown, string? expected)
+    {
+        var upcoming = new MatchSummary(22, DateTimeOffset.Now.AddDays(1), "Eredivisie", "Netherlands", "Feyenoord", "Ajax", "NS",
+            HomeTeamId: 209, AwayTeamId: 194);
+        var lastKickoff = DateTimeOffset.Now.AddDays(-3);
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(22, It.IsAny<CancellationToken>())).ReturnsAsync(upcoming);
+        mockOdds.Setup(o => o.GetRecentMatchesAsync(209, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamRecentMatch>)
+            [new TeamRecentMatch(lastKickoff, "Eredivisie", "L", 950)]);
+        mockOdds.Setup(o => o.GetLineupsAsync(950, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<TeamLineup>)
+            [new TeamLineup("Feyenoord", "4-3-3", [], TeamLineup.Official, "Giovanni van Bronckhorst")]);
+        mockOdds.Setup(o => o.GetCoachRecordAsync(209, It.IsAny<CancellationToken>())).ReturnsAsync(successorKnown
+            ? new TeamCoachRecord("Pascal Bosschaart", DateOnly.FromDateTime(lastKickoff.AddDays(1).Date), ["Giovanni van Bronckhorst"])
+            : new TeamCoachRecord(null, null, ["Giovanni van Bronckhorst"]));
+        mockOdds.Setup(o => o.GetCoachAsync(209, It.IsAny<CancellationToken>())).ReturnsAsync(successorKnown ? "Pascal Bosschaart" : null);
+        mockOdds.Setup(o => o.GetCoachAsync(194, It.IsAny<CancellationToken>())).ReturnsAsync("John Heitinga");
+        var user = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)))
+            .CreateAuthorizedClient("User");
+
+        var coaches = await (await user.GetAsync("/api/matches/22/coaches")).Content.ReadFromJsonAsync<MatchCoaches>();
+
+        Assert.Equal(expected, coaches!.Home);
+    }
+
     // Son 5 maç tablosu herkese açık (üye ve admin aynı veriyi alır).
     [Fact]
     public async Task GetRecentForm_IsOpenToAll()

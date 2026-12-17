@@ -17,6 +17,9 @@ public interface IOddsProvider
     // Takımın şu anki teknik direktörünün adı; bilinmiyorsa null.
     Task<string?> GetCoachAsync(int teamId, CancellationToken cancellationToken);
 
+    // Takımın teknik direktör kaydı: şu anki hoca, göreve başlama tarihi ve bu takımdaki görevi bitmiş (ayrılan) hocalar. Sağlayıcı desteklemiyorsa null.
+    Task<TeamCoachRecord?> GetCoachRecordAsync(int teamId, CancellationToken cancellationToken);
+
     // Maçın resmi ilk 11'leri (Kind = Official); henüz açıklanmadıysa veya sağlayıcı desteklemiyorsa boş liste.
     Task<IReadOnlyList<TeamLineup>> GetLineupsAsync(int fixtureId, CancellationToken cancellationToken);
 
@@ -55,3 +58,12 @@ public interface IOddsProvider
     // Bitmiş maçların kart ve penaltı sayıları (maç olaylarından). Olayı alınamayan maç listede olmaz; desteklenmiyorsa boş liste.
     Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Takımın teknik direktör kaydı (API-Football /coachs).
+/// </summary>
+/// <remarks>
+/// - Current: bu takımdaki görevi bitmemiş hoca (birden fazlaysa en son başlayan); CurrentSince onun başlangıç tarihi.
+/// - Former: bu takımdaki görevi bitmiş ve şu an yeniden başında olmayan hocalar (istifa / görevden alma kaydı düşmüşse ayrılan hoca burada görünür).
+/// </remarks>
+public sealed record TeamCoachRecord(string? Current, DateOnly? CurrentSince, IReadOnlyList<string> Former);

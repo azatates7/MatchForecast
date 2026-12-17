@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FeaturedOutcome, MatchSummary } from '../types'
-import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
+import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
 import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
@@ -125,7 +125,9 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
           {open && <ul>
             {items.map(m => {
               const live = isLive(m)
-              const score = liveScore(m)
+              // Canlı maçta anlık skor; bitmiş maçta (ör. dünün listesi) son skor ve saat yerine MS / UZ / PEN.
+              const final = finalScore(m)
+              const score = liveScore(m) ?? final
               return (
                 <li key={m.id} className="match-row">
                   <button
@@ -138,6 +140,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       <span className="match-time match-live" aria-label={t('matches.live', { minute: minuteLabel(m, fetchedAt, now) })}>
                         {minuteLabel(m, fetchedAt, now)}
                       </span>
+                    ) : final ? (
+                      <span className="match-time match-ft" title={time(m.kickoff, locale)}>{finishedLabel(m)}</span>
                     ) : (
                       <span className="match-time">{time(m.kickoff, locale)}</span>
                     )}
@@ -147,7 +151,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                       {odds(m)}
                     </span>
                     {score && (
-                      <span className="match-score" aria-label={t('matches.score', { home: score[0], away: score[1] })}>
+                      <span className={`match-score${final ? ' is-final' : ''}`} aria-label={t('matches.score', { home: score[0], away: score[1] })}>
                         <span>{score[0]}</span>
                         <span>{score[1]}</span>
                       </span>

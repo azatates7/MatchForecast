@@ -928,6 +928,22 @@ export interface TwoFactorStatus {
   recoveryCodesLeft: number
 }
 
+/** GET /api/me/phone: yöneticinin kurtarma telefonu. Numaranın kendisi sunucuda yalnızca hash olarak tutulur; burada yalnızca maskeli hali ("+90 5** *** ** 67") gelir. */
+export interface PhoneStatus {
+  hint: string | null
+  verified: boolean
+  /** Kodu gönderilmiş ama henüz doğrulanmamış yeni numara (maskeli) ve kodun son geçerlilik anı */
+  pendingHint: string | null
+  pendingExpiresAt: string | null
+}
+
+/** SMS kodu gönderildi (yönetici telefon değişikliği veya SMS ile şifre kurtarma). */
+export interface PhoneCodeSent {
+  hint: string
+  expiresAt: string
+  codeLength: number
+}
+
 export interface TwoFactorSetup {
   /** Elle girmek için Base32 anahtar (4'lü gruplar) */
   secret: string

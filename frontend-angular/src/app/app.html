@@ -93,7 +93,7 @@
         <h2 id="tfa-required-title">{{ i18n.t('tfa.required.title') }}</h2>
         <p>{{ i18n.t('tfa.required.text') }}</p>
         @defer {
-          <app-security-tab (done)="finishTwoFactor()" />
+          <app-security-tab [showPhone]="false" (done)="finishTwoFactor()" />
         } @loading {
           <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
         }
@@ -207,7 +207,7 @@
             [selectedId]="selectedId()"
             [fetchedAt]="fetchedAt()"
             [now]="now()"
-            [emptyText]="favoritesFilter() ? i18n.t('matches.favoritesEmpty') : pickedFilter() ? i18n.t('matches.pickedEmpty') : isGuest() ? i18n.t('guest.noMatches', { league: guestLeague() }) : undefined"
+            [emptyText]="favoritesFilter() ? i18n.t('matches.favoritesEmpty') : pickedFilter() ? i18n.t('matches.pickedEmpty') : pastDay() && !anyDate() ? i18n.t('matches.pastEmpty') : isGuest() ? i18n.t('guest.noMatches', { league: guestLeague() }) : undefined"
             [analyzedIds]="visibleAnalyzed()"
             [showTeamIds]="isAdmin()"
             [favoriteIds]="favoriteMatches()"
@@ -286,15 +286,21 @@
 }
 
 <!--
-  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür) ve yalnızca
-  "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
+  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). Tarih seçici yalnızca
+  "her tarihe bakabilir" yetkisinde (Admin); üye oklarla dün ve bugün arasında geçer, misafir yalnızca günü görür.
   Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
 -->
 <ng-template #dateNav>
   @if (!showAdmin() && !showAccount() && routeMatchId() === null) {
-    @if (restricted() || !anyDate()) {
+    @if (restricted()) {
       <div class="date-nav">
         <span class="date-text" [attr.aria-label]="i18n.t(isGuest() ? 'date.guest' : 'date.label')">{{ dayText() }}</span>
+      </div>
+    } @else if (!anyDate()) {
+      <div class="date-nav">
+        <button type="button" (click)="memberDay(-1)" [disabled]="onYesterday()" [attr.aria-label]="i18n.t('date.prev')">‹</button>
+        <span class="date-text" [attr.aria-label]="i18n.t('date.label')">{{ dayText() }}</span>
+        <button type="button" (click)="memberDay(1)" [disabled]="onToday()" [attr.aria-label]="i18n.t('date.next')">›</button>
       </div>
     } @else {
       <div class="date-nav">

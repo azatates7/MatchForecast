@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { FeaturedOutcome, MatchSummary } from '../core/types';
-import { groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
+import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
 import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
@@ -99,7 +99,16 @@ export class MatchList {
   protected logoFailed(src: string): void {
     this.failedLogos.update(set => new Set(set).add(src));
   }
-  protected readonly liveScore = liveScore;
+  // Canlı maçta anlık skor; bitmiş maçta (ör. dünün listesi) son skor ve saat yerine MS / UZ / PEN.
+  protected score(m: MatchSummary): [number, number] | null {
+    return liveScore(m) ?? finalScore(m);
+  }
+  protected readonly finalScore = finalScore;
+
+  protected finished(m: MatchSummary): string {
+    this.i18n.lang();
+    return finishedLabel(m);
+  }
 
   // minuteLabel i18n.ts'teki o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
   protected minute(m: MatchSummary): string {

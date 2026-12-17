@@ -8,6 +8,7 @@ namespace MatchForecast.Api.Services.Security;
  * - Refresh token: yalnızca süresi dolmuş olanlar. İptal edilmiş ama süresi dolmamış kayıtlar bilerek tutulur: tekrar kullanılırlarsa çalınma tespiti (reuse detection, bkz. AuthService.RefreshAsync) bu kayda dayanır. Süresi dolunca zaten reddedilirler, o zaman silinirler.
  * - Şifre sıfırlama: kullanılmış veya süresi dolmuş olanlar (ikisi de tekrar kullanılamaz).
  * - Süresi dolmuş bekleyen kayıtlar (pending_registrations) ve yedek kilitler (distributed_locks): CleanupTransientAsync.
+ * - Süresi dolmuş SMS kodları (phone_verifications): CleanupPhoneVerificationsAsync.
  * İlk temizlik açılıştan kısa süre sonra yapılır (açılışı yavaşlatmasın). Hata olursa loglanır, bir sonraki turda tekrar denenir.
  */
 public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogger<TokenCleanUpWorker> logger, TimeProvider clock) : BackgroundService
@@ -42,8 +43,9 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var (refreshTokens, resetTokens) = await CleanupAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
             var (registrations, locks) = await CleanupTransientAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
-            logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı silindi.",
-                refreshTokens, resetTokens, registrations, locks);
+            var phoneCodes = await CleanupPhoneVerificationsAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
+            logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı, {PhoneCodes} SMS kodu silindi.",
+                refreshTokens, resetTokens, registrations, locks, phoneCodes);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -87,5 +89,25 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
         await db.SaveChangesAsync(cancellationToken);
 
         return (r.Count, l.Count);
+    }
+
+    /// <summary>
+    /// Süresi dolmuş SMS doğrulama kodlarını siler.
+    /// </summary>
+    /// <param name="db">Veritabanı</param>
+    /// <param name="now">Şu an (İstanbul saati)</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
+    /// <returns>Silinen satır sayısı</returns>
+    public static async Task<int> CleanupPhoneVerificationsAsync(AppDbContext db, DateTime now, CancellationToken cancellationToken)
+    {
+        var expired = db.PhoneVerifications.Where(x => x.ExpiresAt <= now);
+        if (db.Database.IsRelational())
+            return await expired.ExecuteDeleteAsync(cancellationToken);
+
+        var rows = await expired.ToListAsync(cancellationToken);
+        db.PhoneVerifications.RemoveRange(rows);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return rows.Count;
     }
 }

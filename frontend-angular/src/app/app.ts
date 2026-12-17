@@ -23,7 +23,7 @@ import { AdminPanel } from './components/admin-panel';
 import { AccountPanel } from './components/account-panel';
 import { SecurityTab } from './components/admin-security-tab';
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
-import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 import { applyDefaultLang } from './core/i18n/i18n';
 import { visibleInterval } from './core/visibility';
@@ -139,7 +139,8 @@ export class App {
   // Tarih seçimi: matches.any-date yetkisi (Admin dahil) yoksa yalnızca bugün ve yarın (API de aynı kuralı uygular).
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
   // Analizi kapalı maçta kayıtlı son tahmini görebilir (accuracy.view; Admin).
-  protected readonly canSeeSaved = computed(() => hasPermission(this.me(), 'accuracy.view'));
+  // Kayıtlı (maç öncesi) analiz: Admin her maçta; üye dünün listesinde (API dün / bugün / yarın maçlarında izin verir).
+  protected readonly canSeeSaved = computed(() => hasPermission(this.me(), 'accuracy.view') || (!this.restricted() && this.pastDay()));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
   // Listedeki ✓ (analiz hazır) yalnızca Admin'e gösterilir.
@@ -254,7 +255,10 @@ export class App {
   protected readonly favoritesFilter = computed(() => this.onlyFavorites() && !this.restricted());
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
   // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
-  protected readonly pickedFilter = computed(() => !this.isGuest() && !this.favoritesFilter() && (this.onlyPicked() || !this.isAdmin()));
+  // Geçmiş gün (üyede dün): API zaten yalnızca analizi olan maçları döner; popüler süzgeci uygulanmaz (açılmış diğer analizler de görünsün).
+  protected readonly pastDay = computed(() => this.date() < todayInIstanbul());
+  protected readonly pickedFilter = computed(() => !this.isGuest() && !this.favoritesFilter() && (this.onlyPicked() || !this.isAdmin())
+    && !(this.pastDay() && !this.anyDate()));
   protected readonly favoritesCount = computed(() => this.filtered().filter(m => this.favoriteMatches().has(m.id)).length);
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   protected readonly shown = computed(() =>
@@ -582,13 +586,21 @@ export class App {
     this.forecastState.set({ loading: false });
   }
 
-  // Tarih seçimi yalnızca "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
+  // Tarih seçici yalnızca "her tarihe bakabilir" yetkisinde (Admin). Üye oklarla dün ve bugün arasında geçer (memberDay); misafir yalnızca günü görür.
   protected readonly dayText = computed(() => dayLabel(this.date(), this.i18n.locale()));
+  protected readonly onYesterday = computed(() => this.date() <= addDays(todayInIstanbul(), -MATCH_DAYS_BACK));
+  protected readonly onToday = computed(() => this.date() >= todayInIstanbul());
   // Misafir ve o gün maç yok: arama gizlenir, telefonda liste paneli "Bir maç seçin" yerine doğrudan görünür (CSS .guest-empty).
   protected readonly guestEmpty = computed(() => {
     const state = this.matchesState();
     return this.isGuest() && !state.loading && !state.error && this.matches().length === 0;
   });
+
+  // Üye: dün (-1) ya da bugün (+1). Dünün listesi yalnızca analizi olan, çoğu bitmiş maçlardır (skorlarıyla).
+  protected memberDay(direction: -1 | 1) {
+    const today = todayInIstanbul();
+    this.date.set(direction < 0 ? addDays(today, -MATCH_DAYS_BACK) : today);
+  }
 
   protected shiftDay(days: number) {
     this.date.update(d => clampMatchDate(shiftDate(d, days), this.anyDate()));

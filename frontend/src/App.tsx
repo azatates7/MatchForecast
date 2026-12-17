@@ -27,7 +27,7 @@ import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
-import { clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { applyDefaultLang } from './i18n/i18n'
 import { visibleInterval } from './Visibility'
@@ -314,7 +314,9 @@ export default function App() {
   const favoritesFilter = onlyFavorites && !restricted
   // Admin dışındaki üyeler tüm maç listesini açamaz: Favorilerim seçili değilse liste her zaman popüler maçlardır.
   // Admin popüler filtresini kapatıp günün bütün maçlarını görebilir.
-  const pickedFilter = !isGuest && !favoritesFilter && (onlyPicked || !isAdmin)
+  // Geçmiş gün (üyede dün): API zaten yalnızca analizi olan maçları döner; popüler süzgeci uygulanmaz (açılmış diğer analizler de görünsün).
+  const pastDay = date < todayInIstanbul()
+  const pickedFilter = !isGuest && !favoritesFilter && (onlyPicked || !isAdmin) && !(pastDay && !anyDate)
   const favoritesCount = useMemo(() => filtered.filter(m => favoriteMatches.has(m.id)).length, [filtered, favoriteMatches])
   // Popüler filtresinde favori maçlar da görünür (kullanıcı yıldızladığı maçı listede bulabilsin).
   const shown = useMemo(
@@ -598,10 +600,18 @@ export default function App() {
 
   // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
   // Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
-  // Tarih seçimi yalnızca "her tarihe bakabilir" yetkisinde (Admin); üye ve misafir yalnızca günü görür.
-  const dateNav = showAdmin || showAccount || routeMatchId !== null ? null : !anyDate || restricted ? (
+  // Tarih seçici yalnızca "her tarihe bakabilir" yetkisinde (Admin). Üye oklarla dün ve bugün arasında geçer (dünün listesi yalnızca analizi olan, çoğu bitmiş maçlar; skorlarıyla). Misafir yalnızca günü görür.
+  const today = todayInIstanbul()
+  const yesterday = addDays(today, -MATCH_DAYS_BACK)
+  const dateNav = showAdmin || showAccount || routeMatchId !== null ? null : restricted ? (
     <div className="date-nav">
       <span className="date-text" aria-label={t(isGuest ? 'date.guest' : 'date.label')}>{dayLabel(date, locale)}</span>
+    </div>
+  ) : !anyDate ? (
+    <div className="date-nav">
+      <button type="button" onClick={() => setDate(yesterday)} disabled={date <= yesterday} aria-label={t('date.prev')}>‹</button>
+      <span className="date-text" aria-label={t('date.label')}>{dayLabel(date, locale)}</span>
+      <button type="button" onClick={() => setDate(today)} disabled={date >= today} aria-label={t('date.next')}>›</button>
     </div>
   ) : (
     <div className="date-nav">
@@ -790,7 +800,7 @@ export default function App() {
               onSelect={selectMatch}
               fetchedAt={fetchedAt}
               now={now}
-              emptyText={favoritesFilter ? t('matches.favoritesEmpty') : pickedFilter ? t('matches.pickedEmpty') : isGuest ? t('guest.noMatches', { league: guestLeagueName(me?.guestLeague) }) : undefined}
+              emptyText={favoritesFilter ? t('matches.favoritesEmpty') : pickedFilter ? t('matches.pickedEmpty') : pastDay && !anyDate ? t('matches.pastEmpty') : isGuest ? t('guest.noMatches', { league: guestLeagueName(me?.guestLeague) }) : undefined}
               analyzedIds={isAdmin ? analyzed : undefined /* ✓ (analiz hazır) yalnızca Admin'e */}
               showTeamIds={isAdmin}
               favoriteIds={favoriteMatches}
@@ -828,7 +838,7 @@ export default function App() {
                 onRetry={() => selectedId && analyze(selectedId, true)}
                 canRetry={!isGuest}
                 canReanalyze={isAdmin}
-                canSeeSaved={hasPermission(me, 'accuracy.view')}
+                canSeeSaved={hasPermission(me, 'accuracy.view') || (!restricted && pastDay)}
                 live={selectedFresh}
                 onForecastUpdate={setForecast}
                 fetchedAt={selectedFetchedAt}

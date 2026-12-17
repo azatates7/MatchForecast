@@ -226,7 +226,7 @@ public sealed partial class AuthService(
     /// </summary>
     /// <remarks>
     /// - Tüm oturumlar kapatılır (refresh token'lar iptal).
-    /// - Hesaba bağlı her şey silinir: favori ligler ve maçlar, bildirim abonelikleri ve tercihleri, Google bağlantısı, şifre sıfırlama bağlantıları, roller ve gruplar, iki adımlı doğrulama.
+    /// - Hesaba bağlı her şey silinir: favori ligler ve maçlar, bildirim abonelikleri ve tercihleri, Google bağlantısı, şifre sıfırlama bağlantıları, roller ve gruplar, iki adımlı doğrulama, kurtarma telefonu.
     /// - Yalnızca satır (kullanıcı adı, e-posta, tarihler) kalır; aynı e-postayla yeniden kayıt hesabı yepyeni bir hesap gibi geri açar (CompleteRegistrationAsync).
     /// - Misafir hesabı (ortak hesap) ve sistemde kalan son aktif Admin silinemez.
     /// </remarks>
@@ -254,6 +254,10 @@ public sealed partial class AuthService(
         user.LineupNotificationsOff = false;
         user.KickoffNotificationsOff = false;
         ResetTwoFactor(user);
+        user.Telephone = null;
+        user.TelephoneHint = null;
+        user.TelephoneVerified = false;
+        db.PhoneVerifications.RemoveRange(await db.PhoneVerifications.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
         db.PushSubscriptions.RemoveRange(await db.PushSubscriptions.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
         db.UserFavoriteLeagues.RemoveRange(await db.UserFavoriteLeagues.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
         db.MatchFavorites.RemoveRange(await db.MatchFavorites.Where(x => x.UserId == userId).ToListAsync(cancellationToken));
@@ -669,14 +673,7 @@ public sealed partial class AuthService(
             return;
 
         var o = authOptions.Value;
-        var rawToken = NewToken();
-        db.PasswordResetTokens.Add(new PasswordResetToken
-        {
-            UserId = user.Id,
-            TokenHash = Hash(rawToken),
-            ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(o.PasswordResetTokenMinutes)
-        });
-        await db.SaveChangesAsync(cancellationToken);
+        var rawToken = await CreatePasswordResetTokenAsync(user.Id, cancellationToken);
 
         // E-posta, isteği yapan sayfanın dilinde (Accept-Language) yazılır; bağlantıdaki lang da sıfırlama ekranını aynı dilde açar.
         var english = Lang.IsEnglish;
@@ -710,6 +707,27 @@ public sealed partial class AuthService(
                 logger.LogError(ex, "Şifre sıfırlama e-postası gönderilemedi. UserId: {UserId}", user.Id);
             }
         }, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Tek kullanımlık şifre sıfırlama token'ı üretir ve hash'ini kaydeder (Auth:PasswordResetTokenMinutes geçerli).
+    /// E-postadaki bağlantı ve SMS ile kurtarma (PhoneVerificationService) aynı token'ı kullanır; ikisi de POST /api/auth/reset-password'e gider.
+    /// </summary>
+    /// <param name="userId">Şifresi sıfırlanacak kullanıcı</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
+    /// <returns>Token'ın düz hali (yalnızca bir kez görülür)</returns>
+    public async Task<string> CreatePasswordResetTokenAsync(int userId, CancellationToken cancellationToken)
+    {
+        var rawToken = NewToken();
+        db.PasswordResetTokens.Add(new PasswordResetToken
+        {
+            UserId = userId,
+            TokenHash = Hash(rawToken),
+            ExpiresAt = clock.GetLocalNow().DateTime.AddMinutes(authOptions.Value.PasswordResetTokenMinutes)
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        return rawToken;
     }
 
     // Başarılıysa yeni şifre kaydedilir, bekleyen tüm sıfırlama bağlantıları ve açık oturumlar geçersiz olur.

@@ -5,7 +5,7 @@ import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSettlement, Ma
 /*
  * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
  */
-export const FEATURED_COUNT = 6
+export const FEATURED_COUNT = 8
 
 export interface FeaturedCard {
   match: MatchSummary

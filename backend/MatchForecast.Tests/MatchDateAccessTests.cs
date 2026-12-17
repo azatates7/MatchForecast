@@ -5,6 +5,8 @@ using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Api.Services.Guest;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,7 +17,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 
-// Maç listesinde seçilebilen tarihler (normal kullanıcı: bugün ve yarın) ve "analiz edildi" işareti.
+// Maç listesinde seçilebilen tarihler (normal kullanıcı: dün, bugün ve yarın; dün yalnızca analizi olan maçlar) ve "analiz edildi" işareti.
 public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly MatchSummary Sample = new(7, DateTimeOffset.Now, "Premier League", "England", "Arsenal", "Chelsea", "NS");
@@ -40,9 +42,10 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
     }
 
     [Theory]
+    [InlineData(-1)]
     [InlineData(0)]
     [InlineData(1)]
-    public async Task User_CanViewTodayAndTomorrow(int offset)
+    public async Task User_CanViewYesterdayTodayAndTomorrow(int offset)
     {
         var (client, _) = Create(RoleNames.User);
 
@@ -52,7 +55,7 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
     }
 
     [Theory]
-    [InlineData(-1)]
+    [InlineData(-2)]
     [InlineData(2)]
     public async Task User_CannotViewOtherDates(int offset)
     {
@@ -73,6 +76,32 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
         var response = await client.GetAsync($"/api/matches?date={Day(offset)}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Yesterday_ListsOnlyMatchesWithAnalysis_ForUser()
+    {
+        var (client, services) = Create(RoleNames.User);
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Forecasts.Add(new ForecastRecord { FixtureId = Other.Id, Kickoff = DateTime.Now, ResultJson = "{}", GeneratedAt = DateTime.Now });
+            await db.SaveChangesAsync();
+        }
+
+        var yesterday = await client.GetFromJsonAsync<List<MatchSummary>>($"/api/matches?date={Day(-1)}");
+        var today = await client.GetFromJsonAsync<List<MatchSummary>>($"/api/matches?date={Day(0)}");
+
+        Assert.Equal(new[] { Other.Id }, yesterday!.Select(m => m.Id));
+        Assert.Equal(2, today!.Count); // Bugün süzülmez
+    }
+
+    [Fact]
+    public async Task Guest_CannotViewYesterdaysSavedAnalysis()
+    {
+        var (client, _) = Create(RoleNames.Guest);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/matches/{Sample.Id}/forecast/saved")).StatusCode);
     }
 
     [Fact]

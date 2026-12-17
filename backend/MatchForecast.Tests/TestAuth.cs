@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using MatchForecast.Api.Options;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Infrastructure.Sms;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -71,6 +72,7 @@ internal static class TestAuth
             // Testler gerçek e-posta göndermez ve Google'a gitmez.
             services.AddSingleton<IEmailSender, FakeEmailSender>();
             services.AddSingleton<GoogleIdTokenValidator, FakeGoogleIdTokenValidator>();
+            services.AddSingleton<ISmsSender, FakeSmsSender>();
 
             // Npgsql kaydı kaldırılıp bellek içi sağlayıcı eklenir (EF 9+ ayarları IDbContextOptionsConfiguration olarak biriktirir).
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
@@ -139,6 +141,33 @@ internal sealed class FakeEmailSender : IEmailSender
             await Task.Delay(100);
         }
         throw new TimeoutException($"{to} adresine e-posta gönderilmedi.");
+    }
+}
+
+// Gönderilen SMS'leri bellekte toplar (doğrulama kodunu testte okumak için).
+internal sealed class FakeSmsSender : ISmsSender
+{
+    public ConcurrentQueue<(string Phone, string Message)> Sent { get; } = new();
+
+    public Task SendAsync(string phone, string message, CancellationToken cancellationToken)
+    {
+        Sent.Enqueue((phone, message));
+
+        return Task.CompletedTask;
+    }
+
+    // Mesajın başındaki 6 haneli kod; kurtarma SMS'i arka planda gönderildiği için kısa bir süre beklenir.
+    public async Task<string> WaitForCodeAsync(string phone)
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            var sms = Sent.LastOrDefault(m => m.Phone == phone);
+            if (sms.Message is not null)
+                return sms.Message[..6];
+
+            await Task.Delay(100);
+        }
+        throw new TimeoutException($"{phone} numarasına SMS gönderilmedi.");
     }
 }
 

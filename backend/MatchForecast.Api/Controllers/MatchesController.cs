@@ -33,22 +33,45 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     private bool Abroad => GuestAccess.IsAbroad(HttpContext);
 
     /// <summary>
-    /// Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: bugün ve yarın.
+    /// Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: dün, bugün ve yarın.
+    /// Dün (any-date yetkisi yoksa) yalnızca analizi olan maçlar döner (önbellekte ya da kayıtlı tahmin); bitmiş maçlarda skor maç bilgisindedir.
     /// </summary>
+    /// <param name="date">Gün (YYYY-MM-DD)</param>
+    /// <param name="db">Veritabanı (kayıtlı tahminler)</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
+    /// <returns>Maçlar</returns>
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<MatchSummary>>> GetMatches([FromQuery] string? date, [FromServices] AppDbContext db, CancellationToken cancellationToken)
     {
         if (GuestAccess.IsGuest(User))
             return Ok(GuestAccess.Filter(await odds.GetMatchesAsync(clock.GetIstanbulToday(), cancellationToken), Abroad));
 
         var day = ParseDate(date);
-        if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
+        var today = clock.GetIstanbulToday();
+        if (!MatchDateAccess.IsAllowed(User, day, today))
             return DateNotAllowed();
 
         // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
         var result = await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
+        if (MatchDateAccess.OnlyAnalyzed(User, day, today))
+            result = await OnlyAnalyzedAsync(result, db, cancellationToken);
 
         return Ok(result);
+    }
+
+    // Analizi olan maçlar: önbellekte (Redis) ya da veritabanında kayıtlı tahmini olanlar. Önbellek 24 saatte silindiği için kayıt da sorulur (tek sorgu).
+    private async Task<IReadOnlyList<MatchSummary>> OnlyAnalyzedAsync(IReadOnlyList<MatchSummary> matches, AppDbContext db, CancellationToken cancellationToken)
+    {
+        if (matches.Count == 0)
+            return matches;
+
+        var ids = matches.Select(m => m.Id).ToList();
+        var saved = (await db.Forecasts.AsNoTracking().Where(f => ids.Contains(f.FixtureId)).Select(f => f.FixtureId).ToListAsync(cancellationToken)).ToHashSet();
+        var cached = await Task.WhenAll(matches.Where(m => !saved.Contains(m.Id))
+            .Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
+        saved.UnionWith(cached.Where(x => x.Exists).Select(x => x.Id));
+
+        return matches.Where(m => saved.Contains(m.Id)).ToList();
     }
 
     /*
@@ -87,7 +110,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /*
      * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları.
      * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Her maça büyüklük puanı verilir (FeaturedImportance: araştırmadaki küresel ilgi puanı, yoksa lig); kartlarda hangi maçların gösterileceğini (analizi açık, büyükten küçüğe, en fazla 6) frontend maç listesine göre seçer.
-     * Popular: maçta PopularTeams'teki bir takım var (okunurken işaretlenir, önbelleğe yazılmaz; liste değişince hemen geçerli). Frontend bu maçları büyüklükten önce alır: 6 kartın içinde mutlaka yer alırlar (Home.ts featuredCards).
+     * Popular: maçta PopularTeams'teki bir takım var (okunurken işaretlenir, önbelleğe yazılmaz; liste değişince hemen geçerli). Frontend bu maçları büyüklükten önce alır: 8 kartın içinde mutlaka yer alırlar (Home.ts featuredCards).
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
@@ -449,16 +472,23 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// Maçın kayıtlı son tahminini döner (önbellek, yoksa veritabanı); analizi kapalı maçta da (bitti, 60. dk geçti, ertelendi).
     /// </summary>
     /// <remarks>
-    /// Yalnızca accuracy.view yetkisi (Admin): normal akışta kapalı maçta eski analiz gösterilmez.
+    /// accuracy.view yetkisi (Admin) her maçta; misafir dışındaki kullanıcılar yalnızca listede görebildikleri günlerin (dün, bugün, yarın: MatchDateAccess) maçlarında. Diğerlerine 403.
     /// AI çağrılmaz, günlük hakka sayılmaz. Kayıt yoksa 204.
     /// </remarks>
     /// <param name="id">Maç numarası.</param>
     /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Kayıtlı tahmin ya da 204</returns>
     [HttpGet("{id:int}/forecast/saved")]
-    [RequirePermission(PermissionKeys.AccuracyView)]
     public async Task<ActionResult<ForecastResult>> GetSavedForecast(int id, CancellationToken cancellationToken)
     {
+        if (!PermissionPolicy.HasPermission(User, PermissionKeys.AccuracyView))
+        {
+            var match = GuestAccess.IsGuest(User) ? null : await odds.GetMatchAsync(id, cancellationToken);
+            if (match is null || !MatchDateAccess.IsAllowed(User, IstanbulTime.LocalDate(match.Kickoff), clock.GetIstanbulToday()))
+                return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T(
+                    "Bu maçın kayıtlı analizini görme yetkin yok.", "You do not have access to this match's saved analysis."));
+        }
+
         var saved = await forecastService.GetStoredForecastAsync(id, cancellationToken);
         if (saved is null)
             return NoContent();
@@ -535,7 +565,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     private ObjectResult DateNotAllowed() => Problem(statusCode: StatusCodes.Status400BadRequest,
-        detail: Lang.T("Yalnızca bugünün ve yarının maçları görüntülenebilir.", "Only today's and tomorrow's matches can be viewed."));
+        detail: Lang.T("Yalnızca dünün, bugünün ve yarının maçları görüntülenebilir.", "Only yesterday's, today's and tomorrow's matches can be viewed."));
 
     private static int ClampCount(int? count) => Math.Clamp(count ?? MaxPopularCount, 1, MaxPopularCount);
 

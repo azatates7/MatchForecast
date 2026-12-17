@@ -28,6 +28,8 @@
         @case ('reset') { <p class="auth-intro">{{ i18n.t('auth.intro.reset') }}</p> }
         @case ('twoFactor') { <p class="auth-intro">{{ i18n.t('auth.intro.twoFactor') }}</p> }
         @case ('verifyEmail') { <p class="auth-intro">{{ i18n.t('auth.intro.verifyEmail', { email: pendingEmail() }) }}</p> }
+        @case ('phoneRecovery') { <p class="auth-intro">{{ i18n.t('auth.intro.phoneRecovery') }}</p> }
+        @case ('phoneCode') { <p class="auth-intro">{{ i18n.t('auth.intro.phoneCode', { hint: phoneHint() }) }}</p> }
       }
 
       <!-- Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. -->
@@ -36,7 +38,7 @@
         <div class="auth-divider">{{ i18n.t('login.orUserName') }}</div>
       }
 
-      @if (mode() === 'verifyEmail') {
+      @if (codeMode()) {
         <label class="login-field">
           <span>{{ i18n.t('auth.code') }}</span>
           <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d(–\d){5}" maxlength="11" required autofocus
@@ -69,7 +71,7 @@
         </label>
       }
 
-      @if (mode() === 'register' || mode() === 'forgot') {
+      @if (mode() === 'register' || mode() === 'forgot' || mode() === 'phoneRecovery') {
         <label class="login-field">
           <span>{{ i18n.t('auth.email') }}</span>
           <input
@@ -78,6 +80,20 @@
             required
             [value]="email()"
             (input)="email.set($any($event.target).value)"
+          />
+        </label>
+      }
+
+      @if (mode() === 'phoneRecovery') {
+        <label class="login-field">
+          <span>{{ i18n.t('auth.phone') }}</span>
+          <input
+            type="tel"
+            autocomplete="tel"
+            required
+            [placeholder]="i18n.t('phone.placeholder')"
+            [value]="phone()"
+            (input)="phone.set($any($event.target).value)"
           />
         </label>
       }
@@ -94,7 +110,7 @@
         </label>
       }
 
-      @if (mode() !== 'forgot' && mode() !== 'twoFactor' && mode() !== 'verifyEmail') {
+      @if (mode() !== 'forgot' && mode() !== 'twoFactor' && !codeMode() && mode() !== 'phoneRecovery') {
         <label class="login-field">
           <span>{{ i18n.t(mode() === 'reset' ? 'auth.newPassword' : 'auth.password') }}</span>
           <span class="password-wrap">
@@ -152,7 +168,7 @@
         <p class="note-error" role="alert">{{ state().error }}</p>
       }
 
-      <button type="submit" class="cache-btn login-btn is-primary" [disabled]="state().loading || (mode() === 'verifyEmail' && codeExpired())">{{ submitLabel() }}</button>
+      <button type="submit" class="cache-btn login-btn is-primary" [disabled]="state().loading || (codeMode() && codeExpired())">{{ submitLabel() }}</button>
 
       @if (mode() === 'login') {
         <div class="auth-links">
@@ -163,7 +179,7 @@
         @if (guestLoginEnabled()) {
           <div class="guest-entry">
             <button type="button" class="cache-btn login-btn is-guest" (click)="guestLogin()" [disabled]="state().loading">
-              {{ i18n.t('auth.guest') }} <span aria-hidden="true">→</span>
+              {{ i18n.t('auth.guest') }}
             </button>
           </div>
         }
@@ -172,8 +188,16 @@
           <button type="button" class="link-btn" (click)="resendCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
           <button type="button" class="link-btn" (click)="editSignUp()">{{ i18n.t('auth.editSignUp') }}</button>
         </div>
+      } @else if (mode() === 'phoneCode') {
+        <div class="auth-links">
+          <button type="button" class="link-btn" (click)="resendPhoneCode()" [disabled]="state().loading">{{ i18n.t('auth.resendCode') }}</button>
+          <button type="button" class="link-btn" (click)="switchTo('login')">{{ i18n.t('auth.back') }}</button>
+        </div>
       } @else {
         <div class="auth-links">
+          @if (mode() === 'forgot') {
+            <button type="button" class="link-btn" (click)="switchTo('phoneRecovery')">{{ i18n.t('auth.phoneRecovery') }}</button>
+          }
           <button type="button" class="link-btn" (click)="switchTo('login')">{{ i18n.t('auth.back') }}</button>
         </div>
       }

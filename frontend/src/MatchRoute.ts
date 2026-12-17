@@ -30,15 +30,21 @@ export const istanbulDate = (d: Date) => {
 }
 
 /*
- * Seçilebilir tarihler: matches.any-date yetkisi olmayanlar (Admin dışındakiler) yalnızca bugünü ve yarını (İstanbul) seçebilir; yetkisi olanlar için sınır yok (geçmiş dahil). API de aynı kuralı uygular. ISO tarihler (YYYY-MM-DD) metin olarak karşılaştırılabilir.
+ * Seçilebilir tarihler: matches.any-date yetkisi olmayanlar (Admin dışındakiler) dünü, bugünü ve yarını (İstanbul) seçebilir; yetkisi olanlar için sınır yok (geçmiş dahil). API de aynı kuralı uygular (dünün listesinde yalnızca analizi olan maçlar). Misafir yalnızca bugünü görür (App). ISO tarihler (YYYY-MM-DD) metin olarak karşılaştırılabilir.
  */
 export const MATCH_DAYS_AHEAD = 1
+export const MATCH_DAYS_BACK = 1
+
+// ISO günü (YYYY-MM-DD) days gün kaydırır.
+export const addDays = (iso: string, days: number) => {
+  const d = new Date(`${iso}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
 
 export const selectableRange = () => {
-  const min = istanbulDate(new Date())
-  const d = new Date(`${min}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + MATCH_DAYS_AHEAD)
-  return { min, max: d.toISOString().slice(0, 10) }
+  const today = istanbulDate(new Date())
+  return { min: addDays(today, -MATCH_DAYS_BACK), max: addDays(today, MATCH_DAYS_AHEAD) }
 }
 
 export const isSelectableDate = (iso: string, anyDate: boolean) => {

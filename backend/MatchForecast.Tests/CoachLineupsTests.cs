@@ -39,4 +39,11 @@ public class CoachLineupsTests
         Assert.Null(CoachLineups.ForTeam(last, "Fenerbahce")); // Ad tutmazsa sıraya güvenilmez
         Assert.Null(CoachLineups.ForTeam([], "Fenerbahçe"));
     }
+
+    [Theory]
+    [InlineData("G. van Bronckhorst", "Giovanni van Bronckhorst", true)]
+    [InlineData("Okan Buruk", "okan buruk", true)]
+    [InlineData("Robin van Persie", "Giovanni van Bronckhorst", false)]
+    public void SamePerson_ComparesSurnames(string a, string b, bool expected) =>
+        Assert.Equal(expected, CoachLineups.SamePerson(a, b));
 }

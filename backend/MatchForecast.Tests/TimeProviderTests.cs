@@ -30,9 +30,11 @@ public class TimeProviderTests
         var member = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "1")], "test"));
         var today = new DateOnly(2026, 12, 9);
 
+        // Üye: dün, bugün ve yarın (MatchDateAccess.DaysBack / DaysAhead); daha eskisi ve sonrası yok.
+        Assert.True(MatchDateAccess.IsAllowed(member, today.AddDays(-1), today));
         Assert.True(MatchDateAccess.IsAllowed(member, today, today));
         Assert.True(MatchDateAccess.IsAllowed(member, today.AddDays(1), today));
-        Assert.False(MatchDateAccess.IsAllowed(member, today.AddDays(-1), today));
+        Assert.False(MatchDateAccess.IsAllowed(member, today.AddDays(-2), today));
         Assert.False(MatchDateAccess.IsAllowed(member, today.AddDays(2), today));
     }
 }

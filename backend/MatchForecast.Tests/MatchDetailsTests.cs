@@ -62,6 +62,23 @@ public class MatchDetailsTests
         Assert.Null(ApiFootballOddsProvider.ParseCoach(doc.RootElement, 999));
     }
 
+    // Hoca son maçından sonra ayrıldı (bitiş tarihi düştü), yeni hoca atandı: ayrılan Former'da, yeni hoca başlangıç tarihiyle Current.
+    [Fact]
+    public void ParseCoachRecord_ListsDepartedCoaches_AndStartOfCurrent()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "response": [
+              { "name": "G. van Bronckhorst", "firstname": "Giovanni", "career": [ { "team": { "id": 209 }, "start": "2026-07-01", "end": "2026-12-15" } ] },
+              { "name": "P. Bosschaart", "firstname": "Pascal", "career": [ { "team": { "id": 209 }, "start": "2026-12-16", "end": null } ] } ] }
+            """);
+
+        var record = ApiFootballOddsProvider.ParseCoachRecord(doc.RootElement, 209);
+
+        Assert.Equal("Pascal Bosschaart", record.Current);
+        Assert.Equal(new DateOnly(2026, 12, 16), record.CurrentSince);
+        Assert.Equal(["Giovanni van Bronckhorst"], record.Former);
+    }
+
     [Theory]
     [InlineData("O. Buruk", "Okan", "Okan Buruk")]
     [InlineData("J. Mourinho", "José Mário", "José Mourinho")]          // Uzun resmi ad yerine yalnızca ilk ad

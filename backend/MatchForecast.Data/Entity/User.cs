@@ -38,6 +38,12 @@ public sealed class User
     public string? TwoFactorRecoveryCodes { get; set; }
     public long? TwoFactorLastUsedStep { get; set; }
 
+    // Yöneticinin kurtarma telefonu (PhoneVerificationService). Numara düz metin tutulmaz: Telephone, E.164 biçimindeki numaranın HMAC-SHA256 hash'idir (anahtar Jwt:SecretKey'den türetilir); geri çevrilemez.
+    // TelephoneHint yalnızca maskeli gösterim içindir ("+90 5** *** ** 67"). Alanlar yalnızca SMS koduyla doğrulandıktan sonra yazılır; API'den silinmez (gerekirse DB'den).
+    public string? Telephone { get; set; }
+    public bool TelephoneVerified { get; set; }
+    public string? TelephoneHint { get; set; }
+
     // Favori maç bildirim tercihleri (NotificationSettingsController). "Kapalı" olarak tutulur: varsayılan false = açık, yeni kolon mevcut kullanıcılarda da açık başlar (bool DB default'u gerekmez).
     public bool LineupNotificationsOff { get; set; }
     public bool KickoffNotificationsOff { get; set; }
@@ -50,4 +56,5 @@ public sealed class User
     public List<UserFavoriteLeague> FavoriteLeagues { get; set; } = [];
     public List<MatchFavorite> FavoriteMatches { get; set; } = [];
     public List<UserPushSubscription> PushSubscriptions { get; set; } = [];
+    public List<PhoneVerification> PhoneVerifications { get; set; } = [];
 }

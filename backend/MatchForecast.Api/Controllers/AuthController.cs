@@ -184,6 +184,45 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
     }
 
     /// <summary>
+    /// SMS ile şifre kurtarmanın 1. adımı (yalnızca kurtarma telefonu doğrulanmış yöneticiler): e-posta ve numara eşleşirse numaraya kod gider.
+    /// Hesap olsun olmasın aynı 202 yanıtı döner; numara biçimi geçersizse 400.
+    /// </summary>
+    /// <param name="request">E-posta ve numara</param>
+    /// <param name="phones">Telefon doğrulama servisi</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
+    /// <returns>Kodun gittiği numaranın maskeli hali ve son geçerlilik anı</returns>
+    [HttpPost("phone-recovery")]
+    [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
+    public async Task<ActionResult<PhoneCodeSentResponse>> PhoneRecovery(PhoneRecoveryRequest request, [FromServices] PhoneVerificationService phones,
+        CancellationToken cancellationToken)
+    {
+        var sent = await phones.StartRecoveryAsync(request.Email, request.Phone, cancellationToken);
+        if (sent is null)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: PhoneVerificationService.InvalidPhoneMessage);
+
+        return Accepted(sent);
+    }
+
+    /// <summary>
+    /// SMS ile şifre kurtarmanın 2. adımı: kod doğruysa şifre sıfırlama token'ı döner (POST /api/auth/reset-password ile kullanılır).
+    /// </summary>
+    /// <param name="request">E-posta ve SMS kodu</param>
+    /// <param name="phones">Telefon doğrulama servisi</param>
+    /// <param name="cancellationToken">İptal belirteci</param>
+    /// <returns>Şifre sıfırlama token'ı ya da 400</returns>
+    [HttpPost("phone-recovery/verify")]
+    [EnableRateLimiting(RateLimitOptions.TokenPolicy)]
+    public async Task<ActionResult<PhoneRecoveryResponse>> PhoneRecoveryVerify(PhoneRecoveryVerifyRequest request,
+        [FromServices] PhoneVerificationService phones, CancellationToken cancellationToken)
+    {
+        var (resetToken, error) = await phones.VerifyRecoveryAsync(request.Email, request.Code, cancellationToken);
+        if (resetToken is null)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: error);
+
+        return new PhoneRecoveryResponse(resetToken);
+    }
+
+    /// <summary>
     /// Çıkış: refresh token'ı iptal eder. Access token süresi dolana kadar geçerli kalır (kısa ömürlüdür).
     /// </summary>
     [HttpPost("revoke")]

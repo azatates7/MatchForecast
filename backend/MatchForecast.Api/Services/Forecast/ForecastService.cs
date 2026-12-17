@@ -1,6 +1,7 @@
 using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Observability;
 using MatchForecast.Common.Enums;
+using MatchForecast.Common.Extensions;
 using MatchForecast.Infrastructure.Weather;
 using System.Text.Json;
 using MatchForecast.Data.Entity;
@@ -829,7 +830,7 @@ public sealed class ForecastService(
     /*
      * İki takımın teknik direktörü, sırayla:
      * 1. Bu maçın resmi 11'i (fixtures/lineups: maça özel).
-     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
+     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. Kayıt son maçtan sonra bir değişiklik gösteriyorsa (hoca ayrıldı / yeni hoca başladı) kayıttaki geçerlidir (UnlessReplacedAsync). API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
      * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
      * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
      * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" → "Burak Yılmaz", ManualNames) o ad kullanılır.
@@ -865,7 +866,12 @@ public sealed class ForecastService(
                 var last = (await odds.GetRecentMatchesAsync(teamId.Value, cancellationToken))
                     .FirstOrDefault(m => m.FixtureId > 0 && m.FixtureId != match.Id && m.Kickoff < match.Kickoff);
 
-                return last is null ? null : CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, cancellationToken), team);
+                if (last is null)
+                    return null;
+
+                var coach = CoachLineups.ForTeam(await odds.GetLineupsAsync(last.FixtureId, cancellationToken), team);
+
+                return coach is null ? null : await UnlessReplacedAsync(coach, teamId.Value, last.Kickoff, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -889,6 +895,40 @@ public sealed class ForecastService(
         var (home, away) = (await homeTask, await awayTask);
 
         return home is null && away is null ? null : new MatchCoaches(home, away);
+    }
+
+    /*
+     * Son maçın resmi 11'indeki hoca, teknik direktör kaydı o maçtan sonraki bir değişikliği gösteriyorsa kullanılmaz (ör. Feyenoord: hoca son maçından sonra istifa etti, sıradaki maçta eski hoca görünüyordu):
+     * - Kayıttaki şu anki hoca başka biri ve görevi son maç günü ya da sonrasında başlamışsa (yeni / geçici hoca) → kayıttaki hoca.
+     * - Son maçın hocası kayıtta bu takımdan ayrılmış görünüyorsa → kayıttaki şu anki hoca; o da yoksa null (eski hoca gösterilmez, prompt'a da girmez).
+     * Kayıt alınamazsa ya da önbellekteki eski biçimde değişiklik bilgisi yoksa son maçın hocası kalır (fail-open).
+     */
+    private async Task<string?> UnlessReplacedAsync(string lastCoach, int teamId, DateTimeOffset lastKickoff, CancellationToken cancellationToken)
+    {
+        TeamCoachRecord? record;
+        try
+        {
+            record = await odds.GetCoachRecordAsync(teamId, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Coach record of team {TeamId} could not be loaded; keeping the coach of its last match.", teamId);
+
+            return lastCoach;
+        }
+
+        if (record is null)
+            return lastCoach;
+
+        var current = record.Current;
+        var replaced = current is not null && !CoachLineups.SamePerson(current, lastCoach);
+        if (replaced && record.CurrentSince is { } since && since >= IstanbulTime.LocalDate(lastKickoff))
+            return current;
+
+        if (record.Former.Any(f => CoachLineups.SamePerson(f, lastCoach)) && (current is null || replaced))
+            return current;
+
+        return lastCoach;
     }
 
     // Fail-open: oran alınamazsa (kota, ağ, sağlayıcı hatası) karşılaştırma olmadan devam edilir.

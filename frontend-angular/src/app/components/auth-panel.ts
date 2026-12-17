@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, viewChild, type OnInit } from '@angular/core';
 import {
   completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, getLoginShowcase, login, loginAsGuest, loginWithGoogle, register,
-  resetPassword, verifyRegistration,
+  resetPassword, startPhoneRecovery, verifyPhoneRecovery, verifyRegistration,
 } from '../core/api';
 import type { LoginShowcase, TwoFactorChallenge } from '../core/types';
 import { renderGoogleButton } from '../core/google';
@@ -13,7 +13,7 @@ import { ThemeToggle } from './theme-toggle';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { codeValue, formatCode, isLongCode } from '../core/home';
 
-type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor';
+type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor' | 'phoneRecovery' | 'phoneCode';
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000;
@@ -39,6 +39,8 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   reset: ['auth.submit.reset', 'auth.busy.reset'],
   twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
   verifyEmail: ['auth.submit.verifyEmail', 'auth.busy.verifyEmail'],
+  phoneRecovery: ['auth.submit.phoneRecovery', 'auth.busy.phoneRecovery'],
+  phoneCode: ['auth.submit.phoneCode', 'auth.busy.phoneCode'],
 };
 
 // Kalan süre "2:41" biçiminde.
@@ -48,6 +50,7 @@ const mmss = (ms: number) => {
 };
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
+// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara → SMS kodu → kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
 // Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
 // Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
 // Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
@@ -64,7 +67,7 @@ export class AuthPanel implements OnInit {
 
   protected readonly i18n = inject(I18nService);
 
-  private readonly resetToken = takeResetToken();
+  private resetToken = takeResetToken();
 
   protected readonly mode = signal<Mode>(this.resetToken ? 'reset' : 'login');
   protected readonly userName = signal('');
@@ -81,9 +84,13 @@ export class AuthPanel implements OnInit {
   protected readonly code = signal('');
   // Kayıt doğrulaması: kodun gittiği adres ve son geçerlilik anı (ms). Geri sayım saniyede bir güncellenir.
   protected readonly pendingEmail = signal('');
+  // SMS ile kurtarma: girilen numara (yeni kod için) ve kodun gittiği numaranın maskeli hali.
+  protected readonly phone = signal('');
+  protected readonly phoneHint = signal('');
   private readonly codeExpiresAt = signal(0);
   private readonly clock = signal(Date.now());
   protected readonly codeExpired = computed(() => this.clock() >= this.codeExpiresAt());
+  protected readonly codeMode = computed(() => this.mode() === 'verifyEmail' || this.mode() === 'phoneCode');
   protected readonly countdown = computed(() => mmss(this.codeExpiresAt() - this.clock()));
 
   // Kayıt ekranındaki şifre oluşturucu: oluşturulan şifre alana yazılır ve görünür yapılır ki kullanıcı kaydedebilsin.
@@ -108,7 +115,7 @@ export class AuthPanel implements OnInit {
   protected readonly showcasePicks = SHOWCASE_PICKS;
 
   constructor() {
-    const timer = setInterval(() => { if (this.mode() === 'verifyEmail') this.clock.set(Date.now()); }, 1000);
+    const timer = setInterval(() => { if (this.codeMode()) this.clock.set(Date.now()); }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 
     // Buton alanı ekrana geldiğinde (giriş ekranına her dönüşte) ve dil değişince Google butonu yeniden çizilir.
@@ -159,6 +166,21 @@ export class AuthPanel implements OnInit {
     this.code.set('');
     this.mode.set('verifyEmail');
     this.state.set({ loading: false, info });
+  }
+
+  // SMS ile kurtarmanın 1. adımı (ve "Yeni kod gönder"): bilgiler eşleşmese de aynı yanıt gelir, kod ekranına geçilir.
+  private async sendPhoneCode(info?: string) {
+    const sent = await startPhoneRecovery(this.email().trim(), this.phone().trim());
+    this.phoneHint.set(sent.hint);
+    this.codeExpiresAt.set(Date.parse(sent.expiresAt));
+    this.clock.set(Date.now());
+    this.code.set('');
+    this.mode.set('phoneCode');
+    this.state.set({ loading: false, info: info ?? this.i18n.t('auth.phoneCodeSent') });
+  }
+
+  protected resendPhoneCode() {
+    void this.run(() => this.sendPhoneCode(this.i18n.t('auth.codeResent')));
   }
 
   protected resendCode() {
@@ -233,6 +255,15 @@ export class AuthPanel implements OnInit {
           this.switchTo('login', this.i18n.t('auth.resetSent'));
         });
         break;
+      case 'phoneRecovery':
+        void this.run(() => this.sendPhoneCode());
+        break;
+      case 'phoneCode':
+        void this.run(async () => {
+          this.resetToken = await verifyPhoneRecovery(this.email().trim(), codeValue(this.code()));
+          this.switchTo('reset', this.i18n.t('auth.phoneVerified'));
+        });
+        break;
       case 'reset':
         if (this.password() !== this.passwordRepeat()) {
           this.state.set({ loading: false, error: this.i18n.t('auth.mismatch') });
@@ -240,6 +271,7 @@ export class AuthPanel implements OnInit {
         }
         void this.run(async () => {
           await resetPassword(this.resetToken ?? '', this.password());
+          this.resetToken = null;
           this.switchTo('login', this.i18n.t('auth.resetDone'));
         });
         break;

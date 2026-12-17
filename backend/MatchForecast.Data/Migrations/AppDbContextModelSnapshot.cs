@@ -866,6 +866,54 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("permissions", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.PhoneVerification", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("purpose");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("PhoneHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("phone_hash");
+
+                    b.Property<string>("PhoneHint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone_hint");
+
+                    b.HasKey("UserId", "Purpose");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("phone_verifications", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.PopularTeam", b =>
                 {
                     b.Property<int>("TeamId")
@@ -1254,6 +1302,20 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("telephone");
+
+                    b.Property<string>("TelephoneHint")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("telephone_hint");
+
+                    b.Property<bool>("TelephoneVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telephone_verified");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("two_factor_enabled");
@@ -1576,6 +1638,17 @@ namespace MatchForecast.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.PhoneVerification", b =>
+                {
+                    b.HasOne("MatchForecast.Data.Entity.User", "User")
+                        .WithMany("PhoneVerifications")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.RefreshToken", b =>
                 {
                     b.HasOne("MatchForecast.Data.Entity.User", "User")
@@ -1707,6 +1780,8 @@ namespace MatchForecast.Data.Migrations
                     b.Navigation("Logins");
 
                     b.Navigation("PasswordResetTokens");
+
+                    b.Navigation("PhoneVerifications");
 
                     b.Navigation("PushSubscriptions");
 

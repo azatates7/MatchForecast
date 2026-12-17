@@ -1,18 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, inject, output, signal, type OnInit } from '@angular/core';
+import { Component, inject, input, output, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { disableTwoFactor, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes, setupTwoFactor } from '../core/api';
 import type { TwoFactorSetup, TwoFactorStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
+import { PhoneSection } from './admin-phone-section';
 
 /*
  * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini açabilen herkese görünür (admin-view: permission null).
  * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod ister. React karşılığı: frontend/src/components/admin/SecurityTab.tsx
  * Zorunlu 2FA kutusunda (app.html, me.twoFactorRequired) da kullanılır: done, kurtarma kodları "Kaydettim" ile kapatılınca yayılır.
+ * Altında yöneticinin kurtarma telefonu (PhoneSection; yönetici değilse görünmez, zorunlu 2FA kutusunda showPhone=false).
  */
 @Component({
   selector: 'app-security-tab',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, PhoneSection],
   templateUrl: './admin-security-tab.html',
 })
 export class SecurityTab implements OnInit {
@@ -26,6 +28,7 @@ export class SecurityTab implements OnInit {
   protected readonly copied = signal(false);
   protected readonly action = signal<ActionState>(idle());
   readonly done = output<void>();
+  readonly showPhone = input(true);
 
   ngOnInit() {
     void this.reload();

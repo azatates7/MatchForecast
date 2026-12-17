@@ -38,6 +38,9 @@ public class LoggingMiddleware
         "identificationNumber",
         "idToken",
         "twoFactorToken",
+        // Yöneticinin kurtarma telefonu (PhoneVerificationService); log'a düz numara düşmesin.
+        "phone",
+        "resetToken",
         // 2FA kurulumu: secret / otpauth URI / QR ile authenticator kopyalanabilir; kurtarma kodları giriş yerine geçer.
         "secret",
         "otpAuthUri",

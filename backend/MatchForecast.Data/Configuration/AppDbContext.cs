@@ -47,6 +47,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<MatchOverride> MatchOverrides => Set<MatchOverride>();
     public DbSet<LockEntry> Locks => Set<LockEntry>();
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
+    public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
 
     // Program.cs (DI kaydı) ve açılıştaki ayar yükleyici aynı Npgsql ayarlarını kullansın.
     public static void UseDatabase(DbContextOptionsBuilder options, string? connectionString) =>
@@ -81,6 +82,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.PasswordHash).HasMaxLength(500);
             e.Property(x => x.TwoFactorSecret).HasMaxLength(200);
             e.Property(x => x.TwoFactorRecoveryCodes).HasMaxLength(1000);
+            e.Property(x => x.Telephone).HasMaxLength(64);
+            e.Property(x => x.TelephoneHint).HasMaxLength(32);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.Property(x => x.FirstCreatedAt).HasDefaultValueSql("now()");
             e.HasIndex(x => x.UserName).IsUnique();
@@ -313,6 +316,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Key).HasMaxLength(200);
             e.Property(x => x.Token).HasMaxLength(64).IsConcurrencyToken();
             e.HasIndex(x => x.ExpiresAt);
+        });
+
+        // Bekleyen SMS doğrulamaları (PhoneVerificationService): kullanıcı ve amaç başına tek satır; amaç adıyla tutulur.
+        modelBuilder.Entity<PhoneVerification>(e =>
+        {
+            e.ToTable("phone_verifications");
+            e.HasKey(x => new { x.UserId, x.Purpose });
+            e.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PhoneHash).HasMaxLength(64);
+            e.Property(x => x.PhoneHint).HasMaxLength(32);
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.HasIndex(x => x.ExpiresAt);
+            e.HasOne(x => x.User).WithMany(x => x.PhoneVerifications).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // E-posta doğrulaması bekleyen kayıtlar (AuthService).

@@ -11,6 +11,7 @@ using MatchForecast.Infrastructure.Links;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Infrastructure.Referees;
+using MatchForecast.Infrastructure.Sms;
 using MatchForecast.Infrastructure.Weather;
 using MatchForecast.Logger.Notifications;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,7 +22,7 @@ namespace MatchForecast.Infrastructure;
 
 /*
  * Infrastructure katmanının servis kayıtları (Program.cs: builder.Services.AddInfrastructure(builder.Configuration)).
- * Dış servis istemcileri ve ayarları: API-Football, AI sağlayıcısı, SMTP, Redis, Kafka üreticisi, hava durumu, hakem fotoğrafı, Transfermarkt. Ayar doğrulamaları (ValidateOnStart) burada; eksik ayarla uygulama startup'ta durur.
+ * Dış servis istemcileri ve ayarları: API-Football, AI sağlayıcısı, SMTP, SMS, Redis, Kafka üreticisi, hava durumu, hakem fotoğrafı, Transfermarkt. Ayar doğrulamaları (ValidateOnStart) burada; eksik ayarla uygulama startup'ta durur.
  * Api'de kalanlar: iş mantığı, Kafka okuyucusu / DLQ / tahmin deposu seçimi, sağlık kontrolleri, işler (Hangfire).
  * Bu sınıf yalnızca ayarları okur; DB'den yüklenen ayarlar (DatabaseSettings) bu çağrıdan ÖNCE yüklenmiş olmalı.
  */
@@ -34,6 +35,7 @@ public static class DependencyInjection
         AddApiFootball(services, configuration);
         AddAi(services, configuration);
         AddEmail(services, configuration);
+        AddSms(services, configuration);
         AddRedis(services, configuration);
         AddKafka(services, configuration);
         AddExternalData(services, configuration);
@@ -139,6 +141,28 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<EmailErrorNotifier>());
         // Uygulama istek kabul etmeye hazır olduğunda bir kez "başlatıldı" maili (Smtp:SendStartupNotification).
         services.AddHostedService<StartupNotificationService>();
+    }
+
+    /*
+     * SMS (Netgsm): yöneticinin telefon doğrulaması ve SMS ile şifre kurtarma. Enabled=false iken gönderici kayıtlıdır ama her gönderim hata verir (testler SMS ayarı olmadan çalışır). Enabled=true iken eksik ayarla uygulama başlamaz.
+     * Tekrar denenmez: aynı kod iki kez gitmesin, kullanıcı gerekirse yeni kod ister.
+     */
+    private static void AddSms(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<SmsOptions>()
+            .Bind(configuration.GetSection(SmsOptions.Section))
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.UserCode), "Sms:UserCode boş olamaz.")
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Password), "Sms:Password boş olamaz.")
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.Header), "Sms:Header (onaylı gönderici adı) boş olamaz.")
+            .ValidateOnStart();
+        services.AddHttpClient<ISmsSender, NetgsmSmsSender>((sp, c) =>
+        {
+            var o = sp.GetRequiredService<IOptions<SmsOptions>>().Value;
+            c.BaseAddress = new Uri(o.BaseUrl);
+            c.Timeout = TimeSpan.FromSeconds(Math.Max(1, o.TimeoutSeconds));
+            c.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{o.UserCode}:{o.Password}")));
+        });
     }
 
     // InstanceName boş olursa Cache Temizle "*" desenine düşüp Redis'teki her şeyi silerdi; bu yüzden startup'ta doğrulanır.

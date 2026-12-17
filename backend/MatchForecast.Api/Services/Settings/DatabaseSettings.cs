@@ -34,6 +34,7 @@ public static class DatabaseSettings
         "Ai:Groq:ApiKey",
         "Ai:Ollama:ApiKey",
         "Smtp:Password",
+        "Sms:Password",
         "Jwt:SecretKey",
         "Admin:Password",
         "Push:PrivateKey"

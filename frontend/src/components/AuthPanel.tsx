@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   completeTwoFactor, deletedAccountOf, forgotPassword, generatePassword, getAuthConfig, getLoginShowcase, login, loginAsGuest, loginWithGoogle, register,
-  resetPassword, verifyRegistration
+  resetPassword, startPhoneRecovery, verifyPhoneRecovery, verifyRegistration
 } from '../api'
 import type { LoginShowcase, TwoFactorChallenge } from '../types'
 import { codeValue, formatCode, isLongCode } from '../Home'
@@ -13,7 +13,7 @@ import ForecastSettlement from './ForecastSettlement'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 
-type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor'
+type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor' | 'phoneRecovery' | 'phoneCode'
 
 // "Kopyalandı" bilgisinin ekranda kalma süresi
 const COPIED_MSG_MS = 2_000
@@ -31,6 +31,8 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
   reset: ['auth.submit.reset', 'auth.busy.reset'],
   twoFactor: ['auth.submit.twoFactor', 'auth.busy.twoFactor'],
   verifyEmail: ['auth.submit.verifyEmail', 'auth.busy.verifyEmail'],
+  phoneRecovery: ['auth.submit.phoneRecovery', 'auth.busy.phoneRecovery'],
+  phoneCode: ['auth.submit.phoneCode', 'auth.busy.phoneCode'],
 }
 
 // Kalan süre "2:41" biçiminde.
@@ -40,13 +42,14 @@ const mmss = (ms: number) => {
 }
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
+// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara → SMS kodu → kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
 // Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
 // startWithRegister: misafirin "Ücretsiz kayıt ol" düğmesinden gelindiyse kayıt formuyla açılır.
 // Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
 // Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
 export default function AuthPanel({ onAuthenticated, startWithRegister = false }: { onAuthenticated: () => void; startWithRegister?: boolean }) {
   const { t, lang, pct, locale } = useI18n()
-  const [resetToken] = useState(readResetToken)
+  const [resetToken, setResetToken] = useState(readResetToken)
   const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : startWithRegister ? 'register' : 'login')
   const [userName, setUserName] = useState('')
   const [email, setEmail] = useState('')
@@ -70,12 +73,15 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [code, setCode] = useState('')
   // Kayıt doğrulaması: kodun gittiği adres ve son geçerlilik anı (ms). Geri sayım saniyede bir güncellenir.
   const [pendingEmail, setPendingEmail] = useState('')
+  // SMS ile kurtarma: girilen numara (yeni kod için) ve kodun gittiği numaranın maskeli hali.
+  const [phone, setPhone] = useState('')
+  const [phoneHint, setPhoneHint] = useState('')
   const [codeExpiresAt, setCodeExpiresAt] = useState(0)
   const [clock, setClock] = useState(() => Date.now())
   const [showcase, setShowcase] = useState<LoginShowcase | null>(null)
 
   useEffect(() => {
-    if (mode !== 'verifyEmail') return
+    if (mode !== 'verifyEmail' && mode !== 'phoneCode') return
     const id = setInterval(() => setClock(Date.now()), 1000)
     return () => clearInterval(id)
   }, [mode])
@@ -167,6 +173,17 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
     setState({ loading: false, info })
   }
 
+  // SMS ile kurtarmanın 1. adımı (ve "Yeni kod gönder"): bilgiler eşleşmese de aynı yanıt gelir, kod ekranına geçilir.
+  const sendPhoneCode = async (info?: string) => {
+    const sent = await startPhoneRecovery(email.trim(), phone.trim())
+    setPhoneHint(sent.hint)
+    setCodeExpiresAt(Date.parse(sent.expiresAt))
+    setClock(Date.now())
+    setCode('')
+    setMode('phoneCode')
+    setState({ loading: false, info: info ?? t('auth.phoneCodeSent') })
+  }
+
   const switchTo = (next: Mode, info?: string) => {
     setMode(next)
     setPassword('')
@@ -222,6 +239,15 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           switchTo('login', t('auth.resetSent'))
         })
         break
+      case 'phoneRecovery':
+        void run(() => sendPhoneCode())
+        break
+      case 'phoneCode':
+        void run(async () => {
+          setResetToken(await verifyPhoneRecovery(email.trim(), codeValue(code)))
+          switchTo('reset', t('auth.phoneVerified'))
+        })
+        break
       case 'reset':
         if (password !== passwordRepeat) {
           setState({ loading: false, error: t('auth.mismatch') })
@@ -229,6 +255,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         }
         void run(async () => {
           await resetPassword(resetToken ?? '', password)
+          setResetToken(null)
           switchTo('login', t('auth.resetDone'))
         })
         break
@@ -237,7 +264,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
 
   const withShowcase = mode === 'login' || mode === 'register'
   const last = showcase?.lastMatch ?? null
-  const passwordField = mode !== 'forgot' && mode !== 'twoFactor' && mode !== 'verifyEmail' && (
+  const codeMode = mode === 'verifyEmail' || mode === 'phoneCode'
+  const passwordField = mode !== 'forgot' && mode !== 'twoFactor' && !codeMode && mode !== 'phoneRecovery' && (
     <label className="login-field">
       <span>{t(mode === 'reset' ? 'auth.newPassword' : 'auth.password')}</span>
       <span className="password-wrap">
@@ -286,6 +314,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           {mode === 'reset' && <p className="auth-intro">{t('auth.intro.reset')}</p>}
           {mode === 'twoFactor' && <p className="auth-intro">{t('auth.intro.twoFactor')}</p>}
           {mode === 'verifyEmail' && <p className="auth-intro">{t('auth.intro.verifyEmail', { email: pendingEmail })}</p>}
+          {mode === 'phoneRecovery' && <p className="auth-intro">{t('auth.intro.phoneRecovery')}</p>}
+          {mode === 'phoneCode' && <p className="auth-intro">{t('auth.intro.phoneCode', { hint: phoneHint })}</p>}
 
           {/* Google girişi en üstte: tek dokunuşla giriş çoğu kullanıcının yolu. */}
           {mode === 'login' && googleClientId && (
@@ -295,7 +325,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
             </>
           )}
 
-          {mode === 'verifyEmail' && (
+          {codeMode && (
             <>
               <label className="login-field">
                 <span>{t('auth.code')}</span>
@@ -323,10 +353,17 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
             </label>
           )}
 
-          {(mode === 'register' || mode === 'forgot') && (
+          {(mode === 'register' || mode === 'forgot' || mode === 'phoneRecovery') && (
             <label className="login-field">
               <span>{t('auth.email')}</span>
               <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            </label>
+          )}
+
+          {mode === 'phoneRecovery' && (
+            <label className="login-field">
+              <span>{t('auth.phone')}</span>
+              <input type="tel" autoComplete="tel" required placeholder={t('phone.placeholder')} value={phone} onChange={e => setPhone(e.target.value)} />
             </label>
           )}
 
@@ -372,7 +409,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           {state.info && <p className="auth-info" role="status">{state.info}</p>}
           {state.error && <p className="note-error" role="alert">{state.error}</p>}
 
-          <button type="submit" className="cache-btn login-btn is-primary" disabled={state.loading || (mode === 'verifyEmail' && clock >= codeExpiresAt)}>
+          <button type="submit" className="cache-btn login-btn is-primary" disabled={state.loading || (codeMode && clock >= codeExpiresAt)}>
             {t(SUBMIT_LABELS[mode][state.loading ? 1 : 0])}
           </button>
 
@@ -386,7 +423,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
               {guestLoginEnabled && (
                 <div className="guest-entry">
                   <button type="button" className="cache-btn login-btn is-guest" onClick={() => void run(loginAsGuest, true)} disabled={state.loading}>
-                    {t('auth.guest')} <span aria-hidden="true">→</span>
+                    {t('auth.guest')}
                   </button>
                 </div>
               )}
@@ -398,8 +435,16 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
               </button>
               <button type="button" className="link-btn" onClick={() => { setMode('register'); setState({ loading: false }) }}>{t('auth.editSignUp')}</button>
             </div>
+          ) : mode === 'phoneCode' ? (
+            <div className="auth-links">
+              <button type="button" className="link-btn" onClick={() => void run(() => sendPhoneCode(t('auth.codeResent')))} disabled={state.loading}>
+                {t('auth.resendCode')}
+              </button>
+              <button type="button" className="link-btn" onClick={() => switchTo('login')}>{t('auth.back')}</button>
+            </div>
           ) : (
             <div className="auth-links">
+              {mode === 'forgot' && <button type="button" className="link-btn" onClick={() => switchTo('phoneRecovery')}>{t('auth.phoneRecovery')}</button>}
               <button type="button" className="link-btn" onClick={() => switchTo('login')}>{t('auth.back')}</button>
             </div>
           )}
