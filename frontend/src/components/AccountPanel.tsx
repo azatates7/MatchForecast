@@ -7,13 +7,15 @@ import { useI18n } from '../i18n/useI18n'
  * "Hesabım" (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı. Kullanıcı adı, görünen ad, e-posta, hesap açılış tarihi, şifre değiştirme ve hesabı silme. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (yepyeni hesap).
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda onDeleted oturumu kapatır.
+ * Başlığın solundaki ok maç listesine döner (onBack). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
  * Angular karşılığı: frontend-angular/src/app/components/account-panel.ts
  */
-export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDeleted: () => void }) {
+export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse; onDeleted: () => void; onBack: () => void }) {
   const { t, locale } = useI18n()
   const [hasPassword, setHasPassword] = useState(me.hasPassword !== false)
   const [pw, setPw] = useState({ current: '', next: '', repeat: '' })
   const [pwState, setPwState] = useState<{ busy: boolean; error?: string; done?: boolean }>({ busy: false })
+  const [showPw, setShowPw] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const date = (value: string | null | undefined) =>
@@ -49,7 +51,13 @@ export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDele
 
   return (
     <main className="admin account">
-      <h2 className="admin-title">{t('account.title')}</h2>
+      <div className="page-head">
+        <button type="button" className="back-btn" onClick={onBack} aria-label={t('admin.back')} title={t('admin.back')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+        </button>
+        <h2 className="admin-title">{t('account.title')}</h2>
+      </div>
+      <div className="account-grid">
       <dl className="account-info">
         <dt>{t('account.userName')}</dt>
         <dd>{me.userName}</dd>
@@ -67,19 +75,28 @@ export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDele
         {hasPassword && (
           <label className="login-field">
             <span>{t('account.password.current')}</span>
-            <input type="password" autoComplete="current-password" required maxLength={128} value={pw.current}
-              onChange={e => setPw({ ...pw, current: e.target.value })} />
+            <span className="password-wrap">
+              <input type={showPw ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={pw.current}
+                onChange={e => setPw({ ...pw, current: e.target.value })} />
+            </span>
           </label>
         )}
         <label className="login-field">
           <span>{t('auth.newPassword')}</span>
-          <input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={pw.next}
-            onChange={e => setPw({ ...pw, next: e.target.value })} />
+          <span className="password-wrap">
+            <input type={showPw ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={128} value={pw.next}
+              onChange={e => setPw({ ...pw, next: e.target.value })} />
+            <button type="button" className="link-btn password-toggle" aria-pressed={showPw} onClick={() => setShowPw(v => !v)}>
+              {t(showPw ? 'auth.hide' : 'auth.show')}
+            </button>
+          </span>
         </label>
         <label className="login-field">
           <span>{t('auth.newPasswordRepeat')}</span>
-          <input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={pw.repeat}
-            onChange={e => setPw({ ...pw, repeat: e.target.value })} />
+          <span className="password-wrap">
+            <input type={showPw ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={128} value={pw.repeat}
+              onChange={e => setPw({ ...pw, repeat: e.target.value })} />
+          </span>
         </label>
         {pwState.done && <p className="auth-info" role="status">{t('account.password.done')}</p>}
         {pwState.error && <p className="note-error" role="alert">{pwState.error}</p>}
@@ -87,6 +104,7 @@ export default function AccountPanel({ me, onDeleted }: { me: MeResponse; onDele
           {t(pwState.busy ? 'account.password.busy' : 'account.password.save')}
         </button>
       </form>
+      </div>
 
       <section className="account-danger" aria-labelledby="account-delete-title">
         <h3 id="account-delete-title">{t('account.delete.title')}</h3>

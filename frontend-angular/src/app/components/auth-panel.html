@@ -16,7 +16,10 @@
         } @else {
           <h1 class="brand brand-link"><app-brand-logo /><span>{{ i18n.t('brand') }}</span></h1>
         }
-        <app-language-toggle />
+        <div class="login-prefs">
+          <app-language-toggle />
+          <app-theme-toggle />
+        </div>
       </div>
 
       @switch (mode()) {

@@ -103,7 +103,7 @@
     @if (showAdmin() && me(); as user) {
       <!-- Yönetim paneli ayrı bir parçada (lazy chunk): yalnızca açılınca indirilir, ilk yükleme küçük kalır. -->
       @defer {
-        <app-admin-panel [me]="user" [tab]="adminRoute().tab" />
+        <app-admin-panel [me]="user" [tab]="adminRoute().tab" (back)="backToMatches()" />
       } @loading (minimum 200ms) {
         <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
       } @error {
@@ -114,7 +114,7 @@
         </p>
       }
     } @else if (showAccount() && me(); as user) {
-      <app-account-panel [me]="user" (deleted)="handleLogout()" />
+      <app-account-panel [me]="user" (deleted)="handleLogout()" (back)="backToMatches()" />
     } @else {
       <main class="layout" [class.guest-empty]="guestEmpty()">
         <!-- Telefonda soldan açılan liste sola kaydırınca kapanır (liste üzerinde ya da yanındaki karartmada). -->

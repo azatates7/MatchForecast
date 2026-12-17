@@ -8,6 +8,7 @@ import { codeValue, formatCode, guestLeagueName, isLongCode } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
+import ThemeToggle from './ThemeToggle'
 import ForecastSettlement from './ForecastSettlement'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
@@ -276,7 +277,10 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
             {withShowcase
               ? <h2 className="login-welcome">{t(mode === 'login' ? 'login.welcome' : 'auth.register')}</h2>
               : <h1 className="brand brand-link"><BrandLogo /><span>{t('brand')}</span></h1>}
-            <LanguageToggle />
+            <div className="login-prefs">
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
           </div>
 
           {mode === 'register' && <p className="auth-intro">{t('auth.intro.register')}</p>}

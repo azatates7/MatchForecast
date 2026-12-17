@@ -9,13 +9,13 @@
   if (m) history.replaceState(null, '', '/#match/' + m[1]);
 })();
 
-// Tema: kayıtlı seçim, yoksa sistem tercihi; açılışta yanlış tema bir an bile görünmesin.
+// Tema: kayıtlı seçim, yoksa varsayılan KARANLIK (sistem tercihine bakılmaz); açılışta yanlış tema bir an bile görünmesin.
 // Anahtar ThemeToggle.tsx / theme-toggle.ts'teki THEME_KEY ile aynı olmalı.
 (function () {
   var theme = null;
   try { theme = localStorage.getItem('matchforecast.theme'); } catch (e) { /* gizli pencere vb. */ }
   if (theme !== 'light' && theme !== 'dark')
-    theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    theme = 'dark';
   document.documentElement.dataset.theme = theme;
 })();
 

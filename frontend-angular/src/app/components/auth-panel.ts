@@ -9,6 +9,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import type { MessageKey } from '../core/i18n/messages';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
+import { ThemeToggle } from './theme-toggle';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { codeValue, formatCode, guestLeagueName, isLongCode } from '../core/home';
 
@@ -53,7 +54,7 @@ const mmss = (ms: number) => {
 // React karşılığı: frontend/src/components/AuthPanel.tsx
 @Component({
   selector: 'app-auth-panel',
-  imports: [LanguageToggle, BrandLogo, ForecastSettlement],
+  imports: [LanguageToggle, ThemeToggle, BrandLogo, ForecastSettlement],
   templateUrl: './auth-panel.html',
 })
 export class AuthPanel implements OnInit {

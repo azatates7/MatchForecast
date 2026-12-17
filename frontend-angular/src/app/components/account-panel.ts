@@ -7,6 +7,7 @@ import type { MeResponse } from '../core/types';
  * "Hesabım" (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı. Kullanıcı adı, görünen ad, e-posta, hesap açılış tarihi, şifre değiştirme ve hesabı silme. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (yepyeni hesap).
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda deleted olayı oturumu kapatır.
+ * Başlığın solundaki ok maç listesine döner (back olayı). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
  * React karşılığı: frontend/src/components/AccountPanel.tsx
  */
 @Component({
@@ -14,7 +15,13 @@ import type { MeResponse } from '../core/types';
   host: { style: 'display: contents' },
   template: `
     <main class="admin account">
-      <h2 class="admin-title">{{ i18n.t('account.title') }}</h2>
+      <div class="page-head">
+        <button type="button" class="back-btn" (click)="back.emit()" [attr.aria-label]="i18n.t('admin.back')" [attr.title]="i18n.t('admin.back')">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+        </button>
+        <h2 class="admin-title">{{ i18n.t('account.title') }}</h2>
+      </div>
+      <div class="account-grid">
       <dl class="account-info">
         <dt>{{ i18n.t('account.userName') }}</dt>
         <dd>{{ me().userName }}</dd>
@@ -40,19 +47,28 @@ import type { MeResponse } from '../core/types';
         @if (hasPassword()) {
           <label class="login-field">
             <span>{{ i18n.t('account.password.current') }}</span>
-            <input type="password" autocomplete="current-password" required maxlength="128" [value]="current()"
-              (input)="current.set($any($event.target).value)" />
+            <span class="password-wrap">
+              <input [type]="showPw() ? 'text' : 'password'" autocomplete="current-password" required maxlength="128" [value]="current()"
+                (input)="current.set($any($event.target).value)" />
+            </span>
           </label>
         }
         <label class="login-field">
           <span>{{ i18n.t('auth.newPassword') }}</span>
-          <input type="password" autocomplete="new-password" required minlength="8" maxlength="128" [value]="next()"
-            (input)="next.set($any($event.target).value)" />
+          <span class="password-wrap">
+            <input [type]="showPw() ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" [value]="next()"
+              (input)="next.set($any($event.target).value)" />
+            <button type="button" class="link-btn password-toggle" [attr.aria-pressed]="showPw()" (click)="showPw.set(!showPw())">
+              {{ i18n.t(showPw() ? 'auth.hide' : 'auth.show') }}
+            </button>
+          </span>
         </label>
         <label class="login-field">
           <span>{{ i18n.t('auth.newPasswordRepeat') }}</span>
-          <input type="password" autocomplete="new-password" required minlength="8" maxlength="128" [value]="repeat()"
-            (input)="repeat.set($any($event.target).value)" />
+          <span class="password-wrap">
+            <input [type]="showPw() ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" [value]="repeat()"
+              (input)="repeat.set($any($event.target).value)" />
+          </span>
         </label>
         @if (pwDone()) {
           <p class="auth-info" role="status">{{ i18n.t('account.password.done') }}</p>
@@ -64,6 +80,7 @@ import type { MeResponse } from '../core/types';
           {{ i18n.t(pwBusy() ? 'account.password.busy' : 'account.password.save') }}
         </button>
       </form>
+      </div>
 
       <section class="account-danger" aria-labelledby="account-delete-title">
         <h3 id="account-delete-title">{{ i18n.t('account.delete.title') }}</h3>
@@ -96,6 +113,9 @@ export class AccountPanel {
   protected readonly i18n = inject(I18nService);
   readonly me = input.required<MeResponse>();
   readonly deleted = output<void>();
+  /** Başlıktaki ok: maç listesine dön */
+  readonly back = output<void>();
+  protected readonly showPw = signal(false);
   protected readonly confirming = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

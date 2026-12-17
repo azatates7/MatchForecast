@@ -705,8 +705,8 @@ export default function App() {
         </section>
       )}
 
-      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} /></Suspense>
-        : showAccount && me ? <AccountPanel me={me} onDeleted={() => void handleLogout()} /> : (
+      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} onBack={backToMatches} /></Suspense>
+        : showAccount && me ? <AccountPanel me={me} onDeleted={() => void handleLogout()} onBack={backToMatches} /> : (
         <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
           <section id="match-list" ref={listSwipe} className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>
             <button type="button" className="cache-btn list-close" onClick={() => setListOpen(false)} aria-label={t('matches.closeList')}>✕</button>

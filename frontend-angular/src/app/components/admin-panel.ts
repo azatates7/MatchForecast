@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { adminHash, visibleAdminTabs, type AdminTab } from '../core/admin-view';
 import type { MeResponse } from '../core/types';
@@ -26,6 +26,8 @@ import { SecurityTab } from './admin-security-tab';
 })
 export class AdminPanel {
   readonly me = input.required<MeResponse>();
+  /** Başlıktaki geri oku (verilmişse) maç listesine döner */
+  readonly back = output<void>();
   /** Adresteki sekme; yoksa veya kullanıcı göremiyorsa ilk görünen sekme açılır */
   readonly tab = input<AdminTab | null>(null);
 

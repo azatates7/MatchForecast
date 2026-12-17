@@ -18,6 +18,7 @@ interface Props {
   me: MeResponse
   /** Adresteki sekme; yoksa veya kullanıcı göremiyorsa ilk görünen sekme açılır */
   tab: AdminTab | null
+  onBack?: () => void
 }
 
 /*
@@ -25,7 +26,7 @@ interface Props {
  * Sekmeler bağlantıdır (#admin/<sekme>); tarayıcının geri/ileri düğmeleri sekmeler arasında çalışır.
  * Sekmeler: Kullanıcılar, Roller, Gruplar, Yetkiler (her biri kendi bileşeninde, components/admin/).
  */
-export default function AdminPanel({ me, tab }: Props) {
+export default function AdminPanel({ me, tab, onBack }: Props) {
   const { t } = useI18n()
   const tabs = visibleAdminTabs(me)
   const active = tabs.find(x => x.id === tab) ?? tabs[0]
@@ -43,7 +44,14 @@ export default function AdminPanel({ me, tab }: Props) {
 
   return (
     <main className="admin">
-      <h2 className="admin-title">{t('admin.title')}</h2>
+      {onBack ? (
+        <div className="page-head">
+          <button type="button" className="back-btn" onClick={onBack} aria-label={t('admin.back')} title={t('admin.back')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          </button>
+          <h2 className="admin-title">{t('admin.title')}</h2>
+        </div>
+      ) : <h2 className="admin-title">{t('admin.title')}</h2>}
       <nav ref={navRef} className="admin-tabs" role="tablist" aria-label={t('admin.tabs')}>
         {tabs.map(x => (
           <a

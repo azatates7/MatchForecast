@@ -147,32 +147,47 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .cache-btn:disabled { opacity: 0.6; cursor: progress; }
 
 /* Tema düğmesi: yalnızca simge, diğer üst bar düğmeleriyle aynı yükseklikte kare */
-.theme-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.35rem 0.5rem; line-height: 1; }
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; height: 2rem; padding: 0 0.5rem; line-height: 1; }
 
-/* Dil seçici (TR | EN): tek çerçeve içinde iki parça, seçili dil dolu */
-.lang-toggle {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface);
+/* Dil seçici: tek düğme (küre + TR + ok); tıklayınca dil listesi açılır, seçili dilde ✓ */
+.lang-menu { position: relative; display: inline-block; }
+.lang-menu-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem; height: 2rem; padding: 0 0.55rem;
+  border: 1px solid var(--pitch); border-radius: 6px; background: var(--surface); color: var(--pitch);
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
 }
-
-.lang-btn {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  padding: 0.35rem 0.55rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: pointer;
+.lang-menu-btn svg { width: 1rem; height: 1rem; flex: none; }
+.lang-menu-btn .lang-chev { transition: transform 0.15s; }
+.lang-menu-btn[aria-expanded="true"] { background: var(--pitch-soft); }
+.lang-menu-btn[aria-expanded="true"] .lang-chev { transform: rotate(180deg); }
+.lang-menu-btn:focus-visible, .lang-opt:focus-visible { outline: 2px solid var(--pitch); outline-offset: 2px; }
+.lang-pop {
+  position: absolute; z-index: 60; top: calc(100% + 0.35rem); right: 0; min-width: 11rem; margin: 0; padding: 0.3rem; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 }
-
-.lang-btn + .lang-btn { border-left: 1px solid var(--line); }
-.lang-btn:hover:not(.is-active) { color: var(--pitch); }
-.lang-btn.is-active { background: var(--pitch); color: var(--surface); }
-.lang-btn:focus-visible { outline: 2px solid var(--pitch); outline-offset: -2px; }
+.lang-opt {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.5rem 0.6rem;
+  border: 0; border-radius: 6px; background: none; color: var(--ink); font-size: 0.9rem; text-align: left; cursor: pointer;
+}
+.lang-opt:hover { background: var(--paper); }
+.lang-opt.is-active { background: var(--pitch-soft); color: var(--pitch); font-weight: 700; }
+.lang-opt-code { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; letter-spacing: 0.04em; }
+.lang-opt-code svg { width: 1rem; height: 1rem; }
+/* Hesap menüsünde liste düğmenin soluna hizalı; telefondaki alt panelde ekranın dışına taşmasın diye yukarı açılır. */
+.top-menu-prefs .lang-pop { left: 0; right: auto; }
+@media (max-width: 760px) { .top-menu.is-open .lang-pop { top: auto; bottom: calc(100% + 0.35rem); } }
+/* Giriş kartının başında dil + tema yan yana */
+.login-prefs { display: flex; align-items: center; gap: 0.5rem; }
+/* Sayfa başlığı + geri oku (Hesabım, Yönetim) */
+.page-head { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1rem; }
+.page-head .admin-title { margin: 0; }
+.back-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; flex: none; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--pitch); cursor: pointer;
+}
+.back-btn:hover { border-color: var(--pitch); background: var(--pitch-soft); }
+.back-btn:focus-visible { outline: 2px solid var(--pitch); outline-offset: 2px; }
+.back-btn svg { width: 1.1rem; height: 1.1rem; }
 
 .user-name { font-size: 0.9rem; font-weight: 600; }
 /* Hesap menüsünün başı: ad ve altında e-posta (uzunsa kısaltılır, tamamı title'da). */
@@ -186,9 +201,14 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .user-info-link:hover, .user-info-link[aria-current='page'] { background: var(--paper); }
 .user-account { margin-top: 0.15rem; font-size: 0.75rem; font-weight: 600; color: var(--pitch); }
 .user-account::after { content: ' ›'; }
+.top-menu.is-open .user-account { display: block; width: max-content; margin-top: 0.45rem; padding: 0.25rem 0.7rem; border: 1px solid var(--pitch); border-radius: 999px; }
+.top-menu.is-open .user-info-link:hover .user-account { background: var(--pitch-soft); }
 
 /* "Hesabım" (#account): bilgiler iki sütunlu liste, altında onaylı hesap silme. */
-.account { max-width: 46rem; }
+.account { max-width: 64rem; }
+.account-grid { display: grid; gap: 1rem; margin-bottom: 1rem; align-items: start; }
+@media (min-width: 900px) { .account-grid { grid-template-columns: 1fr 1fr; } }
+.account .account-grid > * { margin: 0; max-width: none; }
 .account-info {
   display: grid; grid-template-columns: max-content 1fr; gap: 0.55rem 1.5rem; margin: 0 0 1.5rem;
   padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
@@ -198,6 +218,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .account-danger { display: grid; gap: 0.6rem; padding: 1rem 1.1rem; border: 1px solid var(--danger); border-radius: 8px; }
 .account-danger h3 { margin: 0; font-size: 1rem; color: var(--danger); }
 .account-danger p { margin: 0; }
+.account-danger > .danger-btn { justify-self: end; }
 .account-confirm { display: grid; gap: 0.5rem; }
 /* "Şifreyi değiştir": giriş formu alanlarıyla aynı görünüm, dar sütun. */
 .account-password { display: grid; gap: 0.6rem; max-width: 26rem; margin-bottom: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 8px; }
@@ -347,7 +368,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .login-btn.is-primary:hover:not(:disabled) { color: var(--surface); filter: brightness(1.08); }
 .login-btn.is-guest { width: 100%; background: none; border-style: dashed; font-weight: 600; }
 .guest-entry { display: grid; gap: 0.3rem; justify-items: center; }
-.guest-entry-hint { font-size: 0.8rem; color: var(--muted); }
+.guest-entry-hint { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.guest-entry-hint::before { content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.4rem; border-radius: 50%; background: var(--pitch); vertical-align: middle; }
 
 /* Şifre alanının içinde "Göster / Gizle" (giriş ekranı). */
 .password-wrap { position: relative; display: block; }
