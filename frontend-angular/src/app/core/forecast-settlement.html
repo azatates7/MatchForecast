@@ -8,11 +8,17 @@
         <text x="32" y="32" text-anchor="middle" dominant-baseline="central">{{ s.hits }}/{{ s.settled }}</text>
       </svg>
       <div>
-        <p class="settlement-score">{{ match().homeTeam }} {{ s.homeGoals }} – {{ s.awayGoals }} {{ match().awayTeam }}</p>
-        <p class="settlement-meta">
-          @if (halfTime(s); as ht) { {{ i18n.t('settlement.halfTime', { score: ht }) }} · }
-          {{ i18n.t('settlement.generated', { time: time(s.generatedAt) }) }}@if (s.withLineups) { ({{ i18n.t('settlement.withLineups') }})}
-        </p>
+        <p class="settlement-score">{{ match().homeTeam }} {{ s.homeGoals }} – {{ s.awayGoals }} {{ match().awayTeam }}@if (halfTime(s); as ht) { <small>({{ i18n.t('settlement.halfTime', { score: ht }) }})</small>}</p>
+        <!-- Maç öncesi skor tahmini; tahmin saati yalnızca giriş ekranı dışında yazılır. -->
+        @if (predicted(s); as p) {
+          <p class="settlement-meta">
+            {{ i18n.t('settlement.predictedScore') }}: {{ p }}@if (!login()) { · {{ i18n.t('settlement.generatedAt', { time: time(s.generatedAt) }) }}}@if (s.withLineups) { ({{ i18n.t('settlement.withLineups') }})}
+          </p>
+        } @else if (!login()) {
+          <p class="settlement-meta">
+            {{ i18n.t('settlement.generated', { time: time(s.generatedAt) }) }}@if (s.withLineups) { ({{ i18n.t('settlement.withLineups') }})}
+          </p>
+        }
       </div>
     </div>
     @if (!s.beforeKickoff) {

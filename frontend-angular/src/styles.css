@@ -2287,3 +2287,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .acc-chip { padding: 0.15rem 0.6rem; border: 1px solid var(--pitch); border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: var(--pitch); }
 .acc-chip.warn { border-color: var(--card); color: var(--card); }
 @media (max-width: 560px) { .acc-chips { margin-left: 0; } }
+
+/* Tahmin nasıl sonuçlandı: skorun yanında gerçek devre arası skoru küçük yazılır */
+.settlement-score small { font-size: 0.8em; font-weight: 500; color: var(--muted); }

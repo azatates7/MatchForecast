@@ -7,6 +7,7 @@ import { isFinished } from './MatchStatus'
 
 /*
  * Bitmiş maçta "Tahmin nasıl sonuçlandı ?": kayıtlı tahminin seçenekleri tek tek tuttu / tutmadı (isabet raporuyla aynı kural), halkada tutan / değerlendirilen. Tahmin maç başladıktan sonra yenilenmişse not düşülür. Tahmini olmayan maçta, skor henüz yokken ya da istek başarısızsa bölüm görünmez. Angular karşılığı: frontend-angular/src/app/core/forecast-settlement.ts preloaded: sonuç hazır verilir (giriş ekranı, token yok); istek atılmaz.
+ * Skor satırının altında maç öncesi SKOR TAHMİNİ yazar ("İY 1-1 · Maç sonu 2-1", kayıtlı beklenen skorlar); gerçek devre arası skoru skorun yanında parantezle görünür. Tahmin saati yalnızca giriş ekranı dışında (preloaded yok) eklenir; giriş ekranında saat yazılmaz. Eski kayıtta beklenen skor yoksa giriş dışında eski "Maç öncesi tahmin: saat" satırı kalır.
  * limit: tabloda en çok bu kadar seçenek gösterilir, altında onMore düğmesi ("Daha fazlası için giriş yap") çıkar; halkadaki sayım tüm seçenekleri kapsar.
  */
 type SettlementMatch = Pick<MatchSummary, 'id' | 'homeTeam' | 'awayTeam' | 'status'>
@@ -33,6 +34,11 @@ export default function ForecastSettlement({ match, preloaded, limit, onMore }: 
   const num = (v: number) => v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const hasPending = s.picks.some(p => p.hit == null)
   const shownPicks = limit ? s.picks.slice(0, limit) : s.picks
+  const login = preloaded != null
+  const predicted = [
+    s.firstHalf?.score ? t('settlement.halfTime', { score: s.firstHalf.score }) : null,
+    s.fullTime?.score ? t('settlement.fullTimeShort', { score: s.fullTime.score }) : null
+  ].filter(Boolean).join(' · ')
 
   return (
     <section className="settlement">
@@ -44,11 +50,18 @@ export default function ForecastSettlement({ match, preloaded, limit, onMore }: 
           <text x="32" y="32" textAnchor="middle" dominantBaseline="central">{s.hits}/{s.settled}</text>
         </svg>
         <div>
-          <p className="settlement-score">{match.homeTeam} {s.homeGoals} – {s.awayGoals} {match.awayTeam}</p>
-          <p className="settlement-meta">
-            {ht && <>{t('settlement.halfTime', { score: ht })} · </>}
-            {t('settlement.generated', { time })}{s.withLineups && <> ({t('settlement.withLineups')})</>}
-          </p>
+          <p className="settlement-score">{match.homeTeam} {s.homeGoals} – {s.awayGoals} {match.awayTeam}{ht && <small> ({t('settlement.halfTime', { score: ht })})</small>}</p>
+          {predicted ? (
+            <p className="settlement-meta">
+              {t('settlement.predictedScore')}: {predicted}
+              {!login && <> · {t('settlement.generatedAt', { time })}</>}
+              {s.withLineups && <> ({t('settlement.withLineups')})</>}
+            </p>
+          ) : !login && (
+            <p className="settlement-meta">
+              {t('settlement.generated', { time })}{s.withLineups && <> ({t('settlement.withLineups')})</>}
+            </p>
+          )}
         </div>
       </div>
       {!s.beforeKickoff && <p className="note">{t('settlement.afterKickoff')}</p>}

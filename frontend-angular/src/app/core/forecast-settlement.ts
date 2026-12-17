@@ -63,6 +63,18 @@ export class ForecastSettlement {
     return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
   }
 
+  /** Giriş ekranında (preloaded verilmiş) tahmin saati yazılmaz. */
+  protected readonly login = computed(() => this.preloaded() !== null);
+
+  /** Maç öncesi skor tahmini: "İY 1-1 · Maç sonu 2-1" (kayıtlı beklenen skorlar); eski kayıtta yoksa null. */
+  protected predicted(s: MatchSettlement): string | null {
+    const parts = [
+      s.firstHalf?.score ? this.i18n.t('settlement.halfTime', { score: s.firstHalf.score }) : null,
+      s.fullTime?.score ? this.i18n.t('settlement.fullTimeShort', { score: s.fullTime.score }) : null
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(' · ') : null;
+  }
+
   protected halfTime(s: MatchSettlement): string | null {
     return s.halfTimeHomeGoals != null && s.halfTimeAwayGoals != null ? `${s.halfTimeHomeGoals}-${s.halfTimeAwayGoals}` : null;
   }
