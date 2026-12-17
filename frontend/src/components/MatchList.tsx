@@ -51,6 +51,12 @@ const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
+/** "Turkey / Süper Lig" → ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
+const splitLeague = (league: string) => {
+  const i = league.indexOf(' / ')
+  return i > 0 ? { country: league.slice(0, i), name: league.slice(i + 3) } : { country: '', name: league }
+}
+
 export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false, favoriteLeagues = [] }: Props) {
   const { t, locale, pct } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
@@ -110,7 +116,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
           <h2 className="league-name">
             {onToggleLeague ? (
               <button type="button" className="league-toggle" aria-expanded={open} title={t('matches.leagueToggle')} onClick={() => onToggleLeague(league)}>
-                <span>{league}</span>
+                <span>{splitLeague(league).name}{splitLeague(league).country && <small>{splitLeague(league).country}</small>}</span>
                 <span className="league-count">{t('matches.leagueCount', { n: items.length })}</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
               </button>

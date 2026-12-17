@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/useI18n'
  * "Hesabım" (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı. Kullanıcı adı, görünen ad, e-posta, hesap açılış tarihi, şifre değiştirme ve hesabı silme. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (yepyeni hesap).
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda onDeleted oturumu kapatır.
+ * Üstte profil kartı: avatar, ad, e-posta ve giriş yöntemi etiketleri (şifresi yoksa "Google ile giriş" + "Şifre belirlenmedi").
  * Başlığın solundaki ok maç listesine döner (onBack). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
  * Angular karşılığı: frontend-angular/src/app/components/account-panel.ts
  */
@@ -16,6 +17,8 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
   const [pw, setPw] = useState({ current: '', next: '', repeat: '' })
   const [pwState, setPwState] = useState<{ busy: boolean; error?: string; done?: boolean }>({ busy: false })
   const [showPw, setShowPw] = useState(false)
+  // Avatar: görünen adın (yoksa kullanıcı adının) ilk iki sözcüğünün baş harfleri
+  const initials = (me.displayName || me.userName).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const date = (value: string | null | undefined) =>
@@ -56,6 +59,17 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
         </button>
         <h2 className="admin-title">{t('account.title')}</h2>
+      </div>
+      <div className="acc-hero">
+        <span className="acc-avatar" aria-hidden="true">{initials}</span>
+        <div>
+          <b>{me.displayName ?? me.userName}</b>
+          <small>@{me.userName}{me.email ? ` · ${me.email}` : ''}</small>
+        </div>
+        <div className="acc-chips">
+          {!hasPassword && <span className="acc-chip">{t('account.chip.google')}</span>}
+          <span className={`acc-chip${hasPassword ? '' : ' warn'}`}>{t(hasPassword ? 'account.chip.passwordSet' : 'account.chip.passwordMissing')}</span>
+        </div>
       </div>
       <div className="account-grid">
       <dl className="account-info">

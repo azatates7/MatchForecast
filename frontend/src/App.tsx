@@ -746,6 +746,7 @@ export default function App() {
                 type="button"
                 className={`picked-toggle${pickedFilter ? ' is-active' : ''}`}
                 aria-pressed={pickedFilter}
+                aria-label={`${t('matches.picked')} (${pickedCount})`}
                 title={t('matches.pickedHint')}
                 onClick={() => {
                   if (!isAdmin && pickedFilter) return // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
@@ -754,7 +755,7 @@ export default function App() {
                 }}
               >
                 <span className="match-analyzed" aria-hidden="true">✓</span>
-                {t('matches.picked')}
+                {t('matches.pickedShort')}
                 <span className="picked-count">{pickedCount}</span>
               </button>
             )}
@@ -763,11 +764,12 @@ export default function App() {
                 type="button"
                 className={`picked-toggle favorites-toggle${favoritesFilter ? ' is-active' : ''}`}
                 aria-pressed={favoritesFilter}
+                aria-label={`${t('matches.favorites')} (${favoritesCount})`}
                 title={t('matches.favoritesHint')}
                 onClick={() => { setOnlyFavorites(!favoritesFilter); if (!favoritesFilter) setOnlyPicked(false) }}
               >
                 <span className="fav-icon" aria-hidden="true">★</span>
-                {t('matches.favorites')}
+                {t('matches.favoritesShort')}
                 <span className="picked-count">{favoritesCount}</span>
               </button>
             )}

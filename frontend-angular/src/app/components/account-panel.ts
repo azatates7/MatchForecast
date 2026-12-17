@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { changePassword, deleteAccount } from '../core/api';
 import type { MeResponse } from '../core/types';
@@ -7,6 +7,7 @@ import type { MeResponse } from '../core/types';
  * "Hesabım" (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı. Kullanıcı adı, görünen ad, e-posta, hesap açılış tarihi, şifre değiştirme ve hesabı silme. Yeniden açılmış hesapta açılış tarihi yeniden kayıt anıdır (yepyeni hesap).
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda deleted olayı oturumu kapatır.
+ * Üstte profil kartı: avatar, ad, e-posta ve giriş yöntemi etiketleri (şifresi yoksa "Google ile giriş" + "Şifre belirlenmedi").
  * Başlığın solundaki ok maç listesine döner (back olayı). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
  * React karşılığı: frontend/src/components/AccountPanel.tsx
  */
@@ -20,6 +21,19 @@ import type { MeResponse } from '../core/types';
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
         </button>
         <h2 class="admin-title">{{ i18n.t('account.title') }}</h2>
+      </div>
+      <div class="acc-hero">
+        <span class="acc-avatar" aria-hidden="true">{{ initials() }}</span>
+        <div>
+          <b>{{ me().displayName ?? me().userName }}</b>
+          <small>@{{ me().userName }}@if (me().email) { · {{ me().email }}}</small>
+        </div>
+        <div class="acc-chips">
+          @if (!hasPassword()) {
+            <span class="acc-chip">{{ i18n.t('account.chip.google') }}</span>
+          }
+          <span class="acc-chip" [class.warn]="!hasPassword()">{{ i18n.t(hasPassword() ? 'account.chip.passwordSet' : 'account.chip.passwordMissing') }}</span>
+        </div>
       </div>
       <div class="account-grid">
       <dl class="account-info">
@@ -116,6 +130,8 @@ export class AccountPanel {
   /** Başlıktaki ok: maç listesine dön */
   readonly back = output<void>();
   protected readonly showPw = signal(false);
+  // Avatar: görünen adın (yoksa kullanıcı adının) ilk iki sözcüğünün baş harfleri
+  protected readonly initials = computed(() => (this.me().displayName || this.me().userName).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
   protected readonly confirming = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

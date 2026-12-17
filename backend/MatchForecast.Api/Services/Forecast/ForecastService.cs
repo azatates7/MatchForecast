@@ -28,7 +28,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * 4. PredictionSelector katalogdan tahmin listesini seçer.
  * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir (misafir hariç herkese; MatchesController.ForViewer); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
- * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına haftalık önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
+ * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına 1 günlük önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
  * Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
  */
 public sealed class ForecastService(

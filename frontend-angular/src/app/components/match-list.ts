@@ -110,4 +110,15 @@ export class MatchList {
   protected time(iso: string): string {
     return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
   }
+
+  /** "Turkey / Süper Lig" → ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
+  protected leagueName(league: string): string {
+    const i = league.indexOf(' / ');
+    return i > 0 ? league.slice(i + 3) : league;
+  }
+
+  protected leagueCountry(league: string): string {
+    const i = league.indexOf(' / ');
+    return i > 0 ? league.slice(0, i) : '';
+  }
 }

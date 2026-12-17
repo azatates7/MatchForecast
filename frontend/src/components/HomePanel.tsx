@@ -165,6 +165,7 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
   const [cursors, setCursors] = useState<(string | null)[]>([null])
   const [loading, setLoading] = useState(false)
   const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+  const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
   // Özet yenilenince ilk sayfaya dönülür.
   useEffect(() => {
@@ -200,7 +201,7 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
                 : <>{m.homeTeam} – {m.awayTeam}</>}
             </div>
             <div className="recent-card-meta">
-              {dayMonth(m.kickoff)} · {m.league} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
+              <time dateTime={m.kickoff}>{dayMonth(m.kickoff)} {clock(m.kickoff)}</time> · {m.league} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
             </div>
             <div className="recent-card-foot">
               <span className="recent-card-pick">

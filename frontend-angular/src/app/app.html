@@ -159,11 +159,12 @@
               class="picked-toggle"
               [class.is-active]="pickedFilter()"
               [attr.aria-pressed]="pickedFilter()"
+              [attr.aria-label]="i18n.t('matches.picked') + ' (' + pickedCount() + ')'"
               [title]="i18n.t('matches.pickedHint')"
               (click)="togglePicked()"
             >
               <span class="match-analyzed" aria-hidden="true">✓</span>
-              {{ i18n.t('matches.picked') }}
+              {{ i18n.t('matches.pickedShort') }}
               <span class="picked-count">{{ pickedCount() }}</span>
             </button>
           }
@@ -174,11 +175,12 @@
               class="picked-toggle favorites-toggle"
               [class.is-active]="favoritesFilter()"
               [attr.aria-pressed]="favoritesFilter()"
+              [attr.aria-label]="i18n.t('matches.favorites') + ' (' + favoritesCount() + ')'"
               [title]="i18n.t('matches.favoritesHint')"
               (click)="toggleFavorites()"
             >
               <span class="fav-icon" aria-hidden="true">★</span>
-              {{ i18n.t('matches.favorites') }}
+              {{ i18n.t('matches.favoritesShort') }}
               <span class="picked-count">{{ favoritesCount() }}</span>
             </button>
           }

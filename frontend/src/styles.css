@@ -2238,3 +2238,52 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 @media (pointer: coarse) {
   html, body { overscroll-behavior-x: none; }
 }
+
+/*
+ * Maç listesi (sol sütun / mobil çekmece): filtreler sıkı, maçlar kart, canlı maç vurgulu, lig başlığı kaydırırken yapışık.
+ * Arama tam satır; Popüler / Favoriler yan yana hap düğme (kısa etiket; tam ad aria-label ve title'da).
+ */
+.fixtures { display: flex; flex-wrap: wrap; gap: 0.55rem; align-content: flex-start; }
+.fixtures > * { flex: 1 1 100%; min-width: 0; }
+.fixtures > .list-close { flex: none; margin-left: auto; }
+.fixtures .search, .fixtures .league-multi, .fixtures .league-filter { margin: 0; }
+.fixtures .search { border-radius: 10px; padding: 0.65rem 0.9rem; }
+.fixtures .league-filter { border-radius: 10px; padding: 0.6rem 0.9rem; }
+.fixtures .picked-toggle, .fixtures .picked-toggle + .picked-toggle {
+  flex: 1 1 calc(50% - 0.3rem); width: auto; margin: 0; padding: 0.4rem 0.85rem; border-radius: 999px; font-size: 0.9rem;
+}
+.fixtures .match-groups { margin-top: 0.4rem; }
+.fixtures .tz-note { margin: 0 0 0.5rem; font-size: 0.75rem; }
+.fixtures .league-name { position: sticky; top: -1rem; z-index: 2; margin: 0; padding: 0.45rem 0; background: var(--paper); font-size: 0.92rem; color: var(--ink); }
+.fixtures .league-toggle > span:first-child { font-weight: 700; }
+.fixtures .league-toggle small { margin-left: 0.4rem; font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.fixtures .league + .league { margin-top: 0.9rem; }
+.fixtures .match-row { margin-bottom: 0.4rem; }
+.fixtures .match {
+  grid-template-columns: 3.3rem 1fr auto auto; gap: 0.2rem; padding: 0.65rem 0.7rem 0.65rem 0.6rem;
+  border: 1px solid var(--line); border-left-width: 3px; border-radius: 12px;
+}
+.fixtures .match:not(.is-selected) { background: var(--surface); }
+.fixtures .match:hover { border-color: var(--pitch); }
+.fixtures .match.is-selected { border-color: var(--pitch); }
+.fixtures .match-time { width: 2.9rem; padding: 0.2rem 0; border-radius: 8px; background: var(--paper); text-align: center; font-size: 0.92rem; }
+.fixtures .match-time.match-live { background: color-mix(in srgb, var(--pitch) 18%, transparent); color: var(--pitch); }
+.fixtures .match-row:has(.match-live) .match:not(.is-selected) { border-left-color: var(--pitch); }
+.fixtures .match-teams { gap: 0.25rem; }
+.fixtures .match-fav { margin-left: 0.3rem; }
+
+/* Hesabım üst kartı: avatar, ad, e-posta, giriş yöntemi etiketleri */
+.acc-hero {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 1.1rem;
+  border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(135deg, var(--surface), var(--pitch-soft));
+}
+.acc-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  background: var(--pitch); color: var(--surface); font-size: 1.2rem; font-weight: 800;
+}
+.acc-hero b { display: block; font-size: 1.15rem; }
+.acc-hero small { color: var(--muted); overflow-wrap: anywhere; }
+.acc-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-left: auto; }
+.acc-chip { padding: 0.15rem 0.6rem; border: 1px solid var(--pitch); border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: var(--pitch); }
+.acc-chip.warn { border-color: var(--card); color: var(--card); }
+@media (max-width: 560px) { .acc-chips { margin-left: 0; } }

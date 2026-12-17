@@ -214,6 +214,11 @@ export class HomePanel {
     return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
   }
 
+  /** Maçın başlama saati ("Son değerlendirilen maçlar" kartında tarihin yanında) */
+  protected clock(iso: string): string {
+    return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+
   protected outcome(o: ResultOutcome): string {
     return this.i18n.t(`accuracy.outcome.${o}`);
   }
