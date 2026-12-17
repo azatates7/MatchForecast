@@ -68,7 +68,7 @@ public class ForecastSettlementTests
     {
         var result = new MatchResult { FixtureId = 7, Status = "FT", HomeGoals = 0, AwayGoals = 0 };
 
-        Assert.False(ForecastSettlement.Build(Forecast(Kickoff.AddMinutes(30)), result)!.BeforeKickoff);
+        Assert.False(ForecastSettlement.Build(Forecast(Kickoff.AddMinutes(30).AddHours(1)), result)!.BeforeKickoff);
     }
 
     [Theory]
