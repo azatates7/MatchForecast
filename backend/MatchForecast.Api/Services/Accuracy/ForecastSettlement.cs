@@ -88,7 +88,7 @@ public static class ForecastSettlement
 
         return new MatchSettlementResponse(
             forecast.Match.Id, home, away, result.HalfTimeHomeGoals, result.HalfTimeAwayGoals,
-            forecast.GeneratedAt, forecast.GeneratedAt <= forecast.Match.Kickoff, forecast.Lineups?.Count >= 2,
+            forecast.GeneratedAt, forecast.GeneratedAt.AddHours(-1) <= forecast.Match.Kickoff, forecast.Lineups?.Count >= 2,
             Expected(StatMetric.HomeGoals), Expected(StatMetric.AwayGoals),
             picks, picks.Count(p => p.Hit == true), picks.Count(p => p.Hit is not null),
             FirstHalfOutcome(forecast.Outcomes, result),
