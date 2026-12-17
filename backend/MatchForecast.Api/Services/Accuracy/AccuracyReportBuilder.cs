@@ -95,16 +95,63 @@ public static class AccuracyReportBuilder
         ["Yellow Cards Over/Under"] = new("Sarı kart alt/üst", "Yellow cards over/under"),
     };
 
-    private sealed record StoredForecast(StoredOutcomes? Outcomes, List<StoredPrediction>? Predictions, StoredAbsences? Absences);
+    private static readonly Dictionary<string, LocalizedText> SourceLabels = new()
+    {
+        ["result"] = new("Maç sonucu (1X2)", "Match result (1X2)"),
+        ["over25"] = new("2,5 üst", "Over 2.5"),
+        ["bttsYes"] = new("Karşılıklı gol var", "Both teams to score"),
+    };
+
+    private sealed record StoredForecast(
+        StoredOutcomes? Outcomes, List<StoredPrediction>? Predictions, StoredAbsences? Absences, StoredMarket? Market = null, string? Version = null);
     private sealed record StoredOutcomes(int Home, int Draw, int Away);
-    private sealed record StoredPrediction(string? Market, string? Selection, int Confidence);
+    private sealed record StoredPrediction(string? Market, string? Selection, int Confidence, int? RawConfidence = null);
     private sealed record StoredAbsences(string? State);
+    private sealed record StoredMarket(List<StoredLine>? Lines);
+    private sealed record StoredLine(string? Key, int Model, int Market, int Blended);
 
-    private sealed record Pick(string Market, int Confidence, bool Hit);
+    // Brier: (güven − sonuç)²; sonuç tuttuysa 1, tutmadıysa 0.
+    private sealed record Pick(string Market, int Confidence, bool Hit, int RawConfidence)
+    {
+        public double Brier => Math.Pow(Confidence / 100.0 - (Hit ? 1 : 0), 2);
+    }
 
+    // Sources: maçın model / piyasa / harman Brier skorları (anahtar: result, over25, bttsYes); piyasa oranı kaydedilmemişse boş.
     private sealed record Evaluated(
         AccuracyForecast Forecast, MatchResult Result, string Predicted, int PredictedProbability, bool ResultHit,
-        double Brier, IReadOnlyList<Pick> Picks, int Unsettled, bool HadAbsences);
+        double Brier, IReadOnlyList<Pick> Picks, int Unsettled, bool HadAbsences, string Version,
+        IReadOnlyDictionary<string, (double Model, double Market, double Blended)> Sources);
+
+    /// <summary>
+    /// Sonucu belli, seçilmiş bir tahmin (kalibrasyon girdisi).
+    /// </summary>
+    /// <param name="Market">Tahmin türü.</param>
+    /// <param name="RawConfidence">Kalibrasyondan önceki olasılık (eski kayıtlarda gösterilen güven).</param>
+    /// <param name="Hit">Tuttu mu.</param>
+    public sealed record SettledPick(string Market, int RawConfidence, bool Hit);
+
+    /// <summary>
+    /// Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; rapordaki kurallarla aynı (ertelenen, maç başladıktan sonra üretilen ve karar verilemeyen dışarıda).
+    /// </summary>
+    /// <param name="forecasts">Tahmin kayıtları</param>
+    /// <param name="results">Maç sonuçları (fikstür numarasına göre)</param>
+    /// <returns>Seçilmiş tahminler</returns>
+    public static IEnumerable<SettledPick> SettledPicks(IReadOnlyList<AccuracyForecast> forecasts, IReadOnlyDictionary<int, MatchResult> results) =>
+        Evaluable(forecasts, results).SelectMany(x => Evaluate(x.Forecast, x.Result, x.Stored).Picks)
+            .Select(p => new SettledPick(p.Market, p.RawConfidence, p.Hit));
+
+    private static IEnumerable<(AccuracyForecast Forecast, MatchResult Result, StoredForecast Stored)> Evaluable(
+        IReadOnlyList<AccuracyForecast> forecasts, IReadOnlyDictionary<int, MatchResult> results)
+    {
+        foreach (var f in forecasts)
+        {
+            if (!results.TryGetValue(f.FixtureId, out var r) || VoidStatuses.Contains(r.Status) || r.HomeGoals is null || r.AwayGoals is null)
+                continue;
+
+            if ((f.GeneratedAt <= f.Kickoff ? Read(f.ResultJson) : null) is { Outcomes: not null } stored)
+                yield return (f, r, stored);
+        }
+    }
 
     // Son {days} günde (bugün dahil, başlama saatine göre) başlamış maçların raporu: tahminler ve sonuçlar okunup Build'e verilir.
     // now: sunucu yerel saati (çağıran TimeProvider'dan verir: clock.GetLocalNow().DateTime).
@@ -184,8 +231,31 @@ public static class AccuracyReportBuilder
         var markets = picks
             .GroupBy(p => p.Market)
             .Select(g => new AccuracyMarketResponse(g.Key, MarketLabels.GetValueOrDefault(g.Key, new LocalizedText(g.Key, g.Key)),
-                g.Count(), g.Count(p => p.Hit), Rate(g.Count(p => p.Hit), g.Count()), Math.Round(g.Average(p => p.Confidence), 1)))
+                g.Count(), g.Count(p => p.Hit), Rate(g.Count(p => p.Hit), g.Count()), Math.Round(g.Average(p => p.Confidence), 1),
+                Math.Round(g.Average(p => p.Brier), 3)))
             .OrderByDescending(m => m.Picks)
+            .ToList();
+
+        // Model / piyasa / harman: yalnızca üçü de kayıtlı maçlar, aynı maçlarda karşılaştırılır.
+        var sources = SourceLabels
+            .Select(kv => (kv.Key, kv.Value, list: evaluated.Where(e => e.Sources.ContainsKey(kv.Key)).Select(e => e.Sources[kv.Key]).ToList()))
+            .Where(x => x.list.Count > 0)
+            .Select(x => new AccuracySourceResponse(x.Key, x.Value, x.list.Count, Math.Round(x.list.Average(v => v.Model), 3),
+                Math.Round(x.list.Average(v => v.Market), 3), Math.Round(x.list.Average(v => v.Blended), 3)))
+            .ToList();
+
+        var versions = evaluated
+            .GroupBy(e => e.Version)
+            .Select(g =>
+            {
+                var versionPicks = g.SelectMany(e => e.Picks).ToList();
+
+                return new AccuracyVersionResponse(g.Key, g.Count(), versionPicks.Count, versionPicks.Count(p => p.Hit),
+                    Rate(versionPicks.Count(p => p.Hit), versionPicks.Count),
+                    versionPicks.Count == 0 ? null : Math.Round(versionPicks.Average(p => p.Confidence), 1),
+                    versionPicks.Count == 0 ? null : Math.Round(versionPicks.Average(p => p.Brier), 3));
+            })
+            .OrderByDescending(v => v.Matches)
             .ToList();
 
         var byAbsences = new[] { ("WithAbsences", true), ("WithoutAbsences", false) }
@@ -224,7 +294,7 @@ public static class AccuracyReportBuilder
             })
             .ToList();
 
-        return new AccuracyReportResponse(from, to, totals, calibration, markets, byAbsences, recent, daily);
+        return new AccuracyReportResponse(from, to, totals, calibration, markets, byAbsences, recent, daily, sources, versions);
     }
 
     private static Evaluated Evaluate(AccuracyForecast f, MatchResult r, StoredForecast stored)
@@ -251,7 +321,7 @@ public static class AccuracyReportBuilder
             if (hit is null)
                 unsettled++;
             else
-                picks.Add(new Pick(p.Market!, p.Confidence, hit.Value));
+                picks.Add(new Pick(p.Market!, p.Confidence, hit.Value, p.RawConfidence ?? p.Confidence));
         }
 
         // Ön bilgiyle (maç gününden önce) üretilen tahmin de eksik listesini kullanmıştır.
@@ -259,7 +329,39 @@ public static class AccuracyReportBuilder
                           && (state.Equals(AbsenceReport.Ready, StringComparison.OrdinalIgnoreCase)
                               || state.Equals(AbsenceReport.Preliminary, StringComparison.OrdinalIgnoreCase));
 
-        return new Evaluated(f, r, predicted, probability, predicted == actual, brier, picks, unsettled, hadAbsences);
+        return new Evaluated(f, r, predicted, probability, predicted == actual, brier, picks, unsettled, hadAbsences,
+            stored.Version ?? LegacyVersion, Sources(stored.Market, actual, h, a));
+    }
+
+    public const string LegacyVersion = "legacy";
+
+    // Kayıttaki piyasa satırlarından (home, draw, away, over25, bttsYes) Brier skorları; satır eksikse o anahtar yok.
+    private static Dictionary<string, (double Model, double Market, double Blended)> Sources(StoredMarket? market, string actual, int home, int away)
+    {
+        var result = new Dictionary<string, (double, double, double)>();
+        var lines = (market?.Lines ?? []).Where(l => l.Key is not null).GroupBy(l => l.Key!).ToDictionary(g => g.Key, g => g.First());
+
+        static double Sq(int percent, bool happened) => Math.Pow(percent / 100.0 - (happened ? 1 : 0), 2);
+
+        if (lines.TryGetValue("home", out var h) && lines.TryGetValue("draw", out var d) && lines.TryGetValue("away", out var a))
+        {
+            double Sum(Func<StoredLine, int> pick) => Sq(pick(h), actual == "Home") + Sq(pick(d), actual == "Draw") + Sq(pick(a), actual == "Away");
+            result["result"] = (Sum(l => l.Model), Sum(l => l.Market), Sum(l => l.Blended));
+        }
+
+        if (lines.TryGetValue("over25", out var o))
+        {
+            var over = home + away > 2;
+            result["over25"] = (Sq(o.Model, over), Sq(o.Market, over), Sq(o.Blended, over));
+        }
+
+        if (lines.TryGetValue("bttsYes", out var b))
+        {
+            var btts = home > 0 && away > 0;
+            result["bttsYes"] = (Sq(b.Model, btts), Sq(b.Market, btts), Sq(b.Blended, btts));
+        }
+
+        return result;
     }
 
     private static StoredForecast? Read(string json)

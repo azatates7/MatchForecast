@@ -238,6 +238,7 @@ public static class DependencyInjection
         // Elle girilen maç bilgisi düzeltmeleri (Maç bilgileri sekmesi); tamamı tek önbellek kaydında.
         services.AddSingleton<MatchOverrideStore>();
         services.AddScoped<ForecastService>();
+        services.AddSingleton<ForecastCalibrationStore>();
         services.AddScoped<JobRunStore>();
         services.AddSingleton<ForecastDailyLimit>();
     }

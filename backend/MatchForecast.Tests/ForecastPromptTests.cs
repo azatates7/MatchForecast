@@ -13,6 +13,16 @@ public class ForecastPromptTests
     private static string[] Lines(string prompt) => prompt.Split('\n', StringSplitOptions.TrimEntries);
 
     [Fact]
+    public void BuildUser_WritesGoalBaseline_WithAllowedDeviation()
+    {
+        var prompt = ForecastPrompt.BuildUser(Match, goalBaseline: new GoalBaseline(1.85, 0.92, 1.52, 1.18, 118), maxDeviation: 0.2);
+
+        Assert.Contains("Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev 1,52, deplasman 1,18 gol, 118 maç): " +
+                        "Galatasaray 1,85, Fenerbahce 0,92. En fazla %20 sapabilir.", Lines(prompt));
+        Assert.DoesNotContain(Lines(ForecastPrompt.BuildUser(Match)), l => l.StartsWith("Veriye dayalı", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void BuildUser_ListsAbsencesPerTeam_WithStatus()
     {
         var report = new AbsenceReport(AbsenceReport.Ready,

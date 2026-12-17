@@ -25,19 +25,28 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
    1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
    `GET /api/matches/{id}/coaches` ile de okur (bitmiş / tahmini olmayan maçlar; maça 90 dk kala resmi 11'e bakılır).
-3. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
+3. **Veriye dayalı gol beklentisi (`GoalBaseline`, `Forecast:GoalBaseline`):** puan durumundaki iç saha / deplasman
+   gol ortalamalarından ev ve deplasman λ'sı hesaplanır (lig ortalaması × hücum oranı × rakibin savunma oranı; az maçlı
+   takımın oranı `GoalBaselineShrinkMatches` ile lig ortalamasına çekilir). Değer prompt'a başlangıç noktası olarak girer;
+   modelin gol beklentisi bundan en fazla `GoalBaselineMaxDeviation` (%20) sapabilir, ilk yarı aynı oranda ölçeklenir.
+   Puan durumu yoksa (kupa) ya da ligde `GoalBaselineMinLeagueMatches` (20) iç saha maçı yoksa yalnızca model çalışır.
+4. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
    Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi) prompt'a eklenir.
-4. **Olasılıklar:** `ProjectionBuilder` değerleri doğrular/sınırlar (`Forecast:Max*`) ve dağılımları kurar:
+5. **Olasılıklar:** `ProjectionBuilder` değerleri doğrular/sınırlar (`Forecast:Max*`) ve dağılımları kurar:
    - toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu (`Forecast:DixonColesRho`, varsayılan −0,10);
      **ikinci yarı = toplam − ilk yarı** (modelden ayrıca istenmez)
    - korner / sarı kart → negatif binom (`CornersDispersion`, `YellowCardsDispersion`)
    - ev/deplasman gol, kırmızı kart, penaltı → Poisson
-5. **Tahmin listesi:** `PredictionSelector`, `ForecastCatalog`'daki seçeneklerden `MinPickProbability`–`MaxPickProbability`
+6. **Tahmin listesi:** `PredictionSelector`, `ForecastCatalog`'daki seçeneklerden `MinPickProbability`–`MaxPickProbability`
    bandındakileri tercih ederek, her gruptan en fazla bir tane olmak üzere `PredictionCount` (10) tahmin seçer.
+   Seçenek olasılıkları önce **kalibre edilir** (`ForecastCalibration`, `Forecast:Calibration`): son `CalibrationDays` (60)
+   günün tahmin türü × 10 puanlık güven aralığındaki isabetine göre, en az `CalibrationMinSamples` (30) örnekli aralıkta,
+   örnek sayısıyla yumuşatılmış ve en fazla `CalibrationMaxShift` (6) puan. Ham olasılık `Prediction.RawConfidence`'ta
+   saklanır, kalibrasyon bununla öğrenir. Grup bazında ayrı alt sınır: `GroupMinProbability` (ör. `{ "MatchWinner": 60 }`).
    Korner, kırmızı kart ve penaltı listeye girmez ("Yok/Olmaz" çoğu maçta %70+ çıkar); tabloda ve sonuç bölümünde
    ("Maçta penaltı: Olur / Olmaz") gösterilir.
-6. **Piyasa karşılaştırması** (deneme, yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
+7. **Piyasa karşılaştırması** (deneme, yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
    şirketlerinin oranları alınır, marj çıkarılıp ortalanır; 1X2, 2,5 üst ve KG için model / piyasa / harman
    (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tahmin listesini değiştirmez; sonuç `result_json`'a kaydedilir.
    Oran 1 saat önbellekte tutulur.
@@ -49,7 +58,8 @@ Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede 
 (`GET /api/matches/analyzed`).
 
 **Tarih ve limit kuralları:**
-- Admin dışındaki kullanıcılar yalnızca **bugün ve yarın**ı seçebilir (`matches.any-date` ile her gün).
+- Admin dışındaki kullanıcılar **dün, bugün ve yarın**ı seçebilir (`matches.any-date` ile her gün). Geçmiş günün
+  listesi kayıtlı analizlerden kurulur (skoruyla); kayıtlı analiz açılabilir, yeni analiz üretilmez.
 - **Günlük maç limiti:** kullanıcı başına günde `Forecast:DailyMatchLimit` (5) **farklı** maç. Başlamamış, devre
   arasındaki ya da 60. dakikaya gelmemiş maçın tahmini önbellekteyse hak düşmez; önbellekte yoksa her yeni maç bir hak
   düşürür. Bitmiş, ertelenmiş, durdurulmuş ya da 60. dakikayı geçmiş maç (analiz üretilmez) sayılmaz. Aynı maç tekrar açılabilir,

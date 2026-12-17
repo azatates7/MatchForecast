@@ -6,6 +6,9 @@ namespace MatchForecast.Api.Options;
  * - MinPickProbability / MaxPickProbability: Önce bu banttaki seçenekler seçilir. %85 üstü seçenekler (ör. Çifte Şans 1X) çok güvenli ama az bilgi verir, %55 altı ise zayıftır. Bantta yeterli seçenek yoksa liste banda en yakın seçeneklerle tamamlanır. Bandı kapatmak için 0 ve 100 verin.
  * - MinShownProbability: Kesin alt sınır; bu olasılığın altındaki seçenekler (ör. %44) tamamlama aşamasında da hiç listelenmez. Varsayılan 51: yalnızca %50'nin üzerindekiler. Yeterli seçenek yoksa liste PredictionCount'tan kısa olur.
  * - BttsMinProbability: Karşılıklı gol (KG Var / KG Yok) için ayrı alt sınır (varsayılan 52); altındaki KG seçeneği listeye hiç girmez (yazı-tura yakınlığındaki KG tahminleri isabeti düşürür).
+ * - GroupMinProbability: Tahmin grubuna göre ayrı alt sınır; BttsMinProbability'nin genellemesi. Grup adları ForecastCatalog'dakilerdir: "MatchWinner", "DoubleChance", "BothTeamsScore", "FirstHalfWinner", "FirstHalfGoal" ve alt/üst çizgilerinde metrik adı ("TotalGoals", "FirstHalfGoals", "SecondHalfGoals", "HomeGoals", "AwayGoals", "YellowCards"). İsabet raporunda verilen güvenin altında tutan gruplar için yükseltilir. Boş: yalnızca MinShownProbability.
+ * - Calibration: Seçilen tahminlerin olasılığı geçmiş isabete göre düzeltilir (ForecastCalibration). CalibrationDays: kaç günlük kayıttan öğrenilir; CalibrationMinSamples: bir aralığın düzeltilmesi için gereken en az tahmin; CalibrationStrength: düzeltmeyi örnek sayısına göre yumuşatır (n / (n + güç)); CalibrationMaxShift: en fazla kaç puan; CalibrationRefreshHours: tablo kaç saatte bir yeniden kurulur.
+ * - GoalBaseline: Ev / deplasman gol beklentisi puan durumundaki iç saha / deplasman gol ortalamalarından hesaplanır (GoalBaseline) ve prompt'a başlangıç noktası olarak girer; modelin değeri bu değerden en fazla GoalBaselineMaxDeviation (oran, 0,2 = %20) sapabilir. GoalBaselineShrinkMatches: az maçlı takımın oranlarını lig ortalamasına çeken maç sayısı (oran ağırlığı = maç / (maç + bu sayı)). GoalBaselineMinLeagueMatches: lig ortalaması için puan durumunda gereken en az iç saha maçı; yoksa (kupa, sezon başı) yalnızca model.
  * - DixonColesRho: Skor tablosu düzeltmesi (ScoreMatrix). Negatif değer 0-0 ve 1-1'i artırır, 1-0 / 0-1'i azaltır; bağımsız Poisson'un beraberliği düşük hesaplamasını giderir. Literatürde genelde -0,05 ile -0,15 arası bulunur;
  *   0 = düzeltme yok. -0,2 ile 0 arasında olmalı.
  * - CornersDispersion / YellowCardsDispersion: Negatif binom dağılım parametresi (r). Varyans = λ + λ²/r; küçük r daha geniş dağılım demektir. 0 = Poisson. Varsayılanlar yaklaşık değerlerdir; isabet raporundaki korner/kart kalibrasyonuna göre ayarlanabilir (seçenekler gerçekleşenden iddialıysa r düşürülür).
@@ -21,6 +24,19 @@ public sealed class ForecastOptions
     public int MaxPickProbability { get; set; } = 92;
     public int MinShownProbability { get; set; } = 51;
     public int BttsMinProbability { get; set; } = 52;
+    public Dictionary<string, int> GroupMinProbability { get; set; } = new();
+
+    public bool Calibration { get; set; } = true;
+    public int CalibrationDays { get; set; } = 60;
+    public int CalibrationMinSamples { get; set; } = 30;
+    public double CalibrationStrength { get; set; } = 50;
+    public double CalibrationMaxShift { get; set; } = 6;
+    public int CalibrationRefreshHours { get; set; } = 6;
+
+    public bool GoalBaseline { get; set; } = true;
+    public double GoalBaselineMaxDeviation { get; set; } = 0.2;
+    public double GoalBaselineShrinkMatches { get; set; } = 4;
+    public int GoalBaselineMinLeagueMatches { get; set; } = 20;
 
     public double DixonColesRho { get; set; } = -0.10;
     public double CornersDispersion { get; set; } = 40;

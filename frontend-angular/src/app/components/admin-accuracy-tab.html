@@ -81,6 +81,7 @@
 
     <section class="acc-section">
       <h3>{{ i18n.t('accuracy.markets') }}</h3>
+      <p class="admin-hint">{{ i18n.t('accuracy.marketsHint') }}</p>
       <div class="admin-table-wrap">
         <table class="admin-table">
           <thead>
@@ -90,22 +91,96 @@
               <th class="usage-num">{{ i18n.t('accuracy.col.hits') }}</th>
               <th class="usage-num">{{ i18n.t('accuracy.col.confidence') }}</th>
               <th class="usage-num">{{ i18n.t('accuracy.col.rate') }}</th>
+              <th class="usage-num">{{ i18n.t('accuracy.col.diff') }}</th>
+              <th class="usage-num">{{ i18n.t('accuracy.col.brier') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (m of r.markets; track m.market) {
+              @let d = diff(m.hitRate, m.averageConfidence);
               <tr>
                 <td>{{ i18n.loc(m.label) }}</td>
                 <td class="usage-num">{{ num(m.picks) }}</td>
                 <td class="usage-num">{{ num(m.hits) }}</td>
                 <td class="usage-num">{{ rate(m.averageConfidence) }}</td>
                 <td class="usage-num">{{ rate(m.hitRate) }}</td>
+                <td [class]="'usage-num ' + d.cls">{{ d.text }}</td>
+                <td class="usage-num">{{ brier(m.brier ?? null) }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
     </section>
+
+    @if (r.sources?.length) {
+      <section class="acc-section">
+        <h3>{{ i18n.t('accuracy.sources') }}</h3>
+        <p class="admin-hint">{{ i18n.t('accuracy.sourcesHint') }}</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('accuracy.col.source') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.matches') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.model') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.marketOdds') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.blended') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (x of r.sources; track x.key) {
+                <!-- En iyi (en küçük) Brier vurgulanır -->
+                @let best = min(x.model, x.market, x.blended);
+                <tr>
+                  <td>{{ i18n.loc(x.label) }}</td>
+                  <td class="usage-num">{{ num(x.matches) }}</td>
+                  <td class="usage-num" [class.acc-pos]="x.model === best">{{ brier(x.model) }}</td>
+                  <td class="usage-num" [class.acc-pos]="x.market === best">{{ brier(x.market) }}</td>
+                  <td class="usage-num" [class.acc-pos]="x.blended === best">{{ brier(x.blended) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @if (r.versions?.length) {
+      <section class="acc-section">
+        <h3>{{ i18n.t('accuracy.versions') }}</h3>
+        <p class="admin-hint">{{ i18n.t('accuracy.versionsHint') }}</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('accuracy.col.version') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.matches') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.picks') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.confidence') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.rate') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.diff') }}</th>
+                <th class="usage-num">{{ i18n.t('accuracy.col.brier') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of r.versions; track v.version) {
+                @let d = diff(v.hitRate, v.averageConfidence);
+                <tr>
+                  <td class="admin-nowrap">{{ v.version }}</td>
+                  <td class="usage-num">{{ num(v.matches) }}</td>
+                  <td class="usage-num">{{ num(v.picks) }}</td>
+                  <td class="usage-num">{{ rate(v.averageConfidence) }}</td>
+                  <td class="usage-num">{{ rate(v.hitRate) }}</td>
+                  <td [class]="'usage-num ' + d.cls">{{ d.text }}</td>
+                  <td class="usage-num">{{ brier(v.brier) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
 
     <section class="acc-section">
       <h3>{{ i18n.t('accuracy.absences') }}</h3>

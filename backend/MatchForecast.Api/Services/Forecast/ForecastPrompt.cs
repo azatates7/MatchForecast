@@ -28,6 +28,10 @@ public static class ForecastPrompt
         - Başlangıç noktası olarak üst düzey liglerin yaklaşık maç ortalamalarını al (toplam gol ~2.7,
           ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2, penaltı ~0.3) ve bunu takımların gücü,
           oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
+        - Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
+          odur (bu sezonun iç saha / deplasman ortalamalarından hesaplandı; form satırındaki gol ortalamalarını zaten içerir,
+          onları ikinci kez sayma). Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+          bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
         - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
           oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
           savunma oyuncusu eksikse rakibin gol beklentisini buna göre ayarla. Belirgin etkisi olan bir eksik varsa
@@ -102,9 +106,11 @@ public static class ForecastPrompt
     /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
     /// <param name="weather">Başlama saatindeki hava; null ise hava satırı yazılmaz.</param>
     /// <param name="refereeRecord">Hakemin bu sezonki maç türüne göre özeti (API-Football); null ise yazılmaz.</param>
+    /// <param name="goalBaseline">Puan durumundan hesaplanan gol beklentisi (GoalBaseline); null ise yazılmaz.</param>
+    /// <param name="maxDeviation">Modelin gol beklentisinin bu değerden en fazla sapma oranı (0,2 = %20).</param>
     /// <returns>Tahmin isteğinin kullanıcı mesajı</returns>
     public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null,
-        MatchWeather? weather = null, RefereeRecord? refereeRecord = null)
+        MatchWeather? weather = null, RefereeRecord? refereeRecord = null, GoalBaseline? goalBaseline = null, double maxDeviation = 0.2)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sb = new StringBuilder();
@@ -114,6 +120,7 @@ public static class ForecastPrompt
         AppendVenueAndWeather(sb, match, weather);
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
+        AppendGoalBaseline(sb, match, goalBaseline, maxDeviation);
         AppendRest(sb, match, absences?.Form);
         AppendPriority(sb, match, absences?.Form);
         AppendStage(sb, match, absences?.Form);
@@ -152,6 +159,21 @@ public static class ForecastPrompt
             _ => c
         }).ToList();
         sb.AppendLine(names.Count > 0 ? $"{line}; zorlu koşul: {string.Join(", ", names)}." : $"{line}; zorlu koşul yok.");
+    }
+
+    /*
+     * Ör: "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev 1,52, deplasman 1,18 gol, 118 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     */
+    private static void AppendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline? baseline, double maxDeviation)
+    {
+        if (baseline is null)
+            return;
+
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
+        string N(double v) => v.ToString("0.00", tr);
+        sb.AppendLine($"Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev {N(baseline.LeagueHome)}, " +
+                      $"deplasman {N(baseline.LeagueAway)} gol, {baseline.LeagueMatches} maç): {match.HomeTeam} {N(baseline.Home)}, " +
+                      $"{match.AwayTeam} {N(baseline.Away)}. En fazla %{Math.Round(Math.Clamp(maxDeviation, 0, 1) * 100):0} sapabilir.");
     }
 
     /*

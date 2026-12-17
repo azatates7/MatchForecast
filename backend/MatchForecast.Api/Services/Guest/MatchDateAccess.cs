@@ -6,7 +6,7 @@ namespace MatchForecast.Api.Services.Guest;
 
 /*
  * Maç listesinde seçilebilecek tarihler. matches.any-date yetkisi olmayanlar (Admin örtük olarak sahip) dünün, bugünün ve yarının maçlarını görür; frontend tarih seçicisi de aynı aralıkla sınırlıdır, asıl kontrol burada (API) yapılır.
- * Dün yalnızca geçmişe bakmak içindir: listede yalnızca analizi olan maçlar görünür (MatchesController.GetMatches), kayıtlı analiz açılabilir ama yeni analiz üretilmez (maç kapalıdır).
+ * Geçmiş gün yalnızca geçmişe bakmak içindir: liste kayıtlı analizlerden kurulur (MatchesController.GetMatches, skorlarıyla), kayıtlı analiz açılabilir ama yeni analiz üretilmez (maç kapalıdır).
  * Misafir yalnızca bugünü görür (GuestAccess). Tahmin ucu (GET /api/matches/{id}/forecast) bu kurala tabi değildir: paylaşılan bir maç bağlantısı tarihinden bağımsız açılabilir.
  */
 public static class MatchDateAccess
@@ -25,6 +25,6 @@ public static class MatchDateAccess
         return CanSelectAnyDate(user) || (date >= today.AddDays(-DaysBack) && date <= today.AddDays(DaysAhead));
     }
 
-    // Geçmiş gün ve tüm tarihlere bakma yetkisi yok: liste yalnızca analizi olan maçlarla sınırlanır.
-    public static bool OnlyAnalyzed(ClaimsPrincipal user, DateOnly date, DateOnly today) => date < today && !CanSelectAnyDate(user);
+    // Geçmiş gün: liste kayıtlı analizlerden kurulur (API-Football listesi bitmiş maçları eler; Admin'in eski günleri de böyle görünür).
+    public static bool OnlyAnalyzed(DateOnly date, DateOnly today) => date < today;
 }

@@ -47,7 +47,8 @@ public sealed class ForecastService(
     IRefereePhotoProvider? refereePhotos = null,
     DistributedLock? locks = null,
     TimeProvider? clock = null,
-    MatchOverrideStore? overrides = null)
+    MatchOverrideStore? overrides = null,
+    ForecastCalibrationStore? calibrationStore = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -703,15 +704,22 @@ public sealed class ForecastService(
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
                        ?? AbsenceReport.UnavailableReport();
         var conditions = await weatherTask;
-        var raw = (await CallAiAsync(fixtureId, ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask), cancellationToken)).Text;
-        var response = Parse(raw);
-
         var opt = forecastOptions.Value;
+        // Veriye dayalı gol beklentisi (puan durumu): prompt'a başlangıç noktası olarak girer, modelin değeri ondan en fazla GoalBaselineMaxDeviation sapar.
+        var baseline = opt.GoalBaseline ? GoalBaseline.From(await standingsTask, match, opt) : null;
+        var raw = (await CallAiAsync(fixtureId,
+            ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask, baseline, opt.GoalBaselineMaxDeviation), cancellationToken)).Text;
+        var response = Parse(raw);
+        if (baseline is not null)
+            response = baseline.Anchor(response, opt.GoalBaselineMaxDeviation);
+
         var modelProjection = ProjectionBuilder.Build(response, opt, logger);
         // İlk yarı 1/X/2 piyasayla harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
         var marketOdds = await marketTask;
         var projection = MarketBlender.BlendFirstHalf(modelProjection, marketOdds, opt.MarketWeight);
-        var predictions = PredictionSelector.Select(projection, opt);
+        // Geçmiş isabete göre olasılık düzeltmesi (ForecastCalibration); kapalıysa ya da kurulamazsa düzeltme yok.
+        var calibration = calibrationStore is null ? ForecastCalibration.Empty : await calibrationStore.GetAsync(cancellationToken);
+        var predictions = PredictionSelector.Select(projection, opt, calibration.Count > 0 ? calibration : null);
 
         if (predictions.Count == 0)
         {
@@ -723,7 +731,7 @@ public sealed class ForecastService(
         var market = MarketBlender.Compare(modelProjection, marketOdds, opt.MarketWeight);
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
             predictions, _clock.GetLocalNow(), absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
-            Weather: conditions);
+            Weather: conditions, Version: ForecastVersions.Of(calibration.Count > 0, baseline is not null));
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
         var earlier = await cache.GetAsync<ForecastResult>(key);
         if (earlier is { SecondHalf: { } secondHalf })

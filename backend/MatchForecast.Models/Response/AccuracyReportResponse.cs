@@ -8,6 +8,8 @@ namespace MatchForecast.Models.Response;
  * - Maç sonucu (1X2): en yüksek olasılıklı sonucun tutma oranı ve Brier skoru (0 = kusursuz, 2 = en kötü; üç sonuca da %33 veren tahminci 0,667 alır, bunun altı tahminin işe yaradığını gösterir).
  * - Seçilen tahminler: "En olası N tahmin" listesindeki her seçenek ayrı sayılır. Kalibrasyon: güven aralığına göre gerçekleşme oranı; iyi kalibre edilmiş bir modelde "%70" denen seçeneklerin ~%70'i tutar.
  * - Karar verilemeyen seçenekler (sarı kart istatistiği veya ilk yarı skoru olmayan maçlar) sayılmaz (UnsettledPicks).
+ * - Sources: model / piyasa / harman olasılıklarının aynı maçlardaki Brier skorları (piyasa oranı kaydedilmiş maçlar); hangisinin daha iyi tahmin ettiğini gösterir.
+ * - Versions: tahmin sürümüne (ForecastVersions) göre seçilmiş tahmin isabeti ve Brier; bir değişikliğin (kalibrasyon, veriye dayalı gol beklentisi) etkisini eski kayıtlarla karşılaştırmak için. Sürümü olmayan eski kayıtlar "legacy".
  */
 public sealed record AccuracyReportResponse(
     DateOnly From,
@@ -17,7 +19,32 @@ public sealed record AccuracyReportResponse(
     IReadOnlyList<AccuracyMarketResponse> Markets,
     IReadOnlyList<AccuracyGroupResponse> ByAbsences,
     IReadOnlyList<AccuracyMatchResponse> Recent,
-    IReadOnlyList<AccuracyDayResponse>? Daily = null);
+    IReadOnlyList<AccuracyDayResponse>? Daily = null,
+    IReadOnlyList<AccuracySourceResponse>? Sources = null,
+    IReadOnlyList<AccuracyVersionResponse>? Versions = null);
+
+/// <summary>
+/// Aynı maçlarda model, piyasa ve harman olasılıklarının Brier skoru (küçük olan daha iyi).
+/// </summary>
+/// <param name="Key">"result": maç sonucu 1X2 (üç sonucun toplamı, 0–2); "over25": 2,5 üst (0–1); "bttsYes": karşılıklı gol var (0–1).</param>
+/// <param name="Label">Ekrandaki ad.</param>
+/// <param name="Matches">Piyasa oranı kaydedilmiş, değerlendirilen maç sayısı.</param>
+/// <param name="Model">Modelin Brier skoru.</param>
+/// <param name="Market">Piyasanın (marjı çıkarılmış oranlar) Brier skoru.</param>
+/// <param name="Blended">Harmanın (Forecast:MarketWeight) Brier skoru.</param>
+public sealed record AccuracySourceResponse(string Key, LocalizedText Label, int Matches, double Model, double Market, double Blended);
+
+/// <summary>
+/// Tahmin sürümüne göre seçilmiş tahminlerin isabeti.
+/// </summary>
+/// <param name="Version">Tahmin sürümü (ForecastVersions); eski kayıtlar "legacy".</param>
+/// <param name="Matches">Değerlendirilen maç sayısı.</param>
+/// <param name="Picks">Değerlendirilen seçilmiş tahmin sayısı.</param>
+/// <param name="Hits">Tutan seçilmiş tahmin sayısı.</param>
+/// <param name="HitRate">İsabet oranı (%); tahmin yoksa null.</param>
+/// <param name="AverageConfidence">Ortalama güven (%); tahmin yoksa null.</param>
+/// <param name="Brier">Seçilmiş tahminlerin Brier skoru (0–1, küçük olan daha iyi); tahmin yoksa null.</param>
+public sealed record AccuracyVersionResponse(string Version, int Matches, int Picks, int Hits, double? HitRate, double? AverageConfidence, double? Brier);
 
 /// <summary>
 /// Bir gün (başlama saatine göre, İstanbul) sonuçlanan seçilmiş tahminler; tarihe göre artan.
@@ -60,7 +87,17 @@ public sealed record AccuracyTotalsResponse(
 /// </summary>
 public sealed record AccuracyBucketResponse(int From, int To, int Picks, int Hits, double? HitRate, double? AverageConfidence);
 
-public sealed record AccuracyMarketResponse(string Market, LocalizedText Label, int Picks, int Hits, double? HitRate, double? AverageConfidence);
+/// <summary>
+/// Tahmin türüne göre seçilmiş tahminler.
+/// </summary>
+/// <param name="Market">Tahmin türü (ForecastCatalog market adı).</param>
+/// <param name="Label">Ekrandaki ad.</param>
+/// <param name="Picks">Değerlendirilen seçilmiş tahmin sayısı.</param>
+/// <param name="Hits">Tutan seçilmiş tahmin sayısı.</param>
+/// <param name="HitRate">İsabet oranı (%); tahmin yoksa null.</param>
+/// <param name="AverageConfidence">Ortalama güven (%); tahmin yoksa null.</param>
+/// <param name="Brier">Brier skoru (0–1, küçük olan daha iyi): güven ile sonucun (tuttu = 1) farkının karelerinin ortalaması; isabet oranından farklı olarak "%90 dedik tutmadı"yı "%55 dedik tutmadı"dan ağır cezalandırır.</param>
+public sealed record AccuracyMarketResponse(string Market, LocalizedText Label, int Picks, int Hits, double? HitRate, double? AverageConfidence, double? Brier = null);
 
 /// <summary>
 /// Tahminin eksik oyuncu listesiyle üretilip üretilmediğine göre gruplanmış isabet.

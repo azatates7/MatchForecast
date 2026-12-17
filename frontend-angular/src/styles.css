@@ -2098,7 +2098,10 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .top-menu-backdrop { background: rgb(0 0 0 / 0.4); }
 }
 @media (max-width: 360px) {
-  .topbar .brand-link > span { display: none; } /* çok dar ekranda üst çubukta yalnızca logo; kısayollar sığsın (giriş ekranında ad hep görünür) */
+  /* Çok dar ekranda ad gizlenmez (dile göre "Maç Analiz" / "Match Forecast"); küçülür, sığmazsa "…" ile kısalır ki zil ve profil düğmesi yerinde kalsın */
+  .topbar .brand { font-size: 1rem; flex: 1 1 auto; }
+  .topbar .brand-link { min-width: 0; gap: 0.35rem; }
+  .topbar .brand-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Maç listesi ilk yüklemede iskelet: lig başlığı + 3 satır (saat + iki takım), iki grup. */

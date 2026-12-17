@@ -61,6 +61,8 @@ export class AccuracyTab implements OnInit {
     return this.i18n.lang() === 'en' ? `${n}%` : `%${n}`;
   }
 
+  protected readonly min = Math.min;
+
   protected brier(v: number | null): string {
     return v === null ? '–' : v.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   }

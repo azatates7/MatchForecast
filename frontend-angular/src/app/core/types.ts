@@ -865,6 +865,29 @@ export interface AccuracyMarket {
   hits: number
   hitRate: number | null
   averageConfidence: number | null
+  /** Brier skoru (0–1, küçük olan daha iyi); eski önbellekte yok */
+  brier?: number | null
+}
+
+/** Aynı maçlarda model / piyasa / harman olasılıklarının Brier skoru (küçük olan daha iyi). key: result (1X2, 0–2), over25, bttsYes (0–1). */
+export interface AccuracySource {
+  key: 'result' | 'over25' | 'bttsYes'
+  label: LocalizedText
+  matches: number
+  model: number
+  market: number
+  blended: number
+}
+
+/** Tahmin sürümüne göre seçilmiş tahmin isabeti (ör. "v2+cal+base"; sürümsüz eski kayıtlar "legacy"). */
+export interface AccuracyVersion {
+  version: string
+  matches: number
+  picks: number
+  hits: number
+  hitRate: number | null
+  averageConfidence: number | null
+  brier: number | null
 }
 
 export type AccuracyGroupKey = 'WithAbsences' | 'WithoutAbsences'
@@ -905,6 +928,8 @@ export interface AccuracyReport {
   markets: AccuracyMarket[]
   byAbsences: AccuracyGroup[]
   recent: AccuracyMatch[]
+  sources?: AccuracySource[] | null
+  versions?: AccuracyVersion[] | null
 }
 
 // ---- İki adımlı doğrulama (/api/auth/2fa, /api/me/2fa) ----

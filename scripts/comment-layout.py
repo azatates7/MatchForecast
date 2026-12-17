@@ -50,7 +50,7 @@ STRINGS = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`[^`]*`')
 LOWER = 'abcçdefgğhıijklmnoöprsştuüvyzqwx'
 LIST_ITEM = re.compile(r'^([-*•]|\d+[.)])\s')
 TAG = re.compile(r'^(\s*///\s*)<(summary|remarks)>(.*)$')
-CLOSE = re.compile(r'^(\s*///\s*)(.*\S)\s*</(summary|remarks)>\s*$')
+DOC_PREFIX = re.compile(r'[ \t]*///[ \t]*')
 LONG_LINE = 50
 
 
@@ -99,6 +99,40 @@ def is_continuation(prev, cur):
     return first.isupper() and len(prev) >= LONG_LINE and not cur.endswith(':')
 
 
+def close_tag(line):
+    """"/// Metin</summary>" satırı: (önek, metin, etiket); değilse None. Regex yerine endswith: "(.*\\S)\\s*" geri izlemesi olmasın (Sonar S8786)."""
+    s = line.rstrip()
+    for tag in ('summary', 'remarks'):
+        close = f'</{tag}>'
+        if not s.endswith(close):
+            continue
+        body = s[:-len(close)]
+        m = DOC_PREFIX.match(body)
+        if not m:
+            return None
+        text = body[m.end():].strip()
+        return (m.group(0), text, tag) if text else None
+    return None
+
+
+def strip_block_comments(text):
+    """/* ... */ bloklarını boşlukla değiştirir. re.sub(r'/\\*.*?\\*/', re.S) kapanmayan blokta her başlangıçtan metin sonuna kadar tarar (karesel); find ile tek geçiş."""
+    out = []
+    i = 0
+    while True:
+        start = text.find('/*', i)
+        if start < 0:
+            out.append(text[i:])
+            return ''.join(out)
+        end = text.find('*/', start + 2)
+        if end < 0:
+            out.append(text[i:])
+            return ''.join(out)
+        out.append(text[i:start])
+        out.append(' ')
+        i = end + 2
+
+
 def split_tags(lines):
     """/// <summary>Metin</summary> gibi satırları etiketler kendi satırında olacak şekilde böler."""
     out = []
@@ -116,10 +150,11 @@ def split_tags(lines):
             else:
                 out.append(f'{prefix}{rest}')
             continue
-        m = CLOSE.match(line)
-        if m and not m.group(2).lstrip().startswith('<'):
-            out.append(f'{m.group(1)}{m.group(2).strip()}')
-            out.append(f'{m.group(1)}</{m.group(3)}>')
+        closed = close_tag(line)
+        if closed and not closed[1].startswith('<'):
+            prefix, text, tag = closed
+            out.append(f'{prefix}{text}')
+            out.append(f'{prefix}</{tag}>')
             continue
         out.append(line)
     return out
@@ -219,7 +254,7 @@ def trailing_at(line, marker):
 def code_words(text, hash_style):
     """Dosyanın kodunda geçen küçük harfle başlayan adlar (yorumlar ve metinler çıkarılmış); bunlarla başlayan yorum büyütülmez."""
     if not hash_style:
-        text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+        text = strip_block_comments(text)
     keep = []
     for line in text.split('\n'):
         s = line.lstrip()

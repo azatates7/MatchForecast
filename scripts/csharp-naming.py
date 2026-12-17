@@ -34,6 +34,28 @@ TICKED = re.compile(r'`(' + '|'.join(RENAMES) + r')`')
 TOKEN_DECL = re.compile(r'\bCancellationToken\s+(?!cancellationToken\b|stoppingToken\b|_\b)([A-Za-z_]\w*)\s*(?=[,)=;])')
 
 
+def string_prefix(text, i):
+    """C# metin başlangıcı i'de mi: $ / @ / $ önekleri ve tırnaklar ("…", @"…", $@"…", $$\"\"\"…). (uzunluk, $ sayısı, verbatim, tırnak sayısı) ya da None.
+    Regex yerine elle sayılır: "(\\$*)(@?)(\\$*)" iki $ grubunu bölüşürken geri izliyordu (Sonar S8786)."""
+    n = min(len(text), i + 40)
+    j = i
+
+    def run(ch):
+        nonlocal j
+        k = j
+        while j < n and text[j] == ch:
+            j += 1
+        return j - k
+
+    dollars = run('$')
+    verbatim = j < n and text[j] == '@'
+    if verbatim:
+        j += 1
+    dollars += run('$')
+    quotes = run('"')
+    return (j - i, dollars, verbatim, quotes) if quotes else None
+
+
 def segments(text):
     """Metni (tür, parça) parçalarına böler: 'code', 'comment' ya da 'string'. Metin içi kod delikleri 'code' olur."""
     out = []
@@ -68,20 +90,18 @@ def segments(text):
             out.append(('string', text[i:j + 1]))
             i = start = j + 1
             continue
-        m = re.match(r'(\$*)(@?)(\$*)("+)', text[i:i + 40]) if c in '$@"' else None
-        if m and len(m.group(4)) == 2:
+        m = string_prefix(text, i) if c in '$@"' else None
+        if m and m[3] == 2:
             # Boş metin ("" ya da @"", $""): iki tırnak açılış değil, bütün metindir.
             flush('code', i)
-            j = i + len(m.group(0))
+            j = i + m[0]
             out.append(('string', text[i:j]))
             i = start = j
             continue
-        if m and (m.group(4) == '"' or len(m.group(4)) >= 3):
+        if m and (m[3] == 1 or m[3] >= 3):
             flush('code', i)
-            dollars = len(m.group(1)) + len(m.group(3))
-            verbatim = m.group(2) == '@'
-            quotes = len(m.group(4))
-            j = i + len(m.group(0))
+            length, dollars, verbatim, quotes = m
+            j = i + length
             if quotes >= 3:
                 # Ham metin ("""..."""): aynı sayıda tırnakla kapanır; $ sayısı kadar süslü parantez kod deliği açar.
                 close = '"' * quotes

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Api.Services.Security;
@@ -78,22 +79,33 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // API-Football listesi bitmiş maçları eler: dünün listesi kayıtlı analizlerden kurulur, skor maç sonucundan gelir.
     [Fact]
-    public async Task Yesterday_ListsOnlyMatchesWithAnalysis_ForUser()
+    public async Task Yesterday_ListsSavedAnalyses_WithFinalScore()
     {
         var (client, services) = Create(RoleNames.User);
+        var kickoff = GuestAccess.Today.AddDays(-1).ToDateTime(new TimeOnly(20, 0));
+        var finished = Other with { Kickoff = new DateTimeOffset(kickoff, TimeSpan.FromHours(3)) };
         using (var scope = services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Forecasts.Add(new ForecastRecord { FixtureId = Other.Id, Kickoff = DateTime.Now, ResultJson = "{}", GeneratedAt = DateTime.Now });
+            db.Forecasts.Add(new ForecastRecord
+            {
+                FixtureId = finished.Id, Kickoff = kickoff, GeneratedAt = kickoff.AddHours(-12),
+                ResultJson = JsonSerializer.Serialize(new { match = finished }, JsonSerializerOptions.Web)
+            });
+            db.MatchResults.Add(new MatchResult { FixtureId = finished.Id, Status = "FT", HomeGoals = 2, AwayGoals = 1 });
             await db.SaveChangesAsync();
         }
 
         var yesterday = await client.GetFromJsonAsync<List<MatchSummary>>($"/api/matches?date={Day(-1)}");
+        var analyzed = await client.GetFromJsonAsync<List<int>>($"/api/matches/analyzed?date={Day(-1)}");
         var today = await client.GetFromJsonAsync<List<MatchSummary>>($"/api/matches?date={Day(0)}");
 
-        Assert.Equal(new[] { Other.Id }, yesterday!.Select(m => m.Id));
-        Assert.Equal(2, today!.Count); // Bugün süzülmez
+        var match = Assert.Single(yesterday!);
+        Assert.Equal((Other.Id, "FT", 2, 1), (match.Id, match.Status, match.HomeGoals!.Value, match.AwayGoals!.Value));
+        Assert.Equal(new[] { Other.Id }, analyzed);
+        Assert.Equal(2, today!.Count); // Bugün API-Football listesi
     }
 
     [Fact]

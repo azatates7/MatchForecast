@@ -39,6 +39,10 @@ namespace MatchForecast.Models.Response;
 /// Maç öncesi yenilemeden (resmi 11'le) önceki tahminin özeti; ekranda "tahmin değişti / değişmedi" notu için.
 /// Yalnızca maç öncesi otomatik yenilemede önceki tahmin varsa dolu; diğer durumlarda null.
 /// </param>
+/// <param name="Version">
+/// Tahmin sürümü (ForecastVersions): isabet raporunda değişikliklerin etkisini eski kayıtlarla karşılaştırmak için.
+/// Ör. "v2+cal+base": kalibrasyon ve veriye dayalı gol beklentisi uygulandı; eski kayıtlarda null.
+/// </param>
 public sealed record ForecastResult(
     MatchSummary Match,
     LocalizedText Summary,
@@ -53,4 +57,5 @@ public sealed record ForecastResult(
     DateTimeOffset? PreMatchRefreshAt = null,
     MatchWeather? Weather = null,
     SecondHalfForecast? SecondHalf = null,
-    PreviousForecast? Previous = null);
+    PreviousForecast? Previous = null,
+    string? Version = null);

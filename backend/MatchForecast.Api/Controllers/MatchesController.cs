@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MatchForecast.Api.Observability;
 using MatchForecast.Common.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
     /// <summary>
     /// Verilen tarihteki maçları döner. Tarih yoksa veya geçersizse bugün kullanılır. Misafir: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları; matches.any-date yetkisi olmayanlar: dün, bugün ve yarın.
-    /// Dün (any-date yetkisi yoksa) yalnızca analizi olan maçlar döner (önbellekte ya da kayıtlı tahmin); bitmiş maçlarda skor maç bilgisindedir.
+    /// Geçmiş gün (üyede dün) analizi kayıtlı maçlardan kurulur: API-Football listesi bitmiş maçları elediği için o gün başka türlü boş görünürdü. Bitmiş maçta skor ve durum maç sonucundadır.
     /// </summary>
     /// <param name="date">Gün (YYYY-MM-DD)</param>
     /// <param name="db">Veritabanı (kayıtlı tahminler)</param>
@@ -51,34 +52,90 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         if (!MatchDateAccess.IsAllowed(User, day, today))
             return DateNotAllowed();
 
+        if (MatchDateAccess.OnlyAnalyzed(day, today))
+            return Ok(await AnalyzedOnDayAsync(day, db, cancellationToken));
+
         // Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var (gece yarısını geçen maçlar, MatchDay).
         var result = await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
-        if (MatchDateAccess.OnlyAnalyzed(User, day, today))
-            result = await OnlyAnalyzedAsync(result, db, cancellationToken);
 
         return Ok(result);
     }
 
-    // Analizi olan maçlar: önbellekte (Redis) ya da veritabanında kayıtlı tahmini olanlar. Önbellek 24 saatte silindiği için kayıt da sorulur (tek sorgu).
-    private async Task<IReadOnlyList<MatchSummary>> OnlyAnalyzedAsync(IReadOnlyList<MatchSummary> matches, AppDbContext db, CancellationToken cancellationToken)
+    /*
+     * Geçmiş günün maç listesi: o gün başlayan ve tahmini kayıtlı (forecasts) maçlar, başlama saatine göre.
+     * - Maç bilgisi kayıttaki tahminin "match" alanından okunur (üretim anındaki hali); skor ve durum maç sonucundan (match_results, ResultSettlementWorker) yazılır.
+     * - Sonucu henüz yazılmamış maç için fikstür (önbellekli) sorulur; alınamazsa kayıttaki hali kalır (fail-open).
+     */
+    private async Task<IReadOnlyList<MatchSummary>> AnalyzedOnDayAsync(DateOnly day, AppDbContext db, CancellationToken cancellationToken)
     {
-        if (matches.Count == 0)
-            return matches;
+        var from = day.ToDateTime(TimeOnly.MinValue);
+        var to = from.AddDays(1);
+        var rows = await db.Forecasts.AsNoTracking()
+            .Where(f => f.Kickoff >= from && f.Kickoff < to)
+            .OrderBy(f => f.Kickoff)
+            .Select(f => new { f.FixtureId, f.ResultJson })
+            .ToListAsync(cancellationToken);
+        var ids = rows.Select(r => r.FixtureId).ToList();
+        var results = await db.MatchResults.AsNoTracking()
+            .Where(r => ids.Contains(r.FixtureId))
+            .ToDictionaryAsync(r => r.FixtureId, cancellationToken);
 
-        var ids = matches.Select(m => m.Id).ToList();
-        var saved = (await db.Forecasts.AsNoTracking().Where(f => ids.Contains(f.FixtureId)).Select(f => f.FixtureId).ToListAsync(cancellationToken)).ToHashSet();
-        var cached = await Task.WhenAll(matches.Where(m => !saved.Contains(m.Id))
-            .Select(async m => (m.Id, Exists: await cache.ExistsAsync(ForecastService.CacheKey(m.Id)))));
-        saved.UnionWith(cached.Where(x => x.Exists).Select(x => x.Id));
+        var list = new List<MatchSummary>();
+        foreach (var row in rows)
+        {
+            if (SavedMatch(row.ResultJson) is not { } match)
+                continue;
 
-        return matches.Where(m => saved.Contains(m.Id)).ToList();
+            if (results.TryGetValue(row.FixtureId, out var result))
+            {
+                match = match with
+                {
+                    Status = result.Status, Elapsed = null, ElapsedExtra = null, HomeGoals = result.HomeGoals, AwayGoals = result.AwayGoals,
+                    HalftimeHome = result.HalfTimeHomeGoals, HalftimeAway = result.HalfTimeAwayGoals
+                };
+            }
+            else
+            {
+                match = await CurrentMatchAsync(match, cancellationToken);
+            }
+
+            list.Add(match);
+        }
+
+        return list;
+    }
+
+    private static MatchSummary? SavedMatch(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+
+            return doc.RootElement.TryGetProperty("match", out var match) ? match.Deserialize<MatchSummary>(JsonSerializerOptions.Web) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<MatchSummary> CurrentMatchAsync(MatchSummary saved, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await odds.GetMatchAsync(saved.Id, cancellationToken) ?? saved;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return saved;
+        }
     }
 
     /*
      * Tahmini önbellekte hazır olan (anında açılan) maçların ID'leri; liste bunları işaretler. Maç listesi önbellekten okunur, her maç için yalnızca Redis'te anahtar varlığına bakılır: AI veya ek API-Football isteği yapılmaz.
      */
     [HttpGet("analyzed")]
-    public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<int>>> GetAnalyzed([FromQuery] string? date, [FromServices] AppDbContext db, CancellationToken cancellationToken)
     {
         IReadOnlyList<MatchSummary> matches;
         if (GuestAccess.IsGuest(User))
@@ -88,6 +145,10 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             var day = ParseDate(date);
             if (!MatchDateAccess.IsAllowed(User, day, clock.GetIstanbulToday()))
                 return DateNotAllowed();
+
+            // Geçmiş günün listesi zaten yalnızca analizi kayıtlı maçlardır: hepsi işaretlenir (önbellek 24 saatte silinmiş olabilir).
+            if (MatchDateAccess.OnlyAnalyzed(day, clock.GetIstanbulToday()))
+                return Ok((await AnalyzedOnDayAsync(day, db, cancellationToken)).Select(m => m.Id).ToList());
 
             matches = await MatchDay.WithCarryOverAsync(odds, day, cancellationToken, clock.GetIstanbulNow());
         }

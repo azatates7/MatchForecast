@@ -307,6 +307,51 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
 
     // ---------- yardımcılar ----------
 
+    // Ölçüm: tahmin türüne göre Brier, model / piyasa / harman karşılaştırması ve sürüme göre isabet.
+    [Fact]
+    public void Build_ReportsMarketBrier_SourceComparison_AndVersions()
+    {
+        static AccuracyForecast WithMarket(int id, string? version, int over25Model, int over25Market, params (string Market, string Selection, int Confidence)[] picks)
+        {
+            var json = JsonSerializer.Serialize(new
+            {
+                outcomes = new { home = 50, draw = 30, away = 20 },
+                predictions = picks.Select((p, i) => new { rank = i + 1, market = p.Market, selection = p.Selection, confidence = p.Confidence }),
+                market = new
+                {
+                    lines = new[]
+                    {
+                        new { key = "home", model = 50, market = 60, blended = 55 },
+                        new { key = "draw", model = 30, market = 25, blended = 28 },
+                        new { key = "away", model = 20, market = 15, blended = 17 },
+                        new { key = "over25", model = over25Model, market = over25Market, blended = (over25Model + over25Market) / 2 }
+                    }
+                },
+                version
+            });
+
+            return new AccuracyForecast(id, Kickoff.AddHours(id), "Süper Lig", $"Ev{id}", $"Dep{id}", Kickoff.AddHours(id - 3), json);
+        }
+
+        var forecasts = new List<AccuracyForecast>
+        {
+            WithMarket(1, null, 40, 60, ("Goals Over/Under", "Over 2.5", 80)),   // 2-1: 3 gol, tuttu
+            WithMarket(2, "v2+cal", 70, 50, ("Goals Over/Under", "Over 2.5", 60)) // 1-0: tutmadı
+        };
+        var results = new Dictionary<int, MatchResult> { [1] = Result(1, 2, 1), [2] = Result(2, 1, 0) };
+
+        var report = AccuracyReportBuilder.Build(forecasts, results, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+
+        // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 → ortalama 0,2
+        Assert.Equal(0.2, report.Markets.Single().Brier);
+        var over = report.Sources!.Single(x => x.Key == "over25");
+        Assert.Equal(2, over.Matches);
+        Assert.Equal(Math.Round(((0.4 - 1) * (0.4 - 1) + 0.7 * 0.7) / 2, 3), over.Model);  // 0,425
+        Assert.Equal(Math.Round(((0.6 - 1) * (0.6 - 1) + 0.5 * 0.5) / 2, 3), over.Market); // 0,205
+        Assert.Contains(report.Sources!, x => x.Key == "result");
+        Assert.Equal(["legacy", "v2+cal"], report.Versions!.Select(v => v.Version).Order());
+    }
+
     private static MatchResult Result(int id, int home, int away, int? htHome = null, int? htAway = null) => new()
     {
         FixtureId = id, Status = "FT", HomeGoals = home, AwayGoals = away, HalfTimeHomeGoals = htHome, HalfTimeAwayGoals = htAway

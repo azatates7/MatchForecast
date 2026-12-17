@@ -136,6 +136,7 @@ export default function AccuracyTab() {
 
           <section className="acc-section">
             <h3>{t('accuracy.markets')}</h3>
+            <p className="admin-hint">{t('accuracy.marketsHint')}</p>
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead>
@@ -145,22 +146,103 @@ export default function AccuracyTab() {
                     <th className="usage-num">{t('accuracy.col.hits')}</th>
                     <th className="usage-num">{t('accuracy.col.confidence')}</th>
                     <th className="usage-num">{t('accuracy.col.rate')}</th>
+                    <th className="usage-num">{t('accuracy.col.diff')}</th>
+                    <th className="usage-num">{t('accuracy.col.brier')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {report.markets.map(m => (
-                    <tr key={m.market}>
-                      <td>{loc(m.label)}</td>
-                      <td className="usage-num">{num(m.picks)}</td>
-                      <td className="usage-num">{num(m.hits)}</td>
-                      <td className="usage-num">{rateText(m.averageConfidence)}</td>
-                      <td className="usage-num">{rateText(m.hitRate)}</td>
-                    </tr>
-                  ))}
+                  {report.markets.map(m => {
+                    const d = diff(m.hitRate, m.averageConfidence)
+                    return (
+                      <tr key={m.market}>
+                        <td>{loc(m.label)}</td>
+                        <td className="usage-num">{num(m.picks)}</td>
+                        <td className="usage-num">{num(m.hits)}</td>
+                        <td className="usage-num">{rateText(m.averageConfidence)}</td>
+                        <td className="usage-num">{rateText(m.hitRate)}</td>
+                        <td className={`usage-num ${d.cls}`}>{d.text}</td>
+                        <td className="usage-num">{brier(m.brier ?? null)}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           </section>
+
+          {report.sources && report.sources.length > 0 && (
+            <section className="acc-section">
+              <h3>{t('accuracy.sources')}</h3>
+              <p className="admin-hint">{t('accuracy.sourcesHint')}</p>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{t('accuracy.col.source')}</th>
+                      <th className="usage-num">{t('accuracy.col.matches')}</th>
+                      <th className="usage-num">{t('accuracy.col.model')}</th>
+                      <th className="usage-num">{t('accuracy.col.marketOdds')}</th>
+                      <th className="usage-num">{t('accuracy.col.blended')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.sources.map(x => {
+                      // En iyi (en küçük) Brier vurgulanır.
+                      const best = Math.min(x.model, x.market, x.blended)
+                      const cls = (v: number) => `usage-num${v === best ? ' acc-pos' : ''}`
+                      return (
+                        <tr key={x.key}>
+                          <td>{loc(x.label)}</td>
+                          <td className="usage-num">{num(x.matches)}</td>
+                          <td className={cls(x.model)}>{brier(x.model)}</td>
+                          <td className={cls(x.market)}>{brier(x.market)}</td>
+                          <td className={cls(x.blended)}>{brier(x.blended)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {report.versions && report.versions.length > 0 && (
+            <section className="acc-section">
+              <h3>{t('accuracy.versions')}</h3>
+              <p className="admin-hint">{t('accuracy.versionsHint')}</p>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{t('accuracy.col.version')}</th>
+                      <th className="usage-num">{t('accuracy.col.matches')}</th>
+                      <th className="usage-num">{t('accuracy.col.picks')}</th>
+                      <th className="usage-num">{t('accuracy.col.confidence')}</th>
+                      <th className="usage-num">{t('accuracy.col.rate')}</th>
+                      <th className="usage-num">{t('accuracy.col.diff')}</th>
+                      <th className="usage-num">{t('accuracy.col.brier')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.versions.map(v => {
+                      const d = diff(v.hitRate, v.averageConfidence)
+                      return (
+                        <tr key={v.version}>
+                          <td className="admin-nowrap">{v.version}</td>
+                          <td className="usage-num">{num(v.matches)}</td>
+                          <td className="usage-num">{num(v.picks)}</td>
+                          <td className="usage-num">{rateText(v.averageConfidence)}</td>
+                          <td className="usage-num">{rateText(v.hitRate)}</td>
+                          <td className={`usage-num ${d.cls}`}>{d.text}</td>
+                          <td className="usage-num">{brier(v.brier)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <section className="acc-section">
             <h3>{t('accuracy.absences')}</h3>
