@@ -179,6 +179,24 @@ public class RefereeRecordTests
     }
 
     [Fact]
+    public async Task LoadAsync_UsesTopLeagueMatches_ForACupMatch()
+    {
+        // Türkiye Kupası maçı: hakemin kupada maçı yok; Süper Lig'de bu sezon yönettiği maçlar kullanılır, başlıkta iki turnuva yazılır.
+        var cup = Match with { League = "Ziraat Türkiye Kupası", LeagueId = 206 };
+        var odds = new Mock<IOddsProvider>();
+        odds.Setup(o => o.GetSeasonFixturesAsync(206, 2026, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        odds.Setup(o => o.GetSeasonFixturesAsync(203, 2026, It.IsAny<CancellationToken>())).ReturnsAsync(
+            [Fixture(1, 2, 3, 1, 1), Fixture(2, 1, 4, 2, 0), Fixture(3, 5, 6, 0, 1), Fixture(4, 7, 8, 1, 1), Fixture(5, 9, 10, 3, 0)]);
+        odds.Setup(o => o.GetFixtureDisciplineAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var record = await RefereeRecordBuilder.LoadAsync(odds.Object, cup, Standings, CancellationToken.None);
+
+        Assert.Equal(5, record!.Categories[0].Matches);
+        Assert.Equal("Ziraat Türkiye Kupası · Süper Lig", record.League);
+        odds.Verify(o => o.GetSeasonFixturesAsync(206, 2025, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public void ParseDiscipline_CountsCardsAndPenaltiesBySide_WithoutShootout()
     {
         using var doc = JsonDocument.Parse("""

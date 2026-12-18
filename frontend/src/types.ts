@@ -123,7 +123,7 @@ export interface TeamLineup {
   players: LineupPlayer[]
   kind: 'Official' | 'Probable'
   coach?: string | null
-  /** Resmi maç kadrosundaki yedekler; muhtemel 11'de ya da API vermediyse yok. Resmi kadroda (11 + yedek) olmayan oyuncu oynamaz. */
+  /** Resmi maç kadrosundaki yedekler (resmi kadroda 11 + yedek dışındaki oyuncu oynamaz); muhtemel 11'de son maçların kadrolarından muhtemel yedekler. Yoksa boş. */
   substitutes?: LineupPlayer[] | null
 }
 

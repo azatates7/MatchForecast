@@ -440,11 +440,12 @@ public sealed class GeminiAbsenceResearcher(
 
     /// <summary>
     /// Basında muhtemel 11'i bulunamayan takıma son maçlarının resmi 11'lerinden muhtemel 11 ekler (RecentLineups).
+    /// Her muhtemel 11'e (basından ya da son maçlardan) son maçların maç kadrolarından muhtemel yedekler eklenir (RecentLineups.Bench).
     /// Takım numarası yoksa ya da veri alınamazsa o takım atlanır (fail-open).
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
     /// <param name="lineups">Gemini'nin muhtemel 11'leri</param>
-    /// <param name="players">Eksik oyuncular (kesin eksikler 11'e alınmaz)</param>
+    /// <param name="players">Eksik oyuncular (kesin eksikler 11'e ve yedeklere alınmaz)</param>
     /// <param name="cancellationToken">İptal tokenı</param>
     /// <returns>Muhtemel 11'ler, ev sahibi önce</returns>
     private async Task<IReadOnlyList<TeamLineup>> WithRecentLineupsAsync(MatchSummary match, IReadOnlyList<TeamLineup> lineups,
@@ -453,7 +454,8 @@ public sealed class GeminiAbsenceResearcher(
         var result = lineups.ToList();
         foreach (var (team, id) in new[] { (match.HomeTeam, match.HomeTeamId), (match.AwayTeam, match.AwayTeamId) })
         {
-            if (id is null || result.Any(l => l.Team == team))
+            var existing = result.FindIndex(l => l.Team == team);
+            if (id is null || (existing >= 0 && result[existing] is not { Kind: TeamLineup.Probable, Substitutes: null }))
                 continue;
 
             try
@@ -477,17 +479,28 @@ public sealed class GeminiAbsenceResearcher(
                 }
 
                 if (xis.Count == 0 && logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("No full starting XI in the last {Count} matches of team {TeamId}; no probable XI.", recent.Count, id);
+                    logger.LogInformation("No full starting XI in the last {Count} matches of team {TeamId}; no probable XI or bench.", recent.Count, id);
 
                 var ruledOut = players.Where(a => a.Team == team && a.Status != TeamAbsence.Doubtful).ToList();
-                if (RecentLineups.Build(team, xis, ruledOut) is { } built)
-                    result.Add(built);
-                else if (xis.Count > 0 && logger.IsEnabled(LogLevel.Information))
-                    logger.LogInformation("Probable XI of team {TeamId} not built: a ruled-out starter has no replacement in the same position.", id);
+                var probable = existing >= 0 ? result[existing] : RecentLineups.Build(team, xis, ruledOut);
+                if (probable is null)
+                {
+                    if (xis.Count > 0 && logger.IsEnabled(LogLevel.Information))
+                        logger.LogInformation("Probable XI of team {TeamId} not built: a ruled-out starter has no replacement in the same position.", id);
+
+                    continue;
+                }
+
+                var bench = RecentLineups.Bench(probable, xis, ruledOut);
+                probable = probable with { Substitutes = bench.Count > 0 ? bench : null };
+                if (existing >= 0)
+                    result[existing] = probable;
+                else
+                    result.Add(probable);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "Recent line-ups for team {TeamId} could not be loaded; no probable XI.", id);
+                logger.LogWarning(ex, "Recent line-ups for team {TeamId} could not be loaded; no probable XI or bench.", id);
             }
         }
 

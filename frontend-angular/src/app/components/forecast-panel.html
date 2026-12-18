@@ -632,9 +632,9 @@
                 </ol>
                 }
                 @if (l.substitutes.length > 0) {
-                  <!-- Resmi maç kadrosunun yedekleri: kadroda (11 + yedek) olmayan oyuncu bu maçta oynamaz. -->
+                  <!-- Resmi maç kadrosunun yedekleri (kadroda 11 + yedek olmayan oyuncu oynamaz); muhtemel 11'de son maçlardan muhtemel yedekler. -->
                   <div class="lineup-bench">
-                    <h4 class="lineup-bench-title">{{ i18n.t('lineups.bench') }}</h4>
+                    <h4 class="lineup-bench-title">{{ i18n.t(l.kind === 'Official' ? 'lineups.bench' : 'lineups.probableBench') }}</h4>
                     <ul class="lineup-bench-list">
                       @for (p of l.substitutes; track p.name) {
                         <li>

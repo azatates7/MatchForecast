@@ -631,9 +631,9 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
             </ol>
             )}
             {l.substitutes.length > 0 && (
-              // Resmi maç kadrosunun yedekleri: kadroda (11 + yedek) olmayan oyuncu bu maçta oynamaz.
+              // Resmi maç kadrosunun yedekleri (kadroda 11 + yedek olmayan oyuncu oynamaz); muhtemel 11'de son maçlardan muhtemel yedekler.
               <div className="lineup-bench">
-                <h4 className="lineup-bench-title">{t('lineups.bench')}</h4>
+                <h4 className="lineup-bench-title">{t(l.kind === 'Official' ? 'lineups.bench' : 'lineups.probableBench')}</h4>
                 <ul className="lineup-bench-list">
                   {l.substitutes.map(p => (
                     <li key={p.name}>

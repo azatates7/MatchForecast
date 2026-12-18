@@ -13,7 +13,7 @@ namespace MatchForecast.Api.Services.Referees;
  * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen takımın maçı yalnızca "tümü"nde sayılır.
  * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı hakemin güçlü / zayıf takıma tutumunu gösterir.
  * - Ev sahibi / deplasman dağılımı (sonuç, sarı kart, penaltı) takım gücünden bağımsızdır; hakemin iç saha avantajına tutumunu gösterir.
- * - Hakemin bu sezon bu ligde MinFixtures'tan az maçı varsa (sezon başı, ligde yeni hakem) önceki sezonun maçları da eklenir; bilinen lig ve hakemde özet boş kalmasın.
+ * - Hakemin bu sezon bu turnuvada MinFixtures'tan az maçı varsa önce ülkenin üst liginde bu sezon yönettiği maçlar (kupa / alt lig maçı: Türkiye Kupası → Süper Lig), hâlâ azsa önceki sezonun maçları eklenir; bilinen lig ve hakemde özet boş kalmasın. Başlıkta kullanılan ligler yazılır ("Ziraat Türkiye Kupası · Süper Lig").
  * - Kart / penaltı olayları alınamazsa (kota, dakikalık sınır) özet yine sonuçlarla döner; kart sütunları boş kalır (fail-open). Önceki sezon da alınamazsa bu sezonla devam edilir.
  */
 public static class RefereeRecordBuilder
@@ -50,17 +50,22 @@ public static class RefereeRecordBuilder
             return null;
 
         var fixtures = RefereeFixtures(await odds.GetSeasonFixturesAsync(league, season, cancellationToken), match, referee);
-        if (fixtures.Count < MinFixtures)
+        var leagues = new List<string> { match.League };
+
+        // Kupa / alt lig maçında hakemin bu turnuvadaki maçı azdır: ülkenin üst liginde bu sezon yönettiği maçlar eklenir (ör. Türkiye Kupası → Süper Lig).
+        if (fixtures.Count < MinFixtures && TopLeagues.TryGetValue(match.Country, out var top) && top.Id != league)
         {
-            try
+            var added = await TryFixturesAsync(odds, top.Id, season, match, referee, logger, cancellationToken);
+            if (added.Count > 0)
             {
-                fixtures = [.. fixtures, .. RefereeFixtures(await odds.GetSeasonFixturesAsync(league, season - 1, cancellationToken), match, referee)];
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger?.LogWarning(ex, "Referee record: previous season fixtures unavailable for league {League} season {Season}", league, season - 1);
+                fixtures = [.. fixtures, .. added];
+                leagues.Add(top.Name);
             }
         }
+
+        // Hâlâ azsa (sezon başı, lige yeni gelen hakem) önceki sezonun maçları da eklenir.
+        if (fixtures.Count < MinFixtures)
+            fixtures = [.. fixtures, .. await TryFixturesAsync(odds, league, season - 1, match, referee, logger, cancellationToken)];
 
         fixtures = [.. fixtures.OrderByDescending(f => f.Kickoff).Take(MaxFixtures)];
         if (fixtures.Count == 0)
@@ -76,7 +81,48 @@ public static class RefereeRecordBuilder
             logger?.LogWarning(ex, "Referee record: card events unavailable for fixture {FixtureId}; summary built from results only", match.Id);
         }
 
-        return Build(match, referee, fixtures, discipline, standings);
+        var record = Build(match, referee, fixtures, discipline, standings);
+
+        return record is not null && leagues.Count > 1 ? record with { League = string.Join(" · ", leagues) } : record;
+    }
+
+    /// <summary>
+    /// Ülkenin üst ligi (API-Football ülke adı → lig numarası ve adı); kupa ya da alt lig maçında hakemin bu ligdeki maçları da kullanılır.
+    /// </summary>
+    private static readonly Dictionary<string, (int Id, string Name)> TopLeagues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Turkey"] = (203, "Süper Lig"), ["England"] = (39, "Premier League"), ["Spain"] = (140, "La Liga"), ["Italy"] = (135, "Serie A"),
+        ["Germany"] = (78, "Bundesliga"), ["France"] = (61, "Ligue 1"), ["Netherlands"] = (88, "Eredivisie"), ["Portugal"] = (94, "Primeira Liga"),
+        ["Belgium"] = (144, "Jupiler Pro League"), ["Scotland"] = (179, "Premiership"), ["Greece"] = (197, "Super League 1"), ["Austria"] = (218, "Bundesliga"),
+        ["Switzerland"] = (207, "Super League"), ["Denmark"] = (119, "Superliga"), ["Sweden"] = (113, "Allsvenskan"), ["Norway"] = (103, "Eliteserien"),
+        ["Poland"] = (106, "Ekstraklasa"), ["Czech-Republic"] = (345, "Czech Liga"), ["Saudi-Arabia"] = (307, "Pro League"), ["USA"] = (253, "Major League Soccer"),
+        ["Brazil"] = (71, "Serie A"), ["Argentina"] = (128, "Liga Profesional")
+    };
+
+    /// <summary>
+    /// Bir lig ve sezondan hakemin maçları; alınamazsa boş liste (uyarı loglanır).
+    /// </summary>
+    /// <param name="odds">API-Football sağlayıcısı.</param>
+    /// <param name="league">Lig numarası.</param>
+    /// <param name="season">Sezon.</param>
+    /// <param name="match">Bu maç.</param>
+    /// <param name="referee">Hakem adı.</param>
+    /// <param name="logger">Uyarı için; yoksa sessizce boş döner.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <returns>Hakemin maçları.</returns>
+    private static async Task<List<RefereeFixture>> TryFixturesAsync(IOddsProvider odds, int league, int season, MatchSummary match, string referee,
+        ILogger? logger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return RefereeFixtures(await odds.GetSeasonFixturesAsync(league, season, cancellationToken), match, referee);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger?.LogWarning(ex, "Referee record: fixtures unavailable for league {League} season {Season}", league, season);
+
+            return [];
+        }
     }
 
     /// <summary>

@@ -22,7 +22,8 @@ public static class CacheKeys
     public static string Squad(int teamId) => $"squad:v1:{teamId}";
     // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk") v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
-    public static string Lineups(int fixtureId) => $"lineups:v1:{fixtureId}";
+    // v2: maç kadrosunun yedekleri (substitutes); v1 kayıtlarında yedek yok.
+    public static string Lineups(int fixtureId) => $"lineups:v2:{fixtureId}";
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
     public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";

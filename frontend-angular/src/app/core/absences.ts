@@ -561,7 +561,7 @@ export interface LineupView {
   formation: string | null
   kind: TeamLineup['kind'] | null
   players: LineupViewPlayer[]
-  /** Resmi kadronun yedekleri (yoksa boş). */
+  /** Resmi kadronun yedekleri; muhtemel 11'de son maçların kadrolarından muhtemel yedekler (yoksa boş). */
   substitutes: LineupViewPlayer[]
 }
 
@@ -588,7 +588,7 @@ export function matchLineups(f: ForecastResult): LineupView[] {
       formation: l.formation,
       kind: l.kind,
       players: l.players.map(lineupPlayer),
-      substitutes: l.kind === 'Official' ? (l.substitutes ?? []).map(lineupPlayer) : []
+      substitutes: (l.substitutes ?? []).map(lineupPlayer)
     }))
 }
 

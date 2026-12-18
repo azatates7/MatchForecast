@@ -8,6 +8,7 @@ namespace MatchForecast.Api.Services.Absences;
  * - Bu maçta kesin eksik (cezalı, sakat, kadroda yok) olan oyuncunun yerine, önceki maçların 11'lerinde aynı mevkide en çok başlamış (eşitlikte daha yeni maçtaki) ve eksik olmayan oyuncu konur.
  * - Yerine aynı mevkiden kimse bulunamazsa 11 oluşturulmaz (eksik / yanlış 11 göstermektense hiç göstermemek).
  * Şüpheli (Doubtful) oyuncu 11'de kalır: oynama ihtimali var.
+ * Muhtemel yedekler (Bench): son maçların maç kadrolarında (ilk 11 + yedek) en çok yer alan, muhtemel 11'de olmayan ve kesin eksik olmayan oyuncular; sayı son maçlardaki en büyük yedek sayısı kadardır (en fazla 12).
  */
 public static class RecentLineups
 {
@@ -45,6 +46,39 @@ public static class RecentLineups
         }
 
         return new TeamLineup(team, recent[0].Formation, players, TeamLineup.Probable);
+    }
+
+    /// <summary>
+    /// En fazla bu kadar muhtemel yedek yazılır (Süper Lig'de maç kadrosunda 12 yedek olabilir).
+    /// </summary>
+    public const int MaxBench = 12;
+
+    /// <summary>
+    /// Son maçların maç kadrolarından muhtemel yedekler (kurallar dosya başında).
+    /// </summary>
+    /// <param name="xi">Bu maçın muhtemel 11'i.</param>
+    /// <param name="recent">Takımın son maçlarındaki resmi kadroları (ilk 11 + yedekler), en yeni önce.</param>
+    /// <param name="ruledOut">Takımın bu maçta kesin oynamayacak oyuncuları.</param>
+    /// <returns>Muhtemel yedekler (en sık kadroda olan önce); son maçlarda yedek bilgisi yoksa boş liste.</returns>
+    public static IReadOnlyList<LineupPlayer> Bench(TeamLineup xi, IReadOnlyList<TeamLineup> recent, IReadOnlyList<TeamAbsence> ruledOut)
+    {
+        var size = Math.Min(MaxBench, recent.Select(l => l.Substitutes?.Count ?? 0).DefaultIfEmpty(0).Max());
+        if (size == 0)
+            return [];
+
+        bool InXi(LineupPlayer p) => xi.Players.Any(x => (x.PlayerId is { } a && p.PlayerId is { } b)
+            ? a == b
+            : SquadMatcher.Find(x.Name, null, [new SquadPlayer(0, p.Name, null, null, null)]) is not null);
+
+        return recent
+            .SelectMany((l, i) => l.Players.Concat(l.Substitutes ?? []).Select(p => (Player: p, Order: i)))
+            .Where(x => !InXi(x.Player) && !ruledOut.Any(a => Same(a, x.Player)))
+            .GroupBy(x => Key(x.Player))
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Min(x => x.Order))
+            .Take(size)
+            .Select(g => g.OrderBy(x => x.Order).First().Player)
+            .ToList();
     }
 
     /// <summary>

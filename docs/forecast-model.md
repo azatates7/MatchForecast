@@ -20,10 +20,12 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
-   (`lineups:v1:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
+   (`lineups:v2:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
    API yedekleri de veriyorsa (`substitutes`) prompt'a "Yedekler" satırı yazılır ve ekranda ilk 11'in altında gösterilir: maç kadrosu
    ilk 11 + yedeklerdir, ikisinde de olmayan oyuncu o maçta oynamaz. Gerekçedeki "formdaki oyuncu" yalnızca resmi 11'de (resmi 11
    yoksa muhtemel 11'de) görünen oyuncudan seçilir; 11 hiç bilinmiyorsa bu kural uygulanmaz.
+   Resmi 11 açıklanmadan önce muhtemel 11'in altında **muhtemel yedekler** gösterilir: son 3 maçın maç kadrolarında (11 + yedek) en
+   sık yer alan, muhtemel 11'de olmayan ve kesin eksik olmayan oyuncular (sayı son maçlardaki yedek sayısı kadar, en fazla 12).
    **Teknik direktör** önce resmi 11'den (`fixtures/lineups` takım başına `coach`: maça özel, hoca değişikliğini hemen
    yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
    1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
