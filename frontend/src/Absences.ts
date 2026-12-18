@@ -1,6 +1,6 @@
 import type {
   AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeCategory, RefereeInfo, RefereeRecord, StatProjection, TeamAbsence,
-  TeamForm, TeamLineup, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
+  TeamForm, TeamLineup, LineupPlayer, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
 } from './types'
 import type { MessageKey } from './i18n/messages'
 
@@ -560,8 +560,21 @@ export interface LineupView {
   team: string
   formation: string | null
   kind: TeamLineup['kind'] | null
-  players: { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }[]
+  players: LineupViewPlayer[]
+  /** Resmi kadronun yedekleri (yoksa boş). */
+  substitutes: LineupViewPlayer[]
 }
+
+export interface LineupViewPlayer { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }
+
+const lineupPlayer = (p: LineupPlayer): LineupViewPlayer => ({
+  name: p.name,
+  number: p.number ?? null,
+  position: p.position ?? null,
+  photo: p.photo ?? null,
+  initials: playerInitials(p.name),
+  playerId: p.playerId ?? null
+})
 
 // Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
 export function matchLineups(f: ForecastResult): LineupView[] {
@@ -569,19 +582,13 @@ export function matchLineups(f: ForecastResult): LineupView[] {
   const probable = f.absences?.lineups ?? []
   return [f.match.homeTeam, f.match.awayTeam]
     .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team)
-      ?? { team, formation: null, players: [], kind: null })
+      ?? { team, formation: null, players: [], kind: null, substitutes: null })
     .map(l => ({
       team: l.team,
       formation: l.formation,
       kind: l.kind,
-      players: l.players.map(p => ({
-        name: p.name,
-        number: p.number ?? null,
-        position: p.position ?? null,
-        photo: p.photo ?? null,
-        initials: playerInitials(p.name),
-        playerId: p.playerId ?? null
-      }))
+      players: l.players.map(lineupPlayer),
+      substitutes: l.kind === 'Official' ? (l.substitutes ?? []).map(lineupPlayer) : []
     }))
 }
 
@@ -769,8 +776,11 @@ export const REASON_THRESHOLDS = {
 
 export interface FormTally { team: string; w: number; d: number; l: number }
 
-/** Eksik kilit oyuncu ve takımdaki lider rolü (en golcü…); rolü yoksa yalnızca ad yazılır. */
-export interface AbsentKeyPlayer { name: string; role: KeyPlayerRole | null }
+/**
+ * Eksik kilit oyuncu ve neden kilit olduğu: takımdaki lider rolü (en golcü…), yoksa gol + asist katkısı, o da yoksa ilk 11'de başlama oranı.
+ * Gerekçede oyuncunun yanında bu bilgi yazılır ("N. Dismas (16 maçta 15 kez ilk 11)").
+ */
+export interface AbsentKeyPlayer { name: string; role: KeyPlayerRole | null; goals: number; assists: number; starts: number; matches: number }
 
 export type StreakKind = 'wins' | 'cleanSheets' | 'unbeaten' | 'scoring'
 
@@ -830,6 +840,17 @@ export const isKeyPlayer = (p: KeyPlayer) =>
 const ROLE_ORDER: KeyPlayerRole[] = ['topScorer', 'topAssister', 'topDribbler', 'topTackler', 'topInterceptor']
 const mainRole = (p: KeyPlayer): KeyPlayerRole | null => ROLE_ORDER.find(r => p.roles?.includes(r)) ?? null
 
+/*
+ * Oyuncu bu maçın ilk 11'inde mi: resmi 11 varsa ona (yedekteki oyuncu da sayılmaz, en fazla bir süre oynar), yoksa muhtemel 11'e bakılır. Takımın 11'i hiç yoksa bilinmez, true.
+ * Eşleştirme oyuncu numarasıyla, numarası yoksa soyadıyla. Kadroya alınmayan, sürpriz dinlendirilen ya da son anda çıkarılan oyuncu "formda" gerekçesi olmaz.
+ */
+function inStartingEleven(f: ForecastResult, team: string, player: KeyPlayer): boolean {
+  const lineup = (f.lineups ?? []).find(l => l.team === team && l.kind === 'Official')
+    ?? (f.absences?.lineups ?? []).find(l => l.team === team)
+  if (!lineup || lineup.players.length === 0) return true
+  return lineup.players.some(p => (p.playerId != null && p.playerId === player.playerId) || surnameKey(p.name) === surnameKey(player.name))
+}
+
 export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const { match } = f
   const T = REASON_THRESHOLDS
@@ -866,7 +887,7 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   // Rakibin eksik kilit oyuncuları (oyuncu numarasıyla eşlenir; numarası olmayan eksik sayılmaz). Alan liderleri önce.
   const rivalKeys = (rival?.keyPlayers ?? [])
     .filter(p => isKeyPlayer(p) && outIds.has(p.playerId))
-    .map(p => ({ name: p.name, role: mainRole(p) }))
+    .map(p => ({ name: p.name, role: mainRole(p), goals: p.goals, assists: p.assists, starts: p.starts, matches: p.teamMatches }))
     .sort((a, b) => (a.role ? ROLE_ORDER.indexOf(a.role) : ROLE_ORDER.length) - (b.role ? ROLE_ORDER.indexOf(b.role) : ROLE_ORDER.length))
   if (rivalKeys.length > 0)
     primary.push({ kind: 'rivalKeyAbsence', rival: rivalName, players: rivalKeys.slice(0, MAX_ABSENT_NAMES), count: rivalKeys.length })
@@ -897,13 +918,14 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
       primary.push({ kind: 'venueForm', home: favorite.side === 'home', tally, matches: fav.venueForm.length })
   }
 
-  // Formdaki oyuncu: eksik listesinde hiç olmayan (şüpheli de dahil), sezonda en çok gol + asist yapan.
+  // Formdaki oyuncu: eksik listesinde hiç olmayan (şüpheli de dahil), ilk 11'de görünen (inStartingEleven), sezonda en çok gol + asist yapan.
   // Numarası eşleşmeyen eksik oyuncu takım + soyadıyla dışlanır; maça çıkıp çıkmayacağı belli olmayan oyuncu gerekçe olmaz.
   const listed = f.absences?.players ?? []
   const listedIds = new Set(listed.map(p => p.playerId).filter((id): id is number => id != null))
   const listedSurnames = new Set(listed.filter(p => p.team === teamName).map(p => surnameKey(p.player)))
   const star = (fav?.keyPlayers ?? [])
     .filter(p => !listedIds.has(p.playerId) && !listedSurnames.has(surnameKey(p.name)) && p.goals + p.assists >= T.keyContributions)
+    .filter(p => inStartingEleven(f, teamName, p))
     .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
   if (star) primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
 
@@ -976,6 +998,15 @@ export function favoriteDoubtsText(d: NonNullable<ReturnType<typeof favoriteDoub
  * Form özeti açık yazılır ve sıfır olan sonuç atlanır: "2 galibiyet, 1 beraberlik, 2 mağlubiyet", "1 galibiyet, 4 mağlubiyet".
  * Formdaki oyuncu takımıyla: "Amed'de Gift Orban formda, sezonda 12 gol ve 4 asist katkısı var." (bulunma eki: turkishLocative).
  */
+// Kilit oyuncunun nedeni: lider rolü, yoksa gol + asist (eşik üstündeyse), yoksa ilk 11 oranı; hiçbiri yoksa yalnızca ad.
+function keyPlayerText(p: AbsentKeyPlayer, t: Translate): string {
+  if (p.role) return t('reasons.playerRole', { player: p.name, role: t(ROLE_KEYS[p.role]) })
+  if (p.goals + p.assists >= REASON_THRESHOLDS.keyContributions)
+    return p.assists > 0 ? t('reasons.playerContrib', { player: p.name, goals: p.goals, assists: p.assists }) : t('reasons.playerGoals', { player: p.name, n: p.goals })
+  if (p.matches > 0 && p.starts > 0) return t('reasons.playerStarts', { player: p.name, starts: p.starts, matches: p.matches })
+  return p.name
+}
+
 export function reasonText(r: ForecastReason, t: Translate): string {
   const tally = (x: FormTally) => [
     x.w > 0 ? t('reasons.tallyW', { n: x.w }) : null,
@@ -984,8 +1015,8 @@ export function reasonText(r: ForecastReason, t: Translate): string {
   ].filter(Boolean).join(', ')
   switch (r.kind) {
     case 'rivalKeyAbsence': {
-      // "J. Hübschman (en çok top kesen), T. Sobotka +1"
-      const names = r.players.map(p => p.role ? t('reasons.playerRole', { player: p.name, role: t(ROLE_KEYS[p.role]) }) : p.name).join(', ')
+      // "J. Hübschman (en çok top kesen), N. Dismas (16 maçta 15 kez ilk 11) +1": neden kilit olduğu oyuncunun yanında yazılır.
+      const names = r.players.map(p => keyPlayerText(p, t)).join(', ')
         + (r.count > r.players.length ? ` +${r.count - r.players.length}` : '')
       return t('reasons.rivalKeyAbsence', { rival: r.rival, names })
     }

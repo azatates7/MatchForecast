@@ -638,6 +638,23 @@
                   }
                 </ol>
                 }
+                @if (l.substitutes.length > 0) {
+                  <!-- Resmi maç kadrosunun yedekleri: kadroda (11 + yedek) olmayan oyuncu bu maçta oynamaz. -->
+                  <div class="lineup-bench">
+                    <h4 class="lineup-bench-title">{{ i18n.t('lineups.bench') }}</h4>
+                    <ul class="lineup-bench-list">
+                      @for (p of l.substitutes; track p.name) {
+                        <li>
+                          <span class="lineup-number">{{ p.number ?? '' }}</span>
+                          <span>{{ p.name }}</span>
+                          @if (p.position) {
+                            <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
               </div>
             }
           </div>

@@ -43,8 +43,8 @@ describe('forecastReasons', () => {
     });
 
     expect(forecastReasons(f).map(r => reasonText(r, t))).toEqual([
-      // Alan lideri (az oynasa da) rolüyle ve önce yazılır.
-      'FK Jablonec kilit oyuncularından yoksun: T. Sobotka (en çok top kesen), J. Hübschman',
+      // Alan lideri (az oynasa da) rolüyle ve önce yazılır; rolü olmayan oyuncunun neden kilit olduğu (ilk 11 sayısı) yanında yazılır.
+      'FK Jablonec kilit oyuncularından yoksun: T. Sobotka (en çok top kesen), J. Hübschman (16 maçta 14 kez ilk 11)',
       'Son 5 maçını kazandı',
       'İç sahada son 4 maçta 3 galibiyet, 1 beraberlik', // Sıfır olan sonuç yazılmaz
     ]);
@@ -64,6 +64,40 @@ describe('forecastReasons', () => {
       ],
       form: [form('Trabzonspor', 'WDWLW', { keyPlayers: [key(1, 'D. Vlahović', 15, 13, 1), key(2, 'P. Onuachu', 12, 9, 2), key(3, 'E. Visca', 14, 3, 4)] })],
     })).map(r => reasonText(r, t))).toEqual(["Trabzonspor'da E. Visca formda, sezonda 3 gol ve 4 asist katkısı var."]);
+  });
+
+  it('writes why an absent rival player is key: goals and assists, else starts', () => {
+    const f = forecast({ home: 57, draw: 25, away: 18 }, {
+      players: [
+        { team: 'FK Jablonec', player: 'N. Dismas', status: 'Injured', playerId: 30 },
+        { team: 'FK Jablonec', player: 'M. Chramosta', status: 'Injured', playerId: 31 },
+      ],
+      form: [form('FK Jablonec', 'WWWLL', { keyPlayers: [key(30, 'N. Dismas', 15), key(31, 'M. Chramosta', 8, 4, 2)] })],
+    });
+
+    expect(forecastReasons(f).map(r => reasonText(r, t))[0])
+      .toBe('FK Jablonec kilit oyuncularından yoksun: N. Dismas (16 maçta 15 kez ilk 11), M. Chramosta (4 gol, 2 asist)');
+  });
+
+  it('names the in-form player only when he is in the official, else probable, starting eleven', () => {
+    // Mbappé eksik listesinde yok ama ilk 11'de de yok (kadroya alınmadı / dinlendirildi): formdaki oyuncu sıradaki olur.
+    const keys = [key(7, 'K. Mbappé', 16, 23, 5), key(9, 'Vinícius Júnior', 15, 10, 6)];
+    const xi = (names: [number, string][]) => names.map(([playerId, name]) => ({ name, playerId }));
+    const probable = forecast({ home: 70, draw: 18, away: 12 }, {
+      players: [],
+      form: [form('Trabzonspor', 'WDWLW', { keyPlayers: keys })],
+      lineups: [{ team: 'Trabzonspor', formation: null, kind: 'Probable', players: xi([[9, 'Vinícius Júnior'], [10, 'J. Bellingham']]) }],
+    });
+    expect(forecastReasons(probable).map(r => reasonText(r, t)))
+      .toEqual(["Trabzonspor'da Vinícius Júnior formda, sezonda 10 gol ve 6 asist katkısı var."]);
+
+    // Resmi 11 muhtemelin yerine geçer: Mbappé yedekte olsa bile formdaki oyuncu sayılmaz.
+    const official = { ...probable, lineups: [{ team: 'Trabzonspor', formation: null, kind: 'Official', players: xi([[9, 'Vinícius Júnior']]), substitutes: xi([[7, 'Kylian Mbappé']]) }] } as ForecastResult;
+    expect(forecastReasons(official).map(r => r.kind === 'inFormPlayer' ? r.player : null)).toEqual(['Vinícius Júnior']);
+
+    // 11 bilinmiyorsa (lig vermiyor, basında yok) kural uygulanmaz.
+    const unknown = forecast({ home: 70, draw: 18, away: 12 }, { players: [], form: [form('Trabzonspor', 'WDWLW', { keyPlayers: keys })] });
+    expect(forecastReasons(unknown).map(r => r.kind === 'inFormPlayer' ? r.player : null)).toEqual(['K. Mbappé']);
   });
 
   it('shows nothing when no data favours the team', () => {

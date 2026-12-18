@@ -64,6 +64,9 @@ public static class ForecastPrompt
           belirgin bir fark varsa reasoning'de kısaca an. Satır yoksa motivasyon hakkında varsayım yapma.
         - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
           hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
+          "Yedekler" satırı varsa maç kadrosu ilk 11 ve yedeklerdir: ikisinde de adı olmayan oyuncu bu maçta oynamaz; onu
+          takımın gücüne sayma ve reasoning'de formda / oynayacak gibi anma. Yedekteki kilit oyuncu en fazla bir süre oynar.
+          Resmi 11 yokken şüpheli oyuncunun oynayacağını varsayma; eksik listesinde olan oyuncuyu formda diye anma.
         - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
           hesaba kat (özellikle rakibi 5 gün veya daha fazla dinlendiyse); gol beklentisini en fazla hafifçe ayarla, kadrosu
           geniş takımlarda etkiyi daha az say. Belirgin bir fark varsa ilgili reasoning'de kısaca an. Dinlenme satırı yoksa
@@ -484,6 +487,7 @@ public static class ForecastPrompt
 
     /*
      * İlk 11: "- Galatasaray (resmi, 4-2-3-1): Muslera, ..." Hiç 11 yoksa satır eklenmez; yalnızca bir takımınki varsa o yazılır.
+     * Resmi kadroda yedekler biliniyorsa takımın altına "  Yedekler: ..." satırı eklenir (maç kadrosu = ilk 11 + yedekler).
      */
     private static void AppendLineups(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamLineup>? lineups)
     {
@@ -493,7 +497,8 @@ public static class ForecastPrompt
         var lines = new[] { match.HomeTeam, match.AwayTeam }
             .Select(team => lineups.FirstOrDefault(l => l.Team == team))
             .OfType<TeamLineup>()
-            .Select(l => $"- {l.Team} ({(l.Kind == TeamLineup.Official ? "resmi" : "muhtemel")}{(l.Formation is { } f ? $", {f}" : "")}): {string.Join(", ", l.Players.Select(p => p.Name))}")
+            .Select(l => $"- {l.Team} ({(l.Kind == TeamLineup.Official ? "resmi" : "muhtemel")}{(l.Formation is { } f ? $", {f}" : "")}): {string.Join(", ", l.Players.Select(p => p.Name))}"
+                + (l.Kind == TeamLineup.Official && l.Substitutes is { Count: > 0 } bench ? $"{Environment.NewLine}  Yedekler: {string.Join(", ", bench.Select(p => p.Name))}" : ""))
             .ToList();
         if (lines.Count == 0)
             return;

@@ -2,7 +2,7 @@
   <section class="jobs-section">
     <h3 class="section-title">{{ i18n.t('phone.title') }}</h3>
     <p class="admin-hint">{{ i18n.t('phone.intro') }}</p>
-    <p class="jobs-meta">{{ s.verified && s.hint ? i18n.t('phone.current', { hint: s.hint }) : i18n.t('phone.none') }}</p>
+    <p class="jobs-meta phone-status">{{ s.verified && s.hint ? i18n.t('phone.current', { hint: s.hint }) : i18n.t('phone.none') }}</p>
 
     @if (sent(); as st) {
       <p>{{ i18n.t('phone.sent', { hint: st.hint }) }}</p>
@@ -15,7 +15,12 @@
       </div>
     } @else {
       <div class="admin-toolbar">
-        <input type="tel" autocomplete="tel" class="search security-phone" [placeholder]="i18n.t('phone.placeholder')"
+        <select class="search security-country" [attr.aria-label]="i18n.t('phone.country')" [value]="region()" (change)="region.set($any($event.target).value)">
+          @for (c of countries; track c.region) {
+            <option [value]="c.region" [selected]="c.region === region()">{{ countryLabel(c.region) }}</option>
+          }
+        </select>
+        <input type="tel" autocomplete="tel-national" class="search security-phone" [placeholder]="i18n.t('phone.placeholder')"
           [attr.aria-label]="i18n.t('phone.number')" [value]="phone()" (input)="phone.set($any($event.target).value)" />
         <button type="button" class="cache-btn" (click)="send()" [disabled]="action().busy">{{ i18n.t(s.verified ? 'phone.change' : 'phone.add') }}</button>
       </div>

@@ -22,7 +22,9 @@ public static class ForecastSettlement
         if (forecast is null)
             return null;
 
-        var result = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, cancellationToken) ?? FromMatch(match);
+        // Ertelenen maçın satırı ("PST") kesin değildir: maç sonradan oynandıysa güncel maç bilgisi kullanılır.
+        var saved = await db.MatchResults.AsNoTracking().FirstOrDefaultAsync(r => r.FixtureId == match.Id, cancellationToken);
+        var result = saved is not null && ResultSettlementWorker.IsSettled(saved) ? saved : FromMatch(match);
 
         return result is null ? null : Build(forecast, result);
     }

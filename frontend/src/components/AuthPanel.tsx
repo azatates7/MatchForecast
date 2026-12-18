@@ -4,7 +4,7 @@ import {
   resetPassword, startPhoneRecovery, verifyPhoneRecovery, verifyRegistration
 } from '../api'
 import type { LoginShowcase, TwoFactorChallenge } from '../types'
-import { codeValue, formatCode, isLongCode } from '../Home'
+import { codeValue, DEFAULT_PHONE_REGION, formatCode, isLongCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../Home'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
@@ -75,6 +75,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [pendingEmail, setPendingEmail] = useState('')
   // SMS ile kurtarma: girilen numara (yeni kod için) ve kodun gittiği numaranın maskeli hali.
   const [phone, setPhone] = useState('')
+  const [phoneRegion, setPhoneRegion] = useState(DEFAULT_PHONE_REGION)
   const [phoneHint, setPhoneHint] = useState('')
   const [codeExpiresAt, setCodeExpiresAt] = useState(0)
   const [clock, setClock] = useState(() => Date.now())
@@ -175,7 +176,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
 
   // SMS ile kurtarmanın 1. adımı (ve "Yeni kod gönder"): bilgiler eşleşmese de aynı yanıt gelir, kod ekranına geçilir.
   const sendPhoneCode = async (info?: string) => {
-    const sent = await startPhoneRecovery(email.trim(), phone.trim())
+    const sent = await startPhoneRecovery(email.trim(), phoneWithCountry(phoneRegion, phone))
     setPhoneHint(sent.hint)
     setCodeExpiresAt(Date.parse(sent.expiresAt))
     setClock(Date.now())
@@ -361,10 +362,18 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           )}
 
           {mode === 'phoneRecovery' && (
-            <label className="login-field">
-              <span>{t('auth.phone')}</span>
-              <input type="tel" autoComplete="tel" required placeholder={t('phone.placeholder')} value={phone} onChange={e => setPhone(e.target.value)} />
-            </label>
+            <>
+              <label className="login-field">
+                <span>{t('phone.country')}</span>
+                <select value={phoneRegion} onChange={e => setPhoneRegion(e.target.value)}>
+                  {PHONE_COUNTRIES.map(c => <option key={c.region} value={c.region}>{phoneCountryLabel(c.region, locale)}</option>)}
+                </select>
+              </label>
+              <label className="login-field">
+                <span>{t('auth.phone')}</span>
+                <input type="tel" autoComplete="tel-national" required placeholder={t('phone.placeholder')} value={phone} onChange={e => setPhone(e.target.value)} />
+              </label>
+            </>
           )}
 
           {mode === 'register' && (

@@ -64,7 +64,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /*
      * Geçmiş günün maç listesi: o gün başlayan ve tahmini kayıtlı (forecasts) maçlar, başlama saatine göre.
      * - Maç bilgisi kayıttaki tahminin "match" alanından okunur (üretim anındaki hali); skor ve durum maç sonucundan (match_results, ResultSettlementWorker) yazılır.
-     * - Sonucu henüz yazılmamış maç için fikstür (önbellekli) sorulur; alınamazsa kayıttaki hali kalır (fail-open).
+     * - Sonucu henüz yazılmamış ya da ertelenmiş ("PST") maç için fikstür (önbellekli) sorulur; alınamazsa kayıttaki hali kalır (fail-open).
      */
     private async Task<IReadOnlyList<MatchSummary>> AnalyzedOnDayAsync(DateOnly day, AppDbContext db, CancellationToken cancellationToken)
     {
@@ -86,7 +86,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             if (SavedMatch(row.ResultJson) is not { } match)
                 continue;
 
-            if (results.TryGetValue(row.FixtureId, out var result))
+            // Ertelenen maçın satırı ("PST") kesin değildir: maç yeni tarihte oynanıyor / oynandıysa güncel durum fikstürden alınır.
+            if (results.TryGetValue(row.FixtureId, out var result) && ResultSettlementWorker.IsSettled(result))
             {
                 match = match with
                 {

@@ -40,31 +40,50 @@ public sealed class PhoneVerificationService(
     // ---------- Numara biçimi ----------
 
     /// <summary>
-    /// Türkiye cep numarasını E.164 biçimine çevirir ("0532 123 45 67", "5321234567", "+90 532…" → "+905321234567").
-    /// Cep numarası değilse null.
+    /// Numarayı E.164 biçimine çevirir; yönetici Türkiye dışında da olabilir.
+    /// Ülke kodlu yazım ("+44 7700 900123", "0044…") her ülke için kabul edilir: ülke kodu dahil 8–15 hane, ilk hane 0 olamaz.
+    /// Ülke kodsuz yazım Türkiye numarası sayılır ("0532 123 45 67", "5321234567" → "+905321234567").
+    /// Türkiye (+90) numarasında yalnızca cep (5XX) kabul edilir; ülke kodundan sonra yazılan yurt içi 0 atılır ("+90 0532…").
+    /// Geçersizse null.
     /// </summary>
     /// <param name="input">Kullanıcının yazdığı numara</param>
     /// <returns>E.164 numara ya da null</returns>
     public static string? Normalize(string? input)
     {
-        var digits = new string((input ?? "").Where(char.IsAsciiDigit).ToArray());
+        var text = (input ?? "").Trim();
+        var digits = new string(text.Where(char.IsAsciiDigit).ToArray());
+        var international = text.StartsWith('+') || digits.StartsWith("00", StringComparison.Ordinal);
         if (digits.StartsWith("00", StringComparison.Ordinal))
             digits = digits[2..];
 
-        if (digits.Length == 11 && digits[0] == '0')
-            digits = "9" + digits;
-        else if (digits.Length == 10)
-            digits = "90" + digits;
+        if (!international)
+        {
+            if (digits.Length == 11 && digits[0] == '0')
+                digits = "9" + digits;
+            else if (digits.Length == 10)
+                digits = "90" + digits;
+            else
+                return null;
+        }
 
-        return digits.Length == 12 && digits.StartsWith("905", StringComparison.Ordinal) ? "+" + digits : null;
+        if (digits.StartsWith("900", StringComparison.Ordinal))
+            digits = "90" + digits[3..];
+
+        if (digits.StartsWith("90", StringComparison.Ordinal))
+            return digits.Length == 12 && digits[2] == '5' ? "+" + digits : null;
+
+        return digits.Length is >= 8 and <= 15 && digits[0] != '0' ? "+" + digits : null;
     }
 
     /// <summary>
-    /// Maskeli gösterim: "+905321234567" → "+90 5** *** ** 67".
+    /// Maskeli gösterim: "+905321234567" → "+90 5** *** ** 67"; diğer ülkelerde ilk 3 ve son 2 hane görünür ("+447700900123" → "+447 ******* 23").
     /// </summary>
     /// <param name="e164">E.164 numara (Normalize sonucu)</param>
     /// <returns>Maskeli numara</returns>
-    public static string Hint(string e164) => $"+90 {e164[3]}** *** ** {e164[^2..]}";
+    public static string Hint(string e164) =>
+        e164.StartsWith("+90", StringComparison.Ordinal)
+            ? $"+90 {e164[3]}** *** ** {e164[^2..]}"
+            : $"{e164[..4]} {new string('*', e164.Length - 6)} {e164[^2..]}";
 
     /// <summary>
     /// users.telephone ve phone_verifications.phone_hash biçimi: HMAC-SHA256 (hex, küçük harf).
@@ -316,7 +335,8 @@ public sealed class PhoneVerificationService(
         : $"{code} Maç Analiz doğrulama kodun. {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} dakika geçerli. Kimseyle paylaşma.";
 
     public static string InvalidPhoneMessage =>
-        Lang.T("Geçerli bir Türkiye cep telefonu girin (ör. 0532 123 45 67).", "Enter a valid Turkish mobile number (e.g. 0532 123 45 67).");
+        Lang.T("Geçerli bir cep telefonu girin: ülke kodunu seçip numarayı yazın (ör. +90 532 123 45 67, +44 7700 900123).",
+            "Enter a valid mobile number: choose the country code and type the number (e.g. +90 532 123 45 67, +44 7700 900123).");
 
     private static string ExpiredMessage =>
         Lang.T("Kodun süresi doldu ya da kod istenmedi. Yeni kod isteyin.", "The code has expired or was not requested. Request a new code.");

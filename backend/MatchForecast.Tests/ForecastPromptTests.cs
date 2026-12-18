@@ -23,6 +23,23 @@ public class ForecastPromptTests
     }
 
     [Fact]
+    public void BuildUser_WritesOfficialSubstitutes_UnderStartingEleven()
+    {
+        // Maç kadrosu = resmi 11 + yedekler; yedek satırı yalnızca resmi kadroda yazılır.
+        var xi = Enumerable.Range(1, 11).Select(i => new LineupPlayer($"Oyuncu {i}")).ToList();
+        var lineups = new[]
+        {
+            new TeamLineup("Galatasaray", "4-2-3-1", xi, TeamLineup.Official, Substitutes: [new LineupPlayer("Yedek A"), new LineupPlayer("Yedek B")]),
+            new TeamLineup("Fenerbahce", null, xi, TeamLineup.Official)
+        };
+
+        var lines = Lines(ForecastPrompt.BuildUser(Match, officialLineups: lineups));
+
+        Assert.Contains("Yedekler: Yedek A, Yedek B", lines);
+        Assert.Single(lines, l => l.StartsWith("Yedekler:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void BuildUser_ListsAbsencesPerTeam_WithStatus()
     {
         var report = new AbsenceReport(AbsenceReport.Ready,

@@ -171,6 +171,32 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task SettleAsync_UpdatesPostponedMatch_WhenItIsPlayedLater()
+    {
+        // Ertelenen maç ("PST") kesin sonuç değildir: tekrar sorulur, oynanınca aynı satır skorla güncellenir, işlem kaydındaki "PST" de skora döner.
+        var now = new DateTime(2026, 12, 17, 23, 0, 0);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        db.Forecasts.AddRange(Record(1, now.AddDays(-2)), Record(2, now.AddDays(-2)));
+        db.MatchResults.AddRange(
+            new MatchResult { FixtureId = 1, Status = "PST" },
+            new MatchResult { FixtureId = 2, Status = "PST" });
+        db.ForecastRequests.Add(new ForecastRequest { UniqueId = Guid.CreateVersion7(), FixtureId = 1, InitiatedBy = "azat", RequestedAt = now, MatchStartDate = now, MatchResultScore = "PST" });
+        await db.SaveChangesAsync();
+        var provider = new FakeResultProvider(
+            new FixtureResult(1, "FT", 2, 1, 1, 0),
+            new FixtureResult(2, "PST", null, null, null, null));
+
+        var (requested, saved) = await ResultSettlementWorker.SettleAsync(db, provider, new AccuracyOptions(), now, CancellationToken.None);
+
+        Assert.Equal((2, 1), (requested, saved));
+        var played = await db.MatchResults.SingleAsync(r => r.FixtureId == 1);
+        Assert.Equal(("FT", 2, 1), (played.Status, played.HomeGoals, played.AwayGoals));
+        Assert.Equal("PST", (await db.MatchResults.SingleAsync(r => r.FixtureId == 2)).Status);
+        Assert.Equal("2-1", (await db.ForecastRequests.SingleAsync()).MatchResultScore);
+    }
+
+    [Fact]
     public async Task SettleAsync_FillsResultScore_OnForecastRequests()
     {
         // İşlem kayıtlarına maç sonucu yazılır: biten maçta "ev-dep", ertelenende durum kodu, canlıda boş kalır.

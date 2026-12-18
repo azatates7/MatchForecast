@@ -11,7 +11,7 @@ import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
 import { ThemeToggle } from './theme-toggle';
 import { ForecastSettlement } from '../core/forecast-settlement';
-import { codeValue, formatCode, isLongCode } from '../core/home';
+import { codeValue, DEFAULT_PHONE_REGION, formatCode, isLongCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
 
 type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor' | 'phoneRecovery' | 'phoneCode';
 
@@ -86,6 +86,9 @@ export class AuthPanel implements OnInit {
   protected readonly pendingEmail = signal('');
   // SMS ile kurtarma: girilen numara (yeni kod için) ve kodun gittiği numaranın maskeli hali.
   protected readonly phone = signal('');
+  protected readonly phoneRegion = signal(DEFAULT_PHONE_REGION);
+  protected readonly phoneCountries = PHONE_COUNTRIES;
+  protected readonly phoneCountryLabel = (region: string) => phoneCountryLabel(region, this.i18n.locale());
   protected readonly phoneHint = signal('');
   private readonly codeExpiresAt = signal(0);
   private readonly clock = signal(Date.now());
@@ -170,7 +173,7 @@ export class AuthPanel implements OnInit {
 
   // SMS ile kurtarmanın 1. adımı (ve "Yeni kod gönder"): bilgiler eşleşmese de aynı yanıt gelir, kod ekranına geçilir.
   private async sendPhoneCode(info?: string) {
-    const sent = await startPhoneRecovery(this.email().trim(), this.phone().trim());
+    const sent = await startPhoneRecovery(this.email().trim(), phoneWithCountry(this.phoneRegion(), this.phone()));
     this.phoneHint.set(sent.hint);
     this.codeExpiresAt.set(Date.parse(sent.expiresAt));
     this.clock.set(Date.now());

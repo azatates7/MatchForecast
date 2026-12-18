@@ -1,13 +1,13 @@
 import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { ApiError, getPhone, startPhoneChange, verifyPhoneChange } from '../core/api';
-import { codeValue, formatCode } from '../core/home';
+import { codeValue, DEFAULT_PHONE_REGION, formatCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
 import type { PhoneCodeSent, PhoneStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
  * Güvenlik sekmesi → Kurtarma telefonu: yönetici kendi numarasını ekler / değiştirir (SMS koduyla doğrulanınca kaydedilir; silme yok).
- * Numara sunucuda yalnızca hash olarak tutulur; ekranda maskeli hali görünür. Yönetici değilse (API 403) bölüm hiç gösterilmez.
+ * Ülke kodu listeden seçilir (varsayılan Türkiye) ya da numara "+" ile ülke koduyla yazılır. Numara sunucuda yalnızca hash olarak tutulur; ekranda maskeli hali görünür. Yönetici değilse (API 403) bölüm hiç gösterilmez.
  * React karşılığı: frontend/src/components/admin/PhoneSection.tsx
  */
 @Component({
@@ -20,6 +20,9 @@ export class PhoneSection implements OnInit {
   protected readonly status = signal<PhoneStatus | null>(null);
   protected readonly hidden = signal(false);
   protected readonly phone = signal('');
+  protected readonly region = signal(DEFAULT_PHONE_REGION);
+  protected readonly countries = PHONE_COUNTRIES;
+  protected readonly countryLabel = (region: string) => phoneCountryLabel(region, this.i18n.locale());
   protected readonly sent = signal<PhoneCodeSent | null>(null);
   protected readonly code = signal('');
   protected readonly action = signal<ActionState>(idle());
@@ -47,7 +50,7 @@ export class PhoneSection implements OnInit {
   protected send() {
     runAction(this.action, async () => {
       if (!this.phone().trim()) throw new Error(this.i18n.t('phone.numberRequired'));
-      this.sent.set(await startPhoneChange(this.phone().trim()));
+      this.sent.set(await startPhoneChange(phoneWithCountry(this.region(), this.phone())));
       this.code.set('');
     });
   }

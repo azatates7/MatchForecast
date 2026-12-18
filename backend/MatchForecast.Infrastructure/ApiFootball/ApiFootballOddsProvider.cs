@@ -116,11 +116,11 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Tek maç önbellek süresi: bitmişse normal süre; canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
+     * Tek maç önbellek süresi: bitmişse normal süre (ertelenen "PST" hariç: yeni tarih / durum gecikmeden görünsün diye başlamamış maç gibi tutulur); canlıysa ya da başlama saati geçmiş ama hâlâ başlamamış görünüyorsa 1 dk (durum / skor eskimesin); başlamadıysa başlama saatine kadar (en az 1 dk, en çok normal süre). Önceden tüm durumlar normal süreyle tutuluyordu: maç öncesi alınan "NS" kopyası maç başladıktan / bittikten sonra da dönebiliyordu.
      */
     public TimeSpan MatchCacheTtl(MatchSummary match, DateTimeOffset now)
     {
-        if (MatchStatus.IsFinished(match.Status))
+        if (MatchStatus.IsFinished(match.Status) && !string.Equals(match.Status, "PST", StringComparison.OrdinalIgnoreCase))
             return CacheTtl;
 
         var untilKickoff = match.Kickoff - now;
@@ -328,8 +328,8 @@ public sealed class ApiFootballOddsProvider(
         return result;
     }
 
-    // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } } }.
-    // 11 oyuncusu olmayan (eksik/bozuk) kadro atlanır. Fotoğraf API'nin oyuncu görseli adresinden kurulur.
+    // response[] { team { name }, coach { name }, formation, startXI[] { player { id, name, number, pos } }, substitutes[] (aynı biçim) }.
+    // 11 oyuncusu olmayan (eksik/bozuk) kadro atlanır. Yedekler yoksa ya da boşsa null. Fotoğraf API'nin oyuncu görseli adresinden kurulur.
     public static List<TeamLineup> ParseLineups(JsonElement root)
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
@@ -342,27 +342,32 @@ public sealed class ApiFootballOddsProvider(
             if (string.IsNullOrWhiteSpace(team) || !t.TryGetProperty("startXI", out var xi) || xi.ValueKind != JsonValueKind.Array)
                 continue;
 
-            var players = xi.EnumerateArray()
-                .Select(x => x.TryGetProperty("player", out var p) && p.ValueKind == JsonValueKind.Object ? p : default)
-                .Where(p => p.ValueKind == JsonValueKind.Object && OptionalString(p, "name") is { Length: > 0 })
-                .Select(p =>
-                {
-                    var id = OptionalInt(p, "id");
-
-                    return new LineupPlayer(OptionalString(p, "name")!.Trim(), OptionalInt(p, "number"), LineupPosition(OptionalString(p, "pos")),
-                        id, id is { } i ? $"https://media.api-sports.io/football/players/{i}.png" : null);
-                })
-                .ToList();
+            var players = LineupPlayers(xi);
             if (players.Count != 11)
                 continue;
 
+            var substitutes = t.TryGetProperty("substitutes", out var bench) && bench.ValueKind == JsonValueKind.Array ? LineupPlayers(bench) : [];
             var coach = t.TryGetProperty("coach", out var c) && c.ValueKind == JsonValueKind.Object ? OptionalString(c, "name")?.Trim() : null;
             result.Add(new TeamLineup(team.Trim(), OptionalString(t, "formation")?.Trim(), players, TeamLineup.Official,
-                string.IsNullOrEmpty(coach) ? null : coach));
+                string.IsNullOrEmpty(coach) ? null : coach, substitutes.Count > 0 ? substitutes : null));
         }
 
         return result;
     }
+
+    // startXI / substitutes dizisi: [{ player { id, name, number, pos } }]; adı olmayan atlanır.
+    private static List<LineupPlayer> LineupPlayers(JsonElement items) =>
+        items.EnumerateArray()
+            .Select(x => x.TryGetProperty("player", out var p) && p.ValueKind == JsonValueKind.Object ? p : default)
+            .Where(p => p.ValueKind == JsonValueKind.Object && OptionalString(p, "name") is { Length: > 0 })
+            .Select(p =>
+            {
+                var id = OptionalInt(p, "id");
+
+                return new LineupPlayer(OptionalString(p, "name")!.Trim(), OptionalInt(p, "number"), LineupPosition(OptionalString(p, "pos")),
+                    id, id is { } i ? $"https://media.api-sports.io/football/players/{i}.png" : null);
+            })
+            .ToList();
 
     private static string? LineupPosition(string? pos) => pos?.Trim().ToUpperInvariant() switch
     {

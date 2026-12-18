@@ -120,7 +120,8 @@ public class MatchDetailsTests
             $$"""{ "player": { "id": {{100 + i}}, "name": "Oyuncu {{i}}", "number": {{i}}, "pos": "{{(i == 1 ? "G" : i <= 5 ? "D" : i <= 9 ? "M" : "F")}}" } }"""));
         using var doc = JsonDocument.Parse($$"""
             { "response": [
-              { "team": { "name": "Galatasaray" }, "coach": { "name": "O. Buruk" }, "formation": "4-4-2", "startXI": [ {{eleven}} ] },
+              { "team": { "name": "Galatasaray" }, "coach": { "name": "O. Buruk" }, "formation": "4-4-2", "startXI": [ {{eleven}} ],
+                "substitutes": [ { "player": { "id": 201, "name": "Yedek 1", "number": 12, "pos": "G" } }, { "player": { "id": 202, "name": "Yedek 2", "number": 17, "pos": "F" } } ] },
               { "team": { "name": "Fenerbahce" }, "formation": "4-2-3-1", "startXI": [ { "player": { "id": 1, "name": "Tek" } } ] } ] }
             """);
 
@@ -131,6 +132,8 @@ public class MatchDetailsTests
         Assert.Equal((SquadPlayer.Goalkeeper, 1, "https://media.api-sports.io/football/players/101.png"),
             (lineup.Players[0].Position, lineup.Players[0].Number, lineup.Players[0].Photo));
         Assert.Equal(SquadPlayer.Attacker, lineup.Players[10].Position);
+        Assert.Equal(new[] { "Yedek 1", "Yedek 2" }, lineup.Substitutes!.Select(p => p.Name));
+        Assert.Equal((SquadPlayer.Attacker, 17), (lineup.Substitutes![1].Position, lineup.Substitutes[1].Number));
     }
 
     // ---- Muhtemel 11 (Gemini araması) ----

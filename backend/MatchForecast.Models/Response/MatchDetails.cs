@@ -15,8 +15,11 @@ public sealed record MatchCoaches(string? Home, string? Away);
  * - Kind "Official": API-Football /fixtures/lineups (resmi kadro, maçtan ~20-40 dk önce açıklanır).
  * - Kind "Probable": eksik oyuncu aramasıyla aynı Gemini aramasında basının muhtemel 11'i (ek arama yok). Kesin değildir.
  * Formation: ör. "4-2-3-1"; bilinmiyorsa null. Coach: resmi kadroda açıklanan teknik direktör; muhtemel 11'de null.
+ * Substitutes: resmi maç kadrosundaki yedekler (API-Football "substitutes"); muhtemel 11'de ya da API yedek vermediyse null.
+ * Resmi kadroda (ilk 11 + yedekler) adı olmayan oyuncu o maçta oynamaz.
  */
-public sealed record TeamLineup(string Team, string? Formation, IReadOnlyList<LineupPlayer> Players, string Kind, string? Coach = null)
+public sealed record TeamLineup(string Team, string? Formation, IReadOnlyList<LineupPlayer> Players, string Kind, string? Coach = null,
+    IReadOnlyList<LineupPlayer>? Substitutes = null)
 {
     public const string Official = "Official";
     public const string Probable = "Probable";

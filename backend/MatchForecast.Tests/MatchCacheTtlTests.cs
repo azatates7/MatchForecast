@@ -27,6 +27,7 @@ public class MatchCacheTtlTests
     [InlineData("NS", -30, 1)]    // Başlama saati geçti, hâlâ NS: 1 dk
     [InlineData("2H", -70, 1)]    // canlı: 1 dk
     [InlineData("FT", -120, 30)]  // bitti: normal süre
+    [InlineData("PST", -120, 1)]  // Ertelendi: yeni tarih / durum gecikmeden görünsün, 1 dk
     public void MatchCacheTtl_FollowsMatchState(string status, int minutesToKickoff, int expectedMinutes)
     {
         var ttl = Provider().MatchCacheTtl(Match(status, Now.AddMinutes(minutesToKickoff)), Now);

@@ -86,10 +86,18 @@
 
       @if (mode() === 'phoneRecovery') {
         <label class="login-field">
+          <span>{{ i18n.t('phone.country') }}</span>
+          <select [value]="phoneRegion()" (change)="phoneRegion.set($any($event.target).value)">
+            @for (c of phoneCountries; track c.region) {
+              <option [value]="c.region" [selected]="c.region === phoneRegion()">{{ phoneCountryLabel(c.region) }}</option>
+            }
+          </select>
+        </label>
+        <label class="login-field">
           <span>{{ i18n.t('auth.phone') }}</span>
           <input
             type="tel"
-            autocomplete="tel"
+            autocomplete="tel-national"
             required
             [placeholder]="i18n.t('phone.placeholder')"
             [value]="phone()"

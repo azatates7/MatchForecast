@@ -281,6 +281,48 @@ export const codeValue = (formatted: string) => formatted.replace(/[^0-9A-Z]/gi,
 
 export const isLongCode = (formatted: string) => codeValue(formatted).length > 6
 
+/*
+ * Kurtarma telefonu için ülke kodları (ISO bölge kodu → arama kodu). Ülke adı dile göre Intl.DisplayNames ile yazılır; Türkiye varsayılandır.
+ * Listede olmayan ülke için numara "+" ile ülke koduyla yazılabilir: o zaman seçili ülke kodu yok sayılır.
+ */
+export const PHONE_COUNTRIES: { region: string; dial: string }[] = [
+  { region: 'TR', dial: '90' }, { region: 'DE', dial: '49' }, { region: 'GB', dial: '44' }, { region: 'NL', dial: '31' },
+  { region: 'FR', dial: '33' }, { region: 'BE', dial: '32' }, { region: 'AT', dial: '43' }, { region: 'CH', dial: '41' },
+  { region: 'IT', dial: '39' }, { region: 'ES', dial: '34' }, { region: 'SE', dial: '46' }, { region: 'NO', dial: '47' },
+  { region: 'DK', dial: '45' }, { region: 'IE', dial: '353' }, { region: 'GR', dial: '30' }, { region: 'BG', dial: '359' },
+  { region: 'CY', dial: '357' }, { region: 'AZ', dial: '994' }, { region: 'GE', dial: '995' }, { region: 'AE', dial: '971' },
+  { region: 'QA', dial: '974' }, { region: 'SA', dial: '966' }, { region: 'US', dial: '1' }, { region: 'CA', dial: '1' }
+]
+
+export const DEFAULT_PHONE_REGION = 'TR'
+
+/** Seçim listesindeki metin: "Türkiye (+90)" / "Germany (+49)"; ülke adı alınamazsa bölge kodu yazılır. */
+export function phoneCountryLabel(region: string, locale: string): string {
+  const country = PHONE_COUNTRIES.find(c => c.region === region)
+  let name = region
+  try {
+    name = new Intl.DisplayNames([locale], { type: 'region' }).of(region) ?? region
+  } catch {
+    // Eski tarayıcı: bölge kodu kalır.
+  }
+
+  return `${name} (+${country?.dial ?? ''})`
+}
+
+/**
+ * API'ye giden numara: "+" ya da "00" ile yazılmışsa olduğu gibi, değilse seçili ülkenin koduyla birleştirilir.
+ * Yurt içi baştaki 0 atılır ("0532 123 45 67" + Türkiye → "+90 532 123 45 67"); boşsa boş metin.
+ */
+export function phoneWithCountry(region: string, number: string): string {
+  const text = number.trim()
+  if (!text || text.startsWith('+') || text.replace(/\D/g, '').startsWith('00'))
+    return text
+
+  const dial = PHONE_COUNTRIES.find(c => c.region === region)?.dial ?? '90'
+
+  return `+${dial} ${text.replace(/^[\s(]*0+/, '')}`
+}
+
 /** "aşırı soğuk, sert rüzgâr" → "Aşırı Soğuk, Sert Rüzgâr" (uyarı rozetinde başlık yazımı; Türkçede i → İ). */
 export const titleCase = (text: string, locale: string) =>
   text.replace(/(^|[\s,(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase(locale))

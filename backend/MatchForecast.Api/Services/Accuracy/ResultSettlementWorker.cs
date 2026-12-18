@@ -14,6 +14,7 @@ namespace MatchForecast.Api.Services.Accuracy;
  * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı, "NS") kaydedilmez, sonraki turda tekrar sorulur.
+ * - Ertelenen maç ("PST") kesin sonuç değildir: maç yeni tarihte oynanabilir. Bu satır Accuracy:LookbackDays içinde tekrar sorulur; maç oynanınca (ya da iptal edilince) aynı satır güncellenir.
  * - Fail-open: API-Football hatası (kota vb.) loglanır, tur atlanır; uygulamanın geri kalanı etkilenmez.
  * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) ve giriş ekranı özeti (CacheKeys.LoginShowcase) silinir; "Son sonuçlar" 1 saat beklemez.
  * - API-Football anahtarı yoksa (testler, yerel geliştirme) hiçbir şey yapılmaz.
@@ -31,6 +32,18 @@ public sealed class ResultSettlementWorker(
 
     private static readonly HashSet<string> Final = new(StringComparer.OrdinalIgnoreCase) { "FT", "AET", "PEN" };
     private static readonly HashSet<string> Void = new(StringComparer.OrdinalIgnoreCase) { "PST", "CANC", "ABD", "AWD", "WO" };
+
+    /// <summary>
+    /// Ertelendi: maç yeni bir tarihte oynanabilir, sonuç kesin değildir.
+    /// </summary>
+    public const string Postponed = "PST";
+
+    /// <summary>
+    /// Kayıtlı sonuç kesin mi: ertelenen maçın satırı ("PST") kesin değildir, maç sonradan oynanabilir.
+    /// </summary>
+    /// <param name="result">Kayıtlı maç sonucu.</param>
+    /// <returns>Kesinse true; ertelenmişse false.</returns>
+    public static bool IsSettled(MatchResult result) => !string.Equals(result.Status, Postponed, StringComparison.OrdinalIgnoreCase);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -93,7 +106,7 @@ public sealed class ResultSettlementWorker(
 
         var pending = await db.Forecasts.AsNoTracking()
             .Where(f => f.Kickoff <= settleBefore && f.Kickoff >= lookbackFrom)
-            .Where(f => !db.MatchResults.Any(r => r.FixtureId == f.FixtureId))
+            .Where(f => !db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.Status != Postponed))
             .OrderBy(f => f.Kickoff)
             .Select(f => f.FixtureId)
             .Take(take)
@@ -102,6 +115,9 @@ public sealed class ResultSettlementWorker(
         var saved = 0;
         foreach (var batch in pending.Chunk(ApiFootballResultProvider.MaxIdsPerRequest))
         {
+            var postponed = await db.MatchResults.Where(r => batch.Contains(r.FixtureId) && r.Status == Postponed)
+                .ToDictionaryAsync(r => r.FixtureId, cancellationToken);
+            var changed = new Dictionary<int, MatchResult>();
             var results = await provider.GetResultsAsync(batch, cancellationToken);
             foreach (var r in results.Where(r => batch.Contains(r.FixtureId)))
             {
@@ -109,31 +125,38 @@ public sealed class ResultSettlementWorker(
                 if (!final && !Void.Contains(r.Status))
                     continue;
 
-                db.MatchResults.Add(new MatchResult
+                // Ertelenen maç hâlâ ertelenmiş görünüyor: satır zaten var, değişiklik yok.
+                if (postponed.TryGetValue(r.FixtureId, out var row) && string.Equals(r.Status, Postponed, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (row is null)
                 {
-                    FixtureId = r.FixtureId,
-                    Status = r.Status,
-                    HomeGoals = final ? r.HomeGoals : null,
-                    AwayGoals = final ? r.AwayGoals : null,
-                    HalfTimeHomeGoals = final ? r.HalfTimeHomeGoals : null,
-                    HalfTimeAwayGoals = final ? r.HalfTimeAwayGoals : null,
-                    HomeYellowCards = final ? r.HomeYellowCards : null,
-                    AwayYellowCards = final ? r.AwayYellowCards : null,
-                    CreatedAt = now
-                });
+                    row = new MatchResult { FixtureId = r.FixtureId };
+                    db.MatchResults.Add(row);
+                }
+
+                row.Status = r.Status;
+                row.HomeGoals = final ? r.HomeGoals : null;
+                row.AwayGoals = final ? r.AwayGoals : null;
+                row.HalfTimeHomeGoals = final ? r.HalfTimeHomeGoals : null;
+                row.HalfTimeAwayGoals = final ? r.HalfTimeAwayGoals : null;
+                row.HomeYellowCards = final ? r.HomeYellowCards : null;
+                row.AwayYellowCards = final ? r.AwayYellowCards : null;
+                row.CreatedAt = now;
+                changed[r.FixtureId] = row;
                 saved++;
             }
 
-            // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu.
+            // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu. Ertelenip sonradan oynanan maçta "PST" yerine skor yazılır.
             // Toplu güncelleme yerine yükle-değiştir: testlerdeki InMemory sağlayıcı ExecuteUpdate desteklemez; maç başına satır sayısı (üretim sayısı) küçüktür.
-            var settled = db.ChangeTracker.Entries<MatchResult>().Where(e => e.State == EntityState.Added).Select(e => e.Entity)
-                .ToDictionary(x => x.FixtureId);
-            if (settled.Count > 0)
+            if (changed.Count > 0)
             {
-                var ids = settled.Keys.ToList();
-                var requests = await db.ForecastRequests.Where(x => ids.Contains(x.FixtureId) && x.MatchResultScore == null).ToListAsync(cancellationToken);
+                var ids = changed.Keys.ToList();
+                var requests = await db.ForecastRequests
+                    .Where(x => ids.Contains(x.FixtureId) && (x.MatchResultScore == null || x.MatchResultScore == Postponed))
+                    .ToListAsync(cancellationToken);
                 foreach (var request in requests)
-                    request.MatchResultScore = ForecastStore.ResultScore(settled[request.FixtureId]);
+                    request.MatchResultScore = ForecastStore.ResultScore(changed[request.FixtureId]);
             }
 
             // Her istekten sonra kaydedilir: sonraki istek kotaya takılırsa alınan sonuçlar kaybolmasın.

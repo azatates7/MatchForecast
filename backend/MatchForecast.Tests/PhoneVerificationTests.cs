@@ -28,13 +28,27 @@ public class PhoneVerificationTests(WebApplicationFactory<Program> factory) : IC
     [InlineData("00905321234567", "+905321234567")]
     [InlineData("0212 123 45 67", null)]
     [InlineData("12345", null)]
-    [InlineData("+44 7700 900123", null)]
-    public void Normalize_AcceptsOnlyTurkishMobileNumbers(string input, string? expected) =>
+    [InlineData("+90 0532 123 45 67", "+905321234567")]
+    [InlineData("+90 212 123 45 67", null)]
+    [InlineData("+44 7700 900123", "+447700900123")]
+    [InlineData("0049 151 23456789", "+4915123456789")]
+    [InlineData("+1 (415) 555-2671", "+14155552671")]
+    [InlineData("+0 123 456 789", null)]
+    [InlineData("+44 12", null)]
+    public void Normalize_AcceptsTurkishMobile_AndInternationalNumbers(string input, string? expected) =>
         Assert.Equal(expected, PhoneVerificationService.Normalize(input));
 
-    [Fact]
-    public void Hint_MasksAllButOperatorPrefixAndLastTwoDigits() =>
-        Assert.Equal("+90 5** *** ** 67", PhoneVerificationService.Hint(Phone));
+    [Theory]
+    [InlineData(Phone, "+90 5** *** ** 67")]
+    [InlineData("+447700900123", "+447 ******* 23")]
+    public void Hint_MasksAllButPrefixAndLastTwoDigits(string e164, string expected) =>
+        Assert.Equal(expected, PhoneVerificationService.Hint(e164));
+
+    [Theory]
+    [InlineData(Phone, "5321234567")]
+    [InlineData("+447700900123", "00447700900123")]
+    public void NetgsmNumber_UsesDomesticFormForTurkey_AndInternationalPrefixOtherwise(string e164, string expected) =>
+        Assert.Equal(expected, NetgsmSmsSender.NetgsmNumber(e164));
 
     [Fact]
     public async Task Admin_AddsPhone_OnlyAfterSmsCode_AndOnlyHashIsStored()

@@ -8,7 +8,8 @@ namespace MatchForecast.Infrastructure.Sms;
 /*
  * Netgsm REST v2 ile SMS: POST sms/rest/v2/send, Basic auth (UserCode:Password), gövde { msgheader, encoding, messages: [{ msg, no }] }.
  * - Başarılı cevapta "code" "00"dır; diğer kodlar (yetki, başlık, bakiye) hata sayılır ve kodla birlikte exception fırlatılır.
- * - Numara Netgsm'in yurt içi biçimine çevrilir: "+905321234567" → "5321234567".
+ * - Türkiye numarası Netgsm'in yurt içi biçimine çevrilir: "+905321234567" → "5321234567".
+ * - Yurt dışı numara "00" + ülke kodu ile gönderilir: "+447700900123" → "00447700900123". Netgsm hesabında yurt dışı SMS gönderimi açık olmalıdır; kapalıysa Netgsm hata kodu döner ve exception fırlatılır.
  * - encoding TR: mesajdaki Türkçe karakterler bozulmasın.
  * - Enabled=false iken gönderim yapılmaz, InvalidOperationException fırlatılır.
  */
@@ -31,7 +32,7 @@ public sealed class NetgsmSmsSender(HttpClient http, IOptions<SmsOptions> option
         {
             msgheader = o.Header,
             encoding = "TR",
-            messages = new[] { new { msg = message, no = phone.StartsWith("+90", StringComparison.Ordinal) ? phone[3..] : phone.TrimStart('+') } }
+            messages = new[] { new { msg = message, no = NetgsmNumber(phone) } }
         };
         using var response = await http.PostAsJsonAsync("sms/rest/v2/send", body, cancellationToken);
         var text = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -53,4 +54,12 @@ public sealed class NetgsmSmsSender(HttpClient http, IOptions<SmsOptions> option
         if (code != "00")
             throw new HttpRequestException($"Netgsm rejected the SMS (code {code ?? "?"}): {text}");
     }
+
+    /// <summary>
+    /// Netgsm numara biçimi: Türkiye yurt içi 10 hane, yurt dışı "00" + ülke kodu.
+    /// </summary>
+    /// <param name="phone">E.164 biçiminde numara</param>
+    /// <returns>Netgsm'e gönderilecek numara</returns>
+    public static string NetgsmNumber(string phone) =>
+        phone.StartsWith("+90", StringComparison.Ordinal) ? phone[3..] : "00" + phone.TrimStart('+');
 }

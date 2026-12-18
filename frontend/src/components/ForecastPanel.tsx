@@ -630,6 +630,23 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
               ))}
             </ol>
             )}
+            {l.substitutes.length > 0 && (
+              // Resmi maç kadrosunun yedekleri: kadroda (11 + yedek) olmayan oyuncu bu maçta oynamaz.
+              <div className="lineup-bench">
+                <h4 className="lineup-bench-title">{t('lineups.bench')}</h4>
+                <ul className="lineup-bench-list">
+                  {l.substitutes.map(p => (
+                    <li key={p.name}>
+                      <span className="lineup-number">{p.number ?? ''}</span>
+                      <span>{p.name}</span>
+                      {p.position && (
+                        <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         ))}
       </div>
