@@ -770,7 +770,9 @@ public sealed class ForecastService(
             }
         }
 
-        if (result.Lineups is not { Count: > 0 })
+        // Kayıtta resmi 11 yoksa ya da canlı / bitmiş maçta yedekleri eksikse (yedekler ayrıştırılmadan önce kaydedilmiş) güncel resmi kadro alınır.
+        var started = MatchStatus.IsLive(result.Match.Status) || MatchStatus.IsFinished(result.Match.Status);
+        if (result.Lineups is not { Count: > 0 } || (started && result.Lineups.Any(l => l.Kind == TeamLineup.Official && l.Substitutes is null)))
         {
             var lineups = await GetOfficialLineupsAsync(result.Match, now, cancellationToken);
             if (lineups.Count > 0)
@@ -801,16 +803,19 @@ public sealed class ForecastService(
         return result;
     }
 
-    // Resmi 11 yalnızca maça PreMatchMinutes kala ve maçtan en fazla 3 saat sonrasına kadar sorulur (öncesinde açıklanmaz).
+    // Resmi 11 maça PreMatchMinutes kala sorulur (öncesinde açıklanmaz); bitmiş maçta her zaman (uzun önbellekli kayıttan, ilk 11 ve yedeklerle). Bitmemiş maçta başlama saatinden 3 saat sonrası sorulmaz.
     private async Task<IReadOnlyList<TeamLineup>> GetOfficialLineupsAsync(MatchSummary match, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var finished = MatchStatus.IsFinished(match.Status);
         var untilKickoff = match.Kickoff - now;
-        if (untilKickoff > TimeSpan.FromMinutes(Math.Max(1, forecastOptions.Value.PreMatchMinutes)) || untilKickoff < TimeSpan.FromHours(-3))
+        if (!finished && (untilKickoff > TimeSpan.FromMinutes(Math.Max(1, forecastOptions.Value.PreMatchMinutes)) || untilKickoff < TimeSpan.FromHours(-3)))
             return [];
 
         try
         {
-            return await odds.GetLineupsAsync(match.Id, cancellationToken) ?? [];
+            return (finished
+                ? await odds.GetFinishedLineupsAsync(match.Id, cancellationToken)
+                : await odds.GetLineupsAsync(match.Id, cancellationToken)) ?? [];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

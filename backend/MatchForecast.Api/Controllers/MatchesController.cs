@@ -330,6 +330,23 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         return Ok(await odds.GetEventsAsync(match, cancellationToken));
     }
 
+    // Canlı veya bitmiş maçın resmi 11'leri ve yedekleri (Maç akışı sahası için). Başlamamış maçta ya da açıklanmadıysa boş liste.
+    // Bitmiş maçta uzun, canlıda kısa önbellek (ApiFootballOddsProvider); misafir yalnızca bugünün izinli maçları.
+    [HttpGet("{id:int}/lineups")]
+    public async Task<ActionResult<IReadOnlyList<TeamLineup>>> GetLineups(int id, CancellationToken cancellationToken)
+    {
+        var match = await odds.GetMatchAsync(id, cancellationToken);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
+
+        if (!MatchStatus.IsLive(match.Status) && !MatchStatus.IsFinished(match.Status))
+            return Ok(Array.Empty<TeamLineup>());
+
+        return Ok(MatchStatus.IsFinished(match.Status)
+            ? await odds.GetFinishedLineupsAsync(id, cancellationToken)
+            : await odds.GetLineupsAsync(id, cancellationToken));
+    }
+
     /*
      * Canlı / biten maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart). Canlıda da bitmiş maçta da herkese açık (misafir yalnızca bugünün izinli maçlarında). Başlamamış maçta 204. Kullanıcı sayısı API-Football kotasını artırmaz: canlıda bile istek önbellekten döner, dış API'ye dakikada en fazla bir kez gidilir.
      * Önbellek canlıda kısa, bitende uzun (ApiFootballOddsProvider.GetStatisticsAsync; ikinci yarı analiziyle aynı kayıt).

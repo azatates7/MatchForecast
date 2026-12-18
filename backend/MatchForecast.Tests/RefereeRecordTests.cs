@@ -95,6 +95,20 @@ public class RefereeRecordTests
         Assert.Equal(tier, TeamStrength.ClubTier(club).Level);
 
     [Fact]
+    public void Classifier_CountsChampionsLeagueZone_AndListedBigClubs_AsStrong()
+    {
+        // Samsunspor listede yok ama Şampiyonlar Ligi sırasında (3.): güçlü; Bayern München Almanya listesinde: puan durumu ne olursa olsun güçlü.
+        var rows = Standings.Rows.Select(r => r.Rank == 3 ? r with { Description = "Champions League Qualification" } : r).ToList();
+        var tierOf = TeamStrength.Classifier(Match, Standings with { Rows = rows });
+
+        Assert.Equal(TeamStrength.Tier.Strong, tierOf(3, "Samsunspor")!.Level);
+        Assert.Equal(TeamStrength.Tier.Average, tierOf(4, "T4")!.Level);
+
+        var bundesliga = Match with { League = "Bundesliga", Country = "Germany" };
+        Assert.Equal(TeamStrength.Tier.Strong, TeamStrength.Classifier(bundesliga, null)(157, "Bayern München")!.Level);
+    }
+
+    [Fact]
     public void Classifier_InEuropeanCup_UsesUefaRanking_AndNationsNeedFifaList()
     {
         var cup = Match with { Country = TeamStrength.International, League = "UEFA Champions League" };

@@ -8,7 +8,7 @@ import type {
   KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
   LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
-  UpdateUserRequest, UserResponse
+  TeamLineup, UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
 
@@ -238,6 +238,10 @@ export const getMatch = (id: number) =>
 
 export const getMatchEvents = (id: number) =>
   request<MatchEvent[]>(`/api/matches/${id}/events`)
+
+// Canlı / bitmiş maçın resmi 11'leri ve yedekleri (maç akışı sahası); açıklanmadıysa boş liste.
+export const getMatchLineups = (id: number) =>
+  request<TeamLineup[]>(`/api/matches/${id}/lineups`)
 
 // Canlı / bitmiş maçın takım istatistikleri; bitmiş maçta herkese, canlıda yalnızca Admin (diğerlerine 403). Başlamamış maçta 204 → undefined.
 export const getMatchStatistics = (id: number) =>

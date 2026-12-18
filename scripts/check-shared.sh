@@ -18,6 +18,7 @@ PAIRS=(
   "$R/Home.ts $A/app/core/home.ts 2"
   "$R/Push.ts $A/app/core/push.ts 0"
   "$R/Visibility.ts $A/app/core/visibility.ts 0"
+  "$R/MatchFlow.ts $A/app/core/match-flow.ts 3"
   # Statik / sunucu dosyaları (CSP ile birlikte değişir)
   "frontend/public/boot.js frontend-angular/public/boot.js 0"
   "frontend/nginx.conf frontend-angular/nginx.conf 0"

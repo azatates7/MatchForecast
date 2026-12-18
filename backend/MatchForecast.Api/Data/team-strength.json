@@ -47,6 +47,24 @@
       ]
     },
     {
+      "country": "Germany",
+      "teams": [
+        "Bayern München",
+        "Borussia Dortmund",
+        "Bayer Leverkusen",
+        "RB Leipzig"
+      ]
+    },
+    {
+      "country": "France",
+      "teams": [
+        "Paris Saint Germain",
+        "Marseille",
+        "Monaco",
+        "Lyon"
+      ]
+    },
+    {
       "country": "Netherlands",
       "teams": [
         "Ajax",
