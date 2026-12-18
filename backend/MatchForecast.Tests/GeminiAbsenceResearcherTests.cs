@@ -546,8 +546,11 @@ public class GeminiAbsenceResearcherTests
 
     // Yayıncı: kısa kanal adı kabul edilir; "bilinmiyor" / boş / uzun açıklama atılır.
     [Theory]
-    [InlineData("beIN SPORTS 1", "Bein Sports 1")]
+    [InlineData("beIN SPORTS 1", "beIN SPORTS 1")]
     [InlineData("  TRT Spor ", "TRT Spor")]
+    [InlineData("beIN Sports", "beIN SPORTS")]
+    [InlineData("TRT Spor ve Bein Sports Max 1", "TRT Spor, beIN SPORTS MAX 1")]
+    [InlineData("TRT Spor ve beIN SPORTS", "TRT Spor, beIN SPORTS")]
     [InlineData("null", null)]
     [InlineData("Bilinmiyor", null)]
     [InlineData("", null)]
@@ -557,8 +560,8 @@ public class GeminiAbsenceResearcherTests
 
     // Model broadcast'ı dizi ya da nesne olarak yazsa da ilk metin alınır; cevabın geri kalanı bozulmaz.
     [Theory]
-    [InlineData("\"beIN SPORTS 1\"", "Bein Sports 1")]
-    [InlineData("[\"beIN SPORTS 1\", \"beIN SPORTS 1 HD\"]", "Bein Sports 1")]
+    [InlineData("\"beIN SPORTS 1\"", "beIN SPORTS 1")]
+    [InlineData("[\"beIN SPORTS 1\", \"beIN SPORTS 1 HD\"]", "beIN SPORTS 1")]
     [InlineData("{ \"tr\": \"TRT Spor\" }", "TRT Spor")]
     [InlineData("null", null)]
     [InlineData("42", null)]
@@ -572,7 +575,12 @@ public class GeminiAbsenceResearcherTests
     [Theory]
     [InlineData("tabii spor", "Tabii Spor")]
     [InlineData("TABII SPOR 1", "Tabii Spor 1")]
-    [InlineData("beIN SPORTS 1", "Bein Sports 1")]
+    [InlineData("beIN SPORTS 1", "beIN SPORTS 1")]
+    [InlineData("bein sports max 2", "beIN SPORTS MAX 2")]
+    [InlineData("TRT Spor Ve Bein Sports Max 1", "TRT Spor, beIN SPORTS MAX 1")]
+    [InlineData("Exxen / S Sport Plus", "Exxen, S Sport Plus")]
+    [InlineData("TV8,5", "TV8,5")]
+    [InlineData("TRT Spor, trt spor", "TRT Spor")]
     [InlineData("TNT SPORTS", "TNT Sports")]
     [InlineData("trt spor", "TRT Spor")]
     [InlineData("S Sport Plus", "S Sport Plus")]
@@ -580,4 +588,14 @@ public class GeminiAbsenceResearcherTests
     [InlineData("TIVIBU SPOR", "Tivibu Spor")]
     public void BroadcasterName_UsesTitleCaseAndKeepsAcronyms(string raw, string expected) =>
         Assert.Equal(expected, GeminiAbsenceResearcher.BroadcasterName(raw));
+
+    // Numarasız "beIN SPORTS" tek başına gösterilir (yayıncı boş kalmaz); aynı markanın numaralı kanalı da yazılmışsa atılır.
+    [Theory]
+    [InlineData("Bein Sports", "beIN SPORTS")]
+    [InlineData("TRT Spor Ve Bein Sports", "TRT Spor, beIN SPORTS")]
+    [InlineData("Bein Sports, beIN SPORTS 2", "beIN SPORTS 2")]
+    [InlineData("Bein Sports 2", "beIN SPORTS 2")]
+    [InlineData(null, null)]
+    public void Precise_DropsBareBrand_OnlyNextToANumberedChannel(string? raw, string? expected) =>
+        Assert.Equal(expected, GeminiAbsenceResearcher.Precise(raw));
 }

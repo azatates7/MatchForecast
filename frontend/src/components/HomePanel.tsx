@@ -99,7 +99,8 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
         <section>
           <div className="home-head">
             <h2 className="home-title">{t('home.featuredTitle')}</h2>
-            <p className="home-hint">{t('home.featuredHint')}</p>
+            {/* Gece analizi ve hazır analizler misafire açık değil: açıklama yalnızca üyeye gösterilir. */}
+            {showFeatured && <p className="home-hint">{t('home.featuredHint')}</p>}
           </div>
           <div className="home-cards">
             {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => {
@@ -123,10 +124,10 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
                   <span className={fav === 'away' ? 'is-fav' : undefined}>2 <b>{pct(o.away)}</b></span>
                 </span>
                 {o.broadcast && (
-                  <span className="home-card-broadcast" title={t('fixture.broadcastTitle')}>
+                  <span className="home-card-broadcast" title={`${t('fixture.broadcastTitle')}: ${o.broadcast}`}>
                     <svg className="tv-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"
                       strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="18" height="12" rx="2.5" /><path d="m8.5 3 3.5 4 3.5-4" /></svg>
-                    {o.broadcast}
+                    <span className="home-card-channel">{o.broadcast}</span>
                   </span>
                 )}
               </button>

@@ -128,10 +128,6 @@ export class SectionNav {
     if (!target)
       return;
 
-    const details = target.closest('details');
-    if (details && !details.open)
-      details.open = true;
-
     // Hedef çip hemen etkin; kaydırma bitince (scrollend) ya da en geç SCROLL_LOCK_MS sonra kilit kalkar.
     this.lock = key;
     this.active.set(key);

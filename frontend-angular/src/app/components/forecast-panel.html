@@ -302,15 +302,8 @@
       }
 
 
-      <!-- Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; açık başlar, sağdaki ok katlayıp açmayı gösterir. -->
-      <details class="forecast-details" open>
-      <summary>
-        <span class="forecast-details-text">
-          <span class="forecast-details-title">{{ i18n.t('details.title') }}</span>
-          <span class="forecast-details-hint">{{ i18n.t('details.hint') }}</span>
-        </span>
-        <span class="forecast-details-toggle" aria-hidden="true"></span>
-      </summary>
+      <!-- Maç ayrıntıları (bağlam, hakem, eksikler, kadrolar) her zaman açık; katlanır başlık yok. -->
+      <div class="forecast-details">
 
       <!--
         Maç bağlamı: iki sütunlu tablo (ev sahibi solda); lig sırası, form (rozet ipucunda maç), saha ve gol ortalamaları, kadro değeri,
@@ -663,7 +656,7 @@
 
       <!-- Dar ekranda puan durumu İlk 11'in altında (app.html yansıtır; genişte sağ sütunda olduğu için verilmez). React: ForecastPanel standings. -->
       <ng-content select="[standings]" />
-      </details>
+      </div>
 
       <section class="outcomes" data-section="outcomes">
         @for (b of resultBars(f); track b.title) {

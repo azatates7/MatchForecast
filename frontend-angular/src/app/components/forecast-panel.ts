@@ -115,7 +115,7 @@ export class ForecastPanel {
 
   /*
    * Öne çıkan tahmin kartındaki gerekçe ("Juventus neden favori ?"): favoriyi üstün kılan en belirgin 3 bilgi (veri ve metin core/absences).
-   * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda katlanır bölümde; kapalı başlar.
+   * React: ForecastPanel içindeki Highlight. Ayrıntılar (bağlam, hakem, eksikler, kadrolar) aşağıda, her zaman açık.
    */
 
   // Öne çıkan tahmin kartı: olasılık halkası (yarıçap, core/home ringDash) ve "Muhtemel skor 2-1 · 10 tahminin en güçlüsü".

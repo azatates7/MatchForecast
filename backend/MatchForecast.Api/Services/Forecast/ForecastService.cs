@@ -685,7 +685,7 @@ public sealed class ForecastService(
         // Hakemin bu sezonki maçları (API-Football; maç türü için puan durumunu bekler).
         var refereeTask = RefereeRecordAsync();
         async Task<RefereeRecord?> RefereeRecordAsync() =>
-            await FailOpenAsync(async () => await RefereeRecordBuilder.LoadAsync(odds, match, await standingsTask, cancellationToken), "referee record", match.Id);
+            await FailOpenAsync(async () => await RefereeRecordBuilder.LoadAsync(odds, match, await standingsTask, cancellationToken, logger), "referee record", match.Id);
         var lineupsTask = GetOfficialLineupsAsync(match, _clock.GetLocalNow(), cancellationToken);
         // Başlama saatindeki hava (stat şehri); alınamazsa null, tahmin havasız üretilir.
         var weatherTask = weather is null ? Task.FromResult<MatchWeather?>(null) : weather.GetAsync(match, cancellationToken);
@@ -787,9 +787,16 @@ public sealed class ForecastService(
             result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, cancellationToken), result.Lineups) };
 
         // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
+        // Birden fazla kanal virgülle yazılır ("TRT Spor, beIN SPORTS MAX 1"); numaralı kanalın yanındaki numarasız marka ("beIN SPORTS") atılır, tek başına ise kalır.
         var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(cancellationToken)).GetValueOrDefault(result.Match.Id);
-        if (result.Absences is not null && (manual ?? result.Absences.Broadcast) is { } channel)
-            result = result with { Absences = result.Absences with { Broadcast = GeminiAbsenceResearcher.BroadcasterName(channel) } };
+        if (result.Absences is not null)
+            result = result with
+            {
+                Absences = result.Absences with
+                {
+                    Broadcast = manual is not null ? GeminiAbsenceResearcher.BroadcasterName(manual) : GeminiAbsenceResearcher.Precise(result.Absences.Broadcast)
+                }
+            };
 
         return result;
     }

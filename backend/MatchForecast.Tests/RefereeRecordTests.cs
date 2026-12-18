@@ -162,6 +162,23 @@ public class RefereeRecordTests
     }
 
     [Fact]
+    public async Task LoadAsync_AddsPreviousSeason_WhenThisSeasonHasFewMatches_AndSurvivesCardEventFailure()
+    {
+        // Bu sezon 1 maç (MinFixtures 5'ten az): önceki sezonun maçları eklenir. Kart olayları alınamasa da (dakikalık sınır) özet sonuçlarla döner.
+        var odds = new Mock<IOddsProvider>();
+        odds.Setup(o => o.GetSeasonFixturesAsync(203, 2026, It.IsAny<CancellationToken>())).ReturnsAsync([Fixture(1, 2, 3, 1, 1)]);
+        odds.Setup(o => o.GetSeasonFixturesAsync(203, 2025, It.IsAny<CancellationToken>())).ReturnsAsync(
+            [Fixture(200, 1, 2, 2, 0, "Fatih Tokail"), Fixture(201, 5, 6, 0, 0, "Arda Kardeşler")]);
+        odds.Setup(o => o.GetFixtureDisciplineAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("rate limit"));
+
+        var record = await RefereeRecordBuilder.LoadAsync(odds.Object, Match, Standings, CancellationToken.None);
+
+        Assert.Equal(2, record!.Categories[0].Matches);
+        Assert.Null(record.Categories[0].YellowPerMatch);
+    }
+
+    [Fact]
     public void ParseDiscipline_CountsCardsAndPenaltiesBySide_WithoutShootout()
     {
         using var doc = JsonDocument.Parse("""

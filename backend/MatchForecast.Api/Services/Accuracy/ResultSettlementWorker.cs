@@ -14,7 +14,7 @@ namespace MatchForecast.Api.Services.Accuracy;
  * - Aday: başlama saatinin üzerinden 115 dk geçmiş (90 + devre arası + uzatmalar), Accuracy:LookbackDays'ten eski olmayan ve sonucu olmayan tahminler (en eski önce). Daha eskiler için vazgeçilir (ör. canlı takibi olmayan, hep "NS" görünen ligler).
  * - Bir turda en fazla Accuracy:MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT/AET/PEN) skoruyla, oynanmayacak maç (PST/CANC/ABD/AWD/WO) skorsuz kaydedilir; diğerleri (hâlâ canlı, "NS") kaydedilmez, sonraki turda tekrar sorulur.
- * - Ertelenen maç ("PST") kesin sonuç değildir: maç yeni tarihte oynanabilir. Bu satır Accuracy:LookbackDays içinde tekrar sorulur; maç oynanınca (ya da iptal edilince) aynı satır güncellenir.
+ * - Ertelenen maç ("PST") kesin sonuç değildir: maç 1-2 ay sonra da oynanabilir. Bu satır asıl başlama saatinden Accuracy:PostponedLookbackDays (120) gün boyunca, en fazla Accuracy:PostponedRecheckHours (12) saatte bir tekrar sorulur; maç oynanınca (ya da iptal edilince) aynı satır güncellenir. Satırın CreatedAt'i son kontrol anıdır.
  * - Fail-open: API-Football hatası (kota vb.) loglanır, tur atlanır; uygulamanın geri kalanı etkilenmez.
  * - Yeni sonuç kaydedilince ana sayfa isabet önbelleği (CacheKeys.HomeAccuracy) ve giriş ekranı özeti (CacheKeys.LoginShowcase) silinir; "Son sonuçlar" 1 saat beklemez.
  * - API-Football anahtarı yoksa (testler, yerel geliştirme) hiçbir şey yapılmaz.
@@ -102,11 +102,15 @@ public sealed class ResultSettlementWorker(
     {
         var settleBefore = now - SettleAfterKickoff;
         var lookbackFrom = now.AddDays(-Math.Max(1, opt.LookbackDays));
+        var postponedFrom = now.AddDays(-Math.Max(opt.LookbackDays, opt.PostponedLookbackDays));
+        var recheckBefore = now.AddHours(-Math.Max(1, opt.PostponedRecheckHours));
         var take = Math.Max(1, opt.MaxRequestsPerRun) * ApiFootballResultProvider.MaxIdsPerRequest;
 
+        // Sonucu olmayan maç LookbackDays içinde; ertelenmiş maç PostponedLookbackDays içinde, son kontrolünün üzerinden PostponedRecheckHours geçtiyse sorulur.
         var pending = await db.Forecasts.AsNoTracking()
-            .Where(f => f.Kickoff <= settleBefore && f.Kickoff >= lookbackFrom)
-            .Where(f => !db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.Status != Postponed))
+            .Where(f => f.Kickoff <= settleBefore)
+            .Where(f => (f.Kickoff >= lookbackFrom && !db.MatchResults.Any(r => r.FixtureId == f.FixtureId))
+                || (f.Kickoff >= postponedFrom && db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.Status == Postponed && r.CreatedAt <= recheckBefore)))
             .OrderBy(f => f.Kickoff)
             .Select(f => f.FixtureId)
             .Take(take)
@@ -146,6 +150,10 @@ public sealed class ResultSettlementWorker(
                 changed[r.FixtureId] = row;
                 saved++;
             }
+
+            // Hâlâ ertelenmiş (ya da yeni tarihi henüz gelmemiş) maçın son kontrol anı yazılır: PostponedRecheckHours dolmadan tekrar sorulmaz.
+            foreach (var waiting in postponed.Values.Where(x => !changed.ContainsKey(x.FixtureId)))
+                waiting.CreatedAt = now;
 
             // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu. Ertelenip sonradan oynanan maçta "PST" yerine skor yazılır.
             // Toplu güncelleme yerine yükle-değiştir: testlerdeki InMemory sağlayıcı ExecuteUpdate desteklemez; maç başına satır sayısı (üretim sayısı) küçüktür.

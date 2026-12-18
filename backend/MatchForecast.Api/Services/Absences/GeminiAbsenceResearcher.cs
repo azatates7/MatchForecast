@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Infrastructure.Redis;
@@ -150,6 +151,8 @@ public sealed class GeminiAbsenceResearcher(
         - broadcast: bu maçı Türkiye'de canlı yayınlayan TV kanalı veya platform, kanal numarasıyla (ör. "beIN SPORTS 1",
           "TRT Spor", "Exxen", "S Sport Plus"). Yalnızca yayın programında, kulüp / lig duyurusunda veya spor basınında bu maç
           için açıkça geçiyorsa yaz; ligin genel yayıncısından tahmin etme. Emin değilsen null.
+          Kanal numarasını yaz ("beIN SPORTS 2", "beIN SPORTS MAX 1"); numarayı bulamadıysan yalnızca marka yazılabilir
+          ("beIN SPORTS"). Birden fazla kanal varsa virgülle ayır ("TRT Spor, beIN SPORTS MAX 1").
           Yalnızca Türkiye'deki yayıncı: maçın kendi ülkesindeki kanal (ör. Hollanda'da ESPN, İngiltere'de Sky Sports)
           Türkiye yayıncısı değildir; Türkiye'deki yayıncıyı bulamadıysan null yaz. Tek bir metin yaz (liste değil).
 
@@ -1073,20 +1076,20 @@ public sealed class GeminiAbsenceResearcher(
     };
 
     /// <summary>
-    /// Yayıncı adı: 2-40 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
-    /// Kabul edilen ad BroadcasterName ile tek biçime getirilir.
+    /// Yayıncı adı: 2-60 karakter, harf içeren tek satır ("beIN SPORTS 1"); "null", "bilinmiyor" gibi cevaplar ve uzun açıklamalar atılır (ekranda başlıkta gösterilir, cümle olmamalı).
+    /// Kabul edilen ad BroadcasterName ile tek biçime getirilir; numaralı kanal da yazılmışsa numarasız marka ("beIN SPORTS") Precise ile atılır.
     /// </summary>
     /// <param name="raw">Model cevabındaki kanal adı</param>
     /// <returns>Biçimlenmiş kanal adı veya null</returns>
     public static string? Broadcaster(string? raw)
     {
         var s = raw?.Trim();
-        if (string.IsNullOrEmpty(s) || s.Length is < 2 or > 40 || s.Contains('\n') || !s.Any(char.IsLetter))
+        if (string.IsNullOrEmpty(s) || s.Length is < 2 or > 60 || s.Contains('\n') || !s.Any(char.IsLetter))
             return null;
 
         string[] unknown = ["null", "none", "unknown", "bilinmiyor", "belli değil", "yok", "n/a"];
 
-        return unknown.Contains(s, StringComparer.OrdinalIgnoreCase) ? null : BroadcasterName(s);
+        return unknown.Contains(s, StringComparer.OrdinalIgnoreCase) ? null : Precise(s);
     }
 
     /// <summary>
@@ -1098,14 +1101,59 @@ public sealed class GeminiAbsenceResearcher(
     };
 
     /// <summary>
-    /// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor", "beIN SPORTS 1" → "Bein Sports 1"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
+    /// Birden fazla kanalı ayıran yazımlar: virgül, "/", ";", " ve ", " and ", " &amp; ", " + ".
+    /// Rakamdan önceki virgül ayırıcı değildir: "TV8,5" tek kanaldır.
+    /// </summary>
+    private static readonly Regex ChannelSeparator = new(@"\s*(?:,(?!\d)|[;/])\s*|\s+(?:ve|and|&|\+)\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// Markanın kendi yazımı: "Bein Sports Max 1" → "beIN SPORTS MAX 1" (kelime kelime biçimlemeden sonra uygulanır).
+    /// </summary>
+    private static readonly Regex BeinBrand = new(@"^Bein Sports(?: (Max|Haber))?\b", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
+    /// Markanın kendi yazımı kullanılır ("beIN SPORTS 1", "beIN SPORTS MAX 1").
+    /// Birden fazla kanal virgülle yazılır ("TRT Spor ve beIN SPORTS MAX 1" → "TRT Spor, beIN SPORTS MAX 1"); aynı kanal bir kez yazılır.
     /// Invariant: Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın; okunurken de uygulanır (ForecastService.WithLiveDetailsAsync, MatchesController.GetFeatured).
     /// </summary>
     /// <param name="name">Kanal adı</param>
     /// <returns>Biçimlenmiş kanal adı</returns>
     public static string BroadcasterName(string name) =>
-        string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => string.Join('-', word.Split('-').Select(TitlePart))));
+        string.Join(", ", Channels(name));
+
+    /// <summary>
+    /// Araştırmanın bulduğu kanal: BroadcasterName biçimi; kanal kalmazsa null.
+    /// Numarasız marka ("beIN SPORTS") yalnızca aynı markanın numaralı kanalı da yazılmışsa atılır ("beIN SPORTS, beIN SPORTS 2" → "beIN SPORTS 2"); tek başına ise gösterilir: numara bilinmese de yayıncı bilgisi boş kalmaz.
+    /// </summary>
+    /// <param name="name">Kanal adı (birden fazla olabilir)</param>
+    /// <returns>Kanallar ya da null</returns>
+    public static string? Precise(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        var channels = Channels(name);
+        var numbered = channels.Any(c => c.StartsWith("beIN SPORTS ", StringComparison.Ordinal) && !string.Equals(c, "beIN SPORTS HD", StringComparison.Ordinal));
+        if (numbered)
+            channels = [.. channels.Where(c => !string.Equals(c, "beIN SPORTS", StringComparison.Ordinal) && !string.Equals(c, "beIN SPORTS HD", StringComparison.Ordinal))];
+
+        return channels.Count > 0 ? string.Join(", ", channels) : null;
+    }
+
+    /// <summary>
+    /// Kanal adlarını ayırır ve her birini biçimler; boş ve tekrar edenler atılır.
+    /// </summary>
+    /// <param name="name">Bir ya da birden fazla kanal adı</param>
+    /// <returns>Biçimlenmiş kanal adları</returns>
+    private static List<string> Channels(string name) =>
+        ChannelSeparator.Split(name)
+            .Select(channel => string.Join(' ', channel.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => string.Join('-', word.Split('-').Select(TitlePart)))))
+            .Where(channel => channel.Length > 0)
+            .Select(channel => BeinBrand.Replace(channel, m => "beIN SPORTS" + (m.Groups[1].Success ? " " + m.Groups[1].Value.ToUpperInvariant() : "")))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>
     /// Tek kelime parçası: kısaltmaysa büyük, değilse ilk harf büyük gerisi küçük; harf yoksa (ör. "1") olduğu gibi.

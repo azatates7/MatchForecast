@@ -1948,29 +1948,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .share-btn:hover, .share-btn:focus-visible { border-color: var(--pitch); }
 .share-btn svg { width: 1rem; height: 1rem; }
 
-/*
- * Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar tek katlanır bölümde; açık başlar. Başlık tıklanabilir bir kart gibi görünür; en sağdaki ok açıkken yukarı, kapalıyken aşağı bakar (yalnızca CSS, [open]).
- */
+/* Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar her zaman açık (katlanır başlık yok). */
 .forecast-details { margin: 0 0 1rem; }
-.forecast-details > summary {
-  display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; cursor: pointer; list-style: none;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
-  transition: border-color 0.15s, background 0.15s;
-}
-.forecast-details > summary::-webkit-details-marker { display: none; }
-.forecast-details > summary:hover, .forecast-details > summary:focus-visible { border-color: var(--pitch); background: var(--pitch-soft); }
-.forecast-details-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
-.forecast-details-title { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; letter-spacing: 0.02em; }
-.forecast-details-hint { font-size: 0.85rem; color: var(--muted); }
-/* Katla / aç oku: en sağda, yalnızca simge (başlık metni ekran okuyucuya yeter). Kapalıyken aşağı, açıkken yukarı bakar. */
-.forecast-details-toggle {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2rem; height: 2rem; margin-left: auto;
-  color: var(--muted); transition: color 0.15s;
-}
-.forecast-details > summary:hover .forecast-details-toggle, .forecast-details > summary:focus-visible .forecast-details-toggle { color: var(--pitch); }
-.forecast-details-toggle::after { content: ''; width: 0.55rem; height: 0.55rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.15s; }
-.forecast-details[open] .forecast-details-toggle::after { transform: translateY(2px) rotate(-135deg); }
-.forecast-details[open] > summary { margin-bottom: 0.75rem; }
 
 /* Analiz sürerken: adımlar + iskelet (yer tutucu bloklar) */
 .loading-card { max-width: 46rem; margin: 0.5rem 0 1.5rem; }
@@ -2338,3 +2317,13 @@ html { scrollbar-gutter: stable; }
 .lineup-bench-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
 .lineup-bench-list li { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .lineup-bench-list li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Ana sayfa kartı: içerik üstten dizilir (kanalı olmayan kartta takım satırları aralanmaz); kanal adı en fazla 2 satır (birden fazla kanal virgülle, sığmazsa "…", tam adı üzerine gelince). */
+/* Mobilde "Bir maç seçin" başlığı yer kaplamasın, öne çıkan maçlar hemen görünsün. */
+.home-card { align-content: start; }
+.home-card-broadcast { min-width: 0; align-items: flex-start; }
+.home-card-broadcast .tv-icon { flex: none; }
+.home-card-channel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@media (max-width: 760px) {
+  .home:has(.home-cards) > .empty { display: none; }
+}

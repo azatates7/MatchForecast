@@ -204,8 +204,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 {
                     Popular = picked.PopularTeamFixtures.Contains(top[i]),
                     // Panelden elle girilen yayıncı kanalı (Maç bilgileri) önce; ad tek biçimde ("Tabii Spor"). Özete yazılmaz.
-                    Broadcast = (broadcasts.GetValueOrDefault(top[i]) ?? outcome.Broadcast) is { } channel
-                        ? GeminiAbsenceResearcher.BroadcasterName(channel) : null
+                    // Araştırmanın bulduğu kanal(lar) virgülle; numaralı kanalın yanındaki numarasız marka ("beIN SPORTS") atılır (eski kayıtlar da okunurken düzelir).
+                    Broadcast = broadcasts.GetValueOrDefault(top[i]) is { } manual
+                        ? GeminiAbsenceResearcher.BroadcasterName(manual) : GeminiAbsenceResearcher.Precise(outcome.Broadcast)
                 });
         }
 
@@ -386,13 +387,24 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf, orta – zayıf ...; TeamStrength): sonuç, kart ve penaltı dağılımı (RefereeRecordBuilder). Misafir kuralı diğer maç uçlarıyla aynı. Hakem açıklanmadıysa ya da bu ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, maç olayları 30 gün).
      */
     [HttpGet("{id:int}/referee-record")]
-    public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, CancellationToken cancellationToken)
+    public async Task<ActionResult<RefereeRecord>> GetRefereeRecord(int id, [FromServices] ILogger<MatchesController> logger, CancellationToken cancellationToken)
     {
         var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, Abroad)))
             return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
-        var record = await RefereeRecordBuilder.LoadAsync(odds, match, await odds.GetStandingsAsync(match, cancellationToken), cancellationToken);
+        // Puan durumu alınamazsa (kota, lig usulü değil) özet yine çıkarılır; takım gücü güçlü takım listesinden.
+        LeagueStandings? standings = null;
+        try
+        {
+            standings = await odds.GetStandingsAsync(match, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Referee record: standings unavailable for fixture {FixtureId}", id);
+        }
+
+        var record = await RefereeRecordBuilder.LoadAsync(odds, match, standings, cancellationToken, logger);
 
         return record is null ? NoContent() : Ok(record);
     }

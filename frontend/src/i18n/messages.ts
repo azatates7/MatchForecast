@@ -731,8 +731,6 @@ export const tr = {
   'reasons.rivalRotation': '{rival} her zamanki ilk 11\'inden {n} oyuncuyu dinlendiriyor: {names}',
   'reasons.rivalNextMatch': '{rival} {n} gün sonra {competition} maçına çıkacak; öncelik orası olabilir',
 
-  'details.title': 'Maç ayrıntıları',
-  'details.hint': 'Kıyaslama, hakem, eksikler ve kadrolar',
 
   'loading.title': 'Maç analiz ediliyor',
   'loading.note': 'Bu 10-30 saniye sürebilir; sayfadan ayrılmanız gerekmez.',
@@ -1792,8 +1790,6 @@ export const en: Dict = {
   'reasons.rivalRotation': '{rival} rested {n} regular starters: {names}',
   'reasons.rivalNextMatch': '{rival} play in {competition} in {n} days and may prioritise it',
 
-  'details.title': 'Match details',
-  'details.hint': 'Comparison, referee, absences and lineups',
 
   'loading.title': 'Analyzing the match',
   'loading.note': 'This can take 10-30 seconds; no need to leave the page.',

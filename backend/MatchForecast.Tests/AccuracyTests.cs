@@ -197,6 +197,28 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task SettleAsync_RechecksPostponedMatch_ForMonths_ButNotEveryRun()
+    {
+        // 40 gün önce ertelenen maç (LookbackDays 7'yi aşsa da) tekrar sorulur; 1 saat önce kontrol edilen sorulmaz; 150 günlük vazgeçilir.
+        var now = new DateTime(2026, 12, 18, 12, 0, 0);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        db.Forecasts.AddRange(Record(1, now.AddDays(-40)), Record(2, now.AddDays(-40)), Record(3, now.AddDays(-150)));
+        db.MatchResults.AddRange(
+            new MatchResult { FixtureId = 1, Status = "PST", CreatedAt = now.AddDays(-2) },
+            new MatchResult { FixtureId = 2, Status = "PST", CreatedAt = now.AddHours(-1) },
+            new MatchResult { FixtureId = 3, Status = "PST", CreatedAt = now.AddDays(-2) });
+        await db.SaveChangesAsync();
+        var provider = new FakeResultProvider(new FixtureResult(1, "NS", null, null, null, null));
+
+        var (requested, saved) = await ResultSettlementWorker.SettleAsync(db, provider, new AccuracyOptions(), now, CancellationToken.None);
+
+        Assert.Equal((1, 0), (requested, saved));
+        var waiting = await db.MatchResults.SingleAsync(r => r.FixtureId == 1);
+        Assert.Equal(("PST", now), (waiting.Status, waiting.CreatedAt));
+    }
+
+    [Fact]
     public async Task SettleAsync_FillsResultScore_OnForecastRequests()
     {
         // İşlem kayıtlarına maç sonucu yazılır: biten maçta "ev-dep", ertelenende durum kodu, canlıda boş kalır.

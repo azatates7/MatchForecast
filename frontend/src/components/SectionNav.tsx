@@ -91,10 +91,6 @@ export default function SectionNav({ matchId }: { matchId: number }) {
     if (!target)
       return
 
-    const details = target.closest('details')
-    if (details && !details.open)
-      details.open = true
-
     // Hedef çip hemen etkin; kaydırma bitince (scrollend) ya da en geç SCROLL_LOCK_MS sonra kilit kalkar.
     lockRef.current = key
     setActive(key)

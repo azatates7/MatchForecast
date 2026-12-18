@@ -735,7 +735,7 @@ function PeriodBox({ f }: { f: ForecastResult }) {
 }
 
 /*
- * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor, altında kartın altında ilk yarı / maç sonu kutusu), sağda favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda katlanır bölümde. Angular karşılığı: forecast-panel.html (highlight).
+ * Özetin altında tek kart (paylaşılan alan): solda öne çıkan tahmin (en güçlü seçim, olasılık halkası, muhtemel skor, altında kartın altında ilk yarı / maç sonu kutusu), sağda favorinin gerekçesi ("Juventus neden favori ?") en belirgin 3 bilgi simgeleriyle; Paylaş başlık satırında. Dar ekranda alt alta. Ayrıntılar aşağıda, her zaman açık. Angular karşılığı: forecast-panel.html (highlight).
  */
 const RING_R = 30
 
@@ -1141,22 +1141,15 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
 
-          {/* Maç ayrıntıları açık başlar (bağlam, son maçlar, hakem, eksikler, kadrolar); başlığa tıklanınca katlanır, sağdaki ok yönü gösterir. */}
-          <details className="forecast-details" key={`details-${shown.match.id}`} open>
-            <summary>
-              <span className="forecast-details-text">
-                <span className="forecast-details-title">{t('details.title')}</span>
-                <span className="forecast-details-hint">{t('details.hint')}</span>
-              </span>
-              <span className="forecast-details-toggle" aria-hidden="true" />
-            </summary>
+          {/* Maç ayrıntıları (bağlam, son maçlar, hakem, eksikler, kadrolar) her zaman açık; katlanır başlık yok. */}
+          <div className="forecast-details">
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
             <RecentForm matchId={shown.match.id} />
             {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} matchId={shown.match.id} />}
             {shown.absences && <Absences match={shown.match} report={shown.absences} officialAt={officialLineupUpdate(shown)} />}
             <Lineups lineups={matchLineups(shown)} />
             {standings}
-          </details>
+          </div>
 
 
           <Outcomes f={shown} />
