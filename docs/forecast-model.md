@@ -19,7 +19,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    gösterilir; eşleşmeyen veya fotoğrafı yüklenemeyen oyuncuda baş harfler görünür. Kadro alınamazsa liste yalnızca adla döner.
    Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
-   **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (60) kala sorulmaya başlar
+   **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (45) kala sorulmaya başlar
    (`lineups:v2:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
    API yedekleri de veriyorsa (`substitutes`) prompt'a "Yedekler" satırı yazılır ve ekranda ilk 11'in altında gösterilir: maç kadrosu
    ilk 11 + yedeklerdir, ikisinde de olmayan oyuncu o maçta oynamaz. Gerekçedeki "formdaki oyuncu" yalnızca resmi 11'de (resmi 11
@@ -231,9 +231,9 @@ başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya b
 
 **Maç öncesi güncelleme (`PreMatchRefreshJob`):** Hangfire 5 dakikada bir tarar (`DailyForecast:Enabled` ve
 `Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç
-günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (60) ile 5 dk arası kala bir kez yenilenir.
+günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (45) ile 5 dk arası kala bir kez yenilenir.
 - Yalnızca resmi 11 ile: iki takımın resmi 11'i açıklanınca tahmin `refresh=true` ile resmi 11'le üretilir; eksik oyuncu
-  önbelleği silinmez, Google araması tekrarlanmaz. Resmi 11'e maç başına en fazla iki kez bakılır: ≈60 dk kala
+  önbelleği silinmez, Google araması tekrarlanmaz. Resmi 11'e maç başına en fazla iki kez bakılır: ≈45 dk kala
   ve 30 dk kala (`PreMatchRefreshJob.LastLineupCheckLead`; `jobs:pre-match:first-check:{id}` ve `done:{id}` kilitleri).
   İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmez, mevcut tahmin kalır.
 - Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.

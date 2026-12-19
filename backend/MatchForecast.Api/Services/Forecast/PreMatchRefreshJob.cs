@@ -18,10 +18,10 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * Maç öncesi tekil yeniden analiz (Hangfire recurring job, 5 dakikada bir tarar; Forecast:PreMatchRefresh).
  * - Kapsam: analizi olan maçlar, yani forecasts tablosunda kaydı bulunanlar (gece işi veya kullanıcı açmış). Redis'teki ✓ değil veritabanı kaydı esas alınır: maç günü tahmin önbelleği birkaç saatte dolar, ✓ kalksa da maç analiz edilmiştir.
- * - Zaman: maça Forecast:PreMatchMinutes (60) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 60-55 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
+ * - Zaman: maça Forecast:PreMatchMinutes (45) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 45-40 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
  * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
  * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
- * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈60 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk) kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir; mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
+ * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈45 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk) kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir; mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
  * - Yenileme: eksik oyuncu önbelleği silinmez, Google araması tekrarlanmaz (kadroda olmayan oyuncu zaten oynamaz).
  *   Tahmin refresh=true ile resmi 11'le üretilir; sonuç önbelleğe ve veritabanına yazılır (✓ geri gelir).
  *   Not: eksik oyuncu önbelleği (Absences:CacheMinutes) o sırada dolmuşsa tahmin üretimi aramayı yine yapar.

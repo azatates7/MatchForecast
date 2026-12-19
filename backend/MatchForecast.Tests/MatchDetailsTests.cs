@@ -211,8 +211,8 @@ public class MatchDetailsTests
     // ---- Maç öncesi yenileme ----
 
     [Theory]
-    [InlineData(61, "NS", false)]  // Henüz erken
-    [InlineData(60, "NS", true)]
+    [InlineData(46, "NS", false)]  // Henüz erken
+    [InlineData(45, "NS", true)]
     [InlineData(30, "NS", true)]   // Kesinti sonrası geç kalınmış: hâlâ anlamlı
     [InlineData(4, "NS", false)]   // Çok geç
     [InlineData(30, "PST", false)] // Ertelendi
@@ -222,7 +222,7 @@ public class MatchDetailsTests
         var now = DateTimeOffset.Now;
         var match = Match with { Kickoff = now.AddMinutes(minutesLeft), Status = status };
 
-        Assert.Equal(expected, PreMatchRefreshJob.IsDue(match, now, 60));
+        Assert.Equal(expected, PreMatchRefreshJob.IsDue(match, now, 45));
     }
 
     [Theory]

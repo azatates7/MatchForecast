@@ -3,6 +3,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -633,7 +634,7 @@ public class ForecastServiceTests
         var notScheduled = await service.WithLiveDetailsAsync(Result(match, DateTimeOffset.Now), false, CancellationToken.None);
         var soon = await service.WithLiveDetailsAsync(Result(match with { Kickoff = DateTimeOffset.Now.AddMinutes(30) }, DateTimeOffset.Now), true, CancellationToken.None);
 
-        Assert.Equal(kickoff.AddMinutes(-60), scheduled.PreMatchRefreshAt);
+        Assert.Equal(kickoff.AddMinutes(-45), scheduled.PreMatchRefreshAt);
         Assert.Null(notScheduled.PreMatchRefreshAt);
         Assert.Null(soon.PreMatchRefreshAt); // Yenileme zamanı geçti
         // Maça 3 saat varken resmi 11 sorulmaz (henüz açıklanmaz; kota harcanmasın).

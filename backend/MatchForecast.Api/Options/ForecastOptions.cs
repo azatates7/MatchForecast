@@ -61,7 +61,7 @@ public sealed class ForecastOptions
      * Resmi 11 de maçtan PreMatchMinutes önce sorgulanmaya başlar (açıklanmadıysa 5 dk'da bir).
      */
     public bool PreMatchRefresh { get; set; } = true;
-    public int PreMatchMinutes { get; set; } = 60;
+    public int PreMatchMinutes { get; set; } = 45;
     public int PreMatchParallelism { get; set; } = 2;
 
     /*
