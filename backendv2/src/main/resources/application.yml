@@ -50,6 +50,9 @@ matchforecast:
     audience: ${Jwt__Audience:MatchForecast.Client}
     expiry-minutes: ${Jwt__ExpiryMinutes:60}
     refresh-token-expiry-days: ${Jwt__RefreshTokenExpiryDays:7}
+  forecast:
+    # V1'deki Forecast:SecondHalfOpenToAll: kapalıyken ikinci yarı analizini yalnızca forecast.second-half yetkisi görür.
+    second-half-open-to-all: ${Forecast__SecondHalfOpenToAll:true}
   api-football:
     # V1'deki OddsProvider:* değerleri; anahtar v1'in app_settings satırından gelir (OddsProvider:ApiKey).
     base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}

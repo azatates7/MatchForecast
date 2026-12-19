@@ -43,6 +43,12 @@ internal static class TestAuth
              * Program.cs DailyForecast:Enabled'ı builder.Build()'den ÖNCE okur (Hangfire + DailyForecastCatchUpService kaydı). Aşağıdaki ConfigureAppConfiguration minimal hosting'de bu okumaya her zaman yetişmez; UseSetting host ayarı olarak en başta uygulanır. Böylece açılıştaki "kaçan gece analizi" telafisi testlerde çalışmaz.
              */
             .UseSetting("DailyForecast:Enabled", "false")
+            /*
+             * Mesaj kuyruğu testlerde her zaman kapalı: DI, Kafka / RabbitMQ seçimini Build()'den önce yapılandırmadan okur.
+             * Sabitlenmezse appsettings.json'da ya da CI makinesinin ortam değişkenlerinde (RabbitMq__Enabled=true gibi) açılan kuyruk testlere de geçer; DLQ uçları gerçek broker'a bağlanmaya çalışıp 500 döner.
+             */
+            .UseSetting("Kafka:Enabled", "false")
+            .UseSetting("RabbitMq:Enabled", "false")
             .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Smtp:Enabled"] = "false",
