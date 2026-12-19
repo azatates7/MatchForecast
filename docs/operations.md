@@ -21,7 +21,7 @@ değer geçerlidir** (`.env`'yi değiştirmek tek başına yetmez).
 | Katman | Ne yapar | Bildirim |
 |---|---|---|
 | `GET /healthz` | Liveness; hiçbir şeyi kontrol etmez. Docker healthcheck bunu kullanır (30 sn) | — |
-| `GET /healthz/ready` | Veritabanı, Redis, (açıksa) Kafka. DB yoksa 503, Redis/Kafka yoksa 200 + Degraded | — |
+| `GET /healthz/ready` | Veritabanı, Redis, (açıksa) Kafka ya da RabbitMQ. DB yoksa 503, Redis/Kafka/RabbitMQ yoksa 200 + Degraded | — |
 | `HealthMonitorService` | `/healthz/ready` kontrollerini `HealthMonitor:IntervalSeconds` (120) aralıkla çalıştırır | Durum `ConsecutiveChecks` (2) kez üst üste değişince e-posta: "[MatchForecast][env] Sorun: ..." / "Düzeldi: ..." |
 | **UptimeRobot** (dış) | `https://matchforecast.online/healthz/ready` adresini 5 dakikada bir kontrol eder | Kesintide "Monitor is DOWN", düzelince süreyle birlikte "Monitor is UP" e-postası (isteğe bağlı mobil uygulama / Telegram) |
 | `EmailErrorNotifier` | İşlenmeyen 5xx hataları | Hata e-postası (4xx gönderilmez) |
@@ -40,6 +40,27 @@ ve e-posta atamaz. UptimeRobot bu durumu dışarıdan yakalar.
 - `stop redis` → `/healthz/ready` Degraded/503; hem UptimeRobot hem `HealthMonitorService` e-postası. `start redis` ile
   düzelir.
 
+## Mesaj kuyruğu: Kafka ↔ RabbitMQ
+
+Tahminler bir mesaj kuyruğu üzerinden veritabanına yazılabilir. Kafka ve RabbitMQ kodu birlikte durur; hangisinin
+kullanılacağı ayarla seçilir, ikisi aynı anda açık olamaz (açılışta doğrulanır). İkisi de kapalıysa tahmin doğrudan
+veritabanına yazılır. Kuyruğa ulaşılamazsa yayıncı yine doğrudan veritabanına yazar (fallback).
+
+| Seçim | Ayarlar |
+|---|---|
+| Kafka | `Kafka:Enabled = true`, `RabbitMq:Enabled = false` |
+| RabbitMQ | `Kafka:Enabled = false`, `RabbitMq:Enabled = true`, `RabbitMq:HostName/UserName/Password` |
+| Kuyruksuz | ikisi de `false` |
+
+Ayarlar veritabanında tutuluyorsa (Ayarlar tablosu) yönetim panelinden değiştirilir; değişiklik yeniden başlatınca
+geçerli olur. Docker Compose'da RabbitMQ yalnızca profil ile başlar: `docker compose --profile rabbitmq up -d`
+(yönetim arayüzü http://localhost:15672). Geçişte eski kuyruğun DLQ'su panelde görünmez; önce yeniden işlenmesi önerilir.
+
+DLQ: tüketici bozuk mesajı ya da `MaxPersistAttempts` denemede kaydedilemeyen mesajı hata nedeniyle DLQ'ya taşır
+(Kafka'da DLQ topic'i, RabbitMQ'da DLQ kuyruğu). Panelde **Test hatası gönder** bilerek bozuk bir mesajı ana kuyruğa
+yazar; birkaç saniye içinde "JsonException: Forecast message has no match." nedeniyle DLQ'da görünür. Uçtan uca akışı
+denemek içindir; kayıt panelden silinebilir.
+
 ## Yönetim paneli
 
 Üst çubuktaki "Yönetim" düğmesi en az bir sekmeyi görebilen kullanıcıya çıkar. Adres tabanlıdır: `#admin` ilk görünen
@@ -53,7 +74,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | Yetkiler (`permissions`) | sistem ve özel yetkiler, hangi rollerde olduğu |
 | AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
 | Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
-| Kafka DLQ (`kafka`) | kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil |
+| DLQ (`kafka`) | açık mesaj kuyruğunun (Kafka ya da RabbitMQ) kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil / **test hatası gönder** |
 | Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Eksikleri tamamla**, **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
 | Güvenlik (`security`) | kendi hesabının iki adımlı doğrulaması; yetki istemez, paneli açabilen herkese görünür |
 

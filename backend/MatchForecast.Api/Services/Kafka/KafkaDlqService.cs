@@ -8,6 +8,7 @@ using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Api.Services.Messaging;
 
 namespace MatchForecast.Api.Services.Kafka;
 
@@ -30,7 +31,7 @@ public sealed class KafkaDlqService(
     IServiceProvider services,
     IRedisCacheService cache,
     IOptions<KafkaOptions> options,
-    ILogger<KafkaDlqService> logger)
+    ILogger<KafkaDlqService> logger) : IDlqService
 {
     public const int MaxMessages = 200;
     public const string ReplayedFromHeader = "replayed-from";
@@ -169,6 +170,29 @@ public sealed class KafkaDlqService(
             return false;
         }
     }
+
+    // Bilerek bozuk test mesajı ("{}": maç bilgisi yok) ana topic'e; consumer JsonException ile DLQ'ya taşır.
+    public async Task<DlqTestResponse> SendTestAsync(CancellationToken cancellationToken)
+    {
+        EnsureEnabled();
+        var producer = services.GetRequiredService<IProducer<int, string>>();
+        await producer.ProduceAsync(Opt.ForecastGeneratedTopic, new Message<int, string>
+        {
+            Key = 0,
+            Value = TestMessageBody,
+            Headers = new Headers
+            {
+                { KafkaClientFactory.EventTypeHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedEventType) },
+                { KafkaClientFactory.SchemaVersionHeader, Encoding.UTF8.GetBytes(KafkaClientFactory.ForecastGeneratedSchemaVersion) }
+            }
+        }, cancellationToken);
+        logger.LogWarning("DLQ test message sent to {Topic} from the admin panel.", Opt.ForecastGeneratedTopic);
+
+        return new DlqTestResponse("Kafka", Opt.ForecastGeneratedTopic);
+    }
+
+    // Test mesajının gövdesi: geçerli JSON ama maç bilgisi yok; tüketici "Forecast message has no match." hatasıyla DLQ'ya taşır.
+    public const string TestMessageBody = "{\"dlqTest\":true}";
 
     private void EnsureEnabled()
     {

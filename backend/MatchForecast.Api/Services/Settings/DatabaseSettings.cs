@@ -23,7 +23,7 @@ public static class DatabaseSettings
 
     // DB'ye taşınan bölümler.
     private static readonly string[] Sections =
-        ["OddsProvider", "Ai", "Absences", "Accuracy", "Smtp", "Jwt", "Admin", "Redis", "Kafka", "Forecast", "RateLimiting", "Cors", "Auth", "HealthMonitor", "DailyForecast"];
+        ["OddsProvider", "Ai", "Absences", "Accuracy", "Smtp", "Jwt", "Admin", "Redis", "Kafka", "RabbitMq", "Forecast", "RateLimiting", "Cors", "Auth", "HealthMonitor", "DailyForecast"];
 
     // Bu anahtarlar DB'de şifreli saklanır ve API'den hiçbir zaman açık metin dönmez.
     private static readonly HashSet<string> SecretKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -35,6 +35,7 @@ public static class DatabaseSettings
         "Ai:Ollama:ApiKey",
         "Smtp:Password",
         "Sms:Password",
+        "RabbitMq:Password",
         "Jwt:SecretKey",
         "Admin:Password",
         "Push:PrivateKey"

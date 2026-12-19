@@ -631,6 +631,14 @@ export interface KafkaDlqReport {
   pending: number
   truncated: boolean
   messages: KafkaDlqMessage[]
+  /** Açık mesaj kuyruğu: "Kafka" ya da "RabbitMQ". RabbitMQ'da partition 0, offset DLQ kaydının kimliği. */
+  broker: string
+}
+
+/** Test hatası: bozuk test mesajının yazıldığı kuyruk / topic. */
+export interface DlqTestResult {
+  broker: string
+  destination: string
 }
 
 export interface KafkaDlqPurgeResult {

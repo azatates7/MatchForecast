@@ -11,6 +11,8 @@ using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Health;
 using MatchForecast.Api.Services.Kafka;
+using MatchForecast.Api.Services.Messaging;
+using MatchForecast.Api.Services.RabbitMq;
 using MatchForecast.Api.Services.Locks;
 using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Services.Push;
@@ -20,6 +22,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Http;
 using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.RabbitMq;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -191,9 +194,31 @@ public static class DependencyInjection
         // Kafka yayıncısının fallback'i (Kafka'ya ulaşılamazsa doğrudan veritabanı); yayıncı Infrastructure'da, ForecastStore'u tanımaz.
         services.AddKeyedScoped<IForecastStore>(KafkaForecastPublisher.DatabaseStoreKey, (sp, _) => sp.GetRequiredService<ForecastStore>());
 
-        // DLQ yönetimi (panel): Kafka kapalıyken de kayıtlı; rapor Enabled=false döner.
+        /*
+         * Mesaj kuyruğu: Kafka ya da RabbitMQ (ikisi aynı anda açık olamaz; açılışta doğrulanır). İkisi de kapalıyken tahmin doğrudan veritabanına yazılır.
+         * DLQ yönetimi (panel) her zaman kayıtlı: açık kuyruğun DLQ'sunu gösterir; ikisi de kapalıysa rapor Enabled=false döner.
+         */
+        var rabbitEnabled = configuration.GetValue<bool>($"{RabbitMqOptions.Section}:{nameof(RabbitMqOptions.Enabled)}");
         services.AddSingleton<KafkaDlqService>();
-        if (configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}"))
+        if (rabbitEnabled)
+        {
+            services.AddSingleton<RabbitMqDlqService>();
+            services.AddSingleton<IDlqService>(sp => sp.GetRequiredService<RabbitMqDlqService>());
+        }
+        else
+        {
+            services.AddSingleton<IDlqService>(sp => sp.GetRequiredService<KafkaDlqService>());
+        }
+
+        if (rabbitEnabled)
+        {
+            // RabbitMQ bağlantısı ve ayar doğrulaması AddInfrastructure'da; yayıncı, tüketici ve sağlık kontrolü burada.
+            services.AddScoped<IForecastStore, RabbitMqForecastPublisher>();
+            services.AddHostedService<RabbitMqPersistenceConsumer>();
+            services.AddHealthChecks()
+                .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+        }
+        else if (configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}"))
         {
             // Kafka üreticisi ve ayar doğrulaması AddInfrastructure'da; yayıncı, okuyucu ve sağlık kontrolü burada.
             services.AddScoped<IForecastStore, KafkaForecastPublisher>();

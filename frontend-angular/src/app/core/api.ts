@@ -5,7 +5,7 @@ import type {
   AiUsageReport,
   RefereeRecord,
   AuthConfigResponse, LoginShowcase, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
-  KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
+  DlqTestResult, KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
   LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
@@ -389,6 +389,8 @@ export const replayAllKafkaDlq = () => request<KafkaDlqReplayResult>('/api/admin
 export const dismissKafkaDlq = (partition: number, offset: number) =>
   request<void>(`/api/admin/kafka/dlq/${partition}/${offset}`, 'DELETE')
 export const purgeKafkaDlq = () => request<KafkaDlqPurgeResult>('/api/admin/kafka/dlq', 'DELETE')
+// Bilerek bozuk test mesajı ana kuyruğa; tüketici onu hata nedeniyle DLQ'ya taşır.
+export const sendDlqTest = () => request<DlqTestResult>('/api/admin/kafka/dlq/test', 'POST')
 
 // Zamanlanmış işler (jobs.manage): gece maç analizinin durumu ve elle çalıştırma (tahminleri yeniden üretir).
 export const getDailyForecastJob = () => request<DailyForecastJobStatus>('/api/admin/jobs/daily-forecasts')

@@ -145,6 +145,7 @@ public sealed class HealthMonitorService(
         "database" => "Veritabanı",
         "redis" => "Redis",
         "kafka" => "Kafka",
+        "rabbitmq" => "RabbitMQ",
         _ => key
     };
 }

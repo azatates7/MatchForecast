@@ -1,15 +1,19 @@
-import { Component, inject, signal, type OnInit } from '@angular/core';
+import { Component, computed, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { dismissKafkaDlq, getKafkaDlq, purgeKafkaDlq, replayAllKafkaDlq, replayKafkaDlq } from '../core/api';
+import { dismissKafkaDlq, getKafkaDlq, purgeKafkaDlq, replayAllKafkaDlq, replayKafkaDlq, sendDlqTest } from '../core/api';
 import type { KafkaDlqMessage, KafkaDlqReplayResult, KafkaDlqReport } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
- * Kafka DLQ sekmesi (kafka.manage; Admin örtük olarak sahip). Veritabanına kaydedilemeyen tahmin mesajlarını hata nedeniyle listeler; tek tek veya topluca yeniden işler (mesaj ana topic'e geri gönderilir, consumer tekrar kaydeder).
- * Sil: kayıt listeden kaldırılır (Kafka tek mesaj silmez); Tümünü sil: DLQ Kafka'dan kalıcı olarak boşaltılır.
+ * DLQ sekmesi (kafka.manage; Admin örtük olarak sahip). Açık mesaj kuyruğunun (Kafka ya da RabbitMQ; rapordaki broker) veritabanına kaydedilemeyen tahmin mesajlarını hata nedeniyle listeler; tek tek veya topluca yeniden işler (mesaj ana kuyruğa geri gönderilir, tüketici tekrar kaydeder).
+ * Sil: Kafka'da kayıt listeden kaldırılır (Kafka tek mesaj silmez), RabbitMQ'da kalıcı silinir; Tümünü sil: DLQ kalıcı olarak boşaltılır.
+ * Test hatası gönder: bozuk bir test mesajı ana kuyruğa yazılır; tüketici onu birkaç saniye içinde DLQ'ya taşır (liste TEST_RELOAD_MS sonra yenilenir).
  * Okuma DLQ'yu değiştirmez. Asıl yetki kontrolü API'dedir (GET/POST /api/admin/kafka/dlq).
  * React karşılığı: frontend/src/components/admin/KafkaTab.tsx
  */
+// Test mesajının tüketiciden DLQ'ya geçmesi için beklenen süre; sonra liste yenilenir.
+const TEST_RELOAD_MS = 4000;
+
 @Component({
   selector: 'app-kafka-tab',
   templateUrl: './admin-kafka-tab.html',
@@ -20,6 +24,7 @@ export class KafkaTab implements OnInit {
   protected readonly report = signal<KafkaDlqReport | null>(null);
   protected readonly state = signal<{ loading: boolean; error?: string }>({ loading: true });
   protected readonly action = signal<ActionState>(idle());
+  protected readonly broker = computed(() => this.report()?.broker ?? 'Kafka');
 
   ngOnInit() {
     this.reload();
@@ -76,7 +81,7 @@ export class KafkaTab implements OnInit {
   }
 
   protected dismiss(m: KafkaDlqMessage) {
-    if (!window.confirm(this.i18n.t('kafka.confirmDismiss'))) return;
+    if (!window.confirm(this.i18n.t(this.broker() === 'RabbitMQ' ? 'kafka.confirmDismissRabbit' : 'kafka.confirmDismiss'))) return;
     this.runAndReload(async () => {
       await dismissKafkaDlq(m.partition, m.offset);
       return this.i18n.t('kafka.dismissed');
@@ -85,7 +90,16 @@ export class KafkaTab implements OnInit {
 
   protected purge() {
     const report = this.report();
-    if (!report || !window.confirm(this.i18n.t('kafka.confirmPurge', { n: this.num(report.total) }))) return;
+    if (!report || !window.confirm(this.i18n.t('kafka.confirmPurge', { n: this.num(report.total), broker: this.broker() }))) return;
     this.runAndReload(async () => this.i18n.t('kafka.purged', { n: this.num((await purgeKafkaDlq()).deleted) }));
+  }
+
+  protected sendTest() {
+    if (!window.confirm(this.i18n.t('kafka.confirmTest', { broker: this.broker() }))) return;
+    this.runAndReload(async () => {
+      const r = await sendDlqTest();
+      await new Promise(resolve => setTimeout(resolve, TEST_RELOAD_MS));
+      return this.i18n.t('kafka.testSent', { destination: r.destination });
+    });
   }
 }

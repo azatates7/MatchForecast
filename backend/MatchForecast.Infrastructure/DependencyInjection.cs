@@ -7,6 +7,7 @@ using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Email;
 using MatchForecast.Infrastructure.Http;
 using MatchForecast.Infrastructure.Kafka;
+using MatchForecast.Infrastructure.RabbitMq;
 using MatchForecast.Infrastructure.Links;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Redis;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         AddSms(services, configuration);
         AddRedis(services, configuration);
         AddKafka(services, configuration);
+        AddRabbitMq(services, configuration);
         AddExternalData(services, configuration);
 
         return services;
@@ -212,6 +214,30 @@ public static class DependencyInjection
         services.AddSingleton<Confluent.Kafka.IProducer<int, string>>(sp => KafkaClientFactory.CreateProducer(
             sp.GetRequiredService<IOptions<KafkaOptions>>().Value,
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Kafka")));
+    }
+
+    /*
+     * RabbitMQ ayarları ve bağlantısı (Kafka'ya alternatif). Kafka ile aynı anda açık olamaz; ikisi de kapalıysa tahminler doğrudan veritabanına yazılır.
+     * Yayıncı, tüketici, DLQ ve sağlık kontrolü seçimi Api'dedir.
+     */
+    private static void AddRabbitMq(IServiceCollection services, IConfiguration configuration)
+    {
+        var kafkaEnabled = configuration.GetValue<bool>($"{KafkaOptions.Section}:{nameof(KafkaOptions.Enabled)}");
+        services.AddOptions<RabbitMqOptions>()
+            .Bind(configuration.GetSection(RabbitMqOptions.Section))
+            .Validate(o => !o.Enabled || !kafkaEnabled, "Kafka:Enabled ve RabbitMq:Enabled aynı anda açık olamaz; mesaj kuyruğu olarak birini seçin.")
+            .Validate(o => !o.Enabled || (!string.IsNullOrWhiteSpace(o.HostName) && o.Port > 0), "RabbitMq:HostName boş olamaz, Port pozitif olmalı.")
+            .Validate(o => !o.Enabled || (!string.IsNullOrWhiteSpace(o.Queue) && !string.IsNullOrWhiteSpace(o.DlqQueue) && o.Queue != o.DlqQueue),
+                "RabbitMq:Queue ve RabbitMq:DlqQueue dolu ve birbirinden farklı olmalı.")
+            .Validate(o => !o.Enabled || (o.Prefetch >= 1 && o.PublishTimeoutMs > 0 && o.MaxPersistAttempts >= 1),
+                "RabbitMq:Prefetch, PublishTimeoutMs ve MaxPersistAttempts pozitif olmalı.")
+            .ValidateOnStart();
+
+        if (!configuration.GetValue<bool>($"{RabbitMqOptions.Section}:{nameof(RabbitMqOptions.Enabled)}"))
+            return;
+
+        // Bağlantı pahalı ve thread-safe; uygulama boyunca tek instance. Container kapanırken kapatılır.
+        services.AddSingleton<RabbitMqConnection>();
     }
 
     private static void AddExternalData(IServiceCollection services, IConfiguration configuration)

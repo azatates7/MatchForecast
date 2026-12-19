@@ -1,8 +1,11 @@
-<p class="admin-hint admin-note admin-intro">{{ i18n.t('kafka.intro') }}</p>
+<p class="admin-hint admin-note admin-intro">{{ i18n.t('kafka.intro', { broker: broker() }) }}</p>
 <div class="admin-toolbar">
   <button type="button" class="cache-btn" (click)="reload()" [disabled]="state().loading || action().busy">{{ i18n.t('admin.usage.refresh') }}</button>
   @if (report()?.enabled && (report()?.pending ?? 0) > 0) {
     <button type="button" class="cache-btn" (click)="replayAll()" [disabled]="state().loading || action().busy">{{ i18n.t('kafka.replayAll') }}</button>
+  }
+  @if (report()?.enabled) {
+    <button type="button" class="cache-btn" (click)="sendTest()" [disabled]="state().loading || action().busy">{{ i18n.t('kafka.test') }}</button>
   }
   @if (report()?.enabled && (report()?.total ?? 0) > 0) {
     <button type="button" class="cache-btn danger-btn" (click)="purge()" [disabled]="state().loading || action().busy">{{ i18n.t('kafka.purge') }}</button>
@@ -22,10 +25,11 @@
   @if (!r.enabled) {
     <p class="admin-placeholder">{{ i18n.t('kafka.disabled') }}</p>
   } @else if (r.total === 0) {
+    <p class="admin-hint">{{ i18n.t('kafka.broker', { broker: broker(), topic: r.topic }) }}</p>
     <p class="admin-placeholder">{{ i18n.t('kafka.empty') }}</p>
   } @else {
     <p class="admin-muted">
-      {{ i18n.t('kafka.summary', { total: num(r.total), pending: num(r.pending) }) }}
+      {{ i18n.t('kafka.broker', { broker: broker(), topic: r.topic }) }} · {{ i18n.t('kafka.summary', { total: num(r.total), pending: num(r.pending) }) }}
       @if (r.truncated) {
         · {{ i18n.t('kafka.truncated', { n: num(r.messages.length) }) }}
       }

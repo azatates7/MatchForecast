@@ -179,17 +179,20 @@ public sealed class ForecastPersistenceConsumer(
     /*
      * İşlem bilgisi başlıklardan okunur. request-id yoksa (bu özellikten önce üretilmiş mesaj) ya da geçersizse null: tahmin yine kaydedilir, yalnızca işlem satırı yazılmaz. Başlatan yoksa "system", zaman yoksa şimdi.
      */
-    public static ForecastRequestInfo? ReadRequest(Headers? headers)
+    public static ForecastRequestInfo? ReadRequest(Headers? headers) =>
+        ReadRequestFrom(name => headers is not null && headers.TryGetLastBytes(name, out var b) ? Encoding.UTF8.GetString(b) : null);
+
+    // Başlık okuyucusundan (Kafka ya da RabbitMQ başlıkları; adlar aynı) işlem bilgisi.
+    public static ForecastRequestInfo? ReadRequestFrom(Func<string, string?> read)
     {
-        string? Read(string name) => headers is not null && headers.TryGetLastBytes(name, out var b) ? Encoding.UTF8.GetString(b) : null;
-        if (!Guid.TryParse(Read(KafkaClientFactory.RequestIdHeader), out var id))
+        if (!Guid.TryParse(read(KafkaClientFactory.RequestIdHeader), out var id))
             return null;
 
-        var at = DateTimeOffset.TryParse(Read(KafkaClientFactory.RequestedAtHeader), System.Globalization.CultureInfo.InvariantCulture,
+        var at = DateTimeOffset.TryParse(read(KafkaClientFactory.RequestedAtHeader), System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.RoundtripKind, out var parsed) ? parsed : DateTimeOffset.Now;
-        var kind = Enum.TryParse<ForecastRequestKind>(Read(KafkaClientFactory.RequestKindHeader), out var k) ? k : ForecastRequestKind.Generated;
+        var kind = Enum.TryParse<ForecastRequestKind>(read(KafkaClientFactory.RequestKindHeader), out var k) ? k : ForecastRequestKind.Generated;
 
-        return new ForecastRequestInfo(id, Read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at, kind);
+        return new ForecastRequestInfo(id, read(KafkaClientFactory.InitiatedByHeader) is { Length: > 0 } by ? by : MatchForecast.Data.Entity.ForecastInitiators.System, at, kind);
     }
 
     // ForecastStore ve AppDbContext scoped; singleton consumer her mesaj için kendi scope'unu açar.
