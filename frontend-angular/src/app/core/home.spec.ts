@@ -1,4 +1,5 @@
-import { codeValue, confidenceGap, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
+import type { FeaturedOutcome, MatchSummary } from './types';
+import { codeValue, confidenceGap, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('formatCode', () => {
@@ -80,5 +81,23 @@ describe('confidenceGap', () => {
     expect(confidenceGap(40, 49.2)).toEqual({ gap: -9.2, cls: 'acc-neg' });
     expect(confidenceGap(70, 62)).toEqual({ gap: 8, cls: 'acc-pos' });
     expect(confidenceGap(null, 60)).toBeNull();
+  });
+});
+// Öne çıkan kartlar: 60. dakikayı geçen ya da kesilen maç skoruyla kalır; yalnızca biten ve ertelenen / iptal edilen maç düşer.
+describe('featuredCards', () => {
+  const kickoff = '2026-12-19T17:00:00Z';
+  const now = Date.parse(kickoff) + 100 * 60_000;
+  const match = (id: number, status: string, elapsed: number | null): MatchSummary =>
+    ({ id, kickoff, league: 'Serie A', country: 'Italy', homeTeam: `H${id}`, awayTeam: `A${id}`, status, elapsed, homeGoals: 1, awayGoals: 0 });
+  const outcome = (fixtureId: number): FeaturedOutcome =>
+    ({ fixtureId, home: 50, draw: 25, away: 25, broadcast: null, importance: 50, popular: false });
+
+  it('keeps live matches after the 60th minute and drops finished or postponed ones', () => {
+    const matches = [match(1, '2H', 75), match(2, 'ET', 95), match(3, 'SUSP', 70), match(4, 'FT', 90), match(5, 'PST', null), match(6, 'CANC', null), match(7, 'ABD', 50)];
+
+    const cards = featuredCards(matches, matches.map(m => outcome(m.id)), now);
+
+    expect(cards.map(c => c.match.id)).toEqual([1, 2, 3]);
+    expect(cards[0].score).toEqual([1, 0]);
   });
 });

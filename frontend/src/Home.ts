@@ -1,5 +1,5 @@
 import { teamLogo } from './Absences'
-import { analysisClosed, isLive, liveScore } from './components/MatchStatus'
+import { analysisClosed, isLive, liveScore, type AnalysisClosed } from './components/MatchStatus'
 import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSettlement, MatchSummary, SettledOutcome, SettledPick } from './types'
 
 /*
@@ -18,12 +18,15 @@ export interface FeaturedCard {
 }
 
 /*
- * Tahmini hazır ve analizi açık (başlamamış ya da 60. dakikaya kadar canlı) popüler maçlar. Popüler takımlar listesindeki (PopularTeams) bir takımın maçı her zaman önce seçilir (popular), sonra büyüklüğe göre (backend'in verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig; eşitse erken başlayan), en fazla FEATURED_COUNT; seçilenler başlama saatine göre gösterilir (sol üstten sağ alta artan, eşitse büyük maç önce). Biten / 60. dakikayı geçen maç kartta gösterilmez (tıklanınca analiz açılmaz).
+ * Tahmini hazır, başlamamış ya da devam eden popüler maçlar. Popüler takımlar listesindeki (PopularTeams) bir takımın maçı her zaman önce seçilir (popular), sonra büyüklüğe göre (backend'in verdiği importance; araştırmadaki küresel ilgi puanı, yoksa lig; eşitse erken başlayan), en fazla FEATURED_COUNT; seçilenler başlama saatine göre gösterilir (sol üstten sağ alta artan, eşitse büyük maç önce). Yalnızca biten ya da oynanmayacak (ertelenen, iptal edilen, yarıda kalan) maç karttan düşer; 60. dakikayı geçen ya da kesilen maç skoruyla kalır (analiz kapandığı için tıklanınca maç olayları ve kapalı notu görünür).
  */
+// Kartlardan düşüren kapanma nedenleri: bitti (ya da başlama saatinden 3 saat sonra hâlâ başlamadı) ve ertelendi / iptal / yarıda kaldı.
+const REMOVED_FROM_CARDS = new Set<AnalysisClosed | null>(['finished', 'cancelled'])
+
 export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
   return matches
-    .filter(m => byId.has(m.id) && analysisClosed(m, nowMs) === null)
+    .filter(m => byId.has(m.id) && !REMOVED_FROM_CARDS.has(analysisClosed(m, nowMs)))
     .sort((a, b) => Number(byId.get(b.id)!.popular ?? false) - Number(byId.get(a.id)!.popular ?? false)
       || byId.get(b.id)!.importance - byId.get(a.id)!.importance || Date.parse(a.kickoff) - Date.parse(b.kickoff))
     .slice(0, FEATURED_COUNT)
