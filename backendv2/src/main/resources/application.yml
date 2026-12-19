@@ -64,6 +64,23 @@ matchforecast:
   forecast:
     # V1'deki Forecast:SecondHalfOpenToAll: kapalıyken ikinci yarı analizini yalnızca forecast.second-half yetkisi görür.
     second-half-open-to-all: ${Forecast__SecondHalfOpenToAll:true}
+    # V1'deki Forecast:* değerleri (varsayılanlar v1'in appsettings.json'ıyla aynı); açıklamalar v1'deki ForecastOptions'ta.
+    prediction-count: ${Forecast__PredictionCount:10}
+    min-pick-probability: ${Forecast__MinPickProbability:55}
+    max-pick-probability: ${Forecast__MaxPickProbability:98}
+    min-shown-probability: ${Forecast__MinShownProbability:51}
+    btts-min-probability: ${Forecast__BttsMinProbability:52}
+    dixon-coles-rho: ${Forecast__DixonColesRho:-0.1}
+    corners-dispersion: ${Forecast__CornersDispersion:40}
+    yellow-cards-dispersion: ${Forecast__YellowCardsDispersion:20}
+    market-comparison: ${Forecast__MarketComparison:true}
+    market-weight: ${Forecast__MarketWeight:0.5}
+    max-team-goals: ${Forecast__MaxTeamGoals:5}
+    max-first-half-goals: ${Forecast__MaxFirstHalfGoals:4}
+    max-corners: ${Forecast__MaxCorners:20}
+    max-yellow-cards: ${Forecast__MaxYellowCards:10}
+    max-red-cards: ${Forecast__MaxRedCards:1.5}
+    max-penalties: ${Forecast__MaxPenalties:1.5}
   api-football:
     # V1'deki OddsProvider:* değerleri; anahtar v1'in app_settings satırından gelir (OddsProvider:ApiKey).
     base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}

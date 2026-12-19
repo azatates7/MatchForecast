@@ -7,6 +7,8 @@
 #
 # Mesaj kuyruğu olarak RabbitMQ kullanılacaksa .env'e ayrıca (Kafka ile RabbitMQ arasındaki geçiş: docs/operations.md):
 #   COMPOSE_PROFILES=rabbitmq          (RabbitMQ container'ı yalnızca bu profille başlar; pipeline'daki "up -d" de bunu okur)
+# Kafka da "kafka" profiline bağlıdır: Kafka kullanılacaksa COMPOSE_PROFILES=kafka, ikisi birden çalışsın isteniyorsa COMPOSE_PROFILES=kafka,rabbitmq.
+# COMPOSE_PROFILES hiç yoksa Kafka da RabbitMQ da başlamaz; o durumda Kafka:Enabled ve RabbitMq:Enabled kapalı olmalı (tahminler doğrudan veritabanına yazılır).
 #   RABBITMQ_USER=...  RABBITMQ_PASSWORD=...
 #
 # İlk çalıştırmada Production ayarları veritabanında henüz yoktur: o an .env'de/ortamda bulunan değerler (Jwt__SecretKey,
@@ -18,6 +20,8 @@ services:
     restart: unless-stopped
 
   kafka:
+    # Yalnızca "kafka" profiliyle başlar (.env'de COMPOSE_PROFILES): RabbitMQ kullanılırken bellek harcamasın.
+    profiles: ["kafka"]
     image: apache/kafka:4.0.0
     restart: unless-stopped
     # ports yok: Kafka yalnızca compose ağında (kafka:9092), dışarıya açılmaz.
@@ -61,9 +65,10 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Aşağıdakiler yalnızca ilk çalıştırmada veritabanına kopyalanır (Production satırları yoksa).
       Redis__ConnectionString: redis:6379
+      # Kuyruk seçimi de yalnızca ilk çalıştırmada kopyalanır; sonradan geçiş yönetim panelinden (Kafka:Enabled / RabbitMq:Enabled) ve .env'deki COMPOSE_PROFILES ile yapılır.
       Kafka__Enabled: "false"
       Kafka__BootstrapServers: kafka:9092
-      # RabbitMQ'ya geçiş: Kafka:Enabled "false", RabbitMq:Enabled "true" (ayarlar veritabanındaysa yönetim panelinden) ve .env'de COMPOSE_PROFILES=rabbitmq.
+      RabbitMq__Enabled: "true"
       RabbitMq__HostName: rabbitmq
       RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
@@ -72,8 +77,8 @@ services:
     volumes: ["./logs:/app/logs"]
     depends_on:
       redis: { condition: service_started }
-      kafka: { condition: service_started }
-      # Profil açık değilse (Kafka kullanılıyorsa) RabbitMQ başlatılmaz; API onsuz da açılır.
+      # Profili açık olmayan kuyruk başlatılmaz; API onsuz da açılır.
+      kafka: { condition: service_started, required: false }
       rabbitmq: { condition: service_started, required: false }
     # Liveness: süreç ayakta ve istek alıyor mu (bağımlılıklara bakmaz). "docker ps" durumu healthy/unhealthy gösterir.
     # Not: Docker Compose sağlıksız container'ı kendiliğinden yeniden başlatmaz; durum izleme ve uyarı içindir.
