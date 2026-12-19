@@ -5,6 +5,10 @@
 #   ConnectionStrings__Supabase=Host=...;Port=5432;...;SSL Mode=Require;Maximum Pool Size=10
 #   AppSettings__EncryptionKey=<32 byte base64>   (geliştirmedekinden FARKLI olabilir; kaybedilirse şifreli ayarlar çözülemez)
 #
+# Mesaj kuyruğu olarak RabbitMQ kullanılacaksa .env'e ayrıca (Kafka ile RabbitMQ arasındaki geçiş: docs/operations.md):
+#   COMPOSE_PROFILES=rabbitmq          (RabbitMQ container'ı yalnızca bu profille başlar; pipeline'daki "up -d" de bunu okur)
+#   RABBITMQ_USER=...  RABBITMQ_PASSWORD=...
+#
 # İlk çalıştırmada Production ayarları veritabanında henüz yoktur: o an .env'de/ortamda bulunan değerler (Jwt__SecretKey,
 # Smtp__Password, Ai__Gemini__ApiKey, Auth__PasswordResetUrl...) app_settings tablosuna kopyalanır. Sonrasında bu
 # değerler .env'den silinebilir; değişiklikler /api/app-settings ile yapılır (veritabanı değerleri ortamı ezer).
@@ -37,6 +41,18 @@ services:
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"  # Varsayılan 1 GB heap; küçük VPS için düşürüldü.
     volumes: ["kafka-data:/var/lib/kafka/data"]   # Container yeniden oluşturulunca mesajlar ve offset'ler kaybolmasın.
 
+  rabbitmq:
+    # Yalnızca "rabbitmq" profiliyle başlar (.env'de COMPOSE_PROFILES=rabbitmq): Kafka kullanılırken bellek harcamasın.
+    profiles: ["rabbitmq"]
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    # AMQP portu dışarıya açılmaz (API compose ağından rabbitmq:5672 ile bağlanır). Yönetim arayüzü yalnızca sunucunun kendisinden: ssh -L 15672:localhost:15672 ile açılır.
+    ports: ["127.0.0.1:15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-matchforecast}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-matchforecast}
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]   # Container yeniden oluşturulunca kuyruktaki mesajlar kaybolmasın.
+
   api:
     build: ./backend
     restart: unless-stopped
@@ -47,10 +63,18 @@ services:
       Redis__ConnectionString: redis:6379
       Kafka__Enabled: "false"
       Kafka__BootstrapServers: kafka:9092
+      # RabbitMQ'ya geçiş: Kafka:Enabled "false", RabbitMq:Enabled "true" (ayarlar veritabanındaysa yönetim panelinden) ve .env'de COMPOSE_PROFILES=rabbitmq.
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true" # API'ye yalnızca tunnel üzerinden ulaşılıyor; CF-Connecting-IP güvenilir.
       Ai__Provider: Gemini                           # Tahmin Gemini; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.
     volumes: ["./logs:/app/logs"]
-    depends_on: [redis, kafka]
+    depends_on:
+      redis: { condition: service_started }
+      kafka: { condition: service_started }
+      # Profil açık değilse (Kafka kullanılıyorsa) RabbitMQ başlatılmaz; API onsuz da açılır.
+      rabbitmq: { condition: service_started, required: false }
     # Liveness: süreç ayakta ve istek alıyor mu (bağımlılıklara bakmaz). "docker ps" durumu healthy/unhealthy gösterir.
     # Not: Docker Compose sağlıksız container'ı kendiliğinden yeniden başlatmaz; durum izleme ve uyarı içindir.
     healthcheck:
@@ -77,3 +101,4 @@ services:
 
 volumes:
   kafka-data:
+  rabbitmq-data:
