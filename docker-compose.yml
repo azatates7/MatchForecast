@@ -42,7 +42,7 @@ services:
     env_file: .env            # Smtp__Password, Jwt__SecretKey, OddsProvider__ApiKey, Ai__Gemini__ApiKey...
     environment:
       Redis__ConnectionString: redis:6379
-      Kafka__Enabled: "true"
+      Kafka__Enabled: "false"
       Kafka__BootstrapServers: kafka:29092
       # RabbitMQ'ya geçiş: Kafka__Enabled "false", RabbitMq__Enabled "true" ve "docker compose --profile rabbitmq up -d" (ayarlar DB'de tutuluyorsa yönetim panelinden değiştirilir).
       RabbitMq__HostName: rabbitmq

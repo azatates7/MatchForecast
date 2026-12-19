@@ -45,7 +45,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Aşağıdakiler yalnızca ilk çalıştırmada veritabanına kopyalanır (Production satırları yoksa).
       Redis__ConnectionString: redis:6379
-      Kafka__Enabled: "true"
+      Kafka__Enabled: "false"
       Kafka__BootstrapServers: kafka:9092
       RateLimiting__TrustCloudflareHeader: "true" # API'ye yalnızca tunnel üzerinden ulaşılıyor; CF-Connecting-IP güvenilir.
       Ai__Provider: Gemini                           # Tahmin Gemini; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.

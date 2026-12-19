@@ -137,15 +137,18 @@
                 <th class="usage-num">{{ i18n.t('home.col.picks') }}</th>
                 <th class="usage-num">{{ i18n.t('home.col.confidence') }}</th>
                 <th class="usage-num">{{ i18n.t('home.col.rate') }}</th>
+                <th class="usage-num">{{ i18n.t('home.col.diff') }}</th>
               </tr>
             </thead>
             <tbody>
+              <!-- Fark: gerçekleşme − ortalama güven (puan), Ortalamalar tablosuyla aynı. -->
               @for (m of s.marketStats; track m.market) {
                 <tr>
                   <td>{{ i18n.loc(m.label) }}</td>
                   <td class="usage-num">{{ num(m.picks) }}</td>
                   <td class="usage-num">{{ rateText(m.averageConfidence) }}</td>
                   <td class="usage-num">{{ rateText(m.hitRate) }}</td>
+                  <td [class]="gapClass(m.hitRate, m.averageConfidence)">{{ gapText(m.hitRate, m.averageConfidence) }}</td>
                 </tr>
               }
             </tbody>

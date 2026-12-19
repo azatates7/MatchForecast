@@ -409,17 +409,23 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
                   <th className="usage-num">{t('home.col.picks')}</th>
                   <th className="usage-num">{t('home.col.confidence')}</th>
                   <th className="usage-num">{t('home.col.rate')}</th>
+                  <th className="usage-num">{t('home.col.diff')}</th>
                 </tr>
               </thead>
               <tbody>
-                {markets.map(m => (
-                  <tr key={m.market}>
-                    <td>{loc(m.label)}</td>
-                    <td className="usage-num">{num(m.picks)}</td>
-                    <td className="usage-num">{rate(m.averageConfidence)}</td>
-                    <td className="usage-num">{rate(m.hitRate)}</td>
-                  </tr>
-                ))}
+                {markets.map(m => {
+                  // Gerçekleşme − ortalama güven (puan), Ortalamalar tablosuyla aynı: negatif = fazla iddialı, pozitif = temkinli.
+                  const gap = confidenceGap(m.hitRate, m.averageConfidence)
+                  return (
+                    <tr key={m.market}>
+                      <td>{loc(m.label)}</td>
+                      <td className="usage-num">{num(m.picks)}</td>
+                      <td className="usage-num">{rate(m.averageConfidence)}</td>
+                      <td className="usage-num">{rate(m.hitRate)}</td>
+                      <td className={`usage-num ${gap?.cls ?? ''}`}>{gap ? `${gap.gap > 0 ? '+' : ''}${gap.gap.toLocaleString(locale)}` : '–'}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
