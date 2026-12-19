@@ -77,7 +77,7 @@ public class ApiFootballClient {
      * @return API-Football cevabı
      */
     public FixturesResponse fixturesByDate(LocalDate date) {
-        return get("/fixtures?date={date}&timezone={timezone}", date.toString(), properties.timezone());
+        return get(FixturesResponse.class, "/fixtures?date={date}&timezone={timezone}", date.toString(), properties.timezone());
     }
 
     /**
@@ -87,17 +87,70 @@ public class ApiFootballClient {
      * @return API-Football cevabı
      */
     public FixturesResponse fixtureById(int fixtureId) {
-        return get("/fixtures?id={id}&timezone={timezone}", String.valueOf(fixtureId), properties.timezone());
+        return get(FixturesResponse.class, "/fixtures?id={id}&timezone={timezone}", String.valueOf(fixtureId), properties.timezone());
+    }
+
+    /**
+     * Takımın son 10 maçı (fixtures?team=&last=10).
+     *
+     * @param teamId Takım numarası
+     * @return API-Football cevabı
+     */
+    public FixturesResponse lastFixtures(int teamId) {
+        return get(FixturesResponse.class, "/fixtures?team={team}&last=10&timezone={timezone}", String.valueOf(teamId), properties.timezone());
+    }
+
+    /**
+     * Takımın sonraki 3 maçı (fixtures?team=&next=3).
+     *
+     * @param teamId Takım numarası
+     * @return API-Football cevabı
+     */
+    public FixturesResponse nextFixtures(int teamId) {
+        return get(FixturesResponse.class, "/fixtures?team={team}&next=3&timezone={timezone}", String.valueOf(teamId), properties.timezone());
+    }
+
+    /**
+     * Maçın resmi ilk 11'leri (fixtures/lineups?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public MatchDataParsers.LineupsResponse lineups(int fixtureId) {
+        return get(MatchDataParsers.LineupsResponse.class, "/fixtures/lineups?fixture={id}", String.valueOf(fixtureId));
+    }
+
+    /**
+     * Ligin puan durumu (standings?league=&season=).
+     *
+     * @param leagueId Lig numarası
+     * @param season Sezon
+     * @return API-Football cevabı
+     */
+    public MatchDataParsers.StandingsResponse standings(int leagueId, int season) {
+        return get(MatchDataParsers.StandingsResponse.class, "/standings?league={league}&season={season}", String.valueOf(leagueId), String.valueOf(season));
+    }
+
+    /**
+     * Maçın bahis oranları (odds?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public MatchDataParsers.OddsResponse odds(int fixtureId) {
+        return get(MatchDataParsers.OddsResponse.class, "/odds?fixture={id}", String.valueOf(fixtureId));
     }
 
     /**
      * İsteği gönderir, kota başlıklarını kaydeder, hataları kullanıcı mesajına çevirir.
      *
+     * @param type Cevap türü
      * @param uriTemplate Yol şablonu
      * @param variables Şablon değerleri (URL kodlaması RestClient'ta)
+     * @param <T> Cevap türü
      * @return Cevap
      */
-    private FixturesResponse get(String uriTemplate, Object... variables) {
+    private <T extends ApiFootballModels.ApiFootballResponse> T get(Class<T> type, String uriTemplate, Object... variables) {
         try {
             return rest.get().uri(uriTemplate, variables).exchange((request, response) -> {
                 recordQuota(response.getHeaders());
@@ -110,7 +163,7 @@ public class ApiFootballClient {
                         Lang.t("API-Football HTTP " + status + " döndü.", "API-Football returned HTTP " + status + "."));
                 }
 
-                FixturesResponse parsed = json.readValue(body, FixturesResponse.class);
+                T parsed = json.readValue(body, type);
                 ApiFootballException error = errorOf(parsed.errors());
                 if (error != null) {
                     LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());
@@ -118,7 +171,7 @@ public class ApiFootballClient {
                     throw error;
                 }
 
-                return parsed.response() == null ? new FixturesResponse(null, List.of()) : parsed;
+                return parsed;
             });
         } catch (RestClientException | JacksonException ex) {
             LOG.error("API-Football request to " + uriTemplate + " failed.", ex);

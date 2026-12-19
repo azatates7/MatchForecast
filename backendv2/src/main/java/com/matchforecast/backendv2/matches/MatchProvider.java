@@ -73,7 +73,7 @@ public class MatchProvider {
         }
 
         OffsetDateTime now = now();
-        List<MatchSummary> list = client.fixturesByDate(date).response().stream()
+        List<MatchSummary> list = responseOf(client.fixturesByDate(date)).stream()
             .map(ApiFootballModels::toSummary)
             .filter(match -> !MatchStatus.isFinished(match.status()))
             .filter(match -> !MatchStatus.isStaleNotStarted(match.status(), match.kickoff(), now))
@@ -100,7 +100,7 @@ public class MatchProvider {
             return cached.map(match -> match.withKickoffIn(ISTANBUL));
         }
 
-        Optional<MatchSummary> match = client.fixtureById(fixtureId).response().stream().findFirst().map(ApiFootballModels::toSummary);
+        Optional<MatchSummary> match = responseOf(client.fixtureById(fixtureId)).stream().findFirst().map(ApiFootballModels::toSummary);
         match.ifPresent(found -> cache.set(key, found, matchCacheTtl(found, now())));
 
         return match;
@@ -138,6 +138,14 @@ public class MatchProvider {
         result.addAll(list);
 
         return result;
+    }
+
+    /**
+     * @param response Fikstür cevabı
+     * @return Maçlar; cevapta liste yoksa boş liste
+     */
+    static List<ApiFootballModels.FixtureItem> responseOf(ApiFootballModels.FixturesResponse response) {
+        return response.response() == null ? List.of() : response.response();
     }
 
     /**

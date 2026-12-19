@@ -22,7 +22,18 @@ public final class ApiFootballModels {
      * @param response Maçlar
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record FixturesResponse(Object errors, List<FixtureItem> response) {
+    public record FixturesResponse(Object errors, List<FixtureItem> response) implements ApiFootballResponse {
+    }
+
+    /**
+     * Tüm API-Football cevaplarında ortak "errors" alanı; istemci hata kontrolünü buradan yapar.
+     */
+    public interface ApiFootballResponse {
+
+        /**
+         * @return Hata alanı (boş liste, nesne veya null)
+         */
+        Object errors();
     }
 
     /**
@@ -86,9 +97,10 @@ public final class ApiFootballModels {
     /**
      * @param id Takım numarası
      * @param name Takım adı
+     * @param winner Kazanan mı (bitmiş maçta; beraberlikte ve bitmemiş maçta null)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Team(Integer id, String name) {
+    public record Team(Integer id, String name, Boolean winner) {
     }
 
     /**
