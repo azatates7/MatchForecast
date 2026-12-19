@@ -50,6 +50,17 @@ matchforecast:
     audience: ${Jwt__Audience:MatchForecast.Client}
     expiry-minutes: ${Jwt__ExpiryMinutes:60}
     refresh-token-expiry-days: ${Jwt__RefreshTokenExpiryDays:7}
+  ai:
+    # V1'deki Ai:* değerleri; anahtar ve fiyatlar v1'in app_settings satırlarından gelir (Ai:Gemini:ApiKey...).
+    max-tokens: ${Ai__MaxTokens:8000}
+    daily-call-limit: ${Ai__DailyCallLimit:200} # İki API birlikte sayılır (ai_usages); 0 = sınırsız.
+    gemini:
+      base-url: ${Ai__Gemini__BaseUrl:https://generativelanguage.googleapis.com/v1beta/}
+      api-key: ${Ai__Gemini__ApiKey:}
+      model: ${Ai__Gemini__Model:gemini-3.1-flash-lite}
+      thinking-level: ${Ai__Gemini__ThinkingLevel:low}
+      inputPricePer1M: ${Ai__Gemini__InputPricePer1M:0.25}
+      outputPricePer1M: ${Ai__Gemini__OutputPricePer1M:1.5}
   forecast:
     # V1'deki Forecast:SecondHalfOpenToAll: kapalıyken ikinci yarı analizini yalnızca forecast.second-half yetkisi görür.
     second-half-open-to-all: ${Forecast__SecondHalfOpenToAll:true}
