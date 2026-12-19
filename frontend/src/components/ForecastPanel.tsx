@@ -1091,7 +1091,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         </div>
       )}
 
-      {/* Canlı / bitmiş maçta maç akışı ve anlatım (gol, kart, değişiklik, penaltı, VAR); olayları ve resmi 11'i kendisi alır, canlıda dakikada bir yeniler. */}
+      {/* Canlı / bitmiş maçta olaylar (gol, kart, değişiklik, penaltı, VAR); kendi verisini dakikada bir yeniler. */}
       <MatchEvents match={match} />
 
       {/* Olayların hemen altında takım istatistikleri: canlı (devre arası ve duraklama dahil) ya da bitmiş maçta herkese açık. */}

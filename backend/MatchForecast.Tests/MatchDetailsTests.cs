@@ -132,7 +132,7 @@ public class MatchDetailsTests
         Assert.Equal((SquadPlayer.Goalkeeper, 1, "https://media.api-sports.io/football/players/101.png"),
             (lineup.Players[0].Position, lineup.Players[0].Number, lineup.Players[0].Photo));
         Assert.Equal(SquadPlayer.Attacker, lineup.Players[10].Position);
-        Assert.Equal(new[] { "Yedek 1", "Yedek 2" }, lineup.Substitutes!.Select(p => p.Name));
+        Assert.Equal("Yedek 1, Yedek 2", string.Join(", ", lineup.Substitutes!.Select(p => p.Name)));
         Assert.Equal((SquadPlayer.Attacker, 17), (lineup.Substitutes![1].Position, lineup.Substitutes[1].Number));
     }
 

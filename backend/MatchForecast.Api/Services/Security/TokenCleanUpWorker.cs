@@ -44,8 +44,10 @@ public sealed class TokenCleanUpWorker(IServiceScopeFactory scopeFactory, ILogge
             var (refreshTokens, resetTokens) = await CleanupAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
             var (registrations, locks) = await CleanupTransientAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
             var phoneCodes = await CleanupPhoneVerificationsAsync(db, clock.GetLocalNow().DateTime, cancellationToken);
-            logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı, {PhoneCodes} SMS kodu silindi.",
-                refreshTokens, resetTokens, registrations, locks, phoneCodes);
+            // Bilgi logu kapalıysa argümanlar (boxing, dizi) hiç hazırlanmaz (CA1873).
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Token temizliği: {RefreshTokens} refresh token, {ResetTokens} şifre sıfırlama, {Registrations} bekleyen kayıt, {Locks} kilit kaydı, {PhoneCodes} SMS kodu silindi.",
+                    refreshTokens, resetTokens, registrations, locks, phoneCodes);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

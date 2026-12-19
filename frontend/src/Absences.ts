@@ -204,15 +204,13 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
 // ---- Bölüm gezinme çubuğu ----
 
 /** Maç sayfasının bölümleri, sayfadaki sırayla; öğeler data-section özniteliğiyle işaretlidir. Puan durumu yalnızca dar ekranda bölümdür (genişte sağ sütunda). */
-export const SECTION_KEYS = ['flow', 'commentary', 'highlight', 'context', 'recent', 'referee', 'absences', 'lineups', 'standings', 'outcomes', 'picks', 'stats'] as const
+export const SECTION_KEYS = ['highlight', 'context', 'recent', 'referee', 'absences', 'lineups', 'standings', 'outcomes', 'picks', 'stats'] as const
 
 /** Bu genişlikte ve üstünde puan durumu maç sayfasının sağ sütunundadır; altında "Maç ayrıntıları" içinde, İlk 11'in altında bir bölümdür (styles.css .match-view ile aynı eşik). */
 export const WIDE_ASIDE_QUERY = '(min-width: 1500px)'
 export type SectionKey = (typeof SECTION_KEYS)[number]
 
 export const SECTION_LABEL: Record<SectionKey, MessageKey> = {
-  flow: 'nav.flow',
-  commentary: 'nav.commentary',
   highlight: 'nav.highlight',
   context: 'nav.context',
   recent: 'nav.recent',
@@ -585,17 +583,14 @@ export function matchLineups(f: ForecastResult): LineupView[] {
   return [f.match.homeTeam, f.match.awayTeam]
     .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team)
       ?? { team, formation: null, players: [], kind: null, substitutes: null })
-    .map(toLineupView)
+    .map(l => ({
+      team: l.team,
+      formation: l.formation,
+      kind: l.kind,
+      players: l.players.map(lineupPlayer),
+      substitutes: (l.substitutes ?? []).map(lineupPlayer)
+    }))
 }
-
-/** Kadroyu saha görünümüne çevirir (fotoğraf, baş harfler); maç akışı sahası resmi 11'leri de bununla alır. */
-export const toLineupView = (l: Pick<TeamLineup, 'team' | 'formation' | 'players' | 'substitutes'> & { kind: TeamLineup['kind'] | null }): LineupView => ({
-  team: l.team,
-  formation: l.formation,
-  kind: l.kind,
-  players: l.players.map(lineupPlayer),
-  substitutes: (l.substitutes ?? []).map(lineupPlayer)
-})
 
 /**
  * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 → [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
