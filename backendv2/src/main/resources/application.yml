@@ -50,6 +50,20 @@ matchforecast:
     audience: ${Jwt__Audience:MatchForecast.Client}
     expiry-minutes: ${Jwt__ExpiryMinutes:60}
     refresh-token-expiry-days: ${Jwt__RefreshTokenExpiryDays:7}
+  api-football:
+    # V1'deki OddsProvider:* değerleri; anahtar v1'in app_settings satırından gelir (OddsProvider:ApiKey).
+    base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}
+    api-key: ${OddsProvider__ApiKey:}
+    timezone: ${OddsProvider__Timezone:Europe/Istanbul}
+    cache-minutes: ${OddsProvider__CacheMinutes:30}
+  rate-limiting:
+    # V1'deki RateLimiting:* değerleri: giriş / refresh için IP başına pencere içindeki en fazla istek.
+    token-permit-limit: ${RateLimiting__TokenPermitLimit:10}
+    token-window-seconds: ${RateLimiting__TokenWindowSeconds:60}
+    # Yalnızca API'ye sadece Cloudflare Tunnel üzerinden erişilebiliyorsa true (canlıda v1 ile aynı değer).
+    trust-cloudflare-header: ${RateLimiting__TrustCloudflareHeader:false}
+    # V1'in Redis öneki; sayaç anahtarı v1 ile ortak olsun diye aynı olmalı.
+    redis-instance-name: ${Redis__InstanceName:MatchForecast:}
   auth:
     # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
     max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}

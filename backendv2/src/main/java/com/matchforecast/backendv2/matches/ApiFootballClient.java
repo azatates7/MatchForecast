@@ -1,0 +1,201 @@
+package com.matchforecast.backendv2.matches;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.matchforecast.backendv2.config.ApiFootballProperties;
+import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
+import com.matchforecast.backendv2.web.Lang;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * API-Football HTTP istemcisi; v1'deki ApiFootballOddsProvider.GetAsync + ApiFootballQuotaHandler'ın karşılığı.
+ * - Hatalar 200 ile "errors" alanında da dönebilir (hatalı anahtar, kota, plan kısıtı); bilinenler 4xx'e çevrilir.
+ * - Her cevaptaki kota başlıkları (x-ratelimit-requests-limit / remaining) v1'in Redis anahtarına v1'in JSON biçimiyle yazılır; yönetim panelindeki kota bilgisi iki API'nin isteklerini birlikte gösterir.
+ * Henüz yok: kota uyarı maili ve api_football_request_logs kaydı (v1'de var; v2'ye SMTP ile birlikte gelecek).
+ */
+@Component
+public class ApiFootballClient {
+
+    static final String LIMIT_HEADER = "x-ratelimit-requests-limit";
+    static final String REMAINING_HEADER = "x-ratelimit-requests-remaining";
+    private static final DateTimeFormatter UPDATED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+    private static final Log LOG = LogFactory.getLog(ApiFootballClient.class);
+
+    private final RestClient rest;
+    private final JsonMapper json;
+    private final StringRedisTemplate redis;
+    private final ApiFootballProperties properties;
+    private final String quotaKey;
+
+    /**
+     * @param properties API-Football ayarları
+     * @param json JSON eşleyici
+     * @param redis Spring'in string Redis istemcisi
+     * @param redisInstanceName V1'in Redis öneki (kota anahtarı v1 ile ortak)
+     */
+    public ApiFootballClient(ApiFootballProperties properties, JsonMapper json, StringRedisTemplate redis,
+                             @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+
+        String baseUrl = properties.baseUrl().endsWith("/") ? properties.baseUrl().substring(0, properties.baseUrl().length() - 1) : properties.baseUrl();
+        this.rest = RestClient.builder()
+            .baseUrl(baseUrl)
+            .requestFactory(requestFactory)
+            .defaultHeader("x-apisports-key", properties.apiKey())
+            .build();
+        this.json = json;
+        this.redis = redis;
+        this.properties = properties;
+        this.quotaKey = redisInstanceName + "apifootball:quota";
+    }
+
+    /**
+     * Günün maçları (fixtures?date=).
+     *
+     * @param date Gün
+     * @return API-Football cevabı
+     */
+    public FixturesResponse fixturesByDate(LocalDate date) {
+        return get("/fixtures?date={date}&timezone={timezone}", date.toString(), properties.timezone());
+    }
+
+    /**
+     * Tek maç (fixtures?id=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public FixturesResponse fixtureById(int fixtureId) {
+        return get("/fixtures?id={id}&timezone={timezone}", String.valueOf(fixtureId), properties.timezone());
+    }
+
+    /**
+     * İsteği gönderir, kota başlıklarını kaydeder, hataları kullanıcı mesajına çevirir.
+     *
+     * @param uriTemplate Yol şablonu
+     * @param variables Şablon değerleri (URL kodlaması RestClient'ta)
+     * @return Cevap
+     */
+    private FixturesResponse get(String uriTemplate, Object... variables) {
+        try {
+            return rest.get().uri(uriTemplate, variables).exchange((request, response) -> {
+                recordQuota(response.getHeaders());
+                int status = response.getStatusCode().value();
+                byte[] body = response.getBody().readAllBytes();
+                if (status < 200 || status >= 300) {
+                    LOG.error("API-Football HTTP request to " + uriTemplate + " failed with status code " + status);
+
+                    throw new ApiFootballException(HttpStatus.BAD_GATEWAY,
+                        Lang.t("API-Football HTTP " + status + " döndü.", "API-Football returned HTTP " + status + "."));
+                }
+
+                FixturesResponse parsed = json.readValue(body, FixturesResponse.class);
+                ApiFootballException error = errorOf(parsed.errors());
+                if (error != null) {
+                    LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());
+
+                    throw error;
+                }
+
+                return parsed.response() == null ? new FixturesResponse(null, List.of()) : parsed;
+            });
+        } catch (RestClientException | JacksonException ex) {
+            LOG.error("API-Football request to " + uriTemplate + " failed.", ex);
+
+            throw new ApiFootballException(HttpStatus.BAD_GATEWAY,
+                Lang.t("API-Football'a ulaşılamadı; biraz sonra tekrar deneyin.", "API-Football could not be reached; please try again shortly."));
+        }
+    }
+
+    /**
+     * "errors" alanını kullanıcı hatasına çevirir; v1'deki KnownError ile aynı kurallar.
+     * - plan: plan bu tarihi vermiyor → 400.
+     * - requests: günlük kota doldu → 429.
+     * - rateLimit: dakikalık sınır aşıldı → 429.
+     * - diğerleri (hatalı anahtar vb.) → 502.
+     *
+     * @param errors API-Football "errors" alanı (boş liste, nesne veya null)
+     * @return Hata; yoksa null
+     */
+    static ApiFootballException errorOf(Object errors) {
+        if (errors instanceof Map<?, ?> map && !map.isEmpty()) {
+            if (map.containsKey("plan")) {
+                return new ApiFootballException(HttpStatus.BAD_REQUEST, Lang.t(
+                    "Bu tarihin maçları API-Football planında açık değil; yalnızca yakın tarihler görüntülenebilir.",
+                    "Matches for this date are not available on the API-Football plan; only nearby dates can be viewed."));
+            } else if (map.containsKey("requests")) {
+                return new ApiFootballException(HttpStatus.TOO_MANY_REQUESTS, Lang.t(
+                    "API-Football günlük istek kotası doldu; maç listesi kota yenilenince tekrar alınabilir.",
+                    "The API-Football daily request quota is exhausted; matches can be loaded again once it resets."));
+            } else if (map.containsKey("rateLimit")) {
+                return new ApiFootballException(HttpStatus.TOO_MANY_REQUESTS, Lang.t(
+                    "API-Football'a kısa sürede çok fazla istek gönderildi; biraz sonra tekrar deneyin.",
+                    "Too many requests were sent to API-Football in a short time; please try again shortly."));
+            }
+
+            return new ApiFootballException(HttpStatus.BAD_GATEWAY,
+                Lang.t("API-Football hatası: " + map, "API-Football error: " + map));
+        } else if (errors instanceof List<?> list && !list.isEmpty()) {
+            return new ApiFootballException(HttpStatus.BAD_GATEWAY,
+                Lang.t("API-Football hatası: " + list, "API-Football error: " + list));
+        }
+
+        return null;
+    }
+
+    /**
+     * Kota başlıklarını v1'in anahtarına v1'in biçimiyle yazar: {"Limit":..,"Remaining":..,"UpdatedAt":".."} (System.Text.Json, PascalCase).
+     * Okuma ya da yazma hatası isteği hiçbir zaman bozmaz.
+     *
+     * @param headers Cevap başlıkları
+     */
+    private void recordQuota(HttpHeaders headers) {
+        try {
+            Integer limit = intHeader(headers, LIMIT_HEADER);
+            Integer remaining = intHeader(headers, REMAINING_HEADER);
+            if (limit == null || remaining == null || limit <= 0 || remaining < 0) {
+                return;
+            }
+
+            Map<String, Object> quota = new LinkedHashMap<>();
+            quota.put("Limit", limit);
+            quota.put("Remaining", remaining);
+            quota.put("UpdatedAt", UPDATED_AT.format(OffsetDateTime.now(ZoneId.of("Europe/Istanbul"))));
+            redis.opsForValue().set(quotaKey, json.writeValueAsString(quota), Duration.ofDays(2));
+        } catch (DataAccessException | JacksonException | NumberFormatException ex) {
+            LOG.warn("API-Football quota headers could not be recorded: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * @param headers Başlıklar
+     * @param name Başlık adı
+     * @return Sayı; yoksa null
+     */
+    private static Integer intHeader(HttpHeaders headers, String name) {
+        String value = headers.getFirst(name);
+
+        return value == null || value.isBlank() ? null : Integer.valueOf(value.trim());
+    }
+}

@@ -37,7 +37,28 @@ public final class Lang {
             return false;
         }
 
-        HttpServletRequest request = attributes.getRequest();
+        return isEnglish(attributes.getRequest());
+    }
+
+    /**
+     * Verilen isteğe göre metin; filtreler gibi istek bağlamının henüz kurulmadığı yerler için.
+     *
+     * @param request İstek
+     * @param tr Türkçe metin
+     * @param en İngilizce metin
+     * @return İstek diline uygun metin
+     */
+    public static String t(HttpServletRequest request, String tr, String en) {
+        return isEnglish(request) ? en : tr;
+    }
+
+    /**
+     * Verilen isteğin dili İngilizce mi.
+     *
+     * @param request İstek
+     * @return İngilizce ise true
+     */
+    public static boolean isEnglish(HttpServletRequest request) {
         if (request.getHeader("Accept-Language") == null) {
             return false;
         }
