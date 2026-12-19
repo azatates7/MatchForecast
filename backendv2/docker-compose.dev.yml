@@ -1,0 +1,17 @@
+# V2'yi yerelde RabbitMQ ile denemek için: docker compose -f backendv2/docker-compose.dev.yml up -d
+# Yönetim paneli: http://localhost:15672 (guest / guest). Kuyruklar v2 ilk bağlandığında otomatik oluşur.
+# Sonra v2'yi RabbitMq__Enabled=true ile başlat (backendv2/.env).
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      # Küçük sunucuya uygun bellek sınırı; aşılırsa yayıncılar beklemeye alınır, mesaj kaybolmaz.
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit vm_memory_high_watermark 0.2"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+volumes:
+  rabbitmq-data:

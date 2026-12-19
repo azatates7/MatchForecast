@@ -1,0 +1,56 @@
+# MatchForecast v2 (Java) ayarları.
+# Ortam değişkenleri v1 ile aynı adları kullanır (Jwt__SecretKey...), böylece aynı .env dosyası iki API'ye de verilebilir.
+# ConnectionStrings__Supabase verilirse v1'in app_settings satırları da okunur ve buradaki ${...} değerlerini besler (bkz. SharedSettingsInitializer).
+spring:
+  application:
+    name: matchforecast-v2
+  datasource:
+    hikari:
+      maximum-pool-size: 5 # V1 zaten 10 bağlantı + Hangfire kullanıyor; Supabase bağlantı sınırı ortak.
+  rabbitmq:
+    # Yeni ayarlar (v1'de RabbitMQ yok): RabbitMq__Host, RabbitMq__Port, RabbitMq__Username, RabbitMq__Password, RabbitMq__Enabled
+    host: ${RabbitMq__Host:localhost}
+    port: ${RabbitMq__Port:5672}
+    username: ${RabbitMq__Username:guest}
+    password: ${RabbitMq__Password:guest}
+    publisher-confirm-type: simple # Gönderim broker onayına kadar bekler (v1'deki Kafka acks=all).
+    listener:
+      simple:
+        auto-startup: ${RabbitMq__Enabled:false} # Kapalıyken tüketici başlamaz, tahminler doğrudan DB'ye yazılır.
+        default-requeue-rejected: false # Reddedilen mesaj kuyruğa dönmez, DLQ'ya gider.
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none # Şemanın sahibi v1'in EF Core migration'ları; v2 tablo oluşturmaz / değiştirmez.
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true # /actuator/health/liveness ve /actuator/health/readiness
+  health:
+    rabbit:
+      enabled: ${RabbitMq__Enabled:false} # RabbitMQ kapalıyken sağlık durumu DOWN görünmesin.
+
+matchforecast:
+  rabbitmq:
+    enabled: ${RabbitMq__Enabled:false}
+  jwt:
+    # V1'in ürettiği token'lar v2'de de geçerli olsun diye üç değer v1 ile birebir aynı olmalı.
+    secret-key: ${Jwt__SecretKey:}
+    issuer: ${Jwt__Issuer:MatchForecast.Api}
+    audience: ${Jwt__Audience:MatchForecast.Client}
+    expiry-minutes: ${Jwt__ExpiryMinutes:60}
+    refresh-token-expiry-days: ${Jwt__RefreshTokenExpiryDays:7}
+  auth:
+    # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
+    max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}
+    lockout-minutes: ${Auth__LockoutMinutes:15}

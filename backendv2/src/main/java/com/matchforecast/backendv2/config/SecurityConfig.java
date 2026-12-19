@@ -1,6 +1,7 @@
 package com.matchforecast.backendv2.config;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 
@@ -8,6 +9,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.matchforecast.backendv2.security.V1JwtClaims;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -18,15 +21,19 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * V2 güvenlik ayarları: v1'in ürettiği JWT'yi aynı kurallarla doğrular.
- * Token üretimi (giriş, refresh) şimdilik yalnızca v1'dedir.
+ * V2 güvenlik ayarları: v1'in ürettiği JWT'yi aynı kurallarla doğrular ve aynı anahtarla token üretir.
+ * Giriş, refresh ve çıkış uçları token istemez.
  */
 @Configuration
 public class SecurityConfig {
@@ -37,7 +44,7 @@ public class SecurityConfig {
     static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
     /**
-     * Sağlık uçları açık, diğer tüm uçlar geçerli token ister (v1'deki fallback policy gibi).
+     * Sağlık ve giriş uçları açık, diğer tüm uçlar geçerli token ister (v1'deki fallback policy gibi).
      *
      * @param http Spring Security yapılandırıcısı
      * @return Filtre zinciri
@@ -49,13 +56,20 @@ public class SecurityConfig {
         authenticationConverter.setJwtGrantedAuthoritiesConverter(new V1JwtClaims());
         authenticationConverter.setPrincipalClaimName(V1JwtClaims.NAME);
 
+        // Giriş uçlarında Authorization başlığı yok sayılır: istemci süresi dolmuş token'ı gönderse de refresh 401 almaz (v1'deki AllowAnonymous gibi).
+        DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
+        BearerTokenResolver tokenResolver = request ->
+            request.getRequestURI().startsWith("/api/v2/auth/") ? null : defaultResolver.resolve(request);
+
         http
             .csrf(AbstractHttpConfigurer::disable) // Cookie yok, yalnızca Bearer token: CSRF riski yok.
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
+                .bearerTokenResolver(tokenResolver)
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter)));
 
         return http.build();
@@ -73,20 +87,33 @@ public class SecurityConfig {
     }
 
     /**
+     * Süre hesapları tek saatten; testlerde sabit saat verilebilir.
+     *
+     * @return Sistem saati (UTC)
+     */
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    /**
+     * V1 ile aynı anahtarla HS256 token imzalayıcı.
+     *
+     * @param properties JWT ayarları
+     * @return İmzalayıcı
+     */
+    public static JwtEncoder createEncoder(JwtProperties properties) {
+        return new NimbusJwtEncoder(new ImmutableSecret<SecurityContext>(signingKey(properties)));
+    }
+
+    /**
      * HS256 imza, iss, aud ve süre kontrolü yapan doğrulayıcı; testler Spring olmadan da kullanır.
-     * Anahtar v1'deki gibi SecretKey'in UTF-8 byte'larıdır ve en az 32 byte olmalıdır.
      *
      * @param properties JWT ayarları
      * @return Doğrulayıcı
      */
     public static JwtDecoder createDecoder(JwtProperties properties) {
-        String secretKey = properties.secretKey();
-        if (secretKey == null || secretKey.getBytes(StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalStateException("matchforecast.jwt.secret-key (Jwt__SecretKey) must be at least 32 bytes and equal to v1's Jwt:SecretKey.");
-        }
-
-        SecretKey key = new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(signingKey(properties)).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
             new JwtTimestampValidator(CLOCK_SKEW),
             new JwtIssuerValidator(properties.issuer()),
@@ -94,5 +121,20 @@ public class SecurityConfig {
                 audiences -> audiences != null && audiences.contains(properties.audience()))));
 
         return decoder;
+    }
+
+    /**
+     * İmza anahtarı v1'deki gibi SecretKey'in UTF-8 byte'larıdır ve en az 32 byte olmalıdır.
+     *
+     * @param properties JWT ayarları
+     * @return HMAC anahtarı
+     */
+    private static SecretKey signingKey(JwtProperties properties) {
+        String secretKey = properties.secretKey();
+        if (secretKey == null || secretKey.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("matchforecast.jwt.secret-key (Jwt__SecretKey) must be at least 32 bytes and equal to v1's Jwt:SecretKey.");
+        }
+
+        return new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 }
