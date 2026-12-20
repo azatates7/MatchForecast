@@ -1182,7 +1182,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* Güvenlik sekmesi (iki adımlı doğrulama) */
 /* Admin için zorunlu 2FA kurulum kutusu (me.twoFactorRequired): üst çubuğun altında, içerikten önce */
-.tfa-required { max-width: 44rem; margin: 1rem auto; padding: 1rem 1.25rem; border: 1px solid var(--card); border-left-width: 4px; border-radius: 8px; background: var(--surface); }
+/* Zorunlu 2FA kutusu sayfada tek başına durur (altında maç listesi yok): üstten biraz boşlukla ortalanır. */
+.tfa-required { max-width: 44rem; margin: clamp(1rem, 8vh, 4rem) auto 2rem; padding: 1rem 1.25rem; border: 1px solid var(--card); border-left-width: 4px; border-radius: 8px; background: var(--surface); }
 .tfa-required > h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 1.35rem; }
 .tfa-required > p { margin: 0 0 1rem; }
 .tfa-required .jobs-section { margin-bottom: 0; }

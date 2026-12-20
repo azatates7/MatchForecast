@@ -598,12 +598,12 @@ export default function App() {
     )
   }
 
-  // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür).
+  // Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). Zorunlu 2FA kutusu açıkken liste olmadığı için gösterilmez.
   // Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
   // Tarih seçici yalnızca "her tarihe bakabilir" yetkisinde (Admin). Üye oklarla dün ve bugün arasında geçer (dünün listesi yalnızca analizi olan, çoğu bitmiş maçlar; skorlarıyla). Misafir yalnızca günü görür.
   const today = todayInIstanbul()
   const yesterday = addDays(today, -MATCH_DAYS_BACK)
-  const dateNav = showAdmin || showAccount || routeMatchId !== null ? null : restricted ? (
+  const dateNav = me?.twoFactorRequired || showAdmin || showAccount || routeMatchId !== null ? null : restricted ? (
     <div className="date-nav">
       <span className="date-text" aria-label={t(isGuest ? 'date.guest' : 'date.label')}>{dayLabel(date, locale)}</span>
     </div>
@@ -706,16 +706,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. */}
-      {me?.twoFactorRequired && (
+      {/* Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. Kutu açıkken sayfada yalnızca o görünür (maç listesi, panel ve hesap ekranı kurulum bitene kadar gösterilmez). */}
+      {me?.twoFactorRequired ? (
         <section className="tfa-required" aria-labelledby="tfa-required-title">
           <h2 id="tfa-required-title">{t('tfa.required.title')}</h2>
           <p>{t('tfa.required.text')}</p>
           <SecurityTab onDone={finishTwoFactor} />
         </section>
-      )}
-
-      {showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} onBack={backToMatches} /></Suspense>
+      ) : showAdmin && me ? <Suspense fallback={<p className="note">{t('admin.loading')}</p>}><AdminPanel me={me} tab={adminRoute.tab} onBack={backToMatches} /></Suspense>
         : showAccount && me ? <AccountPanel me={me} onDeleted={() => void handleLogout()} onBack={backToMatches} /> : (
         <main className={`layout${guestEmpty ? ' guest-empty' : ''}`}>
           <section id="match-list" ref={listSwipe} className={`fixtures${listOpen ? ' is-open' : ''}`} aria-label={t('matches.aria')}>

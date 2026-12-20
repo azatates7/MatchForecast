@@ -87,7 +87,7 @@
       </div>
     </header>
 
-    <!-- Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. -->
+    <!-- Admin için zorunlu 2FA: kurulum bitince token yenilenir, yönetim yetkileri gelir ve kutu kapanır. Kutu açıkken sayfada yalnızca o görünür (maç listesi, panel ve hesap ekranı kurulum bitene kadar gösterilmez). -->
     @if (me()?.twoFactorRequired) {
       <section class="tfa-required" aria-labelledby="tfa-required-title">
         <h2 id="tfa-required-title">{{ i18n.t('tfa.required.title') }}</h2>
@@ -98,9 +98,7 @@
           <p class="admin-placeholder pulse">{{ i18n.t('admin.loading') }}</p>
         }
       </section>
-    }
-
-    @if (showAdmin() && me(); as user) {
+    } @else if (showAdmin() && me(); as user) {
       <!-- Yönetim paneli ayrı bir parçada (lazy chunk): yalnızca açılınca indirilir, ilk yükleme küçük kalır. -->
       @defer {
         <app-admin-panel [me]="user" [tab]="adminRoute().tab" (back)="backToMatches()" />
@@ -286,12 +284,12 @@
 }
 
 <!--
-  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). Tarih seçici yalnızca
+  Tarih seçimi yalnızca ana sayfada (maç bağlantısında liste tarihi değiştirilmez; ana sayfaya dönünce görünür). Zorunlu 2FA kutusu açıkken liste olmadığı için gösterilmez. Tarih seçici yalnızca
   "her tarihe bakabilir" yetkisinde (Admin); üye oklarla dün ve bugün arasında geçer, misafir yalnızca günü görür.
   Masaüstünde üst barda, telefonda "Maçlar" çekmecesinin başında gösterilir (CSS: .topbar > .date-nav / .list-date).
 -->
 <ng-template #dateNav>
-  @if (!showAdmin() && !showAccount() && routeMatchId() === null) {
+  @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && routeMatchId() === null) {
     @if (restricted()) {
       <div class="date-nav">
         <span class="date-text" [attr.aria-label]="i18n.t(isGuest() ? 'date.guest' : 'date.label')">{{ dayText() }}</span>
