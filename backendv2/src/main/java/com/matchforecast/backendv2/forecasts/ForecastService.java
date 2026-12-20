@@ -1,0 +1,451 @@
+package com.matchforecast.backendv2.forecasts;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
+
+import com.matchforecast.backendv2.ai.AiCalls;
+import com.matchforecast.backendv2.ai.AiCompletion;
+import com.matchforecast.backendv2.cache.V2Cache;
+import com.matchforecast.backendv2.config.AiProperties;
+import com.matchforecast.backendv2.config.ForecastProperties;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
+import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
+import com.matchforecast.backendv2.forecasts.engine.ForecastException;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Prediction;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
+import com.matchforecast.backendv2.forecasts.engine.ForecastPrompt;
+import com.matchforecast.backendv2.forecasts.engine.MarketBlender;
+import com.matchforecast.backendv2.forecasts.engine.MatchProjection;
+import com.matchforecast.backendv2.forecasts.engine.PredictionSelector;
+import com.matchforecast.backendv2.forecasts.engine.ProjectionBuilder;
+import com.matchforecast.backendv2.forecasts.engine.TeamForm;
+import com.matchforecast.backendv2.forecasts.engine.TeamForms;
+import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
+import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
+import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
+import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.matches.MatchStatus;
+import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
+import com.matchforecast.backendv2.messaging.ForecastPublisher;
+import com.matchforecast.backendv2.web.Lang;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Kullanıcının maç analizi isteği; v1'deki ForecastService.GetForecastAsync (useSaved) ile aynı akış.
+ * 1. Analizi kapalı maç (bitti, ertelendi, kesildi, 60. dakika geçti) → 409; AI çağrılmaz, eski analiz gösterilmez.
+ * 2. Hazır tahmin varsa o döner (önce v2'nin kısa önbelleği, sonra forecasts tablosu: v1'in ya da v2'nin son ürettiği); AI çağrılmaz, görüntüleme kaydı yazılır.
+ * 3. Yoksa maç kilitlenir, girdiler API-Football'dan toplanır, Gemini çağrılır, olasılıklar hesaplanır ve tahmin kaydedilir (RabbitMQ açıksa kuyruk, değilse doğrudan veritabanı).
+ * Sonuç v1'in ForecastResult JSON'uyla aynı biçimdedir (Map); v1 ekranları ve sonuçlandırma v2'nin ürettiği tahmini de okur.
+ * Eksik oyuncular, hakem ve muhtemel 11'ler v1'in araştırma raporundan okunur (AbsenceReports); rapor yoksa "Unavailable".
+ * V2'nin henüz üretmediği alanlar (teknik direktörler, hava, ikinci yarı) null yazılır.
+ */
+@Service
+public class ForecastService {
+
+    public static final String CLOSED_FINISHED = "finished";
+    public static final String CLOSED_CANCELLED = "cancelled";
+    public static final String CLOSED_LATE = "late";
+    public static final String CLOSED_SUSPENDED = "suspended";
+
+    static final String AI_PROVIDER = "Gemini";
+    static final String PURPOSE = "Forecast";
+
+    private static final Log LOG = LogFactory.getLog(ForecastService.class);
+
+    /*
+     * Üretilen tahmin kısa süre v2 önbelleğinde de tutulur: kayıt RabbitMQ'dan birkaç saniye geç düşebilir, bu arada gelen istek tahmini yeniden üretmesin. Asıl kaynak forecasts tablosudur (v1'in maç öncesi yenilediği tahmin de oradan okunur).
+     */
+    private static final Duration FRESH_TTL = Duration.ofMinutes(10);
+
+    // Sabit sayıda süreç içi kilit (maç numarasına göre); aynı maç aynı anda bir kez üretilir, diğer istekler bekleyip hazır tahmini alır.
+    private static final ReentrantLock[] LOCKS = new ReentrantLock[64];
+
+    static {
+        for (int i = 0; i < LOCKS.length; i++) {
+            LOCKS[i] = new ReentrantLock();
+        }
+    }
+
+    private final MatchProvider matches;
+    private final MatchDataProvider data;
+    private final ForecastReader reader;
+    private final ForecastPublisher publisher;
+    private final AiCalls ai;
+    private final AiProperties aiProperties;
+    private final ForecastProperties options;
+    private final SquadValues squadValues;
+    private final V2Cache cache;
+    private final AbsenceReports absenceReports;
+    private final JsonMapper json;
+    private final Clock clock;
+    private final int preMatchMinutes;
+
+    /**
+     * @param matches Maç sağlayıcı
+     * @param data Tahmin girdileri (form, puan durumu, ilk 11, oranlar)
+     * @param reader Kayıtlı tahmin okuyucu
+     * @param publisher Tahmin kaydı (RabbitMQ / veritabanı)
+     * @param ai AI çağrıları
+     * @param aiProperties AI ayarları
+     * @param options Tahmin ayarları
+     * @param squadValues Kadro değerleri
+     * @param cache V2 önbelleği
+     * @param absenceReports Eksik oyuncu raporları
+     * @param json JSON eşleyici
+     * @param clock Saat
+     * @param preMatchMinutes Resmi 11 maça bu kadar dakika kala sorulmaya başlar
+     */
+    public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
+                           AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, V2Cache cache,
+                           AbsenceReports absenceReports, JsonMapper json, Clock clock, @Value("${matchforecast.forecast.pre-match-minutes:60}") int preMatchMinutes) {
+        this.matches = matches;
+        this.data = data;
+        this.reader = reader;
+        this.publisher = publisher;
+        this.ai = ai;
+        this.aiProperties = aiProperties;
+        this.options = options;
+        this.squadValues = squadValues;
+        this.cache = cache;
+        this.absenceReports = absenceReports;
+        this.json = json;
+        this.clock = clock;
+        this.preMatchMinutes = preMatchMinutes;
+    }
+
+    /**
+     * Maçın tahmini: hazırsa o, yoksa yeni üretilen.
+     *
+     * @param match Güncel maç bilgisi
+     * @param initiatedBy İsteyen kullanıcı adı ("guest" misafir)
+     * @return Tahmin JSON'u (Map); görüntüleyene göre filtrelenmemiş
+     * @throws ForecastException Maç analize kapalıysa (409), AI cevabı okunamadıysa (502) ya da tahmin seçilemediyse
+     */
+    public Map<String, Object> forecast(MatchSummary match, String initiatedBy) {
+        ensureOpen(match);
+
+        Optional<Map<String, Object>> ready = ready(match.id());
+        if (ready.isPresent()) {
+            viewed(match, initiatedBy);
+
+            return ready.get();
+        }
+
+        ReentrantLock lock = LOCKS[Math.floorMod(match.id(), LOCKS.length)];
+        lock.lock();
+        try {
+            // Kilit beklenirken başka bir istek aynı tahmini üretmiş olabilir.
+            Optional<Map<String, Object>> generatedMeanwhile = cache.get(cacheKey(match.id()), Map.class).map(ForecastService::asMap);
+            if (generatedMeanwhile.isPresent()) {
+                viewed(match, initiatedBy);
+
+                return generatedMeanwhile.get();
+            }
+
+            return generate(match, initiatedBy);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Tahmini hazır olsa da yeniden üretir (gece işi; v1'deki refresh). Görüntüleme kaydı yazılmaz, işlem kaydında isteyen iştir.
+     *
+     * @param match Güncel maç bilgisi
+     * @param initiatedBy İşin adı ("scheduler" ya da "scheduler:kullanıcı")
+     * @return Tahmin JSON'u (Map)
+     * @throws ForecastException Maç analize kapalıysa ya da tahmin üretilemediyse
+     */
+    public Map<String, Object> regenerate(MatchSummary match, String initiatedBy) {
+        ensureOpen(match);
+
+        ReentrantLock lock = LOCKS[Math.floorMod(match.id(), LOCKS.length)];
+        lock.lock();
+        try {
+            return generate(match, initiatedBy);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Maçın kayıtlı tahmini maç günü verisiyle (eksik oyuncu raporu "Ready") mi üretilmiş; gece işi bu maçı atlar (v1'deki IsMatchDayForecastCachedAsync).
+     * Önceki günün ön bilgisiyle ya da raporsuz üretilmiş tahmin yeniden üretilir.
+     *
+     * @param fixtureId Maç numarası
+     * @return Maç günü tahmini varsa true
+     */
+    public boolean hasMatchDayForecast(int fixtureId) {
+        Optional<Map<String, Object>> saved = cache.get(cacheKey(fixtureId), Map.class).map(ForecastService::asMap).or(() -> reader.saved(fixtureId));
+
+        return saved.map(forecast -> forecast.get("absences") instanceof Map<?, ?> absences
+            && AbsenceReport.READY.equals(absences.get("state"))).orElse(false);
+    }
+
+    /**
+     * Tahmini v2'de yeni üretilmiş mi (günlük hakka sayılmaması için; v1'in önbellek kontrolünün karşılığı).
+     *
+     * @param fixtureId Maç numarası
+     * @return V2 önbelleğinde varsa true
+     */
+    public boolean recentlyGenerated(int fixtureId) {
+        return cache.get(cacheKey(fixtureId), Map.class).isPresent();
+    }
+
+    /**
+     * Analizin kapalı olduğu maçlar; v1'deki ClosedReason ile aynı kural.
+     * - finished: bitti ya da başlama saatinden 3 saat sonra hâlâ "NS".
+     * - cancelled: ertelendi, iptal edildi ya da yarıda kaldı (PST / CANC / ABD).
+     * - suspended: kesildi / askıya alındı (INT / SUSP).
+     * - late: ikinci yarıda 60. dakika geçti; uzatma, devre arası ve penaltılar dahil. Dakika bilinmiyorsa başlamadan bu yana geçen süreden (15 dk devre arası düşülerek) tahmin edilir.
+     *
+     * @param match Maç
+     * @param now Şimdi
+     * @return Kapalıysa neden; açıksa null
+     */
+    public static String closedReason(MatchSummary match, OffsetDateTime now) {
+        String status = match.status() == null ? null : match.status().toUpperCase(Locale.ROOT);
+        if ("PST".equals(status) || "CANC".equals(status) || "ABD".equals(status)) {
+            return CLOSED_CANCELLED;
+        } else if ("INT".equals(status) || "SUSP".equals(status)) {
+            return CLOSED_SUSPENDED;
+        } else if (MatchStatus.isFinished(status) || MatchStatus.isStaleNotStarted(status, match.kickoff(), now)) {
+            return CLOSED_FINISHED;
+        } else if ("ET".equals(status) || "BT".equals(status) || "P".equals(status)) {
+            return CLOSED_LATE;
+        }
+
+        if ("2H".equals(status)) {
+            int minute = match.elapsed() != null ? match.elapsed() : (int) Duration.between(match.kickoff(), now).toMinutes() - 15;
+            if (minute > 60) {
+                return CLOSED_LATE;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param match Maç
+     * @throws ForecastException Maç analize kapalıysa (409)
+     */
+    public void ensureOpen(MatchSummary match) {
+        String reason = closedReason(match, OffsetDateTime.now(clock));
+        if (reason == null) {
+            return;
+        }
+
+        String detail = switch (reason) {
+            case CLOSED_CANCELLED -> Lang.t("Bu maç ertelendi ya da iptal edildi; analiz yapılmaz.",
+                "This match was postponed or cancelled; it is not analysed.");
+            case CLOSED_SUSPENDED -> Lang.t("Maç kesildi ya da askıya alındı; bu sırada analiz yapılmaz, eski analizler gösterilmez.",
+                "The match is interrupted or suspended; it is not analysed meanwhile and earlier analyses are not shown.");
+            case CLOSED_LATE -> Lang.t("Maç 60. dakikayı geçti; analiz yapılmaz, eski analizler gösterilmez.",
+                "The match is past the 60th minute; it is not analysed and earlier analyses are not shown.");
+            default -> Lang.t("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",
+                "This match has finished; finished matches are not analysed and earlier analyses are not shown.");
+        };
+
+        throw new ForecastException(HttpStatus.CONFLICT, detail);
+    }
+
+    /**
+     * Hazır tahmin: önce v2'nin kısa önbelleği, sonra forecasts tablosu. Kayıttan okunan tahmine kadro değerleri eklenir (v1'deki WithSquadValues).
+     *
+     * @param fixtureId Maç numarası
+     * @return Tahmin; yoksa boş
+     */
+    private Optional<Map<String, Object>> ready(int fixtureId) {
+        Optional<Map<String, Object>> fresh = cache.get(cacheKey(fixtureId), Map.class).map(ForecastService::asMap);
+        if (fresh.isPresent()) {
+            return fresh;
+        }
+
+        return reader.saved(fixtureId).map(saved -> {
+            if (saved.get("match") instanceof Map<?, ?> stored) {
+                squadValues.apply(saved, String.valueOf(stored.get("homeTeam")), String.valueOf(stored.get("awayTeam")));
+            }
+
+            return saved;
+        });
+    }
+
+    /**
+     * Yeni tahmin üretir; v1'deki GenerateAsync'in v2'de karşılığı olan adımları.
+     *
+     * @param match Maç
+     * @param initiatedBy İsteyen
+     * @return Tahmin JSON'u (Map)
+     */
+    private Map<String, Object> generate(MatchSummary match, String initiatedBy) {
+        // Girdiler fail-open: biri alınamazsa tahmin o bilgi olmadan üretilir (v1'deki FailOpenAsync).
+        List<TeamRecentMatch> homeRecent = teamData(match.homeTeamId(), data::recentMatches, "home recent", match.id());
+        List<TeamRecentMatch> awayRecent = teamData(match.awayTeamId(), data::recentMatches, "away recent", match.id());
+        List<TeamNextMatch> homeNext = teamData(match.homeTeamId(), data::nextMatches, "home next", match.id());
+        List<TeamNextMatch> awayNext = teamData(match.awayTeamId(), data::nextMatches, "away next", match.id());
+        LeagueStandings standings = failOpen(() -> data.standings(match), "standings", match.id());
+        List<TeamLineup> lineups = officialLineups(match);
+        MarketOdds odds = options.marketComparison() ? failOpen(() -> data.marketOdds(match.id()), "odds", match.id()) : null;
+        AbsenceReport absences = absenceReports.get(match);
+
+        // Araştırmanın formu API-Football verisiyle birleştirilir (API verisi öncelikli).
+        List<TeamForm> forms = TeamForms.build(match, homeRecent, awayRecent, standings, homeNext, awayNext,
+            squadValues.find(match.homeTeam()), squadValues.find(match.awayTeam()), absences.form());
+        String userPrompt = ForecastPrompt.buildUser(match, forms, lineups, absences);
+        AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, false);
+        AiStatsResponse response = AiResponseParser.parse(completion.text());
+
+        MatchProjection modelProjection = ProjectionBuilder.build(response, options);
+        // İlk yarı 1/X/2 piyasayla harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
+        MatchProjection projection = MarketBlender.blendFirstHalf(modelProjection, odds, options.marketWeight());
+        List<Prediction> predictions = PredictionSelector.select(projection, options);
+        if (predictions.isEmpty()) {
+            LOG.warn("No predictions could be selected for fixture " + match.id() + ". Raw: " + completion.text());
+            throw new ForecastException(HttpStatus.BAD_GATEWAY, Lang.t("Yapay zeka geçerli bir tahmin üretmedi, tekrar deneyin.",
+                "The AI did not produce a valid forecast, please try again."));
+        }
+
+        // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
+        MarketComparison market = MarketBlender.compare(modelProjection, odds, options.marketWeight());
+        Map<String, Object> result = result(match, Text.of(response.summary(), response.summaryEn()), projection, predictions,
+            absences.withForm(forms), market, lineups);
+
+        String resultJson = json.writeValueAsString(result);
+        Map<String, Object> view = asMap(json.readValue(resultJson, Map.class));
+        cache.set(cacheKey(match.id()), view, FRESH_TTL);
+        save(match.id(), resultJson, initiatedBy);
+
+        return view;
+    }
+
+    /**
+     * V1'in ForecastResult'ıyla aynı alanlar ve sıra.
+     *
+     * @param match Maç
+     * @param summary Özet
+     * @param projection Projeksiyon
+     * @param predictions Tahminler
+     * @param absences Eksik oyuncu raporu (birleştirilmiş formlarla)
+     * @param market Piyasa karşılaştırması
+     * @param lineups Resmi ilk 11'ler
+     * @return Tahmin
+     */
+    private Map<String, Object> result(MatchSummary match, Text summary, MatchProjection projection, List<Prediction> predictions,
+                                       AbsenceReport absences, MarketComparison market, List<TeamLineup> lineups) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("match", match);
+        result.put("summary", summary);
+        result.put("outcomes", projection.outcomes());
+        result.put("stats", projection.stats());
+        result.put("predictions", predictions);
+        result.put("generatedAt", OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)));
+        result.put("absences", absences);
+        result.put("market", market);
+        result.put("coaches", null);
+        result.put("lineups", lineups.isEmpty() ? null : lineups);
+        result.put("preMatchRefreshAt", null);
+        result.put("weather", null);
+        result.put("secondHalf", null);
+        result.put("previous", null);
+
+        return result;
+    }
+
+    // Resmi 11 yalnızca maça preMatchMinutes kala ve maçtan en fazla 3 saat sonrasına kadar sorulur (öncesinde açıklanmaz).
+    private List<TeamLineup> officialLineups(MatchSummary match) {
+        Duration untilKickoff = Duration.between(OffsetDateTime.now(clock), match.kickoff());
+        if (untilKickoff.compareTo(Duration.ofMinutes(Math.max(1, preMatchMinutes))) > 0 || untilKickoff.compareTo(Duration.ofHours(-3)) < 0) {
+            return List.of();
+        }
+
+        List<TeamLineup> lineups = failOpen(() -> data.lineups(match.id()), "lineups", match.id());
+
+        return lineups == null ? List.of() : lineups;
+    }
+
+    /**
+     * Tahmin ve işlem kaydı (forecast_requests, Generated). Hata cevabı engellemez (fail-open): AI'a ödenen tahmin kullanıcıya yine döner.
+     *
+     * @param fixtureId Maç numarası
+     * @param resultJson Tahmin JSON'u
+     * @param initiatedBy İsteyen
+     */
+    private void save(int fixtureId, String resultJson, String initiatedBy) {
+        try {
+            publisher.publishForecast(resultJson, AI_PROVIDER, aiProperties.gemini().model(), request(initiatedBy, "Generated"));
+        } catch (RuntimeException ex) {
+            LOG.warn("Forecast for fixture " + fixtureId + " could not be saved.", ex);
+        }
+    }
+
+    /**
+     * Hazır tahminin görüntülenmesi kaydedilir (forecast_requests, View); hata cevabı engellemez.
+     *
+     * @param match Maç
+     * @param initiatedBy İsteyen
+     */
+    private void viewed(MatchSummary match, String initiatedBy) {
+        try {
+            publisher.publishView(match.id(), match.kickoff(), request(initiatedBy, "View"));
+        } catch (RuntimeException ex) {
+            LOG.warn("Forecast view for fixture " + match.id() + " could not be recorded.", ex);
+        }
+    }
+
+    private RequestInfo request(String initiatedBy, String kind) {
+        String user = initiatedBy == null || initiatedBy.isBlank() ? "system" : initiatedBy.strip();
+
+        return new RequestInfo(UUID.randomUUID(), user, OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), kind);
+    }
+
+    private <T> List<T> teamData(Integer teamId, IntFunction<List<T>> load, String what, int fixtureId) {
+        if (teamId == null) {
+            return List.of();
+        }
+
+        List<T> list = failOpen(() -> load.apply(teamId), what, fixtureId);
+
+        return list == null ? List.of() : new ArrayList<>(list);
+    }
+
+    private static <T> T failOpen(Supplier<T> load, String what, int fixtureId) {
+        try {
+            return load.get();
+        } catch (RuntimeException ex) {
+            LOG.warn("Optional data (" + what + ") for fixture " + fixtureId + " could not be loaded: " + ex.getMessage());
+
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Map<?, ?> map) {
+        return (Map<String, Object>) map;
+    }
+
+    private static String cacheKey(int fixtureId) {
+        return "forecast:" + fixtureId;
+    }
+}

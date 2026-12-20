@@ -81,6 +81,10 @@ matchforecast:
     max-yellow-cards: ${Forecast__MaxYellowCards:10}
     max-red-cards: ${Forecast__MaxRedCards:1.5}
     max-penalties: ${Forecast__MaxPenalties:1.5}
+    # Kullanıcı başına günlük farklı maç analizi (v1 ile ortak sayaç); 0 = sınırsız.
+    daily-match-limit: ${Forecast__DailyMatchLimit:5}
+    # Resmi 11 maça bu kadar dakika kala sorulmaya başlar.
+    pre-match-minutes: ${Forecast__PreMatchMinutes:60}
   api-football:
     # V1'deki OddsProvider:* değerleri; anahtar v1'in app_settings satırından gelir (OddsProvider:ApiKey).
     base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}
@@ -93,9 +97,21 @@ matchforecast:
     token-window-seconds: ${RateLimiting__TokenWindowSeconds:60}
     # Yalnızca API'ye sadece Cloudflare Tunnel üzerinden erişilebiliyorsa true (canlıda v1 ile aynı değer).
     trust-cloudflare-header: ${RateLimiting__TrustCloudflareHeader:false}
+    # AI çağırabilen uçlar (tahmin): kullanıcı başına pencere içindeki en fazla istek (v1 ile ortak sayaç).
+    ai-permit-limit: ${RateLimiting__AiPermitLimit:30}
+    ai-window-minutes: ${RateLimiting__AiWindowMinutes:10}
     # V1'in Redis öneki; sayaç anahtarı v1 ile ortak olsun diye aynı olmalı.
     redis-instance-name: ${Redis__InstanceName:MatchForecast:}
   auth:
     # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
     max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}
     lockout-minutes: ${Auth__LockoutMinutes:15}
+  jobs:
+    # V2'nin zamanlanmış işleri. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.
+    enabled: ${JobsV2__Enabled:false}
+    daily-forecast:
+      # Saatler ve kapsam v1'le aynı ayarlardan (app_settings'teki DailyForecast:*): İstanbul saati.
+      times: ${DailyForecast__Times:}
+      cron: ${DailyForecast__Cron:45 23 * * *}
+      popular-count: ${DailyForecast__PopularCount:30}
+      max-matches: ${DailyForecast__MaxMatches:40}

@@ -25,7 +25,7 @@ import com.matchforecast.backendv2.matches.MatchSummary;
 /**
  * Tahmin isteğinin metinleri; v1'deki ForecastPrompt ile aynı biçim. Model bahis seçeneği seçmez, yalnızca metriklerin beklenen değerlerini verir.
  * Sistem metni v1'den birebir kopyalanmış kaynak dosyasındadır (prompts/forecast-system.txt); v1'de değişirse oraya da yansıtılmalı.
- * V2 henüz eksik oyuncu araştırması, hakem, hava durumu ve rotasyon bilgisi üretmiyor; bu satırlar v1'in "bilgi yok" durumundaki gibi yazılır ya da atlanır, sistem metnindeki kurallar da model bu satırları görmediğinde varsayım yapmamasını söyler.
+ * Eksik oyuncular, hakem ve muhtemel 11'ler eksik oyuncu raporundan (AbsenceReport) gelir. V2 henüz hava durumu, hakemin API-Football sicili ve rotasyon bilgisi üretmiyor; bu satırlar v1'in "bilgi yok" durumundaki gibi atlanır, sistem metnindeki kurallar da model bu satırları görmediğinde varsayım yapmamasını söyler.
  */
 public final class ForecastPrompt {
 
@@ -50,6 +50,19 @@ public final class ForecastPrompt {
      * @return Kullanıcı mesajı
      */
     public static String buildUser(MatchSummary match, List<TeamForm> forms, List<TeamLineup> officialLineups) {
+        return buildUser(match, forms, officialLineups, null);
+    }
+
+    /**
+     * Tahmin isteğinin kullanıcı mesajı, eksik oyuncu raporuyla.
+     *
+     * @param match Maç (başlama zamanı İstanbul saatinde)
+     * @param forms İki takımın form satırları (TeamForms)
+     * @param officialLineups Resmi ilk 11'ler; yoksa boş (raporun muhtemel 11'leri yazılır)
+     * @param absences Eksik oyuncu raporu; null ise "bilgi alınamadı"
+     * @return Kullanıcı mesajı
+     */
+    public static String buildUser(MatchSummary match, List<TeamForm> forms, List<TeamLineup> officialLineups, AbsenceReport absences) {
         StringBuilder sb = new StringBuilder();
         line(sb, "Maç: " + match.homeTeam() + " (ev) - " + match.awayTeam() + " (deplasman)");
         line(sb, "Lig: " + match.league() + " (" + match.country() + ")");
@@ -63,9 +76,10 @@ public final class ForecastPrompt {
         appendRest(sb, match, forms);
         appendNextMatch(sb, match, forms);
         appendStage(sb, match, forms);
-        // Eksik oyuncu araştırması henüz yok: v1'de rapor alınamadığında yazılan satır.
-        line(sb, "Eksik oyuncular: bilgi alınamadı.");
-        appendLineups(sb, match, officialLineups);
+        appendReferee(sb, absences == null ? null : absences.referee());
+        appendAbsences(sb, match, absences);
+        appendLineups(sb, match, officialLineups != null && !officialLineups.isEmpty() ? officialLineups
+            : absences == null ? null : absences.lineups());
         line(sb, "");
         line(sb, "Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
 
@@ -251,6 +265,109 @@ public final class ForecastPrompt {
         }
 
         line(sb, "");
+    }
+
+    /*
+     * Yalnızca hakemin istatistiği veya tarzı bulunduysa yazılır; yalnızca ad biliniyorsa yazılmaz (model adı görünce kendi bilgisiyle varsayım yapmasın). Ör:
+     * "Hakem: Halil Umut Meler — maç başına 4,8 sarı, 0,2 kırmızı, 0,3 penaltı (12 maç). Tarz: Sert müdahaleye hızlı kart gösterir."
+     */
+    private static void appendReferee(StringBuilder sb, AbsenceReport.RefereeInfo r) {
+        String style = r == null || r.style() == null ? null : r.style().tr();
+        boolean hasStyle = style != null && !style.isBlank();
+        if (r == null || (r.yellowPerMatch() == null && r.redPerMatch() == null && r.penaltiesPerMatch() == null && r.foulsPerMatch() == null
+            && !hasStyle)) {
+            return;
+        }
+
+        List<String> stats = new ArrayList<>();
+        if (r.yellowPerMatch() != null) {
+            stats.add(number(r.yellowPerMatch()) + " sarı");
+        }
+
+        if (r.redPerMatch() != null) {
+            stats.add(number(r.redPerMatch()) + " kırmızı");
+        }
+
+        if (r.penaltiesPerMatch() != null) {
+            stats.add(number(r.penaltiesPerMatch()) + " penaltı");
+        }
+
+        if (r.foulsPerMatch() != null) {
+            stats.add(number(r.foulsPerMatch()) + " faul");
+        }
+
+        StringBuilder text = new StringBuilder("Hakem: " + r.name());
+        if (!stats.isEmpty()) {
+            text.append(" — maç başına ").append(String.join(", ", stats)).append(r.matches() != null ? " (" + r.matches() + " maç)" : "");
+        }
+
+        text.append('.');
+        if (hasStyle) {
+            text.append(" Tarz: ").append(stripTrailingDots(style.strip())).append('.');
+        }
+
+        line(sb, text.toString());
+        line(sb, "");
+    }
+
+    // Durum satırı ve takım başına eksikler: "- Galatasaray: M. Icardi (forvet, sakat, Diz sakatlığı); ..."
+    private static void appendAbsences(StringBuilder sb, MatchSummary match, AbsenceReport absences) {
+        String state = absences == null ? null : absences.state();
+        if (AbsenceReport.PENDING.equals(state)) {
+            line(sb, "Eksik oyuncular: henüz netleşmedi (maç günü açıklanır).");
+
+            return;
+        } else if (AbsenceReport.READY.equals(state)) {
+            line(sb, "Eksik oyuncular (maç günü resmi açıklamalar):");
+        } else if (AbsenceReport.PRELIMINARY.equals(state)) {
+            line(sb, "Eksik oyuncular (ön bilgi: şu ana kadar açıklananlar; maç günü kesinleşir):");
+        } else {
+            line(sb, "Eksik oyuncular: bilgi alınamadı.");
+
+            return;
+        }
+
+        List<AbsenceReport.TeamAbsence> all = absences.players() == null ? List.of() : absences.players();
+        for (String team : List.of(match.homeTeam(), match.awayTeam())) {
+            List<String> players = all.stream().filter(p -> team.equals(p.team())).map(ForecastPrompt::describe).toList();
+            line(sb, "- " + team + ": " + (players.isEmpty() ? "açıklanan eksik yok" : String.join("; ", players)));
+        }
+    }
+
+    // "M. Icardi (forvet, sakat, Diz sakatlığı)"; mevki kadrodan eşleştiyse yazılır.
+    private static String describe(AbsenceReport.TeamAbsence p) {
+        String status;
+        if (AbsenceReport.TeamAbsence.SUSPENDED.equals(p.status())) {
+            status = "cezalı";
+        } else if (AbsenceReport.TeamAbsence.NOT_IN_SQUAD.equals(p.status())) {
+            status = "kadroda yok";
+        } else if (AbsenceReport.TeamAbsence.INJURED.equals(p.status())) {
+            status = "sakat";
+        } else {
+            status = "şüpheli";
+        }
+
+        String position = p.position() == null ? "" : switch (p.position()) {
+            case "Goalkeeper" -> "kaleci, ";
+            case "Defender" -> "defans, ";
+            case "Midfielder" -> "orta saha, ";
+            case "Attacker" -> "forvet, ";
+            default -> "";
+        };
+        String reason = p.reason() == null ? null : p.reason().tr();
+
+        return reason == null || reason.isBlank()
+            ? p.player() + " (" + position + status + ")"
+            : p.player() + " (" + position + status + ", " + reason + ")";
+    }
+
+    private static String stripTrailingDots(String text) {
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '.') {
+            end--;
+        }
+
+        return text.substring(0, end);
     }
 
     // İlk 11: "- Galatasaray (resmi, 4-2-3-1): Muslera, ..."; hiç 11 yoksa satır eklenmez, yalnızca bir takımınki varsa o yazılır.

@@ -1,20 +1,27 @@
 package com.matchforecast.backendv2.web;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 
+import com.matchforecast.backendv2.ai.AiException;
 import com.matchforecast.backendv2.config.RateLimitProperties;
+import com.matchforecast.backendv2.forecasts.DailyMatchLimit;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
+import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
 import com.matchforecast.backendv2.forecasts.ForecastViewer;
 import com.matchforecast.backendv2.forecasts.SquadValues;
+import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -30,8 +37,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Maç listesi, tek maç ve hazır tahminler; v1'deki /api/matches uçlarıyla aynı yanıt ve aynı erişim kuralları (MatchAccess).
- * Uçlar giriş ister (misafir de token'la gelir). Buradaki uçlar AI çağırmaz ve günlük analiz hakkından düşmez.
+ * Maç listesi, tek maç ve tahminler; v1'deki /api/matches uçlarıyla aynı yanıt ve aynı erişim kuralları (MatchAccess).
+ * Uçlar giriş ister (misafir de token'la gelir). Yalnızca /{id}/forecast AI çağırabilir ve günlük analiz hakkından düşer; diğerleri yalnızca okur.
  */
 @RestController
 @RequestMapping("/api/v2/matches")
@@ -44,6 +51,9 @@ public class MatchesController {
     private final ForecastReader forecasts;
     private final ForecastViewer viewer;
     private final SquadValues squadValues;
+    private final ForecastService forecastService;
+    private final DailyMatchLimit dailyLimit;
+    private final AiRateLimit aiRateLimit;
 
     /**
      * @param matches Maç sağlayıcı
@@ -51,14 +61,20 @@ public class MatchesController {
      * @param forecasts Hazır tahmin okuyucu
      * @param viewer Görüntüleyene göre alan filtresi
      * @param squadValues Kadro değerleri
+     * @param forecastService Tahmin üretimi
+     * @param dailyLimit Kullanıcı başına günlük maç sınırı
+     * @param aiRateLimit AI uçlarının hız sınırı
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
-                             SquadValues squadValues) {
+                             SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
         this.viewer = viewer;
         this.squadValues = squadValues;
+        this.forecastService = forecastService;
+        this.dailyLimit = dailyLimit;
+        this.aiRateLimit = aiRateLimit;
     }
 
     /**
@@ -182,6 +198,79 @@ public class MatchesController {
     }
 
     /**
+     * Maçın analizi; v1'deki GET /api/matches/{id}/forecast ile aynı kurallar.
+     * - AI hız sınırı (kullanıcı başına, misafir IP'ye göre; v1 ile ortak sayaç) → 429 + Retry-After.
+     * - Misafir yalnızca bugünün kendi ligindeki maçları açabilir; diğerleri yokmuş gibi 404.
+     * - Günlük maç sınırı: bugün açılmış maç tekrar açılabilir; tahmini önbellekte olan (v1'de ya da v2'de yeni üretilmiş) açık maç ve kapalı maç sayılmaz. Hak yalnızca tahmin başarıyla dönünce düşer.
+     * - Hazır tahmin varsa o döner (AI çağrılmaz); yoksa üretilir. Yanıt görüntüleyenin yetkisine göre filtrelenir.
+     * V1'deki "Yeniden analiz et" (refresh) ve okuma anında eklenen canlı bilgiler (güncel skor, sonradan açıklanan 11, maç öncesi yenileme zamanı) henüz yok.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Tahmin, 404, 409, 429 veya 502 / 503
+     */
+    @GetMapping("/{id}/forecast")
+    public ResponseEntity<?> getForecast(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        OptionalLong retryAfter = aiRateLimit.check(jwt, request);
+        if (retryAfter.isPresent()) {
+            long seconds = retryAfter.getAsLong();
+
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(seconds))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
+                    "Çok fazla istek gönderildi. " + seconds + " saniye sonra tekrar deneyin.",
+                    "Too many requests. Please try again in " + seconds + " seconds.")));
+        }
+
+        MatchSummary match = matches.getMatch(id).orElse(null);
+        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+            return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
+        }
+
+        boolean counted = countsTowardsDailyLimit(match, jwt);
+        if (counted && !dailyLimit.canOpen(jwt, id)) {
+            int limit = dailyLimit.limit();
+
+            return problem(HttpStatus.TOO_MANY_REQUESTS, Lang.t(
+                "Günlük analiz hakkın doldu (" + limit + "/" + limit + "). Bugün açtığın maçları tekrar görüntüleyebilirsin; yeni maçlar gece yarısı (TSİ) açılır.",
+                "You have used all your daily analyses (" + limit + "/" + limit + "). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
+        }
+
+        Map<String, Object> result = forecastService.forecast(match, initiator(jwt));
+        if (counted) {
+            dailyLimit.record(jwt, id);
+        }
+
+        viewer.filter(result, jwt);
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Tahmin üretilemedi (maç kapalı, AI cevabı okunamadı vb.); mesaj kullanıcıya gösterilir.
+     *
+     * @param ex Hata
+     * @return Hata yanıtı
+     */
+    @ExceptionHandler(ForecastException.class)
+    public ResponseEntity<ProblemDetail> onForecastError(ForecastException ex) {
+        return problem(ex.getStatus(), ex.getMessage());
+    }
+
+    /**
+     * AI sağlayıcı hatası ya da günlük AI kapasitesi doldu.
+     *
+     * @param ex Hata
+     * @return Hata yanıtı
+     */
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ProblemDetail> onAiError(AiException ex) {
+        return problem(ex.getStatus(), ex.getMessage());
+    }
+
+    /**
      * API-Football hataları (kota, plan kısıtı, erişilemiyor) kullanıcıya anlaşılır mesajla döner.
      *
      * @param ex Hata
@@ -213,6 +302,40 @@ public class MatchesController {
         }
 
         return matches.getMatchesWithCarryOver(day);
+    }
+
+    /**
+     * Günlük hakka sayılır mı (v1'deki CountsTowardsDailyLimitAsync):
+     * - Muaf kullanıcıda (Admin, misafir, forecast.unlimited) sayılmaz.
+     * - Tahmin v1'in önbelleğinde ya da v2'de yeni üretilmişse sayılmaz; yoksa her yeni maç sayılır (kayıttan gösterilse de).
+     * - Kapalı maç sayılmaz: analiz üretilmez, kapalı mesajı döner.
+     *
+     * @param match Maç
+     * @param jwt Doğrulanmış token
+     * @return Sayılacaksa true
+     */
+    private boolean countsTowardsDailyLimit(MatchSummary match, Jwt jwt) {
+        if (dailyLimit.isExempt(jwt)) {
+            return false;
+        }
+
+        if (forecasts.analyzedIds(List.of(match)).contains(match.id()) || forecastService.recentlyGenerated(match.id())) {
+            return false;
+        }
+
+        return ForecastService.closedReason(match, OffsetDateTime.now(MatchProvider.ISTANBUL)) == null;
+    }
+
+    /**
+     * İşlem kaydındaki kullanıcı adı; v1'deki Initiator gibi adı yoksa "guest".
+     *
+     * @param jwt Doğrulanmış token
+     * @return Kullanıcı adı
+     */
+    private static String initiator(Jwt jwt) {
+        String name = jwt.getClaimAsString(V1JwtClaims.NAME);
+
+        return name == null || name.isEmpty() ? "guest" : name;
     }
 
     /**

@@ -23,7 +23,7 @@ import com.matchforecast.backendv2.matches.MatchSummary;
  * - Son 5 maç: başlama saatine kadar (dahil) oynanmış son 5 maç; dinlenme için bu maçtan önceki son maç.
  * - Sıra, saha ortalamaları ve hedefler: maçın grubunun puan durumundan; takım id ile, yoksa adla bulunur.
  * - Sonraki maç, eleme turunda ilk maç ve kadro değeri eklenir.
- * V1'de bu satırlar Gemini araştırmasının bulduğu formun üzerine yazılır; v2'de araştırma olmadığı için yalnızca API verisi kullanılır.
+ * - Eksik oyuncu araştırmasının (Gemini) bulduğu form varsa API verisi onun üzerine yazılır (v1'deki ApplyApiForm): API'nin son maçları varsa son 5 ondan, yoksa araştırmadan; önceki maçın tarihi de API'de yoksa araştırmadan.
  */
 public final class TeamForms {
 
@@ -54,10 +54,31 @@ public final class TeamForms {
     public static List<TeamForm> build(MatchSummary match, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent,
                                        LeagueStandings standings, List<TeamNextMatch> homeNext, List<TeamNextMatch> awayNext,
                                        Long homeSquadValue, Long awaySquadValue) {
+        return build(match, homeRecent, awayRecent, standings, homeNext, awayNext, homeSquadValue, awaySquadValue, null);
+    }
+
+    /**
+     * Araştırmanın bulduğu formla birleştirerek iki takımın form satırları.
+     *
+     * @param match Maç
+     * @param homeRecent Ev sahibinin oynanmış maçları
+     * @param awayRecent Deplasman takımının oynanmış maçları
+     * @param standings Maçın grubunun puan durumu; yoksa null
+     * @param homeNext Ev sahibinin sonraki maçları
+     * @param awayNext Deplasman takımının sonraki maçları
+     * @param homeSquadValue Ev sahibinin kadro değeri; yoksa null
+     * @param awaySquadValue Deplasman takımının kadro değeri; yoksa null
+     * @param researched Eksik oyuncu araştırmasının form satırları; yoksa null
+     * @return Form satırları
+     */
+    public static List<TeamForm> build(MatchSummary match, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent,
+                                       LeagueStandings standings, List<TeamNextMatch> homeNext, List<TeamNextMatch> awayNext,
+                                       Long homeSquadValue, Long awaySquadValue, List<TeamForm> researched) {
         List<TeamForm> forms = new ArrayList<>();
         TeamForm home = team(match, match.homeTeam(), match.homeTeamId(), true, homeRecent, standings, homeNext, homeSquadValue,
-            firstLeg(match, homeRecent));
-        TeamForm away = team(match, match.awayTeam(), match.awayTeamId(), false, awayRecent, standings, awayNext, awaySquadValue, null);
+            firstLeg(match, homeRecent), researchedRow(researched, match.homeTeam()));
+        TeamForm away = team(match, match.awayTeam(), match.awayTeamId(), false, awayRecent, standings, awayNext, awaySquadValue, null,
+            researchedRow(researched, match.awayTeam()));
         if (home != null) {
             forms.add(home);
         }
@@ -70,7 +91,8 @@ public final class TeamForms {
     }
 
     private static TeamForm team(MatchSummary match, String team, Integer teamId, boolean isHome, List<TeamRecentMatch> recent,
-                                 LeagueStandings standings, List<TeamNextMatch> next, Long squadValue, TeamRecentMatch firstLeg) {
+                                 LeagueStandings standings, List<TeamNextMatch> next, Long squadValue, TeamRecentMatch firstLeg,
+                                 TeamForm base) {
         OffsetDateTime kickoff = match.kickoff();
         List<TeamRecentMatch> upToMatch = recent.stream()
             .filter(m -> !m.kickoff().isAfter(kickoff.plus(SAME_MATCH)))
@@ -78,14 +100,14 @@ public final class TeamForms {
             .toList();
         StandingRow row = row(standings, team, teamId);
         boolean hasApiData = !upToMatch.isEmpty() || row != null;
-        if (!hasApiData && squadValue == null) {
+        if (!hasApiData && base == null && squadValue == null) {
             return null;
         }
 
-        String last5 = null;
-        List<TeamRecentMatch> details = null;
-        LocalDate lastMatchDate = null;
-        String lastMatchCompetition = null;
+        String last5 = base == null ? null : base.last5();
+        List<TeamRecentMatch> details = base == null ? null : base.recent();
+        LocalDate lastMatchDate = base == null ? null : base.lastMatchDate();
+        String lastMatchCompetition = base == null ? null : base.lastMatchCompetition();
         if (!upToMatch.isEmpty()) {
             List<TeamRecentMatch> recent5 = upToMatch.stream().limit(5).toList();
             last5 = String.join("", recent5.stream().map(TeamRecentMatch::result).toList());
@@ -123,12 +145,23 @@ public final class TeamForms {
             zone = row.description() == null || row.description().isBlank() ? null : row.description().strip();
         }
 
-        // V1'de sonraki maç ve ilk maç yalnızca API verisiyle oluşan satıra eklenir (kadro değeri tek başına satır açar ama bunları taşımaz).
-        TeamNextMatch nextMatch = hasApiData ? nextMatch(next, match) : null;
-        TeamRecentMatch previousMeeting = hasApiData ? firstLeg : null;
+        // V1'de sonraki maç ve ilk maç yalnızca API verisi ya da araştırmayla oluşan satıra eklenir (kadro değeri tek başına satır açar ama bunları taşımaz).
+        boolean hasForm = hasApiData || base != null;
+        TeamNextMatch nextMatch = hasForm ? nextMatch(next, match) : null;
+        TeamRecentMatch previousMeeting = hasForm ? firstLeg : null;
+        Long value = squadValue != null ? squadValue : base == null ? null : base.squadValueEur();
 
         return new TeamForm(team, last5, leaguePosition, venueMatches, venueGoalsFor, venueGoalsAgainst, lastMatchDate, lastMatchCompetition,
-            squadValue, details, previousMeeting, points, played, pointsToLeader, relegationMargin, zone, nextMatch);
+            value, details, previousMeeting, points, played, pointsToLeader, relegationMargin, zone, nextMatch);
+    }
+
+    // Araştırmanın satırı fikstürdeki adla birebir eşleşir (v1 araştırması takım adını fikstürden birebir yazdırır).
+    private static TeamForm researchedRow(List<TeamForm> researched, String team) {
+        if (researched == null) {
+            return null;
+        }
+
+        return researched.stream().filter(f -> f != null && team.equals(f.team())).findFirst().orElse(null);
     }
 
     private static StandingRow row(LeagueStandings standings, String team, Integer teamId) {

@@ -94,4 +94,23 @@ class TeamFormsTest {
         assertThat(forms.get(1).last5()).isNull();
         assertThat(TeamForms.build(match("Süper Lig", null), List.of(), List.of(), null, next, next, null, null)).isEmpty();
     }
+
+    @Test
+    void researchedFormFillsGapsAndApiDataWins() {
+        TeamForm researchedHome = new TeamForm("Galatasaray", "DDDDD", null, null, null, null, KICKOFF.toLocalDate().minusDays(5), "Kupa", null, null,
+            null, null, null, null, null, null, null);
+        TeamForm researchedAway = new TeamForm("Fenerbahce", "LDW", null, null, null, null, KICKOFF.toLocalDate().minusDays(4), "Süper Lig", null,
+            null, null, null, null, null, null, null, null);
+        // Ev sahibinin API'de yalnızca bu maç var (önceki maç yok): son 5 API'den, önceki maç tarihi araştırmadan.
+        TeamRecentMatch sameMatch = new TeamRecentMatch(KICKOFF, "Süper Lig", "W", 1, "Fenerbahce", true, 1, 0, null, null);
+
+        List<TeamForm> forms = TeamForms.build(match("Süper Lig", null), List.of(sameMatch), List.of(), null, List.of(), List.of(), null, null,
+            List.of(researchedAway, researchedHome));
+
+        assertThat(forms).extracting(TeamForm::team).containsExactly("Galatasaray", "Fenerbahce");
+        assertThat(forms.get(0).last5()).isEqualTo("W");
+        assertThat(forms.get(0).lastMatchDate()).isEqualTo(KICKOFF.toLocalDate().minusDays(5));
+        assertThat(forms.get(0).lastMatchCompetition()).isEqualTo("Kupa");
+        assertThat(forms.get(1)).isEqualTo(researchedAway);
+    }
 }

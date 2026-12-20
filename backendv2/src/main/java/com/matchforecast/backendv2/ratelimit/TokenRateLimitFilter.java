@@ -104,8 +104,19 @@ public class TokenRateLimitFilter extends OncePerRequestFilter {
      * @return IP
      */
     String clientIp(HttpServletRequest request) {
+        return clientIp(request, properties.trustCloudflareHeader());
+    }
+
+    /**
+     * İstemci IP'si; AI hız sınırı da aynı kuralı kullanır.
+     *
+     * @param request İstek
+     * @param trustCloudflareHeader CF-Connecting-IP başlığına güvenilsin mi
+     * @return IP
+     */
+    public static String clientIp(HttpServletRequest request, boolean trustCloudflareHeader) {
         String cloudflareIp = request.getHeader("CF-Connecting-IP");
-        if (properties.trustCloudflareHeader() && cloudflareIp != null && !cloudflareIp.isBlank()) {
+        if (trustCloudflareHeader && cloudflareIp != null && !cloudflareIp.isBlank()) {
             return cloudflareIp.trim();
         }
 

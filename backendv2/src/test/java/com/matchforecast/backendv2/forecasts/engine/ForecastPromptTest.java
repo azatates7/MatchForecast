@@ -6,6 +6,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.RefereeInfo;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
 import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
@@ -122,6 +125,41 @@ class ForecastPromptTest {
         List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(lineup)));
 
         assertThat(lines).containsSequence("İlk 11:", "- Fenerbahce (resmi, 4-2-3-1): Muslera, Icardi");
+    }
+
+    @Test
+    void absencesRefereeAndProbableLineupsFromReport() {
+        RefereeInfo referee = new RefereeInfo("Halil Umut Meler", 12, 4.8, 0.2, 0.3, null, new Text("Sert müdahaleye hızlı kart gösterir.", "x"),
+            "Balanced", null, null, null, null, null);
+        List<TeamAbsence> players = List.of(
+            new TeamAbsence("Fenerbahce", "Edin Dzeko", "Injured", new Text("Diz sakatlığı", "Knee injury"), null, "Attacker", 9, null),
+            new TeamAbsence("Fenerbahce", "Fred", "Doubtful", new Text("", ""), null, null, null, null));
+        TeamLineup probable = new TeamLineup("Galatasaray", null, List.of(new LineupPlayer("Muslera", null, null, null, null)), TeamLineup.PROBABLE,
+            null);
+        AbsenceReport report = new AbsenceReport(AbsenceReport.READY, players, List.of(), null, referee, null, List.of(probable), null, null);
+
+        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), report));
+
+        assertThat(lines).containsSequence(
+            "Hakem: Halil Umut Meler — maç başına 4,8 sarı, 0,2 kırmızı, 0,3 penaltı (12 maç). Tarz: Sert müdahaleye hızlı kart gösterir.",
+            "",
+            "Eksik oyuncular (maç günü resmi açıklamalar):",
+            "- Galatasaray: açıklanan eksik yok",
+            "- Fenerbahce: Edin Dzeko (forvet, sakat, Diz sakatlığı); Fred (şüpheli)",
+            "İlk 11:",
+            "- Galatasaray (muhtemel): Muslera");
+    }
+
+    @Test
+    void absenceStatesAndNameOnlyReferee() {
+        RefereeInfo nameOnly = new RefereeInfo("Halil Umut Meler", null, null, null, null, null, null, null, null, null, null, null, null);
+        AbsenceReport preliminary = new AbsenceReport(AbsenceReport.PRELIMINARY, List.of(), List.of(), null, nameOnly, null, null, null, null);
+
+        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), preliminary));
+
+        assertThat(lines).contains("Eksik oyuncular (ön bilgi: şu ana kadar açıklananlar; maç günü kesinleşir):").noneMatch(l -> l.startsWith("Hakem"));
+        assertThat(lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), AbsenceReport.pending())))
+            .contains("Eksik oyuncular: henüz netleşmedi (maç günü açıklanır).");
     }
 
     @Test
