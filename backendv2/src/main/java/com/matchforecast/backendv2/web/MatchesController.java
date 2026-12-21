@@ -3,6 +3,8 @@ package com.matchforecast.backendv2.web;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -18,12 +20,17 @@ import com.matchforecast.backendv2.forecasts.SquadValues;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.matches.MatchData;
+import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.MatchDetails;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +53,8 @@ public class MatchesController {
 
     public static final String ACCURACY_VIEW_PERMISSION = "accuracy.view";
 
+    private static final Log LOG = LogFactory.getLog(MatchesController.class);
+
     private final MatchProvider matches;
     private final RateLimitProperties rateLimit;
     private final ForecastReader forecasts;
@@ -54,6 +63,7 @@ public class MatchesController {
     private final ForecastService forecastService;
     private final DailyMatchLimit dailyLimit;
     private final AiRateLimit aiRateLimit;
+    private final MatchDataProvider matchData;
 
     /**
      * @param matches Maç sağlayıcı
@@ -64,9 +74,11 @@ public class MatchesController {
      * @param forecastService Tahmin üretimi
      * @param dailyLimit Kullanıcı başına günlük maç sınırı
      * @param aiRateLimit AI uçlarının hız sınırı
+     * @param matchData Maç detay verileri (olaylar, istatistikler, puan durumu)
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
-                             SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit) {
+                             SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit,
+                             MatchDataProvider matchData) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
@@ -75,6 +87,7 @@ public class MatchesController {
         this.forecastService = forecastService;
         this.dailyLimit = dailyLimit;
         this.aiRateLimit = aiRateLimit;
+        this.matchData = matchData;
     }
 
     /**
@@ -134,6 +147,106 @@ public class MatchesController {
         }
 
         return ResponseEntity.ok(match);
+    }
+
+    /**
+     * Canlı ya da bitmiş maçın olayları (gol, kart, oyuncu değişikliği, penaltı, VAR); başlamamış maçta boş liste.
+     * Ekran canlı maçta dakikada bir sorar; önbellek canlıda 60 sn olduğu için maç başına dakikada en fazla bir API-Football isteği olur.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Olaylar veya 404
+     */
+    @GetMapping("/{id}/events")
+    public ResponseEntity<?> getEvents(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+
+        return match == null ? notFound() : ResponseEntity.ok(matchData.events(match));
+    }
+
+    /**
+     * Canlı ya da bitmiş maçın takım istatistikleri (topa sahip olma, şut, xG, korner, faul, kart); başlamamış maçta 204.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return İstatistikler, 204 veya 404
+     */
+    @GetMapping("/{id}/statistics")
+    public ResponseEntity<?> getStatistics(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        }
+
+        MatchDetails.MatchStatistics statistics = matchData.statistics(match);
+
+        return statistics == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(statistics);
+    }
+
+    /**
+     * Maçın liginin puan durumu (maçın grubu); lig usulü olmayan turnuvada ya da veri yoksa 204.
+     * Canlı puan durumu: bugünün ve maç gününün listesinden ligin oynanan maçları işlenir; seçili maç kendi kaydından ayrıca eklenir. Bu adım başarısız olursa tablo canlı skorlarsız döner.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Puan durumu, 204 veya 404
+     */
+    @GetMapping("/{id}/standings")
+    public ResponseEntity<?> getStandings(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        }
+
+        MatchData.LeagueStandings standings = matchData.standings(match);
+        if (standings == null) {
+            return ResponseEntity.noContent().build();
+        }
+
+        try {
+            List<MatchSummary> league = new ArrayList<>();
+            if (match.leagueId() != null) {
+                for (LocalDate day : new LinkedHashSet<>(List.of(matches.today(), match.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toLocalDate()))) {
+                    matches.getMatches(day).stream()
+                        .filter(other -> match.leagueId().equals(other.leagueId())
+                            && (other.season() == null || match.season() == null || other.season().equals(match.season())))
+                        .forEach(league::add);
+                }
+            }
+
+            // Listedeki kopya varsa o kullanılır (aynı maç bir kez işlenir); listede yoksa kendi kaydı.
+            league.add(match);
+            standings = MatchDetails.applyLive(standings, league);
+        } catch (RuntimeException ex) {
+            LOG.warn("Live scores could not be applied to the standings of fixture " + id + ": " + ex.getMessage());
+        }
+
+        return ResponseEntity.ok(standings);
+    }
+
+    /**
+     * Misafir yalnızca bugünün kendi ligindeki maçları görür; diğerleri yokmuş gibi 404 (v1'deki ortak kural).
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Maç; yoksa ya da misafire kapalıysa null
+     */
+    private MatchSummary visibleMatch(int id, Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = matches.getMatch(id).orElse(null);
+        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+            return null;
+        }
+
+        return match;
+    }
+
+    private static ResponseEntity<?> notFound() {
+        return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
     }
 
     /**

@@ -140,6 +140,26 @@ public class ApiFootballClient {
     }
 
     /**
+     * Maçın olayları (fixtures/events?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public MatchDetails.EventsResponse events(int fixtureId) {
+        return get(MatchDetails.EventsResponse.class, "/fixtures/events?fixture={id}", String.valueOf(fixtureId));
+    }
+
+    /**
+     * Maçın takım istatistikleri (fixtures/statistics?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public MatchDetails.StatisticsResponse statistics(int fixtureId) {
+        return get(MatchDetails.StatisticsResponse.class, "/fixtures/statistics?fixture={id}", String.valueOf(fixtureId));
+    }
+
+    /**
      * Maçın bahis oranları (odds?fixture=).
      *
      * @param fixtureId Maç numarası

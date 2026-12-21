@@ -13,6 +13,10 @@ import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
 import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,7 +35,12 @@ public class MatchDataProvider {
     static final Duration FINISHED_LINEUP_TTL = Duration.ofHours(24);
     static final Duration EMPTY_FINISHED_LINEUP_TTL = Duration.ofHours(12);
     static final Duration STANDINGS_TTL = Duration.ofMinutes(15);
+    private static final Log LOG = LogFactory.getLog(MatchDataProvider.class);
+
     static final Duration ODDS_TTL = Duration.ofHours(1);
+    // Olaylar ve istatistikler: canlıda dakikada en fazla bir istek, bitmiş maçta veri değişmediği için 12 saat (v1 ile aynı).
+    static final Duration LIVE_EVENTS_TTL = Duration.ofSeconds(60);
+    static final Duration FINISHED_EVENTS_TTL = Duration.ofHours(12);
 
     private final ApiFootballClient client;
     private final V2Cache cache;
@@ -125,6 +134,67 @@ public class MatchDataProvider {
         }
 
         return MatchDataParsers.pickGroup(standings, match);
+    }
+
+    /**
+     * Canlı ya da bitmiş maçın olayları; başlamamış maçta boş liste (istek yapılmaz).
+     * Oyuncu değişikliğinde giren / çıkan ayrımı resmi 11'den yapılır; değişiklik yoksa kadro hiç istenmez, kadro alınamazsa varsayılan sıra kullanılır.
+     *
+     * @param match Maç
+     * @return Olaylar
+     */
+    public List<MatchEvent> events(MatchSummary match) {
+        boolean finished = MatchStatus.isFinished(match.status());
+        if (!finished && !MatchStatus.isLive(match.status())) {
+            return List.of();
+        }
+
+        String key = "events:" + match.id();
+        Optional<MatchEvent[]> cached = cache.get(key, MatchEvent[].class);
+        if (cached.isPresent()) {
+            return List.of(cached.get());
+        }
+
+        MatchDetails.EventsResponse response = client.events(match.id());
+        List<TeamLineup> lineups = List.of();
+        if (MatchDetails.hasSubstitution(response)) {
+            try {
+                lineups = lineups(match.id());
+            } catch (RuntimeException ex) {
+                LOG.warn("Lineups for fixture " + match.id() + " could not be loaded; substitutions use the default order: " + ex.getMessage());
+            }
+        }
+
+        List<MatchEvent> events = MatchDetails.events(response, match, lineups);
+        cache.set(key, events.toArray(MatchEvent[]::new), finished ? FINISHED_EVENTS_TTL : LIVE_EVENTS_TTL);
+
+        return events;
+    }
+
+    /**
+     * Canlı ya da bitmiş maçın takım istatistikleri; başlamamış maçta ya da veri yoksa null.
+     *
+     * @param match Maç
+     * @return İstatistikler
+     */
+    public MatchStatistics statistics(MatchSummary match) {
+        boolean finished = MatchStatus.isFinished(match.status());
+        if (!finished && !MatchStatus.isLive(match.status())) {
+            return null;
+        }
+
+        String key = "statistics:" + match.id();
+        Optional<MatchStatistics> cached = cache.get(key, MatchStatistics.class);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+
+        MatchStatistics statistics = MatchDetails.statistics(client.statistics(match.id()), match);
+        if (statistics != null) {
+            cache.set(key, statistics, finished ? FINISHED_EVENTS_TTL : LIVE_EVENTS_TTL);
+        }
+
+        return statistics;
     }
 
     /**
