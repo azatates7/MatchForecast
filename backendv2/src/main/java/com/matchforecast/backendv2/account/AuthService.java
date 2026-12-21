@@ -207,6 +207,21 @@ public class AuthService {
     }
 
     /**
+     * Kayıt tamamlanınca giriş: kullanıcı için token üretir (son giriş zamanı güncellenir).
+     *
+     * @param userId Yeni açılan ya da geri açılan kullanıcı
+     * @return Token'lar
+     */
+    @Transactional
+    public TokenResponse signIn(int userId) {
+        UserAccount user = users.findById(userId).orElseThrow(() -> new IllegalStateException("User " + userId + " not found after sign-up."));
+        Instant now = clock.instant();
+        user.setLastLoginAt(now);
+
+        return issueTokens(user, now, null);
+    }
+
+    /**
      * "Şifremi unuttum": e-postaya tek kullanımlık sıfırlama bağlantısı gönderir; v1'deki RequestPasswordResetAsync.
      * Her durumda aynı şekilde döner (e-posta kayıtlı olsun olmasın): yanıttan hangi e-postaların kayıtlı olduğu anlaşılmasın.
      * E-posta arka planda gönderilir; SMTP süresi yanıt süresine yansıyıp aynı bilgiyi sızdırmasın. Dil, isteği yapan sayfanın dilidir.

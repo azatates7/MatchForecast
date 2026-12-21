@@ -67,7 +67,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke", "/api/v2/auth/forgot-password",
-                    "/api/v2/auth/reset-password").permitAll()
+                    "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .bearerTokenResolver(tokenResolver)

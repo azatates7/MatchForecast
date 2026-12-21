@@ -1,9 +1,11 @@
 package com.matchforecast.backendv2.web;
 
 import java.time.format.DateTimeFormatter;
+import java.util.regex.Pattern;
 
 import com.matchforecast.backendv2.account.AuthService;
 import com.matchforecast.backendv2.account.LoginOutcome;
+import com.matchforecast.backendv2.account.RegistrationService;
 import com.matchforecast.backendv2.account.TokenResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -16,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Giriş, token yenileme ve çıkış; istek / yanıt biçimleri ve HTTP kodları v1'deki /api/auth ile aynı.
  * V1 ve v2 aynı tabloları kullandığı için bir taraftan alınan refresh token diğer tarafta da yenilenebilir.
- * Giriş, refresh ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
- * Henüz yok: 2FA ikinci adımı, misafir / Google girişi ve kayıt.
+ * Giriş, refresh, kayıt ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
+ * Henüz yok: 2FA ikinci adımı, misafir / Google girişi.
  */
 @RestController
 @RequestMapping("/api/v2/auth")
@@ -25,13 +27,86 @@ public class AuthController {
 
     private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm").withZone(TokenResponse.ISTANBUL);
 
+    // V1'deki RegisterRequest kuralları: kullanıcı adı 3-50 karakter (harf, rakam, nokta, alt çizgi, tire); e-posta tek @, boşluksuz.
+    private static final Pattern USER_NAME = Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
+    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+$");
+
     private final AuthService auth;
+    private final RegistrationService registration;
 
     /**
      * @param auth Giriş servisi
+     * @param registration Kayıt servisi
      */
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, RegistrationService registration) {
         this.auth = auth;
+        this.registration = registration;
+    }
+
+    /**
+     * Kaydın 1. adımı: bilgileri kontrol eder ve e-postaya 6 haneli kod gönderir (Auth__RegistrationCodeMinutes, 3 dk). Kullanıcı henüz oluşturulmaz.
+     * 202 ve kodun son geçerlilik anı; ad / e-posta alınmışsa 409, geçersiz bilgi, geçici e-posta ya da gönderim hatasında 400.
+     *
+     * @param request Kayıt bilgileri
+     * @return Bekleyen kayıt ya da hata
+     */
+    @PostMapping("/register")
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+        String error = registerError(request);
+        if (error != null) {
+            return problem(HttpStatus.BAD_REQUEST, error);
+        }
+
+        RegistrationService.StartResult result = registration.start(request.userName(), request.email(), request.password(), request.displayName());
+        if (result.pending() == null) {
+            return problem(result.conflict() ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST, result.error());
+        }
+
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(result.pending());
+    }
+
+    /**
+     * Kaydın 2. adımı: kod doğruysa hesabı açar (e-postası doğrulanmış) ve giriş yapar. Hatalı / süresi dolmuş kodda 400.
+     *
+     * @param request E-posta ve kod
+     * @return Token ya da hata
+     */
+    @PostMapping("/register/verify")
+    public ResponseEntity<?> verifyRegistration(@RequestBody VerifyRegistrationRequest request) {
+        if (isBlank(request.email()) || request.email().length() > 256 || !EMAIL.matcher(request.email().strip()).matches()
+            || isBlank(request.code()) || request.code().length() > 20) {
+            return problem(HttpStatus.BAD_REQUEST, Lang.t("E-posta ve doğrulama kodu gerekli.", "E-mail and verification code are required."));
+        }
+
+        RegistrationService.CompleteResult result = registration.complete(request.email(), request.code());
+        if (result.token() == null) {
+            return problem(HttpStatus.BAD_REQUEST, result.error());
+        }
+
+        return ResponseEntity.ok(result.token());
+    }
+
+    /**
+     * Kayıt formunun kuralları (v1'deki RegisterRequest).
+     *
+     * @param request Kayıt bilgileri
+     * @return Hata metni; geçerliyse null
+     */
+    static String registerError(RegisterRequest request) {
+        if (request.userName() == null || !USER_NAME.matcher(request.userName().strip()).matches()) {
+            return Lang.t("Kullanıcı adı 3-50 karakter olmalı; yalnızca harf, rakam, nokta, alt çizgi ve tire içerebilir.",
+                "The user name must be 3-50 characters and may contain only letters, digits, dots, underscores and hyphens.");
+        }
+
+        if (isBlank(request.email()) || request.email().length() > 256 || !EMAIL.matcher(request.email().strip()).matches()) {
+            return Lang.t("Geçerli bir e-posta adresi girin.", "Enter a valid e-mail address.");
+        }
+
+        if (request.displayName() != null && request.displayName().length() > 100) {
+            return Lang.t("Görünen ad en fazla 100 karakter olabilir.", "The display name can be at most 100 characters.");
+        }
+
+        return passwordError(request.password());
     }
 
     /**
@@ -228,5 +303,25 @@ public class AuthController {
      * @param password Yeni şifre
      */
     public record ResetPasswordRequest(String token, String password) {
+    }
+
+    /**
+     * V1'deki RegisterRequest; alan adları aynı.
+     *
+     * @param userName Kullanıcı adı
+     * @param email E-posta
+     * @param password Şifre
+     * @param displayName Görünen ad (isteğe bağlı)
+     */
+    public record RegisterRequest(String userName, String email, String password, String displayName) {
+    }
+
+    /**
+     * V1'deki VerifyRegistrationRequest.
+     *
+     * @param email E-posta
+     * @param code E-postaya gönderilen 6 haneli kod
+     */
+    public record VerifyRegistrationRequest(String email, String code) {
     }
 }

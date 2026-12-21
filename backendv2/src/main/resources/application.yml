@@ -124,6 +124,8 @@ matchforecast:
     # Şifre sıfırlama bağlantısı: e-postadaki adres (frontend) ve geçerlilik süresi (v1'deki Auth:PasswordResetUrl / PasswordResetTokenMinutes).
     password-reset-url: ${Auth__PasswordResetUrl:http://localhost:4200/}
     password-reset-token-minutes: ${Auth__PasswordResetTokenMinutes:30}
+    # Kayıt doğrulama kodunun geçerlilik süresi (dakika); v1'deki Auth:RegistrationCodeMinutes.
+    registration-code-minutes: ${Auth__RegistrationCodeMinutes:3}
   mail:
     # Gönderen adres boşsa Smtp__Username kullanılır.
     from-address: ${Smtp__FromAddress:}
