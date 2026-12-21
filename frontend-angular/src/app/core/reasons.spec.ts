@@ -198,7 +198,7 @@ describe('refereeRecordSummary', () => {
 
     expect(refereeRecordSummary(record, t, num)).toEqual([
       'Bu sezon 5 maçta maç başı 3,6 sarı kart ve 0,2 penaltı.',
-      'Güçlü – Zayıf maçlarında daha çok kart gösteriyor: 1 maçta maç başı 7 sarı.',
+      'Büyük takımların maçlarında daha çok kart gösteriyor: 1 maçta maç başı 7 sarı.',
       'Bu maç türünde güçlü taraf: 1 beraberlik.',
     ]);
     expect(strictnessFromRecord(record)).toBe('Balanced');
@@ -362,7 +362,16 @@ describe('pickMarket', () => {
 describe('match context', () => {
   const ctx = (team: string, home: boolean, extra: Partial<TeamContext> = {}): TeamContext => ({
     team, home, form: [], position: null, venueMatches: null, goalsFor: null, goalsAgainst: null, restDays: null,
-    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, ...extra,
+    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, xg: null, ...extra,
+  });
+
+  it('adds the last-5 xG row only when a side has data and bolds the larger xG difference', () => {
+    const rows = contextRows(ctx('A', true, { xg: { for: 1.8, against: 1.0, matches: 5 } }),
+      ctx('B', false, { xg: { for: 1.2, against: 1.4, matches: 4 } }), t, 'tr-TR');
+
+    expect(rows.map(r => [r.key, r.better])).toEqual([['context.row.xg', 'home']]);
+    expect(rows[0].home?.text).toBe('1,8 – 1');
+    expect(contextRows(ctx('A', true), ctx('B', false), t, 'tr-TR').some(r => r.key === 'context.row.xg')).toBe(false);
   });
 
   it('builds rows with the better side and skips empty rows', () => {
@@ -424,7 +433,7 @@ describe('forecastChangeText', () => {
 describe('previousMatchText', () => {
   const ctx = (extra: Partial<TeamContext>): TeamContext => ({
     team: 'Galatasaray', home: true, form: [], position: null, venueMatches: null, goalsFor: null, goalsAgainst: null, restDays: null,
-    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, ...extra,
+    previousCompetition: null, congested: false, squadValue: null, recent: [], next: null, rested: null, xg: null, ...extra,
   });
 
   it('names the competition, opponent and venue of the previous match', () => {

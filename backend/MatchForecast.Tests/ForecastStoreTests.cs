@@ -89,6 +89,22 @@ public class ForecastStoreTests
     }
 
     [Fact]
+    public async Task SaveAsync_RefreshKind_OverwritesForecast_WithoutCountingAsNewGeneration()
+    {
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 10, 0, 0, TimeSpan.FromHours(3));
+        await store.SaveAsync(Forecast(42, "gece", at), ForecastRequestInfo.New("scheduler"), CancellationToken.None);
+
+        // Maç öncesi yenileme: tahmin ezilir, işlem kaydı Refresh türünde yazılır (Generated sayısı artmaz).
+        await store.SaveAsync(Forecast(42, "resmi 11", at.AddHours(8)), ForecastRequestInfo.New("pre-match", ForecastRequestKind.Refresh), CancellationToken.None);
+
+        Assert.Equal(1, await _db.Forecasts.CountAsync());
+        Assert.Contains("resmi 11", (await _db.Forecasts.SingleAsync()).ResultJson);
+        Assert.Equal(1, await _db.ForecastRequests.CountAsync(x => x.Kind == ForecastRequestKind.Generated));
+        Assert.Equal(1, await _db.ForecastRequests.CountAsync(x => x.Kind == ForecastRequestKind.Refresh));
+    }
+
+    [Fact]
     public async Task GetSavedAsync_ReturnsStoredForecast_OrNull()
     {
         var store = CreateStore();

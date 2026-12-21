@@ -1,0 +1,57 @@
+import type { MessageKey } from './i18n/messages'
+
+/*
+ * Maça kalan süre ve resmi 11 aşaması. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Countdown.ts = frontend-angular/src/app/core/countdown.ts).
+ * Süre başlama saatine göre istemcide hesaplanır (ek API isteği yok); ekranlar zaten her dakika yenilenen "now" değerini verir.
+ */
+type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
+// Resmi 11'in sorulmaya başladığı süre (backend Forecast:PreMatchMinutes ile aynı varsayılan).
+export const LINEUP_MINUTES = 45
+// Bundan uzaktaki maçta geri sayım gösterilmez ("Bugün 22:00" yeter).
+export const COUNTDOWN_MAX_HOURS = 12
+
+export type LineupStage = 'waiting' | 'due' | 'official'
+
+/** Kalan dakika; başlamış / geçmiş maçta null, COUNTDOWN_MAX_HOURS'tan uzakta null. */
+export function minutesToKickoff(kickoff: string, now: number): number | null {
+  const left = Math.ceil((Date.parse(kickoff) - now) / 60_000)
+
+  return Number.isNaN(left) || left <= 0 || left > COUNTDOWN_MAX_HOURS * 60 ? null : left
+}
+
+/** "1 sa 12 dk", "38 dk" ya da son dakikada "Birazdan". */
+export function durationText(minutes: number, t: Translate): string {
+  if (minutes <= 1)
+    return t('countdown.soon')
+
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+
+  return h > 0 ? t('countdown.hm', { h, m }) : t('countdown.m', { m })
+}
+
+/** kind 'after': kart etiketi ("1 sa 12 dk sonra"); 'in': başlık ("Başlamasına 38 dk"). Gösterilmeyecekse null. */
+export function countdownText(kickoff: string, now: number, t: Translate, kind: 'after' | 'in'): string | null {
+  const left = minutesToKickoff(kickoff, now)
+  if (left === null)
+    return null
+  if (left <= 1)
+    return t('countdown.soon')
+
+  return t(kind === 'after' ? 'countdown.after' : 'countdown.in', { time: durationText(left, t) })
+}
+
+/** Resmi 11 aşaması: 45 dk'dan uzakta "waiting", pencerede ama açıklanmadıysa "due", açıklandıysa "official". */
+export function lineupStage(kickoff: string, now: number, hasOfficial: boolean): LineupStage {
+  if (hasOfficial)
+    return 'official'
+
+  return Date.parse(kickoff) - now <= LINEUP_MINUTES * 60_000 ? 'due' : 'waiting'
+}
+
+export const LINEUP_STAGE_HINT: Record<LineupStage, MessageKey> = {
+  waiting: 'countdown.stage.waiting',
+  due: 'countdown.stage.due',
+  official: 'countdown.stage.official'
+}

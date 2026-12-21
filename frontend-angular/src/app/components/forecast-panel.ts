@@ -3,14 +3,15 @@ import { SectionNav } from './section-nav';
 import { TeamTabs } from './team-tabs';
 import { Swipe } from './swipe';
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild, type WritableSignal } from '@angular/core';
+import { LINEUP_STAGE_HINT, countdownText, lineupStage } from '../core/countdown';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, Prediction, ScoreChance } from '../core/types';
+import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, OddsMove, Prediction, ScoreChance } from '../core/types';
 import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
-  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, updatedBeforeMatch, type LineupView,
+  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
@@ -82,6 +83,21 @@ export class ForecastPanel {
   // Transfermarkt bağlantısı (oyuncu fotoğrafı, kulüp logosu, hoca adı); kulüp ve hoca backend'e, numarasız oyuncu doğrudan aramaya gider.
   protected tmUrl(kind: 'player' | 'team' | 'coach', apiId: number | null, name: string): string {
     return transfermarktUrl(kind, apiId, name, this.i18n.locale());
+  }
+
+  // Başlamamış maçta kalan süre ("Başlamasına 38 dk"); canlı / bitmiş / 12 saatten uzakta null.
+  protected untilKickoff(m: MatchSummary): string | null {
+    return this.score(m) || this.finalScore(m) ? null : countdownText(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), 'in');
+  }
+
+  // Resmi 11 aşaması: tahminde resmi 11 varsa "official", maça 45 dk kala ve yoksa "due".
+  protected stage() {
+    const m = this.match();
+    return m ? lineupStage(m.kickoff, this.now() ?? Date.now(), (this.forecast()?.lineups ?? []).some(l => l.kind === 'Official')) : 'waiting';
+  }
+
+  protected stageHint() {
+    return LINEUP_STAGE_HINT[this.stage()];
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.
@@ -281,7 +297,7 @@ export class ForecastPanel {
   }
 
   protected stickySub(m: MatchSummary): string {
-    return finalScore(m) ? this.finished(m) : this.score(m) ? this.minute(m) : this.kickoffDayLabel(m);
+    return finalScore(m) ? this.finished(m) : this.score(m) ? this.minute(m) : this.untilKickoff(m) ?? this.kickoffDayLabel(m);
   }
 
   protected refereeNum(n: number): string {
@@ -351,6 +367,20 @@ export class ForecastPanel {
     const parts = a.position ? [t(POSITION_NAME[a.position])] : [];
     if (a.number !== null) parts.push(t('absences.number', { n: a.number }));
     return parts.join(' · ');
+  }
+
+  // Oran hareketi: yalnızca resmi 11 açıklandıktan sonra (tahmin yenilenince) ve ilk orandan değişen satırlar için.
+  protected oddsMoves(f: ForecastResult): OddsMove[] {
+    return (f.lineups ?? []).some(l => l.kind === 'Official') ? f.market?.movement ?? [] : [];
+  }
+
+  protected moveOf(moves: OddsMove[], key: string): OddsMove | undefined {
+    return moves.find(x => x.key === key);
+  }
+
+  // Eksik taraması / resmi 11 saati; bugünden eskiyse gün-ay ile (gece taraması bugünün saati sanılmasın).
+  protected stamp(iso: string): string {
+    return stampTime(iso, this.i18n.locale());
   }
 
   protected checkedAt(iso: string): string {

@@ -260,6 +260,7 @@ public class DailyForecastJobTests
     [InlineData("Netherlands", "Eredivisie", 1)]
     [InlineData("World", "World Cup", 2)]
     [InlineData("World", "UEFA Nations League", 3)]
+    [InlineData("France", "Coupe de France", 10)]
     [InlineData("Turkey", "Süper Lig", 0)]
     [InlineData("Turkey", "Türkiye Kupası", 0)]
     [InlineData("Turkey", "Cup", 0)]

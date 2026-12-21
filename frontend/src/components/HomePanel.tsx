@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { getAccuracyRecent, getAccuracySummary } from '../api'
+import { countdownText } from '../Countdown'
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
@@ -49,7 +50,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   const team = (name: string, logo: string | null, goals: number | null) => (
     <div className="home-team">
       <HomeLogo src={logo} name={name} />
-      {name}
+      <span className="home-team-name" title={name}>{name}</span>
       {goals !== null && <span className="home-team-score">{goals}</span>}
     </div>
   )
@@ -105,6 +106,8 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
           <div className="home-cards">
             {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => {
               const fav = favouriteOutcome(o)
+              // Başlamamış maçta saatin yanında kalan süre (12 saatten uzakta ya da canlıda yok).
+              const until = live ? null : countdownText(m.kickoff, now, t, 'after')
               return (
               <button type="button" className="home-card" key={m.id} onClick={() => onSelect(m.id)}>
                 <span className="home-card-top">
@@ -113,6 +116,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
                 </span>
                 {team(m.homeTeam, homeLogo, score?.[0] ?? null)}
                 {team(m.awayTeam, awayLogo, score?.[1] ?? null)}
+                {until && <span className="home-card-countdown">{until}</span>}
                 <span className="home-bar" aria-hidden="true">
                   <span className="home-bar-home" style={{ width: `${o.home}%` }} />
                   <span className="home-bar-draw" style={{ width: `${o.draw}%` }} />
@@ -368,7 +372,7 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
             <p className="home-hint">{t('home.averagesHint', { days: summary.days })}</p>
           </div>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table home-acc-table">
               <thead>
                 <tr>
                   <th>{t('home.col.range')}</th>
@@ -402,7 +406,7 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
             <h2 className="home-title">{t('home.byMarket')}</h2>
           </div>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table home-acc-table">
               <thead>
                 <tr>
                   <th>{t('home.col.market')}</th>

@@ -2328,3 +2328,38 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 760px) {
   .home:has(.home-cards) > .empty { display: none; }
 }
+
+/* Kulüp adı kartta tek satır: sığmazsa sonu "…" (tam ad üzerine gelince). Skor sağda sabit kalır. */
+.home-team { min-width: 0; }
+.home-team-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-team-score { flex: none; }
+
+/* İsabet tabloları (Ortalamalar, Tahmin türüne göre): telefonda 5 sütun yatay kaydırmadan sığar, "Fark" sütunu kesilmez. */
+@media (max-width: 760px) {
+  .home-card .home-team span { overflow: visible; text-overflow: clip; white-space: normal; }
+  .home-card .home-team .home-team-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-acc-table { font-size: 0.8rem; }
+  .home-acc-table th,
+  .home-acc-table td { padding: 0.5rem 0.3rem; }
+  .home-acc-table th:first-child,
+  .home-acc-table td:first-child { padding-left: 0.6rem; }
+  .home-acc-table th:last-child,
+  .home-acc-table td:last-child { padding-right: 0.6rem; }
+  .home-acc-table th { white-space: normal; line-height: 1.2; font-size: 0.72rem; vertical-align: bottom; }
+  .home-acc-table th.usage-num { white-space: normal; }
+  .home-acc-table td:first-child { overflow-wrap: anywhere; }
+}
+
+/* Maça kalan süre: ana sayfa kartı etiketi, maç başlığı geri sayımı ve resmi 11 aşama adımları. */
+.home-card-countdown { display: inline-flex; align-items: center; width: fit-content; margin-top: 0.4rem; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--accent, #1fbf75); background: color-mix(in srgb, var(--accent, #1fbf75) 14%, transparent); }
+.fixture-countdown { font-size: 0.85rem; font-weight: 600; color: var(--accent, #1fbf75); }
+.fixture-stage { display: inline-flex; gap: 0.25rem; margin-top: 0.3rem; font-size: 0.7rem; }
+.fixture-stage > span { padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border, #2a3a46); color: var(--muted, #8aa0ad); }
+.fixture-stage > span.is-done { color: var(--accent, #1fbf75); border-color: var(--accent, #1fbf75); }
+.fixture-stage > span.is-current { color: #f5b301; border-color: #f5b301; }
+.absences-updated { color: var(--accent, #1fbf75); }
+
+/* Oran hareketi (resmi 11 sonrası): düşen oran = piyasa o sonuca kayıyor. */
+.odds-move { white-space: nowrap; }
+.odds-move.is-down { color: #1fbf75; }
+.odds-move.is-up { color: #e5645b; }

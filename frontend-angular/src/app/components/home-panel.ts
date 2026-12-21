@@ -2,6 +2,7 @@ import { Component, HostListener, computed, effect, inject, input, output, signa
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../core/home';
+import { countdownText } from '../core/countdown';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -203,6 +204,11 @@ export class HomePanel {
       })
       .catch(() => { /* mevcut sayfa kalır */ })
       .finally(() => this.recentLoading.set(false));
+  }
+
+  // Başlamamış maçta saatin yanında kalan süre; canlıda ya da 12 saatten uzakta null.
+  protected until(c: { match: MatchSummary; live: boolean }): string | null {
+    return c.live ? null : countdownText(c.match.kickoff, this.now(), (k, p) => this.i18n.t(k, p), 'after');
   }
 
   protected minute(m: MatchSummary): string {

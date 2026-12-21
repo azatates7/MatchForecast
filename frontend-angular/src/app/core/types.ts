@@ -348,6 +348,15 @@ export interface MarketComparison {
   /** Harmanda piyasanın payı (%) */
   marketWeightPercent: number
   lines: MarketLine[]
+  /** Resmi 11 sonrası yenilemede ortalama oranın ilk tahmindeki orandan hareketi; yoksa alan gelmez. */
+  movement?: OddsMove[] | null
+}
+
+export interface OddsMove {
+  key: MarketKey
+  from: number
+  to: number
+  fromAt: string
 }
 
 export interface AuthConfigResponse {
@@ -764,6 +773,10 @@ export interface TeamForm {
    * Resmi ilk 11'de olmayan düzenli oyuncular (sakat / cezalı değil, dinlendirilmiş olabilir). Resmi 11 açıklanmadıysa yok; boş dizi "rotasyon yok" demektir.
    */
   restedRegulars?: string[] | null
+  /** Son 5 resmi maçın xG ortalaması: atılan / rakibe verilen ve kaç maçın verisi olduğu (API-Football expected_goals; yeterli veri yoksa yok). */
+  xgFor?: number | null
+  xgAgainst?: number | null
+  xgMatches?: number | null
 }
 
 /** Takımın bu maçtan sonraki ilk resmi maçı (API-Football). */

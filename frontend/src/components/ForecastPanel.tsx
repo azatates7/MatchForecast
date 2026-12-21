@@ -3,9 +3,10 @@ import type { AbsenceReport, AccuracySummary, ForecastResult, MarketComparison, 
 import { createSecondHalf, getAccuracySummary, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
+import { LINEUP_STAGE_HINT, countdownText, lineupStage } from '../Countdown'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, type LineupView, type TeamContext,
+  expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
@@ -261,9 +262,12 @@ function Outcomes({ f }: { f: ForecastResult }) {
 /*
  * Piyasa karşılaştırması: model, bahis piyasası ve harman olasılıkları. API bu alanı misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
  */
-function Market({ m }: { m: MarketComparison }) {
+function Market({ m, officialLineups }: { m: MarketComparison; officialLineups: boolean }) {
   const { t, pct, locale } = useI18n()
   const odd = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // Oran hareketi yalnızca resmi 11 açıklandıktan (tahmin yenilendikten) sonra, ilk orandan değişen satırlar için gösterilir.
+  const moves = officialLineups ? m.movement ?? [] : []
+  const move = (key: string) => moves.find(x => x.key === key)
   return (
     <section className="market">
       <h3 className="section-title">
@@ -278,6 +282,7 @@ function Market({ m }: { m: MarketComparison }) {
               <th scope="col" className="num">{t('market.model')}</th>
               <th scope="col" className="num">{t('market.market')}</th>
               <th scope="col" className="num">{t('market.odd')}</th>
+              {moves.length > 0 && <th scope="col" className="num" title={t('market.movementHint', { time: new Date(moves[0].fromAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}>{t('market.movement')}</th>}
               <th scope="col" className="num">{t('market.blended')}</th>
             </tr>
           </thead>
@@ -295,6 +300,11 @@ function Market({ m }: { m: MarketComparison }) {
                 <td className="num">{pct(l.model)}</td>
                 <td className="num">{pct(l.market)}</td>
                 <td className="num">{odd(l.averageOdd)}</td>
+                {moves.length > 0 && (
+                  <td className={`num odds-move${move(l.key) ? (move(l.key)!.to < move(l.key)!.from ? ' is-down' : ' is-up') : ''}`}>
+                    {move(l.key) ? `${odd(move(l.key)!.from)} → ${odd(move(l.key)!.to)} ${move(l.key)!.to < move(l.key)!.from ? '▼' : '▲'}` : '–'}
+                  </td>
+                )}
                 <td className="num"><strong>{pct(l.blended)}</strong></td>
               </tr>
             ))}
@@ -545,8 +555,9 @@ function Absences({ match, report, officialAt }: { match: MatchSummary; report: 
         )}
       {hasAbsenceList(report) && (
         <p className="absences-meta">
-          {report.checkedAt && t('absences.checkedAt', { time: new Date(report.checkedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
-          {officialAt && <>{' · '}{t('absences.officialUpdated', { time: new Date(officialAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</>}
+          {officialAt && <strong className="absences-updated">{t('absences.officialUpdated', { time: stampTime(officialAt, locale) })}</strong>}
+          {officialAt && report.checkedAt && ' · '}
+          {report.checkedAt && t(officialAt ? 'absences.firstScan' : 'absences.checkedAt', { time: stampTime(report.checkedAt, locale) })}
           {report.sources.length > 0 && (
             <>
               {report.checkedAt && ' · '}
@@ -1009,6 +1020,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const weather = forecast?.weather ?? null
   const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
   const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
+  // Başlamamış maçta kalan süre ve resmi 11 aşaması (analiz → resmi 11 → başlangıç); resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
+  const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t, 'in')
+  const stage = lineupStage(match.kickoff, now ?? Date.now(), (forecast?.lineups ?? []).some(l => l.kind === 'Official'))
 
   return (
     <article className="forecast">
@@ -1039,6 +1053,14 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                     {goal && <span className="goal-badge" role="status">{t('matches.goal')}</span>}
                   </span>
                 : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
+            {untilKickoff && <span className="fixture-countdown">{untilKickoff}</span>}
+            {untilKickoff && (
+              <span className="fixture-stage" title={t(LINEUP_STAGE_HINT[stage])}>
+                <span className={forecast ? 'is-done' : undefined}>{t('countdown.step.analysis')}</span>
+                <span className={stage === 'official' ? 'is-done' : stage === 'due' ? 'is-current' : undefined}>{t('countdown.step.lineups')}</span>
+                <span>{t('countdown.step.kickoff')}</span>
+              </span>
+            )}
             {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
             {/* Bitmiş maçta başlangıç tarihi ve saati (canlı / başlamamışta gün zaten yazar). */}
             {final && <span className="fixture-start">{new Date(match.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })} · {time(match.kickoff)}</span>}
@@ -1082,7 +1104,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           </a>
           <span className="fixture-sticky-center">
             <strong>{final ? `${final[0]} – ${final[1]}` : score ? `${score[0]} – ${score[1]}` : time(match.kickoff)}</strong>
-            <small>{final ? finishedLabel(match) : score ? minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now()) : 'key' in day ? t(day.key) : day.text}</small>
+            <small>{final ? finishedLabel(match) : score ? minuteLabel(match, fetchedAt ?? Date.now(), now ?? Date.now()) : untilKickoff ?? ('key' in day ? t(day.key) : day.text)}</small>
           </span>
           <a className="fixture-sticky-team is-away tm-link" href={transfermarktUrl('team', match.awayTeamId, match.awayTeam, locale)} target="_blank" rel="noopener noreferrer"
             title={t('links.transfermarkt', { name: match.awayTeam })}>
@@ -1153,7 +1175,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
 
           <Outcomes f={shown} />
-          {shown.market && <Market m={shown.market} />}
+          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
 
           <Picks key={`picks-${shown.match.id}`} f={shown} />
 

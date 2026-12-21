@@ -692,6 +692,10 @@ public sealed class ForecastService(
         // Teknik direktör resmi 11 varsa ondan (maça özel), yoksa API-Football'un teknik direktör kaydından.
         var coachesTask = CoachesAfterLineupsAsync();
         async Task<MatchCoaches?> CoachesAfterLineupsAsync() => await GetCoachesAsync(match, await lineupsTask, cancellationToken);
+        // Maç öncesi yenilemede oran önbelleği atlanır: resmi 11 sonrası güncel oran alınır (1 API-Football isteği; oran hareketi için).
+        if (initiatedBy == ForecastInitiators.PreMatch)
+            await cache.RemoveAsync(CacheKeys.Odds(fixtureId));
+        
         var marketTask = GetMarketOddsAsync(fixtureId, cancellationToken);
 
         /*
@@ -739,10 +743,16 @@ public sealed class ForecastService(
 
         // Maç öncesi yenilemede önceki tahmin saklanır (ekranda "tahmin değişti" notu, favorilere bildirim: ForecastChange).
         if (initiatedBy == ForecastInitiators.PreMatch && (earlier ?? await LoadSavedAsync(fixtureId, cancellationToken)) is { } previous)
-            result = result with { Previous = new PreviousForecast(previous.GeneratedAt, previous.Outcomes) };
+            result = result with
+            {
+                Previous = new PreviousForecast(previous.GeneratedAt, previous.Outcomes),
+                Market = OddsMovement.Apply(result.Market, previous.Market, previous.GeneratedAt)
+            };
 
         await cache.SetAsync(key, result, ForecastCacheTtl(match, absences, _clock.GetLocalNow().DateTime));
-        await SaveAsync(result, ForecastRequestInfo.New(initiatedBy));
+        // Maç öncesi yenileme mevcut tahmini ezer (forecasts tek satır, Redis aynı anahtar) ve yeni tahmin sayılmaz: işlem kaydı Refresh türünde yazılır.
+        var kind = initiatedBy == ForecastInitiators.PreMatch ? ForecastRequestKind.Refresh : ForecastRequestKind.Generated;
+        await SaveAsync(result, ForecastRequestInfo.New(initiatedBy, kind));
 
         return result;
     }

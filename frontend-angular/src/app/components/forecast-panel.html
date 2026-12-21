@@ -82,6 +82,14 @@
               } @else {
                 <span class="fixture-time">{{ checkedAt(m.kickoff) }}</span>
                 <span class="fixture-day">{{ kickoffDayLabel(m) }}</span>
+                @if (untilKickoff(m); as left) {
+                  <span class="fixture-countdown">{{ left }}</span>
+                  <span class="fixture-stage" [title]="i18n.t(stageHint())">
+                    <span [class.is-done]="!!forecast()">{{ i18n.t('countdown.step.analysis') }}</span>
+                    <span [class.is-done]="stage() === 'official'" [class.is-current]="stage() === 'due'">{{ i18n.t('countdown.step.lineups') }}</span>
+                    <span>{{ i18n.t('countdown.step.kickoff') }}</span>
+                  </span>
+                }
               }
             </span>
           }
@@ -530,12 +538,14 @@
           }
           @if (hasAbsenceList(report)) {
             <p class="absences-meta">
-              @if (report.checkedAt) {
-                {{ i18n.t('absences.checkedAt', { time: checkedAt(report.checkedAt) }) }}
-              }
-              <!-- Maç öncesi resmi 11'le yenilendiyse o an da yazılır (eksik araması yenilemede tekrarlanmaz; officialLineupUpdate). -->
+              <!-- Maç öncesi resmi 11'le yenilendiyse o an önce ve kalın; ilk (gece) tarama saati tarihiyle sonra yazılır (eksik araması yenilemede tekrarlanmaz; officialLineupUpdate). -->
               @if (officialLineupUpdate(f); as officialAt) {
-                · {{ i18n.t('absences.officialUpdated', { time: checkedAt(officialAt) }) }}
+                <strong class="absences-updated">{{ i18n.t('absences.officialUpdated', { time: stamp(officialAt) }) }}</strong>
+                @if (report.checkedAt) {
+                  · {{ i18n.t('absences.firstScan', { time: stamp(report.checkedAt) }) }}
+                }
+              } @else if (report.checkedAt) {
+                {{ i18n.t('absences.checkedAt', { time: stamp(report.checkedAt) }) }}
               }
               @if (report.sources.length > 0) {
                 @if (report.checkedAt) {
@@ -716,6 +726,7 @@
 
       <!-- Piyasa karşılaştırması: API misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle). -->
       @if (f.market; as m) {
+        @let moves = oddsMoves(f);
         <section class="market">
           <h3 class="section-title">
             {{ i18n.t('market.title') }}
@@ -729,6 +740,9 @@
                   <th scope="col" class="num">{{ i18n.t('market.model') }}</th>
                   <th scope="col" class="num">{{ i18n.t('market.market') }}</th>
                   <th scope="col" class="num">{{ i18n.t('market.odd') }}</th>
+                  @if (moves.length > 0) {
+                    <th scope="col" class="num" [title]="i18n.t('market.movementHint', { time: stamp(moves[0].fromAt) })">{{ i18n.t('market.movement') }}</th>
+                  }
                   <th scope="col" class="num">{{ i18n.t('market.blended') }}</th>
                 </tr>
               </thead>
@@ -746,6 +760,12 @@
                     <td class="num">{{ i18n.pct(l.model) }}</td>
                     <td class="num">{{ i18n.pct(l.market) }}</td>
                     <td class="num">{{ odd(l.averageOdd) }}</td>
+                    @if (moves.length > 0) {
+                      @let mv = moveOf(moves, l.key);
+                      <td class="num odds-move" [class.is-down]="!!mv && mv.to < mv.from" [class.is-up]="!!mv && mv.to > mv.from">
+                        {{ mv ? odd(mv.from) + ' → ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
+                      </td>
+                    }
                     <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>
                   </tr>
                 }

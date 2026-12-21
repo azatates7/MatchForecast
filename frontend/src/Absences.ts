@@ -316,6 +316,17 @@ export const REFEREE_CATEGORY_KEYS: Record<RefereeCategory, MessageKey> = {
   WeakVsWeak: 'refereeRecord.cat.WeakVsWeak',
 }
 
+/** Hakem özetindeki cümlede kullanılan maç türü adı ("Denk takımların maçlarında …"); tablo başlıkları kısa kalır. */
+export const REFEREE_SUMMARY_CATEGORY_KEYS: Record<RefereeCategory, MessageKey> = {
+  All: 'refereeRecord.cat.All',
+  BigMatch: 'refereeSummary.cat.BigMatch',
+  StrongVsAverage: 'refereeSummary.cat.StrongVsAverage',
+  StrongVsWeak: 'refereeSummary.cat.StrongVsWeak',
+  AverageVsAverage: 'refereeSummary.cat.AverageVsAverage',
+  AverageVsWeak: 'refereeSummary.cat.AverageVsWeak',
+  WeakVsWeak: 'refereeSummary.cat.WeakVsWeak',
+}
+
 export interface RefereeRecordRow {
   category: RefereeCategory
   /** Bu maçın türü (satır vurgulanır). */
@@ -413,7 +424,7 @@ export function refereeRecordSummary(r: RefereeRecord, t: Translate, num: (n: nu
   if (current && current.matches > 0 && current.yellowPerMatch != null && all?.yellowPerMatch) {
     const ratio = current.yellowPerMatch / all.yellowPerMatch
     const key = ratio >= 1.25 ? 'refereeSummary.moreCards' : ratio <= 0.8 ? 'refereeSummary.fewerCards' : 'refereeSummary.sameCards'
-    lines.push(t(key, { category: t(REFEREE_CATEGORY_KEYS[current.category]), n: current.matches, yellow: num(current.yellowPerMatch) }))
+    lines.push(t(key, { category: t(REFEREE_SUMMARY_CATEGORY_KEYS[current.category]), n: current.matches, yellow: num(current.yellowPerMatch) }))
   }
 
   if (current && current.strongerWins + current.strongerDraws + current.strongerLosses > 0) {
@@ -487,6 +498,8 @@ export interface TeamContext {
   next: { days: number; competition: string; opponent: string | null } | null
   /** Resmi 11'de olmayan düzenli oyuncular; resmi 11 açıklanmadıysa null. */
   rested: string[] | null
+  /** Son 5 resmi maçın xG ortalaması (atılan / rakibe verilen) ve kaç maçın verisi olduğu; sağlayıcı xG vermiyorsa ya da 3'ten az maçta varsa null. */
+  xg: { for: number; against: number; matches: number } | null
 }
 
 /*
@@ -547,11 +560,12 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
         previousCompetition: restDays !== null ? f.lastMatchCompetition ?? null : null,
         previousMatch: previous?.opponent ? { opponent: previous.opponent, home: previous.isHome } : null,
         congested: restDays !== null && restDays <= CONGESTED_DAYS,
-        squadValue: f.squadValueEur ?? null
+        squadValue: f.squadValueEur ?? null,
+        xg: f.xgFor != null && f.xgAgainst != null && f.xgMatches ? { for: f.xgFor, against: f.xgAgainst, matches: f.xgMatches } : null
       }
     })
     .filter(c => c.form.length > 0 || c.position !== null || c.goalsFor !== null || c.goalsAgainst !== null || c.restDays !== null
-      || c.squadValue !== null)
+      || c.squadValue !== null || c.xg !== null)
     .sort((a, b) => Number(b.home) - Number(a.home))
 }
 
@@ -723,6 +737,14 @@ export function officialLineupUpdate(f: ForecastResult): string | null {
   const generated = Date.parse(f.generatedAt)
 
   return (f.lineups ?? []).some(l => l.kind === 'Official') && !Number.isNaN(checked) && generated > checked ? f.generatedAt : null
+}
+
+/** Saat damgası; bugünden eskiyse gün-ay ile ("19.12 23:47"): önceki geceki tarama saati bugünün saati sanılmasın. */
+export function stampTime(iso: string, locale: string, now: number = Date.now()): string {
+  const d = new Date(iso)
+  const clock = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+
+  return d.toDateString() === new Date(now).toDateString() ? clock : `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${clock}`
 }
 
 export function updatedBeforeMatch(f: ForecastResult): boolean {
@@ -1181,6 +1203,8 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
       : null)),
     row('context.row.scored', c => (c.goalsFor != null ? { text: num(c.goalsFor) } : null), c => c.goalsFor),
     row('context.row.conceded', c => (c.goalsAgainst != null ? { text: num(c.goalsAgainst) } : null), c => c.goalsAgainst, false),
+    // Son 5 maç xG: atılan – verilen (sağlayıcı xG vermiyorsa satır çıkmaz); fark büyük olan taraf kalın.
+    row('context.row.xg', c => (c.xg ? { text: `${num(c.xg.for)} – ${num(c.xg.against)}`, sub: t('context.xgMatches', { n: c.xg.matches }) } : null), c => (c.xg ? c.xg.for - c.xg.against : null)),
     row('context.row.squad', c => (c.squadValue != null ? { text: squadValueText(c.squadValue, locale) } : null), c => c.squadValue),
     row('context.row.rested', c => (c.rested
       ? { text: c.rested.length === 0 ? t('context.restedNone') : t('context.restedCount', { n: c.rested.length }), sub: c.rested.slice(0, MAX_ABSENT_NAMES).join(', ') + (c.rested.length > MAX_ABSENT_NAMES ? ` +${c.rested.length - MAX_ABSENT_NAMES}` : '') || undefined }

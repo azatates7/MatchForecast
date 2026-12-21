@@ -5,12 +5,15 @@ namespace MatchForecast.Common.Enums;
  */
 public enum ForecastRequestKind
 {
-    // Tahmin üretimi: kullanıcı isteği, gece işi, maç öncesi yenileme, ön ısıtma.
+    // Tahmin üretimi: kullanıcı isteği, gece işi, ön ısıtma. Maç öncesi yenileme buraya girmez (Refresh).
     Generated = 1,
 
     // Kullanıcının / misafirin önbellekten aldığı hazır tahmin (işlerin okumaları kaydedilmez).
     View = 2,
 
     // İkinci yarı analizinin üretimi (devre arasında, maç başına bir kez).
-    SecondHalf = 3
+    SecondHalf = 3,
+
+    // Maç öncesi yenileme (resmi 11 ile): mevcut tahmini ezer, yeni tahmin sayılmaz (günlük limit, üretim sayısı). Harcadığı AI ve API-Football istekleri kendi kayıtlarında (ai_usages, api_football_request_log) ayrıca sayılır.
+    Refresh = 4
 }
