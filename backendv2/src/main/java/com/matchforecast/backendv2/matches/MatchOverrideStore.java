@@ -73,6 +73,17 @@ public class MatchOverrideStore {
     }
 
     /**
+     * Panelden kayıt / silme sonrası önbelleği temizler (v1'deki InvalidateAsync); değişiklik bir sonraki istekte görünür. Hata yutulur (loglanır), kayıt en geç 10 dakikada yenilenir.
+     */
+    public void invalidate() {
+        try {
+            redis.delete(cacheKey);
+        } catch (RuntimeException ex) {
+            LOG.warn("Match overrides cache could not be removed.", ex);
+        }
+    }
+
+    /**
      * @param text Önbellekteki JSON ({"123":"TRT Spor"})
      * @return Fikstür → kanal
      */

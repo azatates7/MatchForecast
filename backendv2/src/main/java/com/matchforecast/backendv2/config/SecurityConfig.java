@@ -56,10 +56,12 @@ public class SecurityConfig {
         authenticationConverter.setJwtGrantedAuthoritiesConverter(new V1JwtClaims());
         authenticationConverter.setPrincipalClaimName(V1JwtClaims.NAME);
 
-        // Giriş uçlarında ve paylaşım önizlemesinde Authorization başlığı yok sayılır: istemci süresi dolmuş token'ı gönderse de refresh 401 almaz (v1'deki AllowAnonymous gibi).
+        // Giriş uçlarında, paylaşım önizlemesinde ve dış bağlantılarda Authorization başlığı yok sayılır: istemci süresi dolmuş token'ı gönderse de refresh 401 almaz (v1'deki AllowAnonymous gibi).
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
         BearerTokenResolver tokenResolver = request ->
             request.getRequestURI().startsWith("/api/v2/auth/") || request.getRequestURI().startsWith("/api/v2/share/")
+                || request.getRequestURI().startsWith("/api/v2/links/")
+                || request.getRequestURI().equals("/api/v2/accuracy/summary/showcase")
                 ? null : defaultResolver.resolve(request);
 
         http
@@ -69,9 +71,14 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke", "/api/v2/auth/forgot-password",
                     "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify", "/api/v2/auth/2fa",
-                    "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google").permitAll()
+                    "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google", "/api/v2/auth/phone-recovery",
+                    "/api/v2/auth/phone-recovery/verify").permitAll()
                 // Paylaşım önizlemesi: bağlantı önizleme botları giriş yapmaz (ShareController).
                 .requestMatchers("/api/v2/share/*").permitAll()
+                // Transfermarkt yönlendirmesi: tarayıcı yeni sekmede açar, token gönderemez (LinksController).
+                .requestMatchers("/api/v2/links/transfermarkt/*/*").permitAll()
+                // Giriş ekranı vitrini: giriş yapmamış ziyaretçiye 30 günlük isabet ve tek maçın sonucu (AccuracyController).
+                .requestMatchers("/api/v2/accuracy/summary/showcase").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .bearerTokenResolver(tokenResolver)

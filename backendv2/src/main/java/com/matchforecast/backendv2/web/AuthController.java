@@ -7,6 +7,7 @@ import com.matchforecast.backendv2.account.AuthService;
 import com.matchforecast.backendv2.account.GoogleIdTokenValidator;
 import com.matchforecast.backendv2.account.GoogleLoginService;
 import com.matchforecast.backendv2.account.LoginOutcome;
+import com.matchforecast.backendv2.account.PhoneVerificationService;
 import com.matchforecast.backendv2.account.RegistrationService;
 import com.matchforecast.backendv2.account.TokenResponse;
 import com.matchforecast.backendv2.config.RateLimitProperties;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * V1 ve v2 aynı tabloları kullandığı için bir taraftan alınan refresh token diğer tarafta da yenilenebilir.
  * Giriş, refresh, kayıt ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
  * Google girişi: Google Identity Services butonunun verdiği ID token doğrulanır (GoogleIdTokenValidator), bizim token çiftimiz ya da 2FA challenge döner.
+ * SMS ile şifre kurtarma (yalnızca kurtarma telefonu doğrulanmış yöneticiler): phone-recovery → phone-recovery/verify → reset-password.
  */
 @RestController
 @RequestMapping("/api/v2/auth")
@@ -44,6 +46,7 @@ public class AuthController {
     private final String googleClientId;
     private final GoogleIdTokenValidator googleTokens;
     private final GoogleLoginService googleLogin;
+    private final PhoneVerificationService phones;
 
     /**
      * @param auth Giriş servisi
@@ -52,16 +55,18 @@ public class AuthController {
      * @param googleClientId Google girişi Client ID; boşsa Google butonu gösterilmez
      * @param googleTokens Google ID token doğrulayıcı
      * @param googleLogin Google ile giriş
+     * @param phones Kurtarma telefonu (SMS ile şifre kurtarma)
      */
     public AuthController(AuthService auth, RegistrationService registration, RateLimitProperties rateLimit,
                           @Value("${matchforecast.auth.google-client-id:}") String googleClientId, GoogleIdTokenValidator googleTokens,
-                          GoogleLoginService googleLogin) {
+                          GoogleLoginService googleLogin, PhoneVerificationService phones) {
         this.auth = auth;
         this.registration = registration;
         this.rateLimit = rateLimit;
         this.googleClientId = googleClientId;
         this.googleTokens = googleTokens;
         this.googleLogin = googleLogin;
+        this.phones = phones;
     }
 
     /**
@@ -320,6 +325,72 @@ public class AuthController {
     }
 
     /**
+     * SMS ile şifre kurtarmanın 1. adımı; v1'deki POST /api/auth/phone-recovery.
+     * E-posta aktif bir yöneticiye aitse ve numara kayıtlı doğrulanmış numarayla eşleşirse koda o numaraya gider; yanıt her durumda aynıdır (202).
+     *
+     * @param request E-posta ve numara
+     * @return 202 (maskeli numara, son geçerlilik, kod uzunluğu) ya da 400
+     */
+    @PostMapping("/phone-recovery")
+    public ResponseEntity<?> phoneRecovery(@RequestBody PhoneRecoveryRequest request) {
+        String error = recoveryEmailError(request.email());
+        if (error == null) {
+            error = AdminResponses.required(request.phone(), 32, "Telefon", "Phone");
+        }
+
+        if (error != null) {
+            return problem(HttpStatus.BAD_REQUEST, error);
+        }
+
+        PhoneVerificationService.CodeSent sent = phones.startRecovery(request.email(), request.phone());
+        if (sent == null) {
+            return problem(HttpStatus.BAD_REQUEST, PhoneVerificationService.invalidPhoneMessage());
+        }
+
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(sent);
+    }
+
+    /**
+     * SMS ile şifre kurtarmanın 2. adımı; v1'deki POST /api/auth/phone-recovery/verify.
+     * Kod doğruysa şifre sıfırlama token'ı döner (POST /auth/reset-password ile kullanılır).
+     *
+     * @param request E-posta ve SMS kodu
+     * @return { resetToken } ya da 400
+     */
+    @PostMapping("/phone-recovery/verify")
+    public ResponseEntity<?> phoneRecoveryVerify(@RequestBody PhoneRecoveryVerifyRequest request) {
+        String error = recoveryEmailError(request.email());
+        if (error == null) {
+            error = AdminResponses.required(request.code(), 16, "Kod", "Code");
+        }
+
+        if (error != null) {
+            return problem(HttpStatus.BAD_REQUEST, error);
+        }
+
+        PhoneVerificationService.RecoveryResult result = phones.verifyRecovery(request.email(), request.code());
+        if (result.resetToken() == null) {
+            return problem(HttpStatus.BAD_REQUEST, result.error());
+        }
+
+        return ResponseEntity.ok(new PhoneRecoveryResponse(result.resetToken()));
+    }
+
+    /**
+     * V1'deki [Required, EmailAddress, MaxLength(256)].
+     *
+     * @param email E-posta
+     * @return Hata metni; geçerliyse null
+     */
+    private static String recoveryEmailError(String email) {
+        if (isBlank(email) || email.length() > 256 || !EMAIL.matcher(email.strip()).matches()) {
+            return Lang.t("Geçerli bir e-posta adresi girin.", "Enter a valid e-mail address.");
+        }
+
+        return null;
+    }
+
+    /**
      * Yeni şifre kuralı (v1'deki MinLength(8), MaxLength(128)).
      *
      * @param password Şifre
@@ -408,6 +479,32 @@ public class AuthController {
      * @param email E-posta
      */
     public record ForgotPasswordRequest(String email) {
+    }
+
+    /**
+     * V1'deki PhoneRecoveryRequest.
+     *
+     * @param email Hesabın e-postası
+     * @param phone Hesaptaki doğrulanmış numara
+     */
+    public record PhoneRecoveryRequest(String email, String phone) {
+    }
+
+    /**
+     * V1'deki PhoneRecoveryVerifyRequest.
+     *
+     * @param email Hesabın e-postası
+     * @param code SMS ile gelen kod
+     */
+    public record PhoneRecoveryVerifyRequest(String email, String code) {
+    }
+
+    /**
+     * V1'deki PhoneRecoveryResponse.
+     *
+     * @param resetToken Tek kullanımlık şifre sıfırlama token'ı
+     */
+    public record PhoneRecoveryResponse(String resetToken) {
     }
 
     /**

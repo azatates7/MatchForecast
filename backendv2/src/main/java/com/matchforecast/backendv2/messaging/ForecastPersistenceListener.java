@@ -2,6 +2,7 @@ package com.matchforecast.backendv2.messaging;
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -157,6 +158,8 @@ public class ForecastPersistenceListener {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+        // DLQ sekmesi kaydın zamanını bundan okur (v1 her gönderimde yazar); yoksa panelde 0001-01-01 görünür.
+        properties.setTimestamp(new Date());
         dlqHeaders(message.getMessageProperties().getHeaders(), error).forEach(properties::setHeader);
         try {
             rabbit.send("", dlqQueue, new Message(message.getBody(), properties));

@@ -2,6 +2,7 @@ package com.matchforecast.backendv2.messaging;
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 
@@ -126,6 +127,7 @@ public class ForecastPublisher {
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setContentEncoding(StandardCharsets.UTF_8.name());
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+        properties.setTimestamp(new Date());
         properties.setHeader(ForecastMessaging.EVENT_TYPE_HEADER, eventType);
         properties.setHeader(ForecastMessaging.SCHEMA_VERSION_HEADER, ForecastMessaging.SCHEMA_VERSION);
         properties.setHeader(ForecastMessaging.FIXTURE_ID_HEADER, fixtureId);

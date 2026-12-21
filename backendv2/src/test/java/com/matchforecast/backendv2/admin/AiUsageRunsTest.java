@@ -1,0 +1,108 @@
+package com.matchforecast.backendv2.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import com.matchforecast.backendv2.admin.AiUsageRuns.Row;
+import com.matchforecast.backendv2.admin.AiUsageRuns.RunView;
+import org.assertj.core.groups.Tuple;
+import org.junit.jupiter.api.Test;
+
+/**
+ * AI çağrılarının zaman aralıklı çalışmalara toplanması ve rapor toplamları (v1'deki AiUsageRunsTests ile aynı örnekler).
+ */
+class AiUsageRunsTest {
+
+    private static final Duration GAP = Duration.ofMinutes(10);
+    private static final LocalDateTime DAY = LocalDateTime.of(2026, 12, 13, 2, 0, 0);
+
+    // at: çağrının bittiği an; seconds: süresi.
+    private static Row row(LocalDateTime at, int fixtureId, String purpose, String model, boolean success, int seconds) {
+        return new Row(at, fixtureId, purpose, "Gemini", model, success, 100, 50, "Absences".equals(purpose) ? 1 : 0, seconds * 1000,
+            new BigDecimal("0.01"));
+    }
+
+    private static Row row(LocalDateTime at, int fixtureId) {
+        return row(at, fixtureId, "Forecast", "m", true, 10);
+    }
+
+    @Test
+    void groupsConsecutiveCallsIntoOneBatchWithTimeRange() {
+        List<Row> rows = List.of(row(DAY.plusSeconds(10), 1), row(DAY.plusSeconds(25), 2), row(DAY.plusSeconds(40), 3, "Forecast", "m", false, 10));
+
+        List<RunView> runs = AiUsageRuns.build(rows, GAP, 100);
+
+        assertThat(runs).hasSize(1);
+        RunView run = runs.get(0);
+        assertThat(run.calls()).isEqualTo(3);
+        assertThat(run.failures()).isEqualTo(1);
+        assertThat(run.fixtures()).isEqualTo(3);
+        assertThat(run.inputTokens()).isEqualTo(300);
+        assertThat(run.estimatedCostUsd()).isEqualByComparingTo("0.03");
+        assertThat(run.start().toLocalDateTime()).isEqualTo(DAY);
+        assertThat(run.end().toLocalDateTime()).isEqualTo(DAY.plusSeconds(40));
+        assertThat(run.elapsedMs()).isEqualTo(40_000);
+        assertThat(run.start().getOffset()).isEqualTo(ZoneOffset.ofHours(3));
+    }
+
+    @Test
+    void splitsBatchWhenGapExceedsLimitAndKeepsSingleCallsSeparate() {
+        List<Row> rows = List.of(row(DAY.plusSeconds(10), 1), row(DAY.plusSeconds(30), 2), row(DAY.plusMinutes(30), 3),
+            row(DAY.plusMinutes(30).plusSeconds(20), 4), row(DAY.plusHours(12), 5));
+
+        // En yeni önce: tekil, ikinci parça, ilk parça.
+        assertThat(AiUsageRuns.build(rows, GAP, 100)).extracting(RunView::calls).containsExactly(1, 2, 2);
+    }
+
+    @Test
+    void keepsParallelCallsTogetherAndSeparatesPurposeAndModel() {
+        List<Row> rows = List.of(row(DAY.plusSeconds(20), 1, "Forecast", "m", true, 20), row(DAY.plusSeconds(25), 2, "Forecast", "m", true, 20),
+            row(DAY.plusSeconds(30), 3, "Absences", "m", true, 10), row(DAY.plusSeconds(31), 4, "Forecast", "other", true, 10));
+
+        List<RunView> runs = AiUsageRuns.build(rows, GAP, 100);
+
+        assertThat(runs).hasSize(3);
+        assertThat(runs.stream().filter(r -> r.purpose().equals("Forecast") && r.model().equals("m")).findFirst().orElseThrow().calls()).isEqualTo(2);
+        assertThat(runs.stream().filter(r -> r.purpose().equals("Absences")).findFirst().orElseThrow().searchQueries()).isEqualTo(1);
+    }
+
+    @Test
+    void limitsRowsNewestFirst() {
+        List<Row> rows = IntStream.range(0, 5).mapToObj(i -> row(DAY.plusHours(i * 2L), i)).toList();
+
+        List<RunView> runs = AiUsageRuns.build(rows, GAP, 2);
+
+        assertThat(runs).hasSize(2);
+        assertThat(runs.get(0).end()).isAfter(runs.get(1).end());
+        assertThat(runs.get(0).end().toLocalDateTime()).isEqualTo(DAY.plusHours(8));
+    }
+
+    @Test
+    void dailyGroupsByDayPurposeAndModelNewestDayFirstAndTotalsCoverAllRows() {
+        List<Row> rows = List.of(row(DAY, 1), row(DAY.plusMinutes(1), 2, "Forecast", "m", false, 20), row(DAY.minusDays(1), 3),
+            row(DAY.plusMinutes(2), 4, "Absences", "m", true, 10));
+
+        List<AiUsageReport.Daily> daily = AiUsageReport.daily(rows);
+        AiUsageReport.Totals totals = AiUsageReport.totals(rows);
+
+        assertThat(daily).extracting(AiUsageReport.Daily::date, AiUsageReport.Daily::purpose, AiUsageReport.Daily::calls)
+            .containsExactly(
+                Tuple.tuple(LocalDate.of(2026, 12, 13), "Absences", 1),
+                Tuple.tuple(LocalDate.of(2026, 12, 13), "Forecast", 2),
+                Tuple.tuple(LocalDate.of(2026, 12, 12), "Forecast", 1));
+        assertThat(daily.get(1).failures()).isEqualTo(1);
+        assertThat(totals.calls()).isEqualTo(4);
+        assertThat(totals.failures()).isEqualTo(1);
+        assertThat(totals.estimatedCostUsd()).isEqualByComparingTo("0.04");
+        // (10 + 20 + 10 + 10) / 4 = 12,5 sn → tam sayıya kesilir
+        assertThat(totals.averageDurationMs()).isEqualTo(12_500);
+        assertThat(totals.searchQueries()).isEqualTo(1);
+    }
+}

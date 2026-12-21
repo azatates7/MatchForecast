@@ -325,9 +325,7 @@ public class AuthService {
         }
 
         UserAccount user = found.get();
-        Instant now = clock.instant();
-        String rawToken = newToken();
-        resetTokens.save(new PasswordResetToken(user.getId(), hash(rawToken), now.plus(passwordResetTokenMinutes, ChronoUnit.MINUTES), now));
+        String rawToken = createPasswordResetToken(user.getId());
 
         boolean english = Lang.isEnglish();
         String base = passwordResetUrl.endsWith("/") ? passwordResetUrl.substring(0, passwordResetUrl.length() - 1) : passwordResetUrl;
@@ -347,6 +345,22 @@ public class AuthService {
                 + "<p>Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</p>";
 
         mail.sendInBackground(List.of(user.getEmail()), subject, body, "Password reset e-mail for user " + user.getId());
+    }
+
+    /**
+     * Tek kullanımlık şifre sıfırlama token'ı üretir ve hash'ini kaydeder; v1'deki CreatePasswordResetTokenAsync.
+     * E-postadaki bağlantı ve SMS ile kurtarma (PhoneVerificationService) aynı token'ı kullanır; POST /auth/reset-password ile tüketilir.
+     *
+     * @param userId Kullanıcı id
+     * @return Ham token (yalnızca kullanıcıya verilir, saklanmaz)
+     */
+    @Transactional
+    public String createPasswordResetToken(int userId) {
+        Instant now = clock.instant();
+        String rawToken = newToken();
+        resetTokens.save(new PasswordResetToken(userId, hash(rawToken), now.plus(passwordResetTokenMinutes, ChronoUnit.MINUTES), now));
+
+        return rawToken;
     }
 
     /**
