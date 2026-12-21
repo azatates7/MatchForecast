@@ -28,7 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
 public class TokenRateLimitFilter extends OncePerRequestFilter {
 
     static final Set<String> LIMITED_PATHS = Set.of("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/forgot-password",
-        "/api/v2/auth/reset-password", "/api/v2/me/password", "/api/v2/auth/register", "/api/v2/auth/register/verify");
+        "/api/v2/auth/reset-password", "/api/v2/me/password", "/api/v2/auth/register", "/api/v2/auth/register/verify",
+        "/api/v2/auth/2fa", "/api/v2/auth/guest", "/api/v2/auth/google",
+        "/api/v2/me/2fa/setup", "/api/v2/me/2fa/enable", "/api/v2/me/2fa/disable", "/api/v2/me/2fa/recovery-codes");
 
     private final RedisWindowCounter counter;
     private final RateLimitProperties properties;

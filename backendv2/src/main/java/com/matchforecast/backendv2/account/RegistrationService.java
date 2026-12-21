@@ -54,14 +54,15 @@ public class RegistrationService {
             password_hash = EXCLUDED.password_hash, code_hash = EXCLUDED.code_hash, attempts = 0,
             created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
         """;
-    private static final String INSERT_USER = """
+    // Google girişi de yeni kullanıcıyı aynı sorgularla açar (GoogleLoginService).
+    static final String INSERT_USER = """
         INSERT INTO matchforecast.users
             (user_name, email, display_name, password_hash, email_confirmed, two_factor_enabled, is_active, is_deleted,
              failed_login_count, kickoff_notifications_off, lineup_notifications_off, last_login_at)
         VALUES (:userName, :email, :displayName, :passwordHash, TRUE, FALSE, TRUE, FALSE, 0, FALSE, FALSE, :now)
         RETURNING id
         """;
-    private static final String ADD_DEFAULT_ROLE = """
+    static final String ADD_DEFAULT_ROLE = """
         INSERT INTO matchforecast.user_roles (user_id, role_id, created_at, created_by, status, is_deleted)
         SELECT :userId, id, :now, 'System', 0, FALSE FROM matchforecast.roles WHERE name = 'User'
         ON CONFLICT DO NOTHING
@@ -278,7 +279,7 @@ public class RegistrationService {
             return new CompleteResult(null, conflict != null ? conflict : userNameTaken());
         }
 
-        sendWelcomeEmail(pending.email(), pending.userName(), pending.displayName());
+        sendWelcomeEmail(pending.email(), pending.userName(), pending.displayName(), false);
 
         return new CompleteResult(auth.signIn(userId), null);
     }
@@ -315,7 +316,7 @@ public class RegistrationService {
     /*
      * Hoş geldin e-postası; arka planda gönderilir (SMTP yavaşlığı / hatası kaydı ve girişi bekletmez). Dil, isteği yapan sayfanın dilidir.
      */
-    private void sendWelcomeEmail(String email, String userNameRaw, String displayName) {
+    void sendWelcomeEmail(String email, String userNameRaw, String displayName, boolean viaGoogle) {
         boolean english = Lang.isEnglish();
         String name = HtmlUtils.htmlEscape(displayName != null ? displayName : userNameRaw);
         String userName = HtmlUtils.htmlEscape(userNameRaw);
@@ -327,14 +328,16 @@ public class RegistrationService {
         String subject = english ? "Welcome to Match Forecast" : "Maç Analiz'e hoş geldin";
         String body = english
             ? "<p>Hello " + name + ",</p>\n<p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>\n"
-                + "<p>You can sign in with your user name <b>" + userName + "</b> or your e-mail address.</p>\n"
+                + (viaGoogle ? "<p>You can sign in with your Google account.</p>\n"
+                    : "<p>You can sign in with your user name <b>" + userName + "</b> or your e-mail address.</p>\n")
                 + "<p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>\n"
                 + button + "Go to Match Forecast</a></p>\n"
                 + "<p>Site address: <a href=\"" + site + "\">" + siteText + "</a></p>\n"
                 + "<p style=\"color:#777;font-size:12px\">Forecasts are probability estimates; they do not guarantee results and are not betting advice. "
                 + "If you did not create this account, please reply to this e-mail.</p>"
             : "<p>Merhaba " + name + ",</p>\n<p>Maç Analiz hesabın başarıyla oluşturuldu. Kayıt olduğun için teşekkürler!</p>\n"
-                + "<p>Kullanıcı adın <b>" + userName + "</b> ya da e-posta adresinle giriş yapabilirsin.</p>\n"
+                + (viaGoogle ? "<p>Google hesabınla giriş yapabilirsin.</p>\n"
+                    : "<p>Kullanıcı adın <b>" + userName + "</b> ya da e-posta adresinle giriş yapabilirsin.</p>\n")
                 + "<p>Her gün popüler maçlar için istatistiğe dayalı tahminleri, canlı skorları, puan durumunu ve oyuncu puanlarını bulabilirsin.</p>\n"
                 + button + "Maç Analiz'e git</a></p>\n"
                 + "<p>Site adresi: <a href=\"" + site + "\">" + siteText + "</a></p>\n"

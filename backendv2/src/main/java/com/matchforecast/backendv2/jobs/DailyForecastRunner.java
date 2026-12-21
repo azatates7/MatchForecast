@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.matchforecast.backendv2.ai.AiUsageStore;
@@ -32,6 +34,26 @@ public class DailyForecastRunner {
     private static final Log LOG = LogFactory.getLog(DailyForecastRunner.class);
 
     private final ReentrantLock running = new ReentrantLock();
+    private final ExecutorService manualRuns = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "daily-forecast-manual");
+        thread.setDaemon(true);
+
+        return thread;
+    });
+    private volatile Progress progress;
+
+    /**
+     * Süren çalışmanın ilerlemesi; v1'deki DailyForecastProgressResponse (admin paneli birkaç saniyede bir okur).
+     *
+     * @param startedAt Başlangıç
+     * @param force Elle yeniden üretim mi
+     * @param triggeredBy Elle başlatan; zamanlanmış çalışmada null
+     * @param total Hedef maç sayısı
+     * @param done İşlenen maç sayısı
+     * @param current İşlenen maç ("Ev – Deplasman"); henüz yoksa null
+     */
+    public record Progress(OffsetDateTime startedAt, boolean force, String triggeredBy, int total, int done, String current) {
+    }
 
     private final MatchProvider matches;
     private final ForecastService forecasts;
@@ -66,6 +88,36 @@ public class DailyForecastRunner {
     }
 
     /**
+     * @return Süren çalışmanın ilerlemesi; çalışma yoksa null
+     */
+    public Progress progress() {
+        return running.isLocked() ? progress : null;
+    }
+
+    /**
+     * Elle başlatma (admin paneli): çalışma arka planda yapılır, çağıran beklemez.
+     *
+     * @param force Hazır tahminler de yeniden üretilsin mi
+     * @param triggeredBy Başlatanın kullanıcı adı
+     * @return Başka bir çalışma sürüyorsa false
+     */
+    public boolean startInBackground(boolean force, String triggeredBy) {
+        if (running.isLocked()) {
+            return false;
+        }
+
+        manualRuns.execute(() -> {
+            try {
+                run(force, triggeredBy);
+            } catch (RuntimeException ex) {
+                LOG.error("Manual daily forecast run failed.", ex);
+            }
+        });
+
+        return true;
+    }
+
+    /**
      * Çalışmayı yapar.
      *
      * @param force Hazır tahminler de yeniden üretilsin mi
@@ -86,6 +138,7 @@ public class DailyForecastRunner {
             List<MatchSummary> targets = DailyForecastTargets.select(matches.getMatches(day), day, popularCount, runs.popularTeams(), started,
                 maxMatches > 0 ? maxMatches : Integer.MAX_VALUE);
             String initiatedBy = triggeredBy == null || triggeredBy.isBlank() ? "scheduler" : "scheduler:" + triggeredBy.strip();
+            progress = new Progress(started, force, triggeredBy, targets.size(), 0, null);
 
             int generated = 0;
             int cached = 0;
@@ -93,6 +146,7 @@ public class DailyForecastRunner {
             List<Integer> picked = new ArrayList<>();
             for (MatchSummary match : targets) {
                 String name = match.homeTeam() + " – " + match.awayTeam();
+                progress = new Progress(started, force, triggeredBy, targets.size(), generated + cached + failed.size(), name);
                 try {
                     if (!force && forecasts.hasMatchDayForecast(match.id())) {
                         cached++;
@@ -126,6 +180,7 @@ public class DailyForecastRunner {
 
             return run;
         } finally {
+            progress = null;
             running.unlock();
         }
     }

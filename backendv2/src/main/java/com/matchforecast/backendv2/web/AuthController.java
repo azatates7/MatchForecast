@@ -4,12 +4,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.regex.Pattern;
 
 import com.matchforecast.backendv2.account.AuthService;
+import com.matchforecast.backendv2.account.GoogleIdTokenValidator;
+import com.matchforecast.backendv2.account.GoogleLoginService;
 import com.matchforecast.backendv2.account.LoginOutcome;
 import com.matchforecast.backendv2.account.RegistrationService;
 import com.matchforecast.backendv2.account.TokenResponse;
+import com.matchforecast.backendv2.config.RateLimitProperties;
+import com.matchforecast.backendv2.matches.MatchAccess;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Giriş, token yenileme ve çıkış; istek / yanıt biçimleri ve HTTP kodları v1'deki /api/auth ile aynı.
  * V1 ve v2 aynı tabloları kullandığı için bir taraftan alınan refresh token diğer tarafta da yenilenebilir.
  * Giriş, refresh, kayıt ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
- * Henüz yok: 2FA ikinci adımı, misafir / Google girişi.
+ * Google girişi: Google Identity Services butonunun verdiği ID token doğrulanır (GoogleIdTokenValidator), bizim token çiftimiz ya da 2FA challenge döner.
  */
 @RestController
 @RequestMapping("/api/v2/auth")
@@ -33,14 +40,70 @@ public class AuthController {
 
     private final AuthService auth;
     private final RegistrationService registration;
+    private final RateLimitProperties rateLimit;
+    private final String googleClientId;
+    private final GoogleIdTokenValidator googleTokens;
+    private final GoogleLoginService googleLogin;
 
     /**
      * @param auth Giriş servisi
      * @param registration Kayıt servisi
+     * @param rateLimit Hız sınırı ayarları (Cloudflare ülke başlığına güvenilsin mi)
+     * @param googleClientId Google girişi Client ID; boşsa Google butonu gösterilmez
+     * @param googleTokens Google ID token doğrulayıcı
+     * @param googleLogin Google ile giriş
      */
-    public AuthController(AuthService auth, RegistrationService registration) {
+    public AuthController(AuthService auth, RegistrationService registration, RateLimitProperties rateLimit,
+                          @Value("${matchforecast.auth.google-client-id:}") String googleClientId, GoogleIdTokenValidator googleTokens,
+                          GoogleLoginService googleLogin) {
         this.auth = auth;
         this.registration = registration;
+        this.rateLimit = rateLimit;
+        this.googleClientId = googleClientId;
+        this.googleTokens = googleTokens;
+        this.googleLogin = googleLogin;
+    }
+
+    /**
+     * Google ile giriş; v1'deki POST /api/auth/google.
+     * 200 token ya da 2FA challenge, 410 hesap silinmiş, diğer her şey (geçersiz token, doğrulanmamış e-posta, pasif hesap, Google girişi kapalı) 401.
+     *
+     * @param request Google ID token
+     * @return Token veya hata
+     */
+    @PostMapping("/google")
+    public ResponseEntity<?> google(@RequestBody GoogleLoginRequest request) {
+        GoogleIdTokenValidator.GoogleUser user = request.idToken() == null || request.idToken().length() > 4096 ? null : googleTokens.validate(request.idToken());
+        LoginOutcome outcome = user == null ? LoginOutcome.failed() : googleLogin.login(user);
+
+        return toResult(outcome, Lang.t("Google ile giriş yapılamadı.", "Google sign-in failed."));
+    }
+
+    /**
+     * Giriş ekranı ayarları; v1'deki GET /api/auth/config ile aynı gövde.
+     * Türkiye dışından gelen istekte abroad true ve misafir ligi Premier League'dir (MatchAccess.isAbroad).
+     *
+     * @param request İstek (ülke başlığı)
+     * @return googleClientId, guestLoginEnabled, abroad, guestLeague
+     */
+    @GetMapping("/config")
+    public AuthConfigResponse config(HttpServletRequest request) {
+        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
+
+        return new AuthConfigResponse(googleClientId == null || googleClientId.isBlank() ? null : googleClientId, auth.isGuestLoginEnabled(),
+            abroad, MatchAccess.leagueKey(abroad));
+    }
+
+    /**
+     * Şifresiz misafir girişi ("Misafir olarak devam et"); misafir hesabı yoksa 404.
+     *
+     * @return Token veya 404
+     */
+    @PostMapping("/guest")
+    public ResponseEntity<?> guest() {
+        return auth.guestLogin()
+            .<ResponseEntity<?>>map(ResponseEntity::ok)
+            .orElseGet(() -> problem(HttpStatus.NOT_FOUND, Lang.t("Misafir girişi şu an kapalı.", "Guest sign-in is currently disabled.")));
     }
 
     /**
@@ -111,7 +174,7 @@ public class AuthController {
 
     /**
      * Kullanıcı adı ve şifre ile token.
-     * 200 token, 401 başarısız (sebep sızdırılmaz), 403 2FA gerekli (v1'den giriş), 410 hesap silinmiş, 423 hesap kilitli.
+     * 200 token ya da 2FA challenge (twoFactorRequired, twoFactorToken, expiresAt; kod POST /2fa ile gönderilir), 401 başarısız (sebep sızdırılmaz), 410 hesap silinmiş, 423 hesap kilitli.
      *
      * @param request Kullanıcı adı ve şifre
      * @return Token veya hata
@@ -122,18 +185,41 @@ public class AuthController {
             return problem(HttpStatus.BAD_REQUEST, Lang.t("Kullanıcı adı ve şifre gerekli.", "User name and password are required."));
         }
 
-        LoginOutcome outcome = auth.login(request.username(), request.password());
+        return toResult(auth.login(request.username(), request.password()),
+            Lang.t("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
+    }
+
+    /**
+     * Giriş ikinci adımı: şifre adımının verdiği twoFactorToken + authenticator kodu (veya kurtarma kodu).
+     * 200 token, 401 kod hatalı ya da adımın süresi dolmuş, 423 hesap kilitli.
+     *
+     * @param request Challenge token ve kod
+     * @return Token veya hata
+     */
+    @PostMapping("/2fa")
+    public ResponseEntity<?> twoFactor(@RequestBody TwoFactorLoginRequest request) {
+        String failed = Lang.t("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired.");
+        if (isBlank(request.twoFactorToken()) || isBlank(request.code()) || request.code().length() > 32) {
+            return problem(HttpStatus.UNAUTHORIZED, failed);
+        }
+
+        return toResult(auth.completeTwoFactor(request.twoFactorToken(), request.code()), failed);
+    }
+
+    /**
+     * Giriş sonucu → HTTP; v1'deki ToResult ile aynı: token veya 2FA challenge 200, silinmiş hesap 410, kilitli 423, diğer her şey 401.
+     *
+     * @param outcome Giriş sonucu
+     * @param failedMessage Başarısızlıkta gösterilecek metin
+     * @return HTTP yanıtı
+     */
+    private ResponseEntity<?> toResult(LoginOutcome outcome, String failedMessage) {
         if (outcome.token() != null) {
             return ResponseEntity.ok(outcome.token());
         }
 
-        if (outcome.twoFactorRequired()) {
-            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, Lang.t(
-                "Bu hesapta iki adımlı doğrulama açık; şimdilik v1 üzerinden giriş yapın.",
-                "Two-step verification is enabled for this account; sign in through v1 for now."));
-            problem.setProperty("twoFactorRequired", true);
-
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+        if (outcome.challenge() != null) {
+            return ResponseEntity.ok(outcome.challenge());
         }
 
         if (outcome.deletedUserName() != null) {
@@ -155,7 +241,7 @@ public class AuthController {
                 "Too many failed attempts. The account is locked until " + at + "; try again later."));
         }
 
-        return problem(HttpStatus.UNAUTHORIZED, Lang.t("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
+        return problem(HttpStatus.UNAUTHORIZED, failedMessage);
     }
 
     /**
@@ -278,6 +364,34 @@ public class AuthController {
      * @param password Şifre
      */
     public record TokenRequest(String username, String password) {
+    }
+
+    /**
+     * V1'deki GoogleLoginRequest.
+     *
+     * @param idToken Google Identity Services butonunun verdiği ID token
+     */
+    public record GoogleLoginRequest(String idToken) {
+    }
+
+    /**
+     * V1'deki AuthConfigResponse.
+     *
+     * @param googleClientId Google Client ID; kapalıysa null
+     * @param guestLoginEnabled Misafir girişi açık mı
+     * @param abroad İstek Türkiye dışından mı
+     * @param guestLeague Misafirin görebileceği lig ("Ülke / Lig")
+     */
+    public record AuthConfigResponse(String googleClientId, boolean guestLoginEnabled, boolean abroad, String guestLeague) {
+    }
+
+    /**
+     * V1'deki TwoFactorLoginRequest.
+     *
+     * @param twoFactorToken Şifre adımının verdiği challenge token
+     * @param code Authenticator kodu veya kurtarma kodu
+     */
+    public record TwoFactorLoginRequest(String twoFactorToken, String code) {
     }
 
     /**

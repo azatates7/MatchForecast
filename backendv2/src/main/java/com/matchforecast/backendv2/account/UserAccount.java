@@ -11,7 +11,7 @@ import org.hibernate.annotations.DynamicUpdate;
 /**
  * V1'in users tablosu (şema: matchforecast).
  * Tablonun sahibi v1'in EF Core migration'larıdır; burada yalnızca v2'nin ihtiyaç duyduğu kolonlar eşlenir.
- * V2 yalnızca giriş sırasında değişen kolonları yazar (kilitleme sayacı, son giriş, yeniden hash'lenen şifre).
+ * V2 yalnızca giriş ve hesap güvenliği sırasında değişen kolonları yazar (kilitleme sayacı, son giriş, şifre, iki adımlı doğrulama).
  * @DynamicUpdate: UPDATE yalnızca değişen kolonları içerir; v1'in aynı anda yazdığı diğer kolonların üzerine yazılmaz.
  */
 @Entity
@@ -40,8 +40,18 @@ public class UserAccount {
     @Column(name = "is_deleted", updatable = false)
     private boolean deleted;
 
-    @Column(name = "two_factor_enabled", updatable = false)
+    @Column(name = "two_factor_enabled")
     private boolean twoFactorEnabled;
+
+    // İki adımlı doğrulama (TwoFactorService): secret AES-GCM ile şifreli, kurtarma kodlarının yalnızca SHA-256 hash'leri (";" ile ayrılmış).
+    @Column(name = "two_factor_secret")
+    private String twoFactorSecret;
+
+    @Column(name = "two_factor_recovery_codes")
+    private String twoFactorRecoveryCodes;
+
+    @Column(name = "two_factor_last_used_step")
+    private Long twoFactorLastUsedStep;
 
     @Column(name = "failed_login_count")
     private int failedLoginCount;
@@ -95,6 +105,34 @@ public class UserAccount {
 
     public boolean isTwoFactorEnabled() {
         return twoFactorEnabled;
+    }
+
+    public void setTwoFactorEnabled(boolean twoFactorEnabled) {
+        this.twoFactorEnabled = twoFactorEnabled;
+    }
+
+    public String getTwoFactorSecret() {
+        return twoFactorSecret;
+    }
+
+    public void setTwoFactorSecret(String twoFactorSecret) {
+        this.twoFactorSecret = twoFactorSecret;
+    }
+
+    public String getTwoFactorRecoveryCodes() {
+        return twoFactorRecoveryCodes;
+    }
+
+    public void setTwoFactorRecoveryCodes(String twoFactorRecoveryCodes) {
+        this.twoFactorRecoveryCodes = twoFactorRecoveryCodes;
+    }
+
+    public Long getTwoFactorLastUsedStep() {
+        return twoFactorLastUsedStep;
+    }
+
+    public void setTwoFactorLastUsedStep(Long twoFactorLastUsedStep) {
+        this.twoFactorLastUsedStep = twoFactorLastUsedStep;
     }
 
     public int getFailedLoginCount() {

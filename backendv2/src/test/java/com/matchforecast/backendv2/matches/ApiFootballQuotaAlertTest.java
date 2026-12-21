@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -61,8 +62,8 @@ class ApiFootballQuotaAlertTest {
         alert.check(7500, 1000, NOW);
         alert.check(7500, 900, NOW);
 
-        // 02:30 İstanbul = önceki gün 23:30 UTC; v1 gibi UTC günü kullanılır.
-        verify(values).setIfAbsent(eq("MatchForecast:apifootball:quota:warned:2026-12-20:low"), eq("1"), eq(Duration.ofHours(26)));
+        // 02:30 İstanbul = önceki gün 23:30 UTC; v1 gibi UTC günü kullanılır. İki çağrı da kilidi dener, yalnızca ilki alır ve e-posta bir kez gider.
+        verify(values, times(2)).setIfAbsent(eq("MatchForecast:apifootball:quota:warned:2026-12-20:low"), eq("1"), eq(Duration.ofHours(26)));
         verify(mail).sendTextInBackground(eq(List.of("admin@x.com")), eq("[MatchForecast][Production] API-Football günlük kotası azaldı: 1000/7500 kaldı"),
             contains("Kalan   : 1000 / 7500"), anyString());
     }

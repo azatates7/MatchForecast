@@ -67,7 +67,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke", "/api/v2/auth/forgot-password",
-                    "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify").permitAll()
+                    "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify", "/api/v2/auth/2fa",
+                    "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .bearerTokenResolver(tokenResolver)

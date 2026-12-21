@@ -45,7 +45,7 @@ class AuthServicePasswordTest {
     private final IdentityPasswordHasher hasher = new IdentityPasswordHasher();
     private final AuthService auth = new AuthService(users, refreshTokens, access, accessTokens,
         new JwtProperties("secret", "MatchForecast.Api", "MatchForecast.Client", 60, 30), new AuthProperties(5, 15),
-        Clock.fixed(NOW, ZoneOffset.UTC), resetTokens, mail, "https://matchforecast.example/", 30);
+        Clock.fixed(NOW, ZoneOffset.UTC), resetTokens, mail, "https://matchforecast.example/", 30, mock(TwoFactorService.class));
 
     private UserAccount user(String password) {
         UserAccount user = new UserAccount();

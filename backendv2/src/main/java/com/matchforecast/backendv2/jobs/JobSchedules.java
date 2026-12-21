@@ -1,5 +1,6 @@
 package com.matchforecast.backendv2.jobs;
 
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -17,6 +18,7 @@ import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
+import org.quartz.JobKey;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +38,7 @@ import org.springframework.stereotype.Component;
 public class JobSchedules implements ApplicationRunner {
 
     static final LocalTime DEFAULT_TIME = LocalTime.of(23, 45);
+    static final String JOB_KEY = "daily-forecasts";
 
     private static final Log LOG = LogFactory.getLog(JobSchedules.class);
     private static final TimeZone ISTANBUL = TimeZone.getTimeZone("Europe/Istanbul");
@@ -65,9 +68,20 @@ public class JobSchedules implements ApplicationRunner {
      */
     @Override
     public void run(ApplicationArguments args) throws SchedulerException {
-        JobDetail job = JobBuilder.newJob(DailyForecastJob.class).withIdentity("daily-forecasts").storeDurably().build();
+        schedule(scheduler, resolve(times, cron));
+    }
+
+    /**
+     * Gece analizini verilen saatlerle kaydeder; önceki tetikleyiciler kaldırılır (admin panelinden saat değişince de çağrılır, yeniden başlatma gerekmez).
+     *
+     * @param scheduler Quartz zamanlayıcısı
+     * @param times Saatler (İstanbul)
+     * @throws SchedulerException Quartz kaydı yapılamazsa
+     */
+    public static void schedule(Scheduler scheduler, List<LocalTime> times) throws SchedulerException {
+        JobDetail job = JobBuilder.newJob(DailyForecastJob.class).withIdentity(JOB_KEY).storeDurably().build();
         Set<Trigger> triggers = new LinkedHashSet<>();
-        for (LocalTime time : resolve(times, cron)) {
+        for (LocalTime time : times) {
             triggers.add(TriggerBuilder.newTrigger()
                 .withIdentity("daily-forecasts-" + time.format(DateTimeFormatter.ofPattern("HHmm")))
                 .forJob(job)
@@ -77,8 +91,29 @@ public class JobSchedules implements ApplicationRunner {
                 .build());
         }
 
+        // replace=true işi ve tetikleyicilerini değiştirir; eski saatlerin tetikleyicileri iş silinip yeniden eklenerek kaldırılır.
+        if (scheduler.checkExists(JobKey.jobKey(JOB_KEY))) {
+            scheduler.deleteJob(JobKey.jobKey(JOB_KEY));
+        }
+
         scheduler.scheduleJob(job, triggers, true);
-        LOG.info("Daily forecast job scheduled at " + resolve(times, cron) + " (Europe/Istanbul).");
+        LOG.info("Daily forecast job scheduled at " + times + " (Europe/Istanbul).");
+    }
+
+    /**
+     * @param scheduler Quartz zamanlayıcısı
+     * @return Gece analizinin sonraki çalışması; kayıtlı değilse null
+     * @throws SchedulerException Quartz okunamazsa
+     */
+    public static Instant nextRun(Scheduler scheduler) throws SchedulerException {
+        Instant next = null;
+        for (Trigger trigger : scheduler.getTriggersOfJob(JobKey.jobKey(JOB_KEY))) {
+            if (trigger.getNextFireTime() != null && (next == null || trigger.getNextFireTime().toInstant().isBefore(next))) {
+                next = trigger.getNextFireTime().toInstant();
+            }
+        }
+
+        return next;
     }
 
     /**

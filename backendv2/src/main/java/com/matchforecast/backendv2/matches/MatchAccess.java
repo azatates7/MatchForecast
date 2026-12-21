@@ -86,6 +86,16 @@ public final class MatchAccess {
     }
 
     /**
+     * Misafirin görebileceği ligin frontend anahtarı ("Ülke / Lig"); v1'deki GuestAccess.LeagueKey.
+     *
+     * @param abroad İstek Türkiye dışından mı
+     * @return "Turkey / Süper Lig" veya "England / Premier League"
+     */
+    public static String leagueKey(boolean abroad) {
+        return abroad ? ABROAD_COUNTRY + " / " + ABROAD_LEAGUE : COUNTRY + " / " + LEAGUE;
+    }
+
+    /**
      * Misafirin görebileceği maçlar.
      *
      * @param matches Maçlar

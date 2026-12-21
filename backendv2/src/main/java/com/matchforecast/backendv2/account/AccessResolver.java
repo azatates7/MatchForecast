@@ -2,6 +2,7 @@ package com.matchforecast.backendv2.account;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -92,6 +93,26 @@ public class AccessResolver {
             .param("roleName", roleName)
             .query(Long.class)
             .single() > 0;
+    }
+
+    /**
+     * Misafir hesabı: Guest rolü doğrudan verilmiş, aktif ve silinmemiş ilk kullanıcı; v1'deki FindGuestQuery.
+     * Hesabı v1 oluşturur (GuestUserBootstrapper, Guest__UserName / Guest__Email); yoksa misafir girişi kapalıdır.
+     *
+     * @return Kullanıcı id; yoksa boş
+     */
+    public Optional<Integer> guestUserId() {
+        return jdbc.sql("""
+                select u.id from matchforecast.users u
+                where u.is_active and not u.is_deleted
+                  and exists (select 1 from matchforecast.user_roles ur join matchforecast.roles r on r.id = ur.role_id
+                              where ur.user_id = u.id and r.name = :roleName)
+                order by u.id
+                limit 1
+                """)
+            .param("roleName", GUEST_ROLE)
+            .query(Integer.class)
+            .optional();
     }
 
     /**

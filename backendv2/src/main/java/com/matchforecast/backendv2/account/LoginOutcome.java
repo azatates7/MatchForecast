@@ -4,21 +4,21 @@ import java.time.Instant;
 
 /**
  * Giriş sonucu; v1'deki LoginOutcome ile aynı durumlar.
- * Token (giriş tamam), LockedUntil (hesap kilitli), DeletedUserName / DeletedEmail (hesap silinmiş), TwoFactorRequired (2FA adımı v1'de) veya hiçbiri (başarısız; sebep dışarı sızdırılmaz).
+ * Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli), DeletedUserName / DeletedEmail (hesap silinmiş) veya hiçbiri (başarısız; sebep dışarı sızdırılmaz).
  *
  * @param token Token yanıtı
  * @param lockedUntil Kilidin bittiği an
  * @param deletedUserName Silinmiş hesabın kullanıcı adı
  * @param deletedEmail Silinmiş hesabın e-postası
- * @param twoFactorRequired İki adımlı doğrulama gerekli
+ * @param challenge İki adımlı doğrulama gerekli: kod POST /api/v2/auth/2fa ile bu token'la gönderilir
  */
-public record LoginOutcome(TokenResponse token, Instant lockedUntil, String deletedUserName, String deletedEmail, boolean twoFactorRequired) {
+public record LoginOutcome(TokenResponse token, Instant lockedUntil, String deletedUserName, String deletedEmail, TwoFactorService.Challenge challenge) {
 
     /**
      * @return Başarısız giriş
      */
     public static LoginOutcome failed() {
-        return new LoginOutcome(null, null, null, null, false);
+        return new LoginOutcome(null, null, null, null, null);
     }
 
     /**
@@ -26,7 +26,7 @@ public record LoginOutcome(TokenResponse token, Instant lockedUntil, String dele
      * @return Başarılı giriş
      */
     public static LoginOutcome success(TokenResponse token) {
-        return new LoginOutcome(token, null, null, null, false);
+        return new LoginOutcome(token, null, null, null, null);
     }
 
     /**
@@ -34,7 +34,7 @@ public record LoginOutcome(TokenResponse token, Instant lockedUntil, String dele
      * @return Kilitli hesap
      */
     public static LoginOutcome locked(Instant until) {
-        return new LoginOutcome(null, until, null, null, false);
+        return new LoginOutcome(null, until, null, null, null);
     }
 
     /**
@@ -43,13 +43,14 @@ public record LoginOutcome(TokenResponse token, Instant lockedUntil, String dele
      * @return Silinmiş hesap
      */
     public static LoginOutcome deleted(String userName, String email) {
-        return new LoginOutcome(null, null, userName, email, false);
+        return new LoginOutcome(null, null, userName, email, null);
     }
 
     /**
-     * @return 2FA gerekli
+     * @param challenge İmzalı challenge
+     * @return 2FA kodu gerekli
      */
-    public static LoginOutcome needsTwoFactor() {
-        return new LoginOutcome(null, null, null, null, true);
+    public static LoginOutcome twoFactor(TwoFactorService.Challenge challenge) {
+        return new LoginOutcome(null, null, null, null, challenge);
     }
 }

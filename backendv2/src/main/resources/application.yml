@@ -126,6 +126,9 @@ matchforecast:
     password-reset-token-minutes: ${Auth__PasswordResetTokenMinutes:30}
     # Kayıt doğrulama kodunun geçerlilik süresi (dakika); v1'deki Auth:RegistrationCodeMinutes.
     registration-code-minutes: ${Auth__RegistrationCodeMinutes:3}
+    # İki adımlı doğrulama: authenticator uygulamasında görünen ad ve giriş ikinci adımının süresi (dakika); v1'deki Auth:TwoFactorIssuer / TwoFactorChallengeMinutes.
+    two-factor-issuer: ${Auth__TwoFactorIssuer:MatchForecast}
+    two-factor-challenge-minutes: ${Auth__TwoFactorChallengeMinutes:5}
   mail:
     # Gönderen adres boşsa Smtp__Username kullanılır.
     from-address: ${Smtp__FromAddress:}

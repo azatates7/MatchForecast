@@ -3,8 +3,11 @@ package com.matchforecast.backendv2.jobs;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
 import org.apache.commons.logging.Log;
@@ -135,6 +138,77 @@ public class JobRunStore {
 
             return Set.of();
         }
+    }
+
+    /**
+     * Son çalışmalar (yeniden eskiye); v1'deki RecentAsync.
+     *
+     * @param job İş adı
+     * @param count En fazla kaç çalışma
+     * @return Özetler (zamanlar İstanbul ofsetiyle)
+     */
+    public List<Run> recent(String job, int count) {
+        return jdbc.sql("""
+                SELECT started_at, finished_at, force, triggered_by, total, generated, already_cached,
+                       array_to_string(failed, E'\\x1f') AS failed, array_to_string(fixture_ids, ',') AS fixture_ids
+                FROM matchforecast.job_run_details WHERE job = :job ORDER BY started_at DESC LIMIT :count
+                """)
+            .param("job", job).param("count", count)
+            .query((rs, row) -> new Run(istanbul(rs.getObject("started_at", OffsetDateTime.class)), istanbul(rs.getObject("finished_at", OffsetDateTime.class)),
+                rs.getBoolean("force"), rs.getString("triggered_by"), rs.getInt("total"), rs.getInt("generated"), rs.getInt("already_cached"),
+                split(rs.getString("failed"), "\u001f").toList(), split(rs.getString("fixture_ids"), ",").map(Integer::valueOf).toList()))
+            .list();
+    }
+
+    /**
+     * Popüler takım; v1'deki PopularTeamResponse.
+     *
+     * @param teamId API-Football takım numarası
+     * @param name Takım adı
+     * @param createdAt Ekleme zamanı (İstanbul ofsetiyle)
+     * @param createdBy Ekleyen
+     */
+    public record PopularTeam(int teamId, String name, OffsetDateTime createdAt, String createdBy) {
+    }
+
+    /**
+     * @return Popüler takımlar, ada göre
+     */
+    public List<PopularTeam> popularTeamList() {
+        return jdbc.sql("SELECT team_id, name, created_at, created_by FROM matchforecast.popular_teams ORDER BY name")
+            .query((rs, row) -> new PopularTeam(rs.getInt("team_id"), rs.getString("name"), istanbul(rs.getObject("created_at", OffsetDateTime.class)),
+                rs.getString("created_by")))
+            .list();
+    }
+
+    /**
+     * @param team Eklenecek takım
+     * @return Eklendiyse true; numara zaten listedeyse false
+     */
+    public boolean addPopularTeam(PopularTeam team) {
+        return jdbc.sql("""
+                INSERT INTO matchforecast.popular_teams (team_id, name, created_at, created_by) VALUES (:teamId, :name, :createdAt, :createdBy)
+                ON CONFLICT (team_id) DO NOTHING
+                """)
+            .param("teamId", team.teamId()).param("name", team.name()).param("createdAt", team.createdAt()).param("createdBy", truncate(team.createdBy()))
+            .update() > 0;
+    }
+
+    /**
+     * @param teamId Takım numarası
+     * @return Silindiyse true
+     */
+    public boolean removePopularTeam(int teamId) {
+        return jdbc.sql("DELETE FROM matchforecast.popular_teams WHERE team_id = :teamId").param("teamId", teamId).update() > 0;
+    }
+
+    private static OffsetDateTime istanbul(OffsetDateTime value) {
+        return value == null ? null : value.atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime();
+    }
+
+    private static Stream<String> split(String value, String separator) {
+        return value == null || value.isEmpty() ? Stream.empty()
+            : Arrays.stream(value.split(Pattern.quote(separator))).filter(part -> !part.isEmpty());
     }
 
     private static String truncate(String value) {

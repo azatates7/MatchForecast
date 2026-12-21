@@ -73,6 +73,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
+        <!-- 2FA kurulumundaki QR kodu (v1'de QRCoder); yalnızca çekirdek kodlayıcı kullanılır, PNG Java'nın ImageIO'suyla yazılır. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
 
         <!-- Testler: her starter'ın test eşi (JUnit, AssertJ, Mockito bunlarla gelir) -->
         <dependency>

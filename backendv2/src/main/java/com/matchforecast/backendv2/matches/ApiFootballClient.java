@@ -175,11 +175,11 @@ public class ApiFootballClient {
                 }
 
                 T parsed = json.readValue(body, type);
-                ApiFootballException error = errorOf(parsed.errors());
-                if (error != null) {
+                ApiFootballException error2 = errorOf(parsed.errors());
+                if (error2 != null) {
                     LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());
 
-                    throw error;
+                    throw error2;
                 }
 
                 return parsed;

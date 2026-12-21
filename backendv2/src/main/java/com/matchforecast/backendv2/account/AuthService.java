@@ -34,7 +34,7 @@ import org.springframework.web.util.HtmlUtils;
  * - Kullanıcı yoksa da sahte bir hash doğrulanır: yanıt süresinden kullanıcı adının var olup olmadığı anlaşılmasın.
  * - Art arda hatalı şifrede hesap kilitlenir (Auth__MaxFailedLoginAttempts, Auth__LockoutMinutes); kilitliyken doğru şifre de kabul edilmez.
  * - Refresh token tek kullanımlıktır; iptal edilmiş token tekrar gelirse kullanıcının tüm oturumları kapatılır (misafir hesabı hariç).
- * - İki adımlı doğrulaması açık hesaplar şimdilik v2'den giriş yapamaz; 2FA adımı v1'dedir.
+ * - İki adımlı doğrulama açıksa şifre doğru olduğunda token yerine kısa ömürlü challenge döner; token completeTwoFactor'da kodla verilir. Şifre adımı sayacı sıfırlamaz: aksi halde şifreyi bilen biri her seferinde sayacı sıfırlayıp kod denemeye devam edebilirdi.
  * - Şifre sıfırlama (e-postayla tek kullanımlık bağlantı) ve şifre değiştirme v1'deki kurallarla; ikisi de kullanıcının tüm oturumlarını kapatır.
  */
 @Service
@@ -56,6 +56,7 @@ public class AuthService {
     private final String passwordResetUrl;
     private final int passwordResetTokenMinutes;
     private final String dummyPasswordHash;
+    private final TwoFactorService twoFactor;
 
     /**
      * Şifre değiştirme sonucu: başarılıysa bu oturum için yeni token'lar, değilse kullanıcıya gösterilecek metin.
@@ -78,12 +79,14 @@ public class AuthService {
      * @param mail E-posta gönderimi
      * @param passwordResetUrl Sıfırlama bağlantısının adresi (frontend)
      * @param passwordResetTokenMinutes Sıfırlama bağlantısının geçerlilik süresi (dakika)
+     * @param twoFactor İki adımlı doğrulama
      */
     public AuthService(UserAccountRepository users, RefreshTokenRepository refreshTokens, AccessResolver access,
                        AccessTokenIssuer accessTokens, JwtProperties jwtProperties, AuthProperties authProperties, Clock clock,
                        PasswordResetTokenRepository resetTokens, MailService mail,
                        @Value("${matchforecast.auth.password-reset-url:http://localhost:4200/}") String passwordResetUrl,
-                       @Value("${matchforecast.auth.password-reset-token-minutes:30}") int passwordResetTokenMinutes) {
+                       @Value("${matchforecast.auth.password-reset-token-minutes:30}") int passwordResetTokenMinutes,
+                       TwoFactorService twoFactor) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.access = access;
@@ -97,6 +100,7 @@ public class AuthService {
         this.passwordResetUrl = passwordResetUrl;
         this.passwordResetTokenMinutes = passwordResetTokenMinutes;
         this.dummyPasswordHash = hasher.hash("dummy-password");
+        this.twoFactor = twoFactor;
     }
 
     /**
@@ -143,9 +147,45 @@ public class AuthService {
             user.setPasswordHash(hasher.hash(password));
         }
 
-        // V1'deki gibi şifre adımı kilitleme sayacını sıfırlamaz; 2FA kodu v1'de girilir.
+        // V1'deki gibi şifre adımı kilitleme sayacını sıfırlamaz; sayaç kod doğrulanınca sıfırlanır.
         if (user.isTwoFactorEnabled()) {
-            return LoginOutcome.needsTwoFactor();
+            return LoginOutcome.twoFactor(twoFactor.createChallenge(user, now));
+        }
+
+        user.setFailedLoginCount(0);
+        user.setLockoutEndAt(null);
+        user.setLastLoginAt(now);
+
+        return LoginOutcome.success(issueTokens(user, now, null));
+    }
+
+    /**
+     * Giriş ikinci adımı: challenge token + authenticator kodu (veya kurtarma kodu); v1'deki CompleteTwoFactorAsync.
+     * Hatalı kod da kilitleme sayacına eklenir. Challenge geçersiz ya da süresi dolmuşsa başarısız (kullanıcı şifre adımına döner).
+     *
+     * @param twoFactorToken Şifre adımının verdiği challenge token
+     * @param code Authenticator kodu veya kurtarma kodu
+     * @return Giriş sonucu
+     */
+    @Transactional
+    public LoginOutcome completeTwoFactor(String twoFactorToken, String code) {
+        Instant now = clock.instant();
+        Integer userId = twoFactor.readChallenge(twoFactorToken, now);
+        if (userId == null) {
+            return LoginOutcome.failed();
+        }
+
+        UserAccount user = users.findById(userId).orElse(null);
+        if (user == null || !user.isActive() || user.isDeleted() || !user.isTwoFactorEnabled()) {
+            return LoginOutcome.failed();
+        }
+
+        if (user.getLockoutEndAt() != null && user.getLockoutEndAt().isAfter(now)) {
+            return LoginOutcome.locked(user.getLockoutEndAt());
+        }
+
+        if (!twoFactor.verifyCode(user, code, now, true)) {
+            return registerFailure(user, now);
         }
 
         user.setFailedLoginCount(0);
@@ -219,6 +259,54 @@ public class AuthService {
         user.setLastLoginAt(now);
 
         return issueTokens(user, now, null);
+    }
+
+    /**
+     * İlk adım (Google) geçildi: 2FA açıksa challenge, değilse token; v1'deki FirstFactorPassedAsync.
+     * Google girişi şifre kilidine takılmaz (şifre denemesi değil), ama 2FA açıksa kod yine istenir.
+     *
+     * @param userId Kullanıcı (aktif ve silinmemiş olduğu çağıranca kontrol edilmiştir)
+     * @return Giriş sonucu
+     */
+    @Transactional
+    public LoginOutcome firstFactorPassed(int userId) {
+        UserAccount user = users.findById(userId).orElseThrow(() -> new IllegalStateException("User " + userId + " not found after sign-in."));
+        Instant now = clock.instant();
+        if (user.isTwoFactorEnabled()) {
+            return LoginOutcome.twoFactor(twoFactor.createChallenge(user, now));
+        }
+
+        user.setFailedLoginCount(0);
+        user.setLockoutEndAt(null);
+        user.setLastLoginAt(now);
+
+        return LoginOutcome.success(issueTokens(user, now, null));
+    }
+
+    /**
+     * Şifresiz misafir girişi ("Misafir olarak devam et"); v1'deki GuestLoginAsync.
+     * Herkes aynı misafir hesabını kullanır; kısıtlar API'de Guest rolüne göre uygulanır (MatchAccess).
+     *
+     * @return Token'lar; misafir hesabı yoksa boş
+     */
+    @Transactional
+    public Optional<TokenResponse> guestLogin() {
+        Optional<UserAccount> guest = access.guestUserId().flatMap(users::findById);
+        if (guest.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Instant now = clock.instant();
+        guest.get().setLastLoginAt(now);
+
+        return Optional.of(issueTokens(guest.get(), now, null));
+    }
+
+    /**
+     * @return Misafir girişi açık mı (misafir hesabı var mı)
+     */
+    public boolean isGuestLoginEnabled() {
+        return access.guestUserId().isPresent();
     }
 
     /**
