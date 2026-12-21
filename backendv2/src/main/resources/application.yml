@@ -21,16 +21,18 @@ spring:
       mail.smtp.timeout: ${Smtp__TimeoutSeconds:20}000
       mail.smtp.writetimeout: ${Smtp__TimeoutSeconds:20}000
   rabbitmq:
-    # Yeni ayarlar (v1'de RabbitMQ yok): RabbitMq__Host, RabbitMq__Port, RabbitMq__Username, RabbitMq__Password, RabbitMq__Enabled
-    host: ${RabbitMq__Host:localhost}
+    # V1'in RabbitMq:* ayarlarıyla aynı adlar (app_settings'ten de gelir); eski v2 adları (RabbitMq__Host / RabbitMq__Username) yedek olarak okunur.
+    host: ${RabbitMq__HostName:${RabbitMq__Host:localhost}}
     port: ${RabbitMq__Port:5672}
-    username: ${RabbitMq__Username:guest}
+    username: ${RabbitMq__UserName:${RabbitMq__Username:guest}}
     password: ${RabbitMq__Password:guest}
-    publisher-confirm-type: simple # Gönderim broker onayına kadar bekler (v1'deki Kafka acks=all).
+    virtual-host: ${RabbitMq__VirtualHost:/}
+    publisher-confirm-type: simple # Gönderim broker onayına kadar bekler (v1 publisher confirm).
     listener:
       simple:
         auto-startup: ${RabbitMq__Enabled:false} # Kapalıyken tüketici başlamaz, tahminler doğrudan DB'ye yazılır.
-        default-requeue-rejected: false # Reddedilen mesaj kuyruğa dönmez, DLQ'ya gider.
+        prefetch: ${RabbitMq__Prefetch:10}
+        default-requeue-rejected: false
   jpa:
     open-in-view: false
     hibernate:
@@ -58,6 +60,9 @@ management:
 matchforecast:
   rabbitmq:
     enabled: ${RabbitMq__Enabled:false}
+    # V1 ile aynı kuyruklar: iki uygulama aynı kuyruğu birlikte tüketir, DLQ'yu v1'in yönetim paneli gösterir.
+    queue: ${RabbitMq__Queue:matchforecast.forecast.generated}
+    dlq-queue: ${RabbitMq__DlqQueue:matchforecast.forecast.generated.dlq}
   jwt:
     # V1'in ürettiği token'lar v2'de de geçerli olsun diye üç değer v1 ile birebir aynı olmalı.
     secret-key: ${Jwt__SecretKey:}
@@ -121,6 +126,8 @@ matchforecast:
     # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
     max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}
     lockout-minutes: ${Auth__LockoutMinutes:15}
+    # Google ile giriş için OAuth Client ID (v1'deki Auth:GoogleClientId); boşsa giriş ekranında Google butonu gösterilmez.
+    google-client-id: ${Auth__GoogleClientId:}
     # Şifre sıfırlama bağlantısı: e-postadaki adres (frontend) ve geçerlilik süresi (v1'deki Auth:PasswordResetUrl / PasswordResetTokenMinutes).
     password-reset-url: ${Auth__PasswordResetUrl:http://localhost:4200/}
     password-reset-token-minutes: ${Auth__PasswordResetTokenMinutes:30}

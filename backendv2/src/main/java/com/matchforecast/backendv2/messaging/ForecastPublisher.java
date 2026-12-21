@@ -3,6 +3,7 @@ package com.matchforecast.backendv2.messaging;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import org.apache.commons.logging.Log;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Üretilen tahmini ve görüntülemeyi kuyruğa yazar; v1'deki KafkaForecastPublisher'ın karşılığı.
+ * Üretilen tahmini ve görüntülemeyi kuyruğa yazar; v1'deki RabbitMqForecastPublisher ile aynı kuyruk, başlıklar ve gövde.
  * - Gönderim, RabbitMQ'nun onayı (publisher confirm) gelene kadar bekler; onay = mesaj broker'da kalıcı (v1'deki acks=all).
  * - Fallback: RabbitMQ kapalıysa (RabbitMq__Enabled=false) veya onay gelmezse tahmin doğrudan veritabanına yazılır; o da başarısız olursa hata çağırana çıkar.
  */
@@ -31,19 +32,22 @@ public class ForecastPublisher {
     private final ForecastPersistence persistence;
     private final JsonMapper json;
     private final boolean enabled;
+    private final String queue;
 
     /**
      * @param rabbit RabbitMQ istemcisi
      * @param persistence Doğrudan DB yazımı (fallback)
      * @param json JSON eşleyici
      * @param enabled RabbitMq__Enabled
+     * @param queue Tahmin kuyruğu (RabbitMq__Queue; v1 ile aynı)
      */
     public ForecastPublisher(RabbitTemplate rabbit, ForecastPersistence persistence, JsonMapper json,
-                             @Value("${matchforecast.rabbitmq.enabled:false}") boolean enabled) {
+                             @Value("${matchforecast.rabbitmq.enabled:false}") boolean enabled, @Value("${matchforecast.rabbitmq.queue}") String queue) {
         this.rabbit = rabbit;
         this.persistence = persistence;
         this.json = json;
         this.enabled = enabled;
+        this.queue = queue;
     }
 
     /**
@@ -57,7 +61,7 @@ public class ForecastPublisher {
     public void publishForecast(String resultJson, String aiProvider, String aiModel, RequestInfo request) {
         // Bozuk gövde kuyruğa hiç girmesin; fallback da aynı alanlara ihtiyaç duyar.
         ForecastMessages.ForecastPayload payload = ForecastMessages.readForecast(resultJson, json);
-        MessageProperties properties = properties(ForecastMessaging.FORECAST_GENERATED, request);
+        MessageProperties properties = properties(ForecastMessaging.FORECAST_GENERATED, payload.match().id(), request);
         properties.setHeader(ForecastMessaging.AI_PROVIDER_HEADER, aiProvider);
         properties.setHeader(ForecastMessaging.AI_MODEL_HEADER, aiModel);
 
@@ -75,7 +79,7 @@ public class ForecastPublisher {
      */
     public void publishView(int fixtureId, OffsetDateTime kickoff, RequestInfo request) {
         byte[] body = json.writeValueAsBytes(Map.of("fixtureId", fixtureId, "kickoff", kickoff));
-        if (!send(new Message(body, properties(ForecastMessaging.FORECAST_VIEWED, request)), fixtureId)) {
+        if (!send(new Message(body, properties(ForecastMessaging.FORECAST_VIEWED, fixtureId, request)), fixtureId)) {
             persistence.saveView(fixtureId, kickoff, request);
         }
     }
@@ -94,7 +98,8 @@ public class ForecastPublisher {
 
         try {
             rabbit.invoke(operations -> {
-                operations.send(ForecastMessaging.EXCHANGE, ForecastMessaging.ROUTING_KEY, message);
+                // V1 gibi varsayılan exchange: routing key = kuyruk adı.
+                operations.send("", queue, message);
                 operations.waitForConfirmsOrDie(CONFIRM_TIMEOUT_MILLIS);
 
                 return true;
@@ -112,16 +117,19 @@ public class ForecastPublisher {
      * V1 ile aynı başlıklar.
      *
      * @param eventType ForecastGenerated / ForecastViewed
+     * @param fixtureId Maç numarası (v1'in DLQ sekmesi bu başlığı gösterir)
      * @param request İşlem bilgisi; yoksa null
      * @return Mesaj özellikleri
      */
-    private static MessageProperties properties(String eventType, RequestInfo request) {
+    private static MessageProperties properties(String eventType, int fixtureId, RequestInfo request) {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setContentEncoding(StandardCharsets.UTF_8.name());
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
         properties.setHeader(ForecastMessaging.EVENT_TYPE_HEADER, eventType);
         properties.setHeader(ForecastMessaging.SCHEMA_VERSION_HEADER, ForecastMessaging.SCHEMA_VERSION);
+        properties.setHeader(ForecastMessaging.FIXTURE_ID_HEADER, fixtureId);
+        properties.setMessageId(UUID.randomUUID().toString());
         if (request != null) {
             properties.setHeader(ForecastMessaging.REQUEST_ID_HEADER, request.uniqueId().toString());
             properties.setHeader(ForecastMessaging.INITIATED_BY_HEADER, request.initiatedBy());
