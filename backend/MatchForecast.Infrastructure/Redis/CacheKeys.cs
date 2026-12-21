@@ -27,6 +27,8 @@ public static class CacheKeys
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
     public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
+    // Biten maçın iki takımının xG'si (RecentXg); maç sonuçlanınca değişmediği için uzun süreli.
+    public static string MatchXg(int fixtureId) => $"match-xg:v1:{fixtureId}";
     public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";
     public static string Events(int fixtureId) => $"events:v1:{fixtureId}";
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma

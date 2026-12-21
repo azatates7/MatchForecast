@@ -39,6 +39,9 @@ public interface IOddsProvider
     // Bitmiş maçta oyuncu puanları (iki takım); maç bitmediyse, sağlayıcı desteklemiyorsa ya da puan yoksa null.
     Task<MatchPlayerRatings?> GetPlayerRatingsAsync(MatchSummary match, CancellationToken cancellationToken);
 
+    // Bitmiş maçın iki takımının xG'si (son 5 maç ortalaması için); önbellekli, biten maç için bir kez istek. Sağlayıcı o maça xG vermiyorsa değerler null; desteklenmiyorsa null.
+    Task<MatchXg?> GetMatchXgAsync(int fixtureId, CancellationToken cancellationToken) => Task.FromResult<MatchXg?>(null);
+
     // Maçın liginin puan durumu (maçın grubu); lig / sezon bilinmiyorsa, turnuva lig usulü değilse ya da veri yoksa null.
     Task<LeagueStandings?> GetStandingsAsync(MatchSummary match, CancellationToken cancellationToken);
 

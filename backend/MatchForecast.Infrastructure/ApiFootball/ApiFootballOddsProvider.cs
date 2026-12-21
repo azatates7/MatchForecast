@@ -48,6 +48,9 @@ public sealed class ApiFootballOddsProvider(
     // Maç olayları: canlıda 60 sn (ekran dakikada bir sorar; maç başına dakikada en fazla 1 API isteği), bitmişte 12 saat.
     private static readonly TimeSpan LiveEventsCacheTtl = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan FinishedEventsCacheTtl = TimeSpan.FromHours(12);
+    // Biten maçın xG'si değişmez; veri yoksa (sağlayıcı o ligde xG vermiyor) daha kısa: sonradan eklenirse yakalanır.
+    private static readonly TimeSpan MatchXgCacheTtl = TimeSpan.FromDays(120);
+    private static readonly TimeSpan MatchXgMissingCacheTtl = TimeSpan.FromDays(7);
     // Puanlar maç bittikten birkaç dakika sonra gelebilir: boş cevap kısa süre tutulur, sonra yeniden sorulur.
     private static readonly TimeSpan EmptyRatingsCacheTtl = TimeSpan.FromMinutes(15);
     // Canlı maçın oyuncu puanları: API-Football birkaç dakikada bir günceller; tüm izleyiciler bu süre içinde aynı kaydı okur.
@@ -677,6 +680,43 @@ public sealed class ApiFootballOddsProvider(
             await cache.SetAsync(key, stats, finished ? FinishedEventsCacheTtl : LiveEventsCacheTtl);
 
         return stats;
+    }
+
+    /*
+     * Biten maçın xG'si (fixtures/statistics, tek istek iki takım). Önbellek maç numarasına göre: xG var → 120 gün, yok → 7 gün (aynı lig için tekrar tekrar istek atılmasın).
+     * Takım numarası olmayan ya da iki takımı vermeyen cevap null döner ve önbelleğe yazılmaz.
+     */
+    public async Task<MatchXg?> GetMatchXgAsync(int fixtureId, CancellationToken cancellationToken)
+    {
+        var key = CacheKeys.MatchXg(fixtureId);
+        var cached = await cache.GetAsync<MatchXg>(key);
+        if (cached is not null)
+            return cached;
+
+        using var doc = await GetAsync($"fixtures/statistics?fixture={fixtureId}", cancellationToken);
+        var xg = ParseMatchXg(doc.RootElement);
+        if (xg is not null)
+            await cache.SetAsync(key, xg, xg.HomeXg is null || xg.AwayXg is null ? MatchXgMissingCacheTtl : MatchXgCacheTtl);
+
+        return xg;
+    }
+
+    /// <summary>
+    /// fixtures/statistics cevabından iki takımın xG'si; iki takımın numarası okunamazsa null. xG alanı yoksa takımın değeri null.
+    /// </summary>
+    /// <param name="root">API cevabının kökü.</param>
+    /// <returns>İlk takım ev sahibi sayılır (API sırası); xG yoksa değerler null.</returns>
+    public static MatchXg? ParseMatchXg(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array || response.GetArrayLength() < 2)
+            return null;
+
+        var teams = response.EnumerateArray().Take(2).ToList();
+        int? Id(JsonElement t) => t.TryGetProperty("team", out var team) && team.ValueKind == JsonValueKind.Object ? OptionalInt(team, "id") : null;
+        if (Id(teams[0]) is not { } first || Id(teams[1]) is not { } second)
+            return null;
+
+        return new MatchXg(first, TeamStats(teams[0]).ExpectedGoals, second, TeamStats(teams[1]).ExpectedGoals);
     }
 
     /*

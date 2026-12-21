@@ -112,7 +112,7 @@ public sealed record RefereeInfo(
  *   Gerekçe kartı kilit oyuncu eksiğini ve formdaki oyuncuyu bundan çıkarır. Yoksa null.
  * - NextMatch: takımın bu maçtan sonraki ilk resmi maçı (birkaç gün sonra daha önemli maçı olan takım rotasyon yapabilir); yoksa null.
  * - RestedRegulars: resmi ilk 11 açıklandıysa, takımın sezonda düzenli ilk 11'de başlayan oyuncularından bu 11'de olmayan ve eksik listesinde de bulunmayanlar (dinlendirilmiş olabilir; RecentForm.RestedRegulars). Resmi 11 yoksa ya da düzenli oyuncular bilinmiyorsa null; boş liste "rotasyon yok" demektir.
- * xG ve PPDA kaldırıldı (API-Football'da yok, arama maliyeti ve tutarsızlık); eski kayıtlardaki alanlar okunurken yok sayılır.
+ * PPDA kaldırıldı. xG: Gemini'nin aramasından değil, API-Football'un biten maç istatistiklerinden (expected_goals) takımın son 5 resmi maçı için ortalanır (XgFor atılan, XgAgainst rakibe verilen; XgMatches kaç maçın verisi olduğu). Yeterli maç verisi yoksa üçü de null (RecentXg).
  */
 public sealed record TeamForm(
     string Team,
@@ -135,7 +135,10 @@ public sealed record TeamForm(
     FormStreaks? Streaks = null,
     IReadOnlyList<KeyPlayer>? KeyPlayers = null,
     TeamNextMatch? NextMatch = null,
-    IReadOnlyList<string>? RestedRegulars = null)
+    IReadOnlyList<string>? RestedRegulars = null,
+    double? XgFor = null,
+    double? XgAgainst = null,
+    int? XgMatches = null)
 {
     // Yalnızca kod içi kontrol; API cevabına ve önbelleğe yazılmaz.
     [System.Text.Json.Serialization.JsonIgnore]

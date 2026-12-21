@@ -611,6 +611,32 @@ public sealed class ForecastService(
         }
     }
 
+    /*
+     * Form satırlarına son 5 maçın xG ortalaması (RecentXg). Maç başına bir istek, biten maç için kalıcı önbellekli; kota ya da ağ hatasında xG'siz devam edilir.
+     * İki takım paralel; takımın maçları sırayla (sağlayıcıya aynı anda yığılmasın).
+     */
+    private async Task<AbsenceReport?> WithRecentXgAsync(MatchSummary match, AbsenceReport? report,
+        IReadOnlyList<TeamRecentMatch> home, IReadOnlyList<TeamRecentMatch> away, CancellationToken cancellationToken)
+    {
+        if (report is null || !forecastOptions.Value.RecentXg)
+            return report;
+
+        async Task<RecentXg.Result?> Average(int? teamId, IReadOnlyList<TeamRecentMatch> recent) =>
+            teamId is { } id
+                ? await FailOpenAsync(() => RecentXg.AverageAsync(id, match.Kickoff, recent, fixtureId => odds.GetMatchXgAsync(fixtureId, cancellationToken)),
+                    "recent-xg", match.Id)
+                : null;
+
+        var homeXg = Average(match.HomeTeamId, home);
+        var awayXg = Average(match.AwayTeamId, away);
+        var results = new Dictionary<string, RecentXg.Result?> { [match.HomeTeam] = await homeXg, [match.AwayTeam] = await awayXg };
+        var form = (report.Form ?? []).Select(f => results.TryGetValue(f.Team, out var r) && r is { } x
+            ? f with { XgFor = x.For, XgAgainst = x.Against, XgMatches = x.Matches }
+            : f).ToList();
+
+        return report with { Form = form };
+    }
+
     // Yardımcı veri (istatistik, olay, form) alınamazsa onsuz devam edilir.
     private async Task<T?> FailOpenAsync<T>(Func<Task<T>> load, string what, int fixtureId)
     {
@@ -695,7 +721,6 @@ public sealed class ForecastService(
         // Maç öncesi yenilemede oran önbelleği atlanır: resmi 11 sonrası güncel oran alınır (1 API-Football isteği; oran hareketi için).
         if (initiatedBy == ForecastInitiators.PreMatch)
             await cache.RemoveAsync(CacheKeys.Odds(fixtureId));
-        
         var marketTask = GetMarketOddsAsync(fixtureId, cancellationToken);
 
         /*
@@ -705,6 +730,7 @@ public sealed class ForecastService(
         var lineups = await lineupsTask;
         var withForm = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask, await standingsTask,
             await homeNextTask, await awayNextTask);
+        withForm = await WithRecentXgAsync(match, withForm, await homeRecentTask, await awayRecentTask, cancellationToken);
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
                        ?? AbsenceReport.UnavailableReport();
         var conditions = await weatherTask;

@@ -34,6 +34,9 @@ public sealed class ForecastOptions
     public int CalibrationRefreshHours { get; set; } = 6;
 
     public bool GoalBaseline { get; set; } = true;
+
+    // Form satırına son 5 maçın xG ortalaması (RecentXg): maç başına 1 istek (biten maç için kalıcı önbellekli). Kota sıkışırsa false.
+    public bool RecentXg { get; set; } = true;
     public double GoalBaselineMaxDeviation { get; set; } = 0.2;
     public double GoalBaselineShrinkMatches { get; set; } = 4;
     public int GoalBaselineMinLeagueMatches { get; set; } = 20;
