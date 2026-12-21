@@ -19,7 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Giriş ve refresh uçlarına IP başına hız sınırı; v1'deki "token" policy ile aynı kural ve aynı sayaç.
+ * Giriş, refresh ve şifre uçlarına IP başına hız sınırı; v1'deki "token" policy ile aynı kural ve aynı sayaç.
  * Varsayılan: 60 saniyede 10 istek (RateLimiting__TokenPermitLimit, RateLimiting__TokenWindowSeconds); aşılınca beklemeden 429 + Retry-After.
  * Şifre denemeye karşı ek korumadır; hesap kilitleme (Auth__MaxFailedLoginAttempts) ayrıca çalışır.
  * Çıkış (revoke) v1'deki gibi sınırsızdır.
@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class TokenRateLimitFilter extends OncePerRequestFilter {
 
-    static final Set<String> LIMITED_PATHS = Set.of("/api/v2/auth/token", "/api/v2/auth/refresh");
+    static final Set<String> LIMITED_PATHS = Set.of("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/forgot-password",
+        "/api/v2/auth/reset-password", "/api/v2/me/password");
 
     private final RedisWindowCounter counter;
     private final RateLimitProperties properties;

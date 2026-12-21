@@ -1,11 +1,13 @@
 package com.matchforecast.backendv2.account;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -16,12 +18,16 @@ import java.util.Optional;
 
 import com.matchforecast.backendv2.config.AuthProperties;
 import com.matchforecast.backendv2.config.JwtProperties;
+import com.matchforecast.backendv2.mail.MailService;
 import com.matchforecast.backendv2.security.AccessTokenIssuer;
 import com.matchforecast.backendv2.security.IdentityPasswordHasher;
+import com.matchforecast.backendv2.web.Lang;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * Kullanıcı adı + şifre ile giriş, refresh token yenileme ve çıkış; v1'deki AuthService ile aynı kurallar ve aynı tablolar.
@@ -29,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - Art arda hatalı şifrede hesap kilitlenir (Auth__MaxFailedLoginAttempts, Auth__LockoutMinutes); kilitliyken doğru şifre de kabul edilmez.
  * - Refresh token tek kullanımlıktır; iptal edilmiş token tekrar gelirse kullanıcının tüm oturumları kapatılır (misafir hesabı hariç).
  * - İki adımlı doğrulaması açık hesaplar şimdilik v2'den giriş yapamaz; 2FA adımı v1'dedir.
+ * - Şifre sıfırlama (e-postayla tek kullanımlık bağlantı) ve şifre değiştirme v1'deki kurallarla; ikisi de kullanıcının tüm oturumlarını kapatır.
  */
 @Service
 public class AuthService {
@@ -44,7 +51,20 @@ public class AuthService {
     private final JwtProperties jwtProperties;
     private final AuthProperties authProperties;
     private final Clock clock;
+    private final PasswordResetTokenRepository resetTokens;
+    private final MailService mail;
+    private final String passwordResetUrl;
+    private final int passwordResetTokenMinutes;
     private final String dummyPasswordHash;
+
+    /**
+     * Şifre değiştirme sonucu: başarılıysa bu oturum için yeni token'lar, değilse kullanıcıya gösterilecek metin.
+     *
+     * @param token Yeni token'lar; hata varsa null
+     * @param error Hata metni; başarılıysa null
+     */
+    public record PasswordChange(TokenResponse token, String error) {
+    }
 
     /**
      * @param users Kullanıcı deposu
@@ -54,9 +74,16 @@ public class AuthService {
      * @param jwtProperties JWT ayarları
      * @param authProperties Giriş ayarları
      * @param clock Saat
+     * @param resetTokens Şifre sıfırlama token deposu
+     * @param mail E-posta gönderimi
+     * @param passwordResetUrl Sıfırlama bağlantısının adresi (frontend)
+     * @param passwordResetTokenMinutes Sıfırlama bağlantısının geçerlilik süresi (dakika)
      */
     public AuthService(UserAccountRepository users, RefreshTokenRepository refreshTokens, AccessResolver access,
-                       AccessTokenIssuer accessTokens, JwtProperties jwtProperties, AuthProperties authProperties, Clock clock) {
+                       AccessTokenIssuer accessTokens, JwtProperties jwtProperties, AuthProperties authProperties, Clock clock,
+                       PasswordResetTokenRepository resetTokens, MailService mail,
+                       @Value("${matchforecast.auth.password-reset-url:http://localhost:4200/}") String passwordResetUrl,
+                       @Value("${matchforecast.auth.password-reset-token-minutes:30}") int passwordResetTokenMinutes) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.access = access;
@@ -65,6 +92,10 @@ public class AuthService {
         this.jwtProperties = jwtProperties;
         this.authProperties = authProperties;
         this.clock = clock;
+        this.resetTokens = resetTokens;
+        this.mail = mail;
+        this.passwordResetUrl = passwordResetUrl;
+        this.passwordResetTokenMinutes = passwordResetTokenMinutes;
         this.dummyPasswordHash = hasher.hash("dummy-password");
     }
 
@@ -173,6 +204,122 @@ public class AuthService {
         refreshTokens.findByTokenHash(hash(refreshToken))
             .filter(stored -> stored.getRevokedAt() == null)
             .ifPresent(stored -> stored.setRevokedAt(clock.instant()));
+    }
+
+    /**
+     * "Şifremi unuttum": e-postaya tek kullanımlık sıfırlama bağlantısı gönderir; v1'deki RequestPasswordResetAsync.
+     * Her durumda aynı şekilde döner (e-posta kayıtlı olsun olmasın): yanıttan hangi e-postaların kayıtlı olduğu anlaşılmasın.
+     * E-posta arka planda gönderilir; SMTP süresi yanıt süresine yansıyıp aynı bilgiyi sızdırmasın. Dil, isteği yapan sayfanın dilidir.
+     *
+     * @param email E-posta
+     */
+    @Transactional
+    public void requestPasswordReset(String email) {
+        Optional<UserAccount> found = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+            .filter(user -> user.isActive() && !user.isDeleted());
+        if (found.isEmpty()) {
+            return;
+        }
+
+        UserAccount user = found.get();
+        Instant now = clock.instant();
+        String rawToken = newToken();
+        resetTokens.save(new PasswordResetToken(user.getId(), hash(rawToken), now.plus(passwordResetTokenMinutes, ChronoUnit.MINUTES), now));
+
+        boolean english = Lang.isEnglish();
+        String base = passwordResetUrl.endsWith("/") ? passwordResetUrl.substring(0, passwordResetUrl.length() - 1) : passwordResetUrl;
+        String link = base + "/?resetToken=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8) + "&lang=" + (english ? "en" : "tr");
+        String name = HtmlUtils.htmlEscape(user.getDisplayName() != null ? user.getDisplayName() : user.getUserName());
+        String href = HtmlUtils.htmlEscape(link);
+        int minutes = passwordResetTokenMinutes;
+        String subject = english ? "Match Forecast password reset" : "Maç Analiz şifre sıfırlama";
+        String body = english
+            ? "<p>Hello " + name + ",</p>\n"
+                + "<p>Click the link below to reset your Match Forecast password. The link is valid for " + minutes + " minutes and can be used once.</p>\n"
+                + "<p><a href=\"" + href + "\">Reset my password</a></p>\n"
+                + "<p>If you did not request this, you can ignore this e-mail; your password will not change.</p>"
+            : "<p>Merhaba " + name + ",</p>\n"
+                + "<p>Maç Analiz şifreni sıfırlamak için aşağıdaki bağlantıya tıkla. Bağlantı " + minutes + " dakika geçerli ve tek kullanımlıktır.</p>\n"
+                + "<p><a href=\"" + href + "\">Şifremi sıfırla</a></p>\n"
+                + "<p>Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</p>";
+
+        mail.sendInBackground(List.of(user.getEmail()), subject, body, "Password reset e-mail for user " + user.getId());
+    }
+
+    /**
+     * E-postadaki bağlantının token'ı ile yeni şifre; v1'deki ResetPasswordAsync.
+     * Başarılıysa bekleyen tüm sıfırlama bağlantıları ve açık oturumlar geçersiz olur.
+     *
+     * @param token Ham sıfırlama token'ı
+     * @param newPassword Yeni şifre
+     * @return Token geçerliyse true
+     */
+    @Transactional
+    public boolean resetPassword(String token, String newPassword) {
+        Instant now = clock.instant();
+        Optional<PasswordResetToken> reset = resetTokens.findByTokenHash(hash(token))
+            .filter(found -> found.getUsedAt() == null && found.getExpiresAt().isAfter(now));
+        Optional<UserAccount> user = reset.flatMap(found -> users.findById(found.getUserId()))
+            .filter(found -> found.isActive() && !found.isDeleted());
+        if (user.isEmpty()) {
+            return false;
+        }
+
+        user.get().setPasswordHash(hasher.hash(newPassword));
+        user.get().setUpdatedAt(now);
+        resetTokens.findByUserIdAndUsedAtIsNull(user.get().getId()).forEach(pending -> pending.setUsedAt(now));
+        revokeAll(user.get().getId(), now);
+
+        return true;
+    }
+
+    /**
+     * Kullanıcının kendi şifresini değiştirmesi; v1'deki ChangePasswordAsync.
+     * - Şifresi olan hesapta mevcut şifre doğrulanır; hatalı deneme giriş kilidi sayacına eklenir (şifre denemeye karşı).
+     * - Şifresi olmayan hesap (yalnızca Google ile giriş) mevcut şifre olmadan şifre belirler.
+     * - Diğer tüm oturumlar kapanır ve bekleyen sıfırlama bağlantıları geçersiz olur; bu oturum için yeni token döner.
+     *
+     * @param userId İsteği yapan kullanıcı
+     * @param currentPassword Mevcut şifre (şifresi olmayan hesapta yok sayılır)
+     * @param newPassword Yeni şifre
+     * @return Yeni token'lar ya da hata metni
+     */
+    @Transactional
+    public PasswordChange changePassword(int userId, String currentPassword, String newPassword) {
+        Optional<UserAccount> found = users.findById(userId).filter(user -> user.isActive() && !user.isDeleted());
+        if (found.isEmpty()) {
+            return new PasswordChange(null, Lang.t("Hesap bulunamadı.", "Account not found."));
+        }
+
+        if (access.hasDirectRole(userId, AccessResolver.GUEST_ROLE)) {
+            return new PasswordChange(null, Lang.t("Misafir hesabının şifresi değiştirilemez.", "The guest account's password cannot be changed."));
+        }
+
+        UserAccount user = found.get();
+        Instant now = clock.instant();
+        if (user.getLockoutEndAt() != null && user.getLockoutEndAt().isAfter(now)) {
+            String at = DateTimeFormatter.ofPattern("HH:mm").withZone(TokenResponse.ISTANBUL).format(user.getLockoutEndAt());
+
+            return new PasswordChange(null, Lang.t("Çok fazla hatalı deneme yapıldı. " + at + "'e kadar tekrar deneyemezsin.",
+                "Too many failed attempts. Try again after " + at + "."));
+        }
+
+        if (user.getPasswordHash() != null
+            && hasher.verify(user.getPasswordHash(), currentPassword == null ? "" : currentPassword) == IdentityPasswordHasher.Result.FAILED) {
+            registerFailure(user, now);
+
+            return new PasswordChange(null, Lang.t("Mevcut şifre hatalı.", "The current password is incorrect."));
+        }
+
+        user.setPasswordHash(hasher.hash(newPassword));
+        user.setUpdatedAt(now);
+        user.setFailedLoginCount(0);
+        user.setLockoutEndAt(null);
+        resetTokens.findByUserIdAndUsedAtIsNull(userId).forEach(pending -> pending.setUsedAt(now));
+        revokeAll(userId, now);
+        LOG.info("Password changed by its owner. UserId: " + userId);
+
+        return new PasswordChange(issueTokens(user, now, null), null);
     }
 
     /**

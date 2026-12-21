@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Giriş, token yenileme ve çıkış; istek / yanıt biçimleri ve HTTP kodları v1'deki /api/auth ile aynı.
  * V1 ve v2 aynı tabloları kullandığı için bir taraftan alınan refresh token diğer tarafta da yenilenebilir.
- * Henüz yok: hız sınırı (v1'de IP başına), 2FA ikinci adımı, misafir / Google girişi, kayıt ve şifre sıfırlama.
+ * Giriş, refresh ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
+ * Henüz yok: 2FA ikinci adımı, misafir / Google girişi ve kayıt.
  */
 @RestController
 @RequestMapping("/api/v2/auth")
@@ -116,6 +117,67 @@ public class AuthController {
     }
 
     /**
+     * Şifre sıfırlama bağlantısı gönderir; e-posta kayıtlı olsun olmasın 204 döner (hangi e-postaların kayıtlı olduğu anlaşılmasın).
+     *
+     * @param request E-posta
+     * @return 204 ya da geçersiz e-postada 400
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        String email = request.email();
+        if (isBlank(email) || email.length() > 256 || !email.contains("@")) {
+            return problem(HttpStatus.BAD_REQUEST, Lang.t("Geçerli bir e-posta adresi girin.", "Enter a valid e-mail address."));
+        }
+
+        auth.requestPasswordReset(email);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * E-postadaki bağlantının token'ı ile yeni şifre; tüm açık oturumlar kapanır.
+     *
+     * @param request Token ve yeni şifre
+     * @return 204 ya da 400
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
+        if (isBlank(request.token()) || request.token().length() > 200) {
+            return problem(HttpStatus.BAD_REQUEST, invalidResetLink());
+        }
+
+        String passwordError = passwordError(request.password());
+        if (passwordError != null) {
+            return problem(HttpStatus.BAD_REQUEST, passwordError);
+        }
+
+        if (!auth.resetPassword(request.token(), request.password())) {
+            return problem(HttpStatus.BAD_REQUEST, invalidResetLink());
+        }
+
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Yeni şifre kuralı (v1'deki MinLength(8), MaxLength(128)).
+     *
+     * @param password Şifre
+     * @return Hata metni; geçerliyse null
+     */
+    static String passwordError(String password) {
+        if (password == null || password.length() < 8 || password.length() > 128) {
+            return Lang.t("Şifre 8 ile 128 karakter arasında olmalı.", "The password must be between 8 and 128 characters.");
+        }
+
+        return null;
+    }
+
+    private static String invalidResetLink() {
+        return Lang.t("Bağlantı geçersiz veya süresi dolmuş. Yeni bir sıfırlama bağlantısı isteyin.",
+            "The link is invalid or has expired. Request a new reset link.");
+    }
+
+    /**
      * RFC 7807 hata yanıtı (v1'deki Problem() gibi).
      *
      * @param status HTTP durumu
@@ -149,5 +211,22 @@ public class AuthController {
      * @param refreshToken Ham refresh token
      */
     public record RefreshTokenRequest(String refreshToken) {
+    }
+
+    /**
+     * V1'deki ForgotPasswordRequest.
+     *
+     * @param email E-posta
+     */
+    public record ForgotPasswordRequest(String email) {
+    }
+
+    /**
+     * V1'deki ResetPasswordRequest; alan adları aynı (token, password).
+     *
+     * @param token E-postadaki bağlantının token'ı
+     * @param password Yeni şifre
+     */
+    public record ResetPasswordRequest(String token, String password) {
     }
 }

@@ -7,6 +7,19 @@ spring:
   datasource:
     hikari:
       maximum-pool-size: 5 # V1 zaten 10 bağlantı + Hangfire kullanıyor; Supabase bağlantı sınırı ortak.
+  mail:
+    # V1'deki Smtp:* değerleri (Gmail, 587 STARTTLS). Şifre Gmail uygulama şifresidir; app_settings'ten ya da .env'den gelir.
+    host: ${Smtp__Host:smtp.gmail.com}
+    port: ${Smtp__Port:587}
+    username: ${Smtp__Username:}
+    password: ${Smtp__Password:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: ${Smtp__EnableSsl:true}
+      # Saniye cinsinden ayarın sonuna "000" eklenerek milisaniyeye çevrilir (varsayılan 20 sn).
+      mail.smtp.connectiontimeout: ${Smtp__TimeoutSeconds:20}000
+      mail.smtp.timeout: ${Smtp__TimeoutSeconds:20}000
+      mail.smtp.writetimeout: ${Smtp__TimeoutSeconds:20}000
   rabbitmq:
     # Yeni ayarlar (v1'de RabbitMQ yok): RabbitMq__Host, RabbitMq__Port, RabbitMq__Username, RabbitMq__Password, RabbitMq__Enabled
     host: ${RabbitMq__Host:localhost}
@@ -39,6 +52,8 @@ management:
   health:
     rabbit:
       enabled: ${RabbitMq__Enabled:false} # RabbitMQ kapalıyken sağlık durumu DOWN görünmesin.
+    mail:
+      enabled: false # Sağlık kontrolü her seferinde SMTP'ye bağlanmasın; e-posta hatası uygulamayı DOWN göstermez.
 
 matchforecast:
   rabbitmq:
@@ -106,6 +121,13 @@ matchforecast:
     # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
     max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}
     lockout-minutes: ${Auth__LockoutMinutes:15}
+    # Şifre sıfırlama bağlantısı: e-postadaki adres (frontend) ve geçerlilik süresi (v1'deki Auth:PasswordResetUrl / PasswordResetTokenMinutes).
+    password-reset-url: ${Auth__PasswordResetUrl:http://localhost:4200/}
+    password-reset-token-minutes: ${Auth__PasswordResetTokenMinutes:30}
+  mail:
+    # Gönderen adres boşsa Smtp__Username kullanılır.
+    from-address: ${Smtp__FromAddress:}
+    from-name: ${Smtp__FromName:MatchForecast API}
   jobs:
     # V2'nin zamanlanmış işleri. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.
     enabled: ${JobsV2__Enabled:false}

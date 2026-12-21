@@ -68,6 +68,12 @@
             <artifactId>spring-boot-starter-quartz</artifactId>
         </dependency>
 
+        <!-- E-posta (şifre sıfırlama vb.); v1'deki SmtpEmailSender'ın karşılığı, aynı Smtp__* ayarları. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Testler: her starter'ın test eşi (JUnit, AssertJ, Mockito bunlarla gelir) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -3,19 +3,25 @@ package com.matchforecast.backendv2.web;
 import java.util.List;
 
 import com.matchforecast.backendv2.account.AccessResolver;
+import com.matchforecast.backendv2.account.AuthService;
 import com.matchforecast.backendv2.account.UserAccount;
 import com.matchforecast.backendv2.account.UserAccountRepository;
 import com.matchforecast.backendv2.security.V1JwtClaims;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Token sahibinin bilgileri.
  * /me token'dan okur (DB'ye gitmez); /me/access aynı kullanıcıyı Supabase'ten okur ve rolleri v1'in kuralıyla yeniden hesaplar.
+ * /me/password kendi şifresini değiştirir (v1'deki POST /api/me/password).
  */
 @RestController
 @RequestMapping("/api/v2")
@@ -23,14 +29,46 @@ public class MeController {
 
     private final UserAccountRepository users;
     private final AccessResolver access;
+    private final AuthService auth;
 
     /**
      * @param users Kullanıcı deposu
      * @param access Rol / yetki çözücü
+     * @param auth Şifre değiştirme
      */
-    public MeController(UserAccountRepository users, AccessResolver access) {
+    public MeController(UserAccountRepository users, AccessResolver access, AuthService auth) {
         this.users = users;
         this.access = access;
+        this.auth = auth;
+    }
+
+    /**
+     * Kendi şifresini değiştirir: diğer oturumlar kapanır, bu oturum için yeni token döner.
+     * Şifresi olan hesapta mevcut şifre gerekir; yalnızca Google ile giren hesap mevcut şifre olmadan şifre belirler.
+     * Hatalı mevcut şifre giriş kilidi sayacına eklenir ve IP başına istek sınırı uygulanır.
+     *
+     * @param jwt Doğrulanmış token
+     * @param request Mevcut ve yeni şifre
+     * @return Yeni token çifti ya da 400 ve hata metni
+     */
+    @PostMapping("/me/password")
+    public ResponseEntity<?> changePassword(@AuthenticationPrincipal Jwt jwt, @RequestBody ChangePasswordRequest request) {
+        String passwordError = AuthController.passwordError(request.newPassword());
+        if (passwordError == null && request.currentPassword() != null && request.currentPassword().length() > 128) {
+            passwordError = Lang.t("Mevcut şifre hatalı.", "The current password is incorrect.");
+        }
+
+        if (passwordError != null) {
+            return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, passwordError));
+        }
+
+        AuthService.PasswordChange result = auth.changePassword(Integer.parseInt(jwt.getSubject()), request.currentPassword(),
+            request.newPassword());
+        if (result.token() == null) {
+            return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, result.error()));
+        }
+
+        return ResponseEntity.ok(result.token());
     }
 
     /**
@@ -95,5 +133,14 @@ public class MeController {
      */
     public record AccessResponse(int id, String userName, String email, boolean active, boolean twoFactorEnabled,
                                  List<String> roles, List<String> permissions) {
+    }
+
+    /**
+     * V1'deki ChangePasswordRequest; alan adları aynı.
+     *
+     * @param currentPassword Mevcut şifre (şifresi olmayan hesapta boş)
+     * @param newPassword Yeni şifre
+     */
+    public record ChangePasswordRequest(String currentPassword, String newPassword) {
     }
 }
