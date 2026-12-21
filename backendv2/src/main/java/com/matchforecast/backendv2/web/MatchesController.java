@@ -1,5 +1,6 @@
 package com.matchforecast.backendv2.web;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -18,7 +19,9 @@ import com.matchforecast.backendv2.forecasts.ForecastSettlement;
 import com.matchforecast.backendv2.forecasts.ForecastViewer;
 import com.matchforecast.backendv2.forecasts.SquadValues;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
+import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.ApiFootballException;
+import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchData;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
@@ -26,6 +29,8 @@ import com.matchforecast.backendv2.matches.MatchDetails;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.matches.PlayerRatings;
+import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,6 +59,7 @@ public class MatchesController {
     public static final String ACCURACY_VIEW_PERMISSION = "accuracy.view";
 
     private static final Log LOG = LogFactory.getLog(MatchesController.class);
+    private static final Duration LINEUP_COACH_LEAD = Duration.ofMinutes(90);
 
     private final MatchProvider matches;
     private final RateLimitProperties rateLimit;
@@ -64,6 +70,8 @@ public class MatchesController {
     private final DailyMatchLimit dailyLimit;
     private final AiRateLimit aiRateLimit;
     private final MatchDataProvider matchData;
+    private final Coaches coaches;
+    private final CityDistances distances;
 
     /**
      * @param matches Maç sağlayıcı
@@ -75,10 +83,12 @@ public class MatchesController {
      * @param dailyLimit Kullanıcı başına günlük maç sınırı
      * @param aiRateLimit AI uçlarının hız sınırı
      * @param matchData Maç detay verileri (olaylar, istatistikler, puan durumu)
+     * @param coaches Teknik direktörler
+     * @param distances Şehirler arası mesafe (son maçlardaki yolculuk türü)
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
                              SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit,
-                             MatchDataProvider matchData) {
+                             MatchDataProvider matchData, Coaches coaches, CityDistances distances) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
@@ -88,6 +98,8 @@ public class MatchesController {
         this.dailyLimit = dailyLimit;
         this.aiRateLimit = aiRateLimit;
         this.matchData = matchData;
+        this.coaches = coaches;
+        this.distances = distances;
     }
 
     /**
@@ -225,6 +237,84 @@ public class MatchesController {
         }
 
         return ResponseEntity.ok(standings);
+    }
+
+    /**
+     * Canlı ya da bitmiş maçta oyuncu puanları; maç başlamadıysa ya da puan henüz yoksa 204.
+     * Önbellek: canlıda 3 dk, bitmişte 12 saat, puan yoksa 15 dk.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Puanlar, 204 veya 404
+     */
+    @GetMapping("/{id}/ratings")
+    public ResponseEntity<?> getPlayerRatings(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        }
+
+        PlayerRatings.MatchPlayerRatings ratings = matchData.playerRatings(match);
+
+        return ratings == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(ratings);
+    }
+
+    /**
+     * İki takımın teknik direktörü (maç başlığı tahminden bağımsız gösterir); bulunamazsa 204. AI çağrılmaz.
+     * Maça 90 dk kala ve sonrasında resmi 11'deki ad (maça özel), yoksa son maçın kadrosu ve teknik direktör kaydı.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Hocalar, 204 veya 404
+     */
+    @GetMapping("/{id}/coaches")
+    public ResponseEntity<?> getCoaches(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        }
+
+        // Resmi 11 bu süreden önce açıklanmaz; daha önce sorulmaz (boş cevap da API isteği harcar).
+        List<MatchData.TeamLineup> lineups = null;
+        if (!match.kickoff().isAfter(OffsetDateTime.now().plus(LINEUP_COACH_LEAD))) {
+            try {
+                lineups = matchData.lineups(id);
+            } catch (RuntimeException ex) {
+                LOG.warn("Lineups for the coaches of fixture " + id + " could not be loaded: " + ex.getMessage());
+            }
+        }
+
+        Coaches.MatchCoaches result = coaches.resolve(match, lineups);
+
+        return result == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(result);
+    }
+
+    /**
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç, yolculuk türü); takım numarası bilinmeyen maçta 204.
+     * Veri formla aynı istekten (takım başına önbellekli son maçlar); yolculuk türü şehirler arası mesafeden (Open-Meteo, 30 gün önbellek). AI çağrılmaz.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Son maçlar, 204 veya 404
+     */
+    @GetMapping("/{id}/recent-form")
+    public ResponseEntity<?> getRecentForm(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        } else if (match.homeTeamId() == null || match.awayTeamId() == null) {
+            return ResponseEntity.noContent().build();
+        }
+
+        List<MatchData.TeamRecentMatch> home = matchData.recentMatches(match.homeTeamId());
+        List<MatchData.TeamRecentMatch> away = matchData.recentMatches(match.awayTeamId());
+
+        return ResponseEntity.ok(new RecentForms.MatchRecentForm(
+            RecentForms.withTravel(RecentForms.before(match.homeTeam(), home, match.kickoff()), home, match.venueCity(), distances::distanceKm),
+            RecentForms.withTravel(RecentForms.before(match.awayTeam(), away, match.kickoff()), away, null, distances::distanceKm)));
     }
 
     /**

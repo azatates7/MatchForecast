@@ -160,6 +160,39 @@ public class ApiFootballClient {
     }
 
     /**
+     * Maçta oynayan oyuncuların puanları (fixtures/players?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public PlayerRatings.PlayersResponse players(int fixtureId) {
+        return get(PlayerRatings.PlayersResponse.class, "/fixtures/players?fixture={id}", String.valueOf(fixtureId));
+    }
+
+    /**
+     * Takımın sezon oyuncuları (players?team=&season=&page=; sayfalı).
+     *
+     * @param teamId Takım
+     * @param season Sezon
+     * @param page Sayfa (1'den)
+     * @return API-Football cevabı
+     */
+    public PlayerRatings.SquadPlayersResponse squadPlayers(int teamId, int season, int page) {
+        return get(PlayerRatings.SquadPlayersResponse.class, "/players?team={team}&season={season}&page={page}", String.valueOf(teamId),
+            String.valueOf(season), String.valueOf(page));
+    }
+
+    /**
+     * Takımda çalışmış teknik direktörler (coachs?team=).
+     *
+     * @param teamId Takım
+     * @return API-Football cevabı
+     */
+    public Coaches.CoachsResponse coachs(int teamId) {
+        return get(Coaches.CoachsResponse.class, "/coachs?team={team}", String.valueOf(teamId));
+    }
+
+    /**
      * Maçın bahis oranları (odds?fixture=).
      *
      * @param fixtureId Maç numarası

@@ -1,0 +1,9 @@
+{
+  "comment": "Elle düzeltmeler (ManualNames). coaches: API-Football'un kısalttığı ya da eski kayıt yüzünden açamadığı teknik direktör adı; yalnızca resmi 11'deki kısaltma 'short' ile aynıysa uygulanır (hoca değişince kendiliğinden devre dışı kalır). transfermarktId verilirse hoca adı Transfermarkt profiline, yoksa aramasına gider. teams: Transfermarkt'ta adı farklı (ya da reep eşleştirmesinde olmayan) kulüp; apiFootballId ya da names'ten biri eşleşirse logo bu kulübe gider. Adlar büyük-küçük harf, Türkçe harf, FC / SK gibi eklerden bağımsız karşılaştırılır. Değişiklik yeniden derleme / dağıtımla gelir.",
+  "coaches": [
+    { "team": "Çorum FK", "short": "B. Yılmaz", "name": "Burak Yılmaz", "transfermarktId": null }
+  ],
+  "teams": [
+    { "names": ["Amed", "Amedspor", "Amed SK"], "apiFootballId": null, "transfermarktId": 12382, "transfermarktName": "Amed SK" }
+  ]
+}

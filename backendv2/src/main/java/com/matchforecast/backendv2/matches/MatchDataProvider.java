@@ -1,7 +1,9 @@
 package com.matchforecast.backendv2.matches;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -35,6 +37,15 @@ public class MatchDataProvider {
     static final Duration FINISHED_LINEUP_TTL = Duration.ofHours(24);
     static final Duration EMPTY_FINISHED_LINEUP_TTL = Duration.ofHours(12);
     static final Duration STANDINGS_TTL = Duration.ofMinutes(15);
+    // Oyuncu puanları: canlıda 3 dk, puan yoksa 15 dk, bitmiş maçta 12 saat.
+    static final Duration LIVE_RATINGS_TTL = Duration.ofMinutes(3);
+    static final Duration EMPTY_RATINGS_TTL = Duration.ofMinutes(15);
+    // Oyuncu adları ve teknik direktör kaydı (v1 ile aynı süreler).
+    static final Duration PLAYER_NAMES_TTL = Duration.ofDays(7);
+    static final Duration EMPTY_PLAYER_NAMES_TTL = Duration.ofDays(1);
+    static final Duration COACH_TTL = Duration.ofDays(1);
+    static final int PLAYER_NAME_PAGES = 4;
+
     private static final Log LOG = LogFactory.getLog(MatchDataProvider.class);
 
     static final Duration ODDS_TTL = Duration.ofHours(1);
@@ -195,6 +206,140 @@ public class MatchDataProvider {
         }
 
         return statistics;
+    }
+
+    /**
+     * "Bulunamadı" ile "hiç sorulmadı" ayrılsın diye önbellekte sarmalanır.
+     *
+     * @param ratings Puanlar; yoksa null
+     */
+    record CachedRatings(PlayerRatings.MatchPlayerRatings ratings) {
+    }
+
+    /**
+     * Canlı ya da bitmiş maçta oyuncu puanları; başlamamış maçta ya da puan yoksa null.
+     * Sıra ve diziliş resmi 11'den gelir (alınamazsa mevkiye göre); kısaltılmış adlar takımın sezon kadrosundan açılır; değişiklik ve atılma işaretleri maç olaylarından eklenir. Bu yardımcı adımlardan biri başarısız olursa puanlar onsuz döner.
+     *
+     * @param match Maç
+     * @return Puanlar
+     */
+    public PlayerRatings.MatchPlayerRatings playerRatings(MatchSummary match) {
+        boolean live = MatchStatus.isLive(match.status());
+        if (!live && !MatchStatus.isFinished(match.status())) {
+            return null;
+        }
+
+        String key = "ratings:" + match.id();
+        Optional<CachedRatings> cached = cache.get(key, CachedRatings.class);
+        if (cached.isPresent()) {
+            return cached.get().ratings();
+        }
+
+        PlayerRatings.PlayersResponse response = client.players(match.id());
+        List<TeamLineup> lineups = List.of();
+        try {
+            lineups = lineups(match.id());
+        } catch (RuntimeException ex) {
+            LOG.warn("Lineups for fixture " + match.id() + " could not be loaded; ratings are ordered by position: " + ex.getMessage());
+        }
+
+        PlayerRatings.MatchPlayerRatings ratings = PlayerRatings.parse(response, match, lineups);
+        if (ratings != null && match.season() != null) {
+            ratings = new PlayerRatings.MatchPlayerRatings(fullNames(ratings.home(), match.homeTeamId(), match.season()),
+                fullNames(ratings.away(), match.awayTeamId(), match.season()), ratings.homeFormation(), ratings.awayFormation());
+        }
+
+        if (ratings != null) {
+            try {
+                ratings = PlayerRatings.applyEvents(ratings, events(match));
+            } catch (RuntimeException ex) {
+                LOG.warn("Events for fixture " + match.id() + " could not be loaded; substitution marks are skipped: " + ex.getMessage());
+            }
+        }
+
+        Duration ttl;
+        if (live) {
+            ttl = LIVE_RATINGS_TTL;
+        } else {
+            ttl = ratings == null ? EMPTY_RATINGS_TTL : FINISHED_EVENTS_TTL;
+        }
+
+        cache.set(key, new CachedRatings(ratings), ttl);
+
+        return ratings;
+    }
+
+    private List<PlayerRatings.PlayerRating> fullNames(List<PlayerRatings.PlayerRating> players, Integer teamId, int season) {
+        if (teamId == null || players.stream().noneMatch(player -> player.playerId() != null)) {
+            return players;
+        }
+
+        try {
+            return PlayerRatings.withFullNames(players, playerNames(teamId, season));
+        } catch (RuntimeException ex) {
+            LOG.warn("Player names for team " + teamId + " could not be loaded; abbreviated names are kept: " + ex.getMessage());
+
+            return players;
+        }
+    }
+
+    /**
+     * Takımın sezon oyuncularının açılmış adları (en çok 4 sayfa); 7 gün önbellek, boşsa 1 gün.
+     *
+     * @param teamId Takım
+     * @param season Sezon
+     * @return Numara → ad
+     */
+    public Map<Integer, String> playerNames(int teamId, int season) {
+        String key = "player-names:" + teamId + ":" + season;
+        Optional<PlayerName[]> cached = cache.get(key, PlayerName[].class);
+        if (cached.isPresent()) {
+            Map<Integer, String> names = new LinkedHashMap<>();
+            Stream.of(cached.get()).forEach(name -> names.put(name.id(), name.name()));
+
+            return names;
+        }
+
+        Map<Integer, String> names = new LinkedHashMap<>();
+        for (int page = 1; page <= PLAYER_NAME_PAGES; page++) {
+            PlayerRatings.SquadPlayersResponse response = client.squadPlayers(teamId, season, page);
+            PlayerRatings.playerNames(response).forEach(names::putIfAbsent);
+            int total = response.paging() == null || response.paging().total() == null ? 1 : response.paging().total();
+            if (page >= total) {
+                break;
+            }
+        }
+
+        cache.set(key, names.entrySet().stream().map(entry -> new PlayerName(entry.getKey(), entry.getValue())).toArray(PlayerName[]::new),
+            names.isEmpty() ? EMPTY_PLAYER_NAMES_TTL : PLAYER_NAMES_TTL);
+
+        return names;
+    }
+
+    /**
+     * @param id Oyuncu numarası
+     * @param name Açılmış ad
+     */
+    record PlayerName(int id, String name) {
+    }
+
+    /**
+     * Takımın teknik direktör kaydı (şu anki hoca, göreve başlama günü, ayrılanlar); 1 gün önbellek.
+     *
+     * @param teamId Takım
+     * @return Kayıt
+     */
+    public Coaches.CoachRecord coachRecord(int teamId) {
+        String key = "coach:" + teamId;
+        Optional<Coaches.CoachRecord> cached = cache.get(key, Coaches.CoachRecord.class);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+
+        Coaches.CoachRecord record = Coaches.parseRecord(client.coachs(teamId), teamId);
+        cache.set(key, record, COACH_TTL);
+
+        return record;
     }
 
     /**
