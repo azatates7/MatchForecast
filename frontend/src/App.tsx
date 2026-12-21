@@ -640,14 +640,14 @@ export default function App() {
             Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
-          {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. */}
-          {!showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
+          {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. İki adımlı doğrulama kurulana kadar Canlı / favori / bildirim de gizli (yönetici kısıtlı modda). */}
+          {!me?.twoFactorRequired && !showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
               title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
               <i aria-hidden="true" />{t('top.live', { n: liveCount })}
             </button>
           )}
-          {!showAdmin && !showAccount && !restricted && favoritesCount > 0 && (
+          {!me?.twoFactorRequired && !showAdmin && !showAccount && !restricted && favoritesCount > 0 && (
             <button type="button" className={`top-chip fav-chip${favoritesFilter ? ' is-active' : ''}`} aria-pressed={favoritesFilter}
               title={t('top.favoritesHint')} onClick={() => {
                 setOnlyFavorites(!favoritesFilter)
@@ -657,7 +657,7 @@ export default function App() {
             </button>
           )}
           {/* Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). */}
-          {me && !restricted && !showAdmin && (
+          {me && !me.twoFactorRequired && !restricted && !showAdmin && (
             <NotifySettings favoriteIds={favoriteMatches} onOpenMatch={selectMatch}
               onRemoveFavorite={id => { if (favoriteMatches.has(id)) toggleFavoriteMatch(id) }} />
           )}

@@ -136,6 +136,21 @@ public class InjuriesAndRecentLineupsTests
     }
 
     [Fact]
+    public void Bench_PrefersLatestMatchSquad_OverOlderFrequentPlayers()
+    {
+        // 20 ve 21 eski iki maçta yedekte; 22 yalnızca en son maçta kadroda (örn. geçen maç sonradan oyuna giren). Yedek sayısı 2: 22 dışarıda kalmamalı.
+        TeamLineup[] recent =
+        [
+            Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Substitutes = [P(22, SquadPlayer.Attacker), P(20, SquadPlayer.Defender)] },
+            Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Substitutes = [P(20, SquadPlayer.Defender), P(21, SquadPlayer.Midfielder)] },
+            Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Substitutes = [P(20, SquadPlayer.Defender), P(21, SquadPlayer.Midfielder)] },
+        ];
+        var xi = Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Kind = TeamLineup.Probable };
+
+        Assert.Equal([20, 22], RecentLineups.Bench(xi, recent, []).Select(p => p.PlayerId!.Value));
+    }
+
+    [Fact]
     public void IncludesRuledOut_IsTrueOnlyForProbableXiWithACertainAbsentee()
     {
         var probable = Xi(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) with { Kind = TeamLineup.Probable };

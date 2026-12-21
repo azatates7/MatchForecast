@@ -8,7 +8,7 @@ namespace MatchForecast.Api.Services.Absences;
  * - Bu maçta kesin eksik (cezalı, sakat, kadroda yok) olan oyuncunun yerine, önceki maçların 11'lerinde aynı mevkide en çok başlamış (eşitlikte daha yeni maçtaki) ve eksik olmayan oyuncu konur.
  * - Yerine aynı mevkiden kimse bulunamazsa 11 oluşturulmaz (eksik / yanlış 11 göstermektense hiç göstermemek).
  * Şüpheli (Doubtful) oyuncu 11'de kalır: oynama ihtimali var.
- * Muhtemel yedekler (Bench): son maçların maç kadrolarında (ilk 11 + yedek) en çok yer alan, muhtemel 11'de olmayan ve kesin eksik olmayan oyuncular; sayı son maçlardaki en büyük yedek sayısı kadardır (en fazla 12).
+ * Muhtemel yedekler (Bench): önce son maçın kadrosundakiler, sonra son maçların maç kadrolarında (ilk 11 + yedek) en çok yer alan, muhtemel 11'de olmayan ve kesin eksik olmayan oyuncular; sayı son maçlardaki en büyük yedek sayısı kadardır (en fazla 12).
  */
 public static class RecentLineups
 {
@@ -74,7 +74,9 @@ public static class RecentLineups
             .SelectMany((l, i) => l.Players.Concat(l.Substitutes ?? []).Select(p => (Player: p, Order: i)))
             .Where(x => !InXi(x.Player) && !ruledOut.Any(a => Same(a, x.Player)))
             .GroupBy(x => Key(x.Player))
-            .OrderByDescending(g => g.Count())
+            // En son maçın kadrosundaki oyuncular önce (kısa süre önce oyuna girenler de dahil); eski maçlarda sık görünen ama son maçta kadroda olmayanlar sonra.
+            .OrderBy(g => g.Any(x => x.Order == 0) ? 0 : 1)
+            .ThenByDescending(g => g.Count())
             .ThenBy(g => g.Min(x => x.Order))
             .Take(size)
             .Select(g => g.OrderBy(x => x.Order).First().Player)

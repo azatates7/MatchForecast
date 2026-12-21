@@ -21,20 +21,20 @@
           Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
         -->
         <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
-        @if (!showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
+        @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
           <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"
             [title]="i18n.t('top.liveHint')" (click)="toggleLiveShortcut()">
             <i aria-hidden="true"></i>{{ i18n.t('top.live', { n: liveCount() }) }}
           </button>
         }
-        @if (!showAdmin() && !showAccount() && !restricted() && favoritesCount() > 0) {
+        @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && !restricted() && favoritesCount() > 0) {
           <button type="button" class="top-chip fav-chip" [class.is-active]="favoritesFilter()" [attr.aria-pressed]="favoritesFilter()"
             [title]="i18n.t('top.favoritesHint')" (click)="toggleFavoritesShortcut()">
             <b aria-hidden="true">★</b>{{ favoritesCount() }}<span class="top-chip-label">{{ i18n.t('top.favorites') }}</span>
           </button>
         }
         <!-- Bildirim tercihleri yalnızca üyelere (misafirde favori / bildirim yok). -->
-        @if (me() && !restricted() && !showAdmin()) {
+        @if (me() && !me()?.twoFactorRequired && !restricted() && !showAdmin()) {
           <app-notify-settings [favoriteIds]="favoriteMatches()" (openMatchId)="selectMatch($event)" (removeFavorite)="unfavorite($event)" />
         }
         <!--
