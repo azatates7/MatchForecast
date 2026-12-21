@@ -1,13 +1,18 @@
 package com.matchforecast.backendv2.forecasts;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.matchforecast.backendv2.forecasts.ForecastSettlement.Result;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement.StoredForecast;
+import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -30,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ForecastReader {
 
     private static final Log LOG = LogFactory.getLog(ForecastReader.class);
+    private static final String POSTPONED = "PST";
 
     private final StringRedisTemplate redis;
     private final JdbcClient jdbc;
@@ -117,6 +123,111 @@ public class ForecastReader {
                 return Optional.empty();
             }
         });
+    }
+
+    /**
+     * Geçmiş günün maç listesi: o gün (İstanbul) başlayan ve tahmini kayıtlı maçlar, başlama saatine göre; v1'deki AnalyzedOnDayAsync.
+     * Maç bilgisi kayıttaki tahminin "match" alanından (üretim anındaki hali); skor ve durum match_results'tan. Sonucu henüz yazılmamış ya da ertelenmiş ("PST") maçta güncel hali current'tan istenir, alınamazsa kayıttaki hali kalır.
+     *
+     * @param day Gün
+     * @param current Maçın güncel hali (fikstür önbelleği); yoksa boş
+     * @return Maçlar
+     */
+    public List<MatchSummary> analyzedOnDay(LocalDate day, Function<Integer, Optional<MatchSummary>> current) {
+        OffsetDateTime from = day.atStartOfDay(MatchProvider.ISTANBUL).toOffsetDateTime();
+        List<String> rows = jdbc.sql("""
+                select result_json::text from matchforecast.forecasts
+                where kickoff >= :from and kickoff < :to
+                order by kickoff
+                """)
+            .param("from", from)
+            .param("to", day.plusDays(1).atStartOfDay(MatchProvider.ISTANBUL).toOffsetDateTime())
+            .query(String.class)
+            .list();
+
+        List<MatchSummary> saved = new ArrayList<>();
+        for (String row : rows) {
+            MatchSummary match = savedMatch(row);
+            if (match != null) {
+                saved.add(match);
+            }
+        }
+
+        Map<Integer, SettledResult> results = new HashMap<>();
+        if (!saved.isEmpty()) {
+            jdbc.sql("""
+                    select fixture_id, status, home_goals, away_goals, half_time_home_goals, half_time_away_goals
+                    from matchforecast.match_results where fixture_id in (:ids)
+                    """)
+                .param("ids", saved.stream().map(MatchSummary::id).toList())
+                .query((rs, rowNum) -> new SettledResult(rs.getInt("fixture_id"), rs.getString("status"), (Integer) rs.getObject("home_goals"),
+                    (Integer) rs.getObject("away_goals"), (Integer) rs.getObject("half_time_home_goals"), (Integer) rs.getObject("half_time_away_goals")))
+                .list()
+                .forEach(result -> results.put(result.fixtureId(), result));
+        }
+
+        List<MatchSummary> list = new ArrayList<>();
+        for (MatchSummary match : saved) {
+            SettledResult result = results.get(match.id());
+            if (result != null && !POSTPONED.equalsIgnoreCase(result.status())) {
+                list.add(withResult(match, result));
+            } else {
+                MatchSummary fresh;
+                try {
+                    fresh = current.apply(match.id()).orElse(match);
+                } catch (RuntimeException ex) {
+                    fresh = match;
+                }
+
+                list.add(fresh);
+            }
+        }
+
+        return list;
+    }
+
+    /**
+     * @param fixtureId Maç
+     * @param status Durum (FT / AET / PEN / PST ...)
+     * @param homeGoals Ev sahibi golü
+     * @param awayGoals Deplasman golü
+     * @param halfTimeHome İlk yarı ev sahibi
+     * @param halfTimeAway İlk yarı deplasman
+     */
+    record SettledResult(int fixtureId, String status, Integer homeGoals, Integer awayGoals, Integer halfTimeHome, Integer halfTimeAway) {
+    }
+
+    static MatchSummary withResult(MatchSummary m, SettledResult r) {
+        return new MatchSummary(m.id(), m.kickoff(), m.league(), m.country(), m.homeTeam(), m.awayTeam(), r.status(), null, null, m.referee(),
+            r.homeGoals(), r.awayGoals(), m.homeTeamId(), m.awayTeamId(), r.halfTimeHome(), r.halfTimeAway(), m.venueName(), m.venueCity(),
+            m.refereeCountry(), m.leagueId(), m.season(), m.round());
+    }
+
+    /**
+     * @param resultJson Kayıtlı tahmin
+     * @return Tahminin "match" alanı; okunamazsa null
+     */
+    MatchSummary savedMatch(String resultJson) {
+        try {
+            Map<?, ?> root = json.readValue(resultJson, Map.class);
+            Object match = root.get("match");
+            if (match == null) {
+                return null;
+            }
+
+            MatchSummary summary = json.convertValue(match, MatchSummary.class);
+
+            return summary.kickoff() == null ? null
+                : withKickoff(summary, summary.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime());
+        } catch (JacksonException | IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static MatchSummary withKickoff(MatchSummary m, OffsetDateTime kickoff) {
+        return new MatchSummary(m.id(), kickoff, m.league(), m.country(), m.homeTeam(), m.awayTeam(), m.status(), m.elapsed(), m.elapsedExtra(),
+            m.referee(), m.homeGoals(), m.awayGoals(), m.homeTeamId(), m.awayTeamId(), m.halftimeHome(), m.halftimeAway(), m.venueName(), m.venueCity(),
+            m.refereeCountry(), m.leagueId(), m.season(), m.round());
     }
 
     /**

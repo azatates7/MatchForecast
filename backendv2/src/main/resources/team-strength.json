@@ -1,0 +1,1050 @@
+{
+  "strongTeams": [
+    {
+      "country": "Turkey",
+      "teams": [
+        "Galatasaray",
+        "Fenerbahçe",
+        "Beşiktaş",
+        "Trabzonspor"
+      ]
+    },
+    {
+      "country": "England",
+      "teams": [
+        "Manchester City",
+        "Manchester United",
+        "Arsenal",
+        "Liverpool",
+        "Chelsea"
+      ]
+    },
+    {
+      "country": "Spain",
+      "teams": [
+        "Barcelona",
+        "Real Madrid",
+        "Atletico Madrid"
+      ]
+    },
+    {
+      "country": "Italy",
+      "teams": [
+        "AS Roma",
+        "Inter",
+        "AC Milan",
+        "Juventus",
+        "Napoli"
+      ]
+    },
+    {
+      "country": "Portugal",
+      "teams": [
+        "FC Porto",
+        "Benfica",
+        "SC Braga",
+        "Sporting CP"
+      ]
+    },
+    {
+      "country": "Germany",
+      "teams": [
+        "Bayern München",
+        "Borussia Dortmund",
+        "Bayer Leverkusen",
+        "RB Leipzig"
+      ]
+    },
+    {
+      "country": "France",
+      "teams": [
+        "Paris Saint Germain",
+        "Marseille",
+        "Monaco",
+        "Lyon"
+      ]
+    },
+    {
+      "country": "Netherlands",
+      "teams": [
+        "Ajax",
+        "PSV Eindhoven",
+        "Feyenoord",
+        "AZ Alkmaar"
+      ]
+    }
+  ],
+  "uefaClubRanking": {
+    "source": "UEFA kulüp katsayısı (beş sezonluk), 2025/26 sonu; comp.uefa.com",
+    "clubs": [
+      {
+        "rank": 1,
+        "name": "Bayern München",
+        "country": "GER",
+        "aliases": [
+          "Bayern Munich"
+        ]
+      },
+      {
+        "rank": 2,
+        "name": "Real Madrid",
+        "country": "ESP"
+      },
+      {
+        "rank": 3,
+        "name": "Paris",
+        "country": "FRA",
+        "aliases": [
+          "Paris Saint Germain"
+        ]
+      },
+      {
+        "rank": 4,
+        "name": "Liverpool",
+        "country": "ENG"
+      },
+      {
+        "rank": 5,
+        "name": "Inter",
+        "country": "ITA",
+        "aliases": [
+          "Inter Milan",
+          "Internazionale"
+        ]
+      },
+      {
+        "rank": 6,
+        "name": "Man City",
+        "country": "ENG",
+        "aliases": [
+          "Manchester City"
+        ]
+      },
+      {
+        "rank": 7,
+        "name": "Arsenal",
+        "country": "ENG"
+      },
+      {
+        "rank": 8,
+        "name": "Barcelona",
+        "country": "ESP"
+      },
+      {
+        "rank": 9,
+        "name": "Leverkusen",
+        "country": "GER",
+        "aliases": [
+          "Bayer Leverkusen"
+        ]
+      },
+      {
+        "rank": 10,
+        "name": "Atletico",
+        "country": "ESP",
+        "aliases": [
+          "Atletico Madrid"
+        ]
+      },
+      {
+        "rank": 11,
+        "name": "B. Dortmund",
+        "country": "GER",
+        "aliases": [
+          "Borussia Dortmund"
+        ]
+      },
+      {
+        "rank": 12,
+        "name": "Chelsea",
+        "country": "ENG"
+      },
+      {
+        "rank": 13,
+        "name": "Roma",
+        "country": "ITA",
+        "aliases": [
+          "AS Roma"
+        ]
+      },
+      {
+        "rank": 14,
+        "name": "Benfica",
+        "country": "POR"
+      },
+      {
+        "rank": 15,
+        "name": "Sporting CP",
+        "country": "POR",
+        "aliases": [
+          "Sporting Lisbon"
+        ]
+      },
+      {
+        "rank": 16,
+        "name": "Atalanta",
+        "country": "ITA"
+      },
+      {
+        "rank": 17,
+        "name": "Aston Villa",
+        "country": "ENG"
+      },
+      {
+        "rank": 18,
+        "name": "Frankfurt",
+        "country": "GER",
+        "aliases": [
+          "Eintracht Frankfurt"
+        ]
+      },
+      {
+        "rank": 19,
+        "name": "Tottenham",
+        "country": "ENG"
+      },
+      {
+        "rank": 20,
+        "name": "Porto",
+        "country": "POR",
+        "aliases": [
+          "FC Porto"
+        ]
+      },
+      {
+        "rank": 21,
+        "name": "Man Utd",
+        "country": "ENG",
+        "aliases": [
+          "Manchester United"
+        ]
+      },
+      {
+        "rank": 22,
+        "name": "Fiorentina",
+        "country": "ITA"
+      },
+      {
+        "rank": 23,
+        "name": "Club Brugge",
+        "country": "BEL"
+      },
+      {
+        "rank": 24,
+        "name": "Real Betis",
+        "country": "ESP"
+      },
+      {
+        "rank": 25,
+        "name": "Juventus",
+        "country": "ITA"
+      },
+      {
+        "rank": 26,
+        "name": "PSV",
+        "country": "NED",
+        "aliases": [
+          "PSV Eindhoven"
+        ]
+      },
+      {
+        "rank": 27,
+        "name": "Feyenoord",
+        "country": "NED"
+      },
+      {
+        "rank": 28,
+        "name": "West Ham",
+        "country": "ENG"
+      },
+      {
+        "rank": 29,
+        "name": "Lille",
+        "country": "FRA"
+      },
+      {
+        "rank": 30,
+        "name": "Milan",
+        "country": "ITA",
+        "aliases": [
+          "AC Milan"
+        ]
+      },
+      {
+        "rank": 31,
+        "name": "Lyon",
+        "country": "FRA",
+        "aliases": [
+          "Olympique Lyonnais"
+        ]
+      },
+      {
+        "rank": 32,
+        "name": "Bodø/Glimt",
+        "country": "NOR",
+        "aliases": [
+          "Bodo/Glimt"
+        ]
+      },
+      {
+        "rank": 33,
+        "name": "Braga",
+        "country": "POR",
+        "aliases": [
+          "SC Braga"
+        ]
+      },
+      {
+        "rank": 34,
+        "name": "Napoli",
+        "country": "ITA"
+      },
+      {
+        "rank": 35,
+        "name": "AZ Alkmaar",
+        "country": "NED"
+      },
+      {
+        "rank": 36,
+        "name": "Olympiacos",
+        "country": "GRE",
+        "aliases": [
+          "Olympiakos Piraeus",
+          "Olympiacos Piraeus"
+        ]
+      },
+      {
+        "rank": 37,
+        "name": "Leipzig",
+        "country": "GER",
+        "aliases": [
+          "RB Leipzig"
+        ]
+      },
+      {
+        "rank": 38,
+        "name": "Rangers",
+        "country": "SCO"
+      },
+      {
+        "rank": 39,
+        "name": "Villarreal",
+        "country": "ESP"
+      },
+      {
+        "rank": 40,
+        "name": "Lazio",
+        "country": "ITA"
+      },
+      {
+        "rank": 41,
+        "name": "Ajax",
+        "country": "NED"
+      },
+      {
+        "rank": 42,
+        "name": "Fenerbahçe",
+        "country": "TUR"
+      },
+      {
+        "rank": 43,
+        "name": "Real Sociedad",
+        "country": "ESP"
+      },
+      {
+        "rank": 44,
+        "name": "Freiburg",
+        "country": "GER"
+      },
+      {
+        "rank": 45,
+        "name": "Shakhtar",
+        "country": "UKR",
+        "aliases": [
+          "Shakhtar Donetsk"
+        ]
+      },
+      {
+        "rank": 46,
+        "name": "Monaco",
+        "country": "FRA"
+      },
+      {
+        "rank": 47,
+        "name": "Copenhagen",
+        "country": "DEN",
+        "aliases": [
+          "FC Copenhagen",
+          "København"
+        ]
+      },
+      {
+        "rank": 48,
+        "name": "Marseille",
+        "country": "FRA",
+        "aliases": [
+          "Olympique Marseille"
+        ]
+      },
+      {
+        "rank": 49,
+        "name": "Galatasaray",
+        "country": "TUR"
+      },
+      {
+        "rank": 50,
+        "name": "Ferencváros",
+        "country": "HUN",
+        "aliases": [
+          "Ferencvarosi TC"
+        ]
+      },
+      {
+        "rank": 51,
+        "name": "Viktoria Plzeň",
+        "country": "CZE"
+      },
+      {
+        "rank": 52,
+        "name": "Midtjylland",
+        "country": "DEN",
+        "aliases": [
+          "FC Midtjylland"
+        ]
+      },
+      {
+        "rank": 53,
+        "name": "PAOK",
+        "country": "GRE"
+      },
+      {
+        "rank": 54,
+        "name": "Union SG",
+        "country": "BEL",
+        "aliases": [
+          "Union St. Gilloise",
+          "Royale Union Saint-Gilloise"
+        ]
+      },
+      {
+        "rank": 55,
+        "name": "Crvena Zvezda",
+        "country": "SRB",
+        "aliases": [
+          "FK Crvena Zvezda",
+          "Red Star Belgrade"
+        ]
+      },
+      {
+        "rank": 56,
+        "name": "GNK Dinamo",
+        "country": "CRO",
+        "aliases": [
+          "Dinamo Zagreb"
+        ]
+      },
+      {
+        "rank": 57,
+        "name": "Salzburg",
+        "country": "AUT",
+        "aliases": [
+          "Red Bull Salzburg"
+        ]
+      },
+      {
+        "rank": 58,
+        "name": "Celtic",
+        "country": "SCO"
+      },
+      {
+        "rank": 59,
+        "name": "Slavia Praha",
+        "country": "CZE"
+      },
+      {
+        "rank": 60,
+        "name": "Qarabağ",
+        "country": "AZE"
+      },
+      {
+        "rank": 61,
+        "name": "Gent",
+        "country": "BEL",
+        "aliases": [
+          "KAA Gent"
+        ]
+      },
+      {
+        "rank": 62,
+        "name": "Sevilla",
+        "country": "ESP"
+      },
+      {
+        "rank": 63,
+        "name": "Athletic Club",
+        "country": "ESP"
+      },
+      {
+        "rank": 64,
+        "name": "Sparta Praha",
+        "country": "CZE"
+      },
+      {
+        "rank": 65,
+        "name": "Slovan Bratislava",
+        "country": "SVK"
+      },
+      {
+        "rank": 66,
+        "name": "Rennes",
+        "country": "FRA"
+      },
+      {
+        "rank": 67,
+        "name": "Basel",
+        "country": "SUI",
+        "aliases": [
+          "FC Basel 1893"
+        ]
+      },
+      {
+        "rank": 68,
+        "name": "Legia Warszawa",
+        "country": "POL"
+      },
+      {
+        "rank": 69,
+        "name": "Maccabi Tel-Aviv",
+        "country": "ISR"
+      },
+      {
+        "rank": 70,
+        "name": "Djurgården",
+        "country": "SWE",
+        "aliases": [
+          "Djurgardens IF"
+        ]
+      },
+      {
+        "rank": 71,
+        "name": "Bologna",
+        "country": "ITA"
+      },
+      {
+        "rank": 72,
+        "name": "Anderlecht",
+        "country": "BEL"
+      },
+      {
+        "rank": 73,
+        "name": "Newcastle",
+        "country": "ENG"
+      },
+      {
+        "rank": 74,
+        "name": "Rapid",
+        "country": "AUT",
+        "aliases": [
+          "Rapid Vienna",
+          "SK Rapid Wien"
+        ]
+      },
+      {
+        "rank": 75,
+        "name": "Young Boys",
+        "country": "SUI"
+      },
+      {
+        "rank": 76,
+        "name": "Panathinaikos",
+        "country": "GRE"
+      },
+      {
+        "rank": 77,
+        "name": "Genk",
+        "country": "BEL",
+        "aliases": [
+          "KRC Genk",
+          "Racing Genk"
+        ]
+      },
+      {
+        "rank": 78,
+        "name": "Ludogorets",
+        "country": "BUL",
+        "aliases": [
+          "Ludogorets Razgrad"
+        ]
+      },
+      {
+        "rank": 79,
+        "name": "Sturm Graz",
+        "country": "AUT"
+      },
+      {
+        "rank": 80,
+        "name": "Stuttgart",
+        "country": "GER",
+        "aliases": [
+          "VfB Stuttgart"
+        ]
+      },
+      {
+        "rank": 81,
+        "name": "Lech Poznań",
+        "country": "POL"
+      },
+      {
+        "rank": 82,
+        "name": "FCSB",
+        "country": "ROU"
+      },
+      {
+        "rank": 83,
+        "name": "Pafos",
+        "country": "CYP",
+        "aliases": [
+          "Pafos FC"
+        ]
+      },
+      {
+        "rank": 84,
+        "name": "AEK Athens",
+        "country": "GRE"
+      },
+      {
+        "rank": 85,
+        "name": "Nottingham Forest",
+        "country": "ENG"
+      },
+      {
+        "rank": 86,
+        "name": "Crystal Palace",
+        "country": "ENG"
+      },
+      {
+        "rank": 87,
+        "name": "Brighton",
+        "country": "ENG"
+      },
+      {
+        "rank": 88,
+        "name": "Leicester",
+        "country": "ENG"
+      },
+      {
+        "rank": 89,
+        "name": "Celje",
+        "country": "SVN",
+        "aliases": [
+          "NK Celje"
+        ]
+      },
+      {
+        "rank": 90,
+        "name": "Union Berlin",
+        "country": "GER"
+      },
+      {
+        "rank": 91,
+        "name": "Raków",
+        "country": "POL",
+        "aliases": [
+          "Rakow Czestochowa"
+        ]
+      },
+      {
+        "rank": 92,
+        "name": "Rayo Vallecano",
+        "country": "ESP"
+      },
+      {
+        "rank": 93,
+        "name": "Jagiellonia",
+        "country": "POL",
+        "aliases": [
+          "Jagiellonia Bialystok"
+        ]
+      },
+      {
+        "rank": 94,
+        "name": "Partizan",
+        "country": "SRB",
+        "aliases": [
+          "FK Partizan"
+        ]
+      },
+      {
+        "rank": 95,
+        "name": "Molde",
+        "country": "NOR",
+        "aliases": [
+          "Molde FK"
+        ]
+      },
+      {
+        "rank": 96,
+        "name": "Strasbourg",
+        "country": "FRA"
+      },
+      {
+        "rank": 97,
+        "name": "Omonia",
+        "country": "CYP",
+        "aliases": [
+          "Omonia Nicosia"
+        ]
+      },
+      {
+        "rank": 98,
+        "name": "Lugano",
+        "country": "SUI",
+        "aliases": [
+          "FC Lugano"
+        ]
+      },
+      {
+        "rank": 99,
+        "name": "LASK",
+        "country": "AUT",
+        "aliases": [
+          "LASK Linz"
+        ]
+      },
+      {
+        "rank": 100,
+        "name": "AEK Larnaca",
+        "country": "CYP"
+      },
+      {
+        "rank": 101,
+        "name": "Nice",
+        "country": "FRA"
+      },
+      {
+        "rank": 102,
+        "name": "Sheriff",
+        "country": "MDA",
+        "aliases": [
+          "Sheriff Tiraspol"
+        ]
+      },
+      {
+        "rank": 103,
+        "name": "Başakşehir",
+        "country": "TUR",
+        "aliases": [
+          "Istanbul Basaksehir"
+        ]
+      },
+      {
+        "rank": 104,
+        "name": "Celta",
+        "country": "ESP",
+        "aliases": [
+          "Celta Vigo"
+        ]
+      },
+      {
+        "rank": 105,
+        "name": "Girona",
+        "country": "ESP"
+      },
+      {
+        "rank": 106,
+        "name": "Osasuna",
+        "country": "ESP"
+      },
+      {
+        "rank": 107,
+        "name": "Shamrock Rovers",
+        "country": "IRL"
+      },
+      {
+        "rank": 108,
+        "name": "Vitória SC",
+        "country": "POR",
+        "aliases": [
+          "Vitoria Guimaraes",
+          "Vitória Guimarães"
+        ]
+      },
+      {
+        "rank": 109,
+        "name": "Rijeka",
+        "country": "CRO",
+        "aliases": [
+          "HNK Rijeka"
+        ]
+      },
+      {
+        "rank": 110,
+        "name": "Mainz",
+        "country": "GER",
+        "aliases": [
+          "FSV Mainz 05",
+          "Mainz 05"
+        ]
+      },
+      {
+        "rank": 111,
+        "name": "Heidenheim",
+        "country": "GER"
+      },
+      {
+        "rank": 112,
+        "name": "Hoffenheim",
+        "country": "GER"
+      },
+      {
+        "rank": 113,
+        "name": "Köln",
+        "country": "GER",
+        "aliases": [
+          "1. FC Köln",
+          "FC Koln"
+        ]
+      },
+      {
+        "rank": 114,
+        "name": "Wolfsburg",
+        "country": "GER",
+        "aliases": [
+          "VfL Wolfsburg"
+        ]
+      },
+      {
+        "rank": 115,
+        "name": "Olimpija",
+        "country": "SVN",
+        "aliases": [
+          "Olimpija Ljubljana"
+        ]
+      },
+      {
+        "rank": 116,
+        "name": "Dynamo Kyiv",
+        "country": "UKR"
+      },
+      {
+        "rank": 117,
+        "name": "CFR Cluj",
+        "country": "ROU"
+      },
+      {
+        "rank": 118,
+        "name": "Maccabi Haifa",
+        "country": "ISR"
+      },
+      {
+        "rank": 119,
+        "name": "Brest",
+        "country": "FRA",
+        "aliases": [
+          "Stade Brestois 29"
+        ]
+      },
+      {
+        "rank": 120,
+        "name": "Lens",
+        "country": "FRA"
+      },
+      {
+        "rank": 121,
+        "name": "Toulouse",
+        "country": "FRA"
+      },
+      {
+        "rank": 122,
+        "name": "Nantes",
+        "country": "FRA"
+      },
+      {
+        "rank": 123,
+        "name": "Beşiktaş",
+        "country": "TUR"
+      },
+      {
+        "rank": 124,
+        "name": "Malmö",
+        "country": "SWE",
+        "aliases": [
+          "Malmo FF"
+        ]
+      },
+      {
+        "rank": 125,
+        "name": "APOEL",
+        "country": "CYP",
+        "aliases": [
+          "APOEL Nicosia"
+        ]
+      },
+      {
+        "rank": 126,
+        "name": "Santa Clara",
+        "country": "POR"
+      },
+      {
+        "rank": 127,
+        "name": "Arouca",
+        "country": "POR"
+      },
+      {
+        "rank": 128,
+        "name": "Gil Vicente",
+        "country": "POR"
+      },
+      {
+        "rank": 129,
+        "name": "Paços Ferreira",
+        "country": "POR"
+      },
+      {
+        "rank": 130,
+        "name": "KuPS Kuopio",
+        "country": "FIN",
+        "aliases": [
+          "KuPS"
+        ]
+      },
+      {
+        "rank": 131,
+        "name": "HJK",
+        "country": "FIN",
+        "aliases": [
+          "HJK Helsinki"
+        ]
+      },
+      {
+        "rank": 132,
+        "name": "H. Beer-Sheva",
+        "country": "ISR",
+        "aliases": [
+          "Hapoel Beer Sheva"
+        ]
+      },
+      {
+        "rank": 133,
+        "name": "Drita",
+        "country": "KOS",
+        "aliases": [
+          "FC Drita"
+        ]
+      },
+      {
+        "rank": 134,
+        "name": "Go Ahead Eagles",
+        "country": "NED"
+      },
+      {
+        "rank": 135,
+        "name": "Utrecht",
+        "country": "NED"
+      },
+      {
+        "rank": 136,
+        "name": "Twente",
+        "country": "NED"
+      },
+      {
+        "rank": 137,
+        "name": "Vitesse",
+        "country": "NED"
+      },
+      {
+        "rank": 138,
+        "name": "Lincoln Red Imps",
+        "country": "GIB",
+        "aliases": [
+          "Lincoln Red Imps FC"
+        ]
+      },
+      {
+        "rank": 139,
+        "name": "Zrinjski",
+        "country": "BIH",
+        "aliases": [
+          "Zrinjski Mostar"
+        ]
+      },
+      {
+        "rank": 140,
+        "name": "Borac",
+        "country": "BIH",
+        "aliases": [
+          "Borac Banja Luka"
+        ]
+      },
+      {
+        "rank": 141,
+        "name": "Cercle Brugge",
+        "country": "BEL"
+      },
+      {
+        "rank": 142,
+        "name": "RFS",
+        "country": "LVA"
+      },
+      {
+        "rank": 143,
+        "name": "Servette",
+        "country": "SUI"
+      },
+      {
+        "rank": 144,
+        "name": "Astana",
+        "country": "KAZ",
+        "aliases": [
+          "FC Astana"
+        ]
+      },
+      {
+        "rank": 145,
+        "name": "Antwerp",
+        "country": "BEL",
+        "aliases": [
+          "Royal Antwerp"
+        ]
+      },
+      {
+        "rank": 146,
+        "name": "Sivasspor",
+        "country": "TUR"
+      },
+      {
+        "rank": 147,
+        "name": "Charleroi",
+        "country": "BEL"
+      },
+      {
+        "rank": 148,
+        "name": "Brann",
+        "country": "NOR",
+        "aliases": [
+          "SK Brann"
+        ]
+      },
+      {
+        "rank": 149,
+        "name": "Breiðablik",
+        "country": "ISL",
+        "aliases": [
+          "Breidablik"
+        ]
+      },
+      {
+        "rank": 150,
+        "name": "Žalgiris",
+        "country": "LTU",
+        "aliases": [
+          "Zalgiris Vilnius"
+        ]
+      }
+    ]
+  },
+  "fifaRanking": {
+    "source": "FIFA/Coca-Cola erkekler dünya sıralaması; doldurulacak (sıra ve ülke adı, API-Football'daki adla)",
+    "teams": []
+  }
+}

@@ -5,10 +5,12 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
 
 import com.matchforecast.backendv2.ai.AiException;
 import com.matchforecast.backendv2.config.RateLimitProperties;
@@ -20,6 +22,9 @@ import com.matchforecast.backendv2.forecasts.ForecastViewer;
 import com.matchforecast.backendv2.forecasts.SquadValues;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.geo.CityDistances;
+import com.matchforecast.backendv2.jobs.JobRunStore;
+import com.matchforecast.backendv2.jobs.PickedMatches;
+import com.matchforecast.backendv2.jobs.PopularLeagues;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchAccess;
@@ -32,6 +37,7 @@ import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerRatings;
 import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
+import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.logging.Log;
@@ -60,6 +66,9 @@ public class MatchesController {
 
     private static final Log LOG = LogFactory.getLog(MatchesController.class);
     private static final Duration LINEUP_COACH_LEAD = Duration.ofMinutes(90);
+    // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
+    private static final int MAX_POPULAR_COUNT = 10;
+    private static final String FORECAST_UNLIMITED_PERMISSION = "forecast.unlimited";
 
     private final MatchProvider matches;
     private final RateLimitProperties rateLimit;
@@ -72,6 +81,8 @@ public class MatchesController {
     private final MatchDataProvider matchData;
     private final Coaches coaches;
     private final CityDistances distances;
+    private final RefereeRecords referees;
+    private final JobRunStore runs;
 
     /**
      * @param matches Maç sağlayıcı
@@ -85,10 +96,13 @@ public class MatchesController {
      * @param matchData Maç detay verileri (olaylar, istatistikler, puan durumu)
      * @param coaches Teknik direktörler
      * @param distances Şehirler arası mesafe (son maçlardaki yolculuk türü)
+     * @param referees Hakem özeti
+     * @param runs Gece analizinin seçimleri ve popüler takımlar
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
                              SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit,
-                             MatchDataProvider matchData, Coaches coaches, CityDistances distances) {
+                             MatchDataProvider matchData, Coaches coaches, CityDistances distances,
+                             RefereeRecords referees, JobRunStore runs) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
@@ -100,12 +114,14 @@ public class MatchesController {
         this.matchData = matchData;
         this.coaches = coaches;
         this.distances = distances;
+        this.referees = referees;
+        this.runs = runs;
     }
 
     /**
      * Verilen günün maçları; tarih yoksa veya geçersizse bugün (İstanbul).
-     * Misafir: yalnızca bugünün kendi ligindeki maçları. Matches.any-date yetkisi olmayanlar: bugün ve yarın (aksi halde 400).
-     * Bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var.
+     * Misafir: yalnızca bugünün kendi ligindeki maçları. Matches.any-date yetkisi olmayanlar: dün, bugün ve yarın (aksi halde 400).
+     * Geçmiş gün (üyede dün) kayıtlı analizlerden kurulur (skor ve durum maç sonucundan); bugünün listesinde dün akşam başlayıp hâlâ süren maçlar da var.
      *
      * @param date Gün (yyyy-MM-dd)
      * @param jwt Doğrulanmış token
@@ -138,7 +154,152 @@ public class MatchesController {
             return dateNotAllowed();
         }
 
+        // Geçmiş günün listesi zaten yalnızca analizi kayıtlı maçlardır: hepsi işaretlenir (önbellek 24 saatte silinmiş olabilir).
+        if (!MatchAccess.isGuest(jwt) && MatchAccess.onlyAnalyzed(parseDate(date, matches.today()), matches.today())) {
+            return ResponseEntity.ok(visible.stream().map(MatchSummary::id).toList());
+        }
+
         return ResponseEntity.ok(forecasts.analyzedIds(visible));
+    }
+
+    /**
+     * "Günün popüler maçları": gece analizinin o gün hazırladığı maçların numaraları, bugünkü kurallarla süzülmüş (PickedMatches). Misafir yalnızca bugünün kendi maçlarını görür.
+     *
+     * @param date Gün (yyyy-MM-dd)
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Maç numaraları veya 400
+     */
+    @GetMapping("/picked")
+    public ResponseEntity<?> getPicked(@RequestParam(required = false) String date, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        PickedMatches.Picked picked = picked(date, jwt, request);
+
+        return picked == null ? dateNotAllowed() : ResponseEntity.ok(picked.ids());
+    }
+
+    /**
+     * Günün popüler maçları (popüler ligler önce, sonra başlama saati); varsayılan 10, en çok 10.
+     *
+     * @param date Gün (yyyy-MM-dd)
+     * @param count Kaç maç
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Maçlar veya 400
+     */
+    @GetMapping("/popular")
+    public ResponseEntity<?> getPopular(@RequestParam(required = false) String date, @RequestParam(required = false) Integer count,
+                                        @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        LocalDate today = matches.today();
+        if (MatchAccess.isGuest(jwt)) {
+            return ResponseEntity.ok(MatchAccess.filterForGuest(popularMatches(today, clampCount(count)),
+                MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader())));
+        }
+
+        LocalDate day = parseDate(date, today);
+        if (!MatchAccess.isDateAllowed(jwt, day, today)) {
+            return dateNotAllowed();
+        }
+
+        return ResponseEntity.ok(popularMatches(day, clampCount(count)));
+    }
+
+    /**
+     * Günün popüler maçları için toplu tahmin (en çok 10 maç, her biri bir AI çağrısı olabilir); hazır tahmini olan maçta AI çağrılmaz.
+     * Günlük maç sınırını atlamasın diye yalnızca forecast.unlimited yetkisi olanlara (Admin dahil) açık; misafire kapalı. AI hız sınırına tabidir. Üretilemeyen maç atlanır.
+     *
+     * @param date Gün (yyyy-MM-dd)
+     * @param count Kaç maç
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Tahminler, 400, 403 veya 429
+     */
+    @GetMapping("/popular/forecasts")
+    public ResponseEntity<?> getPopularForecasts(@RequestParam(required = false) String date, @RequestParam(required = false) Integer count,
+                                                 @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        if (!V1JwtClaims.hasPermission(jwt, FORECAST_UNLIMITED_PERMISSION)) {
+            return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
+        }
+
+        OptionalLong retryAfter = aiRateLimit.check(jwt, request);
+        if (retryAfter.isPresent()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(retryAfter.getAsLong()))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
+                    "Çok fazla istek gönderildi. " + retryAfter.getAsLong() + " saniye sonra tekrar deneyin.",
+                    "Too many requests. Please try again in " + retryAfter.getAsLong() + " seconds.")));
+        }
+
+        LocalDate today = matches.today();
+        LocalDate day = parseDate(date, today);
+        if (!MatchAccess.isDateAllowed(jwt, day, today)) {
+            return dateNotAllowed();
+        }
+
+        List<Map<String, Object>> results = new ArrayList<>();
+        for (MatchSummary match : popularMatches(day, clampCount(count))) {
+            try {
+                Map<String, Object> result = forecastService.forecast(match, initiator(jwt));
+                viewer.filter(result, jwt);
+                results.add(result);
+            } catch (RuntimeException ex) {
+                LOG.warn("Could not generate forecast for popular match " + match.id() + " (" + match.homeTeam() + " vs " + match.awayTeam() + "): "
+                    + ex.getMessage());
+            }
+        }
+
+        return ResponseEntity.ok(results);
+    }
+
+    /**
+     * @param day Gün
+     * @param count Kaç maç
+     * @return Popüler ligler önce (PopularLeagues sırası), sonra başlama saatine göre
+     */
+    private List<MatchSummary> popularMatches(LocalDate day, int count) {
+        return matches.getMatches(day).stream()
+            .sorted(Comparator.comparingInt((MatchSummary match) -> {
+                Integer rank = PopularLeagues.rank(match);
+
+                return rank == null ? Integer.MAX_VALUE : rank;
+            }).thenComparing(MatchSummary::kickoff))
+            .limit(count)
+            .toList();
+    }
+
+    /**
+     * Popüler maçlar; tarih izinli değilse null. Maç listesi alınamazsa (misafir hariç) kayıtlı seçim olduğu gibi döner.
+     *
+     * @param date Gün
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Seçim veya null
+     */
+    PickedMatches.Picked picked(String date, Jwt jwt, HttpServletRequest request) {
+        boolean guest = MatchAccess.isGuest(jwt);
+        LocalDate today = matches.today();
+        LocalDate day = guest ? today : parseDate(date, today);
+        if (!guest && !MatchAccess.isDateAllowed(jwt, day, today)) {
+            return null;
+        }
+
+        List<Integer> saved = runs.latestPicked(day);
+        List<MatchSummary> list;
+        try {
+            list = guest ? matches.getMatches(day) : matches.getMatchesWithCarryOver(day);
+        } catch (RuntimeException ex) {
+            if (guest) {
+                throw ex;
+            }
+
+            // Süzülemedi: kayıtlı seçim olduğu gibi.
+            return new PickedMatches.Picked(saved, Set.of());
+        }
+
+        return PickedMatches.pick(saved, list, day, runs.popularTeams(), guest, MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader()));
+    }
+
+    private static int clampCount(Integer count) {
+        return count == null ? MAX_POPULAR_COUNT : Math.max(1, Math.min(MAX_POPULAR_COUNT, count));
     }
 
     /**
@@ -315,6 +476,35 @@ public class MatchesController {
         return ResponseEntity.ok(new RecentForms.MatchRecentForm(
             RecentForms.withTravel(RecentForms.before(match.homeTeam(), home, match.kickoff()), home, match.venueCity(), distances::distanceKm),
             RecentForms.withTravel(RecentForms.before(match.awayTeam(), away, match.kickoff()), away, null, distances::distanceKm)));
+    }
+
+    /**
+     * Hakemin bu sezon bu ligde yönettiği maçların türe göre özeti (büyük maç, güçlü – orta, güçlü – zayıf ...): sonuç, kart ve penaltı dağılımı.
+     * Hakem açıklanmadıysa ya da bu ligde maçı yoksa 204. AI çağrılmaz; API-Football istekleri önbellekli (sezon maçları 12 saat, kart sayıları 30 gün).
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Özet, 204 veya 404
+     */
+    @GetMapping("/{id}/referee-record")
+    public ResponseEntity<?> getRefereeRecord(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        MatchSummary match = visibleMatch(id, jwt, request);
+        if (match == null) {
+            return notFound();
+        }
+
+        // Puan durumu alınamazsa (kota, lig usulü değil) özet yine çıkarılır; takım gücü güçlü takım listesinden.
+        MatchData.LeagueStandings standings = null;
+        try {
+            standings = matchData.standings(match);
+        } catch (RuntimeException ex) {
+            LOG.warn("Referee record: standings unavailable for fixture " + id + ": " + ex.getMessage());
+        }
+
+        RefereeRecords.RefereeRecord record = referees.load(match, standings);
+
+        return record == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(record);
     }
 
     /**
@@ -502,6 +692,11 @@ public class MatchesController {
         LocalDate day = parseDate(date, today);
         if (!MatchAccess.isDateAllowed(jwt, day, today)) {
             return null;
+        }
+
+        // Geçmiş gün: API-Football listesi bitmiş maçları elediği için liste kayıtlı analizlerden kurulur (skorlarıyla).
+        if (MatchAccess.onlyAnalyzed(day, today)) {
+            return forecasts.analyzedOnDay(day, matches::getMatch);
         }
 
         return matches.getMatchesWithCarryOver(day);

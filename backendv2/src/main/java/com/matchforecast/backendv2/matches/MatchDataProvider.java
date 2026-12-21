@@ -1,7 +1,9 @@
 package com.matchforecast.backendv2.matches;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +19,7 @@ import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
+import com.matchforecast.backendv2.referees.RefereeRecords;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Service;
@@ -45,6 +48,10 @@ public class MatchDataProvider {
     static final Duration EMPTY_PLAYER_NAMES_TTL = Duration.ofDays(1);
     static final Duration COACH_TTL = Duration.ofDays(1);
     static final int PLAYER_NAME_PAGES = 4;
+    // Hakem özeti: ligin sezon maçları 12 saat, bitmiş maçın kart / penaltı sayıları 30 gün (değişmez).
+    static final Duration SEASON_FIXTURES_TTL = Duration.ofHours(12);
+    static final Duration DISCIPLINE_TTL = Duration.ofDays(30);
+    static final int MAX_FIXTURE_IDS = 20;
 
     private static final Log LOG = LogFactory.getLog(MatchDataProvider.class);
 
@@ -340,6 +347,55 @@ public class MatchDataProvider {
         cache.set(key, record, COACH_TTL);
 
         return record;
+    }
+
+    /**
+     * Ligin sezondaki bitmiş maçları (hakem, takımlar, skor), en yeni önce; lig ve sezon başına 12 saatte tek istek.
+     *
+     * @param leagueId Lig
+     * @param season Sezon
+     * @return Maçlar
+     */
+    public List<RefereeRecords.RefereeFixture> seasonFixtures(int leagueId, int season) {
+        String key = "season-fixtures:" + leagueId + ":" + season;
+        Optional<RefereeRecords.RefereeFixture[]> cached = cache.get(key, RefereeRecords.RefereeFixture[].class);
+        if (cached.isPresent()) {
+            return List.of(cached.get());
+        }
+
+        List<RefereeRecords.RefereeFixture> fixtures = RefereeRecords.seasonFixtures(client.seasonFixtures(leagueId, season));
+        cache.set(key, fixtures.toArray(RefereeRecords.RefereeFixture[]::new), SEASON_FIXTURES_TTL);
+
+        return fixtures;
+    }
+
+    /**
+     * Bitmiş maçların kart ve penaltı sayıları: önce maç başına önbellek, eksikler 20'şerli tek istekte. Olayı gelmeyen maç önbelleğe yazılmaz.
+     *
+     * @param fixtureIds Maçlar
+     * @return Bulunan sayılar
+     */
+    public List<RefereeRecords.FixtureDiscipline> discipline(List<Integer> fixtureIds) {
+        List<RefereeRecords.FixtureDiscipline> result = new ArrayList<>();
+        List<Integer> missing = new ArrayList<>();
+        for (Integer id : new LinkedHashSet<>(fixtureIds)) {
+            Optional<RefereeRecords.FixtureDiscipline> cached = cache.get("discipline:" + id, RefereeRecords.FixtureDiscipline.class);
+            if (cached.isPresent()) {
+                result.add(cached.get());
+            } else {
+                missing.add(id);
+            }
+        }
+
+        for (int start = 0; start < missing.size(); start += MAX_FIXTURE_IDS) {
+            List<Integer> chunk = missing.subList(start, Math.min(missing.size(), start + MAX_FIXTURE_IDS));
+            for (RefereeRecords.FixtureDiscipline item : RefereeRecords.discipline(client.fixturesWithEvents(chunk))) {
+                cache.set("discipline:" + item.fixtureId(), item, DISCIPLINE_TTL);
+                result.add(item);
+            }
+        }
+
+        return result;
     }
 
     /**

@@ -11,6 +11,7 @@ import java.util.Map;
 
 import com.matchforecast.backendv2.config.ApiFootballProperties;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
+import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.web.Lang;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -190,6 +191,29 @@ public class ApiFootballClient {
      */
     public Coaches.CoachsResponse coachs(int teamId) {
         return get(Coaches.CoachsResponse.class, "/coachs?team={team}", String.valueOf(teamId));
+    }
+
+    /**
+     * Ligin sezondaki bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN).
+     *
+     * @param leagueId Lig
+     * @param season Sezon
+     * @return API-Football cevabı
+     */
+    public FixturesResponse seasonFixtures(int leagueId, int season) {
+        return get(FixturesResponse.class, "/fixtures?league={league}&season={season}&status=FT-AET-PEN&timezone={timezone}", String.valueOf(leagueId),
+            String.valueOf(season), properties.timezone());
+    }
+
+    /**
+     * Birden çok maç, olaylarıyla (fixtures?ids=1-2-3; en çok 20).
+     *
+     * @param fixtureIds Maç numaraları
+     * @return API-Football cevabı
+     */
+    public RefereeRecords.FixturesWithEventsResponse fixturesWithEvents(List<Integer> fixtureIds) {
+        return get(RefereeRecords.FixturesWithEventsResponse.class, "/fixtures?ids={ids}",
+            String.join("-", fixtureIds.stream().map(String::valueOf).toList()));
     }
 
     /**

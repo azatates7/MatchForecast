@@ -19,6 +19,7 @@ public final class MatchAccess {
     public static final String GUEST_ROLE = "Guest";
     public static final String ANY_DATE_PERMISSION = "matches.any-date";
     public static final int DAYS_AHEAD = 1;
+    public static final int DAYS_BACK = 1;
 
     static final String COUNTRY = "Turkey";
     static final String LEAGUE = "Süper Lig";
@@ -116,6 +117,17 @@ public final class MatchAccess {
      */
     public static boolean isDateAllowed(Jwt jwt, LocalDate date, LocalDate today) {
         return V1JwtClaims.hasPermission(jwt, ANY_DATE_PERMISSION)
-            || (!date.isBefore(today) && !date.isAfter(today.plusDays(DAYS_AHEAD)));
+            || (!date.isBefore(today.minusDays(DAYS_BACK)) && !date.isAfter(today.plusDays(DAYS_AHEAD)));
+    }
+
+    /**
+     * Geçmiş gün: liste kayıtlı analizlerden kurulur (API-Football listesi bitmiş maçları eler); v1'deki MatchDateAccess.OnlyAnalyzed.
+     *
+     * @param date İstenen gün
+     * @param today İstanbul'a göre bugün
+     * @return Geçmiş günse true
+     */
+    public static boolean onlyAnalyzed(LocalDate date, LocalDate today) {
+        return date.isBefore(today);
     }
 }

@@ -87,6 +87,18 @@ public final class DailyForecastTargets {
     }
 
     /**
+     * Maç bugünkü kurallarla gece işine girebilir mi (kontenjan hariç): kontenjansız maç ya da popüler lig; v1'deki IsEligible.
+     * Kayıtlı seçim okunurken kullanılır: listeden çıkarılan lig ya da popüler takımın maçı, iş yeniden çalışmadan düşer.
+     *
+     * @param match Maç
+     * @param popularTeams Popüler takımlar
+     * @return Girebiliyorsa true
+     */
+    public static boolean isEligible(MatchSummary match, Set<Integer> popularTeams) {
+        return isDomestic(match, popularTeams) || PopularLeagues.rank(match) != null;
+    }
+
+    /**
      * Maçta popüler takımlardan biri var mı (hazırlık maçları hariç).
      *
      * @param match Maç
