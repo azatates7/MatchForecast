@@ -8,7 +8,7 @@ import { I18nService } from '../core/i18n/i18n.service';
  * Site adı da dile göre değişir: TR -> "Maç Analiz", EN -> "Match Forecast".
  * React karşılığı: frontend/src/components/LanguageToggle.tsx
  */
-const LANG_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English' };
+const LANG_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English', de: 'Deutsch' };
 
 @Component({
   selector: 'app-language-toggle',

@@ -721,6 +721,7 @@ public sealed class ForecastService(
         // Maç öncesi yenilemede oran önbelleği atlanır: resmi 11 sonrası güncel oran alınır (1 API-Football isteği; oran hareketi için).
         if (initiatedBy == ForecastInitiators.PreMatch)
             await cache.RemoveAsync(CacheKeys.Odds(fixtureId));
+
         var marketTask = GetMarketOddsAsync(fixtureId, cancellationToken);
 
         /*

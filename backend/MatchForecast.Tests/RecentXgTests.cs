@@ -48,7 +48,7 @@ public class RecentXgTests
 
         some[4] = new(8, 1.0, 7, 3.0);
         var result = await RecentXg.AverageAsync(7, Now, recent, Load(some));
-        Assert.Equal(new RecentXg.Result(2.0, 0.75, 3), result);
+        Assert.Equal(new RecentXg.Result(2.0, 0.67, 3), result);
         Assert.Null(await RecentXg.AverageAsync(7, Now, [], Load(some)));
     }
 

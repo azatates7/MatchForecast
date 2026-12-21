@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/useI18n'
  * Site adı da dile göre değişir: TR -> "Maç Analiz", EN -> "Match Forecast".
  * Angular karşılığı: frontend-angular/src/app/components/language-toggle.ts
  */
-const LANG_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English' }
+const LANG_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English', de: 'Deutsch' }
 
 export default function LanguageToggle() {
   const { lang, setLang, t } = useI18n()

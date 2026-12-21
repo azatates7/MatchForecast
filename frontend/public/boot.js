@@ -20,22 +20,24 @@
 })();
 
 // Dil (i18n.ts buradan okur; LANG_KEY ile aynı anahtar):
-// ?lang= (ör. şifre sıfırlama e-postasındaki bağlantı) > kayıtlı seçim > tarayıcı dili (tr ise tr, değilse en).
+// ?lang= (ör. şifre sıfırlama e-postasındaki bağlantı) > kayıtlı seçim > tarayıcı dili (tr ise tr, de ise de, değilse en).
 (function () {
   var key = 'matchforecast.lang';
   var url = new URL(window.location.href);
   var lang = url.searchParams.get('lang');
-  if (lang === 'tr' || lang === 'en') {
+  if (lang === 'tr' || lang === 'en' || lang === 'de') {
     try { localStorage.setItem(key, lang); } catch (e) { /* yok say */ }
     url.searchParams.delete('lang');
     history.replaceState(null, '', url);
   } else {
     try { lang = localStorage.getItem(key); } catch (e) { lang = null; }
   }
-  if (lang !== 'tr' && lang !== 'en')
-    lang = (navigator.language || 'tr').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
+  if (lang !== 'tr' && lang !== 'en' && lang !== 'de') {
+    var nav = (navigator.language || 'tr').toLowerCase();
+    lang = nav.indexOf('tr') === 0 ? 'tr' : nav.indexOf('de') === 0 ? 'de' : 'en';
+  }
   document.documentElement.lang = lang;
-  document.title = lang === 'en' ? 'Match Forecast' : 'Maç Analiz';
+  document.title = lang === 'tr' ? 'Maç Analiz' : 'Match Forecast';
 })();
 
 // Uzun aradan dönüş: sekme / ana ekran uygulaması en az 10 dakika arka planda kaldıysa öne gelince sayfa yeniden yüklenir
