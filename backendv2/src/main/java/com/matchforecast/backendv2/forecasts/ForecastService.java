@@ -16,6 +16,7 @@ import java.util.function.Supplier;
 
 import com.matchforecast.backendv2.ai.AiCalls;
 import com.matchforecast.backendv2.ai.AiCompletion;
+import com.matchforecast.backendv2.ai.AiUsageStore;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
@@ -31,6 +32,8 @@ import com.matchforecast.backendv2.forecasts.engine.MarketBlender;
 import com.matchforecast.backendv2.forecasts.engine.MatchProjection;
 import com.matchforecast.backendv2.forecasts.engine.PredictionSelector;
 import com.matchforecast.backendv2.forecasts.engine.ProjectionBuilder;
+import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
+import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
 import com.matchforecast.backendv2.forecasts.engine.TeamForm;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
@@ -39,6 +42,8 @@ import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.MatchSummary;
@@ -98,6 +103,7 @@ public class ForecastService {
     private final SquadValues squadValues;
     private final V2Cache cache;
     private final AbsenceReports absenceReports;
+    private final FeaturedOutcomes featured;
     private final JsonMapper json;
     private final Clock clock;
     private final int preMatchMinutes;
@@ -113,13 +119,14 @@ public class ForecastService {
      * @param squadValues Kadro değerleri
      * @param cache V2 önbelleği
      * @param absenceReports Eksik oyuncu raporları
+     * @param featured Ana sayfa kart özetleri (tahmin yeniden üretilince silinir)
      * @param json JSON eşleyici
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 maça bu kadar dakika kala sorulmaya başlar
      */
     public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
                            AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, V2Cache cache,
-                           AbsenceReports absenceReports, JsonMapper json, Clock clock, @Value("${matchforecast.forecast.pre-match-minutes:60}") int preMatchMinutes) {
+                           AbsenceReports absenceReports, FeaturedOutcomes featured, JsonMapper json, Clock clock, @Value("${matchforecast.forecast.pre-match-minutes:60}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
         this.reader = reader;
@@ -130,6 +137,7 @@ public class ForecastService {
         this.squadValues = squadValues;
         this.cache = cache;
         this.absenceReports = absenceReports;
+        this.featured = featured;
         this.json = json;
         this.clock = clock;
         this.preMatchMinutes = preMatchMinutes;
@@ -198,10 +206,18 @@ public class ForecastService {
      * @return Maç günü tahmini varsa true
      */
     public boolean hasMatchDayForecast(int fixtureId) {
-        Optional<Map<String, Object>> saved = cache.get(cacheKey(fixtureId), Map.class).map(ForecastService::asMap).or(() -> reader.saved(fixtureId));
-
-        return saved.map(forecast -> forecast.get("absences") instanceof Map<?, ?> absences
+        return stored(fixtureId).map(forecast -> forecast.get("absences") instanceof Map<?, ?> absences
             && AbsenceReport.READY.equals(absences.get("state"))).orElse(false);
+    }
+
+    /**
+     * Kayıtlı tahmin: önce v2 önbelleği (yeni üretilmiş), yoksa DB; v1'deki GetStoredForecastAsync. AI çağrılmaz.
+     *
+     * @param fixtureId Maç numarası
+     * @return Tahmin; yoksa boş
+     */
+    public Optional<Map<String, Object>> stored(int fixtureId) {
+        return cache.get(cacheKey(fixtureId), Map.class).map(ForecastService::asMap).or(() -> reader.saved(fixtureId));
     }
 
     /**
@@ -212,6 +228,75 @@ public class ForecastService {
      */
     public boolean recentlyGenerated(int fixtureId) {
         return cache.get(cacheKey(fixtureId), Map.class).isPresent();
+    }
+
+    /**
+     * İkinci yarı analizi (tahmindeki "secondHalf"); v1'deki GetSecondHalfAsync. Kurallar:
+     * - Bir kez: maçın tahmininde zaten varsa olduğu gibi döner; yeniden üretilmez (kim isterse istesin).
+     * - Yalnızca devre arasında (durum HT) üretilir. Önce: "devre arasında açılır"; sonra (2. yarı, bitmiş): üretilmediyse "yalnızca devre arasında üretilir" (409).
+     * - Maç öncesi tahmin gerekir (başlangıç noktası): önbellekte ya da veritabanında yoksa 409; burada yeni maç analizi başlatılmaz.
+     * - Girdi: güncel maç (devre arası skoru), ilk yarı istatistikleri ve olayları (alınamazsa onlarsız), maç öncesi tahmin.
+     * - AI çağrısı SecondHalf olarak kaydedilir ve günlük AI sınırına takılmaz (maç başına tek çağrı, v1'deki gibi); sonuç tahminle birlikte önbelleğe ve veritabanına yazılır, işlem kaydı SecondHalf.
+     * - Aynı maç için eşzamanlı istekler maç kilidiyle tek üretime iner (bu sunucu içinde; v1 ile aynı anda üretilirse son kayıt geçerli olur).
+     *
+     * @param fixtureId Maç numarası
+     * @param initiatedBy İsteyen
+     * @return İkinci yarı analizini içeren tahmin JSON'u (Map); görüntüleyene göre filtrelenmemiş
+     * @throws ForecastException Maç yoksa (404), devre arası değilse ya da maç öncesi tahmin yoksa (409), AI cevabı okunamadıysa (502)
+     */
+    public Map<String, Object> secondHalf(int fixtureId, String initiatedBy) {
+        ReentrantLock lock = LOCKS[Math.floorMod(fixtureId, LOCKS.length)];
+        lock.lock();
+        try {
+            Optional<Map<String, Object>> baseline = ready(fixtureId);
+            if (baseline.isPresent() && baseline.get().get("secondHalf") != null) {
+                return baseline.get();
+            }
+
+            MatchSummary match = matches.getMatch(fixtureId)
+                .orElseThrow(() -> new ForecastException(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found.")));
+            String status = match.status() == null ? "" : match.status().toUpperCase(Locale.ROOT);
+            if (!"HT".equals(status)) {
+                throw new ForecastException(HttpStatus.CONFLICT, "NS".equals(status) || "TBD".equals(status) || "1H".equals(status)
+                    ? Lang.t("İkinci yarı analizi devre arasında açılır.", "Second-half analysis opens at half-time.")
+                    : Lang.t("İkinci yarı analizi yalnızca devre arasında üretilir; bu maç için üretilmedi.",
+                        "Second-half analysis is only produced at half-time; it was not produced for this match."));
+            }
+
+            if (baseline.isEmpty()) {
+                throw new ForecastException(HttpStatus.CONFLICT, Lang.t(
+                    "Bu maçın maç öncesi analizi yok; ikinci yarı analizi bunun üzerine kurulur.",
+                    "This match has no pre-match analysis; the second-half analysis builds on it."));
+            }
+
+            MatchStatistics stats = failOpen(() -> data.statistics(match), "statistics", fixtureId);
+            List<MatchEvent> events = failOpen(() -> data.events(match), "events", fixtureId);
+            String raw = ai.complete(fixtureId, AiUsageStore.PURPOSE_SECOND_HALF, SecondHalfPrompt.SYSTEM,
+                SecondHalfPrompt.buildUser(match, baseline.get(), stats, events == null ? List.of() : events), true).text();
+
+            SecondHalfBuilder.AiResponse parsed;
+            try {
+                parsed = SecondHalfBuilder.parse(raw);
+            } catch (IllegalArgumentException ex) {
+                LOG.warn("Second-half AI response could not be read for fixture " + fixtureId + ": " + ex.getMessage() + " Raw: " + raw);
+                throw new ForecastException(HttpStatus.BAD_GATEWAY, Lang.t("Yapay zeka geçerli bir ikinci yarı analizi üretmedi, tekrar deneyin.",
+                    "The AI did not produce a valid second-half analysis, please try again."));
+            }
+
+            int htHome = match.halftimeHome() != null ? match.halftimeHome() : match.homeGoals() != null ? match.homeGoals() : 0;
+            int htAway = match.halftimeAway() != null ? match.halftimeAway() : match.awayGoals() != null ? match.awayGoals() : 0;
+            Map<String, Object> result = new LinkedHashMap<>(baseline.get());
+            result.put("secondHalf", SecondHalfBuilder.build(parsed, htHome, htAway, stats, options, OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL))));
+
+            String resultJson = json.writeValueAsString(result);
+            Map<String, Object> view = asMap(json.readValue(resultJson, Map.class));
+            cache.set(cacheKey(fixtureId), view, FRESH_TTL);
+            save(fixtureId, resultJson, initiatedBy, "SecondHalf");
+
+            return view;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -335,7 +420,7 @@ public class ForecastService {
         String resultJson = json.writeValueAsString(result);
         Map<String, Object> view = asMap(json.readValue(resultJson, Map.class));
         cache.set(cacheKey(match.id()), view, FRESH_TTL);
-        save(match.id(), resultJson, initiatedBy);
+        save(match.id(), resultJson, initiatedBy, "Generated");
 
         return view;
     }
@@ -386,18 +471,21 @@ public class ForecastService {
     }
 
     /**
-     * Tahmin ve işlem kaydı (forecast_requests, Generated). Hata cevabı engellemez (fail-open): AI'a ödenen tahmin kullanıcıya yine döner.
+     * Tahmin ve işlem kaydı (forecast_requests). Hata cevabı engellemez (fail-open): AI'a ödenen tahmin kullanıcıya yine döner.
      *
      * @param fixtureId Maç numarası
      * @param resultJson Tahmin JSON'u
      * @param initiatedBy İsteyen
+     * @param kind İşlem türü (Generated / SecondHalf)
      */
-    private void save(int fixtureId, String resultJson, String initiatedBy) {
+    private void save(int fixtureId, String resultJson, String initiatedBy, String kind) {
         try {
-            publisher.publishForecast(resultJson, AI_PROVIDER, aiProperties.gemini().model(), request(initiatedBy, "Generated"));
+            publisher.publishForecast(resultJson, AI_PROVIDER, aiProperties.gemini().model(), request(initiatedBy, kind));
         } catch (RuntimeException ex) {
             LOG.warn("Forecast for fixture " + fixtureId + " could not be saved.", ex);
         }
+        // Ana sayfa özeti yeni olasılıklarla yeniden oluşsun (FeaturedOutcomes; hata kendi içinde loglanır).
+        featured.evict(fixtureId);
     }
 
     /**

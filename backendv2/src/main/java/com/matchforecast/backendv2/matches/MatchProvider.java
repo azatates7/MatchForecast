@@ -88,6 +88,16 @@ public class MatchProvider {
     }
 
     /**
+     * Önbellekteki maç; API-Football'a gidilmez (anonim paylaşım önizlemesi kotayı harcamasın).
+     *
+     * @param fixtureId Maç numarası
+     * @return Maç; önbellekte yoksa boş
+     */
+    public Optional<MatchSummary> cachedMatch(int fixtureId) {
+        return cache.get("fixture:" + fixtureId, MatchSummary.class).map(match -> match.withKickoffIn(ISTANBUL));
+    }
+
+    /**
      * Tek maçın güncel durumu (skor, dakika, ilk yarı).
      *
      * @param fixtureId Maç numarası

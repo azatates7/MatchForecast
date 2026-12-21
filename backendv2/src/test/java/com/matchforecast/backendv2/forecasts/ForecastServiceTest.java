@@ -71,7 +71,7 @@ class ForecastServiceTest {
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
     private final ForecastProperties options = new ForecastProperties(10, 55, 98, 51, 52, -0.1, 40, 20, true, 0.5, 5, 4, 20, 10, 1.5, 1.5);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        absenceReports, JsonMapper.builder().build(), Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 60);
+        absenceReports, mock(FeaturedOutcomes.class), JsonMapper.builder().build(), Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 60);
 
     private static MatchSummary match(String status, OffsetDateTime kickoff, Integer elapsed) {
         return new MatchSummary(77, kickoff, "Süper Lig", "Turkey", "Galatasaray", "Fenerbahce", status, elapsed, null, null, null, null, 645, 611,
@@ -156,5 +156,56 @@ class ForecastServiceTest {
         verify(cache).set(eq("forecast:77"), eq(result), any());
         // Resmi 11 maça 60 dakikadan fazla varken sorulmaz.
         verify(data, never()).lineups(anyInt());
+    }
+
+    @Test
+    void existingSecondHalfIsReturnedWithoutAi() {
+        Map<String, Object> saved = new HashMap<>(Map.of("match", Map.of("homeTeam", "Galatasaray", "awayTeam", "Fenerbahce"),
+            "secondHalf", Map.of("goalYes", 70)));
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.of(saved));
+
+        assertThat(service.secondHalf(77, "azat")).isSameAs(saved);
+        verify(matches, never()).getMatch(anyInt());
+        verify(ai, never()).complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean());
+    }
+
+    @Test
+    void secondHalfOpensOnlyAtHalfTimeAndNeedsPreMatchForecast() {
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.empty());
+        when(matches.getMatch(77)).thenReturn(Optional.of(match("1H", NOW.minusMinutes(30), 30)));
+
+        assertThatThrownBy(() -> service.secondHalf(77, "azat"))
+            .isInstanceOf(ForecastException.class)
+            .hasMessageContaining("devre arasında açılır");
+
+        when(matches.getMatch(77)).thenReturn(Optional.of(match("HT", NOW.minusMinutes(50), 45)));
+
+        assertThatThrownBy(() -> service.secondHalf(77, "azat"))
+            .isInstanceOf(ForecastException.class)
+            .hasMessageContaining("maç öncesi analizi yok")
+            .satisfies(ex -> assertThat(((ForecastException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verify(ai, never()).complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean());
+    }
+
+    @Test
+    void secondHalfIsGeneratedAtHalfTimeSavedAndCached() {
+        Map<String, Object> saved = new HashMap<>(Map.of("match", Map.of("id", 77, "kickoff", "2026-12-21T19:00:00+03:00",
+            "homeTeam", "Galatasaray", "awayTeam", "Fenerbahce"), "outcomes", Map.of("home", 50, "draw", 25, "away", 25)));
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.of(saved));
+        when(matches.getMatch(77)).thenReturn(Optional.of(match("HT", NOW.minusMinutes(50), 45)));
+        when(data.events(any())).thenThrow(new IllegalStateException("quota"));
+        when(ai.complete(eq(77), eq("SecondHalf"), anyString(), anyString(), eq(true))).thenReturn(new AiCompletion(
+            "{\"homeGoals\": 0.8, \"awayGoals\": 0.6, \"corners\": 4.6, \"yellowCards\": 2.2, \"summary\": \"a\", \"summaryEn\": \"b\"}", 10, 10));
+
+        Map<String, Object> result = service.secondHalf(77, "azat");
+
+        assertThat(result.get("secondHalf")).isInstanceOf(Map.class);
+        assertThat(((Map<?, ?>) result.get("secondHalf")).get("cornersLine")).isEqualTo(4.5);
+        assertThat(result.get("outcomes")).isEqualTo(Map.of("home", 50, "draw", 25, "away", 25));
+        verify(cache).set(eq("forecast:77"), eq(result), any());
+        verify(publisher).publishForecast(anyString(), eq("Gemini"), anyString(), any());
     }
 }

@@ -204,6 +204,16 @@ public class ForecastReader {
     }
 
     /**
+     * Kayıtlı tahmindeki maç (üretim anındaki hali, İstanbul saatiyle); AI ve API-Football çağrılmaz (paylaşım önizlemesi).
+     *
+     * @param fixtureId Maç numarası
+     * @return Maç; kayıt yoksa ya da okunamıyorsa boş
+     */
+    public Optional<MatchSummary> storedMatch(int fixtureId) {
+        return resultJson(fixtureId).map(this::savedMatch);
+    }
+
+    /**
      * @param resultJson Kayıtlı tahmin
      * @return Tahminin "match" alanı; okunamazsa null
      */

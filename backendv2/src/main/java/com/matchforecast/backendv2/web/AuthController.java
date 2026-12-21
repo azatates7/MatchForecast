@@ -36,7 +36,7 @@ public class AuthController {
 
     // V1'deki RegisterRequest kuralları: kullanıcı adı 3-50 karakter (harf, rakam, nokta, alt çizgi, tire); e-posta tek @, boşluksuz.
     private static final Pattern USER_NAME = Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+$");
+    static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+$");
 
     private final AuthService auth;
     private final RegistrationService registration;

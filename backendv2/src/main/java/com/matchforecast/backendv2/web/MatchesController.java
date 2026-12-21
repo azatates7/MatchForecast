@@ -15,6 +15,7 @@ import java.util.Set;
 import com.matchforecast.backendv2.ai.AiException;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.forecasts.DailyMatchLimit;
+import com.matchforecast.backendv2.forecasts.FeaturedOutcomes;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
@@ -50,6 +51,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -83,6 +85,7 @@ public class MatchesController {
     private final CityDistances distances;
     private final RefereeRecords referees;
     private final JobRunStore runs;
+    private final FeaturedOutcomes featured;
 
     /**
      * @param matches Maç sağlayıcı
@@ -98,11 +101,12 @@ public class MatchesController {
      * @param distances Şehirler arası mesafe (son maçlardaki yolculuk türü)
      * @param referees Hakem özeti
      * @param runs Gece analizinin seçimleri ve popüler takımlar
+     * @param featured Ana sayfa öne çıkan maç kartları
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
                              SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit,
                              MatchDataProvider matchData, Coaches coaches, CityDistances distances,
-                             RefereeRecords referees, JobRunStore runs) {
+                             RefereeRecords referees, JobRunStore runs, FeaturedOutcomes featured) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
@@ -116,6 +120,7 @@ public class MatchesController {
         this.distances = distances;
         this.referees = referees;
         this.runs = runs;
+        this.featured = featured;
     }
 
     /**
@@ -175,6 +180,25 @@ public class MatchesController {
         PickedMatches.Picked picked = picked(date, jwt, request);
 
         return picked == null ? dateNotAllowed() : ResponseEntity.ok(picked.ids());
+    }
+
+    /**
+     * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan (picked) tahmini hazır olanların maç sonucu olasılıkları (FeaturedOutcomes).
+     * Önbellekten / kayıttan okunur; AI çağrılmaz, günlük analiz hakkından düşmez. Kartlarda hangi maçların gösterileceğini (büyüklük puanına göre) frontend maç listesine göre seçer.
+     *
+     * @param date Gün (yyyy-MM-dd)
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return Kartlar veya 400
+     */
+    @GetMapping("/featured")
+    public ResponseEntity<?> getFeatured(@RequestParam(required = false) String date, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        PickedMatches.Picked picked = picked(date, jwt, request);
+        if (picked == null) {
+            return dateNotAllowed();
+        }
+
+        return ResponseEntity.ok(featured.forPicked(picked.ids(), picked.popularTeamFixtures(), forecastService::stored));
     }
 
     /**
@@ -642,6 +666,50 @@ public class MatchesController {
     }
 
     /**
+     * İkinci yarı analizi: devre arasında maç başına bir kez üretilir (yalnızca HT; sonra değişmez). Üretilmişse aynısı döner; v1'deki CreateSecondHalf.
+     * Günlük analiz hakkına sayılmaz (maç başına tek AI çağrısı, herkes aynısını görür). Erişim: Forecast__SecondHalfOpenToAll açıkken herkes; kapalıyken forecast.second-half yetkisi. Misafir yalnızca kendi maçlarında.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @param request İstek
+     * @return İkinci yarı analizini içeren tahmin; 403 / 404 / 409 / 429
+     */
+    @PostMapping("/{id}/second-half")
+    public ResponseEntity<?> createSecondHalf(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        OptionalLong retryAfter = aiRateLimit.check(jwt, request);
+        if (retryAfter.isPresent()) {
+            long seconds = retryAfter.getAsLong();
+
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(seconds))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
+                    "Çok fazla istek gönderildi. " + seconds + " saniye sonra tekrar deneyin.",
+                    "Too many requests. Please try again in " + seconds + " seconds.")));
+        }
+
+        if (!viewer.canSeeSecondHalf(jwt)) {
+            return problem(HttpStatus.FORBIDDEN, Lang.t("İkinci yarı analizi için yetkin yok.", "You do not have access to the second-half analysis."));
+        }
+
+        if (!viewer.secondHalfEnabled()) {
+            return problem(HttpStatus.NOT_FOUND, Lang.t("İkinci yarı analizi kapalı.", "Second-half analysis is disabled."));
+        }
+
+        if (MatchAccess.isGuest(jwt)) {
+            MatchSummary match = matches.getMatch(id).orElse(null);
+            boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
+            if (match == null || !MatchAccess.isGuestAllowedToday(match, abroad, matches.today())) {
+                return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
+            }
+        }
+
+        Map<String, Object> result = forecastService.secondHalf(id, initiator(jwt));
+        viewer.filter(result, jwt);
+
+        return ResponseEntity.ok(result);
+    }
+
+    /**
      * Tahmin üretilemedi (maç kapalı, AI cevabı okunamadı vb.); mesaj kullanıcıya gösterilir.
      *
      * @param ex Hata
@@ -741,7 +809,7 @@ public class MatchesController {
      */
     private static ResponseEntity<ProblemDetail> dateNotAllowed() {
         return problem(HttpStatus.BAD_REQUEST,
-            Lang.t("Yalnızca bugünün ve yarının maçları görüntülenebilir.", "Only today's and tomorrow's matches can be viewed."));
+            Lang.t("Yalnızca dünün, bugünün ve yarının maçları görüntülenebilir.", "Only yesterday's, today's and tomorrow's matches can be viewed."));
     }
 
     /**

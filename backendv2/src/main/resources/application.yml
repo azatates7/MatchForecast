@@ -82,6 +82,8 @@ matchforecast:
       inputPricePer1M: ${Ai__Gemini__InputPricePer1M:0.25}
       outputPricePer1M: ${Ai__Gemini__OutputPricePer1M:1.5}
   forecast:
+    # V1'deki Forecast:SecondHalf: ikinci yarı analizi açık / kapalı (kapalıyken POST /{id}/second-half 404).
+    second-half: ${Forecast__SecondHalf:true}
     # V1'deki Forecast:SecondHalfOpenToAll: kapalıyken ikinci yarı analizini yalnızca forecast.second-half yetkisi görür.
     second-half-open-to-all: ${Forecast__SecondHalfOpenToAll:true}
     # V1'deki Forecast:* değerleri (varsayılanlar v1'in appsettings.json'ıyla aynı); açıklamalar v1'deki ForecastOptions'ta.

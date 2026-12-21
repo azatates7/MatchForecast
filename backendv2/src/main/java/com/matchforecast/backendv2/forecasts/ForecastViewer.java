@@ -19,13 +19,34 @@ public class ForecastViewer {
     public static final String MARKET_PERMISSION = "forecast.market";
     public static final String SECOND_HALF_PERMISSION = "forecast.second-half";
 
+    private final boolean secondHalfEnabled;
     private final boolean secondHalfOpenToAll;
 
     /**
+     * @param secondHalfEnabled V1'deki Forecast:SecondHalf (ikinci yarı analizi açık / kapalı)
      * @param secondHalfOpenToAll V1'deki Forecast:SecondHalfOpenToAll
      */
-    public ForecastViewer(@Value("${matchforecast.forecast.second-half-open-to-all:true}") boolean secondHalfOpenToAll) {
+    public ForecastViewer(@Value("${matchforecast.forecast.second-half:true}") boolean secondHalfEnabled,
+                          @Value("${matchforecast.forecast.second-half-open-to-all:true}") boolean secondHalfOpenToAll) {
+        this.secondHalfEnabled = secondHalfEnabled;
         this.secondHalfOpenToAll = secondHalfOpenToAll;
+    }
+
+    /**
+     * @return İkinci yarı analizi açık mı
+     */
+    public boolean secondHalfEnabled() {
+        return secondHalfEnabled;
+    }
+
+    /**
+     * İkinci yarı analizini görebilir ve üretebilir mi: SecondHalfOpenToAll açıkken herkes, kapalıyken forecast.second-half yetkisi (ör. Pro grubu).
+     *
+     * @param jwt Görüntüleyenin token'ı
+     * @return Görebiliyorsa true
+     */
+    public boolean canSeeSecondHalf(Jwt jwt) {
+        return secondHalfOpenToAll || V1JwtClaims.hasPermission(jwt, SECOND_HALF_PERMISSION);
     }
 
     /**
@@ -39,7 +60,7 @@ public class ForecastViewer {
             forecast.put("market", null);
         }
 
-        if (forecast.get("secondHalf") != null && !secondHalfOpenToAll && !V1JwtClaims.hasPermission(jwt, SECOND_HALF_PERMISSION)) {
+        if (forecast.get("secondHalf") != null && !canSeeSecondHalf(jwt)) {
             forecast.put("secondHalf", null);
         }
     }

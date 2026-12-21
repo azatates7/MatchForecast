@@ -85,8 +85,17 @@ public final class PopularLeagues {
      * @return Ligin popülerlik sırası (küçük olan önce); listede yoksa null
      */
     public static Integer rank(MatchSummary match) {
+        return rank(match.country(), match.league());
+    }
+
+    /**
+     * @param country Ülke
+     * @param league Lig
+     * @return Ligin popülerlik sırası (küçük olan önce); listede yoksa null
+     */
+    public static Integer rank(String country, String league) {
         for (Entry entry : RANKED) {
-            if (entry.country().equalsIgnoreCase(match.country()) && entry.league().equalsIgnoreCase(match.league())) {
+            if (entry.country().equalsIgnoreCase(country) && entry.league().equalsIgnoreCase(league)) {
                 return entry.rank();
             }
         }
