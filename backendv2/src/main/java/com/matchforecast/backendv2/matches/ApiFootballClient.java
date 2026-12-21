@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  * API-Football HTTP istemcisi; v1'deki ApiFootballOddsProvider.GetAsync + ApiFootballQuotaHandler'ın karşılığı.
  * - Hatalar 200 ile "errors" alanında da dönebilir (hatalı anahtar, kota, plan kısıtı); bilinenler 4xx'e çevrilir.
  * - Her cevaptaki kota başlıkları (x-ratelimit-requests-limit / remaining) v1'in Redis anahtarına v1'in JSON biçimiyle yazılır; yönetim panelindeki kota bilgisi iki API'nin isteklerini birlikte gösterir.
- * Henüz yok: kota uyarı maili ve api_football_request_logs kaydı (v1'de var; v2'ye SMTP ile birlikte gelecek).
+ * - Kota azalınca / bitince yöneticiye günde bir e-posta (ApiFootballQuotaAlert) ve her istek api_football_requests'e kaydedilir (ApiFootballRequestLog); ikisi de v1 ile ortak.
  */
 @Component
 public class ApiFootballClient {
@@ -45,15 +46,20 @@ public class ApiFootballClient {
     private final StringRedisTemplate redis;
     private final ApiFootballProperties properties;
     private final String quotaKey;
+    private final ApiFootballRequestLog requestLog;
+    private final ApiFootballQuotaAlert quotaAlert;
 
     /**
      * @param properties API-Football ayarları
      * @param json JSON eşleyici
      * @param redis Spring'in string Redis istemcisi
      * @param redisInstanceName V1'in Redis öneki (kota anahtarı v1 ile ortak)
+     * @param requestLog İstek kaydı
+     * @param quotaAlert Kota uyarısı
      */
     public ApiFootballClient(ApiFootballProperties properties, JsonMapper json, StringRedisTemplate redis,
-                             @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
+                             @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName, ApiFootballRequestLog requestLog,
+                             ApiFootballQuotaAlert quotaAlert) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(10));
         requestFactory.setReadTimeout(Duration.ofSeconds(30));
@@ -68,6 +74,8 @@ public class ApiFootballClient {
         this.redis = redis;
         this.properties = properties;
         this.quotaKey = redisInstanceName + "apifootball:quota";
+        this.requestLog = requestLog;
+        this.quotaAlert = quotaAlert;
     }
 
     /**
@@ -151,11 +159,14 @@ public class ApiFootballClient {
      * @return Cevap
      */
     private <T extends ApiFootballModels.ApiFootballResponse> T get(Class<T> type, String uriTemplate, Object... variables) {
+        long started = System.nanoTime();
         try {
             return rest.get().uri(uriTemplate, variables).exchange((request, response) -> {
-                recordQuota(response.getHeaders());
+                Integer remaining = recordQuota(response.getHeaders());
                 int status = response.getStatusCode().value();
                 byte[] body = response.getBody().readAllBytes();
+                String error = status >= 200 && status < 300 ? ApiFootballRequestLog.errorsOf(body) : "HTTP " + status;
+                requestLog.record(request.getURI().getPath(), request.getURI().getRawQuery(), status, error, elapsedMs(started), remaining);
                 if (status < 200 || status >= 300) {
                     LOG.error("API-Football HTTP request to " + uriTemplate + " failed with status code " + status);
 
@@ -175,6 +186,11 @@ public class ApiFootballClient {
             });
         } catch (RestClientException | JacksonException ex) {
             LOG.error("API-Football request to " + uriTemplate + " failed.", ex);
+            if (ex instanceof ResourceAccessException) {
+                // Bağlantı hatası / zaman aşımı da kayda girer (durum 0); cevap olmadığı için yol şablondan alınır.
+                int query = uriTemplate.indexOf('?');
+                requestLog.record(query < 0 ? uriTemplate : uriTemplate.substring(0, query), null, 0, ex.getMessage(), elapsedMs(started), null);
+            }
 
             throw new ApiFootballException(HttpStatus.BAD_GATEWAY,
                 Lang.t("API-Football'a ulaşılamadı; biraz sonra tekrar deneyin.", "API-Football could not be reached; please try again shortly."));
@@ -222,23 +238,33 @@ public class ApiFootballClient {
      * Okuma ya da yazma hatası isteği hiçbir zaman bozmaz.
      *
      * @param headers Cevap başlıkları
+     * @return Kalan istek (istek kaydı için); başlık yoksa ya da okunamazsa null
      */
-    private void recordQuota(HttpHeaders headers) {
+    private Integer recordQuota(HttpHeaders headers) {
+        Integer remaining = null;
         try {
             Integer limit = intHeader(headers, LIMIT_HEADER);
-            Integer remaining = intHeader(headers, REMAINING_HEADER);
+            remaining = intHeader(headers, REMAINING_HEADER);
             if (limit == null || remaining == null || limit <= 0 || remaining < 0) {
-                return;
+                return remaining;
             }
 
+            OffsetDateTime now = OffsetDateTime.now(ZoneId.of("Europe/Istanbul"));
             Map<String, Object> quota = new LinkedHashMap<>();
             quota.put("Limit", limit);
             quota.put("Remaining", remaining);
-            quota.put("UpdatedAt", UPDATED_AT.format(OffsetDateTime.now(ZoneId.of("Europe/Istanbul"))));
+            quota.put("UpdatedAt", UPDATED_AT.format(now));
             redis.opsForValue().set(quotaKey, json.writeValueAsString(quota), Duration.ofDays(2));
+            quotaAlert.check(limit, remaining, now);
         } catch (DataAccessException | JacksonException | NumberFormatException ex) {
             LOG.warn("API-Football quota headers could not be recorded: " + ex.getMessage());
         }
+
+        return remaining;
+    }
+
+    private static int elapsedMs(long started) {
+        return (int) ((System.nanoTime() - started) / 1_000_000);
     }
 
     /**

@@ -60,6 +60,18 @@ public class MailService {
      * @throws IllegalStateException Gönderen adres ayarlanmamışsa
      */
     public void send(List<String> to, String subject, String html) {
+        send(to, subject, html, true);
+    }
+
+    /**
+     * E-postayı gönderir ve sonucu bekler.
+     *
+     * @param to Alıcılar (boş adresler atlanır)
+     * @param subject Konu
+     * @param body Gövde
+     * @param html Gövde HTML mi (false: düz metin, yönetici bildirimleri)
+     */
+    private void send(List<String> to, String subject, String body, boolean html) {
         if (from == null || from.isBlank()) {
             throw new IllegalStateException("SMTP sender address is not configured (Smtp__Username / Smtp__FromAddress).");
         }
@@ -70,7 +82,7 @@ public class MailService {
             helper.setFrom(new InternetAddress(from, fromName, "UTF-8"));
             helper.setTo(to.stream().filter(address -> address != null && !address.isBlank()).toArray(String[]::new));
             helper.setSubject(subject);
-            helper.setText(html, true);
+            helper.setText(body, html);
         } catch (MessagingException | UnsupportedEncodingException ex) {
             throw new IllegalStateException("E-mail could not be prepared.", ex);
         }
@@ -87,9 +99,25 @@ public class MailService {
      * @param description Log'da görünecek açıklama (ör. "Password reset e-mail, user 42")
      */
     public void sendInBackground(List<String> to, String subject, String html, String description) {
+        sendInBackground(to, subject, html, true, description);
+    }
+
+    /**
+     * Düz metin e-postayı yanıtı bekletmeden gönderir (yönetici bildirimleri); hata loglanır.
+     *
+     * @param to Alıcılar
+     * @param subject Konu
+     * @param text Gövde (düz metin)
+     * @param description Log'da görünecek açıklama
+     */
+    public void sendTextInBackground(List<String> to, String subject, String text, String description) {
+        sendInBackground(to, subject, text, false, description);
+    }
+
+    private void sendInBackground(List<String> to, String subject, String body, boolean html, String description) {
         background.execute(() -> {
             try {
-                send(to, subject, html);
+                send(to, subject, body, html);
             } catch (RuntimeException ex) {
                 LOG.error(description + " could not be sent.", ex);
             }
