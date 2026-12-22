@@ -138,7 +138,7 @@ class ForecastPromptTest {
             null);
         AbsenceReport report = new AbsenceReport(AbsenceReport.READY, players, List.of(), null, referee, null, List.of(probable), null, null);
 
-        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), report));
+        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), report, ForecastPrompt.Context.EMPTY));
 
         assertThat(lines).containsSequence(
             "Hakem: Halil Umut Meler — maç başına 4,8 sarı, 0,2 kırmızı, 0,3 penaltı (12 maç). Tarz: Sert müdahaleye hızlı kart gösterir.",
@@ -155,10 +155,11 @@ class ForecastPromptTest {
         RefereeInfo nameOnly = new RefereeInfo("Halil Umut Meler", null, null, null, null, null, null, null, null, null, null, null, null);
         AbsenceReport preliminary = new AbsenceReport(AbsenceReport.PRELIMINARY, List.of(), List.of(), null, nameOnly, null, null, null, null);
 
-        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), preliminary));
+        List<String> lines = lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), preliminary, ForecastPrompt.Context.EMPTY));
 
         assertThat(lines).contains("Eksik oyuncular (ön bilgi: şu ana kadar açıklananlar; maç günü kesinleşir):").noneMatch(l -> l.startsWith("Hakem"));
-        assertThat(lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), AbsenceReport.pending())))
+        assertThat(lines(ForecastPrompt.buildUser(match("Süper Lig", null), List.of(), List.of(), AbsenceReport.pending(),
+            ForecastPrompt.Context.EMPTY)))
             .contains("Eksik oyuncular: henüz netleşmedi (maç günü açıklanır).");
     }
 

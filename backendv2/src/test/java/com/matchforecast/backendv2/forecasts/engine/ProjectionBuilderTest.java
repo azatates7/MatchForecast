@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
@@ -103,7 +104,7 @@ class ProjectionBuilderTest {
 
     @Test
     void configuredModelsChangeProbabilities() {
-        ForecastProperties plain = new ForecastProperties(5, 55, 92, 51, 52, 0, 0, 0, true, 0.5, 5, 4, 20, 10, 1.5, 1.5);
+        ForecastProperties plain = options(5, 55, 92, Map.of(), 0, 0, 0);
         MatchProjection plainProjection = ProjectionBuilder.build(sample(), plain);
         MatchProjection tuned = ProjectionBuilder.build(sample(), options());
 

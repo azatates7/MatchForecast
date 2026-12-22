@@ -160,9 +160,10 @@ public final class PlayerRatings {
 
     /**
      * @param player Oyuncu
+     * @param statistics Turnuva ve takım başına sezon istatistiği
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SquadPlayerEntry(Person player) {
+    public record SquadPlayerEntry(Person player, List<PlayerSeasonStats.Entry> statistics) {
     }
 
     // ---------- Ayrıştırma ----------

@@ -1,5 +1,7 @@
 package com.matchforecast.backendv2.config;
 
+import java.util.Map;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -11,6 +13,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxPickProbability Öncelikli bandın üst sınırı (%)
  * @param minShownProbability Kesin alt sınır (%); altındaki seçenek hiç listelenmez
  * @param bttsMinProbability Karşılıklı gol için ayrı alt sınır (%)
+ * @param groupMinProbability Tahmin grubuna özel alt sınırlar (%); boşsa genel sınır geçerli
+ * @param calibration Geçmiş isabete göre olasılık düzeltmesi açık mı
+ * @param calibrationDays Kalibrasyonun baktığı gün sayısı
+ * @param calibrationMinSamples Bir aralığın düzeltilmesi için gereken en az tahmin
+ * @param calibrationStrength Düzeltmenin yumuşatma gücü; büyüdükçe az örnekte düzeltme küçülür
+ * @param calibrationMaxShift En fazla düzeltme (puan)
+ * @param calibrationRefreshHours Tablonun yeniden kurulma aralığı (saat)
+ * @param goalBaseline Puan durumundan hesaplanan gol beklentisi açık mı
+ * @param goalBaselineMaxDeviation Modelin bu beklentiden en fazla sapma oranı (0,2 = %20)
+ * @param goalBaselineShrinkMatches Az maçlı takımı lig ortalamasına çekme gücü (maç)
+ * @param goalBaselineMinLeagueMatches Ligde oynanmış olması gereken en az maç
+ * @param recentXg Form satırında son maçların xG ortalaması açık mı
  * @param dixonColesRho Skor tablosu düzeltmesi (-0,2 ile 0 arası); 0 = bağımsız Poisson
  * @param cornersDispersion Korner için negatif binom parametresi; 0 = Poisson
  * @param yellowCardsDispersion Sarı kart için negatif binom parametresi; 0 = Poisson
@@ -25,7 +39,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("matchforecast.forecast")
 public record ForecastProperties(int predictionCount, int minPickProbability, int maxPickProbability, int minShownProbability,
-                                 int bttsMinProbability, double dixonColesRho, double cornersDispersion, double yellowCardsDispersion,
+                                 int bttsMinProbability, Map<String, Integer> groupMinProbability, boolean calibration, int calibrationDays,
+                                 int calibrationMinSamples, double calibrationStrength, double calibrationMaxShift, int calibrationRefreshHours,
+                                 boolean goalBaseline, double goalBaselineMaxDeviation, double goalBaselineShrinkMatches,
+                                 int goalBaselineMinLeagueMatches, boolean recentXg, double dixonColesRho, double cornersDispersion, double yellowCardsDispersion,
                                  boolean marketComparison, double marketWeight, double maxTeamGoals, double maxFirstHalfGoals,
                                  double maxCorners, double maxYellowCards, double maxRedCards, double maxPenalties) {
+
+    /**
+     * Gruba özel sınır girilmediyse boş tablo kullanılır.
+     */
+    public ForecastProperties {
+        groupMinProbability = groupMinProbability == null ? Map.of() : Map.copyOf(groupMinProbability);
+    }
 }

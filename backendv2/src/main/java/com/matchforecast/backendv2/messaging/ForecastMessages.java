@@ -19,7 +19,7 @@ public final class ForecastMessages {
     /**
      * V1'deki ForecastRequestKind adları; forecast_requests.kind kolonuna bu adlar yazılır.
      */
-    static final Set<String> KINDS = Set.of("Generated", "View", "SecondHalf");
+    static final Set<String> KINDS = Set.of("Generated", "View", "SecondHalf", "Refresh");
 
     private ForecastMessages() {
     }

@@ -388,6 +388,37 @@ public final class MatchDetails {
         return new MatchStatistics(teamStats(home), teamStats(away));
     }
 
+    /**
+     * Bitmiş bir maçın iki takımının xG değeri; v1'deki MatchXg.
+     *
+     * @param homeTeamId Ev sahibi numarası
+     * @param homeXg Ev sahibinin xG'si; sağlayıcı vermediyse null
+     * @param awayTeamId Deplasman numarası
+     * @param awayXg Deplasmanın xG'si; sağlayıcı vermediyse null
+     */
+    public record MatchXg(int homeTeamId, Double homeXg, int awayTeamId, Double awayXg) {
+    }
+
+    /**
+     * fixtures/statistics → iki takımın xG'si; ilk takım ev sahibi sayılır (API sırası).
+     *
+     * @param response Cevap
+     * @return XG'ler; iki takımın numarası okunamazsa null
+     */
+    static MatchXg matchXg(StatisticsResponse response) {
+        if (response == null || response.response() == null || response.response().size() < 2) {
+            return null;
+        }
+
+        StatisticsItem home = response.response().get(0);
+        StatisticsItem away = response.response().get(1);
+        if (teamId(home) == null || teamId(away) == null) {
+            return null;
+        }
+
+        return new MatchXg(teamId(home), teamStats(home).expectedGoals(), teamId(away), teamStats(away).expectedGoals());
+    }
+
     private static Integer teamId(StatisticsItem item) {
         return item == null || item.team() == null ? null : item.team().id();
     }

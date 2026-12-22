@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
+import com.matchforecast.backendv2.config.AbsencesProperties;
+import com.matchforecast.backendv2.forecasts.absences.AbsenceResearcher;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
@@ -15,16 +17,17 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Maçın eksik oyuncu raporu: v1'in Gemini + Google aramasıyla ürettiği ve Redis'te tuttuğu rapor okunur (aynı anahtarlar).
- * V1'in gece işi o günün maçlarını, v1'deki her tahmin de kendi maçını araştırır; v2 ek arama ücreti ödemeden aynı bilgiyi kullanır.
- * Araştırmanın kendisi v2'ye v1 kapatılmadan önce taşınacak; o zamana kadar raporu olmayan maç "Unavailable" ile üretilir.
- * - Absences__Enabled kapalıysa (v1'in app_settings değeri) → Unavailable (v1 de aramaz).
- * - Maç gününe Absences__PreliminaryDaysAhead günden fazla varsa → Pending (v1 de aramaz).
- * - Önce maç günü raporu ("absences:v1:{id}"), yoksa ön bilgi ("absences:v1:pre:{id}") okunur.
- * - Fail-open: Redis'e ulaşılamaz ya da rapor okunamazsa Unavailable; tahmin akışı durmaz.
+ * Maçın eksik oyuncu raporu; v1'deki GetAsync ile aynı zamanlama ve önbellek kuralları. Redis anahtarları ve JSON biçimi v1 ile ortaktır: birinin araştırdığı maçı diğeri yeniden aramaz.
+ * - Absences__Enabled kapalıysa → Unavailable. Maç gününe Absences__PreliminaryDaysAhead günden fazla varsa → Pending.
+ * - Hazır rapor varsa o kullanılır ve API-Football'un güncel eksik listesiyle tamamlanır (AbsenceResearcher.supplement).
+ * - Rapor yoksa JobsV2__AbsenceResearch açıkken v2 arar: maç günü "absences:v1:{id}", daha önce "absences:v1:pre:{id}" (ön bilgi, maç günü yeniden aranır).
+ *   Kapalıyken aramayı v1 yapar; maç günü raporu yoksa ön bilgi okunur, o da yoksa Unavailable.
+ * - Başarısız arama 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
+ * - Fail-open: hiçbir hata tahmin akışını durdurmaz.
  */
 @Component
 public class AbsenceReports {
@@ -34,10 +37,13 @@ public class AbsenceReports {
     // V1'de maç günü bir saat önce başlar (MatchDay.Lead): 23:00'ten sonra ertesi günün maçları "maç günü" sayılır.
     private static final Duration MATCH_DAY_LEAD = Duration.ofHours(1);
 
+    private static final Duration FAILURE_TTL = Duration.ofMinutes(15);
+
     /*
-     * V1'in önbelleği .NET'in varsayılan JSON biçiminde (PascalCase alan adları); alan adları büyük / küçük harfe duyarsız okunur. V1'in v2'de olmayan alanları (seriler, kilit oyuncular vb.) atlanır.
+     * V1'in önbelleği .NET'in varsayılan JSON biçiminde (PascalCase alan adları); büyük / küçük harfe duyarsız okunur, v1 de okuyabilsin diye PascalCase yazılır.
      */
     private static final JsonMapper V1_JSON = JsonMapper.builder()
+        .propertyNamingStrategy(PropertyNamingStrategies.UPPER_CAMEL_CASE)
         .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         .build();
@@ -45,24 +51,23 @@ public class AbsenceReports {
     private final StringRedisTemplate redis;
     private final Clock clock;
     private final String keyPrefix;
-    private final boolean enabled;
-    private final int preliminaryDaysAhead;
+    private final AbsencesProperties options;
+    private final AbsenceResearcher researcher;
 
     /**
      * @param redis Spring'in string Redis istemcisi
      * @param clock Saat
      * @param redisInstanceName V1'in Redis öneki
-     * @param enabled Araştırma açık mı (v1'in Absences:Enabled ayarı)
-     * @param preliminaryDaysAhead Maç gününden en fazla bu kadar gün önce ön bilgi aranır
+     * @param options Araştırma ayarları
+     * @param researcher Google aramalı araştırma
      */
     public AbsenceReports(StringRedisTemplate redis, Clock clock, @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName,
-                          @Value("${Absences__Enabled:false}") boolean enabled,
-                          @Value("${Absences__PreliminaryDaysAhead:2}") int preliminaryDaysAhead) {
+                          AbsencesProperties options, AbsenceResearcher researcher) {
         this.redis = redis;
         this.clock = clock;
         this.keyPrefix = redisInstanceName + "absences:v1:";
-        this.enabled = enabled;
-        this.preliminaryDaysAhead = preliminaryDaysAhead;
+        this.options = options;
+        this.researcher = researcher;
     }
 
     /**
@@ -72,33 +77,79 @@ public class AbsenceReports {
      * @return Rapor
      */
     public AbsenceReport get(MatchSummary match) {
-        if (!enabled) {
+        if (!options.enabled()) {
             return AbsenceReport.unavailable();
         }
 
         LocalDate matchDay = match.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toLocalDate();
         LocalDate today = clock.instant().plus(MATCH_DAY_LEAD).atZone(MatchProvider.ISTANBUL).toLocalDate();
         long daysAhead = ChronoUnit.DAYS.between(today, matchDay);
-        if (daysAhead > 0 && daysAhead > preliminaryDaysAhead) {
+        if (daysAhead > 0 && daysAhead > options.preliminaryDaysAhead()) {
             return AbsenceReport.pending();
         }
 
+        boolean preliminary = daysAhead > 0;
+        String matchDayKey = keyPrefix + match.id();
+        String preliminaryKey = keyPrefix + "pre:" + match.id();
+        if (!researcher.isEnabled()) {
+            AbsenceReport ready = read(matchDayKey);
+            AbsenceReport report = ready != null ? ready : read(preliminaryKey);
+
+            return report == null ? AbsenceReport.unavailable() : researcher.supplement(match, report);
+        }
+
+        String key = preliminary ? preliminaryKey : matchDayKey;
+        AbsenceReport cached = read(key);
+        if (cached != null) {
+            return researcher.supplement(match, cached);
+        }
+
+        AbsenceReport report = AbsenceReport.unavailable();
+        Duration ttl = FAILURE_TTL;
+        if (!researcher.monthlyLimitReached()) {
+            try {
+                report = researcher.search(match, (int) Math.max(0, daysAhead));
+                ttl = preliminary ? preliminaryTtl(matchDay) : Duration.ofMinutes(Math.max(1, options.cacheMinutes()));
+            } catch (RuntimeException ex) {
+                LOG.warn("Absences for fixture " + match.id() + " could not be researched; forecasting without them.", ex);
+            }
+        }
+
+        write(key, report, ttl);
+
+        return report;
+    }
+
+    /**
+     * @param matchDay Maç günü
+     * @return Ön bilginin önbellek süresi: PreliminaryCacheHours, en geç maç gününün başına (00:00) kadar; en az 1 dk
+     */
+    private Duration preliminaryTtl(LocalDate matchDay) {
+        Duration ttl = Duration.ofHours(Math.max(1, options.preliminaryCacheHours()));
+        Duration untilMatchDay = Duration.between(clock.instant(), matchDay.atStartOfDay(MatchProvider.ISTANBUL).toInstant());
+        ttl = untilMatchDay.compareTo(ttl) < 0 ? untilMatchDay : ttl;
+
+        return ttl.compareTo(Duration.ofMinutes(1)) < 0 ? Duration.ofMinutes(1) : ttl;
+    }
+
+    private AbsenceReport read(String key) {
         try {
-            String json = redis.opsForValue().get(keyPrefix + match.id());
-            if (json == null) {
-                json = redis.opsForValue().get(keyPrefix + "pre:" + match.id());
-            }
-
+            String json = redis.opsForValue().get(key);
             AbsenceReport report = json == null ? null : V1_JSON.readValue(json, AbsenceReport.class);
-            if (report == null || report.state() == null) {
-                return AbsenceReport.unavailable();
-            }
 
-            return report;
+            return report == null || report.state() == null ? null : report;
         } catch (RuntimeException ex) {
-            LOG.warn("Absence report for fixture " + match.id() + " could not be read; forecasting without it: " + ex.getMessage());
+            LOG.warn("Absence report " + key + " could not be read: " + ex.getMessage());
 
-            return AbsenceReport.unavailable();
+            return null;
+        }
+    }
+
+    private void write(String key, AbsenceReport report, Duration ttl) {
+        try {
+            redis.opsForValue().set(key, V1_JSON.writeValueAsString(report), ttl);
+        } catch (RuntimeException ex) {
+            LOG.warn("Absence report " + key + " could not be cached: " + ex.getMessage());
         }
     }
 }

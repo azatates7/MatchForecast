@@ -39,7 +39,7 @@ public class SquadValues {
     private static final List<String> TEAM_FORM_FIELDS = List.of(
         "team", "last5", "leaguePosition", "venueMatches", "venueGoalsFor", "venueGoalsAgainst", "lastMatchDate", "lastMatchCompetition",
         "squadValueEur", "recent", "previousMeeting", "points", "played", "pointsToLeader", "relegationMargin", "zone", "venueForm",
-        "streaks", "keyPlayers", "nextMatch", "restedRegulars");
+        "streaks", "keyPlayers", "nextMatch", "restedRegulars", "xgFor", "xgAgainst", "xgMatches");
 
     private final Map<String, Long> values;
 

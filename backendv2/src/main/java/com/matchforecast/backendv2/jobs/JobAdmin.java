@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
 
+import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -53,9 +54,9 @@ public class JobAdmin {
      * @param scheduleUpdatedAt Saatlerin en son değiştiği an
      * @param running Süren çalışmanın ilerlemesi
      * @param recentRuns Son çalışmalar
-     * @param preMatchEnabled Maç öncesi yenileme v2'de açık mı (henüz yok: false)
+     * @param preMatchEnabled Maç öncesi yenileme v2'de açık mı (JobsV2__PreMatch ve Forecast__PreMatchRefresh)
      * @param preMatchMinutes Maç öncesi yenilemenin kaç dakika kala yapıldığı
-     * @param recentPreMatchRuns Maç öncesi yenilemenin son çalışmaları (v1'in kayıtları)
+     * @param recentPreMatchRuns Maç öncesi yenilemenin son çalışmaları (v1 ve v2)
      */
     public record Status(boolean enabled, List<String> times, String cron, String timeZone, OffsetDateTime nextRun, String scheduleUpdatedBy,
                          OffsetDateTime scheduleUpdatedAt, DailyForecastRunner.Progress running, List<JobRunStore.Run> recentRuns,
@@ -75,6 +76,7 @@ public class JobAdmin {
     private final String times;
     private final String cron;
     private final int preMatchMinutes;
+    private final boolean preMatchEnabled;
 
     /**
      * @param enabled V2'nin işleri açık mı (matchforecast.jobs.enabled)
@@ -87,11 +89,14 @@ public class JobAdmin {
      * @param times Açılıştaki çalışma saatleri
      * @param cron Saatler boşsa günlük cron
      * @param preMatchMinutes Maç öncesi yenilemenin kaç dakika kala yapıldığı
+     * @param preMatchRefresh V1'deki Forecast:PreMatchRefresh
+     * @param jobs İş ayarları
      */
     public JobAdmin(@Value("${matchforecast.jobs.enabled:false}") boolean enabled, Scheduler scheduler, DailyForecastRunner runner, JobRunStore runs,
                     JdbcClient jdbc, Clock clock, Environment environment, @Value("${matchforecast.jobs.daily-forecast.times:}") String times,
                     @Value("${matchforecast.jobs.daily-forecast.cron:45 23 * * *}") String cron,
-                    @Value("${matchforecast.forecast.pre-match-minutes:60}") int preMatchMinutes) {
+                    @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes,
+                    @Value("${matchforecast.forecast.pre-match-refresh:true}") boolean preMatchRefresh, JobsProperties jobs) {
         this.enabled = enabled;
         this.scheduler = scheduler;
         this.runner = runner;
@@ -102,6 +107,7 @@ public class JobAdmin {
         this.times = times;
         this.cron = cron;
         this.preMatchMinutes = preMatchMinutes;
+        this.preMatchEnabled = preMatchRefresh && jobs.preMatch();
     }
 
     /**
@@ -130,7 +136,7 @@ public class JobAdmin {
 
         return new Status(enabled, scheduled.stream().map(HOUR_MINUTE::format).toList(), null, "Europe/Istanbul", nextRun,
             setting.map(SettingRow::updatedBy).orElse(null), setting.map(SettingRow::updatedAt).orElse(null), runner.progress(),
-            runs.recent(JobRunStore.DAILY_FORECASTS, RECENT_RUN_COUNT), false, preMatchMinutes, runs.recent(PRE_MATCH, RECENT_PRE_MATCH_COUNT));
+            runs.recent(JobRunStore.DAILY_FORECASTS, RECENT_RUN_COUNT), preMatchEnabled, preMatchMinutes, runs.recent(PRE_MATCH, RECENT_PRE_MATCH_COUNT));
     }
 
     /**
@@ -212,7 +218,7 @@ public class JobAdmin {
      *
      * @return Saatler
      */
-    private List<LocalTime> currentTimes() {
+    List<LocalTime> currentTimes() {
         try {
             Optional<String> stored = jdbc.sql("""
                     SELECT value FROM matchforecast.app_settings

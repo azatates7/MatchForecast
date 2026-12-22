@@ -1,19 +1,31 @@
 package com.matchforecast.backendv2.forecasts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
+import com.matchforecast.backendv2.config.AbsencesProperties;
+import com.matchforecast.backendv2.forecasts.absences.AbsenceResearcher;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
@@ -44,13 +56,20 @@ class AbsenceReportsTest {
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
 
+    private final AbsenceResearcher researcher = mock(AbsenceResearcher.class);
+
+    @BeforeEach
+    void keepCachedReports() {
+        when(researcher.supplement(any(), any())).thenAnswer(call -> call.getArgument(1));
+    }
+
     private static MatchSummary match(String kickoff) {
         return new MatchSummary(77, OffsetDateTime.parse(kickoff), "Süper Lig", "Turkey", "Galatasaray", "Fenerbahce", "NS", null, null, null,
             null, null, 645, 611, null, null, null, null, null, 203, 2026, null);
     }
 
     private AbsenceReports reports(boolean enabled) {
-        return new AbsenceReports(redis, CLOCK, "MatchForecast:", enabled, 2);
+        return new AbsenceReports(redis, CLOCK, "MatchForecast:", new AbsencesProperties(enabled, "", "low", 2, 24, 1440, null, 5000, 5000), researcher);
     }
 
     @Test
@@ -91,5 +110,48 @@ class AbsenceReportsTest {
         assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).state()).isEqualTo("Unavailable");
         when(values.get("MatchForecast:absences:v1:77")).thenReturn("{broken");
         assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).state()).isEqualTo("Unavailable");
+    }
+
+    @Test
+    void searchesOnceAndCachesInV1Format() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(researcher.isEnabled()).thenReturn(true);
+        when(researcher.search(any(), eq(0))).thenReturn(new AbsenceReport("Ready", List.of(), List.of(), OffsetDateTime.parse("2026-12-20T12:00:00+03:00"),
+            null, null, null, "TRT Spor", 40));
+
+        assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).broadcast()).isEqualTo("TRT Spor");
+
+        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
+        verify(values).set(eq("MatchForecast:absences:v1:77"), json.capture(), eq(Duration.ofDays(1)));
+        assertThat(json.getValue()).contains("\"State\":\"Ready\"", "\"CheckedAt\":\"2026-12-20T12:00:00+03:00\"", "\"GlobalInterest\":40");
+
+        when(values.get("MatchForecast:absences:v1:77")).thenReturn(json.getValue());
+        assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).globalInterest()).isEqualTo(40);
+        verify(researcher, times(1)).search(any(), anyInt());
+    }
+
+    @Test
+    void preliminarySearchExpiresAtTheStartOfTheMatchDay() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(researcher.isEnabled()).thenReturn(true);
+        when(researcher.search(any(), eq(1))).thenReturn(new AbsenceReport("Preliminary", List.of(), List.of(), null, null, null, null, null, null));
+
+        reports(true).get(match("2026-12-21T20:00:00+03:00"));
+
+        verify(values).set(eq("MatchForecast:absences:v1:pre:77"), anyString(), eq(Duration.ofHours(12)));
+    }
+
+    @Test
+    void failedOrLimitedSearchIsRememberedForFifteenMinutes() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(researcher.isEnabled()).thenReturn(true);
+        when(researcher.search(any(), anyInt())).thenThrow(new IllegalStateException("x"));
+
+        assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).state()).isEqualTo("Unavailable");
+        when(researcher.monthlyLimitReached()).thenReturn(true);
+        assertThat(reports(true).get(match("2026-12-20T20:00:00+03:00")).state()).isEqualTo("Unavailable");
+
+        verify(values, times(2)).set(eq("MatchForecast:absences:v1:77"), anyString(), eq(Duration.ofMinutes(15)));
+        verify(researcher, times(1)).search(any(), anyInt());
     }
 }

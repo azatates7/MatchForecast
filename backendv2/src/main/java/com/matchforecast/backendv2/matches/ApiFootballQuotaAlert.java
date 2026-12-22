@@ -67,7 +67,7 @@ public class ApiFootballQuotaAlert {
      * @param environment Spring ortamı
      * @return Adresler; yoksa boş liste
      */
-    static List<String> adminEmails(Environment environment) {
+    public static List<String> adminEmails(Environment environment) {
         List<String> addresses = new ArrayList<>();
         for (String address : environment.getProperty("matchforecast.mail.admin-emails", "").split(",")) {
             if (!address.isBlank()) {

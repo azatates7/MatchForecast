@@ -1,0 +1,342 @@
+package com.matchforecast.backendv2.forecasts.absences;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+import com.matchforecast.backendv2.ai.AiCompletion;
+import com.matchforecast.backendv2.ai.AiException;
+import com.matchforecast.backendv2.ai.AiUsageStore;
+import com.matchforecast.backendv2.ai.GeminiClient;
+import com.matchforecast.backendv2.config.AbsencesProperties;
+import com.matchforecast.backendv2.config.AiProperties;
+import com.matchforecast.backendv2.config.JobsProperties;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.AbsenceSource;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
+import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
+import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Maçın eksik oyuncularını, hakemini, formunu, muhtemel 11'lerini ve yayıncısını Gemini'nin Google aramasıyla tek istekte araştırır; v1'deki GeminiAbsenceResearcher ile aynı istem ve kurallar.
+ * - API-Football'un maça özel eksik listesi ve takım kadroları isteme eklenir; sonuç bunlarla tamamlanır.
+ * - Basında muhtemel 11'i bulunamayan takıma son maçlarının resmi 11'lerinden muhtemel 11 kurulur (RecentLineups).
+ * - Arama ücretlidir: tekrar denenmez, kullanımı ai_usages'a yazılır ve aylık sınır (Absences__MonthlySearchLimit) aranmadan önce denetlenir.
+ * - Yalnızca JobsV2__AbsenceResearch açıkken arar; önbellek ve zamanlama kuralları AbsenceReports'tadır.
+ */
+@Component
+public class AbsenceResearcher {
+
+    static final String SYSTEM = load("/prompts/absences-system.txt");
+
+    // Muhtemel 11 için bakılan son tam 11 sayısı ve bunları bulmak için taranan maç sayısı (alt liglerde her maçın 11'i yoktur).
+    private static final int RECENT_LINEUPS = 3;
+    private static final int RECENT_LINEUP_SCAN = 6;
+    // İsteme eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
+    private static final int MAX_SQUAD_IN_PROMPT = 40;
+    private static final int XI = 11;
+    private static final DateTimeFormatter KICKOFF = DateTimeFormatter.ofPattern("dd MMMM yyyy HH:mm", Locale.forLanguageTag("tr-TR"));
+    private static final Log LOG = LogFactory.getLog(AbsenceResearcher.class);
+
+    private final GeminiClient gemini;
+    private final AiUsageStore usage;
+    private final MatchDataProvider data;
+    private final SourceLinkChecker links;
+    private final AiProperties ai;
+    private final AbsencesProperties options;
+    private final Clock clock;
+    private final boolean jobEnabled;
+
+    /**
+     * @param gemini Gemini istemcisi
+     * @param usage AI kullanım kaydı
+     * @param data Kadro, sakatlık ve son maçlar
+     * @param links Kaynak adresi denetimi
+     * @param ai AI ayarları
+     * @param options Araştırma ayarları
+     * @param jobs İş ayarları (absenceResearch)
+     * @param clock Saat
+     */
+    public AbsenceResearcher(GeminiClient gemini, AiUsageStore usage, MatchDataProvider data, SourceLinkChecker links, AiProperties ai,
+                             AbsencesProperties options, JobsProperties jobs, Clock clock) {
+        this.gemini = gemini;
+        this.usage = usage;
+        this.data = data;
+        this.links = links;
+        this.ai = ai;
+        this.options = options;
+        this.clock = clock;
+        this.jobEnabled = jobs.absenceResearch();
+    }
+
+    /**
+     * @return Aramayı v2 yapıyorsa true (JobsV2__AbsenceResearch açık ve Gemini anahtarı var)
+     */
+    public boolean isEnabled() {
+        return jobEnabled && ai.gemini().apiKey() != null && !ai.gemini().apiKey().isBlank();
+    }
+
+    /**
+     * Sayaç okunamazsa arama engellenmez: maliyet koruması özelliği tamamen durdurmamalı.
+     *
+     * @return Bu ayki arama sınırı dolduysa true
+     */
+    public boolean monthlyLimitReached() {
+        if (options.monthlySearchLimit() <= 0) {
+            return false;
+        }
+
+        try {
+            int used = usage.searchQueriesThisMonth();
+            if (used < options.monthlySearchLimit()) {
+                return false;
+            }
+
+            LOG.warn("Absence search skipped: monthly Google search limit reached (" + used + "/" + options.monthlySearchLimit()
+                + "). Absences:MonthlySearchLimit");
+
+            return true;
+        } catch (RuntimeException ex) {
+            LOG.warn("Monthly search count could not be read; searching anyway: " + ex.getMessage());
+
+            return false;
+        }
+    }
+
+    /**
+     * Tek ücretli arama; kullanımı her durumda kaydeder. Gemini cevap verdiyse cevap okunamasa da başarılı çağrı sayılır (faturalanır).
+     *
+     * @param match Maç
+     * @param daysAhead Maç gününe kalan gün; 0 ise maç günü, büyükse rapor "Preliminary"
+     * @return Rapor
+     * @throws RuntimeException Arama yapılamazsa ya da cevap okunamazsa
+     */
+    public AbsenceReport search(MatchSummary match, int daysAhead) {
+        Map<String, List<LineupPlayer>> squads = squads(match);
+        List<TeamAbsence> api = ApiFootballInjuries.toAbsences(injuries(match), match, squads);
+        String model = options.model() == null || options.model().isBlank() ? ai.gemini().model() : options.model();
+
+        AiCompletion completion = null;
+        int queries = 0;
+        Integer failedStatus = null;
+        JsonNode candidate;
+        long started = System.nanoTime();
+        try {
+            JsonNode root = gemini.search(model, options.thinkingLevel(), SYSTEM, userPrompt(match, daysAhead, squads, api));
+            completion = ResearchResponse.usage(root);
+            candidate = root.path("candidates").path(0);
+            queries = candidate.isObject() ? ResearchResponse.searchQueries(candidate) : 0;
+        } catch (AiException ex) {
+            failedStatus = ex.getUpstreamStatus();
+
+            throw ex;
+        } finally {
+            usage.recordSearch(match.id(), model, completion, queries, failedStatus, Duration.ofNanos(System.nanoTime() - started));
+        }
+
+        JsonNode response = ResearchResponse.json(ResearchResponse.text(candidate));
+        List<TeamAbsence> players = ApiFootballInjuries.merge(ResearchResponse.players(response, match, squads), api);
+        List<AbsenceSource> sources = ResearchResponse.groundingSources(candidate);
+        if (sources.isEmpty()) {
+            sources = links.reachable(ResearchResponse.writtenSources(response));
+        }
+
+        List<TeamLineup> lineups = withRecentLineups(match, ResearchResponse.lineups(response.path("lineups"), match, squads, players), players);
+
+        return new AbsenceReport(daysAhead > 0 ? AbsenceReport.PRELIMINARY : AbsenceReport.READY, players, sources,
+            OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), ResearchResponse.referee(response.path("referee"), match.referee()),
+            ResearchResponse.form(response.path("form"), match), lineups, ResearchResponse.broadcaster(response.path("broadcast")),
+            ResearchResponse.interest(response.path("globalInterest")));
+    }
+
+    /**
+     * Önbellekteki raporu API-Football'un güncel eksik listesi ve yedek muhtemel 11'le tamamlar: arama günde bir yapılır, sonradan açıklanan ceza böylece yine görünür.
+     *
+     * @param match Maç
+     * @param report Önbellekteki rapor
+     * @return Tamamlanmış rapor; arama yapılmamış raporda ya da hata olursa kendisi
+     */
+    public AbsenceReport supplement(MatchSummary match, AbsenceReport report) {
+        if (!AbsenceReport.READY.equals(report.state()) && !AbsenceReport.PRELIMINARY.equals(report.state())) {
+            return report;
+        }
+
+        try {
+            List<TeamAbsence> known = report.players() == null ? List.of() : report.players();
+            List<TeamAbsence> players = ApiFootballInjuries.merge(known, ApiFootballInjuries.toAbsences(injuries(match), match, squads(match)));
+            List<TeamLineup> lineups = report.lineups() == null ? List.of()
+                : report.lineups().stream().filter(lineup -> !RecentLineups.includesRuledOut(lineup, players)).toList();
+
+            return new AbsenceReport(report.state(), players, report.sources(), report.checkedAt(), report.referee(), report.form(),
+                withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest());
+        } catch (RuntimeException ex) {
+            LOG.warn("Absences for fixture " + match.id() + " could not be supplemented; using the cached report.", ex);
+
+            return report;
+        }
+    }
+
+    /**
+     * @param match Maç
+     * @param daysAhead Maç gününe kalan gün
+     * @param squads Takım kadroları
+     * @param api API-Football'un eksikleri
+     * @return Kullanıcı istemi
+     */
+    static String userPrompt(MatchSummary match, int daysAhead, Map<String, List<LineupPlayer>> squads, List<TeamAbsence> api) {
+        return String.join("\n",
+            "Maç: " + match.homeTeam() + " (ev) - " + match.awayTeam() + " (deplasman)",
+            "Turnuva: " + match.league() + " (" + match.country() + ")",
+            "Tarih: " + KICKOFF.format(match.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL)),
+            "Takım adları (team alanına birebir bunlardan birini yaz): \"" + match.homeTeam() + "\", \"" + match.awayTeam() + "\"",
+            match.referee() == null
+                ? "Hakem: henüz bilinmiyor; resmi atama açıklandıysa bul, açıklanmadıysa referee alanını null yaz."
+                : "Hakem (resmi atama): " + match.referee() + ". Bu hakemin istatistiklerini ve tarzını ara.",
+            daysAhead > 0
+                ? "Not: Bugün maç günü değil, maça " + daysAhead + " gün var. Bugüne kadar açıklanmış ceza ve sakatlıkları yaz; maç gününe kadar netleşmeyecek durumları Doubtful yaz."
+                : "",
+            squadPrompt(squads),
+            ApiFootballInjuries.prompt(api));
+    }
+
+    private static String squadPrompt(Map<String, List<LineupPlayer>> squads) {
+        if (squads.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder text = new StringBuilder("Kadrolar (eksik oyuncunun playerId alanı için; id: ad):");
+        squads.forEach((team, squad) -> text.append('\n').append(team).append(": ")
+            .append(squad.stream().limit(MAX_SQUAD_IN_PROMPT).map(p -> p.playerId() + ": " + p.name()).collect(Collectors.joining("; "))));
+
+        return text.toString();
+    }
+
+    /**
+     * Muhtemel 11'i olmayan takıma son maçlarından 11, her muhtemel 11'e de muhtemel yedekler ekler. Veri alınamayan takım atlanır.
+     *
+     * @param match Maç
+     * @param lineups Bilinen muhtemel 11'ler
+     * @param players Eksik oyuncular
+     * @return Muhtemel 11'ler, ev sahibi önce
+     */
+    private List<TeamLineup> withRecentLineups(MatchSummary match, List<TeamLineup> lineups, List<TeamAbsence> players) {
+        Map<String, TeamLineup> result = new LinkedHashMap<>();
+        lineups.forEach(lineup -> result.put(lineup.team(), lineup));
+        addRecentLineup(match, match.homeTeam(), match.homeTeamId(), result, players);
+        addRecentLineup(match, match.awayTeam(), match.awayTeamId(), result, players);
+
+        return result.values().stream().sorted(Comparator.comparingInt(lineup -> lineup.team().equals(match.homeTeam()) ? 0 : 1)).toList();
+    }
+
+    private void addRecentLineup(MatchSummary match, String team, Integer teamId, Map<String, TeamLineup> result, List<TeamAbsence> players) {
+        TeamLineup existing = result.get(team);
+        if (teamId == null || (existing != null && (!TeamLineup.PROBABLE.equals(existing.kind()) || existing.substitutes() != null))) {
+            return;
+        }
+
+        try {
+            List<TeamLineup> recent = recentLineups(match, team, teamId);
+            List<TeamAbsence> ruledOut = RecentLineups.ruledOut(team, players);
+            TeamLineup probable = existing != null ? existing : RecentLineups.build(team, recent, ruledOut);
+            if (probable == null) {
+                return;
+            }
+
+            List<LineupPlayer> bench = RecentLineups.bench(probable, recent, ruledOut);
+            result.put(team, new TeamLineup(probable.team(), probable.formation(), probable.players(), probable.kind(), probable.coach(),
+                bench.isEmpty() ? null : bench));
+        } catch (RuntimeException ex) {
+            LOG.warn("Recent line-ups for team " + teamId + " could not be loaded; no probable XI or bench: " + ex.getMessage());
+        }
+    }
+
+    // 11'i eksiksiz verilmiş son maçlar (en yeni önce); 11'i olmayan ya da eksik maç atlanır.
+    private List<TeamLineup> recentLineups(MatchSummary match, String team, int teamId) {
+        List<TeamRecentMatch> matches = data.recentMatches(teamId).stream()
+            .filter(m -> m.fixtureId() > 0 && m.kickoff().isBefore(match.kickoff().minusMinutes(30)))
+            .sorted(Comparator.comparing(TeamRecentMatch::kickoff).reversed())
+            .limit(RECENT_LINEUP_SCAN)
+            .toList();
+        List<TeamLineup> result = new ArrayList<>();
+        for (TeamRecentMatch recent : matches) {
+            List<TeamLineup> lineups = data.finishedLineups(recent.fixtureId());
+            if (lineups != null) {
+                lineups.stream().filter(l -> team.equalsIgnoreCase(l.team())).findFirst().filter(l -> l.players().size() == XI).ifPresent(result::add);
+            }
+
+            if (result.size() == RECENT_LINEUPS) {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    private List<FixtureInjury> injuries(MatchSummary match) {
+        try {
+            List<FixtureInjury> injuries = data.injuries(match.id());
+
+            return injuries == null ? List.of() : injuries;
+        } catch (RuntimeException ex) {
+            LOG.warn("Injuries for fixture " + match.id() + " could not be loaded; using the search only: " + ex.getMessage());
+
+            return List.of();
+        }
+    }
+
+    // Takım adı → kadro; numarası olmayan ya da kadrosu alınamayan takım atlanır, eksikleri yalnızca adla listelenir.
+    private Map<String, List<LineupPlayer>> squads(MatchSummary match) {
+        Map<String, List<LineupPlayer>> squads = new LinkedHashMap<>();
+        addSquad(match.homeTeam(), match.homeTeamId(), squads);
+        addSquad(match.awayTeam(), match.awayTeamId(), squads);
+
+        return squads;
+    }
+
+    private void addSquad(String team, Integer teamId, Map<String, List<LineupPlayer>> squads) {
+        if (teamId == null || squads.containsKey(team)) {
+            return;
+        }
+
+        try {
+            List<LineupPlayer> squad = data.squad(teamId);
+            if (squad != null && !squad.isEmpty()) {
+                squads.put(team, squad);
+            }
+        } catch (RuntimeException ex) {
+            LOG.warn("Squad of team " + teamId + " could not be loaded; absences are listed by name only: " + ex.getMessage());
+        }
+    }
+
+    private static String load(String resource) {
+        try (InputStream stream = AbsenceResearcher.class.getResourceAsStream(resource)) {
+            Objects.requireNonNull(stream, "Resource " + resource + " not found.");
+
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+}

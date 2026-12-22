@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  */
 class SecondHalfTest {
 
-    private static final ForecastProperties OPTIONS = new ForecastProperties(10, 55, 98, 51, 52, -0.1, 40, 20, true, 0.5, 5, 4, 20, 10, 1.5, 1.5);
+    private static final ForecastProperties OPTIONS = EngineSamples.options(10, 55, 98);
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-02T21:50:00+03:00");
 
     private static AiResponse ai(double home, double away, double corners, double cards) {

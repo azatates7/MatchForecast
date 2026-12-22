@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Hazır tahminleri okur; AI çağırmaz, günlük analiz hakkından düşmez.
- * - "Hazır mı" bilgisi v1'in tahmin önbelleğinden (forecast:v6:<maç>) okunur: tahminleri şimdilik yalnızca v1 üretiyor, doğru kaynak orası. Yalnızca anahtar varlığına bakılır, içerik okunmaz.
+ * - "Hazır mı" bilgisi v1'in tahmin önbelleğinden (forecast:v6:<maç>) okunur. Yalnızca anahtar varlığına bakılır, içerik okunmaz.
  * - Kayıtlı tahmin forecasts.result_json'dan okunur (camelCase, API yanıtıyla aynı biçim).
  */
 @Service

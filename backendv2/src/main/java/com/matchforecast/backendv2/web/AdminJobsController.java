@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.matchforecast.backendv2.jobs.DailyForecastRunner;
+import com.matchforecast.backendv2.jobs.HalfTimeAnalysis;
 import com.matchforecast.backendv2.jobs.JobAdmin;
 import com.matchforecast.backendv2.jobs.JobRunStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * - POST daily-forecasts/run?force=: işi arka planda başlatır (202); zaten çalışıyorsa ya da v2'nin işleri kapalıysa 409.
  * - PUT daily-forecasts/schedule { "times": ["00:15", "12:15"] }: 1-6 saat; hemen geçerli olur ve app_settings'e yazılır.
  * - GET / POST / DELETE popular-teams: gece analizine her zaman alınan takımlar (v1 ile ortak tablo; bir sonraki çalışmada geçerli).
- * Yok: half-time/run (ikinci yarı analizi v2'de henüz yok).
+ * - POST half-time/run: devre arasındaki maçların ikinci yarı analizini arka planda üretir (202); ayar kapalıysa ya da iş çalışıyorsa 409.
  */
 @RestController
 @RequestMapping("/api/v2/admin/jobs")
@@ -47,16 +48,19 @@ public class AdminJobsController {
     private final JobAdmin admin;
     private final DailyForecastRunner runner;
     private final JobRunStore runs;
+    private final HalfTimeAnalysis halfTime;
 
     /**
      * @param admin İş yönetimi
      * @param runner Gece analizi
      * @param runs Çalışma kaydı ve popüler takımlar
+     * @param halfTime İkinci yarı işi
      */
-    public AdminJobsController(JobAdmin admin, DailyForecastRunner runner, JobRunStore runs) {
+    public AdminJobsController(JobAdmin admin, DailyForecastRunner runner, JobRunStore runs, HalfTimeAnalysis halfTime) {
         this.admin = admin;
         this.runner = runner;
         this.runs = runs;
+        this.halfTime = halfTime;
     }
 
     /**
@@ -89,6 +93,32 @@ public class AdminJobsController {
         }
 
         LOG.info("Daily forecast job started manually by " + by + " (force: " + force + ").");
+
+        return ResponseEntity.accepted().body(Map.of("jobId", "v2-" + System.currentTimeMillis()));
+    }
+
+    /**
+     * Şu an devre arasında olan ve analizi bulunan maçların ikinci yarı analizini üretir.
+     *
+     * @param jwt Doğrulanmış token
+     * @return 202
+     */
+    @PostMapping("/half-time/run")
+    public ResponseEntity<?> runHalfTime(@AuthenticationPrincipal Jwt jwt) {
+        if (!allowed(jwt)) {
+            return forbidden();
+        } else if (!halfTime.isEnabled()) {
+            return problem(HttpStatus.CONFLICT, Lang.t("İkinci yarı işi v2'de kapalı (JobsV2__HalfTime=false); v1 panelinden başlatın.",
+                "The second-half job is disabled in v2 (JobsV2__HalfTime=false); start it from the v1 panel."));
+        } else if (!halfTime.secondHalfEnabled()) {
+            return problem(HttpStatus.CONFLICT, Lang.t("İkinci yarı analizi kapalı (Forecast:SecondHalf=false).",
+                "The second-half analysis is disabled (Forecast:SecondHalf=false)."));
+        } else if (halfTime.isRunning()) {
+            return problem(HttpStatus.CONFLICT, Lang.t("İş zaten çalışıyor; bitince tekrar deneyin.", "The job is already running; try again when it finishes."));
+        }
+
+        halfTime.startInBackground();
+        LOG.info("Half-time analysis job started manually by " + jwt.getClaimAsString(V1JwtClaims.NAME) + ".");
 
         return ResponseEntity.accepted().body(Map.of("jobId", "v2-" + System.currentTimeMillis()));
     }

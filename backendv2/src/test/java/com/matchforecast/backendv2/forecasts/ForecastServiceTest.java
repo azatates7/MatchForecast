@@ -29,14 +29,30 @@ import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
+import com.matchforecast.backendv2.forecasts.engine.EngineSamples;
+import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.TeamForm;
+import com.matchforecast.backendv2.matches.Coaches;
+import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
+import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
+import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
+import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
+import com.matchforecast.backendv2.matches.MatchData.StandingRow;
+import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
+import com.matchforecast.backendv2.referees.RefereeRecords;
+import com.matchforecast.backendv2.weather.MatchWeather;
+import com.matchforecast.backendv2.weather.OpenMeteoWeather;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -67,11 +83,21 @@ class ForecastServiceTest {
     private final SquadValues squadValues = mock(SquadValues.class);
     private final V2Cache cache = mock(V2Cache.class);
     private final AbsenceReports absenceReports = mock(AbsenceReports.class);
+    private final Coaches coaches = mock(Coaches.class);
+    private final RefereeRecords refereeRecords = mock(RefereeRecords.class);
+    private final OpenMeteoWeather weather = mock(OpenMeteoWeather.class);
+    private final ForecastCalibrationStore calibrations = mock(ForecastCalibrationStore.class);
     private final AiProperties aiProperties = new AiProperties(8000, 200,
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
-    private final ForecastProperties options = new ForecastProperties(10, 55, 98, 51, 52, -0.1, 40, 20, true, 0.5, 5, 4, 20, 10, 1.5, 1.5);
+    private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        absenceReports, mock(FeaturedOutcomes.class), JsonMapper.builder().build(), Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 60);
+        absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, calibrations, JsonMapper.builder().build(),
+        Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
+
+    @BeforeEach
+    void noCalibration() {
+        when(calibrations.get()).thenReturn(ForecastCalibration.EMPTY);
+    }
 
     private static MatchSummary match(String status, OffsetDateTime kickoff, Integer elapsed) {
         return new MatchSummary(77, kickoff, "Süper Lig", "Turkey", "Galatasaray", "Fenerbahce", status, elapsed, null, null, null, null, 645, 611,
@@ -154,8 +180,60 @@ class ForecastServiceTest {
         verify(publisher).publishForecast(json.capture(), eq("Gemini"), eq("gemini-3.1-flash-lite"), any());
         assertThat(json.getValue()).contains("\"metric\":\"TotalGoals\"").contains("\"homeTeam\":\"Galatasaray\"");
         verify(cache).set(eq("forecast:77"), eq(result), any());
-        // Resmi 11 maça 60 dakikadan fazla varken sorulmaz.
+        // Resmi 11 maça 45 dakikadan fazla varken sorulmaz.
         verify(data, never()).lineups(anyInt());
+    }
+
+    @Test
+    void preMatchRefreshUsesAllInputsAndKeepsThePreviousForecast() {
+        MatchSummary match = match("NS", NOW.plusMinutes(40), null);
+        Map<String, Object> earlier = Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30),
+            "secondHalf", Map.of("goalYes", 70), "market", Map.of("bookmakers", 8, "marketWeightPercent", 50, "lines",
+                List.of(Map.of("key", "home", "model", 40, "market", 45, "blended", 43, "averageOdd", 2.10))));
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.of(earlier));
+        when(data.standings(any())).thenReturn(standings());
+        when(data.lineups(77)).thenReturn(List.of(new TeamLineup("Galatasaray", null, List.of(new LineupPlayer("M. Icardi", null, null, 9, null)),
+            TeamLineup.OFFICIAL, null, List.of(new LineupPlayer("F. Muslera", null, null, 1, null)))));
+        when(data.marketOdds(77)).thenReturn(new MarketOdds(8, new MarketPrice(0.5, 1.95), new MarketPrice(0.27, 3.4), new MarketPrice(0.23, 4.0),
+            null, null, null, null, null));
+        when(data.playerSeasonStats(645, 2026)).thenReturn(List.of(new PlayerSeasonStats(9, "Mauro Icardi", 16, 15, 1300, 12, 3, 7.3, 1, 1, 1)));
+        when(data.playerSeasonStats(611, 2026)).thenThrow(new IllegalStateException("quota"));
+        when(coaches.resolve(any(), any())).thenReturn(new Coaches.MatchCoaches("Okan Buruk", null));
+        when(weather.get(any())).thenReturn(new MatchWeather("Istanbul", 6, 5.2, 28, 45.0, 63, List.of(MatchWeather.HEAVY_RAIN)));
+        when(refereeRecords.load(any(), any())).thenReturn(null);
+        when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY,
+            List.of(new TeamAbsence("Galatasaray", "Mauro Icardi", TeamAbsence.INJURED, new Text("Diz", "Knee"), 9, null, null, null)),
+            List.of(), NOW, null, null, null, null, null));
+        when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
+
+        Map<String, Object> result = service.regenerate(match, ForecastService.PRE_MATCH);
+
+        verify(data).evictMarketOdds(77);
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
+        assertThat(prompt.getValue()).contains("Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur.",
+            "Veriye dayalı gol beklentisi", "En fazla %20 sapabilir.", "- Galatasaray: açıklanan eksik yok", "  Yedekler: F. Muslera");
+        assertThat(result).containsEntry("version", "v2+base").containsEntry("secondHalf", Map.of("goalYes", 70))
+            .containsEntry("lineupsAfterForecast", false)
+            .containsEntry("previous", Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30)));
+        assertThat((Map<?, ?>) result.get("coaches")).extracting("home").isEqualTo("Okan Buruk");
+        assertThat((Map<?, ?>) result.get("weather")).extracting("severe").isEqualTo(true);
+        assertThat((List<?>) ((Map<?, ?>) result.get("market")).get("movement")).singleElement().extracting("key", "from", "to")
+            .containsExactly("home", 2.1, 1.95);
+        assertThat(((Map<?, ?>) result.get("absences")).get("form").toString()).contains("topScorer");
+
+        ArgumentCaptor<RequestInfo> request = ArgumentCaptor.forClass(RequestInfo.class);
+        verify(publisher).publishForecast(anyString(), anyString(), anyString(), request.capture());
+        assertThat(request.getValue().kind()).isEqualTo("Refresh");
+    }
+
+    private static LeagueStandings standings() {
+        VenueRecord venue = new VenueRecord(10, 15, 12);
+        StandingRow home = new StandingRow(1, 645, "Galatasaray", null, 20, 14, 3, 3, 40, 15, 25, 45, null, null, null, null, null, null, venue, venue);
+        StandingRow away = new StandingRow(2, 611, "Fenerbahce", null, 20, 13, 3, 4, 38, 18, 20, 42, null, null, null, null, null, null, venue, venue);
+
+        return new LeagueStandings("Süper Lig", null, List.of(home, away), false);
     }
 
     @Test

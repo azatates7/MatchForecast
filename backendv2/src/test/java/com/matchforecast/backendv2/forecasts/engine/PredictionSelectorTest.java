@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 class PredictionSelectorTest {
 
     private static List<Prediction> select(int count, int minPick, int maxPick) {
-        return PredictionSelector.select(ProjectionBuilder.build(sample(), options()), options(count, minPick, maxPick));
+        return PredictionSelector.select(ProjectionBuilder.build(sample(), options()), options(count, minPick, maxPick), null);
     }
 
     @Test
     void sampleMatchGivesSamePicksAsV1() {
-        List<Prediction> picks = PredictionSelector.select(ProjectionBuilder.build(sample(), options()), options());
+        List<Prediction> picks = PredictionSelector.select(ProjectionBuilder.build(sample(), options()), options(), null);
 
         assertThat(picks).extracting(p -> p.label().tr()).containsExactly("Ev 0.5 Üst", "ÇŞ 1X", "2Y 0.5 Üst", "1.5 Üst", "Dep 1.5 Alt");
         assertThat(picks).extracting(Prediction::confidence).containsExactly(80, 78, 76, 74, 74);
@@ -66,7 +66,7 @@ class PredictionSelectorTest {
     void bothTeamsScoreNeedsItsOwnMinimum() {
         for (double[] goals : new double[][] {{1.6, 1.0}, {1.5, 1.3}, {1.8, 1.4}, {1.2, 0.6}}) {
             List<Prediction> picks = PredictionSelector.select(
-                ProjectionBuilder.build(sample(goals[0], goals[1], 1.0, 10.2, 4.6, 0.2, null), options()), options(30, 0, 100));
+                ProjectionBuilder.build(sample(goals[0], goals[1], 1.0, 10.2, 4.6, 0.2, null), options()), options(30, 0, 100), null);
 
             assertThat(picks).filteredOn(p -> p.market().equals("Both Teams Score")).allMatch(p -> p.confidence() >= 52);
         }

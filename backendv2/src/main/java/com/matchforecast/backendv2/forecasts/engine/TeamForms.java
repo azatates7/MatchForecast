@@ -10,7 +10,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
+import com.matchforecast.backendv2.forecasts.engine.TeamForm.FormStreaks;
 import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
 import com.matchforecast.backendv2.matches.MatchData.StandingRow;
 import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
@@ -22,6 +24,7 @@ import com.matchforecast.backendv2.matches.MatchSummary;
  * İki takımın form satırlarını API-Football verisinden oluşturur; v1'deki RecentForm, StandingsForm ve SquadValues.Apply ile aynı kurallar.
  * - Son 5 maç: başlama saatine kadar (dahil) oynanmış son 5 maç; dinlenme için bu maçtan önceki son maç.
  * - Sıra, saha ortalamaları ve hedefler: maçın grubunun puan durumundan; takım id ile, yoksa adla bulunur.
+ * - Saha formu (yalnızca lig maçları) ve seriler (tüm resmi maçlar) bu maçtan önceki maçlardan hesaplanır.
  * - Sonraki maç, eleme turunda ilk maç ve kadro değeri eklenir.
  * - Eksik oyuncu araştırmasının (Gemini) bulduğu form varsa API verisi onun üzerine yazılır (v1'deki ApplyApiForm): API'nin son maçları varsa son 5 ondan, yoksa araştırmadan; önceki maçın tarihi de API'de yoksa araştırmadan.
  */
@@ -34,6 +37,11 @@ public final class TeamForms {
 
     // İki ayaklı eşleşmede ilk maç en fazla bu kadar önce oynanmış sayılır.
     private static final Duration FIRST_LEG_WINDOW = Duration.ofDays(60);
+
+    // Seriler en fazla bu kadar maç geriye sayılır.
+    private static final int STREAK_MATCHES = 10;
+
+    private static final int VENUE_FORM_MATCHES = 5;
 
     private TeamForms() {
     }
@@ -143,6 +151,11 @@ public final class TeamForms {
             pointsToLeader = standings.rows().stream().mapToInt(StandingRow::points).max().orElse(row.points()) - row.points();
             relegationMargin = relegationMargin(standings.rows(), row);
             zone = row.description() == null || row.description().isBlank() ? null : row.description().strip();
+        } else if (base != null) {
+            leaguePosition = base.leaguePosition();
+            venueMatches = base.venueMatches();
+            venueGoalsFor = base.venueGoalsFor();
+            venueGoalsAgainst = base.venueGoalsAgainst();
         }
 
         // V1'de sonraki maç ve ilk maç yalnızca API verisi ya da araştırmayla oluşan satıra eklenir (kadro değeri tek başına satır açar ama bunları taşımaz).
@@ -151,8 +164,48 @@ public final class TeamForms {
         TeamRecentMatch previousMeeting = hasForm ? firstLeg : null;
         Long value = squadValue != null ? squadValue : base == null ? null : base.squadValueEur();
 
-        return new TeamForm(team, last5, leaguePosition, venueMatches, venueGoalsFor, venueGoalsAgainst, lastMatchDate, lastMatchCompetition,
+        TeamForm form = new TeamForm(team, last5, leaguePosition, venueMatches, venueGoalsFor, venueGoalsAgainst, lastMatchDate, lastMatchCompetition,
             value, details, previousMeeting, points, played, pointsToLeader, relegationMargin, zone, nextMatch);
+
+        return withStreaks(form, isHome, recent, kickoff);
+    }
+
+    /**
+     * Maç öncesi saha formu ve seriler; bitmiş maç açılsa da maçın kendisi sayılmaz (v1'deki ApplyStreaks).
+     *
+     * @param form Form satırı
+     * @param isHome Takım bu maçta ev sahibi mi (saha formu iç saha maçlarından)
+     * @param recent Takımın oynanmış maçları
+     * @param kickoff Bu maçın başlama zamanı
+     * @return Saha formu ve serileri doldurulmuş satır; bu maçtan önce maç yoksa satırın kendisi
+     */
+    static TeamForm withStreaks(TeamForm form, boolean isHome, List<TeamRecentMatch> recent, OffsetDateTime kickoff) {
+        List<TeamRecentMatch> before = recent.stream()
+            .filter(m -> m.kickoff().isBefore(kickoff.minus(SAME_MATCH)))
+            .sorted(Comparator.comparing(TeamRecentMatch::kickoff).reversed())
+            .toList();
+        if (before.isEmpty()) {
+            return form;
+        }
+
+        String venue = String.join("", before.stream()
+            .filter(m -> Boolean.valueOf(isHome).equals(m.isHome()) && Boolean.TRUE.equals(m.isLeague()))
+            .limit(VENUE_FORM_MATCHES)
+            .map(TeamRecentMatch::result)
+            .toList());
+        FormStreaks streaks = new FormStreaks(
+            streak(before, m -> "W".equals(m.result())),
+            streak(before, m -> !"L".equals(m.result())),
+            streak(before, m -> m.goalsFor() != null && m.goalsFor() > 0),
+            streak(before, m -> m.goalsAgainst() != null && m.goalsAgainst() == 0),
+            streak(before, m -> !"W".equals(m.result())),
+            streak(before, m -> m.goalsAgainst() != null && m.goalsAgainst() > 0));
+
+        return form.withStreaks(venue.isEmpty() ? null : venue, streaks);
+    }
+
+    private static int streak(List<TeamRecentMatch> before, Predicate<TeamRecentMatch> holds) {
+        return (int) before.stream().limit(STREAK_MATCHES).takeWhile(holds).count();
     }
 
     // Araştırmanın satırı fikstürdeki adla birebir eşleşir (v1 araştırması takım adını fikstürden birebir yazdırır).

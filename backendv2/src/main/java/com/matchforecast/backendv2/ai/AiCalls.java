@@ -46,10 +46,8 @@ public class AiCalls {
      * @return Cevap
      */
     public AiCompletion complete(int fixtureId, String purpose, String systemPrompt, String userPrompt, boolean skipDailyLimit) {
-        if (!skipDailyLimit && dailyLimitReached()) {
-            throw new AiException(HttpStatus.TOO_MANY_REQUESTS, Lang.t(
-                "Bugünkü AI analiz kapasitesi doldu. Hazır tahminler görünmeye devam eder; yeni analizler yarın açılır.",
-                "Today's AI analysis capacity has been reached. Ready forecasts remain available; new analyses open tomorrow."), null);
+        if (!skipDailyLimit) {
+            ensureDailyLimit();
         }
 
         long started = System.nanoTime();
@@ -68,9 +66,22 @@ public class AiCalls {
     }
 
     /**
+     * Sınır dolduysa hata verir; tahmin üretimi ücretli araştırmadan önce de sorar.
+     *
+     * @throws AiException Günlük çağrı sınırı dolduysa (429)
+     */
+    public void ensureDailyLimit() {
+        if (dailyLimitReached()) {
+            throw new AiException(HttpStatus.TOO_MANY_REQUESTS, Lang.t(
+                "Bugünkü AI analiz kapasitesi doldu. Hazır tahminler görünmeye devam eder; yeni analizler yarın açılır.",
+                "Today's AI analysis capacity has been reached. Ready forecasts remain available; new analyses open tomorrow."), null);
+        }
+    }
+
+    /**
      * @return Günlük çağrı sınırına ulaşıldıysa true
      */
-    boolean dailyLimitReached() {
+    public boolean dailyLimitReached() {
         int limit = properties.dailyCallLimit();
         if (limit <= 0) {
             return false;

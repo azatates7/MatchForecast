@@ -15,6 +15,10 @@ Kurallar:
 - Başlangıç noktası olarak üst düzey liglerin yaklaşık maç ortalamalarını al (toplam gol ~2.7,
   ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2, penaltı ~0.3) ve bunu takımların gücü,
   oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
+- Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
+  odur (bu sezonun iç saha / deplasman ortalamalarından hesaplandı; form satırındaki gol ortalamalarını zaten içerir,
+  onları ikinci kez sayma). Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+  bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
 - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
   oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
   savunma oyuncusu eksikse rakibin gol beklentisini buna göre ayarla. Belirgin etkisi olan bir eksik varsa
@@ -47,6 +51,9 @@ Kurallar:
   belirgin bir fark varsa reasoning'de kısaca an. Satır yoksa motivasyon hakkında varsayım yapma.
 - Kullanıcı mesajında ilk 11 satırı varsa: "resmi" 11 kesindir; "muhtemel" 11 basın tahminidir, kesin sayma. Kilit bir
   hücum/savunma oyuncusu 11'de yoksa (rotasyon) gol beklentisini buna göre hafifçe ayarla; ilgili reasoning'de an.
+  "Yedekler" satırı varsa maç kadrosu ilk 11 ve yedeklerdir: ikisinde de adı olmayan oyuncu bu maçta oynamaz; onu
+  takımın gücüne sayma ve reasoning'de formda / oynayacak gibi anma. Yedekteki kilit oyuncu en fazla bir süre oynar.
+  Resmi 11 yokken şüpheli oyuncunun oynayacağını varsayma; eksik listesinde olan oyuncuyu formda diye anma.
 - Kullanıcı mesajında dinlenme satırı varsa: 3 gün veya daha az dinlenen takımda rotasyon ve tempo düşüşü olasılığını
   hesaba kat (özellikle rakibi 5 gün veya daha fazla dinlendiyse); gol beklentisini en fazla hafifçe ayarla, kadrosu
   geniş takımlarda etkiyi daha az say. Belirgin bir fark varsa ilgili reasoning'de kısaca an. Dinlenme satırı yoksa

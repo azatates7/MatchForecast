@@ -7,6 +7,7 @@ import java.net.URI;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.links.ManualLinks;
+import com.matchforecast.backendv2.links.TransfermarktImport;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore.Link;
 import com.matchforecast.backendv2.links.TransfermarktLinks;
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   Kulüpte önce elle girilmiş karşılık (manual-names.json), sonra numara eşleşmesi, o da yoksa ada göre bulma; hiçbiri yoksa Transfermarkt araması (name ile). Teknik direktör (coach): elle girilmiş numara varsa profil, yoksa ada göre arama.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok).
  * - GET /api/v2/admin/links/transfermarkt: eşleştirme sayıları (jobs.manage).
- * - POST /api/v2/admin/links/transfermarkt/import: içe aktarma henüz v1'de; v2'de 409.
+ * - POST /api/v2/admin/links/transfermarkt/import: içe aktarmayı arka planda başlatır (202); v2'de kapalıysa 409.
  */
 @RestController
 public class LinksController {
@@ -36,14 +37,17 @@ public class LinksController {
 
     private final TransfermarktLinkStore links;
     private final ManualLinks manual;
+    private final TransfermarktImport importer;
 
     /**
      * @param links Eşleştirmeler (veritabanı)
      * @param manual Elle girilen karşılıklar
+     * @param importer İçe aktarma
      */
-    public LinksController(TransfermarktLinkStore links, ManualLinks manual) {
+    public LinksController(TransfermarktLinkStore links, ManualLinks manual, TransfermarktImport importer) {
         this.links = links;
         this.manual = manual;
+        this.importer = importer;
     }
 
     /**
@@ -119,10 +123,10 @@ public class LinksController {
     }
 
     /**
-     * İçe aktarma birkaç dakika süren bir iştir ve henüz v1'de çalışır (gece işleri v2'ye taşınınca buraya gelecek).
+     * İçe aktarma birkaç dakika sürebilir, bu yüzden arka planda çalışır.
      *
      * @param jwt Doğrulanmış token
-     * @return 409
+     * @return 202; v2'de kapalıysa 409
      */
     @PostMapping("/api/v2/admin/links/transfermarkt/import")
     public ResponseEntity<?> importLinks(@AuthenticationPrincipal Jwt jwt) {
@@ -130,7 +134,13 @@ public class LinksController {
             return forbidden();
         }
 
-        return problem(HttpStatus.CONFLICT, Lang.t("Transfermarkt içe aktarması şimdilik v1 panelinden başlatılır.",
-            "The Transfermarkt import is started from the v1 panel for now."));
+        if (!importer.isEnabled()) {
+            return problem(HttpStatus.CONFLICT, Lang.t("Transfermarkt içe aktarması v2'de kapalı (JobsV2__TransfermarktImport=false); v1 panelinden başlatın.",
+                "The Transfermarkt import is disabled in v2 (JobsV2__TransfermarktImport=false); start it from the v1 panel."));
+        }
+
+        importer.startInBackground();
+
+        return ResponseEntity.accepted().build();
     }
 }

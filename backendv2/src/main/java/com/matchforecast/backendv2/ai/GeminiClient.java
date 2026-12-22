@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -84,6 +85,34 @@ public class GeminiClient {
     }
 
     /**
+     * Google araması açık (tools: google_search) tek çağrı; tekrar denenmez (arama ücretlidir).
+     *
+     * @param model Model adı
+     * @param thinkingLevel Düşünme seviyesi; boşsa modelin varsayılanı
+     * @param systemPrompt Sistem istemi
+     * @param userPrompt Kullanıcı istemi
+     * @return Cevabın kök JSON'u (kaynaklar ve sorgular groundingMetadata'da)
+     * @throws AiException Gemini'ye ulaşılamazsa, başarısız durum ya da okunamayan JSON dönerse
+     */
+    public JsonNode search(String model, String thinkingLevel, String systemPrompt, String userPrompt) {
+        Map<String, Object> body = requestBody(systemPrompt, userPrompt, thinkingLevel);
+        body.put("tools", List.of(Map.of("google_search", Map.of())));
+        Raw raw = post("/models/" + model + ":generateContent", body);
+        if (raw.status() < 200 || raw.status() >= 300) {
+            LOG.warn("Gemini search returned HTTP " + raw.status() + ": " + raw.body().substring(0, Math.min(300, raw.body().length())));
+
+            throw AiException.upstream(PROVIDER, raw.status());
+        }
+
+        try {
+            return json.readTree(raw.body());
+        } catch (JacksonException ex) {
+            throw new AiException(HttpStatus.BAD_GATEWAY,
+                Lang.t("AI servisi okunamayan bir yanıt döndü.", "The AI service returned an unreadable response."), null);
+        }
+    }
+
+    /**
      * İstek gövdesi: systemInstruction, contents ve generationConfig (maxOutputTokens + isteğe bağlı thinkingConfig).
      *
      * @param systemPrompt Sistem istemi
@@ -91,9 +120,12 @@ public class GeminiClient {
      * @return Gövde
      */
     Map<String, Object> requestBody(String systemPrompt, String userPrompt) {
+        return requestBody(systemPrompt, userPrompt, properties.gemini().thinkingLevel());
+    }
+
+    private Map<String, Object> requestBody(String systemPrompt, String userPrompt, String thinkingLevel) {
         Map<String, Object> generationConfig = new LinkedHashMap<>();
         generationConfig.put("maxOutputTokens", properties.maxTokens());
-        String thinkingLevel = properties.gemini().thinkingLevel();
         if (thinkingLevel != null && !thinkingLevel.isBlank()) {
             generationConfig.put("thinkingConfig", Map.of("thinkingLevel", thinkingLevel.trim().toLowerCase(Locale.ROOT)));
         }
@@ -167,20 +199,7 @@ public class GeminiClient {
      */
     private Raw postWithRetry(String path, Map<String, Object> body) {
         for (int attempt = 0; ; attempt++) {
-            Raw raw;
-            try {
-                // Gövde burada JSON'a çevrilir; RestClient'ın kendi dönüştürücü seçimine bağlı kalınmaz.
-                raw = rest.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
-                    .exchange((request, response) -> new Raw(response.getStatusCode().value(),
-                        new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
-            } catch (RestClientException ex) {
-                LOG.error("Gemini API could not be reached.", ex);
-
-                throw new AiException(HttpStatus.SERVICE_UNAVAILABLE, Lang.t(
-                    "AI servisine ulaşılamadı. Birkaç dakika sonra tekrar deneyin.",
-                    "The AI service could not be reached. Please try again in a few minutes."), null);
-            }
-
+            Raw raw = post(path, body);
             boolean transientError = raw.status() == 500 || raw.status() == 503 || raw.status() == 504;
             if (!transientError || attempt == RETRY_DELAYS.length) {
                 return raw;
@@ -188,6 +207,21 @@ public class GeminiClient {
 
             LOG.warn("Gemini API returned " + raw.status() + ", retrying in " + RETRY_DELAYS[attempt].toSeconds() + "s (attempt " + (attempt + 1) + ")");
             sleep(RETRY_DELAYS[attempt]);
+        }
+    }
+
+    private Raw post(String path, Map<String, Object> body) {
+        try {
+            // Gövde burada JSON'a çevrilir; RestClient'ın kendi dönüştürücü seçimine bağlı kalınmaz.
+            return rest.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
+                .exchange((request, response) -> new Raw(response.getStatusCode().value(),
+                    new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
+        } catch (RestClientException ex) {
+            LOG.error("Gemini API could not be reached.", ex);
+
+            throw new AiException(HttpStatus.SERVICE_UNAVAILABLE, Lang.t(
+                "AI servisine ulaşılamadı. Birkaç dakika sonra tekrar deneyin.",
+                "The AI service could not be reached. Please try again in a few minutes."), null);
         }
     }
 

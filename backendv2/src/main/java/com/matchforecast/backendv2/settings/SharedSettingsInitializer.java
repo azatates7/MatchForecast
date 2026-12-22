@@ -30,6 +30,7 @@ public final class SharedSettingsInitializer implements ApplicationContextInitia
      */
     public static final String TARGET_PROJECT = "MatchForecast.Api";
     public static final String PROPERTY_SOURCE_NAME = "matchforecastSharedSettings";
+    private static final String GROUP_MINIMUM_PREFIX = "Forecast__GroupMinProbability__";
 
     private static final Log LOG = LogFactory.getLog(SharedSettingsInitializer.class);
 
@@ -56,9 +57,31 @@ public final class SharedSettingsInitializer implements ApplicationContextInitia
             properties.putAll(V1ConnectionStrings.toRedisProperties(redis.toString()));
         }
 
+        // Tahmin grubu adları önceden bilinmediği için application.yml'de tek tek yazılamaz; ortam değişkenleri ve DB'deki anahtarlar tabloya çevrilir (DB öncelikli).
+        Map<String, Object> groupMinimums = groupMinimums(environment.getSystemEnvironment());
+        groupMinimums.putAll(groupMinimums(properties));
+        properties.putAll(groupMinimums);
+
         if (!properties.isEmpty()) {
             environment.getPropertySources().addFirst(new MapPropertySource(PROPERTY_SOURCE_NAME, properties));
         }
+    }
+
+    /**
+     * V1'deki Forecast:GroupMinProbability:{Grup} ayarları.
+     *
+     * @param settings Ayarlar ("Forecast__GroupMinProbability__Grup" → değer)
+     * @return ForecastProperties.groupMinProbability'ye bağlanan ayarlar
+     */
+    static Map<String, Object> groupMinimums(Map<String, Object> settings) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        settings.forEach((key, value) -> {
+            if (key.startsWith(GROUP_MINIMUM_PREFIX)) {
+                result.put("matchforecast.forecast.group-min-probability[" + key.substring(GROUP_MINIMUM_PREFIX.length()) + "]", value);
+            }
+        });
+
+        return result;
     }
 
     /**

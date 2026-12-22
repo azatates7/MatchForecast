@@ -58,6 +58,16 @@ public record AbsenceReport(String state, List<TeamAbsence> players, List<Absenc
     }
 
     /**
+     * Oyuncu listesi değiştirilmiş kopya (resmi kadroyla uzlaştırılmış eksikler).
+     *
+     * @param newPlayers Eksik ve şüpheli oyuncular
+     * @return Kopya
+     */
+    public AbsenceReport withPlayers(List<TeamAbsence> newPlayers) {
+        return new AbsenceReport(state, newPlayers, sources, checkedAt, referee, form, lineups, broadcast, globalInterest);
+    }
+
+    /**
      * Eksik ya da şüpheli oyuncu.
      *
      * @param team Takımın fikstürdeki adı
@@ -75,6 +85,16 @@ public record AbsenceReport(String state, List<TeamAbsence> players, List<Absenc
         public static final String SUSPENDED = "Suspended";
         public static final String NOT_IN_SQUAD = "NotInSquad";
         public static final String INJURED = "Injured";
+        public static final String DOUBTFUL = "Doubtful";
+
+        /**
+         * @param newStatus Durum
+         * @param newReason Neden
+         * @return Durumu ve nedeni değiştirilmiş kopya
+         */
+        public TeamAbsence with(String newStatus, Text newReason) {
+            return new TeamAbsence(team, player, newStatus, newReason, playerId, position, number, photo);
+        }
     }
 
     /**

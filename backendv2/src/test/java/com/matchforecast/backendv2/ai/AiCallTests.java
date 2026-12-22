@@ -63,4 +63,14 @@ class AiCallsTest {
         assertThat(AiUsageStore.cost(450, new BigDecimal("1.5"))).isEqualByComparingTo("0.000675");
         assertThat(AiUsageStore.cost(null, new BigDecimal("1.5"))).isEqualByComparingTo("0");
     }
+
+    @Test
+    void onlySearchesAboveTheFreeMonthlyQuotaAreBilled() {
+        BigDecimal price = new BigDecimal("14");
+
+        assertThat(AiUsageStore.searchCost(3, 100, 5000, price)).isEqualByComparingTo("0");
+        assertThat(AiUsageStore.searchCost(3, 4999, 5000, price)).isEqualByComparingTo("0.028");
+        assertThat(AiUsageStore.searchCost(3, 6000, 5000, price)).isEqualByComparingTo("0.042");
+        assertThat(AiUsageStore.searchCost(0, 6000, 5000, price)).isEqualByComparingTo("0");
+    }
 }

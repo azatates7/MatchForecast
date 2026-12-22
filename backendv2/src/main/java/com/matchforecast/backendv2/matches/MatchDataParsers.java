@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -38,6 +39,8 @@ public final class MatchDataParsers {
 
     private static final Set<String> NOT_PLAYED = Set.of("PST", "CANC", "ABD", "AWD", "WO");
     private static final Set<String> FINISHED = Set.of("FT", "AET", "PEN");
+
+    private static final Pattern LEAGUE_WEEK = Pattern.compile(".+ - \\s*\\d+\\s*");
 
     private MatchDataParsers() {
     }
@@ -78,12 +81,30 @@ public final class MatchDataParsers {
             }
 
             String city = item.fixture().venue() == null ? null : ApiFootballModels.city(item.fixture().venue().city());
-            result.add(new TeamRecentMatch(kickoff, league, res, item.fixture().id(), side.opponent().name(), side.home(), own, opponentGoals, city, null));
+            result.add(new TeamRecentMatch(kickoff, league, res, item.fixture().id(), side.opponent().name(), side.home(), own, opponentGoals, city, null,
+                isLeagueRound(item.league() == null ? null : item.league().round())));
         }
 
         result.sort(Comparator.comparing(TeamRecentMatch::kickoff).reversed());
 
         return result;
+    }
+
+    /**
+     * Tur adı ulusal lig haftası mı ("Regular Season - 15", "Apertura - 5", "Championship Round - 3") ?
+     * Kupa turları, grup maçları, Avrupa lig aşaması ("League Stage - 6") ve Uluslar Ligi ("League A - 3") lig sayılmaz.
+     *
+     * @param round API-Football league.round
+     * @return Lig haftasıysa true, değilse false; tur bilinmiyorsa null
+     */
+    static Boolean isLeagueRound(String round) {
+        if (round == null || round.isBlank()) {
+            return null;
+        }
+
+        String lower = round.toLowerCase(Locale.ROOT);
+
+        return LEAGUE_WEEK.matcher(round).matches() && !lower.startsWith("league ") && !lower.contains("group") && !lower.contains("qualif");
     }
 
     /**
@@ -116,7 +137,7 @@ public final class MatchDataParsers {
     }
 
     /**
-     * Resmi ilk 11'ler; 11 oyuncusu olmayan (eksik / bozuk) kadro atlanır.
+     * Resmi ilk 11'ler ve yedekler; 11 oyuncusu olmayan (eksik / bozuk) kadro atlanır.
      *
      * @param response İlk 11 cevabı
      * @return Kadrolar
@@ -129,23 +150,30 @@ public final class MatchDataParsers {
                 continue;
             }
 
-            List<LineupPlayer> players = item.startXI().stream()
-                .map(XiEntry::player)
-                .filter(Objects::nonNull)
-                .filter(player -> player.name() != null && !player.name().isEmpty())
-                .map(player -> new LineupPlayer(player.name().trim(), player.number(), position(player.pos()), player.id(),
-                    player.id() == null ? null : "https://media.api-sports.io/football/players/" + player.id() + ".png"))
-                .toList();
+            List<LineupPlayer> players = lineupPlayers(item.startXI());
             if (players.size() != 11) {
                 continue;
             }
 
+            List<LineupPlayer> substitutes = item.substitutes() == null ? List.of() : lineupPlayers(item.substitutes());
             String coach = item.coach() == null || item.coach().name() == null ? null : item.coach().name().trim();
             result.add(new TeamLineup(team.trim(), item.formation() == null ? null : item.formation().trim(), players, TeamLineup.OFFICIAL,
-                coach == null || coach.isEmpty() ? null : coach));
+                coach == null || coach.isEmpty() ? null : coach, substitutes.isEmpty() ? null : substitutes));
         }
 
         return result;
+    }
+
+    // StartXI / substitutes dizisi; adı olmayan oyuncu atlanır.
+    private static List<LineupPlayer> lineupPlayers(List<XiEntry> entries) {
+        return entries.stream()
+            .filter(Objects::nonNull)
+            .map(XiEntry::player)
+            .filter(Objects::nonNull)
+            .filter(player -> player.name() != null && !player.name().isEmpty())
+            .map(player -> new LineupPlayer(player.name().trim(), player.number(), position(player.pos()), player.id(),
+                player.id() == null ? null : "https://media.api-sports.io/football/players/" + player.id() + ".png"))
+            .toList();
     }
 
     /**
@@ -498,9 +526,11 @@ public final class MatchDataParsers {
      * @param coach Teknik direktör
      * @param formation Diziliş
      * @param startXI İlk 11
+     * @param substitutes Yedekler
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record LineupItem(NamedRef team, NamedRef coach, String formation, @JsonProperty("startXI") List<XiEntry> startXI) {
+    public record LineupItem(NamedRef team, NamedRef coach, String formation, @JsonProperty("startXI") List<XiEntry> startXI,
+                             List<XiEntry> substitutes) {
     }
 
     /**

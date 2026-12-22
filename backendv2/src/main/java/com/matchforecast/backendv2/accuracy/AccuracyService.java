@@ -13,6 +13,7 @@ import com.matchforecast.backendv2.accuracy.AccuracyReport.Forecast;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.Match;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.MatchResult;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
+import com.matchforecast.backendv2.accuracy.AccuracyReport.SettledPick;
 import com.matchforecast.backendv2.accuracy.AccuracySummaries.Cursor;
 import com.matchforecast.backendv2.accuracy.AccuracySummaries.RecentPage;
 import com.matchforecast.backendv2.accuracy.AccuracySummaries.Summary;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * İsabet raporları: yönetim raporu (accuracy.view), ana sayfa şeridi ve sayfalı maç listesi (giriş yapmış herkes), giriş ekranı vitrini (girişsiz); v1'deki AccuracyController ve AccuracySummaryController.
- * Özet, liste ve vitrin v2 önbelleğinde 1 saat tutulur (her sayfa açılışında 30 günlük tahminler okunmasın). V1'de yeni sonuç kaydedilince önbellek hemen silinir; v2'de sonuç toplama işi henüz v1'de olduğu için en geç 1 saatte yenilenir.
+ * Özet, liste ve vitrin v2 önbelleğinde 1 saat tutulur (her sayfa açılışında 30 günlük tahminler okunmasın). Sonuçları v2 topluyorsa (ResultSettlementTask) yeni sonuçta önbellek hemen silinir; v1 topluyorsa en geç 1 saatte yenilenir.
  */
 @Service
 public class AccuracyService {
@@ -90,11 +91,37 @@ public class AccuracyService {
         LocalDate to = now.toLocalDate();
         LocalDate from = to.minusDays(clamped - 1L);
 
+        Rows rows = rows(from.atStartOfDay(MatchProvider.ISTANBUL).toOffsetDateTime(), now);
+
+        return AccuracyReport.build(rows.forecasts(), rows.results(), from, to, recentCount);
+    }
+
+    /**
+     * Son günlerin sonucu belli seçilmiş tahminleri (kalibrasyon girdisi, ForecastCalibrationStore).
+     *
+     * @param days Şu andan geriye gün
+     * @return Seçilmiş tahminler
+     */
+    public List<SettledPick> settledPicks(int days) {
+        OffsetDateTime now = OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL));
+        Rows rows = rows(now.minusDays(days), now);
+
+        return AccuracyReport.settledPicks(rows.forecasts(), rows.results());
+    }
+
+    /**
+     * @param forecasts Tahminler
+     * @param results Maç sonuçları (fikstür numarasına göre)
+     */
+    private record Rows(List<Forecast> forecasts, Map<Integer, MatchResult> results) {
+    }
+
+    private Rows rows(OffsetDateTime from, OffsetDateTime now) {
         List<Forecast> rows = jdbc.sql("""
                 select fixture_id, kickoff, league, home_team, away_team, generated_at, result_json::text as result_json
                 from matchforecast.forecasts where kickoff >= :from and kickoff <= :now
                 """)
-            .param("from", from.atStartOfDay(MatchProvider.ISTANBUL).toOffsetDateTime())
+            .param("from", from)
             .param("now", now)
             .query((rs, row) -> new Forecast(rs.getInt("fixture_id"), rs.getObject("kickoff", OffsetDateTime.class), rs.getString("league"),
                 rs.getString("home_team"), rs.getString("away_team"), rs.getObject("generated_at", OffsetDateTime.class), rs.getString("result_json")))
@@ -115,7 +142,7 @@ public class AccuracyService {
                 .forEach(entry -> results.put(entry.getKey(), entry.getValue()));
         }
 
-        return AccuracyReport.build(rows, results, from, to, recentCount);
+        return new Rows(rows, results);
     }
 
     /**
@@ -189,5 +216,14 @@ public class AccuracyService {
         } catch (RuntimeException ex) {
             return null;
         }
+    }
+
+    /**
+     * Yeni sonuç kaydedilince önbellekteki özet, liste ve vitrin silinir; ekranlar 1 saat beklemez.
+     */
+    public void evict() {
+        cache.delete(SUMMARY_KEY);
+        cache.delete(RECENT_KEY);
+        cache.delete(SHOWCASE_KEY);
     }
 }

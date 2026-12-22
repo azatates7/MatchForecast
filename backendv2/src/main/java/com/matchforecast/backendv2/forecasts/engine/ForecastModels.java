@@ -1,6 +1,7 @@
 package com.matchforecast.backendv2.forecasts.engine;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -164,8 +165,9 @@ public final class ForecastModels {
      * @param selection Seçim adı (sonuçlandırmada kullanılır)
      * @param confidence Hesaplanan gerçekleşme olasılığı (%); modelin verdiği bir puan değildir
      * @param reasoning Gerekçe
+     * @param rawConfidence Kalibrasyondan önceki olasılık (%); kalibrasyon uygulanmadıysa null
      */
-    public record Prediction(int rank, Text label, String market, String selection, int confidence, Text reasoning) {
+    public record Prediction(int rank, Text label, String market, String selection, int confidence, Text reasoning, Integer rawConfidence) {
     }
 
     /**
@@ -174,8 +176,26 @@ public final class ForecastModels {
      * @param bookmakers Oranı alınan bahis şirketi sayısı
      * @param marketWeightPercent Harmandaki piyasa payı (%)
      * @param lines Satırlar
+     * @param movement Maç öncesi yenilemede değişen oranlar (OddsMovement); yoksa null
      */
-    public record MarketComparison(int bookmakers, int marketWeightPercent, List<MarketLine> lines) {
+    public record MarketComparison(int bookmakers, int marketWeightPercent, List<MarketLine> lines, List<OddsMove> movement) {
+
+        /**
+         * @param moves Oran hareketleri
+         * @return Hareketleri değiştirilmiş kopya
+         */
+        public MarketComparison withMovement(List<OddsMove> moves) {
+            return new MarketComparison(bookmakers, marketWeightPercent, lines, moves);
+        }
+    }
+
+    /**
+     * @param key Satırın anahtarı (MarketLine.key)
+     * @param from İlk oran
+     * @param to Güncel oran
+     * @param fromAt İlk oranın alındığı an
+     */
+    public record OddsMove(String key, double from, double to, OffsetDateTime fromAt) {
     }
 
     /**

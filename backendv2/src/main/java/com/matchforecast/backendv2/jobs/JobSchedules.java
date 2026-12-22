@@ -29,9 +29,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Zamanlanmış işlerin kaydı; yalnızca matchforecast.jobs.enabled (JobsV2__Enabled) açıksa çalışır.
- * DİKKAT: v1'in gece işi çalışırken açılmamalı; iki sürüm aynı maçları ayrı ayrı üretir ve AI maliyeti iki katına çıkar. V1'den v2'ye geçişte (PR17) v1'in işi kapatılıp bu açılır.
+ * DİKKAT: v1'in gece işi çalışırken açılmamalı; iki sürüm aynı maçları ayrı ayrı üretir ve AI maliyeti iki katına çıkar. V1'den v2'ye geçişte v1'in işi kapatılıp bu açılır.
  * Saatler v1'le aynı ayardan okunur (İstanbul saati): DailyForecast__Times ("00:15,12:15") doluysa o, değilse DailyForecast__Cron günlük tek saatse ("45 23 * * *") o; ikisi de okunamazsa 23:45.
- * Quartz bellekte çalışır (tek örnek): uygulama kapalıyken kaçan çalışma açılışta tekrarlanmaz, kaçarsa admin panelinden elle başlatılır.
+ * Quartz bellekte çalışır (tek örnek): uygulama kapalıyken kaçan çalışmayı açılışta DailyForecastCatchUp telafi eder.
  */
 @Component
 @ConditionalOnProperty(name = "matchforecast.jobs.enabled", havingValue = "true")

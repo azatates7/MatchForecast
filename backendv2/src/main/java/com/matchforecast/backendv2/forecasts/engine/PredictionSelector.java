@@ -14,15 +14,15 @@ import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 
 /**
  * Katalogdaki seçeneklerden tahmin listesini seçer; v1'deki PredictionSelector ile aynı kurallar, sonuç deterministiktir.
- * 1. Olasılığı hesaplanabilen tüm seçenekler yüzdeye çevrilir.
+ * 1. Olasılığı hesaplanabilen tüm seçenekler yüzdeye çevrilir; kalibrasyon varsa yüzde geçmiş isabete göre düzeltilir.
  * 2. Önce olasılık bandındaki seçenekler, yüksek olasılıktan düşüğe doğru alınır (eşitlikte katalog sırası).
- * 3. Yetmezse banda en yakın olanlarla tamamlanır; minShownProbability altındakiler hiç alınmaz, karşılıklı gol için alt sınır bttsMinProbability'dir.
+ * 3. Yetmezse banda en yakın olanlarla tamamlanır; grubun alt sınırının altındakiler hiç alınmaz (minShownProbability; karşılıklı golde bttsMinProbability, ayrıca groupMinProbability).
  * 4. Her gruptan en fazla bir seçenek alınır.
  * 5. Sonuç olasılığa göre azalan sıralanır.
  */
 public final class PredictionSelector {
 
-    private record Candidate(CatalogOption option, int index, int percent) {
+    private record Candidate(CatalogOption option, int index, int percent, int raw) {
     }
 
     private PredictionSelector() {
@@ -33,9 +33,10 @@ public final class PredictionSelector {
      *
      * @param projection Projeksiyon
      * @param options Tahmin ayarları
+     * @param calibration Geçmiş isabete göre düzeltme; null ise düzeltilmez
      * @return Seçenekler (sıra 1'den başlar)
      */
-    public static List<Prediction> select(MatchProjection projection, ForecastProperties options) {
+    public static List<Prediction> select(MatchProjection projection, ForecastProperties options, ForecastCalibration calibration) {
         List<Candidate> candidates = new ArrayList<>();
         for (int i = 0; i < ForecastCatalog.OPTIONS.size(); i++) {
             CatalogOption option = ForecastCatalog.OPTIONS.get(i);
@@ -44,10 +45,10 @@ public final class PredictionSelector {
                 continue;
             }
 
-            int percent = PoissonMath.toPercent(probability);
-            boolean bothTeamsScore = ForecastCatalog.BOTH_TEAMS_SCORE_GROUP.equals(option.group());
-            if (percent >= options.minShownProbability() && (!bothTeamsScore || percent >= options.bttsMinProbability())) {
-                candidates.add(new Candidate(option, i, percent));
+            int raw = PoissonMath.toPercent(probability);
+            int percent = calibration == null ? raw : calibration.apply(option.market(), raw);
+            if (percent >= minimum(option.group(), options)) {
+                candidates.add(new Candidate(option, i, percent, raw));
             }
         }
 
@@ -79,10 +80,20 @@ public final class PredictionSelector {
                 .map(metric -> projection.reasons().getOrDefault(metric, Text.EMPTY))
                 .toArray(Text[]::new);
             predictions.add(new Prediction(i + 1, candidate.option().label(), candidate.option().market(), candidate.option().selection(),
-                candidate.percent(), ProjectionBuilder.join(reasons)));
+                candidate.percent(), ProjectionBuilder.join(reasons), calibration == null ? null : candidate.raw()));
         }
 
         return predictions;
+    }
+
+    // Grubun kesin alt sınırı (%): genel sınır, karşılıklı golün sınırı ve gruba özel sınırın en büyüğü.
+    private static int minimum(String group, ForecastProperties options) {
+        int minimum = options.minShownProbability();
+        if (ForecastCatalog.BOTH_TEAMS_SCORE_GROUP.equals(group)) {
+            minimum = Math.max(minimum, options.bttsMinProbability());
+        }
+
+        return Math.max(minimum, options.groupMinProbability().getOrDefault(group, minimum));
     }
 
     private static boolean inBand(int percent, ForecastProperties options) {

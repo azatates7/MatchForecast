@@ -45,7 +45,7 @@ public final class MarketBlender {
         add(lines, "fhDraw", firstHalf == null ? null : firstHalf.draw(), odds.firstHalfDraw(), weight);
         add(lines, "fhAway", firstHalf == null ? null : firstHalf.away(), odds.firstHalfAway(), weight);
 
-        return lines.isEmpty() ? null : new MarketComparison(odds.bookmakers(), (int) Math.rint(weight * 100), lines);
+        return lines.isEmpty() ? null : new MarketComparison(odds.bookmakers(), (int) Math.rint(weight * 100), lines, null);
     }
 
     /**

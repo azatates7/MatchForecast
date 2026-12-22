@@ -100,7 +100,7 @@ public final class RecentForms {
             }
 
             matches.add(new TeamRecentMatch(match.kickoff(), match.competition(), match.result(), match.fixtureId(), match.opponent(), match.isHome(),
-                match.goalsFor(), match.goalsAgainst(), match.venueCity(), travel));
+                match.goalsFor(), match.goalsAgainst(), match.venueCity(), travel, match.isLeague()));
         }
 
         return new TeamRecentForm(form.team(), matches);

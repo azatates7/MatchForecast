@@ -3,6 +3,7 @@ package com.matchforecast.backendv2.forecasts.engine;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
@@ -21,11 +22,15 @@ import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.referees.RefereeRecords;
+import com.matchforecast.backendv2.referees.RefereeRecords.CategoryStats;
+import com.matchforecast.backendv2.referees.RefereeRecords.RefereeRecord;
+import com.matchforecast.backendv2.weather.MatchWeather;
 
 /**
  * Tahmin isteğinin metinleri; v1'deki ForecastPrompt ile aynı biçim. Model bahis seçeneği seçmez, yalnızca metriklerin beklenen değerlerini verir.
  * Sistem metni v1'den birebir kopyalanmış kaynak dosyasındadır (prompts/forecast-system.txt); v1'de değişirse oraya da yansıtılmalı.
- * Eksik oyuncular, hakem ve muhtemel 11'ler eksik oyuncu raporundan (AbsenceReport) gelir. V2 henüz hava durumu, hakemin API-Football sicili ve rotasyon bilgisi üretmiyor; bu satırlar v1'in "bilgi yok" durumundaki gibi atlanır, sistem metnindeki kurallar da model bu satırları görmediğinde varsayım yapmamasını söyler.
+ * Eksik oyuncular, hakem ve muhtemel 11'ler eksik oyuncu raporundan (AbsenceReport) gelir. Bulunamayan bilginin satırı yazılmaz; sistem metnindeki kurallar model bu satırları görmediğinde varsayım yapmamasını söyler.
  */
 public final class ForecastPrompt {
 
@@ -41,6 +46,22 @@ public final class ForecastPrompt {
     private ForecastPrompt() {
     }
 
+    // Az maçlık türde oran yanıltıcı olabilir; modele not edilir.
+    private static final int REFEREE_SMALL_SAMPLE = 3;
+
+    /**
+     * Koddan hesaplanan ek bilgiler; bulunamayan alan null'dır ve satırı yazılmaz.
+     *
+     * @param weather Başlama saatindeki hava
+     * @param refereeRecord Hakemin bu sezonki maç türüne göre özeti
+     * @param goalBaseline Puan durumundan hesaplanan gol beklentisi
+     * @param maxDeviation Modelin gol beklentisinin bu değerden en fazla sapma oranı (0,2 = %20)
+     */
+    public record Context(MatchWeather weather, RefereeRecord refereeRecord, GoalBaseline goalBaseline, double maxDeviation) {
+
+        public static final Context EMPTY = new Context(null, null, null, 0);
+    }
+
     /**
      * Tahmin isteğinin kullanıcı mesajı.
      *
@@ -50,7 +71,7 @@ public final class ForecastPrompt {
      * @return Kullanıcı mesajı
      */
     public static String buildUser(MatchSummary match, List<TeamForm> forms, List<TeamLineup> officialLineups) {
-        return buildUser(match, forms, officialLineups, null);
+        return buildUser(match, forms, officialLineups, null, Context.EMPTY);
     }
 
     /**
@@ -60,9 +81,11 @@ public final class ForecastPrompt {
      * @param forms İki takımın form satırları (TeamForms)
      * @param officialLineups Resmi ilk 11'ler; yoksa boş (raporun muhtemel 11'leri yazılır)
      * @param absences Eksik oyuncu raporu; null ise "bilgi alınamadı"
+     * @param context Hava, hakem özeti ve gol beklentisi
      * @return Kullanıcı mesajı
      */
-    public static String buildUser(MatchSummary match, List<TeamForm> forms, List<TeamLineup> officialLineups, AbsenceReport absences) {
+    public static String buildUser(MatchSummary match, List<TeamForm> forms, List<TeamLineup> officialLineups, AbsenceReport absences,
+                                   Context context) {
         StringBuilder sb = new StringBuilder();
         line(sb, "Maç: " + match.homeTeam() + " (ev) - " + match.awayTeam() + " (deplasman)");
         line(sb, "Lig: " + match.league() + " (" + match.country() + ")");
@@ -71,12 +94,15 @@ public final class ForecastPrompt {
             line(sb, "Stat: " + match.venueName() + (match.venueCity() != null ? " (" + match.venueCity() + ")" : ""));
         }
 
+        appendWeather(sb, context.weather());
         line(sb, "");
         appendForm(sb, match, forms);
+        appendGoalBaseline(sb, match, context.goalBaseline(), context.maxDeviation());
         appendRest(sb, match, forms);
-        appendNextMatch(sb, match, forms);
+        appendPriority(sb, match, forms);
         appendStage(sb, match, forms);
         appendReferee(sb, absences == null ? null : absences.referee());
+        appendRefereeRecord(sb, context.refereeRecord());
         appendAbsences(sb, match, absences);
         appendLineups(sb, match, officialLineups != null && !officialLineups.isEmpty() ? officialLineups
             : absences == null ? null : absences.lineups());
@@ -84,6 +110,45 @@ public final class ForecastPrompt {
         line(sb, "Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
 
         return sb.toString();
+    }
+
+    /*
+     * Ör: "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur."
+     * Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
+     */
+    private static void appendWeather(StringBuilder sb, MatchWeather weather) {
+        if (weather == null) {
+            return;
+        }
+
+        List<String> names = weather.conditions().stream().map(condition -> switch (condition) {
+            case MatchWeather.HEAVY_RAIN -> "yoğun yağmur";
+            case MatchWeather.SNOW -> "kar";
+            case MatchWeather.STORM -> "fırtına";
+            case MatchWeather.WIND -> "sert rüzgâr";
+            case MatchWeather.HEAT -> "aşırı sıcak";
+            case MatchWeather.COLD -> "aşırı soğuk";
+            default -> condition;
+        }).toList();
+        line(sb, "Hava (başlama saatinde): " + format("0.#", weather.temperature()) + " °C, yağış " + format("0.#", weather.precipitation())
+            + " mm/sa, rüzgâr " + format("0", weather.windSpeed()) + " km/sa"
+            + (weather.windGusts() != null ? " (hamle " + format("0", weather.windGusts()) + ")" : "")
+            + (names.isEmpty() ? "; zorlu koşul yok." : "; zorlu koşul: " + String.join(", ", names) + "."));
+    }
+
+    /*
+     * Ör: "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev 1,52, deplasman 1,18 gol, 118 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     */
+    private static void appendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline baseline, double maxDeviation) {
+        if (baseline == null) {
+            return;
+        }
+
+        long percent = (long) Math.rint(Math.max(0, Math.min(1, maxDeviation)) * 100);
+        line(sb, "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev " + format("0.00", baseline.leagueHome())
+            + ", deplasman " + format("0.00", baseline.leagueAway()) + " gol, " + baseline.leagueMatches() + " maç): " + match.homeTeam() + " "
+            + format("0.00", baseline.home()) + ", " + match.awayTeam() + " " + format("0.00", baseline.away()) + ". En fazla %" + percent
+            + " sapabilir.");
     }
 
     /*
@@ -184,10 +249,11 @@ public final class ForecastPrompt {
     }
 
     /*
-     * Sonraki maç (maçın önceliği). Ör: "Sonraki maç (bu maçtan sonra): Sunderland 3 gün sonra Premier League, rakip Newcastle (deplasman)."
-     * V1'deki rotasyon satırı oyuncu sezon istatistiği gerektirdiği için henüz yazılmıyor.
+     * Sonraki maç (maçın önceliği) ve rotasyon (resmi 11'de olmayan düzenli oyuncular), kodda hesaplanır; bilgisi olmayan takım yazılmaz. Ör:
+     * "Sonraki maç (bu maçtan sonra): Sunderland 3 gün sonra Premier League, rakip Newcastle (deplasman)."
+     * "Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): Sunderland 6 oyuncu (Roefs, Xhaka, ...); AC Milan yok."
      */
-    private static void appendNextMatch(StringBuilder sb, MatchSummary match, List<TeamForm> forms) {
+    private static void appendPriority(StringBuilder sb, MatchSummary match, List<TeamForm> forms) {
         LocalDate matchDay = matchDay(match);
         List<String> next = new ArrayList<>();
         for (TeamForm form : forms) {
@@ -202,12 +268,25 @@ public final class ForecastPrompt {
             next.add(form.team() + " " + days + " gün sonra " + n.competition().strip() + against);
         }
 
-        if (next.isEmpty()) {
-            return;
+        List<String> rotation = new ArrayList<>();
+        for (TeamForm form : forms) {
+            List<String> rested = form.restedRegulars();
+            if (rested != null) {
+                rotation.add(form.team() + (rested.isEmpty() ? " yok" : " " + rested.size() + " oyuncu (" + String.join(", ", rested) + ")"));
+            }
         }
 
-        line(sb, "Sonraki maç (bu maçtan sonra): " + String.join("; ", next) + ".");
-        line(sb, "");
+        if (!next.isEmpty()) {
+            line(sb, "Sonraki maç (bu maçtan sonra): " + String.join("; ", next) + ".");
+        }
+
+        if (!rotation.isEmpty()) {
+            line(sb, "Rotasyon (resmi 11'de olmayan düzenli ilk 11 oyuncuları; sakat ya da cezalı değil): " + String.join("; ", rotation) + ".");
+        }
+
+        if (!next.isEmpty() || !rotation.isEmpty()) {
+            line(sb, "");
+        }
     }
 
     /*
@@ -310,6 +389,73 @@ public final class ForecastPrompt {
         line(sb, "");
     }
 
+    /*
+     * Hakemin bu sezonki maçları (API-Football) ve bu maçın türündeki tutumu. Ör:
+     * "Hakemin bu sezonki maçları (Süper Lig): 11 maç; maç başına 2,7 gol, 4,2 sarı, 0,18 kırmızı, 0,36 penaltı."
+     * "Bu maç güçlü – zayıf takım maçı. Hakemin bu türdeki 5 maçında üst takım (daha güçlü ya da puan durumunda yukarıdaki): 4 galibiyet, 1 beraberlik, 0 mağlubiyet; ..."
+     */
+    private static void appendRefereeRecord(StringBuilder sb, RefereeRecord record) {
+        CategoryStats all = record == null ? null : category(record, RefereeRecords.ALL);
+        if (all == null) {
+            return;
+        }
+
+        List<String> perMatch = new ArrayList<>();
+        if (all.goalsPerMatch() != null) {
+            perMatch.add(numberOrUnknown(all.goalsPerMatch()) + " gol");
+        }
+
+        if (all.yellowPerMatch() != null) {
+            perMatch.add(numberOrUnknown(all.yellowPerMatch()) + " sarı, " + numberOrUnknown(all.redPerMatch()) + " kırmızı, "
+                + numberOrUnknown(all.penaltiesPerMatch()) + " penaltı");
+        }
+
+        line(sb, "Hakemin bu sezonki maçları (" + record.league() + "): " + all.matches() + " maç"
+            + (perMatch.isEmpty() ? "." : "; maç başına " + String.join(", ", perMatch) + "."));
+
+        String label = categoryLabel(record.matchCategory());
+        CategoryStats same = label == null ? null : category(record, record.matchCategory());
+        if (same != null) {
+            StringBuilder text = new StringBuilder("Bu maç " + label + ". Hakemin bu türdeki " + same.matches()
+                + " maçında üst takım (daha güçlü ya da puan durumunda yukarıdaki): " + same.strongerWins() + " galibiyet, " + same.strongerDraws()
+                + " beraberlik, " + same.strongerLosses() + " mağlubiyet");
+            if (same.strongerYellowPerMatch() != null) {
+                text.append("; maç başı sarı kart üst takım ").append(numberOrUnknown(same.strongerYellowPerMatch())).append(" – alt takım ")
+                    .append(numberOrUnknown(same.weakerYellowPerMatch()));
+            }
+
+            if (same.strongerPenalties() != null) {
+                text.append("; penaltı üst takım ").append(same.strongerPenalties()).append(" – alt takım ")
+                    .append(same.weakerPenalties() == null ? "" : same.weakerPenalties());
+            }
+
+            text.append(same.matches() < REFEREE_SMALL_SAMPLE ? " (az örnek, ağırlığı düşük tut)." : ".");
+            line(sb, text.toString());
+        }
+
+        line(sb, "");
+    }
+
+    private static CategoryStats category(RefereeRecord record, String category) {
+        return record.categories().stream().filter(c -> c.category().equals(category)).findFirst().orElse(null);
+    }
+
+    private static String categoryLabel(String category) {
+        if (category == null) {
+            return null;
+        }
+
+        return switch (category) {
+            case RefereeRecords.BIG_MATCH -> "büyük maç (iki güçlü takım)";
+            case RefereeRecords.STRONG_VS_AVERAGE -> "güçlü – orta takım maçı";
+            case RefereeRecords.STRONG_VS_WEAK -> "güçlü – zayıf takım maçı";
+            case RefereeRecords.AVERAGE_VS_AVERAGE -> "iki orta takımın maçı";
+            case RefereeRecords.AVERAGE_VS_WEAK -> "orta – zayıf takım maçı";
+            case RefereeRecords.WEAK_VS_WEAK -> "iki zayıf takımın maçı";
+            default -> null;
+        };
+    }
+
     // Durum satırı ve takım başına eksikler: "- Galatasaray: M. Icardi (forvet, sakat, Diz sakatlığı); ..."
     private static void appendAbsences(StringBuilder sb, MatchSummary match, AbsenceReport absences) {
         String state = absences == null ? null : absences.state();
@@ -371,6 +517,7 @@ public final class ForecastPrompt {
     }
 
     // İlk 11: "- Galatasaray (resmi, 4-2-3-1): Muslera, ..."; hiç 11 yoksa satır eklenmez, yalnızca bir takımınki varsa o yazılır.
+    // Resmi kadroda yedekler biliniyorsa takımın altına "  Yedekler: ..." satırı eklenir (maç kadrosu = ilk 11 + yedekler).
     private static void appendLineups(StringBuilder sb, MatchSummary match, List<TeamLineup> lineups) {
         if (lineups == null || lineups.isEmpty()) {
             return;
@@ -381,7 +528,9 @@ public final class ForecastPrompt {
             lineups.stream().filter(l -> l.team().equals(team)).findFirst().ifPresent(l -> lines.add(
                 "- " + l.team() + " (" + (TeamLineup.OFFICIAL.equals(l.kind()) ? "resmi" : "muhtemel")
                     + (l.formation() != null ? ", " + l.formation() : "") + "): "
-                    + String.join(", ", l.players().stream().map(p -> p.name()).toList())));
+                    + String.join(", ", l.players().stream().map(p -> p.name()).toList())
+                    + (TeamLineup.OFFICIAL.equals(l.kind()) && l.substitutes() != null && !l.substitutes().isEmpty()
+                        ? "\n  Yedekler: " + String.join(", ", l.substitutes().stream().map(p -> p.name()).toList()) : "")));
         }
 
         if (lines.isEmpty()) {
@@ -420,12 +569,16 @@ public final class ForecastPrompt {
         return format("0.0#", value);
     }
 
-    // .NET biçimlendirmesi yarımda sıfırdan uzağa yuvarlar.
+    private static String numberOrUnknown(Double value) {
+        return value == null ? "?" : number(value);
+    }
+
+    // .NET biçimlendirmesi sayının ondalık yazımından hareket eder ve yarımda sıfırdan uzağa yuvarlar.
     private static String format(String pattern, double value) {
         DecimalFormat format = new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(TR));
         format.setRoundingMode(RoundingMode.HALF_UP);
 
-        return format.format(value);
+        return format.format(BigDecimal.valueOf(value));
     }
 
     // V1 Linux'ta çalıştığı için satır sonu "\n".

@@ -119,7 +119,14 @@ public class CityDistances {
         return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
     }
 
-    private GeoPoint geocode(String city, String country) {
+    /**
+     * Şehrin koordinatı (30 gün önbellek).
+     *
+     * @param city Şehir
+     * @param country Ülke (API-Football adı); boşsa ilk sonuç
+     * @return Koordinat; bulunamazsa null
+     */
+    public GeoPoint geocode(String city, String country) {
         String key = "geo:" + city.toLowerCase(Locale.ROOT) + "|" + country.toLowerCase(Locale.ROOT);
         Optional<GeoPoint> cached = cache.get(key, GeoPoint.class);
         if (cached.isPresent()) {

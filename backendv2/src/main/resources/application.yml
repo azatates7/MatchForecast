@@ -92,6 +92,19 @@ matchforecast:
     max-pick-probability: ${Forecast__MaxPickProbability:98}
     min-shown-probability: ${Forecast__MinShownProbability:51}
     btts-min-probability: ${Forecast__BttsMinProbability:52}
+    # Geçmiş isabete göre olasılık düzeltmesi (ForecastCalibration). Gruba özel alt sınırlar (Forecast__GroupMinProbability__Grup) SharedSettingsInitializer'da okunur.
+    calibration: ${Forecast__Calibration:true}
+    calibration-days: ${Forecast__CalibrationDays:60}
+    calibration-min-samples: ${Forecast__CalibrationMinSamples:30}
+    calibration-strength: ${Forecast__CalibrationStrength:50}
+    calibration-max-shift: ${Forecast__CalibrationMaxShift:6}
+    calibration-refresh-hours: ${Forecast__CalibrationRefreshHours:6}
+    # Puan durumundan hesaplanan gol beklentisi (GoalBaseline) ve son maçların xG ortalaması (RecentXg).
+    goal-baseline: ${Forecast__GoalBaseline:true}
+    goal-baseline-max-deviation: ${Forecast__GoalBaselineMaxDeviation:0.2}
+    goal-baseline-shrink-matches: ${Forecast__GoalBaselineShrinkMatches:4}
+    goal-baseline-min-league-matches: ${Forecast__GoalBaselineMinLeagueMatches:20}
+    recent-xg: ${Forecast__RecentXg:true}
     dixon-coles-rho: ${Forecast__DixonColesRho:-0.1}
     corners-dispersion: ${Forecast__CornersDispersion:40}
     yellow-cards-dispersion: ${Forecast__YellowCardsDispersion:20}
@@ -106,7 +119,31 @@ matchforecast:
     # Kullanıcı başına günlük farklı maç analizi (v1 ile ortak sayaç); 0 = sınırsız.
     daily-match-limit: ${Forecast__DailyMatchLimit:5}
     # Resmi 11 maça bu kadar dakika kala sorulmaya başlar.
-    pre-match-minutes: ${Forecast__PreMatchMinutes:60}
+    pre-match-minutes: ${Forecast__PreMatchMinutes:45}
+    # Maç öncesi yenileme (JobsV2__PreMatch ile birlikte açık olmalı) ve aynı anda yenilenen maç sayısı.
+    pre-match-refresh: ${Forecast__PreMatchRefresh:true}
+    pre-match-parallelism: ${Forecast__PreMatchParallelism:2}
+  absences:
+    # V1'deki Absences:* değerleri. Aramayı v2'nin yapması için ayrıca JobsV2__AbsenceResearch açılmalı.
+    enabled: ${Absences__Enabled:false}
+    model: ${Absences__Model:}
+    thinking-level: ${Absences__ThinkingLevel:low}
+    preliminary-days-ahead: ${Absences__PreliminaryDaysAhead:2}
+    preliminary-cache-hours: ${Absences__PreliminaryCacheHours:24}
+    cache-minutes: ${Absences__CacheMinutes:1440}
+    search-price-per-1k: ${Absences__SearchPricePer1K:14}
+    free-searches-per-month: ${Absences__FreeSearchesPerMonth:5000}
+    monthly-search-limit: ${Absences__MonthlySearchLimit:5000}
+  weather:
+    # V1'deki Weather:* değerleri (Open-Meteo, anahtarsız); geocoding adresi CityDistances'ta (Weather__GeocodingUrl).
+    enabled: ${Weather__Enabled:true}
+    forecast-url: ${Weather__ForecastUrl:https://api.open-meteo.com/v1/forecast}
+    api-key: ${Weather__ApiKey:}
+    heavy-rain-mm: ${Weather__HeavyRainMm:4}
+    strong-wind-kmh: ${Weather__StrongWindKmh:40}
+    strong-gust-kmh: ${Weather__StrongGustKmh:60}
+    heat-c: ${Weather__HeatC:32}
+    cold-c: ${Weather__ColdC:-5}
   api-football:
     # V1'deki OddsProvider:* değerleri; anahtar v1'in app_settings satırından gelir (OddsProvider:ApiKey).
     base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}
@@ -147,6 +184,17 @@ matchforecast:
   jobs:
     # V2'nin zamanlanmış işleri. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.
     enabled: ${JobsV2__Enabled:false}
+    # Diğer işler; hepsi kapalı başlar. Bir işi açmadan önce v1'deki karşılığını kapatın, aynı iş iki sürümde birden çalışmamalı.
+    tasks:
+      result-settlement: ${JobsV2__ResultSettlement:false}
+      cleanup: ${JobsV2__Cleanup:false}
+      health-monitor: ${JobsV2__HealthMonitor:false}
+      pre-match: ${JobsV2__PreMatch:false}
+      half-time: ${JobsV2__HalfTime:false}
+      favorite-notifications: ${JobsV2__FavoriteNotifications:false}
+      transfermarkt-import: ${JobsV2__TransfermarktImport:false}
+      # Eksik oyuncu araştırması (ücretli Google araması); kapalıyken v1'in Redis'teki hazır raporu okunur.
+      absence-research: ${JobsV2__AbsenceResearch:false}
     daily-forecast:
       # Saatler ve kapsam v1'le aynı ayarlardan (app_settings'teki DailyForecast:*): İstanbul saati.
       times: ${DailyForecast__Times:}

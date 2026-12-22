@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.matchforecast.backendv2.accuracy.FixtureResults;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
 import com.matchforecast.backendv2.referees.RefereeRecords;
@@ -100,13 +101,13 @@ public class ApiFootballClient {
     }
 
     /**
-     * Takımın son 10 maçı (fixtures?team=&last=10).
+     * Takımın son 20 maçı (fixtures?team=&last=20); iç sahadaki son 5 lig maçı kupa ve Avrupa maçları arasında da bulunsun diye 20.
      *
      * @param teamId Takım numarası
      * @return API-Football cevabı
      */
     public FixturesResponse lastFixtures(int teamId) {
-        return get(FixturesResponse.class, "/fixtures?team={team}&last=10&timezone={timezone}", String.valueOf(teamId), properties.timezone());
+        return get(FixturesResponse.class, "/fixtures?team={team}&last=20&timezone={timezone}", String.valueOf(teamId), properties.timezone());
     }
 
     /**
@@ -214,6 +215,37 @@ public class ApiFootballClient {
     public RefereeRecords.FixturesWithEventsResponse fixturesWithEvents(List<Integer> fixtureIds) {
         return get(RefereeRecords.FixturesWithEventsResponse.class, "/fixtures?ids={ids}",
             String.join("-", fixtureIds.stream().map(String::valueOf).toList()));
+    }
+
+    /**
+     * Birden çok maçın sonucu ve istatistikleri (fixtures?ids=1-2-3; en çok 20).
+     *
+     * @param fixtureIds Maç numaraları
+     * @return API-Football cevabı
+     */
+    public FixtureResults.Response results(List<Integer> fixtureIds) {
+        return get(FixtureResults.Response.class, "/fixtures?ids={ids}&timezone={timezone}",
+            String.join("-", fixtureIds.stream().map(String::valueOf).toList()), properties.timezone());
+    }
+
+    /**
+     * Takımın güncel kadrosu (players/squads?team=).
+     *
+     * @param teamId Takım
+     * @return API-Football cevabı
+     */
+    public Squads.SquadsResponse squad(int teamId) {
+        return get(Squads.SquadsResponse.class, "/players/squads?team={team}", String.valueOf(teamId));
+    }
+
+    /**
+     * Maça özel eksik oyuncular (injuries?fixture=).
+     *
+     * @param fixtureId Maç numarası
+     * @return API-Football cevabı
+     */
+    public Squads.InjuriesResponse injuries(int fixtureId) {
+        return get(Squads.InjuriesResponse.class, "/injuries?fixture={id}", String.valueOf(fixtureId));
     }
 
     /**

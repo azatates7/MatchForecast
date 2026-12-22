@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
+import com.matchforecast.backendv2.config.AbsencesProperties;
 import com.matchforecast.backendv2.config.AiProperties;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -27,21 +28,25 @@ public class AiUsageStore {
     public static final String PURPOSE_SECOND_HALF = "SecondHalf";
 
     private static final ZoneId ISTANBUL = ZoneId.of("Europe/Istanbul");
+    private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
     private static final Log LOG = LogFactory.getLog(AiUsageStore.class);
 
     private final JdbcClient jdbc;
     private final AiProperties properties;
+    private final AbsencesProperties absences;
     private final Clock clock;
 
     /**
      * @param jdbc JDBC istemcisi
      * @param properties AI ayarları (fiyatlar)
+     * @param absences Araştırma ayarları (arama fiyatı)
      * @param clock Saat
      */
-    public AiUsageStore(JdbcClient jdbc, AiProperties properties, Clock clock) {
+    public AiUsageStore(JdbcClient jdbc, AiProperties properties, AbsencesProperties absences, Clock clock) {
         this.jdbc = jdbc;
         this.properties = properties;
+        this.absences = absences;
         this.clock = clock;
     }
 
@@ -55,28 +60,85 @@ public class AiUsageStore {
      * @param duration Süre
      */
     public void record(int fixtureId, String purpose, AiCompletion completion, Integer failedStatusCode, Duration duration) {
+        save(fixtureId, purpose, properties.gemini().model(), completion, 0, failedStatusCode, duration);
+    }
+
+    /**
+     * Eksik oyuncu aramasını (Gemini + Google araması) kaydeder; token maliyetine arama maliyeti eklenir. Fail-open.
+     *
+     * @param fixtureId Maç numarası
+     * @param model Kullanılan model
+     * @param completion Cevap; çağrı başarısızsa null
+     * @param searchQueries Faturalanan arama sayısı
+     * @param failedStatusCode Başarısız çağrıda sağlayıcının HTTP durumu
+     * @param duration Süre
+     */
+    public void recordSearch(int fixtureId, String model, AiCompletion completion, int searchQueries, Integer failedStatusCode, Duration duration) {
+        save(fixtureId, PURPOSE_ABSENCES, model, completion, Math.max(0, searchQueries), failedStatusCode, duration);
+    }
+
+    /**
+     * @return Bu ay (İstanbul takvimi) yapılan Google araması sayısı; iki API birlikte
+     */
+    public int searchQueriesThisMonth() {
+        OffsetDateTime startOfMonth = LocalDate.now(clock.withZone(ISTANBUL)).withDayOfMonth(1).atStartOfDay(ISTANBUL).toOffsetDateTime();
+
+        return jdbc.sql("select coalesce(sum(search_queries), 0) from matchforecast.ai_usages where created_at >= :startOfMonth")
+            .param("startOfMonth", startOfMonth)
+            .query(Long.class)
+            .single()
+            .intValue();
+    }
+
+    /**
+     * Ayın ücretsiz kotasını aşan aramaların maliyeti; v1'deki SearchCostAsync ile aynı hesap.
+     *
+     * @param queries Bu çağrının arama sayısı
+     * @param usedThisMonth Bu ay daha önce yapılan arama sayısı
+     * @param freePerMonth Ayın ücretsiz arama sayısı
+     * @param pricePer1K 1000 arama fiyatı
+     * @return Maliyet
+     */
+    static BigDecimal searchCost(int queries, int usedThisMonth, int freePerMonth, BigDecimal pricePer1K) {
+        if (queries <= 0 || pricePer1K == null || pricePer1K.signum() <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        int free = Math.max(0, freePerMonth);
+        int billable = Math.max(0, usedThisMonth + queries - free) - Math.max(0, usedThisMonth - free);
+
+        return BigDecimal.valueOf(billable).multiply(pricePer1K).divide(THOUSAND, 6, RoundingMode.HALF_EVEN);
+    }
+
+    private void save(int fixtureId, String purpose, String model, AiCompletion completion, int searchQueries, Integer failedStatusCode,
+                      Duration duration) {
         AiProperties.Gemini gemini = properties.gemini();
         Integer inputTokens = completion == null ? null : completion.inputTokens();
         Integer outputTokens = completion == null ? null : completion.outputTokens();
-        BigDecimal cost = cost(inputTokens, gemini.inputPricePer1M()).add(cost(outputTokens, gemini.outputPricePer1M()));
 
         try {
+            BigDecimal cost = cost(inputTokens, gemini.inputPricePer1M()).add(cost(outputTokens, gemini.outputPricePer1M()));
+            if (searchQueries > 0) {
+                cost = cost.add(searchCost(searchQueries, searchQueriesThisMonth(), absences.freeSearchesPerMonth(), absences.searchPricePer1K()));
+            }
+
             jdbc.sql("""
                     insert into matchforecast.ai_usages
                         (fixture_id, purpose, provider, model, success, status_code, input_tokens, output_tokens, search_queries,
                          duration_ms, estimated_cost_usd, created_at)
                     values
-                        (:fixtureId, :purpose, :provider, :model, :success, :statusCode, :inputTokens, :outputTokens, 0,
+                        (:fixtureId, :purpose, :provider, :model, :success, :statusCode, :inputTokens, :outputTokens, :searchQueries,
                          :durationMs, :cost, :createdAt)
                     """)
                 .param("fixtureId", fixtureId)
                 .param("purpose", purpose)
                 .param("provider", GeminiClient.PROVIDER)
-                .param("model", gemini.model())
+                .param("model", model)
                 .param("success", completion != null)
                 .param("statusCode", failedStatusCode)
                 .param("inputTokens", inputTokens)
                 .param("outputTokens", outputTokens)
+                .param("searchQueries", searchQueries)
                 .param("durationMs", (int) Math.min(duration.toMillis(), Integer.MAX_VALUE))
                 .param("cost", cost)
                 .param("createdAt", OffsetDateTime.now(clock.withZone(ISTANBUL)))
@@ -87,14 +149,14 @@ public class AiUsageStore {
     }
 
     /**
-     * Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil; iki API birlikte.
+     * Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil; iki API birlikte. Sohbet (Ask) sayılmaz, onun sınırı v1'de ayrıdır.
      *
      * @return Çağrı sayısı
      */
     public int callsToday() {
         OffsetDateTime startOfDay = LocalDate.now(clock.withZone(ISTANBUL)).atStartOfDay(ISTANBUL).toOffsetDateTime();
 
-        return jdbc.sql("select count(*) from matchforecast.ai_usages where created_at >= :startOfDay")
+        return jdbc.sql("select count(*) from matchforecast.ai_usages where created_at >= :startOfDay and purpose <> 'Ask'")
             .param("startOfDay", startOfDay)
             .query(Long.class)
             .single()

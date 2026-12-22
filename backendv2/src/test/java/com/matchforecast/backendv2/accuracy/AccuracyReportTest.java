@@ -110,6 +110,22 @@ class AccuracyReportTest {
     }
 
     @Test
+    void settledPicksUseRawConfidenceAndSkipUnusableForecasts() {
+        String json = "{\"outcomes\":{\"home\":50,\"draw\":30,\"away\":20},\"predictions\":["
+            + "{\"market\":\"Match Winner\",\"selection\":\"Home\",\"confidence\":60,\"rawConfidence\":55},"
+            + "{\"market\":\"Match Winner\",\"selection\":\"Away\",\"confidence\":52}]}";
+        OffsetDateTime kickoff = OffsetDateTime.parse("2026-12-10T19:00:00+03:00");
+        Forecast played = new Forecast(1, kickoff, "Süper Lig", "A", "B", kickoff.minusHours(3), json);
+        Forecast late = new Forecast(2, kickoff, "Süper Lig", "A", "B", kickoff.plusMinutes(5), json);
+        Forecast postponed = new Forecast(3, kickoff, "Süper Lig", "A", "B", kickoff.minusHours(3), json);
+        MatchResult homeWin = new MatchResult("FT", new ForecastSettlement.Result(2, 0, 1, 0, null, null));
+        MatchResult notPlayed = new MatchResult("PST", new ForecastSettlement.Result(null, null, null, null, null, null));
+
+        assertThat(AccuracyReport.settledPicks(List.of(played, late, postponed), Map.of(1, homeWin, 2, homeWin, 3, notPlayed)))
+            .containsExactly(new AccuracyReport.SettledPick("Match Winner", 55, true), new AccuracyReport.SettledPick("Match Winner", 52, false));
+    }
+
+    @Test
     void ignoresPicksBelowFiftyPercent() {
         // 2-1: KG Var (%45) tutardı ama %50'nin altında olduğu için hiçbir hesaba girmez; Ev (%60) girer.
         Report report = AccuracyReport.build(

@@ -19,6 +19,7 @@ import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
 import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -52,8 +53,19 @@ public class MatchDataProvider {
     static final Duration SEASON_FIXTURES_TTL = Duration.ofHours(12);
     static final Duration DISCIPLINE_TTL = Duration.ofDays(30);
     static final int MAX_FIXTURE_IDS = 20;
+    // Biten maçın xG'si değişmez; sağlayıcı henüz vermediyse daha kısa süre sonra yeniden sorulur.
+    static final Duration MATCH_XG_TTL = Duration.ofDays(120);
+    static final Duration MISSING_MATCH_XG_TTL = Duration.ofDays(7);
+    static final Duration PLAYER_SEASON_TTL = Duration.ofHours(12);
+    static final Duration EMPTY_PLAYER_SEASON_TTL = Duration.ofDays(1);
 
     private static final Log LOG = LogFactory.getLog(MatchDataProvider.class);
+
+    // Kadro 7 gün, maça özel eksikler 24 saat; boşlar daha kısa (v1 ile aynı).
+    static final Duration SQUAD_TTL = Duration.ofDays(7);
+    static final Duration EMPTY_SQUAD_TTL = Duration.ofDays(1);
+    static final Duration INJURIES_TTL = Duration.ofHours(24);
+    static final Duration EMPTY_INJURIES_TTL = Duration.ofHours(12);
 
     static final Duration ODDS_TTL = Duration.ofHours(1);
     // Olaylar ve istatistikler: canlıda dakikada en fazla bir istek, bitmiş maçta veri değişmediği için 12 saat (v1 ile aynı).
@@ -76,13 +88,14 @@ public class MatchDataProvider {
     }
 
     /**
-     * Takımın son (en çok 10) resmi maçı, en yeni önce.
+     * Takımın son (en çok 20) resmi maçı, en yeni önce.
      *
      * @param teamId Takım numarası
      * @return Maçlar
      */
     public List<TeamRecentMatch> recentMatches(int teamId) {
-        String key = "team-recent:" + teamId;
+        // V2: lig maçı işareti (isLeague) ve son 20 maç; önceki kayıtlarda yok.
+        String key = "team-recent:v2:" + teamId;
         Optional<TeamRecentMatch[]> cached = cache.get(key, TeamRecentMatch[].class);
         if (cached.isPresent()) {
             return Stream.of(cached.get()).map(match -> match.withKickoffIn(MatchProvider.ISTANBUL)).toList();
@@ -131,6 +144,44 @@ public class MatchDataProvider {
      */
     public List<TeamLineup> finishedLineups(int fixtureId) {
         return loadLineups(fixtureId, FINISHED_LINEUP_TTL, EMPTY_FINISHED_LINEUP_TTL);
+    }
+
+    /**
+     * Takımın güncel kadrosu.
+     *
+     * @param teamId Takım numarası
+     * @return Oyuncular (playerId her zaman dolu)
+     */
+    public List<MatchData.LineupPlayer> squad(int teamId) {
+        String key = "squad:" + teamId;
+        Optional<MatchData.LineupPlayer[]> cached = cache.get(key, MatchData.LineupPlayer[].class);
+        if (cached.isPresent()) {
+            return List.of(cached.get());
+        }
+
+        List<MatchData.LineupPlayer> squad = Squads.squad(client.squad(teamId));
+        cache.set(key, squad.toArray(MatchData.LineupPlayer[]::new), squad.isEmpty() ? EMPTY_SQUAD_TTL : SQUAD_TTL);
+
+        return squad;
+    }
+
+    /**
+     * Maça özel eksik oyuncular (kulüp ve federasyon açıklamaları).
+     *
+     * @param fixtureId Maç numarası
+     * @return Eksikler
+     */
+    public List<Squads.FixtureInjury> injuries(int fixtureId) {
+        String key = "injuries:" + fixtureId;
+        Optional<Squads.FixtureInjury[]> cached = cache.get(key, Squads.FixtureInjury[].class);
+        if (cached.isPresent()) {
+            return List.of(cached.get());
+        }
+
+        List<Squads.FixtureInjury> injuries = Squads.injuries(client.injuries(fixtureId));
+        cache.set(key, injuries.toArray(Squads.FixtureInjury[]::new), injuries.isEmpty() ? EMPTY_INJURIES_TTL : INJURIES_TTL);
+
+        return injuries;
     }
 
     /**
@@ -331,6 +382,56 @@ public class MatchDataProvider {
     }
 
     /**
+     * Takımın oyuncularının sezon istatistiği (en çok 4 sayfa); 12 saat önbellek, boşsa 1 gün.
+     *
+     * @param teamId Takım
+     * @param season Sezon
+     * @return Oyuncular (hiç maçı olmayan oyuncu yok)
+     */
+    public List<PlayerSeasonStats> playerSeasonStats(int teamId, int season) {
+        String key = "player-season:" + teamId + ":" + season;
+        Optional<PlayerSeasonStats[]> cached = cache.get(key, PlayerSeasonStats[].class);
+        if (cached.isPresent()) {
+            return List.of(cached.get());
+        }
+
+        List<PlayerSeasonStats> stats = new ArrayList<>();
+        for (int page = 1; page <= PLAYER_NAME_PAGES; page++) {
+            PlayerRatings.SquadPlayersResponse response = client.squadPlayers(teamId, season, page);
+            stats.addAll(PlayerSeasonStats.parse(response, teamId));
+            int total = response.paging() == null || response.paging().total() == null ? 1 : response.paging().total();
+            if (page >= total) {
+                break;
+            }
+        }
+
+        cache.set(key, stats.toArray(PlayerSeasonStats[]::new), stats.isEmpty() ? EMPTY_PLAYER_SEASON_TTL : PLAYER_SEASON_TTL);
+
+        return stats;
+    }
+
+    /**
+     * Bitmiş maçın iki takımının xG'si; maç başına tek istek.
+     *
+     * @param fixtureId Maç numarası
+     * @return XG'ler; istatistik yoksa null
+     */
+    public MatchXg matchXg(int fixtureId) {
+        String key = "match-xg:" + fixtureId;
+        Optional<MatchXg> cached = cache.get(key, MatchXg.class);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+
+        MatchXg xg = MatchDetails.matchXg(client.statistics(fixtureId));
+        if (xg != null) {
+            cache.set(key, xg, xg.homeXg() == null || xg.awayXg() == null ? MISSING_MATCH_XG_TTL : MATCH_XG_TTL);
+        }
+
+        return xg;
+    }
+
+    /**
      * Takımın teknik direktör kaydı (şu anki hoca, göreve başlama günü, ayrılanlar); 1 gün önbellek.
      *
      * @param teamId Takım
@@ -416,13 +517,23 @@ public class MatchDataProvider {
     }
 
     /**
+     * Oran önbelleğini siler; maç öncesi yenilemede resmi 11 sonrası güncel oran alınsın diye.
+     *
+     * @param fixtureId Maç numarası
+     */
+    public void evictMarketOdds(int fixtureId) {
+        cache.delete("odds:" + fixtureId);
+    }
+
+    /**
      * @param fixtureId Maç numarası
      * @param ttl Kadro varsa süre
      * @param emptyTtl Kadro yoksa süre
      * @return Kadrolar
      */
     private List<TeamLineup> loadLineups(int fixtureId, Duration ttl, Duration emptyTtl) {
-        String key = "lineups:" + fixtureId;
+        // V2: yedekler (substitutes); önceki kayıtlarda yok.
+        String key = "lineups:v2:" + fixtureId;
         Optional<TeamLineup[]> cached = cache.get(key, TeamLineup[].class);
         if (cached.isPresent()) {
             return List.of(cached.get());

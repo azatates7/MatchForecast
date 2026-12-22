@@ -25,9 +25,18 @@ public final class MatchData {
      * @param goalsAgainst Yediği gol
      * @param venueCity Statın şehri
      * @param travel Seyahat (home / bus / plane); istem aşamasında hesaplanır, burada null
+     * @param isLeague Ulusal lig maçıysa true, kupa / Avrupa / milli maçsa false; tur bilinmiyorsa null
      */
     public record TeamRecentMatch(OffsetDateTime kickoff, String competition, String result, int fixtureId, String opponent, Boolean isHome,
-                                  Integer goalsFor, Integer goalsAgainst, String venueCity, String travel) {
+                                  Integer goalsFor, Integer goalsAgainst, String venueCity, String travel, Boolean isLeague) {
+
+        /**
+         * Turu bilinmeyen maç.
+         */
+        public TeamRecentMatch(OffsetDateTime kickoff, String competition, String result, int fixtureId, String opponent, Boolean isHome,
+                               Integer goalsFor, Integer goalsAgainst, String venueCity, String travel) {
+            this(kickoff, competition, result, fixtureId, opponent, isHome, goalsFor, goalsAgainst, venueCity, travel, null);
+        }
 
         /**
          * @param zone Saat dilimi
@@ -35,7 +44,7 @@ public final class MatchData {
          */
         public TeamRecentMatch withKickoffIn(ZoneId zone) {
             return new TeamRecentMatch(kickoff.atZoneSameInstant(zone).toOffsetDateTime(), competition, result, fixtureId, opponent, isHome,
-                goalsFor, goalsAgainst, venueCity, travel);
+                goalsFor, goalsAgainst, venueCity, travel, isLeague);
         }
     }
 
@@ -79,11 +88,19 @@ public final class MatchData {
      * @param players 11 oyuncu
      * @param kind Official (resmi) / Probable (muhtemel)
      * @param coach Teknik direktör
+     * @param substitutes Resmi maç kadrosundaki yedekler; muhtemel 11'de ya da API yedek vermediyse null
      */
-    public record TeamLineup(String team, String formation, List<LineupPlayer> players, String kind, String coach) {
+    public record TeamLineup(String team, String formation, List<LineupPlayer> players, String kind, String coach, List<LineupPlayer> substitutes) {
 
         public static final String OFFICIAL = "Official";
         public static final String PROBABLE = "Probable";
+
+        /**
+         * Yedekleri bilinmeyen kadro.
+         */
+        public TeamLineup(String team, String formation, List<LineupPlayer> players, String kind, String coach) {
+            this(team, formation, players, kind, coach, null);
+        }
     }
 
     /**

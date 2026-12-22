@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.links.ManualLinks;
+import com.matchforecast.backendv2.links.TransfermarktImport;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore.Link;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class LinksControllerTest {
     private final ManualLinks manual = new ManualLinks(
         List.of(new ManualLinks.Coach("Çorum FK", "B. Yılmaz", "Burak Yılmaz", 12345)),
         List.of(new ManualLinks.Team(List.of("Amed", "Amedspor", "Amed SK"), null, 12382, "Amed SK")));
-    private final LinksController controller = new LinksController(store, manual);
+    private final LinksController controller = new LinksController(store, manual, mock(TransfermarktImport.class));
 
     @Test
     void manualTeamComesBeforeTheDatabase() {

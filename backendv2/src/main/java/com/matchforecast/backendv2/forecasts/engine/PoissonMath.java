@@ -47,6 +47,19 @@ public final class PoissonMath {
     }
 
     /**
+     * C# Math.Round(değer, basamak) ile aynı sonuç: ölçeklenir, yarım çifte yuvarlanır, geri bölünür.
+     *
+     * @param value Sayı
+     * @param digits Ondalık basamak
+     * @return Yuvarlanmış sayı
+     */
+    public static double round(double value, int digits) {
+        double scale = Math.pow(10, digits);
+
+        return Math.rint(value * scale) / scale;
+    }
+
+    /**
      * Üç olasılığı toplamı tam 100 olan yüzdelere çevirir; yuvarlama farkı en büyük değere eklenir.
      *
      * @param values Olasılıklar

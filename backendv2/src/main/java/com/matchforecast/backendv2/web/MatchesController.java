@@ -16,6 +16,7 @@ import com.matchforecast.backendv2.ai.AiException;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.forecasts.DailyMatchLimit;
 import com.matchforecast.backendv2.forecasts.FeaturedOutcomes;
+import com.matchforecast.backendv2.forecasts.ForecastLiveDetails;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
@@ -86,6 +87,7 @@ public class MatchesController {
     private final RefereeRecords referees;
     private final JobRunStore runs;
     private final FeaturedOutcomes featured;
+    private final ForecastLiveDetails liveDetails;
 
     /**
      * @param matches Maç sağlayıcı
@@ -102,11 +104,13 @@ public class MatchesController {
      * @param referees Hakem özeti
      * @param runs Gece analizinin seçimleri ve popüler takımlar
      * @param featured Ana sayfa öne çıkan maç kartları
+     * @param liveDetails Tahmine okunurken eklenen güncel bilgiler
      */
     public MatchesController(MatchProvider matches, RateLimitProperties rateLimit, ForecastReader forecasts, ForecastViewer viewer,
                              SquadValues squadValues, ForecastService forecastService, DailyMatchLimit dailyLimit, AiRateLimit aiRateLimit,
                              MatchDataProvider matchData, Coaches coaches, CityDistances distances,
-                             RefereeRecords referees, JobRunStore runs, FeaturedOutcomes featured) {
+                             RefereeRecords referees, JobRunStore runs, FeaturedOutcomes featured,
+                             ForecastLiveDetails liveDetails) {
         this.matches = matches;
         this.rateLimit = rateLimit;
         this.forecasts = forecasts;
@@ -121,6 +125,7 @@ public class MatchesController {
         this.referees = referees;
         this.runs = runs;
         this.featured = featured;
+        this.liveDetails = liveDetails;
     }
 
     /**
@@ -620,7 +625,8 @@ public class MatchesController {
      * - Misafir yalnızca bugünün kendi ligindeki maçları açabilir; diğerleri yokmuş gibi 404.
      * - Günlük maç sınırı: bugün açılmış maç tekrar açılabilir; tahmini önbellekte olan (v1'de ya da v2'de yeni üretilmiş) açık maç ve kapalı maç sayılmaz. Hak yalnızca tahmin başarıyla dönünce düşer.
      * - Hazır tahmin varsa o döner (AI çağrılmaz); yoksa üretilir. Yanıt görüntüleyenin yetkisine göre filtrelenir.
-     * V1'deki "Yeniden analiz et" (refresh) ve okuma anında eklenen canlı bilgiler (güncel skor, sonradan açıklanan 11, maç öncesi yenileme zamanı) henüz yok.
+     * - Okunurken güncel bilgiler eklenir (ForecastLiveDetails): skor, sonradan açıklanan 11, form, yayıncı, maç öncesi yenileme zamanı.
+     * V1'deki "Yeniden analiz et" (refresh) henüz yok.
      *
      * @param id Maç numarası
      * @param jwt Doğrulanmış token
@@ -660,6 +666,7 @@ public class MatchesController {
             dailyLimit.record(jwt, id);
         }
 
+        liveDetails.apply(result);
         viewer.filter(result, jwt);
 
         return ResponseEntity.ok(result);
@@ -704,6 +711,7 @@ public class MatchesController {
         }
 
         Map<String, Object> result = forecastService.secondHalf(id, initiator(jwt));
+        liveDetails.apply(result);
         viewer.filter(result, jwt);
 
         return ResponseEntity.ok(result);

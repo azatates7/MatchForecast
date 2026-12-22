@@ -216,7 +216,7 @@ public final class AccuracyReport {
 
     // ---------- Hesap ----------
 
-    private record Pick(String market, int confidence, boolean hit) {
+    private record Pick(String market, int confidence, boolean hit, int rawConfidence) {
 
         double brier() {
             return Math.pow(confidence / 100.0 - (hit ? 1 : 0), 2);
@@ -228,6 +228,44 @@ public final class AccuracyReport {
 
     private record Evaluated(Forecast forecast, ForecastSettlement.Result result, String predicted, int predictedProbability, boolean resultHit,
                              double brier, List<Pick> picks, int unsettled, boolean hadAbsences, String version, Map<String, Briers> sources) {
+    }
+
+    /**
+     * Sonucu belli, seçilmiş bir tahmin (kalibrasyon girdisi).
+     *
+     * @param market Tahmin türü
+     * @param rawConfidence Kalibrasyondan önceki olasılık (eski kayıtlarda gösterilen güven)
+     * @param hit Tuttu mu
+     */
+    public record SettledPick(String market, int rawConfidence, boolean hit) {
+    }
+
+    /**
+     * Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; rapordaki kurallarla aynı (ertelenen, maç başladıktan sonra üretilen ve karar verilemeyen dışarıda).
+     *
+     * @param forecasts Tahminler
+     * @param results Maç sonuçları (fikstür numarasına göre)
+     * @return Seçilmiş tahminler
+     */
+    public static List<SettledPick> settledPicks(List<Forecast> forecasts, Map<Integer, MatchResult> results) {
+        List<SettledPick> picks = new ArrayList<>();
+        for (Forecast forecast : forecasts) {
+            MatchResult result = results.get(forecast.fixtureId());
+            Map<?, ?> stored = result == null || isVoid(result) ? null : evaluable(forecast);
+            if (stored != null) {
+                evaluate(forecast, result.result(), stored).picks()
+                    .forEach(pick -> picks.add(new SettledPick(pick.market(), pick.rawConfidence(), pick.hit())));
+            }
+        }
+
+        return picks;
+    }
+
+    // Maç başlamadan üretilmiş ve okunabilen tahminin JSON'u; değerlendirilemiyorsa null.
+    private static Map<?, ?> evaluable(Forecast forecast) {
+        Map<?, ?> stored = forecast.generatedAt().isAfter(forecast.kickoff()) ? null : read(forecast.resultJson());
+
+        return stored != null && stored.get("outcomes") instanceof Map<?, ?> ? stored : null;
     }
 
     /**
@@ -255,8 +293,8 @@ public final class AccuracyReport {
                 continue;
             }
 
-            Map<?, ?> stored = !f.generatedAt().isAfter(f.kickoff()) ? read(f.resultJson()) : null;
-            if (stored == null || !(stored.get("outcomes") instanceof Map<?, ?>)) {
+            Map<?, ?> stored = evaluable(f);
+            if (stored == null) {
                 excluded++;
                 continue;
             }
@@ -386,7 +424,9 @@ public final class AccuracyReport {
                 if (hit == null) {
                     unsettled++;
                 } else {
-                    picks.add(new Pick(market, confidence, hit));
+                    // Eski kayıtlarda kalibrasyon öncesi olasılık yoktur, gösterilen güven kullanılır.
+                    int raw = p.get("rawConfidence") == null ? confidence : number(p.get("rawConfidence"));
+                    picks.add(new Pick(market, confidence, hit, raw));
                 }
             }
         }
