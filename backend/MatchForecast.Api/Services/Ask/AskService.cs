@@ -21,10 +21,10 @@ using Microsoft.Extensions.Options;
 namespace MatchForecast.Api.Services.Ask;
 
 /*
- * "Yapay Zekaya Sor": soruyu projenin kendi kayıtlarıyla cevaplar (RAG: önce kayıt bulunur, sonra model yalnızca o kayıtla cevap yazar).
+ * "Bana Sor": soruyu projenin kendi kayıtlarıyla cevaplar (RAG: önce kayıt bulunur, sonra model yalnızca o kayıtla cevap yazar).
  * 1. Sorulan maç bulunur (AI'sız): "bu maç" → ekranda açık maç; takım adı → dünün, bugünün ve yarının maçları, orada yoksa geçmiş tahminler; "bugün" gibi genel soru → günün maçları.
  * 2. Maçın tahmini önce önbellekten (Redis), yoksa veritabanından okunur.
- * 3. Tahmin yoksa ya da soru geçmişle ilgiliyse aynı takımların son maçları (tahmin + sonuç) eklenir: en yakın kayıtlar.
+ * 3. Tahmini olmayan maçta yalnızca tarih ve saat verilir: analiz maç günü hazır olur. Soru geçmişle ilgiliyse aynı takımların son maçları (tahmin + sonuç) eklenir.
  * 4. Hiç kayıt yoksa AI çağrılmaz, hazır cevap döner.
  *
  * Vektör veritabanı yok: kayıtlar yapılandırılmış (maç, takım, tarih) ve gün içinde değişiyor; ada ve tarihe göre arama kesin sonuç verir.
@@ -206,7 +206,7 @@ public sealed class AskService(
             .Take(HistoryScan)
             .Select(f => new { f.FixtureId, f.HomeTeam, f.AwayTeam, f.Kickoff })
             .ToListAsync(cancellationToken))
-        .Select(f => new Candidate(f.FixtureId, f.HomeTeam, f.AwayTeam, IstanbulTime.FromLocal(f.Kickoff), null))
+        .Select(f => new Candidate(f.FixtureId, TeamNames.Fix(f.HomeTeam), TeamNames.Fix(f.AwayTeam), IstanbulTime.FromLocal(f.Kickoff), null))
         .ToList();
 
     private async Task<Context> MatchesContextAsync(IReadOnlyList<Candidate> matches, IReadOnlyList<string> words, ClaimsPrincipal user,
@@ -219,10 +219,10 @@ public sealed class AskService(
             var (forecast, kind) = await ForecastAsync(candidate, user, cancellationToken);
             sources.Add(new AskSource(kind, candidate.Id, Name(candidate)));
             text.AppendLine(forecast is not null
-                ? AskPrompt.Describe(forecast)
-                : candidate.Match is { } match ? AskPrompt.DescribeWithoutForecast(match) : $"MAÇ: {Name(candidate)}. Tahmini yok.");
+                ? AskPrompt.Describe(forecast, clock.GetUtcNow())
+                : candidate.Match is { } match ? AskPrompt.DescribeWithoutForecast(match, clock.GetUtcNow()) : $"MAÇ: {Name(candidate)}. Tahmini yok.");
 
-            if (GuestAccess.IsGuest(user) || (forecast is not null && !Has(words, PastWords)))
+            if (GuestAccess.IsGuest(user) || !Has(words, PastWords))
                 continue;
 
             var past = await PastOfTeamsAsync([candidate.Home, candidate.Away], candidate.Id, candidate.Kickoff, cancellationToken);
@@ -291,16 +291,17 @@ public sealed class AskService(
         if (past.Sources.Count == 0)
             return null;
 
-        return new Context($"Bu takımların dün, bugün ve yarın kayıtlı maçı yok.\n{past.Text}", past.Sources.Take(MaxSources).ToList(), 0);
+        return new Context($"Bu takımların bugün ve yarın maçı görünmüyor.\n{past.Text}", past.Sources.Take(MaxSources).ToList(), 0);
     }
 
     // Takımların verilen andan önceki son maçları: tahmin ve kesin sonuç, en yeni önce.
     private async Task<(string Text, List<AskSource> Sources)> PastOfTeamsAsync(IReadOnlyList<string> teams, int exceptFixtureId, DateTimeOffset before,
         CancellationToken cancellationToken)
     {
+        var names = teams.SelectMany(TeamNames.Variants).ToList();
         var until = TimeZoneInfo.ConvertTime(before, IstanbulTime.Zone).DateTime;
         var rows = await db.Forecasts.AsNoTracking()
-            .Where(f => (teams.Contains(f.HomeTeam) || teams.Contains(f.AwayTeam)) && f.Kickoff < until && f.FixtureId != exceptFixtureId)
+            .Where(f => (names.Contains(f.HomeTeam) || names.Contains(f.AwayTeam)) && f.Kickoff < until && f.FixtureId != exceptFixtureId)
             .OrderByDescending(f => f.Kickoff)
             .Take(MaxSimilar)
             .Select(f => new { f.FixtureId, f.ResultJson })
@@ -317,7 +318,7 @@ public sealed class AskService(
             if (Parse(row.ResultJson) is not { } forecast)
                 continue;
 
-            text.Append(AskPrompt.DescribePast(forecast, results.GetValueOrDefault(row.FixtureId)));
+            text.Append(AskPrompt.DescribePast(forecast, results.GetValueOrDefault(row.FixtureId), clock.GetUtcNow()));
             sources.Add(new AskSource(AskSource.Similar, row.FixtureId, $"{forecast.Match.HomeTeam} – {forecast.Match.AwayTeam}"));
         }
 
@@ -328,7 +329,7 @@ public sealed class AskService(
     {
         try
         {
-            return JsonSerializer.Deserialize<ForecastResult>(json, JsonSerializerOptions.Web);
+            return JsonSerializer.Deserialize<ForecastResult>(TeamNames.Fix(json), JsonSerializerOptions.Web);
         }
         catch (JsonException ex)
         {
@@ -358,7 +359,7 @@ public sealed class AskService(
             if ((cached ?? await forecasts.GetStoredForecastAsync(candidate.Id, cancellationToken)) is not { } forecast)
                 continue;
 
-            text.Append(AskPrompt.DescribeShort(forecast));
+            text.Append(AskPrompt.DescribeShort(forecast, clock.GetUtcNow()));
             sources.Add(new AskSource(cached is null ? AskSource.Database : AskSource.Cache, candidate.Id, Name(candidate)));
         }
 

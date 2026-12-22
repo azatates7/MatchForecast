@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
+using MatchForecast.Infrastructure.ApiFootball;
 using Microsoft.EntityFrameworkCore;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
@@ -276,7 +277,7 @@ public static class AccuracyReportBuilder
             .ThenByDescending(e => e.Forecast.FixtureId)
             .Take(recentCount)
             .Select(e => new AccuracyMatchResponse(
-                e.Forecast.FixtureId, e.Forecast.Kickoff, e.Forecast.League, e.Forecast.HomeTeam, e.Forecast.AwayTeam,
+                e.Forecast.FixtureId, e.Forecast.Kickoff, e.Forecast.League, TeamNames.Fix(e.Forecast.HomeTeam), TeamNames.Fix(e.Forecast.AwayTeam),
                 $"{e.Result.HomeGoals}-{e.Result.AwayGoals}",
                 e.Result.HalfTimeHomeGoals is { } hh && e.Result.HalfTimeAwayGoals is { } ha ? $"{hh}-{ha}" : null,
                 e.Predicted, e.PredictedProbability, e.ResultHit, e.Picks.Count, e.Picks.Count(p => p.Hit), e.HadAbsences))

@@ -456,6 +456,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   cursor: pointer;
   border-radius: 0 6px 6px 0;
 }
+/* Maç satırı ve kartı bağlantıdır (yeni sekmede açılabilsin); yazı bağlantı gibi görünmez. */
+.match, .home-card { color: inherit; text-decoration: none; }
 
 .match:hover { background: var(--surface); }
 
@@ -2439,7 +2441,7 @@ html { scrollbar-gutter: stable; }
 .odds-move.is-up { color: #e5645b; }
 
 /*
- * "Yapay Zekaya Sor" (AskPanel): düğme masaüstünde üst barda "Canlı"nın solunda, telefonda sağ altta sabit ("Maçlar" düğmesinin karşısında). Sohbet penceresi sağ altta açılır.
+ * "Bana Sor" (AskPanel): düğme masaüstünde üst barda "Canlı"nın solunda, telefonda sağ altta sabit ("Maçlar" düğmesinin karşısında). Sohbet penceresi sağ altta açılır.
  */
 .ask-chip { border-color: color-mix(in srgb, var(--pitch) 55%, transparent); color: var(--pitch); }
 .ask-chip svg { width: 1rem; height: 1rem; }

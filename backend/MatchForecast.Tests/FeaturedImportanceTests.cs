@@ -1,8 +1,15 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
-using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Controllers;
+using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Forecast;
+using MatchForecast.Api.Services.Security;
+using MatchForecast.Data.Seed;
+using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatchForecast.Tests;
 
@@ -68,6 +75,7 @@ public class AccuracySummaryRecentTests
         Assert.Null(summary.PickHitRate); // 10 < MinPicks
         Assert.Equal(Enumerable.Range(1, AccuracySummaryController.RecentCount), summary.Recent.Select(m => m.FixtureId));
         Assert.Equal(AccuracySummaryController.Cursor(recent[AccuracySummaryController.RecentCount - 1]), summary.RecentNext);
+        Assert.Equal(AccuracySummaryController.GuestRecentCount, AccuracySummaryController.Page(recent, null, AccuracySummaryController.GuestRecentCount).Items.Count);
     }
 
     // 25 maç: her saatte iki maç (aynı başlama saati), en yeni önce; fikstür numarası azalan.
@@ -123,4 +131,31 @@ public class AccuracySummaryRecentTests
     [InlineData("639000000000000000_x")]
     public void ParseCursor_RejectsMalformedValues(string cursor) =>
         Assert.Null(AccuracySummaryController.ParseCursor(cursor));
+}
+
+// Misafirin ana sayfası 10, üyeninki 5 maçla açılır; ikisi de aynı önbellekteki listeden kesilir.
+public class AccuracySummaryPageSizeTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    [Theory]
+    [InlineData(RoleNames.Guest, AccuracySummaryController.GuestRecentCount)]
+    [InlineData(RoleNames.User, AccuracySummaryController.RecentCount)]
+    public async Task Summary_AndNextPage_UseTheRolesPageSize(string role, int size)
+    {
+        var app = factory.WithTestJwt();
+        var recent = Enumerable.Range(1, 25).Select(i => new AccuracyMatchResponse(i, new DateTime(2026, 12, 20).AddHours(-i), "Süper Lig",
+            "A", "B", "1-0", "0-0", "Home", 55, true, 5, 4, false)).ToList();
+        var first = AccuracySummaryController.Page(recent, null);
+        var cache = app.Services.GetRequiredService<IRedisCacheService>();
+        await cache.SetAsync(CacheKeys.HomeAccuracyRecent, recent);
+        await cache.SetAsync(CacheKeys.HomeAccuracy, new AccuracySummaryResponse(30, 0, null, [], first.Items, RecentNext: first.NextCursor));
+
+        var client = app.CreateClient();
+        var token = app.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", [role]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var summary = (await client.GetFromJsonAsync<AccuracySummaryResponse>("/api/accuracy/summary"))!;
+        var next = (await client.GetFromJsonAsync<AccuracyRecentPage>($"/api/accuracy/summary/recent?before={summary.RecentNext}"))!;
+
+        Assert.Equal(Enumerable.Range(1, size), summary.Recent.Select(m => m.FixtureId));
+        Assert.Equal(Enumerable.Range(size + 1, size), next.Items.Select(m => m.FixtureId));
+    }
 }

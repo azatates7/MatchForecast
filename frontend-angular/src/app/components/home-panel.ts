@@ -5,7 +5,7 @@ import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featured
 import { countdownView, type CountdownView } from '../core/countdown';
 import { CountdownBar } from './countdown-bar';
 import { minuteLabel } from '../core/match-status';
-import { matchHash } from '../core/match-route';
+import { isPlainClick, matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
@@ -233,5 +233,10 @@ export class HomePanel {
 
   protected time(iso: string): string {
     return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Değer döndürmez: Angular, dinleyici false dönerse preventDefault çağırır ve Ctrl + tık yeni sekme açamazdı.
+  protected openMatch(event: MouseEvent, id: number): void {
+    if (isPlainClick(event)) this.select.emit(id);
   }
 }

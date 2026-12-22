@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
+using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
@@ -59,7 +60,7 @@ public static class ForecastSettlement
 
         try
         {
-            return JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
+            return JsonSerializer.Deserialize<ForecastResult>(TeamNames.Fix(json), JsonOpts);
         }
         catch (JsonException)
         {

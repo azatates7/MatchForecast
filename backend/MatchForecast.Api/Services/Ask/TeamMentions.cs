@@ -7,12 +7,15 @@ namespace MatchForecast.Api.Services.Ask;
  * Soruda adı geçen takımları bulur (AI çağrılmadan).
  * - Aksan ve büyük / küçük harf yok sayılır; Türkçe ekler kesme işaretinden sonra ("Trabzonspor'un") ya da bitişik ("Galatasarayın") olabilir.
  * - Kısaltılmış ad da tutar ("Trabzon" → Trabzonspor); en az 5 harf aranır.
+ * - Sorudaki "Trabzonspor" adı "1461 Trabzon FK" sayılmaz: "spor" ek değil, başka kulübün adıdır. Yalnızca "Trabzon" yazılırsa Trabzonspor önce gelir (SporBonus).
  * - Birçok takımda geçen sözcükler (City, United, Real ...) tek başına eşleşme sayılmaz, yalnızca adayları ayırır ("Manchester City" / "Manchester United").
  */
 public static class TeamMentions
 {
     private const double GenericWeight = 0.25;
     private const int MinPrefix = 5;
+    private const double SporBonus = 0.1;
+    private const string Spor = "spor";
 
     private static readonly HashSet<string> Generic =
     [
@@ -63,7 +66,7 @@ public static class TeamMentions
             if (Generic.Contains(part))
                 generic += GenericWeight;
             else if (part.Length >= 3)
-                distinctive++;
+                distinctive += question.Any(q => part == q + Spor) ? 1 + SporBonus : 1;
         }
 
         return distinctive > 0 ? distinctive + generic : 0;
@@ -71,6 +74,6 @@ public static class TeamMentions
 
     private static bool Same(string asked, string part) =>
         asked == part
-        || (part.Length >= MinPrefix && asked.StartsWith(part, StringComparison.Ordinal))
+        || (part.Length >= MinPrefix && asked.StartsWith(part, StringComparison.Ordinal) && !asked[part.Length..].StartsWith(Spor, StringComparison.Ordinal))
         || (asked.Length >= MinPrefix && part.StartsWith(asked, StringComparison.Ordinal));
 }

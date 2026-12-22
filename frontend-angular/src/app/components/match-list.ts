@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
+import { isPlainClick, matchHash } from '../core/match-route';
 import type { FeaturedOutcome, MatchSummary } from '../core/types';
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
@@ -13,6 +14,7 @@ import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamIni
   templateUrl: './match-list.html',
 })
 export class MatchList {
+  protected readonly matchHash = matchHash;
   readonly matches = input.required<MatchSummary[]>();
   readonly loading = input(false);
   readonly error = input<string>();
@@ -129,5 +131,10 @@ export class MatchList {
   protected leagueCountry(league: string): string {
     const i = league.indexOf(' / ');
     return i > 0 ? league.slice(0, i) : '';
+  }
+
+  // Değer döndürmez: Angular, dinleyici false dönerse preventDefault çağırır ve Ctrl + tık yeni sekme açamazdı.
+  protected openMatch(event: MouseEvent, id: number): void {
+    if (isPlainClick(event)) this.select.emit(id);
   }
 }

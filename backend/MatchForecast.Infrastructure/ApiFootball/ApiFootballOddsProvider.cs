@@ -1494,7 +1494,7 @@ public sealed class ApiFootballOddsProvider(
             throw new ForecastException(Lang.T($"API-Football HTTP {(int)res.StatusCode} döndü.", $"API-Football returned HTTP {(int)res.StatusCode}."));
         }
 
-        var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        var doc = JsonDocument.Parse(TeamNames.Fix(await res.Content.ReadAsStringAsync(cancellationToken)));
 
         // API-Football hataları 200 ile "errors" alanında döner (hatalı anahtar, kota, plan kısıtı vb.)
         if (doc.RootElement.TryGetProperty("errors", out var errors) && HasItems(errors))

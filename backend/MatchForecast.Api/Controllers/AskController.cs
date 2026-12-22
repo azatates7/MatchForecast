@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace MatchForecast.Api.Controllers;
 
-// "Yapay Zekaya Sor" sohbeti (AskService).
+// "Bana Sor" sohbeti (AskService).
 [ApiController]
 [Route("api/ask")]
 public sealed class AskController(AskService ask) : ControllerBase

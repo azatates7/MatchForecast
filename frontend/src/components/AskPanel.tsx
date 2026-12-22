@@ -5,7 +5,7 @@ import type { AskSource } from '../types'
 import { useI18n } from '../i18n/useI18n'
 
 /*
- * "Yapay Zekaya Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda sağ altta) ve sağ altta açılan sohbet penceresi.
+ * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda sağ altta) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
  * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, sayfa yenilenince silinir. Esc ile kapanır.

@@ -5,6 +5,16 @@
  */
 export const matchHash = (id: number) => `#match/${id}`;
 
+/*
+ * Maç bağlantısına (<a href="#match/...">) düz sol tık: uygulama maçı aynı sekmede kendisi açar, tarayıcının gezinmesi durdurulur ve true döner.
+ * Ctrl / Cmd / Shift / Alt ile ya da orta tuşla tıklamada false: tarayıcı yeni sekme / pencere açar. Sağ tık menüsündeki "yeni sekmede aç" da bağlantı olduğu için çalışır.
+ */
+export const isPlainClick = (e: { button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void }): boolean => {
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false;
+  e.preventDefault();
+  return true;
+};
+
 // "#match/1557485" → 1557485; başka her şey (boş, #admin, bozuk sayı) → null
 export const parseMatchHash = (hash: string): number | null => {
   const m = /^#match\/(\d{1,10})$/.exec(hash);

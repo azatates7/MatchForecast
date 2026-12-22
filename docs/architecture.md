@@ -221,16 +221,17 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
 - **İsabet kartı** (öne çıkan maçların hemen altında): son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
-  5'erli sayfalarla durur.
+  5'erli (misafirde 10'arlı) sayfalarla durur.
 
-## Yapay Zekaya Sor (`AskService`)
+## Bana Sor (`AskService`)
 
 Soruyu projenin kendi kayıtlarıyla cevaplar (RAG). Vektör veritabanı yoktur: kayıtlar yapılandırılmıştır (maç, takım, tarih)
 ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
 1. **Maçı bul** (AI'sız, `TeamMentions`): "bu maç" ekrandaki maçtır; takım adı dünün, bugünün ve yarının maçlarında, orada
    yoksa son 120 günün kayıtlarında aranır; "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
 2. **Tahmini oku:** önce Redis (`forecast:v6:{id}`), yoksa `forecasts` tablosu.
-3. **En yakın kayıtlar:** tahmin yoksa ya da soru geçmişle ilgiliyse aynı takımların son 6 maçı (tahmin + sonuç) eklenir.
+3. **Tahmin yoksa** maçın tarihi ve saati söylenir, analizin maç günü hazır olacağı belirtilir; sohbet kimse için analiz başlatmaz. Soru
+   geçmişle ilgiliyse ya da takımın yakın maçı yoksa son 6 maçı (tahmin + sonuç) eklenir.
 4. **Kayıt yoksa** AI çağrılmaz, hazır cevap döner.
 5. **Cevabı yaz** (`AskPrompt`): model yalnızca bulunan kayıtları görür. Cevap `ask:v1:{prompt özeti}` ile
    `Ask:CacheMinutes` (30) saklanır; tahmin, kadro ya da skor değişince anahtar da değişir.

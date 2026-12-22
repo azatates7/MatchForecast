@@ -20,7 +20,7 @@ using Moq;
 
 namespace MatchForecast.Tests;
 
-// "Yapay Zekaya Sor": önce önbellek, yoksa veritabanı, o da yoksa takımların geçmiş maçları; kayıt yoksa AI çağrılmaz.
+// "Bana Sor": önce önbellek, yoksa veritabanı, o da yoksa takımların geçmiş maçları; kayıt yoksa AI çağrılmaz.
 public class AskTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private const int TodayId = 501;
@@ -125,16 +125,21 @@ public class AskTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task Ask_WithoutForecast_AddsPastMatchesOfTheTeams()
+    public async Task Ask_WithoutForecast_AddsPastMatchesOnlyWhenAsked()
     {
         var past = Today with { Id = 400, Kickoff = Kickoff.AddDays(-9), AwayTeam = "Göztepe", Status = "NS" };
         await SaveAsync(Forecast(past, 55), new MatchResult { FixtureId = 400, Status = "FT", HomeGoals = 2, AwayGoals = 1 });
 
         var answer = await AskAsync("Trabzonspor Başakşehir maçı ne olur ?");
 
-        Assert.Equal([AskSource.Fixture, AskSource.Similar], answer.Sources.Select(s => s.Kind));
+        Assert.Equal(AskSource.Fixture, Assert.Single(answer.Sources).Kind);
         Assert.Contains("Tahmini yok", _prompts[0]);
-        Assert.Contains("sonuç 2-1", _prompts[0]);
+        Assert.DoesNotContain("sonuç 2-1", _prompts[0]);
+
+        answer = await AskAsync("Trabzonspor'un son maçları nasıl bitti ?");
+
+        Assert.Equal([AskSource.Fixture, AskSource.Similar], answer.Sources.Select(s => s.Kind));
+        Assert.Contains("sonuç 2-1", _prompts[1]);
     }
 
     [Fact]
@@ -180,7 +185,7 @@ public class AskTests : IClassFixture<WebApplicationFactory<Program>>
 
     [Theory]
     [InlineData("Trabzonspor'un maçı", 1)]
-    [InlineData("trabzon basaksehir", 2)]
+    [InlineData("trabzon basaksehir", 2.1)]
     [InlineData("TRABZONSPOR BAŞAKŞEHİR ne olur", 2)]
     [InlineData("Kim kazanır ?", 0)]
     public void Score_CountsMentionedTeams(string question, double expected) =>
@@ -194,6 +199,40 @@ public class AskTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.True(TeamMentions.Score(question, "Manchester City", "Fulham") > TeamMentions.Score(question, "Manchester United", "Everton"));
         Assert.Equal(0, TeamMentions.Score(question, "Rubin Kazan", "Leicester City"));
     }
+
+    // "Trabzonspor" sorusuna 1461 Trabzon FK karışmaz; yalnızca "Trabzon" yazılırsa Trabzonspor öndedir.
+    [Fact]
+    public void Score_DoesNotMixTrabzonsporWith1461Trabzon()
+    {
+        static double Score(string question, string team) => TeamMentions.Score(TeamMentions.Tokens(question), team, "Alanyaspor");
+
+        foreach (var question in new[] { "Trabzonspor un maçı ne zaman", "Trabzonspor'un maçı", "Trabzonsporun maçı" })
+        {
+            Assert.Equal(1, Score(question, "Trabzonspor"));
+            Assert.Equal(0, Score(question, "1461 Trabzon FK"));
+        }
+
+        Assert.True(Score("Trabzon maçı", "Trabzonspor") > Score("Trabzon maçı", "1461 Trabzon FK"));
+        Assert.True(Score("1461 Trabzon maçı", "1461 Trabzon FK") > Score("1461 Trabzon maçı", "Trabzonspor"));
+    }
+
+    [Theory]
+    [InlineData(1, "23 Aralık 2026 Çarşamba günü (Yarın) saat 20:30")]
+    [InlineData(0, "22 Aralık 2026 Salı günü saat 20:30")]
+    [InlineData(2, "24 Aralık 2026 Perşembe günü saat 20:30")]
+    public void DateText_MarksTomorrow(int days, string expected)
+    {
+        // İstanbul'da 22 Aralık 00:30, UTC'de hâlâ 21 Aralık.
+        var now = new DateTimeOffset(2026, 12, 21, 21, 30, 0, TimeSpan.Zero);
+
+        Assert.Equal(expected, AskPrompt.DateText(new DateTimeOffset(2026, 12, 22 + days, 17, 30, 0, TimeSpan.Zero), now));
+    }
+
+    [Theory]
+    [InlineData("Galatasaray – Muş Sport Klübü", "Galatasaray – Muş Spor Kulübü")]
+    [InlineData("""{"name":"Mu\u015f Sport Kl\u00fcb\u00fc"}""", """{"name":"Mu\u015F Spor Kul\u00FCb\u00FC"}""")]
+    [InlineData("Galatasaray", "Galatasaray")]
+    public void TeamNames_FixesWrongSpelling(string text, string expected) => Assert.Equal(expected, TeamNames.Fix(text));
 
     [Theory]
     [InlineData("""{"answer":" Evet. "}""", "Evet.")]

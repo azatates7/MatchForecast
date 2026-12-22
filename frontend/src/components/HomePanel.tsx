@@ -4,7 +4,7 @@ import { countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
-import { matchHash } from '../MatchRoute'
+import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
@@ -110,7 +110,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
               // Başlamamış maçta köşe rozeti ve aşama çubuğu (12 saatten uzakta ya da canlıda yok).
               const countdown = live ? null : countdownView(m.kickoff, now, t, time, { updatedAt: o.withLineups })
               return (
-              <button type="button" className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={() => onSelect(m.id)}>
+              <a href={matchHash(m.id)} className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <span className="home-card-top">
                   <span>{m.league}</span>
                   <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>
@@ -135,7 +135,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
                     <span className="home-card-channel">{o.broadcast}</span>
                   </span>
                 )}
-              </button>
+              </a>
               )
             })}
           </div>
@@ -158,7 +158,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 }
 
 /*
- * Son değerlendirilen maçlar: 5'erli sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
+ * Son değerlendirilen maçlar: üyede 5'erli, misafirde 10'arlı sayfalar (sayıyı API belirler); altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
  * İlk sayfa özetle gelir. Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
  * Açılan sayfaların imleçleri saklanır; "Önceki" bu imleçle sayfayı yeniden ister. Bu arada yeni maç değerlendirildiyse yalnızca ilk sayfaya eklenir, diğer sayfalar kaymaz; silinen satır yalnızca kendi sayfasından düşer.
  * İstek başarısız olursa mevcut sayfa kalır.

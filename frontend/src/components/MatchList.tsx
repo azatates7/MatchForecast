@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FeaturedOutcome, MatchSummary } from '../types'
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
+import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
 import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
@@ -130,11 +131,11 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
               const score = liveScore(m) ?? final
               return (
                 <li key={m.id} className="match-row">
-                  <button
-                    type="button"
+                  <a
+                    href={matchHash(m.id)}
                     className={`match${m.id === selectedId ? ' is-selected' : ''}${goals.has(m.id) ? ' is-goal' : ''}`}
-                    onClick={() => onSelect(m.id)}
-                    aria-pressed={m.id === selectedId}
+                    onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}
+                    aria-current={m.id === selectedId || undefined}
                   >
                     {live ? (
                       <span className="match-time match-live" aria-label={t('matches.live', { minute: minuteLabel(m, fetchedAt, now) })}>
@@ -159,8 +160,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                     {analyzedIds?.has(m.id) && (
                       <span className="match-analyzed" title={t('matches.analyzed')} aria-label={t('matches.analyzed')}>✓</span>
                     )}
-                  </button>
-                  {/* Favori: satır düğmesinin kardeşi (düğme içinde düğme olmaz). Bitmiş maçta yalnızca favoriyse (çıkarmak için). */}
+                  </a>
+                  {/* Favori: satır bağlantısının kardeşi (bağlantı içinde düğme olmaz). Bitmiş maçta yalnızca favoriyse (çıkarmak için). */}
                   {onToggleFavorite && (!isFinished(m) || favoriteIds?.has(m.id)) && (
                     <FavoriteStar on={!!favoriteIds?.has(m.id)} guest={favoriteGuest} onToggle={() => onToggleFavorite(m.id)} />
                   )}

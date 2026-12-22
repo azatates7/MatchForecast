@@ -1,4 +1,5 @@
 using MatchForecast.Api.Services.Accuracy;
+using MatchForecast.Api.Services.Guest;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Response;
@@ -11,7 +12,7 @@ namespace MatchForecast.Api.Controllers;
  * Ana sayfadaki isabet şeridi: son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan marketler. Giriş yapmış herkes (misafir dahil) görür; ayrıntılı rapor (GET /api/accuracy) accuracy.view yetkisi ister.
  * - Hesap ayrıntılı raporla aynıdır (AccuracyReportBuilder); sonuç 1 saat önbellekte tutulur (her sayfa açılışında 30 günlük tahminler okunmasın). Redis yoksa her istekte hesaplanır.
  * - Seçilmiş tahmin sayısı MinPicks'ten azsa oran null döner; frontend şeridi göstermez (az örnekle yanıltıcı oran).
- * - Recent: son değerlendirilen maçların ilk sayfası (RecentCount maç; ana sayfadaki tablo), RecentNext sonraki sayfanın imleci; örnek az olsa da döner.
+ * - Recent: son değerlendirilen maçların ilk sayfası (üyede RecentCount, misafirde GuestRecentCount maç; ana sayfadaki tablo), RecentNext sonraki sayfanın imleci; örnek az olsa da döner.
  * - Sonraki sayfalar GET /api/accuracy/summary/recent?before=<imleç> ile alınır. Sayfalama imleçlidir (keyset): imleç son satırın başlama saati ve fikstür numarasıdır, sonraki sayfa "bundan eski" maçlardır.
  *   Liste değişse de (yeni sonuç geldi, kayıt silindi) sayfalar kaymaz: aynı maç iki sayfada görünmez, silinen satır yüzünden başka satır atlanmaz. Sayfa numarası (offset) bu yüzden kullanılmaz.
  * - Listenin tamamı (son 30 gün) özetle aynı anda HomeAccuracyRecent anahtarında 1 saat tutulur; sayfa istekleri veritabanına gitmez. Yeni sonuç kaydedilince iki anahtar da silinir (ResultSettlementWorker).
@@ -28,6 +29,8 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int MinResultMatches = 20;
     private const int MarketCount = 5;
     public const int RecentCount = 5;
+    // Misafirin ana sayfasında üyeye göre daha az bölüm vardır; boş kalmasın diye liste daha uzundur.
+    public const int GuestRecentCount = 10;
     public const int TrendDays = 14;
     // Günlük oran bu kadar tahminden azsa çizgide boşluk bırakılır (2-3 tahminlik gün %0 / %100 diye zıplamasın).
     public const int MinDayPicks = 5;
@@ -38,7 +41,18 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
     [HttpGet]
-    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken cancellationToken) => await SummaryAsync(cancellationToken);
+    public async Task<ActionResult<AccuracySummaryResponse>> Get(CancellationToken cancellationToken)
+    {
+        var summary = await SummaryAsync(cancellationToken);
+        if (PageSize == RecentCount)
+            return summary;
+
+        var page = Page(await RecentAsync(cancellationToken), null, PageSize);
+
+        return summary with { Recent = page.Items, RecentNext = page.NextCursor };
+    }
+
+    private int PageSize => GuestAccess.IsGuest(User) ? GuestRecentCount : RecentCount;
 
     /// <summary>
     /// Giriş ekranının sol bölümü: son 30 günün seçilmiş tahmin isabeti ve son değerlendirilen maçın tahmin sonucu.
@@ -114,18 +128,23 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
                 return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["before"] = ["Geçersiz imleç."] }));
         }
 
-        var recent = await cache.GetAsync<List<AccuracyMatchResponse>>(RecentCacheKey);
-        if (recent is null)
-        {
-            recent = (await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, cancellationToken, int.MaxValue)).Recent.ToList();
-            await cache.SetAsync(RecentCacheKey, recent, CacheTtl);
-        }
+        return Page(await RecentAsync(cancellationToken), cursor, PageSize);
+    }
 
-        return Page(recent, cursor);
+    // Listenin tamamı önbellekten; yoksa hesaplanıp yazılır.
+    private async Task<IReadOnlyList<AccuracyMatchResponse>> RecentAsync(CancellationToken cancellationToken)
+    {
+        if (await cache.GetAsync<List<AccuracyMatchResponse>>(RecentCacheKey) is { } cached)
+            return cached;
+
+        var recent = (await AccuracyReportBuilder.LoadAsync(db, Days, clock.GetLocalNow().DateTime, cancellationToken, int.MaxValue)).Recent;
+        await cache.SetAsync(RecentCacheKey, recent, CacheTtl);
+
+        return recent;
     }
 
     /// <summary>
-    /// En yeni önce sıralı listeden imleçten sonraki en çok RecentCount maçı keser.
+    /// En yeni önce sıralı listeden imleçten sonraki en çok size maçı keser.
     /// </summary>
     /// <remarks>
     /// "Sonra" başlama saati daha eski, aynı saatte fikstür numarası daha küçük demektir (AccuracyReportBuilder'ın sırası).
@@ -133,16 +152,18 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     /// </remarks>
     /// <param name="recent">Başlama saati ve fikstür numarasına göre azalan sıralı maçlar.</param>
     /// <param name="before">Önceki sayfanın son satırı; null ise ilk sayfa.</param>
+    /// <param name="size">Sayfadaki maç sayısı (üyede RecentCount, misafirde GuestRecentCount).</param>
     /// <returns>Sayfa; arkasında maç kalmadıysa NextCursor null.</returns>
-    public static AccuracyRecentPage Page(IReadOnlyList<AccuracyMatchResponse> recent, (DateTime Kickoff, int FixtureId)? before)
+    public static AccuracyRecentPage Page(IReadOnlyList<AccuracyMatchResponse> recent, (DateTime Kickoff, int FixtureId)? before,
+        int size = RecentCount)
     {
         var items = recent
             .Where(m => before is not { } c || m.Kickoff < c.Kickoff || (m.Kickoff == c.Kickoff && m.FixtureId < c.FixtureId))
-            .Take(RecentCount + 1)
+            .Take(size + 1)
             .ToList();
-        var hasMore = items.Count > RecentCount;
+        var hasMore = items.Count > size;
         if (hasMore)
-            items.RemoveAt(RecentCount);
+            items.RemoveAt(size);
 
         return new AccuracyRecentPage(items, hasMore ? Cursor(items[^1]) : null);
     }

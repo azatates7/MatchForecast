@@ -3,6 +3,7 @@ using MatchForecast.Api.Options;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Common.Enums;
 using MatchForecast.Data.Entity;
+using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -72,7 +73,7 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
     {
         var json = await db.Forecasts.AsNoTracking().Where(x => x.FixtureId == fixtureId).Select(x => x.ResultJson).FirstOrDefaultAsync(cancellationToken);
 
-        return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ForecastResult>(json, JsonOpts);
+        return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ForecastResult>(TeamNames.Fix(json), JsonOpts);
     }
 
     public async Task SaveViewAsync(ForecastView view, ForecastRequestInfo request, CancellationToken cancellationToken)

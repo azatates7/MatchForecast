@@ -1,7 +1,7 @@
 namespace MatchForecast.Api.Options;
 
 /*
- * "Yapay Zekaya Sor" ayarları (Ask bölümü).
+ * "Bana Sor" ayarları (Ask bölümü).
  * - DailyCallLimit: tüm kullanıcılar için günlük AI çağrısı (İstanbul günü, ai_usages Purpose = Ask); 0 = sınırsız. Ai:DailyCallLimit'ten ayrıdır: sohbet, gece analizi ve maç öncesi yenilemenin payını tüketmez.
  * - CacheMinutes: aynı soru aynı verilerle yeniden sorulursa cevap bu süre önbellekten döner (AI çağrılmaz).
  * Kullanıcı başına istek sınırı RateLimiting:AskPermitLimit / AskWindowMinutes.
