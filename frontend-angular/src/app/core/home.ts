@@ -63,29 +63,6 @@ export const listOutcome = (f: ForecastResult): ListOutcome =>
   ({ home: f.outcomes.home, draw: f.outcomes.draw, away: f.outcomes.away, topPick: f.predictions[0] ?? null })
 
 /*
- * Maç listesinin hızlı süzgeçleri: canlı, 2 saat içinde başlayan, en güçlü tahmini en az STRONG_PICK olan (bitmemiş) maçlar. Aynı anda tek süzgeç seçilir; hiç maçı olmayan süzgeç gösterilmez.
- */
-export const STRONG_PICK = 65
-export const SOON_MS = 2 * 60 * 60_000
-export const QUICK_FILTERS = ['live', 'soon', 'strong'] as const
-export type QuickFilter = (typeof QUICK_FILTERS)[number]
-
-export function quickMatches(filter: QuickFilter, matches: MatchSummary[], outcomes: ReadonlyMap<number, ListOutcome>, nowMs: number): MatchSummary[] {
-  return matches.filter(m => {
-    if (filter === 'live')
-      return isLive(m)
-
-    if (filter === 'soon') {
-      const left = Date.parse(m.kickoff) - nowMs
-
-      return m.status === 'NS' && left > 0 && left <= SOON_MS
-    }
-
-    return (outcomes.get(m.id)?.topPick?.confidence ?? 0) >= STRONG_PICK && !REMOVED_FROM_CARDS.has(analysisClosed(m, nowMs))
-  })
-}
-
-/*
  * Tahmin kartlarının grupları: gol tahminleri ve diğerleri (sonuç, yarılar, kart). Tahminler olasılığa göre sıralı geldiği için en güçlü tahminin grubu önce gelir; boş grup dönmez.
  */
 const GOAL_MARKETS = new Set(['Goals Over/Under', 'Both Teams Score', 'Home Team Goals', 'Away Team Goals'])

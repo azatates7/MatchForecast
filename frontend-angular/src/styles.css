@@ -2417,11 +2417,6 @@ html { scrollbar-gutter: stable; }
 }
 
 /* Maç listesi: hızlı süzgeçler, 1 / X / 2 yüzdeleri ve en güçlü tahmin. */
-.quick-filters { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.quick-filters button { padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font-size: 0.8rem; cursor: pointer; }
-.quick-filters button:hover { border-color: var(--pitch); }
-.quick-filters button[aria-pressed="true"] { border-color: var(--pitch); background: var(--pitch-soft); color: var(--pitch); font-weight: 600; }
-.quick-filters span { font-variant-numeric: tabular-nums; }
 .match-forecast { grid-column: 2 / -1; display: grid; gap: 0.3rem; min-width: 0; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
 .match-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
 .match-odds > span { padding: 0.12rem 0; border-radius: 6px; background: var(--paper); color: var(--muted); font-size: 0.76rem; text-align: center; white-space: nowrap; }

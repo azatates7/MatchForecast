@@ -10,7 +10,7 @@ import type { MessageKey } from '../i18n/messages'
 import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
- * Maç seçilmemişken sağ panel: günün en güçlü tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: günün en güçlü tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve altında son 30 günün isabet kartı. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * Angular karşılığı: frontend-angular/src/app/components/home-panel.ts/.html (seçim mantığı ortak: Home.ts).
  */
 const STEPS: [MessageKey, MessageKey][] = [
@@ -157,15 +157,14 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
         </section>
       )}
 
-      {summary && rate !== null && <AccuracyCard summary={summary} rate={rate} />}
-
       {/* Öne çıkan maçların altında isabet tabloları (Ortalamalar, Tahmin türüne göre); seçilmiş tahmin azsa gizli. */}
       {summary && rate !== null && <AccuracyTables summary={summary} />}
     </div>
 
-    {summary && summary.recent.length > 0 && (
+    {summary && (summary.recent.length > 0 || rate !== null) && (
       <aside className="match-aside home-aside">
-        <RecentMatches summary={summary} linkRecent={linkRecent} />
+        {summary.recent.length > 0 && <RecentMatches summary={summary} linkRecent={linkRecent} />}
+        {rate !== null && <AccuracyCard summary={summary} rate={rate} />}
       </aside>
     )}
     </div>

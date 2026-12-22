@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { ApiError, addFavoriteLeague, addFavoriteMatch, getAuthConfig, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { QUICK_FILTERS, activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, quickMatches, shownUserName, userInitials, type QuickFilter, type Tab } from './core/home';
+import { activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, shownUserName, userInitials, type Tab } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { AskPanel } from './components/ask-panel';
@@ -280,17 +280,12 @@ export class App {
   protected readonly shown = computed(() =>
     this.favoritesFilter() ? this.filtered().filter(m => this.favoriteMatches().has(m.id))
       : this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
-  // Maç listesinin hızlı süzgeci (canlı / 2 saat içinde / güçlü tahmin); null = tümü.
-  // Listede görünen (filtrelere uyan) maçlardan sayılır; maçı olmayan süzgeç gösterilmez, seçiliyse kendiliğinden kalkar.
-  protected readonly quick = signal<QuickFilter | null>(null);
-  protected readonly quickCounts = computed(() =>
-    QUICK_FILTERS.map(key => ({ key, items: quickMatches(key, this.shown(), this.outcomeMap(), this.now()) })).filter(q => q.items.length > 0));
-  private readonly activeQuick = computed(() => this.quickCounts().find(q => q.key === this.quick()));
-  protected readonly quickFilter = computed(() => this.activeQuick()?.key ?? null);
-  protected readonly listedMatches = computed(() => this.activeQuick()?.items ?? this.shown());
-  // Üst bardaki "Canlı" kısayolu aynı süzgeci açar.
-  protected readonly liveCount = computed(() => this.quickCounts().find(q => q.key === 'live')?.items.length ?? 0);
-  protected readonly liveFilter = computed(() => this.quickFilter() === 'live');
+  // Üst bardaki "Canlı" kısayolu: listede görünen canlı maçlar; canlı maç kalmayınca süzgeç kendiliğinden kalkar.
+  protected readonly liveOnly = signal(false);
+  private readonly liveMatches = computed(() => this.shown().filter(isLive));
+  protected readonly liveCount = computed(() => this.liveMatches().length);
+  protected readonly liveFilter = computed(() => this.liveOnly() && this.liveCount() > 0);
+  protected readonly listedMatches = computed(() => (this.liveFilter() ? this.liveMatches() : this.shown()));
 
   // Telefondaki alt menü. Yönetim / hesap ekranında liste olmadığı için önce maç ekranına dönülür.
   protected readonly askOpen = signal(false);
@@ -311,7 +306,7 @@ export class App {
       if (covered && !otherScreen && !this.matchOpen())
         return;
 
-      this.quick.set(null);
+      this.liveOnly.set(false);
       this.showToday();
 
       return;
@@ -339,12 +334,13 @@ export class App {
     if (wasOpen)
       return;
 
+    // "Maçlar" ve "Favoriler" bütün listeyi açar; canlı süzgeci üst bardan yeniden seçilir.
+    this.liveOnly.set(false);
     if (next === 'favorites' && this.isGuest())
       this.guestFavNote.set(true);
     else if (next === 'favorites') {
       this.onlyFavorites.set(true);
       this.onlyPicked.set(false);
-      this.quick.set(null);
     } else if (this.favoritesFilter()) {
       this.onlyFavorites.set(false);
       this.onlyPicked.set(true);
@@ -373,7 +369,7 @@ export class App {
   // Üst bar kısayolları: süzgeci açınca telefonda maç listesi çekmecesi de açılır; tekrar tıklamak süzgeci kaldırır.
   protected toggleLiveShortcut() {
     const on = !this.liveFilter();
-    this.quick.set(on ? 'live' : null);
+    this.liveOnly.set(on);
     if (on)
       this.listOpen.set(true);
   }

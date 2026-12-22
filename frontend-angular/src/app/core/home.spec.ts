@@ -1,5 +1,5 @@
 import type { FeaturedOutcome, MatchSummary, Prediction } from './types';
-import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, quickMatches, shownUserName, strongestPick, titleCase } from './home';
+import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, shownUserName, strongestPick, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('codeRest', () => {
@@ -140,7 +140,7 @@ describe('featuredCards', () => {
   });
 });
 
-describe('strongest pick and quick filters', () => {
+describe('strongest pick, pick groups and bottom menu', () => {
   const now = Date.parse('2026-12-19T12:00:00Z');
   const match = (id: number, minutes: number, status = 'NS'): MatchSummary =>
     ({ id, kickoff: new Date(now + minutes * 60_000).toISOString(), league: 'Serie A', country: 'Italy', homeTeam: `H${id}`, awayTeam: `A${id}`, status, elapsed: null });
@@ -153,15 +153,6 @@ describe('strongest pick and quick filters', () => {
     expect(strongestPick(matches, outcomes, now)?.match.id).toBe(2);
     expect(strongestPick(matches, [outcome(1, 70), outcome(2, 70, true)], now)?.match.id).toBe(2);
     expect(strongestPick(matches, [outcome(3, 90), outcome(5, null)], now)).toBeNull();
-  });
-
-  it('filters live, soon and strong matches without finished ones', () => {
-    const map = new Map(outcomes.map(o => [o.fixtureId, o]));
-    const ids = (filter: 'live' | 'soon' | 'strong') => quickMatches(filter, matches, map, now).map(m => m.id);
-
-    expect(ids('live')).toEqual([3]);
-    expect(ids('soon')).toEqual([1, 5]);
-    expect(ids('strong')).toEqual([1, 2, 3]);
   });
 
   it('groups predictions with the strongest group first', () => {

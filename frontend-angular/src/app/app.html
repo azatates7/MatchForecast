@@ -25,7 +25,7 @@
           <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" [(open)]="askOpen" />
         }
         <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
-        @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
+        @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && ((routeMatchId() === null && selectedId() === null) || liveFilter()) && liveCount() > 0) {
           <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"
             [title]="i18n.t('top.liveHint')" (click)="toggleLiveShortcut()">
             <i aria-hidden="true"></i>{{ i18n.t('top.live', { n: liveCount() }) }}
@@ -201,14 +201,6 @@
           @if (guestFavNote()) {
             <app-guest-favorite-note (closed)="guestFavNote.set(false)" (signUp)="signUp()" />
           }
-          @if (quickCounts().length > 0) {
-            <div class="quick-filters" role="group" [attr.aria-label]="i18n.t('quick.aria')">
-              <button type="button" [attr.aria-pressed]="quickFilter() === null" (click)="quick.set(null)">{{ i18n.t('quick.all') }} <span>{{ shown().length }}</span></button>
-              @for (q of quickCounts(); track q.key) {
-                <button type="button" [attr.aria-pressed]="quickFilter() === q.key" (click)="quick.set(quickFilter() === q.key ? null : q.key)">{{ i18n.t(`quick.${q.key}`) }} <span>{{ q.items.length }}</span></button>
-              }
-            </div>
-          }
           <app-match-list
             [matches]="listedMatches()"
             [day]="date()"
@@ -226,7 +218,7 @@
             [outcomes]="outcomeMap()"
             [collapsedLeagues]="collapsedLeagues()"
             [favoriteLeagues]="isGuest() ? [] : favorites()"
-            [expandAll]="query().trim() !== '' || quickFilter() !== null"
+            [expandAll]="query().trim() !== '' || liveFilter()"
             (toggleLeague)="toggleLeagueOpen($event)"
             (select)="selectMatch($event)"
             (toggleFavorite)="isGuest() ? guestFavNote.set(true) : toggleFavoriteMatch($event)"

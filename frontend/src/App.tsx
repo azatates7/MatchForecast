@@ -28,7 +28,7 @@ import OfflineBanner from './components/OfflineBanner'
 import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { QUICK_FILTERS, activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, quickMatches, shownUserName, userInitials, type QuickFilter, type Tab } from './Home'
+import { activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, shownUserName, userInitials, type Tab } from './Home'
 import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { applyDefaultLang } from './i18n/i18n'
@@ -132,7 +132,7 @@ export default function App() {
 
   const [selectedId, setSelectedId] = useState<number | null>(null)
   // Maç listesinin hızlı süzgeci (canlı / 2 saat içinde / güçlü tahmin); null = tümü.
-  const [quick, setQuick] = useState<QuickFilter | null>(null)
+  const [liveOnly, setLiveOnly] = useState(false)
   const [askOpen, setAskOpen] = useState(false)
   const [forecast, setForecast] = useState<ForecastResult | null>(null)
   const [forecastState, setForecastState] = useState<{ loading: boolean; error?: string }>({ loading: false })
@@ -422,16 +422,11 @@ export default function App() {
     return map
   }, [featured, openedOutcomes])
 
-  // Hızlı süzgeçler: listede görünen (filtrelere uyan) maçlardan sayılır; maçı olmayan süzgeç gösterilmez, seçiliyse kendiliğinden kalkar.
-  const quickCounts = useMemo(
-    () => QUICK_FILTERS.map(key => ({ key, items: quickMatches(key, shown, outcomeMap, now) })).filter(q => q.items.length > 0),
-    [shown, outcomeMap, now])
-  const activeQuick = quickCounts.find(q => q.key === quick)
-  const quickFilter = activeQuick?.key ?? null
-  const listedMatches = activeQuick?.items ?? shown
-  // Üst bardaki "Canlı" kısayolu aynı süzgeci açar.
-  const liveCount = quickCounts.find(q => q.key === 'live')?.items.length ?? 0
-  const liveFilter = quickFilter === 'live'
+  // Üst bardaki "Canlı" kısayolu: listede görünen canlı maçlar; canlı maç kalmayınca süzgeç kendiliğinden kalkar.
+  const liveMatches = useMemo(() => shown.filter(isLive), [shown])
+  const liveCount = liveMatches.length
+  const liveFilter = liveOnly && liveCount > 0
+  const listedMatches = liveFilter ? liveMatches : shown
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -749,7 +744,7 @@ export default function App() {
       if (covered && !showAdmin && !showAccount && selectedId === null && routeMatchId === null)
         return
 
-      setQuick(null)
+      setLiveOnly(false)
       showToday()
 
       return
@@ -777,12 +772,13 @@ export default function App() {
     if (wasOpen)
       return
 
+    // "Maçlar" ve "Favoriler" bütün listeyi açar; canlı süzgeci üst bardan yeniden seçilir.
+    setLiveOnly(false)
     if (next === 'favorites' && isGuest)
       setGuestFavNote(true)
     else if (next === 'favorites') {
       setOnlyFavorites(true)
       setOnlyPicked(false)
-      setQuick(null)
     } else if (favoritesFilter) {
       setOnlyFavorites(false)
       setOnlyPicked(true)
@@ -813,9 +809,9 @@ export default function App() {
           {/* Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. */}
           {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} open={askOpen} onOpenChange={setAskOpen} />}
           {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. İki adımlı doğrulama kurulana kadar Canlı / favori / bildirim de gizli (yönetici kısıtlı modda). */}
-          {!me?.twoFactorRequired && !showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
+          {!me?.twoFactorRequired && !showAdmin && !showAccount && ((routeMatchId === null && selectedId === null) || liveFilter) && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
-              title={t('top.liveHint')} onClick={() => { setQuick(liveFilter ? null : 'live'); if (!liveFilter) setListOpen(true) }}>
+              title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
               <i aria-hidden="true" />{t('top.live', { n: liveCount })}
             </button>
           )}
@@ -963,14 +959,6 @@ export default function App() {
               </div>
             )}
             {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
-            {quickCounts.length > 0 && (
-              <div className="quick-filters" role="group" aria-label={t('quick.aria')}>
-                <button type="button" aria-pressed={quickFilter === null} onClick={() => setQuick(null)}>{t('quick.all')} <span>{shown.length}</span></button>
-                {quickCounts.map(({ key, items }) => (
-                  <button key={key} type="button" aria-pressed={quickFilter === key} onClick={() => setQuick(quickFilter === key ? null : key)}>{t(`quick.${key}`)} <span>{items.length}</span></button>
-                ))}
-              </div>
-            )}
             <MatchList
               day={date}
               matches={listedMatches}
@@ -991,7 +979,7 @@ export default function App() {
               collapsedLeagues={collapsedLeagues}
               favoriteLeagues={isGuest ? [] : favorites}
               onToggleLeague={toggleLeagueOpen}
-              expandAll={query.trim() !== '' || quickFilter !== null}
+              expandAll={query.trim() !== '' || liveFilter}
             />
           </section>
           {listOpen && <button type="button" ref={backdropSwipe} className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}

@@ -221,13 +221,13 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Popüler takımlar listesindeki bir takımın maçı (`popular`) büyüklükten önce seçilir, 6 kartın içinde olur; kartlar saat sırasıyla.
   Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
-- **İsabet kartı** (öne çıkan maçların hemen altında): son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
+- **İsabet kartı** ("Son değerlendirilen maçlar"ın altında; geniş ekranda sağ sütun): son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
   5'erli (misafirde 10'arlı) sayfalarla durur.
 
 ## Maç listesi ve telefon alt menüsü
 
-- Hazır tahmini olan satırda 1/X/2 yüzdeleri ve en güçlü tahmin; üstte hızlı süzgeçler (canlı, 2 saat içinde, %65 ve üzeri güven). Maçı olmayan süzgeç gizlenir.
+- Hazır tahmini olan satırda 1/X/2 yüzdeleri ve en güçlü tahmin. Canlı maç varken üst bardaki "Canlı" düğmesi listeyi canlı maçlarla sınırlar.
 - Telefonda (≤ 760 px) altta sabit menü (`TabBar.tsx` / `tab-bar.ts`): Ana sayfa, Maçlar, Bana Sor, Favoriler, Hesabım (misafirde hesap menüsü açılır).
 
 ## Haftalık fikstür (`FixtureCalendarWorker`)
