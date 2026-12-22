@@ -1,0 +1,114 @@
+:root {
+  color-scheme: light dark;
+  --blue: #1f4fd8;
+  --cyan: #00e5ff;
+  --ink-fixed: #0b0b1f;
+  --violet: #35198f;
+  --accent: light-dark(#1f4fd8, #00e5ff);
+  --bg: light-dark(#ffffff, #0b0b1f);
+  --ink: light-dark(#0b0b1f, #eef2ff);
+  --soft: light-dark(#50557a, #a9b1d6);
+  --line: light-dark(#dbe0f2, #2a2c52);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 Figtree, system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, .brand, .mail { font-family: Gabarito, system-ui, sans-serif; font-weight: 700; line-height: 1.05; text-wrap: balance; }
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(1240px, 100% - max(10vw, 32px)); margin-inline: auto; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 16px; z-index: 5; background: #fff; color: var(--ink-fixed); padding: 12px; }
+
+/* Üst bölüm iki temada da mavidir. */
+.hero { background: var(--blue); color: #fff; overflow: hidden; }
+.hero :focus-visible, .contact :focus-visible { outline-color: var(--cyan); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 22px; text-decoration: none; }
+.brand img { border-radius: 11px; }
+nav { display: flex; gap: 24px; }
+nav a { padding-block: 10px; font-weight: 600; text-decoration: none; }
+nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+
+.intro { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: center; }
+.lead { display: grid; gap: 22px; justify-items: start; padding-block: 56px 72px; }
+h1 { font-size: clamp(38px, 5vw, 60px); }
+.lead p { font-size: 19px; max-width: 34ch; }
+.button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 12px; background: var(--cyan); color: var(--ink-fixed); font-weight: 600; text-decoration: none; }
+.button:hover { background: #fff; }
+
+/* Telefonlar alt kenardan taşar. */
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-self: end; height: 460px; }
+.phone { height: 520px; padding: 26px 16px; border: 7px solid var(--ink-fixed); border-radius: 34px; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 18px; box-shadow: 14px 14px 0 #173ca8; }
+.phone b { font-size: 15px; }
+.signal { background: #111a2e; margin-top: 70px; }
+.remote { background: linear-gradient(160deg, #00e5ff, #0f9bea); margin-top: 14px; color: var(--ink-fixed); }
+.match { background: var(--violet); margin-top: 110px; }
+
+.bars { display: flex; align-items: end; gap: 7%; width: 100%; height: 130px; }
+.bars i { flex: 1; border-radius: 5px; background: #ef4444; height: 22%; }
+.bars i:nth-child(2) { background: #f59e0b; height: 41%; }
+.bars i:nth-child(3) { background: #eab308; height: 60%; }
+.bars i:nth-child(4) { background: #84cc16; height: 80%; }
+.bars i:nth-child(5) { background: #33415c; height: 100%; }
+.signal strong { font: 700 clamp(19px, 2.2vw, 28px)/1 Gabarito, sans-serif; white-space: nowrap; }
+.signal span { font-size: 14px; }
+.tag { padding: 4px 16px; border-radius: 99px; background: #84cc16; color: var(--ink-fixed); font-weight: 600; font-size: 14px; }
+
+.pad { position: relative; width: 100%; max-width: 170px; aspect-ratio: 1; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+.pad em { width: 42%; aspect-ratio: 1; border-radius: 50%; background: var(--ink-fixed); color: #fff; display: grid; place-items: center; font: 700 17px Gabarito, sans-serif; }
+.pad i { position: absolute; width: 11px; height: 11px; border: solid var(--ink-fixed); border-width: 3px 0 0 3px; }
+.pad i:nth-child(1) { top: 11%; rotate: 45deg; }
+.pad i:nth-child(2) { right: 11%; rotate: 135deg; }
+.pad i:nth-child(3) { bottom: 11%; rotate: 225deg; }
+.pad i:nth-child(4) { left: 11%; rotate: -45deg; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 170px; }
+.keys i { background: #fff; border-radius: 12px; padding: 10px 0; text-align: center; font-style: normal; font-weight: 600; }
+
+.odds { width: 100%; display: grid; gap: 7px; font-size: 14px; }
+.odds span { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 8px; }
+.odds i { height: 12px; border-radius: 4px; background: var(--cyan); }
+
+.apps { padding-block: 80px 56px; }
+h2 { font-size: clamp(32px, 4vw, 46px); }
+article { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 300px); gap: 36px; align-items: center; padding-block: 40px; border-bottom: 1px solid var(--line); }
+article:last-child { border: 0; }
+article > img { width: 100%; height: auto; border-radius: 24%; }
+article > div { display: grid; gap: 12px; justify-items: start; max-width: 58ch; }
+h3 { font-size: 30px; }
+.note { color: var(--soft); font-size: 15px; }
+.apps .button { background: var(--blue); color: #fff; margin-top: 6px; }
+.apps .button:hover { background: var(--violet); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-weight: 600; }
+li { display: flex; gap: 12px; }
+li::before { content: ""; flex: none; width: 7px; height: 13px; margin: 4px 4px 0; border: solid var(--accent); border-width: 0 3px 3px 0; rotate: 45deg; }
+
+.contact { background: var(--violet); color: #fff; padding-block: 64px; }
+.contact .wrap { display: grid; gap: 20px; justify-items: start; }
+.mail { font-size: clamp(24px, 4vw, 40px); text-underline-offset: 8px; text-decoration-color: var(--cyan); text-decoration-thickness: 3px; }
+footer { display: flex; justify-content: space-between; gap: 16px; padding-block: 24px; font-size: 15px; }
+
+@media (max-width: 860px) {
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lead { padding-block: 32px 28px; }
+  .phones { height: 380px; }
+  article { grid-template-columns: 88px minmax(0, 1fr); gap: 20px 24px; align-items: start; }
+  article ul { grid-column: 2; }
+}
+@media (max-width: 560px) {
+  nav { gap: 16px; }
+  nav a { font-size: 15px; }
+  .brand { font-size: 19px; }
+  /* Dar ekranda iki telefon okunaklı kalır. */
+  .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 340px; }
+  .match { display: none; }
+  article { grid-template-columns: 72px minmax(0, 1fr); }
+  article > img { grid-row: 1; }
+  article > div { display: contents; }
+  article h3 { align-self: center; }
+  article p, article ul, article .button { grid-column: 1 / -1; }
+  article .button { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

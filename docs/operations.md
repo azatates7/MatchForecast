@@ -239,6 +239,8 @@ docker compose -f docker-compose.prod.yml up -d --build
   adreste yeniden giriş yapar; iki adreste de bildirime izin verirse aynı bildirimi iki kez alır.
 - `api-v2`: nginx `/api/v2/` isteklerini buraya gönderir; durumu `/healthz/v2`. Ayrıntılar: `backendv2/README.md`.
   Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
+- `site`: `pratiqapps/` klasöründeki pratiqapps.com tanıtım sitesi (statik, nginx). Cloudflare Tunnel'da `pratiqapps.com` ve
+  `www.pratiqapps.com` => `http://site:80`. Kontrol: `curl -sI https://pratiqapps.com/`.
 - `./storage` klasörü `api` konteynerine bağlanır; haftalık fikstür dosyası (`fixtures.json`) burada kalır. Klasörü Docker oluşturur, dosyayı
   uygulama ilk açılışta yazar. Ayarları `appsettings.json` içindeki `FixtureCalendar` bölümündedir (yönetim panelinde değil).
 - `backend/Dockerfile`: `sdk:10.0` => `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
