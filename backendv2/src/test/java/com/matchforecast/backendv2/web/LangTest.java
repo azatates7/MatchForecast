@@ -2,7 +2,7 @@ package com.matchforecast.backendv2.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.matchforecast.backendv2.web.PasswordController.PasswordResponse;
+import com.matchforecast.backendv2.models.response.account.PasswordResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

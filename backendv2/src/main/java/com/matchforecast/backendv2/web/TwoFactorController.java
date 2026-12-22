@@ -2,6 +2,7 @@ package com.matchforecast.backendv2.web;
 
 import com.matchforecast.backendv2.account.TwoFactorSettings;
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.models.request.account.TwoFactorCodeRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -93,13 +94,5 @@ public class TwoFactorController {
     private static ResponseEntity<?> guest() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
             Lang.t("Misafir hesabında iki adımlı doğrulama kullanılamaz.", "Two-step verification is not available for the guest account.")));
-    }
-
-    /**
-     * V1'deki TwoFactorCodeRequest.
-     *
-     * @param code Kod
-     */
-    public record TwoFactorCodeRequest(String code) {
     }
 }

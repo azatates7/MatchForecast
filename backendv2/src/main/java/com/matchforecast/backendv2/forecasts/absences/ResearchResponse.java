@@ -15,18 +15,18 @@ import java.util.stream.Collectors;
 
 import com.matchforecast.backendv2.ai.AiCompletion;
 import com.matchforecast.backendv2.forecasts.Broadcasters;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.AbsenceSource;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.RefereeInfo;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.PoissonMath;
 import com.matchforecast.backendv2.forecasts.engine.SquadMatcher;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm;
 import com.matchforecast.backendv2.matches.CountryCodes;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -170,7 +170,7 @@ final class ResearchResponse {
                 continue;
             }
 
-            Text reason = Text.of(string(node, "reason", null), string(node, "reasonEn", null));
+            LocalizedText reason = LocalizedText.of(string(node, "reason", null), string(node, "reasonEn", null));
             TeamAbsence absence = new TeamAbsence(team, player, status(string(node, "status", null)), reason, null, null, null, null);
             Double id = number(node.path("playerId"));
             Integer playerId = id != null && id >= 1 && id <= Integer.MAX_VALUE ? Integer.valueOf(id.intValue()) : null;
@@ -209,7 +209,7 @@ final class ResearchResponse {
 
         Double matches = number(raw.path("matches"));
         Double yellow = inRange(raw.path("yellowPerMatch"), 0, 12);
-        Text style = Text.of(string(raw, "style", null), string(raw, "styleEn", null));
+        LocalizedText style = LocalizedText.of(string(raw, "style", null), string(raw, "styleEn", null));
 
         return new RefereeInfo(name, matches != null && matches >= 1 && matches <= 200 ? Integer.valueOf((int) Math.rint(matches)) : null, yellow,
             inRange(raw.path("redPerMatch"), 0, 3), inRange(raw.path("penaltiesPerMatch"), 0, 3), inRange(raw.path("foulsPerMatch"), 5, 60),

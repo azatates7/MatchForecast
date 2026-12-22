@@ -12,7 +12,7 @@ import java.util.Locale;
 
 import com.matchforecast.backendv2.forecasts.ForecastReader;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;

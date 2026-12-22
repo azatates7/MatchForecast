@@ -7,6 +7,9 @@ import java.util.Base64;
 import java.util.List;
 
 import com.matchforecast.backendv2.config.JwtProperties;
+import com.matchforecast.backendv2.models.response.account.TwoFactorSetupResponse;
+import com.matchforecast.backendv2.models.response.account.TwoFactorStatusResponse;
+import com.matchforecast.backendv2.models.response.auth.TwoFactorChallengeResponse;
 import com.matchforecast.backendv2.settings.AppSettingsCrypto;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -34,7 +37,7 @@ class TwoFactorServiceTest {
 
     @Test
     void challengeIsSignedAndExpires() {
-        TwoFactorService.Challenge challenge = service.createChallenge(user(), NOW);
+        TwoFactorChallengeResponse challenge = service.createChallenge(user(), NOW);
 
         assertThat(challenge.twoFactorRequired()).isTrue();
         assertThat(challenge.expiresAt()).isEqualTo(NOW.plusSeconds(300));
@@ -52,7 +55,7 @@ class TwoFactorServiceTest {
     @Test
     void setupEnableAndCodes() {
         UserAccount user = user();
-        TwoFactorService.Setup setup = service.setup(user);
+        TwoFactorSetupResponse setup = service.setup(user);
 
         assertThat(user.isTwoFactorEnabled()).isFalse();
         assertThat(setup.otpAuthUri()).startsWith("otpauth://totp/MatchForecast:azat?secret=");
@@ -77,7 +80,7 @@ class TwoFactorServiceTest {
         assertThat(TwoFactorService.status(user).recoveryCodesLeft()).isEqualTo(7);
 
         TwoFactorService.disable(user);
-        assertThat(TwoFactorService.status(user)).isEqualTo(new TwoFactorService.Status(false, 0));
+        assertThat(TwoFactorService.status(user)).isEqualTo(new TwoFactorStatusResponse(false, 0));
         assertThat(user.getTwoFactorSecret()).isNull();
     }
 

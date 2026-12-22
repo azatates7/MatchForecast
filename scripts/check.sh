@@ -23,6 +23,7 @@ if command -v docker >/dev/null 2>&1; then
       -v "$PWD/$app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
       -v "$PWD/$app/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
       -v "$PWD/$app/share-api.conf:/etc/nginx/share-api.conf:ro" \
+      -v "$PWD/$app/jobs-api.conf.template:/etc/nginx/templates/jobs-api.conf.template:ro" -e JOBS_PANEL_API=v1 \
       nginx:alpine nginx -t -q && echo "$app/nginx.conf: geçerli"
   done
 else

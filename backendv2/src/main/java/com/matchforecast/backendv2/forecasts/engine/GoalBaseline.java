@@ -6,10 +6,10 @@ import java.util.Objects;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.VenueRecord;
 
 /**
  * Veriye dayalı beklenti, modelden bağımsız; v1'deki GoalBaseline ile aynı formül. Kaynaklar, sırayla:

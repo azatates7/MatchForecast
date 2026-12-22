@@ -5,12 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 

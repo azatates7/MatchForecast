@@ -21,6 +21,7 @@ PAIRS=(
   # Statik / sunucu dosyaları (CSP ile birlikte değişir)
   "frontend/public/boot.js frontend-angular/public/boot.js 0"
   "frontend/nginx.conf frontend-angular/nginx.conf 0"
+  "frontend/jobs-api.conf.template frontend-angular/jobs-api.conf.template 0"
   "frontend/security-headers.conf frontend-angular/security-headers.conf 0"
   ## şimdilik elendi #"$R/components/MatchStatus.tsx $A/app/core/match-status.ts 3"
 )

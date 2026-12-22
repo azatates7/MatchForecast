@@ -6,12 +6,14 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -32,14 +34,6 @@ public class SquadValues {
     private static final Set<String> NOISE = Set.of(
         "fc", "cf", "ac", "as", "sc", "sv", "afc", "rc", "ssc", "acf", "ss", "us", "cd", "ud", "rcd", "ca", "sco", "ogc",
         "losc", "aj", "bc", "cfc", "sk", "fk", "kv", "club", "calcio", "estac", "de", "the");
-
-    /**
-     * TeamForm'un alanları (v1 JSON'u null alanları da yazar); kadro değeri için eklenen satır aynı biçimde olsun diye.
-     */
-    private static final List<String> TEAM_FORM_FIELDS = List.of(
-        "team", "last5", "leaguePosition", "venueMatches", "venueGoalsFor", "venueGoalsAgainst", "lastMatchDate", "lastMatchCompetition",
-        "squadValueEur", "recent", "previousMeeting", "points", "played", "pointsToLeader", "relegationMargin", "zone", "venueForm",
-        "streaks", "keyPlayers", "nextMatch", "restedRegulars", "xgFor", "xgAgainst", "xgMatches");
 
     private final Map<String, Long> values;
 
@@ -81,27 +75,27 @@ public class SquadValues {
     }
 
     /**
-     * İki takımın kadro değerini tahmin JSON'undaki absences.form satırlarına yazar; v1'deki Apply ile aynı kural.
+     * İki takımın kadro değerini tahmindeki absences.form satırlarına yazar; v1'deki Apply ile aynı kural.
      * Takımın form satırı yoksa yalnızca değeri taşıyan satır eklenir (ev sahibi önce); iki takım da dosyada yoksa hiçbir şey değişmez.
      *
-     * @param forecast Tahmin JSON'u (Map olarak, yerinde değiştirilir)
+     * @param forecast Tahmin
      * @param homeTeam Ev sahibi
      * @param awayTeam Deplasman
+     * @return Değerleri yazılmış tahmin
      */
-    @SuppressWarnings("unchecked")
-    public void apply(Map<String, Object> forecast, String homeTeam, String awayTeam) {
+    public ForecastResult apply(ForecastResult forecast, String homeTeam, String awayTeam) {
         Long home = find(homeTeam);
         Long away = find(awayTeam);
         if (home == null && away == null) {
-            return;
+            return forecast;
         }
 
-        Map<String, Object> absences = forecast.get("absences") instanceof Map<?, ?> map ? (Map<String, Object>) map : unavailableReport();
-        List<Object> form = absences.get("form") instanceof List<?> list ? new ArrayList<>(list) : new ArrayList<>();
+        AbsenceReport absences = forecast.absences() == null ? AbsenceReport.unavailable() : forecast.absences();
+        List<TeamForm> form = absences.form() == null ? new ArrayList<>() : new ArrayList<>(absences.form());
         set(form, homeTeam, home, true);
         set(form, awayTeam, away, false);
-        absences.put("form", form);
-        forecast.put("absences", absences);
+
+        return forecast.withAbsences(absences.withForm(form));
     }
 
     /**
@@ -112,45 +106,21 @@ public class SquadValues {
      * @param eur Değer
      * @param isHome Ev sahibi mi (eklenecek satırın yeri)
      */
-    @SuppressWarnings("unchecked")
-    private static void set(List<Object> form, String team, Long eur, boolean isHome) {
+    private static void set(List<TeamForm> form, String team, Long eur, boolean isHome) {
         if (eur == null) {
             return;
         }
 
-        for (Object row : form) {
-            if (row instanceof Map<?, ?> map && team.equals(map.get("team"))) {
-                ((Map<String, Object>) map).put("squadValueEur", eur);
+        for (int i = 0; i < form.size(); i++) {
+            if (team.equals(form.get(i).team())) {
+                form.set(i, form.get(i).withSquadValue(eur));
 
                 return;
             }
         }
 
-        Map<String, Object> row = new LinkedHashMap<>();
-        TEAM_FORM_FIELDS.forEach(field -> row.put(field, null));
-        row.put("team", team);
-        row.put("squadValueEur", eur);
-        form.add(Math.min(isHome ? 0 : 1, form.size()), row);
-    }
-
-    /**
-     * V1'deki AbsenceReport.UnavailableReport(): araştırma yapılamadı.
-     *
-     * @return Boş rapor
-     */
-    private static Map<String, Object> unavailableReport() {
-        Map<String, Object> report = new LinkedHashMap<>();
-        report.put("state", "Unavailable");
-        report.put("players", new ArrayList<>());
-        report.put("sources", new ArrayList<>());
-        report.put("checkedAt", null);
-        report.put("referee", null);
-        report.put("form", null);
-        report.put("lineups", null);
-        report.put("broadcast", null);
-        report.put("globalInterest", null);
-
-        return report;
+        form.add(Math.min(isHome ? 0 : 1, form.size()), new TeamForm(team, null, null, null, null, null, null, null, eur, null, null, null, null, null,
+            null, null, null));
     }
 
     /**

@@ -10,17 +10,20 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.accuracy.AccuracyReport.Forecast;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Match;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.MatchResult;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.SettledPick;
 import com.matchforecast.backendv2.accuracy.AccuracySummaries.Cursor;
-import com.matchforecast.backendv2.accuracy.AccuracySummaries.RecentPage;
-import com.matchforecast.backendv2.accuracy.AccuracySummaries.Summary;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMatch;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyRecentPageResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyReportResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySummaryResponse;
+import com.matchforecast.backendv2.models.response.accuracy.LoginShowcaseMatch;
+import com.matchforecast.backendv2.models.response.accuracy.LoginShowcaseResponse;
+import com.matchforecast.backendv2.models.response.match.MatchSettlementResponse;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -43,29 +46,6 @@ public class AccuracyService {
     private final Clock clock;
 
     /**
-     * Giriş ekranının sol bölümü; v1'deki LoginShowcaseResponse.
-     *
-     * @param days Dönem
-     * @param picks Seçilmiş tahmin
-     * @param pickHitRate İsabet; örnek azsa null (kart gösterilmez)
-     * @param lastMatch Son değerlendirilen maç ve tahmininin sonucu; yoksa null
-     */
-    public record Showcase(int days, int picks, Double pickHitRate, ShowcaseMatch lastMatch) {
-    }
-
-    /**
-     * @param fixtureId Maç numarası
-     * @param kickoff Başlama zamanı
-     * @param league Lig
-     * @param homeTeam Ev sahibi
-     * @param awayTeam Deplasman
-     * @param settlement Maç sayfasındaki "Tahmin nasıl sonuçlandı ?" ile aynı
-     */
-    public record ShowcaseMatch(int fixtureId, OffsetDateTime kickoff, String league, String homeTeam, String awayTeam,
-                                ForecastSettlement.Response settlement) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      * @param cache V2 önbelleği
      * @param forecasts Kayıtlı tahmin ve maç sonucu okuyucu (vitrin)
@@ -85,7 +65,7 @@ public class AccuracyService {
      * @param recentCount Recent listesinin uzunluğu
      * @return Rapor
      */
-    public Report report(int days, int recentCount) {
+    public AccuracyReportResponse report(int days, int recentCount) {
         int clamped = Math.max(1, Math.min(MAX_DAYS, days));
         OffsetDateTime now = OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL));
         LocalDate to = now.toLocalDate();
@@ -148,16 +128,16 @@ public class AccuracyService {
     /**
      * @return Ana sayfa isabet şeridi (önbellekten; yoksa hesaplanır ve liste ile birlikte yazılır)
      */
-    public Summary summary() {
-        Optional<Summary> cached = cache.get(SUMMARY_KEY, Summary.class);
+    public AccuracySummaryResponse summary() {
+        Optional<AccuracySummaryResponse> cached = cache.get(SUMMARY_KEY, AccuracySummaryResponse.class);
         if (cached.isPresent()) {
             return cached.get();
         }
 
-        Report report = report(AccuracySummaries.DAYS, Integer.MAX_VALUE);
-        Summary summary = AccuracySummaries.summarize(report);
+        AccuracyReportResponse report = report(AccuracySummaries.DAYS, Integer.MAX_VALUE);
+        AccuracySummaryResponse summary = AccuracySummaries.summarize(report);
         cache.set(SUMMARY_KEY, summary, CACHE_TTL);
-        cache.set(RECENT_KEY, report.recent().toArray(Match[]::new), CACHE_TTL);
+        cache.set(RECENT_KEY, report.recent().toArray(AccuracyMatch[]::new), CACHE_TTL);
 
         return summary;
     }
@@ -166,7 +146,7 @@ public class AccuracyService {
      * @param guest Misafir mi (listesi daha uzun)
      * @return İsteyene göre ana sayfa isabet şeridi
      */
-    public Summary summary(boolean guest) {
+    public AccuracySummaryResponse summary(boolean guest) {
         return guest ? summary().withRecent(recent(null, true)) : summary();
     }
 
@@ -175,11 +155,11 @@ public class AccuracyService {
      * @param guest Misafir mi (sayfası daha uzun)
      * @return Sayfa
      */
-    public RecentPage recent(Cursor before, boolean guest) {
-        List<Match> recent = cache.get(RECENT_KEY, Match[].class).map(List::of).orElse(null);
+    public AccuracyRecentPageResponse recent(Cursor before, boolean guest) {
+        List<AccuracyMatch> recent = cache.get(RECENT_KEY, AccuracyMatch[].class).map(List::of).orElse(null);
         if (recent == null) {
             recent = report(AccuracySummaries.DAYS, Integer.MAX_VALUE).recent();
-            cache.set(RECENT_KEY, recent.toArray(Match[]::new), CACHE_TTL);
+            cache.set(RECENT_KEY, recent.toArray(AccuracyMatch[]::new), CACHE_TTL);
         }
 
         return AccuracySummaries.page(recent, before, guest ? AccuracySummaries.GUEST_RECENT_COUNT : AccuracySummaries.RECENT_COUNT);
@@ -190,24 +170,24 @@ public class AccuracyService {
      *
      * @return Vitrin
      */
-    public Showcase showcase() {
-        Optional<Showcase> cached = cache.get(SHOWCASE_KEY, Showcase.class);
+    public LoginShowcaseResponse showcase() {
+        Optional<LoginShowcaseResponse> cached = cache.get(SHOWCASE_KEY, LoginShowcaseResponse.class);
         if (cached.isPresent()) {
             return cached.get();
         }
 
-        Summary summary = summary();
-        ShowcaseMatch last = null;
-        Match candidate = AccuracySummaries.showcaseCandidate(summary.recent());
+        AccuracySummaryResponse summary = summary();
+        LoginShowcaseMatch last = null;
+        AccuracyMatch candidate = AccuracySummaries.showcaseCandidate(summary.recent());
         if (candidate != null) {
-            ForecastSettlement.Response settlement = settlement(candidate.fixtureId());
+            MatchSettlementResponse settlement = settlement(candidate.fixtureId());
             if (settlement != null && !settlement.picks().isEmpty()) {
-                last = new ShowcaseMatch(candidate.fixtureId(), candidate.kickoff(), candidate.league(), candidate.homeTeam(), candidate.awayTeam(),
+                last = new LoginShowcaseMatch(candidate.fixtureId(), candidate.kickoff(), candidate.league(), candidate.homeTeam(), candidate.awayTeam(),
                     settlement);
             }
         }
 
-        Showcase showcase = new Showcase(summary.days(), summary.picks(), summary.pickHitRate(), last);
+        LoginShowcaseResponse showcase = new LoginShowcaseResponse(summary.days(), summary.picks(), summary.pickHitRate(), last);
         cache.set(SHOWCASE_KEY, showcase, CACHE_TTL);
 
         return showcase;
@@ -217,7 +197,7 @@ public class AccuracyService {
      * @param fixtureId Maç numarası
      * @return Kayıtlı tahminin sonucu; tahmin ya da sonuç yoksa veya okunamazsa null (vitrin yalnızca isabet kartını gösterir)
      */
-    private ForecastSettlement.Response settlement(int fixtureId) {
+    private MatchSettlementResponse settlement(int fixtureId) {
         try {
             return forecasts.storedForecast(fixtureId)
                 .flatMap(stored -> forecasts.matchResult(fixtureId).map(result -> ForecastSettlement.build(stored, result)))

@@ -9,10 +9,12 @@ import static com.matchforecast.backendv2.web.AdminResponses.required;
 import static com.matchforecast.backendv2.web.AdminResponses.toResponse;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Objects;
 
 import com.matchforecast.backendv2.admin.GroupAdmin;
+import com.matchforecast.backendv2.models.request.admin.GroupRequest;
+import com.matchforecast.backendv2.models.request.admin.GroupRolesRequest;
+import com.matchforecast.backendv2.models.request.admin.GroupUsersRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,25 +44,6 @@ public class GroupsController {
      */
     public GroupsController(GroupAdmin groups) {
         this.groups = groups;
-    }
-
-    /**
-     * @param name Ad (en fazla 100)
-     * @param description Açıklama (en fazla 250)
-     */
-    public record GroupRequest(String name, String description) {
-    }
-
-    /**
-     * @param roleIds Rollerin tamamı; boş liste tüm rolleri kaldırır
-     */
-    public record GroupRolesRequest(List<Integer> roleIds) {
-    }
-
-    /**
-     * @param userIds Üyelerin tamamı; boş liste tüm üyeleri çıkarır
-     */
-    public record GroupUsersRequest(List<Integer> userIds) {
     }
 
     /**

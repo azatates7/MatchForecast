@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 
 /**
  * Gece analizinin maç seçimi; v1'deki DailyForecastJob.SelectTargets ile aynı kurallar.

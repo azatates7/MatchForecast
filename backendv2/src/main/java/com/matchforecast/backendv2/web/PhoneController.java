@@ -1,6 +1,8 @@
 package com.matchforecast.backendv2.web;
 
 import com.matchforecast.backendv2.account.PhoneVerificationService;
+import com.matchforecast.backendv2.models.request.account.PhoneCodeRequest;
+import com.matchforecast.backendv2.models.request.account.PhoneRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -112,21 +114,5 @@ public class PhoneController {
     private static ResponseEntity<?> forbidden() {
         return AdminResponses.problem(HttpStatus.FORBIDDEN, Lang.t("Kurtarma telefonu yalnızca yönetici hesaplarında kullanılabilir.",
             "A recovery phone is only available for admin accounts."));
-    }
-
-    /**
-     * V1'deki PhoneRequest.
-     *
-     * @param phone Numara (ülke kodlu ya da Türkiye yurt içi biçim)
-     */
-    public record PhoneRequest(String phone) {
-    }
-
-    /**
-     * V1'deki PhoneCodeRequest.
-     *
-     * @param code SMS ile gelen 6 haneli kod
-     */
-    public record PhoneCodeRequest(String code) {
     }
 }

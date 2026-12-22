@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -31,14 +30,22 @@ import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchAccess;
-import com.matchforecast.backendv2.matches.MatchData;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchDetails;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
-import com.matchforecast.backendv2.matches.PlayerRatings;
 import com.matchforecast.backendv2.matches.RecentForms;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchCoaches;
+import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
+import com.matchforecast.backendv2.models.common.match.MatchRecentForm;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.response.match.MatchSettlementResponse;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.security.V1JwtClaims;
@@ -267,12 +274,10 @@ public class MatchesController {
             return dateNotAllowed();
         }
 
-        List<Map<String, Object>> results = new ArrayList<>();
+        List<ForecastResult> results = new ArrayList<>();
         for (MatchSummary match : popularMatches(day, clampCount(count))) {
             try {
-                Map<String, Object> result = forecastService.forecast(match, initiator(jwt));
-                viewer.filter(result, jwt);
-                results.add(result);
+                results.add(viewer.filter(forecastService.forecast(match, initiator(jwt)), jwt));
             } catch (RuntimeException ex) {
                 LOG.warn("Could not generate forecast for popular match " + match.id() + " (" + match.homeTeam() + " vs " + match.awayTeam() + "): "
                     + ex.getMessage());
@@ -385,7 +390,7 @@ public class MatchesController {
             return notFound();
         }
 
-        MatchDetails.MatchStatistics statistics = matchData.statistics(match);
+        MatchStatistics statistics = matchData.statistics(match);
 
         return statistics == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(statistics);
     }
@@ -406,7 +411,7 @@ public class MatchesController {
             return notFound();
         }
 
-        MatchData.LeagueStandings standings = matchData.standings(match);
+        LeagueStandings standings = matchData.standings(match);
         if (standings == null) {
             return ResponseEntity.noContent().build();
         }
@@ -448,7 +453,7 @@ public class MatchesController {
             return notFound();
         }
 
-        PlayerRatings.MatchPlayerRatings ratings = matchData.playerRatings(match);
+        MatchPlayerRatings ratings = matchData.playerRatings(match);
 
         return ratings == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(ratings);
     }
@@ -470,7 +475,7 @@ public class MatchesController {
         }
 
         // Resmi 11 bu süreden önce açıklanmaz; daha önce sorulmaz (boş cevap da API isteği harcar).
-        List<MatchData.TeamLineup> lineups = null;
+        List<TeamLineup> lineups = null;
         if (!match.kickoff().isAfter(OffsetDateTime.now().plus(LINEUP_COACH_LEAD))) {
             try {
                 lineups = matchData.lineups(id);
@@ -479,7 +484,7 @@ public class MatchesController {
             }
         }
 
-        Coaches.MatchCoaches result = coaches.resolve(match, lineups);
+        MatchCoaches result = coaches.resolve(match, lineups);
 
         return result == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(result);
     }
@@ -502,10 +507,10 @@ public class MatchesController {
             return ResponseEntity.noContent().build();
         }
 
-        List<MatchData.TeamRecentMatch> home = matchData.recentMatches(match.homeTeamId());
-        List<MatchData.TeamRecentMatch> away = matchData.recentMatches(match.awayTeamId());
+        List<TeamRecentMatch> home = matchData.recentMatches(match.homeTeamId());
+        List<TeamRecentMatch> away = matchData.recentMatches(match.awayTeamId());
 
-        return ResponseEntity.ok(new RecentForms.MatchRecentForm(
+        return ResponseEntity.ok(new MatchRecentForm(
             RecentForms.withTravel(RecentForms.before(match.homeTeam(), home, match.kickoff()), home, match.venueCity(), distances::distanceKm),
             RecentForms.withTravel(RecentForms.before(match.awayTeam(), away, match.kickoff()), away, null, distances::distanceKm)));
     }
@@ -527,14 +532,14 @@ public class MatchesController {
         }
 
         // Puan durumu alınamazsa (kota, lig usulü değil) özet yine çıkarılır; takım gücü güçlü takım listesinden.
-        MatchData.LeagueStandings standings = null;
+        LeagueStandings standings = null;
         try {
             standings = matchData.standings(match);
         } catch (RuntimeException ex) {
             LOG.warn("Referee record: standings unavailable for fixture " + id + ": " + ex.getMessage());
         }
 
-        RefereeRecords.RefereeRecord record = referees.load(match, standings);
+        RefereeRecord record = referees.load(match, standings);
 
         return record == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(record);
     }
@@ -576,18 +581,16 @@ public class MatchesController {
             return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
         }
 
-        Map<String, Object> saved = forecasts.saved(id).orElse(null);
+        ForecastResult saved = forecasts.saved(id).orElse(null);
         if (saved == null) {
             return ResponseEntity.noContent().build();
         }
 
-        if (saved.get("match") instanceof Map<?, ?> match) {
-            squadValues.apply(saved, String.valueOf(match.get("homeTeam")), String.valueOf(match.get("awayTeam")));
+        if (saved.match() != null) {
+            saved = squadValues.apply(saved, saved.match().homeTeam(), saved.match().awayTeam());
         }
 
-        viewer.filter(saved, jwt);
-
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(viewer.filter(saved, jwt));
     }
 
     /**
@@ -617,7 +620,7 @@ public class MatchesController {
         }
 
         ForecastSettlement.Result result = forecasts.matchResult(id).orElseGet(() -> ForecastSettlement.fromMatch(match));
-        ForecastSettlement.Response settlement = result == null ? null : ForecastSettlement.build(forecast, result);
+        MatchSettlementResponse settlement = result == null ? null : ForecastSettlement.build(forecast, result);
 
         return settlement == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(settlement);
     }
@@ -667,15 +670,12 @@ public class MatchesController {
                 "You have used all your daily analyses (" + limit + "/" + limit + "). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
         }
 
-        Map<String, Object> result = reanalyze ? forecastService.reanalyze(match, initiator(jwt)) : forecastService.forecast(match, initiator(jwt));
+        ForecastResult result = reanalyze ? forecastService.reanalyze(match, initiator(jwt)) : forecastService.forecast(match, initiator(jwt));
         if (counted) {
             dailyLimit.record(jwt, id);
         }
 
-        liveDetails.apply(result);
-        viewer.filter(result, jwt);
-
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(viewer.filter(liveDetails.apply(result), jwt));
     }
 
     /**
@@ -717,11 +717,9 @@ public class MatchesController {
             }
         }
 
-        Map<String, Object> result = forecastService.secondHalf(id, initiator(jwt));
-        liveDetails.apply(result);
-        viewer.filter(result, jwt);
+        ForecastResult result = forecastService.secondHalf(id, initiator(jwt));
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(viewer.filter(liveDetails.apply(result), jwt));
     }
 
     /**
@@ -788,7 +786,7 @@ public class MatchesController {
     /**
      * Günlük hakka sayılır mı (v1'deki CountsTowardsDailyLimitAsync):
      * - Muaf kullanıcıda (Admin, misafir, forecast.unlimited) sayılmaz.
-     * - Tahmin v1'in önbelleğinde ya da v2'de yeni üretilmişse sayılmaz; yoksa her yeni maç sayılır (kayıttan gösterilse de).
+     * - Tahmin (v1 ile ortak) önbellekteyse sayılmaz; yoksa her yeni maç sayılır (kayıttan gösterilse de).
      * - Kapalı maç sayılmaz: analiz üretilmez, kapalı mesajı döner.
      *
      * @param match Maç
@@ -800,7 +798,7 @@ public class MatchesController {
             return false;
         }
 
-        if (forecasts.analyzedIds(List.of(match)).contains(match.id()) || forecastService.recentlyGenerated(match.id())) {
+        if (forecasts.analyzedIds(List.of(match)).contains(match.id())) {
             return false;
         }
 

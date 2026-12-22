@@ -2,7 +2,7 @@ package com.matchforecast.backendv2.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.matchforecast.backendv2.web.AuthController.RegisterRequest;
+import com.matchforecast.backendv2.models.request.auth.RegisterRequest;
 import org.junit.jupiter.api.Test;
 
 /**

@@ -8,13 +8,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchSummary;
-import com.matchforecast.backendv2.matches.Squads;
 import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
+import com.matchforecast.backendv2.matches.Squads;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,14 +25,14 @@ class InjuriesAndRecentLineupsTest {
 
     private static final String AMED = "Amed SK";
     private static final MatchSummary MATCH = new MatchSummary(1, OffsetDateTime.parse("2026-12-11T20:00:00+03:00"), "Süper Lig", "Turkey", "Çorum FK", AMED, "NS", null, null, null, null, null, 100, 200, null, null, null, null, null, 203, 2026, null);
-    private static final Text YELLOW = Text.of("Sarı kart cezası", "Yellow card suspension");
+    private static final LocalizedText YELLOW = LocalizedText.of("Sarı kart cezası", "Yellow card suspension");
 
-    private static TeamAbsence absence(String player, String status, Text reason, Integer id) {
+    private static TeamAbsence absence(String player, String status, LocalizedText reason, Integer id) {
         return new TeamAbsence(AMED, player, status, reason, id, null, null, null);
     }
 
     private static TeamAbsence out(int id) {
-        return absence("P" + id, TeamAbsence.INJURED, Text.of("Sakat", "Injured"), id);
+        return absence("P" + id, TeamAbsence.INJURED, LocalizedText.of("Sakat", "Injured"), id);
     }
 
     private static LineupPlayer player(int id, String position) {
@@ -78,17 +78,17 @@ class InjuriesAndRecentLineupsTest {
 
         assertThat(absences).containsExactly(
             new TeamAbsence(AMED, "D. Saba", TeamAbsence.SUSPENDED, YELLOW, 10, "Attacker", 14, "saba.png"),
-            absence("E. Krasniqi", TeamAbsence.INJURED, Text.of("Diz sakatlığı", "Knee Injury"), null),
-            new TeamAbsence("Çorum FK", "Umut", TeamAbsence.DOUBTFUL, Text.of("Şüpheli", "Knock"), null, null, null, null));
+            absence("E. Krasniqi", TeamAbsence.INJURED, LocalizedText.of("Diz sakatlığı", "Knee Injury"), null),
+            new TeamAbsence("Çorum FK", "Umut", TeamAbsence.DOUBTFUL, LocalizedText.of("Şüpheli", "Knock"), null, null, null, null));
     }
 
     @Test
     void mergeKeepsResearchedEntriesAndUpgradesToSuspended() {
         List<TeamAbsence> api = List.of(absence("D. Saba", TeamAbsence.SUSPENDED, YELLOW, 10), absence("Furkan Soyalp", TeamAbsence.SUSPENDED, YELLOW, 11),
-            absence("A. Bülbül", TeamAbsence.INJURED, Text.of("Sakatlık", "Injury"), null));
+            absence("A. Bülbül", TeamAbsence.INJURED, LocalizedText.of("Sakatlık", "Injury"), null));
         List<TeamAbsence> merged = ApiFootballInjuries.merge(List.of(
-            absence("Dia Saba", TeamAbsence.DOUBTFUL, Text.of("Belirsiz", "Unclear"), 10),
-            absence("Ali Turap Bülbül", TeamAbsence.INJURED, Text.of("Darbe", "Knock"), null)), api);
+            absence("Dia Saba", TeamAbsence.DOUBTFUL, LocalizedText.of("Belirsiz", "Unclear"), 10),
+            absence("Ali Turap Bülbül", TeamAbsence.INJURED, LocalizedText.of("Darbe", "Knock"), null)), api);
 
         assertThat(merged).extracting(TeamAbsence::player).containsExactly("Dia Saba", "Ali Turap Bülbül", "Furkan Soyalp");
         assertThat(merged.get(0).status()).isEqualTo(TeamAbsence.SUSPENDED);

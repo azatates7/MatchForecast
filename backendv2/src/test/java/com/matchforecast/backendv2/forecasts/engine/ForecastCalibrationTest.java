@@ -10,7 +10,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.accuracy.AccuracyReport.SettledPick;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Prediction;
+import com.matchforecast.backendv2.models.common.forecast.Prediction;
 import org.junit.jupiter.api.Test;
 
 /**

@@ -7,8 +7,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.match.MatchSettlementResponse;
+import com.matchforecast.backendv2.models.response.match.SettledOutcome;
+import com.matchforecast.backendv2.models.response.match.SettledPick;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.matchforecast.backendv2.matches.MatchSummary;
 
 /**
  * Bitmiş maçta kayıtlı tahminin seçenek seçenek sonucu ("Tahmin nasıl sonuçlandı ?"); v1'deki ForecastSettlement + PredictionSettler ile aynı kurallar.
@@ -76,14 +80,6 @@ public final class ForecastSettlement {
     }
 
     /**
-     * @param tr Türkçe
-     * @param en İngilizce
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record LocalizedText(String tr, String en) {
-    }
-
-    /**
      * @param rank Sıra
      * @param label Etiket
      * @param market Pazar (ör. "Goals Over/Under")
@@ -109,50 +105,6 @@ public final class ForecastSettlement {
     }
 
     /**
-     * Yanıt; v1'deki MatchSettlementResponse ile aynı alanlar.
-     *
-     * @param fixtureId Maç numarası
-     * @param homeGoals Ev golü
-     * @param awayGoals Deplasman golü
-     * @param halfTimeHomeGoals İlk yarı ev golü
-     * @param halfTimeAwayGoals İlk yarı deplasman golü
-     * @param generatedAt Tahminin üretildiği an
-     * @param beforeKickoff Tahmin maçtan önce mi üretildi (başlamadan en çok 1 saat sonra dahil)
-     * @param withLineups Tahmin ilk 11'ler açıklandıktan sonra mı üretildi
-     * @param expectedHome Beklenen ev golü
-     * @param expectedAway Beklenen deplasman golü
-     * @param picks Seçenekler ve sonuçları
-     * @param hits Tutan seçenek sayısı
-     * @param settled Sonuçlanan seçenek sayısı
-     * @param firstHalf İlk yarı 1-X-2 sonucu
-     * @param fullTime Maç sonu 1-X-2 sonucu
-     */
-    public record Response(int fixtureId, int homeGoals, int awayGoals, Integer halfTimeHomeGoals, Integer halfTimeAwayGoals,
-                           String generatedAt, boolean beforeKickoff, boolean withLineups, BigDecimal expectedHome, BigDecimal expectedAway,
-                           List<SettledPick> picks, int hits, int settled, SettledOutcome firstHalf, SettledOutcome fullTime) {
-    }
-
-    /**
-     * @param rank Sıra
-     * @param label Etiket
-     * @param market Pazar
-     * @param selection Seçim
-     * @param confidence Güven (%)
-     * @param hit Tuttu mu; sonuçlanmadıysa null
-     */
-    public record SettledPick(int rank, LocalizedText label, String market, String selection, int confidence, Boolean hit) {
-    }
-
-    /**
-     * @param outcome En olası sonuç (home / draw / away)
-     * @param probability Olasılığı (%)
-     * @param hit Tuttu mu; skor yoksa null
-     * @param score Beklenen skor ("2-1")
-     */
-    public record SettledOutcome(String outcome, int probability, Boolean hit, String score) {
-    }
-
-    /**
      * Kayıt yokken maç bilgisinden geçici sonuç: yalnızca normal sürede biten maç; sarı kart bilinmez.
      *
      * @param match Maç
@@ -173,7 +125,7 @@ public final class ForecastSettlement {
      * @param result Maç sonucu
      * @return Yanıt; skor yoksa null
      */
-    public static Response build(StoredForecast forecast, Result result) {
+    public static MatchSettlementResponse build(StoredForecast forecast, Result result) {
         if (result.homeGoals() == null || result.awayGoals() == null) {
             return null;
         }
@@ -190,7 +142,7 @@ public final class ForecastSettlement {
         boolean beforeKickoff = !generatedAt.minus(Duration.ofHours(1)).isAfter(forecast.match().kickoff());
         Outcomes outcomes = forecast.outcomes();
 
-        return new Response(
+        return new MatchSettlementResponse(
             forecast.match().id(), home, away, result.halfTimeHomeGoals(), result.halfTimeAwayGoals(),
             forecast.generatedAt(), beforeKickoff, forecast.lineups() != null && forecast.lineups().size() >= 2,
             expected(forecast, "HomeGoals"), expected(forecast, "AwayGoals"),

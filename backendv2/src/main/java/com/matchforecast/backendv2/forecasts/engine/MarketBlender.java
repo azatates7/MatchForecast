@@ -6,12 +6,12 @@ import java.util.List;
 
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketLine;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ThreeWay;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
+import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
+import com.matchforecast.backendv2.models.common.forecast.MarketLine;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MarketPrice;
 
 /**
  * Model olasılıklarını bahis piyasasıyla karşılaştırır ve harmanlar; v1'deki MarketBlender.

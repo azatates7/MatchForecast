@@ -23,7 +23,8 @@ import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -63,7 +64,7 @@ class DailyForecastRunnerTest {
         when(forecasts.regenerate(eq(superLig(2, "2026-12-20T19:00:00+03:00")), eq("scheduler")))
             .thenThrow(new ForecastException(HttpStatus.BAD_GATEWAY, "x"));
 
-        JobRunStore.Run run = runner(0).run(false, null);
+        JobRun run = runner(0).run(false, null);
 
         assertThat(run.total()).isEqualTo(3);
         assertThat(run.alreadyCached()).isEqualTo(1);
@@ -80,7 +81,7 @@ class DailyForecastRunnerTest {
         when(runs.latestPicked(DAY)).thenReturn(List.of());
         when(usage.callsToday()).thenReturn(200);
 
-        JobRunStore.Run run = runner(200).run(true, "azat");
+        JobRun run = runner(200).run(true, "azat");
 
         assertThat(run.failed()).containsExactly("H1 – A1 (günlük AI sınırı)");
         assertThat(run.triggeredBy()).isEqualTo("azat");

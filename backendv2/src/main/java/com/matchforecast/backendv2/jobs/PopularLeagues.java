@@ -2,7 +2,7 @@ package com.matchforecast.backendv2.jobs;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 
 /**
  * Popüler ligler, ülke + lig adı çiftiyle ve öncelik sırasıyla; v1'deki PopularLeagues ile aynı liste (lig eklenip çıkarılırsa iki yerde de güncellenmeli).

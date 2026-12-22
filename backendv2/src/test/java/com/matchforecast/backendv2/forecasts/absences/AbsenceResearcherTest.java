@@ -25,14 +25,14 @@ import com.matchforecast.backendv2.ai.GeminiClient;
 import com.matchforecast.backendv2.config.AbsencesProperties;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.JobsProperties;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.AbsenceSource;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -126,7 +126,7 @@ class AbsenceResearcherTest {
 
         // Gemini'nin bulduğu oyuncu kalır; API'deki ceza kesin olduğu için durumu değişir.
         TeamAbsence okay = report.players().get(0);
-        assertThat(okay).isEqualTo(new TeamAbsence("Trabzonspor", "Okay Yokuşlu", TeamAbsence.SUSPENDED, Text.of("Kırmızı kart cezası", "Red card suspension"),
+        assertThat(okay).isEqualTo(new TeamAbsence("Trabzonspor", "Okay Yokuşlu", TeamAbsence.SUSPENDED, LocalizedText.of("Kırmızı kart cezası", "Red card suspension"),
             501, "Midfielder", 5, null));
         String prompt = AbsenceResearcher.userPrompt(MATCH, 2, java.util.Map.of("Trabzonspor", squad), report.players().subList(0, 1));
         assertThat(prompt).startsWith("Maç: CSKA Sofia (ev) - Trabzonspor (deplasman)\nTurnuva: UEFA Europa Conference League (Turkey)\nTarih: 22 Aralık 2026 20:00\n")

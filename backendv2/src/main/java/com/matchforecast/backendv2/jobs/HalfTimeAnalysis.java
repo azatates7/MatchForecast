@@ -8,12 +8,13 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.ForecastViewer;
 import com.matchforecast.backendv2.locks.DistributedLock;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import jakarta.annotation.PreDestroy;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -31,8 +32,6 @@ public class HalfTimeAnalysis {
 
     static final String INITIATOR = "half-time";
 
-    private static final String RUNNING_KEY = "jobs:half-time:running";
-    private static final String DONE_KEY = "jobs:half-time:done:";
     private static final Duration RUNNING_TTL = Duration.ofMinutes(10);
     private static final Duration DONE_TTL = Duration.ofHours(6);
     private static final Log LOG = LogFactory.getLog(HalfTimeAnalysis.class);
@@ -89,7 +88,7 @@ public class HalfTimeAnalysis {
      * @return İş v1'de ya da v2'de çalışıyor mu
      */
     public boolean isRunning() {
-        return locks.isHeld(RUNNING_KEY);
+        return locks.isHeld(V1Keys.HALF_TIME_RUNNING);
     }
 
     /**
@@ -109,14 +108,14 @@ public class HalfTimeAnalysis {
      * Tek tarama yapar.
      */
     void run() {
-        DistributedLock.Lease lease = locks.acquire(RUNNING_KEY, RUNNING_TTL, false);
+        DistributedLock.Lease lease = locks.acquire(V1Keys.HALF_TIME_RUNNING, RUNNING_TTL, false);
         if (!lease.acquired()) {
             return;
         }
 
         try {
             for (Integer id : halfTimeMatches()) {
-                if (!locks.acquire(DONE_KEY + id, DONE_TTL, false).acquired()) {
+                if (!locks.acquire(V1Keys.HALF_TIME_DONE + id, DONE_TTL, false).acquired()) {
                     continue;
                 }
 
@@ -128,7 +127,7 @@ public class HalfTimeAnalysis {
                 }
             }
         } finally {
-            locks.release(RUNNING_KEY, lease);
+            locks.release(V1Keys.HALF_TIME_RUNNING, lease);
         }
     }
 

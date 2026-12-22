@@ -3,6 +3,7 @@ package com.matchforecast.backendv2.admin;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.cache.V2Cache;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -34,7 +35,8 @@ public class CacheAdmin {
      */
     public CacheAdmin(StringRedisTemplate redis, @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
         this.redis = redis;
-        this.patterns = List.of(V2Cache.PREFIX + "*", redisInstanceName + "featured:v1:*", redisInstanceName + "match-overrides:v1");
+        this.patterns = List.of(V2Cache.PREFIX + "*", redisInstanceName + V1Keys.FEATURED_OUTCOME + "*",
+            redisInstanceName + V1Keys.MATCH_OVERRIDES);
     }
 
     /**

@@ -12,13 +12,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-import com.matchforecast.backendv2.forecasts.engine.TeamForm.FormStreaks;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.forecast.FormStreaks;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.VenueRecord;
 
 /**
  * İki takımın form satırlarını API-Football verisinden oluşturur; v1'deki RecentForm, StandingsForm ve SquadValues.Apply ile aynı kurallar.

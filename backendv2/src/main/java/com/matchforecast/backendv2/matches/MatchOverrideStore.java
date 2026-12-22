@@ -4,9 +4,11 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -42,15 +44,17 @@ public class MatchOverrideStore {
         this.jdbc = jdbc;
         this.redis = redis;
         this.json = json;
-        this.cacheKey = redisInstanceName + "match-overrides:v1";
+        this.cacheKey = redisInstanceName + V1Keys.MATCH_OVERRIDES;
     }
 
     /**
+     * Redis'e ulaşılamazsa doğrudan veritabanından okunur (v1'deki gibi).
+     *
      * @return Fikstür numarasına göre elle girilen yayıncı kanalları; okunamazsa boş
      */
     public Map<Integer, String> broadcasts() {
         try {
-            String cached = redis.opsForValue().get(cacheKey);
+            String cached = readCache();
             if (cached != null) {
                 return parse(cached);
             }
@@ -60,15 +64,33 @@ public class MatchOverrideStore {
                 .query((rs, row) -> Map.entry(rs.getInt("fixture_id"), rs.getString("broadcast")))
                 .list()
                 .forEach(row -> map.put(row.getKey(), row.getValue()));
-            Map<String, String> stored = new HashMap<>();
-            map.forEach((id, broadcast) -> stored.put(String.valueOf(id), broadcast));
-            redis.opsForValue().set(cacheKey, json.writeValueAsString(stored), CACHE_TTL);
+            writeCache(map);
 
             return map;
         } catch (RuntimeException ex) {
             LOG.warn("Match overrides could not be read; detected values are used.", ex);
 
             return Map.of();
+        }
+    }
+
+    private String readCache() {
+        try {
+            return redis.opsForValue().get(cacheKey);
+        } catch (DataAccessException ex) {
+            LOG.warn("Match overrides cache could not be read; reading the database: " + ex.getMessage());
+
+            return null;
+        }
+    }
+
+    private void writeCache(Map<Integer, String> broadcasts) {
+        Map<String, String> stored = new HashMap<>();
+        broadcasts.forEach((id, broadcast) -> stored.put(String.valueOf(id), broadcast));
+        try {
+            redis.opsForValue().set(cacheKey, json.writeValueAsString(stored), CACHE_TTL);
+        } catch (DataAccessException ex) {
+            LOG.warn("Match overrides could not be cached: " + ex.getMessage());
         }
     }
 

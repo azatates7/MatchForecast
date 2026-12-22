@@ -9,6 +9,7 @@ import com.matchforecast.backendv2.config.FixtureCalendarProperties;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.jobs.BackgroundTask;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.common.match.FixtureCalendar;
 import org.springframework.stereotype.Component;
 
 /**

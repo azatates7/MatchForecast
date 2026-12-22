@@ -18,15 +18,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
 import jakarta.annotation.PreDestroy;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
-import org.springframework.stereotype.Component;
-
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * Modelin cevabına yazdığı kaynak adreslerini gösterilmeden önce açarak denetler; v1'deki SourceLinkChecker ile aynı kurallar (model adres uydurabilir).

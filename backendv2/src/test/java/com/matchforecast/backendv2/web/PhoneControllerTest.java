@@ -11,9 +11,11 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import com.matchforecast.backendv2.account.PhoneVerificationService;
-import com.matchforecast.backendv2.web.AuthController.PhoneRecoveryRequest;
-import com.matchforecast.backendv2.web.AuthController.PhoneRecoveryVerifyRequest;
-import com.matchforecast.backendv2.web.PhoneController.PhoneRequest;
+import com.matchforecast.backendv2.models.request.account.PhoneRequest;
+import com.matchforecast.backendv2.models.request.auth.PhoneRecoveryRequest;
+import com.matchforecast.backendv2.models.request.auth.PhoneRecoveryVerifyRequest;
+import com.matchforecast.backendv2.models.response.account.PhoneCodeSentResponse;
+import com.matchforecast.backendv2.models.response.auth.PhoneRecoveryResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -48,7 +50,7 @@ class PhoneControllerTest {
     void startMapsServiceResult() {
         when(phones.isActiveUser(7)).thenReturn(true);
         when(phones.startChange(7, "05321234567"))
-            .thenReturn(new PhoneVerificationService.StartResult(new PhoneVerificationService.CodeSent("+90 5** *** ** 67", null, 6), null, HttpStatus.ACCEPTED));
+            .thenReturn(new PhoneVerificationService.StartResult(new PhoneCodeSentResponse("+90 5** *** ** 67", null, 6), null, HttpStatus.ACCEPTED));
         when(phones.startChange(7, "123")).thenReturn(new PhoneVerificationService.StartResult(null, "Geçersiz", HttpStatus.BAD_REQUEST));
 
         assertThat(controller.start(jwt("Admin"), new PhoneRequest("05321234567")).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
@@ -60,7 +62,7 @@ class PhoneControllerTest {
     @Test
     void phoneRecoveryValidatesAndMaps() {
         AuthController auth = new AuthController(null, null, null, "", null, null, phones);
-        when(phones.startRecovery("a@b.com", "05321234567")).thenReturn(new PhoneVerificationService.CodeSent("+90 5** *** ** 67", null, 6));
+        when(phones.startRecovery("a@b.com", "05321234567")).thenReturn(new PhoneCodeSentResponse("+90 5** *** ** 67", null, 6));
         when(phones.verifyRecovery("a@b.com", "123456")).thenReturn(new PhoneVerificationService.RecoveryResult("token", null));
         when(phones.verifyRecovery("a@b.com", "000000")).thenReturn(new PhoneVerificationService.RecoveryResult(null, "Kod hatalı."));
 
@@ -69,7 +71,7 @@ class PhoneControllerTest {
         assertThat(auth.phoneRecovery(new PhoneRecoveryRequest("a@b.com", "12")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(auth.phoneRecovery(new PhoneRecoveryRequest("ab.com", "05321234567")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(auth.phoneRecoveryVerify(new PhoneRecoveryVerifyRequest("a@b.com", "123456")).getBody())
-            .isEqualTo(new AuthController.PhoneRecoveryResponse("token"));
+            .isEqualTo(new PhoneRecoveryResponse("token"));
         assertThat(auth.phoneRecoveryVerify(new PhoneRecoveryVerifyRequest("a@b.com", "000000")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(auth.phoneRecoveryVerify(new PhoneRecoveryVerifyRequest("a@b.com", null)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }

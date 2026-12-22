@@ -13,13 +13,14 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-
 import com.matchforecast.backendv2.admin.AdminGuard;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.account.PhoneCodeSentResponse;
+import com.matchforecast.backendv2.models.response.account.PhoneStatusResponse;
 import com.matchforecast.backendv2.sms.SmsSender;
 import com.matchforecast.backendv2.web.Lang;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,30 +56,11 @@ public class PhoneVerificationService {
     private final int resendSeconds;
 
     /**
-     * Kayıtlı numaranın maskeli hali ve bekleyen değişiklik; v1'deki PhoneStatusResponse.
-     *
-     * @param hint Doğrulanmış numaranın maskeli hali; yoksa null
-     * @param verified Doğrulanmış numara var mı
-     * @param pendingHint Kodu gönderilmiş, doğrulanmamış numara; yoksa null
-     * @param pendingExpiresAt Bekleyen kodun son geçerlilik anı
-     */
-    public record Status(String hint, boolean verified, String pendingHint, OffsetDateTime pendingExpiresAt) {
-    }
-
-    /**
-     * @param hint Kodun gittiği numaranın maskeli hali
-     * @param expiresAt Kodun son geçerlilik anı
-     * @param codeLength Kod uzunluğu (6)
-     */
-    public record CodeSent(String hint, OffsetDateTime expiresAt, int codeLength) {
-    }
-
-    /**
      * @param sent Gönderildiyse kod bilgisi
      * @param error Hata metni
      * @param status HTTP kodu (202, 400, 409, 429)
      */
-    public record StartResult(CodeSent sent, String error, HttpStatus status) {
+    public record StartResult(PhoneCodeSentResponse sent, String error, HttpStatus status) {
     }
 
     /**
@@ -211,7 +193,7 @@ public class PhoneVerificationService {
      * @param userId Yönetici
      * @return Kayıtlı numaranın maskeli hali ve bekleyen değişiklik
      */
-    public Status status(int userId) {
+    public PhoneStatusResponse status(int userId) {
         Object[] user = jdbc.sql("select telephone_verified, telephone_hint from matchforecast.users where id = :id")
             .param("id", userId)
             .query((rs, row) -> new Object[] {rs.getBoolean(1), rs.getString(2)})
@@ -219,7 +201,7 @@ public class PhoneVerificationService {
         boolean verified = (Boolean) user[0];
         Pending pending = pending(userId, CHANGE).filter(p -> p.expiresAt().isAfter(now())).orElse(null);
 
-        return new Status(verified ? (String) user[1] : null, verified, pending == null ? null : pending.phoneHint(),
+        return new PhoneStatusResponse(verified ? (String) user[1] : null, verified, pending == null ? null : pending.phoneHint(),
             pending == null ? null : pending.expiresAt());
     }
 
@@ -255,7 +237,7 @@ public class PhoneVerificationService {
         }
 
         String code = newCode();
-        CodeSent sent = save(userId, CHANGE, hash, hint(e164), code);
+        PhoneCodeSentResponse sent = save(userId, CHANGE, hash, hint(e164), code);
         try {
             sms.send(e164, message(code));
         } catch (RuntimeException ex) {
@@ -309,14 +291,14 @@ public class PhoneVerificationService {
      * @param phone Hesaptaki numara
      * @return Gönderilmiş gibi yanıt; numara geçersizse null
      */
-    public CodeSent startRecovery(String email, String phone) {
+    public PhoneCodeSentResponse startRecovery(String email, String phone) {
         String e164 = normalize(phone);
         if (e164 == null) {
             return null;
         }
 
         String hint = hint(e164);
-        CodeSent decoy = new CodeSent(hint, now().plusMinutes(codeMinutes), CODE_LENGTH);
+        PhoneCodeSentResponse decoy = new PhoneCodeSentResponse(hint, now().plusMinutes(codeMinutes), CODE_LENGTH);
         String hash = hash(e164);
         Optional<Integer> user = jdbc.sql("""
                 select id from matchforecast.users
@@ -333,7 +315,7 @@ public class PhoneVerificationService {
 
         int userId = user.get();
         String code = newCode();
-        CodeSent sent = save(userId, RECOVERY, hash, hint, code);
+        PhoneCodeSentResponse sent = save(userId, RECOVERY, hash, hint, code);
         // Dil isteğin dilidir; arka plan iş parçacığında istek yok, burada hesaplanır.
         String message = message(code);
         CompletableFuture.runAsync(() -> {
@@ -412,7 +394,7 @@ public class PhoneVerificationService {
     /**
      * Kullanıcı ve amaç başına tek satır: yeni kod eskisinin yerine geçer (deneme sayısı sıfırlanır).
      */
-    private CodeSent save(int userId, String purpose, String phoneHash, String hint, String code) {
+    private PhoneCodeSentResponse save(int userId, String purpose, String phoneHash, String hint, String code) {
         OffsetDateTime now = now();
         OffsetDateTime expiresAt = now.plusMinutes(codeMinutes);
         jdbc.sql("""
@@ -430,7 +412,7 @@ public class PhoneVerificationService {
             .param("expiresAt", expiresAt)
             .update();
 
-        return new CodeSent(hint, expiresAt, CODE_LENGTH);
+        return new PhoneCodeSentResponse(hint, expiresAt, CODE_LENGTH);
     }
 
     /**

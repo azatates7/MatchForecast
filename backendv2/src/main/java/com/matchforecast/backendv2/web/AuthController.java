@@ -9,9 +9,22 @@ import com.matchforecast.backendv2.account.GoogleLoginService;
 import com.matchforecast.backendv2.account.LoginOutcome;
 import com.matchforecast.backendv2.account.PhoneVerificationService;
 import com.matchforecast.backendv2.account.RegistrationService;
-import com.matchforecast.backendv2.account.TokenResponse;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.models.request.auth.ForgotPasswordRequest;
+import com.matchforecast.backendv2.models.request.auth.GoogleLoginRequest;
+import com.matchforecast.backendv2.models.request.auth.PhoneRecoveryRequest;
+import com.matchforecast.backendv2.models.request.auth.PhoneRecoveryVerifyRequest;
+import com.matchforecast.backendv2.models.request.auth.RefreshTokenRequest;
+import com.matchforecast.backendv2.models.request.auth.RegisterRequest;
+import com.matchforecast.backendv2.models.request.auth.ResetPasswordRequest;
+import com.matchforecast.backendv2.models.request.auth.TokenRequest;
+import com.matchforecast.backendv2.models.request.auth.TwoFactorLoginRequest;
+import com.matchforecast.backendv2.models.request.auth.VerifyRegistrationRequest;
+import com.matchforecast.backendv2.models.response.account.PhoneCodeSentResponse;
+import com.matchforecast.backendv2.models.response.auth.AuthConfigResponse;
+import com.matchforecast.backendv2.models.response.auth.PhoneRecoveryResponse;
+import com.matchforecast.backendv2.models.response.auth.TokenResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -348,7 +361,7 @@ public class AuthController {
             return problem(HttpStatus.BAD_REQUEST, error);
         }
 
-        PhoneVerificationService.CodeSent sent = phones.startRecovery(request.email(), request.phone());
+        PhoneCodeSentResponse sent = phones.startRecovery(request.email(), request.phone());
         if (sent == null) {
             return problem(HttpStatus.BAD_REQUEST, PhoneVerificationService.invalidPhoneMessage());
         }
@@ -432,113 +445,5 @@ public class AuthController {
      */
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
-    }
-
-    /**
-     * V1'deki GetTokenRequest; alan adları aynı (username, password).
-     *
-     * @param username Kullanıcı adı
-     * @param password Şifre
-     */
-    public record TokenRequest(String username, String password) {
-    }
-
-    /**
-     * V1'deki GoogleLoginRequest.
-     *
-     * @param idToken Google Identity Services butonunun verdiği ID token
-     */
-    public record GoogleLoginRequest(String idToken) {
-    }
-
-    /**
-     * V1'deki AuthConfigResponse.
-     *
-     * @param googleClientId Google Client ID; kapalıysa null
-     * @param guestLoginEnabled Misafir girişi açık mı
-     * @param defaultLang Dil seçilmemişse açılacak dil ("tr", "de", "en"); ülke bilinmiyorsa null (tarayıcı dili)
-     * @param guestLeague Misafirin görebileceği lig ("Ülke / Lig")
-     */
-    public record AuthConfigResponse(String googleClientId, boolean guestLoginEnabled, String defaultLang, String guestLeague) {
-    }
-
-    /**
-     * V1'deki TwoFactorLoginRequest.
-     *
-     * @param twoFactorToken Şifre adımının verdiği challenge token
-     * @param code Authenticator kodu veya kurtarma kodu
-     */
-    public record TwoFactorLoginRequest(String twoFactorToken, String code) {
-    }
-
-    /**
-     * V1'deki RefreshTokenRequest.
-     *
-     * @param refreshToken Ham refresh token
-     */
-    public record RefreshTokenRequest(String refreshToken) {
-    }
-
-    /**
-     * V1'deki ForgotPasswordRequest.
-     *
-     * @param email E-posta
-     */
-    public record ForgotPasswordRequest(String email) {
-    }
-
-    /**
-     * V1'deki PhoneRecoveryRequest.
-     *
-     * @param email Hesabın e-postası
-     * @param phone Hesaptaki doğrulanmış numara
-     */
-    public record PhoneRecoveryRequest(String email, String phone) {
-    }
-
-    /**
-     * V1'deki PhoneRecoveryVerifyRequest.
-     *
-     * @param email Hesabın e-postası
-     * @param code SMS ile gelen kod
-     */
-    public record PhoneRecoveryVerifyRequest(String email, String code) {
-    }
-
-    /**
-     * V1'deki PhoneRecoveryResponse.
-     *
-     * @param resetToken Tek kullanımlık şifre sıfırlama token'ı
-     */
-    public record PhoneRecoveryResponse(String resetToken) {
-    }
-
-    /**
-     * V1'deki ResetPasswordRequest; alan adları aynı (token, password).
-     *
-     * @param token E-postadaki bağlantının token'ı
-     * @param password Yeni şifre
-     */
-    public record ResetPasswordRequest(String token, String password) {
-    }
-
-    /**
-     * V1'deki RegisterRequest; alan adları aynı.
-     *
-     * @param userName Kullanıcı adı
-     * @param email E-posta
-     * @param password Şifre
-     * @param displayName Görünen ad (isteğe bağlı)
-     */
-    public record RegisterRequest(String userName, String email, String password, String displayName) {
-    }
-
-    /**
-     * V1'deki VerifyRegistrationRequest.
-     *
-     * @param email E-posta
-     * @param code E-postaya gönderilen 6 haneli kod
-     */
-    public record VerifyRegistrationRequest(String email, String code) {
     }
 }

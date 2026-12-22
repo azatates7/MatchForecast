@@ -1,8 +1,7 @@
 package com.matchforecast.backendv2.forecasts;
 
-import java.util.Map;
-
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -50,18 +49,22 @@ public class ForecastViewer {
     }
 
     /**
-     * Görüntüleyenin göremeyeceği alanları çıkarır (yerinde değiştirir).
+     * Görüntüleyenin göremeyeceği alanları çıkarır.
      *
-     * @param forecast Tahmin JSON'u
+     * @param forecast Tahmin
      * @param jwt Görüntüleyenin token'ı
+     * @return Görüntüleyene gösterilecek tahmin
      */
-    public void filter(Map<String, Object> forecast, Jwt jwt) {
-        if (forecast.get("market") != null && MatchAccess.isGuest(jwt) && !V1JwtClaims.hasPermission(jwt, MARKET_PERMISSION)) {
-            forecast.put("market", null);
+    public ForecastResult filter(ForecastResult forecast, Jwt jwt) {
+        ForecastResult visible = forecast;
+        if (visible.market() != null && MatchAccess.isGuest(jwt) && !V1JwtClaims.hasPermission(jwt, MARKET_PERMISSION)) {
+            visible = visible.withMarket(null);
         }
 
-        if (forecast.get("secondHalf") != null && !canSeeSecondHalf(jwt)) {
-            forecast.put("secondHalf", null);
+        if (visible.secondHalf() != null && !canSeeSecondHalf(jwt)) {
+            visible = visible.withSecondHalf(null);
         }
+
+        return visible;
     }
 }

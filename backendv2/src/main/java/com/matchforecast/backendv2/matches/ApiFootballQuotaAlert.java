@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.mail.MailService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -54,7 +55,7 @@ public class ApiFootballQuotaAlert {
                                  Environment environment) {
         this.redis = redis;
         this.mail = mail;
-        this.lockPrefix = redisInstanceName + "apifootball:quota:warned:";
+        this.lockPrefix = redisInstanceName + V1Keys.API_FOOTBALL_QUOTA_WARNED;
         this.warnPercent = warnPercent;
         this.smtpEnabled = smtpEnabled;
         this.adminEmails = adminEmails(environment);

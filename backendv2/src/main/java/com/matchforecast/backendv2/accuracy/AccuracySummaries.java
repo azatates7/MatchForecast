@@ -11,12 +11,15 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Bucket;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Day;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Label;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Market;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Match;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyBucket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyDay;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMatch;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyRecentPageResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyReportResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySummaryMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySummaryResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTotals;
 
 /**
  * Ana sayfadaki isabet şeridi ve "Son değerlendirilen maçlar" listesi; v1'deki AccuracySummaryController'ın saf kuralları.
@@ -42,52 +45,6 @@ public final class AccuracySummaries {
     }
 
     /**
-     * Ana sayfa isabet şeridi; v1'deki AccuracySummaryResponse ile aynı alanlar.
-     *
-     * @param days Dönem (30 gün)
-     * @param picks Seçilmiş tahmin
-     * @param pickHitRate Seçilmiş tahmin isabeti; örnek azsa null
-     * @param markets En çok tahmin yapılan türler (en fazla 5)
-     * @param recent Son değerlendirilen maçların ilk sayfası
-     * @param daily Son 14 günün günlük isabeti; örnek azsa null
-     * @param calibration "%70–79 dediklerimizin %72'si tuttu" aralığı; yoksa null
-     * @param resultMatches Değerlendirilen maç
-     * @param resultAccuracy Maç sonucu isabeti; maç az ise null
-     * @param buckets Güven aralıklarına göre isabet; örnek azsa null
-     * @param marketStats Tahmin türüne göre isabet; örnek azsa null
-     * @param recentNext Sonraki sayfanın imleci; yoksa null
-     */
-    public record Summary(int days, int picks, Double pickHitRate, List<SummaryMarket> markets, List<Match> recent, List<Day> daily,
-                          Bucket calibration, int resultMatches, Double resultAccuracy, List<Bucket> buckets, List<Market> marketStats,
-                          String recentNext) {
-
-        /**
-         * @param page Son değerlendirilen maçların sayfası
-         * @return Listesi değiştirilmiş kopya
-         */
-        public Summary withRecent(RecentPage page) {
-            return new Summary(days, picks, pickHitRate, markets, page.items(), daily, calibration, resultMatches, resultAccuracy, buckets, marketStats,
-                page.nextCursor());
-        }
-    }
-
-    /**
-     * @param market Tür
-     * @param label Ekrandaki ad
-     * @param picks Tahmin
-     * @param hitRate İsabet
-     */
-    public record SummaryMarket(String market, Label label, int picks, Double hitRate) {
-    }
-
-    /**
-     * @param items Sayfadaki maçlar
-     * @param nextCursor Sonraki sayfanın imleci; son sayfadaysa null
-     */
-    public record RecentPage(List<Match> items, String nextCursor) {
-    }
-
-    /**
      * Sayfalama imleci: başlama anı (epoch ms) ve fikstür numarası.
      *
      * @param kickoff Başlama anı
@@ -100,23 +57,23 @@ public final class AccuracySummaries {
      * @param report 30 günlük rapor (recent: dönemin bütün maçları)
      * @return Özet
      */
-    public static Summary summarize(Report report) {
-        AccuracyReport.Totals totals = report.totals();
-        RecentPage page = page(report.recent(), null, RECENT_COUNT);
+    public static AccuracySummaryResponse summarize(AccuracyReportResponse report) {
+        AccuracyTotals totals = report.totals();
+        AccuracyRecentPageResponse page = page(report.recent(), null, RECENT_COUNT);
         Double resultAccuracy = totals.evaluated() >= MIN_RESULT_MATCHES ? totals.resultAccuracy() : null;
         if (totals.picks() < MIN_PICKS) {
-            return new Summary(DAYS, totals.picks(), null, List.of(), page.items(), null, null, totals.evaluated(), resultAccuracy, null, null,
+            return new AccuracySummaryResponse(DAYS, totals.picks(), null, List.of(), page.items(), null, null, totals.evaluated(), resultAccuracy, null, null,
                 page.nextCursor());
         }
 
-        List<Market> byPicks = report.markets().stream().sorted(Comparator.comparingInt(Market::picks).reversed()).toList();
-        List<SummaryMarket> markets = byPicks.stream()
+        List<AccuracyMarket> byPicks = report.markets().stream().sorted(Comparator.comparingInt(AccuracyMarket::picks).reversed()).toList();
+        List<AccuracySummaryMarket> markets = byPicks.stream()
             .filter(m -> m.hitRate() != null)
             .limit(MARKET_COUNT)
-            .map(m -> new SummaryMarket(m.market(), m.label(), m.picks(), m.hitRate()))
+            .map(m -> new AccuracySummaryMarket(m.market(), m.label(), m.picks(), m.hitRate()))
             .toList();
 
-        return new Summary(DAYS, totals.picks(), totals.pickHitRate(), markets, page.items(), trend(report), calibration(report), totals.evaluated(),
+        return new AccuracySummaryResponse(DAYS, totals.picks(), totals.pickHitRate(), markets, page.items(), trend(report), calibration(report), totals.evaluated(),
             resultAccuracy, report.calibration().stream().filter(b -> b.picks() > 0).toList(), byPicks.stream().filter(m -> m.picks() > 0).toList(),
             page.nextCursor());
     }
@@ -130,8 +87,8 @@ public final class AccuracySummaries {
      * @param size Sayfadaki maç sayısı (üyede RECENT_COUNT, misafirde GUEST_RECENT_COUNT)
      * @return Sayfa
      */
-    public static RecentPage page(List<Match> recent, Cursor before, int size) {
-        List<Match> items = new ArrayList<>(recent.stream()
+    public static AccuracyRecentPageResponse page(List<AccuracyMatch> recent, Cursor before, int size) {
+        List<AccuracyMatch> items = new ArrayList<>(recent.stream()
             .filter(m -> before == null || m.kickoff().toInstant().isBefore(before.kickoff())
                 || (m.kickoff().toInstant().equals(before.kickoff()) && m.fixtureId() < before.fixtureId()))
             .limit(size + 1L)
@@ -141,14 +98,14 @@ public final class AccuracySummaries {
             items.remove(size);
         }
 
-        return new RecentPage(items, hasMore ? cursor(items.get(items.size() - 1)) : null);
+        return new AccuracyRecentPageResponse(items, hasMore ? cursor(items.get(items.size() - 1)) : null);
     }
 
     /**
      * @param match Maç satırı
      * @return İmleç ("1766340000000_1234")
      */
-    public static String cursor(Match match) {
+    public static String cursor(AccuracyMatch match) {
         return match.kickoff().toInstant().toEpochMilli() + "_" + match.fixtureId();
     }
 
@@ -175,19 +132,19 @@ public final class AccuracySummaries {
      * @param report Rapor
      * @return Günler (eskiden yeniye)
      */
-    public static List<Day> trend(Report report) {
-        Map<LocalDate, Day> byDate = (report.daily() == null ? List.<Day>of() : report.daily()).stream()
-            .collect(Collectors.toMap(Day::date, Function.identity()));
+    public static List<AccuracyDay> trend(AccuracyReportResponse report) {
+        Map<LocalDate, AccuracyDay> byDate = (report.daily() == null ? List.<AccuracyDay>of() : report.daily()).stream()
+            .collect(Collectors.toMap(AccuracyDay::date, Function.identity()));
 
         return IntStream.range(0, TREND_DAYS)
             .mapToObj(i -> report.to().plusDays(i - TREND_DAYS + 1L))
             .map(date -> {
-                Day day = byDate.get(date);
+                AccuracyDay day = byDate.get(date);
                 if (day == null) {
-                    return new Day(date, 0, 0, null);
+                    return new AccuracyDay(date, 0, 0, null);
                 }
 
-                return new Day(date, day.picks(), day.hits(), day.picks() >= MIN_DAY_PICKS ? day.hitRate() : null);
+                return new AccuracyDay(date, day.picks(), day.hits(), day.picks() >= MIN_DAY_PICKS ? day.hitRate() : null);
             })
             .toList();
     }
@@ -196,10 +153,10 @@ public final class AccuracySummaries {
      * @param report Rapor
      * @return En çok örneği olan %60 ve üzeri güven aralığı; yeterli örnek yoksa null
      */
-    public static Bucket calibration(Report report) {
+    public static AccuracyBucket calibration(AccuracyReportResponse report) {
         return report.calibration().stream()
             .filter(b -> b.from() >= 60 && b.picks() >= MIN_BUCKET_PICKS && b.hitRate() != null)
-            .max(Comparator.comparingInt(Bucket::picks).thenComparing(Comparator.comparingInt(Bucket::from).reversed()))
+            .max(Comparator.comparingInt(AccuracyBucket::picks).thenComparing(Comparator.comparingInt(AccuracyBucket::from).reversed()))
             .orElse(null);
     }
 
@@ -209,7 +166,7 @@ public final class AccuracySummaries {
      * @param recent Son değerlendirilen maçlar (en yeni önce)
      * @return Maç; yoksa null
      */
-    public static Match showcaseCandidate(List<Match> recent) {
+    public static AccuracyMatch showcaseCandidate(List<AccuracyMatch> recent) {
         return recent.stream().filter(m -> m.picks() > 0).findFirst().orElse(null);
     }
 }

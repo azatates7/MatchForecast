@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.JobStatusResponse;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.quartz.Scheduler;
@@ -41,27 +43,6 @@ public class JobAdmin {
     private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
     private static final int RECENT_RUN_COUNT = 3;
     private static final int RECENT_PRE_MATCH_COUNT = 5;
-
-    /**
-     * V1'deki DailyForecastJobStatusResponse; alan adları ve sırası aynı.
-     *
-     * @param enabled V2'nin işleri açık mı
-     * @param times Çalışma saatleri (HH:mm)
-     * @param cron Saat listesine çevrilemeyen eski cron (v2'de her zaman null)
-     * @param timeZone Saat dilimi
-     * @param nextRun Sonraki çalışma
-     * @param scheduleUpdatedBy Saatleri en son değiştiren
-     * @param scheduleUpdatedAt Saatlerin en son değiştiği an
-     * @param running Süren çalışmanın ilerlemesi
-     * @param recentRuns Son çalışmalar
-     * @param preMatchEnabled Maç öncesi yenileme v2'de açık mı (JobsV2__PreMatch ve Forecast__PreMatchRefresh)
-     * @param preMatchMinutes Maç öncesi yenilemenin kaç dakika kala yapıldığı
-     * @param recentPreMatchRuns Maç öncesi yenilemenin son çalışmaları (v1 ve v2)
-     */
-    public record Status(boolean enabled, List<String> times, String cron, String timeZone, OffsetDateTime nextRun, String scheduleUpdatedBy,
-                         OffsetDateTime scheduleUpdatedAt, DailyForecastRunner.Progress running, List<JobRunStore.Run> recentRuns,
-                         boolean preMatchEnabled, int preMatchMinutes, List<JobRunStore.Run> recentPreMatchRuns) {
-    }
 
     private record SettingRow(String updatedBy, OffsetDateTime updatedAt) {
     }
@@ -120,7 +101,7 @@ public class JobAdmin {
     /**
      * @return Sekmedeki durum
      */
-    public Status status() {
+    public JobStatusResponse status() {
         List<LocalTime> scheduled = currentTimes();
         OffsetDateTime nextRun = null;
         if (enabled) {
@@ -134,7 +115,7 @@ public class JobAdmin {
 
         Optional<SettingRow> setting = timesSetting();
 
-        return new Status(enabled, scheduled.stream().map(HOUR_MINUTE::format).toList(), null, "Europe/Istanbul", nextRun,
+        return new JobStatusResponse(enabled, scheduled.stream().map(HOUR_MINUTE::format).toList(), null, "Europe/Istanbul", nextRun,
             setting.map(SettingRow::updatedBy).orElse(null), setting.map(SettingRow::updatedAt).orElse(null), runner.progress(),
             runs.recent(JobRunStore.DAILY_FORECASTS, RECENT_RUN_COUNT), preMatchEnabled, preMatchMinutes, runs.recent(PRE_MATCH, RECENT_PRE_MATCH_COUNT));
     }
@@ -151,12 +132,12 @@ public class JobAdmin {
         OffsetDateTime now = OffsetDateTime.now(clock);
         // Silinmiş satır varsa yeniden kullanılır (benzersiz indeks: ortam + proje + anahtar).
         jdbc.sql("""
-                INSERT INTO matchforecast.app_settings (key, value, description, target_project, environment, is_encrypted, is_deleted, status, created_at, created_by)
-                VALUES (:key, :value, :description, :targetProject, :environment, FALSE, FALSE, 0, :now, :by)
+                INSERT INTO matchforecast.app_settings (id, key, value, description, target_project, environment, is_encrypted, is_deleted, status, created_at, created_by)
+                VALUES (:id, :key, :value, :description, :targetProject, :environment, FALSE, FALSE, 0, :now, :by)
                 ON CONFLICT (environment, target_project, key) DO UPDATE SET value = EXCLUDED.value, is_encrypted = FALSE, is_deleted = FALSE,
                     updated_at = :now, updated_by = :by
                 """)
-            .param("key", TIMES_SETTING_KEY).param("value", format(newTimes))
+            .param("id", UUID.randomUUID()).param("key", TIMES_SETTING_KEY).param("value", format(newTimes))
             .param("description", "Gece maç analizinin her gün çalışma saatleri (admin paneli => Zamanlanmış işler).")
             .param("targetProject", TARGET_PROJECT).param("environment", environmentName)
             .param("now", now).param("by", updatedBy == null || updatedBy.isBlank() ? "System" : updatedBy)

@@ -14,9 +14,10 @@ import com.matchforecast.backendv2.admin.AdminResult;
 import com.matchforecast.backendv2.admin.GroupAdmin;
 import com.matchforecast.backendv2.admin.PermissionAdmin;
 import com.matchforecast.backendv2.admin.RoleAdmin;
-import com.matchforecast.backendv2.web.GroupsController.GroupRequest;
-import com.matchforecast.backendv2.web.PermissionsController.PermissionRequest;
-import com.matchforecast.backendv2.web.RolesController.RoleRequest;
+import com.matchforecast.backendv2.models.request.admin.GroupRequest;
+import com.matchforecast.backendv2.models.request.admin.GroupUsersRequest;
+import com.matchforecast.backendv2.models.request.admin.PermissionRequest;
+import com.matchforecast.backendv2.models.request.admin.RoleRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -80,7 +81,7 @@ class AccessControllersTest {
         when(groupAdmin.delete(3, 1)).thenReturn(AdminResult.badRequest("Sistemde en az bir aktif Admin kalmalı."));
 
         assertThat(groups.delete(3, jwt("groups.manage")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(groups.setUsers(3, new GroupsController.GroupUsersRequest(null), jwt("groups.manage")).getStatusCode())
+        assertThat(groups.setUsers(3, new GroupUsersRequest(null), jwt("groups.manage")).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 

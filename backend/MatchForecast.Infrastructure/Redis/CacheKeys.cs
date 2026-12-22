@@ -7,6 +7,8 @@ namespace MatchForecast.Infrastructure.Redis;
  *
  * SÜRÜM KURALI (önbellekteki veri): saklanan türün biçimi ya da anlamı değişirse (alan eklendi / çıkarıldı, sıralama veya hesap değişti) ilgili sürüm burada bir artırılır. Eski kayıtlar okunmaz, süreleri dolunca kendiliğinden silinir; deploy sonrası önbelleği elle temizlemek gerekmez. Sürümün yanına neyin değiştiğini yazın. Yalnızca sona eklenen isteğe bağlı (null olabilen) alan eski kaydı bozmaz ama yeni alan o kayıtta boş kalır; dolu gelmesi gerekiyorsa yine artırın.
  *
+ * V2 (Java) bu anahtarların bir kısmını ortak kullanır (backendv2: V1Keys.java); birinin adı ya da sürümü değişirse orada da değiştirin (V1KeysTest karşılaştırır).
+ *
  * Durum anahtarları (iş kilitleri, kota, DLQ işaretleri) veri değil, sürümlenmez; adlarını değiştirmek çalışan iş / kilit bilgisini kaybettirir.
  */
 public static class CacheKeys

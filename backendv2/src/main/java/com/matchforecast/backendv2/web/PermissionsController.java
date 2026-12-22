@@ -11,6 +11,7 @@ import java.net.URI;
 import java.util.regex.Pattern;
 
 import com.matchforecast.backendv2.admin.PermissionAdmin;
+import com.matchforecast.backendv2.models.request.admin.PermissionRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,17 +44,6 @@ public class PermissionsController {
      */
     public PermissionsController(PermissionAdmin permissions) {
         this.permissions = permissions;
-    }
-
-    /**
-     * Yeni yetki; v1'deki CreatePermissionRequest. Güncellemede (UpdatePermissionRequest) key null ise anahtar değişmez.
-     *
-     * @param key Anahtar ("alan.işlem", en fazla 100)
-     * @param name Ad (en fazla 100)
-     * @param nameEn İngilizce ad (en fazla 100)
-     * @param description Açıklama (en fazla 500)
-     */
-    public record PermissionRequest(String key, String name, String nameEn, String description) {
     }
 
     /**

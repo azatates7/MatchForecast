@@ -11,17 +11,17 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.forecasts.FeaturedOutcomes.FeaturedOutcome;
-import com.matchforecast.backendv2.forecasts.FeaturedOutcomes.FeaturedPick;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -39,13 +39,11 @@ class FeaturedOutcomesTest {
     private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
     private final FeaturedOutcomes featured = new FeaturedOutcomes(redis, JsonMapper.builder().build(), overrides, "MatchForecast:");
 
-    private static Map<String, Object> forecast(String country, String league, Integer interest, String broadcast) {
-        Map<String, Object> absences = new HashMap<>();
-        absences.put("globalInterest", interest);
-        absences.put("broadcast", broadcast);
-
-        return Map.of("match", Map.of("country", country, "league", league), "outcomes", Map.of("home", 48, "draw", 27, "away", 25),
-            "absences", absences);
+    private static ForecastResult forecast(String country, String league, Integer interest, String broadcast, String rest) {
+        return ForecastSamples.read("""
+            {"match":{"country":"%s","league":"%s"},"outcomes":{"home":48,"draw":27,"away":25,"likelyScores":[]},
+             "absences":{"globalInterest":%s,"broadcast":%s}%s}
+            """.formatted(country, league, interest, broadcast == null ? null : '"' + broadcast + '"', rest));
     }
 
     @Test
@@ -78,36 +76,36 @@ class FeaturedOutcomesTest {
         when(overrides.broadcasts()).thenReturn(Map.of(2, "trt spor"));
 
         List<FeaturedOutcome> outcomes = featured.forPicked(List.of(1, 2, 3), Set.of(2),
-            id -> id == 2 ? Optional.of(forecast("England", "Premier League", 85, "S Sport")) : Optional.empty());
+            id -> id == 2 ? Optional.of(forecast("England", "Premier League", 85, "S Sport", "")) : Optional.empty());
 
         // 2 popüler takımın maçı: önce; elle girilen kanal araştırmanınkinin yerine geçer. 3'ün tahmini yok: kart yok.
         assertThat(outcomes).containsExactly(
             new FeaturedOutcome(2, 48, 27, 25, "TRT Spor", 185, true, false, null, null),
-            new FeaturedOutcome(1, 50, 30, 20, "beIN SPORTS 2", 120, false, true, new FeaturedPick(new Text("MS 1", "Home win"), 61), "2-1"));
+            new FeaturedOutcome(1, 50, 30, 20, "beIN SPORTS 2", 120, false, true, new FeaturedPick(new LocalizedText("MS 1", "Home win"), 61), "2-1"));
         verify(values).set(eq("MatchForecast:featured:v1:2"), anyString(), eq(Duration.ofHours(12)));
         verify(values, never()).set(eq("MatchForecast:featured:v1:3"), anyString(), eq(Duration.ofHours(12)));
     }
 
     @Test
     void forecastWithoutOutcomesHasNoCard() {
-        assertThat(FeaturedOutcomes.fromStored(7, Map.of("match", Map.of()))).isEmpty();
+        assertThat(FeaturedOutcomes.fromStored(7, ForecastSamples.read("{\"match\":{}}"))).isEmpty();
     }
 
     @Test
     void cardCarriesTopPickLikelyScoreAndLineups() {
-        Map<String, Object> forecast = new HashMap<>(Map.of("match", Map.of("country", "Italy", "league", "Serie A"),
-            "outcomes", Map.of("home", 50, "draw", 28, "away", 22, "likelyScores", List.of(Map.of("home", 2, "away", 1, "probability", 11))),
-            "predictions", List.of(Map.of("label", Map.of("tr", "2,5 gol üstü", "en", "Over 2.5 goals"), "confidence", 72)),
-            "lineups", List.of(Map.of("kind", "Official"))));
+        ForecastResult forecast = ForecastSamples.read("""
+            {"match":{"country":"Italy","league":"Serie A"},
+             "outcomes":{"home":50,"draw":28,"away":22,"likelyScores":[{"home":2,"away":1,"percent":11}]},
+             "predictions":[{"label":{"tr":"2,5 gol üstü","en":"Over 2.5 goals"},"confidence":72}],"lineups":[{"kind":"Official"}]}
+            """);
 
         FeaturedOutcome outcome = FeaturedOutcomes.fromStored(7, forecast).orElseThrow();
-        forecast.put("lineupsAfterForecast", true);
 
-        assertThat(outcome.topPick()).isEqualTo(new FeaturedPick(new Text("2,5 gol üstü", "Over 2.5 goals"), 72));
+        assertThat(outcome.topPick()).isEqualTo(new FeaturedPick(new LocalizedText("2,5 gol üstü", "Over 2.5 goals"), 72));
         assertThat(outcome.likelyScore()).isEqualTo("2-1");
         assertThat(outcome.withLineups()).isTrue();
         // 11'ler tahminden sonra geldiyse tahmin onlarla üretilmemiştir.
-        assertThat(FeaturedOutcomes.fromStored(7, forecast).orElseThrow().withLineups()).isFalse();
+        assertThat(FeaturedOutcomes.fromStored(7, forecast.withLineups(forecast.lineups(), true)).orElseThrow().withLineups()).isFalse();
     }
 
     /**
@@ -119,15 +117,15 @@ class FeaturedOutcomesTest {
         when(values.multiGet(anyList())).thenReturn(
             Arrays.asList("{\"FixtureId\":1,\"Home\":50,\"Draw\":30,\"Away\":20,\"Importance\":120,\"Popular\":false}"));
         when(overrides.broadcasts()).thenReturn(Map.of());
-        Map<String, Object> forecast = new HashMap<>(forecast("Italy", "Serie A", 20, null));
-        forecast.put("predictions", List.of(Map.of("label", Map.of("tr", "MS 1", "en", "Home win"), "confidence", 61)));
+        ForecastResult forecast = forecast("Italy", "Serie A", 20, null,
+            ",\"predictions\":[{\"label\":{\"tr\":\"MS 1\",\"en\":\"Home win\"},\"confidence\":61}]");
 
         List<FeaturedOutcome> refreshed = featured.forPicked(List.of(1), Set.of(), id -> Optional.of(forecast));
 
         ArgumentCaptor<String> written = ArgumentCaptor.forClass(String.class);
         verify(values).set(eq("MatchForecast:featured:v1:1"), written.capture(), eq(Duration.ofHours(12)));
         assertThat(refreshed).singleElement().extracting(FeaturedOutcome::home, FeaturedOutcome::topPick)
-            .containsExactly(48, new FeaturedPick(new Text("MS 1", "Home win"), 61));
+            .containsExactly(48, new FeaturedPick(new LocalizedText("MS 1", "Home win"), 61));
         when(values.multiGet(anyList())).thenReturn(List.of(written.getValue()));
         assertThat(featured.forPicked(List.of(1), Set.of(), id -> Optional.empty())).isEqualTo(refreshed);
     }

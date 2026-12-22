@@ -11,10 +11,10 @@ import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
 import com.matchforecast.backendv2.forecasts.engine.LeagueStrength;
 import com.matchforecast.backendv2.forecasts.engine.SeasonRatings;
 import com.matchforecast.backendv2.matches.FixtureStats;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDataParsers;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
 
 /**

@@ -9,13 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.WeatherProperties;
-import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.geo.CityDistances.GeoPoint;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.geo.CityDistances;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchWeather;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;

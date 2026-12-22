@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.List;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.quartz.DisallowConcurrentExecution;
@@ -111,7 +112,7 @@ public class DailyForecastCatchUp implements ApplicationRunner {
                     return;
                 }
 
-                List<JobRunStore.Run> recent = runs.recent(JobRunStore.DAILY_FORECASTS, 1);
+                List<JobRun> recent = runs.recent(JobRunStore.DAILY_FORECASTS, 1);
                 OffsetDateTime latest = recent.isEmpty() ? null : recent.get(0).startedAt();
                 OffsetDateTime missed = missedRun(admin.currentTimes(), OffsetDateTime.now(clock), latest);
                 if (missed == null) {

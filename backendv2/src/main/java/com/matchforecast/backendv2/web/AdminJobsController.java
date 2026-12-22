@@ -10,6 +10,9 @@ import com.matchforecast.backendv2.jobs.HalfTimeAnalysis;
 import com.matchforecast.backendv2.jobs.JobAdmin;
 import com.matchforecast.backendv2.jobs.JobRunStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.request.admin.PopularTeamRequest;
+import com.matchforecast.backendv2.models.request.admin.UpdateJobScheduleRequest;
+import com.matchforecast.backendv2.models.response.admin.PopularTeamResponse;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -179,7 +182,7 @@ public class AdminJobsController {
             return problem(HttpStatus.BAD_REQUEST, Lang.t("Takım adı boş olamaz.", "Team name cannot be empty."));
         }
 
-        JobRunStore.PopularTeam team = new JobRunStore.PopularTeam(request.teamId(), name,
+        PopularTeamResponse team = new PopularTeamResponse(request.teamId(), name,
             OffsetDateTime.now(MatchProvider.ISTANBUL).withNano(0), jwt.getClaimAsString(V1JwtClaims.NAME));
         if (!runs.addPopularTeam(team)) {
             return problem(HttpStatus.CONFLICT, Lang.t(request.teamId() + " numaralı takım zaten listede.", "Team " + request.teamId() + " is already in the list."));
@@ -224,22 +227,5 @@ public class AdminJobsController {
 
     private static ResponseEntity<?> problem(HttpStatus status, String detail) {
         return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
-    }
-
-    /**
-     * V1'deki UpdateJobScheduleRequest.
-     *
-     * @param times Saatler ("00:15")
-     */
-    public record UpdateJobScheduleRequest(List<String> times) {
-    }
-
-    /**
-     * V1'deki PopularTeamRequest.
-     *
-     * @param teamId API-Football takım numarası
-     * @param name Takım adı
-     */
-    public record PopularTeamRequest(int teamId, String name) {
     }
 }

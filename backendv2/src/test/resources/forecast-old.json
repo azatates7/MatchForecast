@@ -1,0 +1,121 @@
+{
+  "match": {
+    "id": 7,
+    "kickoff": "2026-12-22T20:00:00+03:00",
+    "league": "Süper Lig",
+    "country": "Turkey",
+    "homeTeam": "Galatasaray",
+    "awayTeam": "Fenerbahçe",
+    "status": "NS",
+    "homeTeamId": 1,
+    "awayTeamId": 2
+  },
+  "summary": {
+    "tr": "Dengeli maç.",
+    "en": "Balanced match."
+  },
+  "outcomes": {
+    "home": 48,
+    "draw": 27,
+    "away": 25
+  },
+  "stats": [
+    {
+      "metric": "TotalGoals",
+      "label": {
+        "tr": "Toplam gol",
+        "en": "Total goals"
+      },
+      "expected": 2.65,
+      "rangeMin": 1,
+      "rangeMax": 4,
+      "lines": [
+        {
+          "line": 2.5,
+          "over": 54,
+          "under": 46
+        }
+      ],
+      "reasoning": {
+        "tr": "Hücum",
+        "en": "Attack"
+      }
+    },
+    {
+      "metric": "Corners",
+      "label": {
+        "tr": "Korner",
+        "en": "Corners"
+      },
+      "expected": 10.2,
+      "rangeMin": 7,
+      "rangeMax": 13,
+      "lines": [
+        {
+          "line": 9.5,
+          "over": 56,
+          "under": 44
+        }
+      ],
+      "reasoning": {
+        "tr": "Kanat",
+        "en": "Wings"
+      }
+    }
+  ],
+  "predictions": [
+    {
+      "rank": 1,
+      "label": {
+        "tr": "1,5 gol üstü",
+        "en": "Over 1.5 goals"
+      },
+      "market": "Goals Over/Under",
+      "selection": "Over 1.5",
+      "confidence": 74,
+      "reasoning": {
+        "tr": "Gol",
+        "en": "Goals"
+      }
+    }
+  ],
+  "generatedAt": "2026-12-22T09:00:00.1234567+03:00",
+  "absences": {
+    "state": "Ready",
+    "players": [
+      {
+        "team": "Galatasaray",
+        "player": "Mauro Icardi",
+        "status": "Doubtful",
+        "reason": {
+          "tr": "Diz",
+          "en": "Knee"
+        }
+      },
+      {
+        "team": "Galatasaray",
+        "player": "Okan Kaya",
+        "status": "Doubtful",
+        "reason": {
+          "tr": "Hasta",
+          "en": "Ill"
+        }
+      }
+    ],
+    "sources": [],
+    "form": [
+      {
+        "team": "Galatasaray",
+        "last5": "WWDWL",
+        "keyPlayers": [
+          {
+            "playerId": 50,
+            "name": "Mauro Icardi",
+            "goals": 9
+          }
+        ]
+      }
+    ]
+  },
+  "eskiAlan": "artık yok"
+}

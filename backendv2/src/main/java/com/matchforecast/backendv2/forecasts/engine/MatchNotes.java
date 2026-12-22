@@ -11,11 +11,11 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
 import com.matchforecast.backendv2.matches.Coaches.CoachRecord;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 
 /**
  * Küçük etkiler: yeni teknik direktör, maç yoğunluğu, seyahat ve penaltıcı; v1'deki MatchNotes ile aynı satırlar. İsteme "Ek bilgiler" olarak girer.

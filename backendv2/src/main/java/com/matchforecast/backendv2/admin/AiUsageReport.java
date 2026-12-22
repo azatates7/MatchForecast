@@ -13,8 +13,17 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.matchforecast.backendv2.admin.AiUsageRuns.Row;
-import com.matchforecast.backendv2.admin.AiUsageRuns.RunView;
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.AiUsageDaily;
+import com.matchforecast.backendv2.models.response.admin.AiUsageReportResponse;
+import com.matchforecast.backendv2.models.response.admin.AiUsageSearchMonth;
+import com.matchforecast.backendv2.models.response.admin.AiUsageTotals;
+import com.matchforecast.backendv2.models.response.admin.ApiFootballEndpoint;
+import com.matchforecast.backendv2.models.response.admin.ApiFootballQuota;
+import com.matchforecast.backendv2.models.response.admin.ApiFootballRequestDay;
+import com.matchforecast.backendv2.models.response.admin.ApiFootballRequestEntry;
+import com.matchforecast.backendv2.models.response.admin.ApiFootballRequests;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,109 +56,6 @@ public class AiUsageReport {
     private final int freeSearchesPerMonth;
 
     /**
-     * @param from Dönemin ilk günü
-     * @param to Dönemin son günü (bugün)
-     * @param totals Dönem toplamları
-     * @param daily Güne, türe, sağlayıcıya ve modele göre (yeniden eskiye)
-     * @param searchMonth Bu ayın arama sayacı
-     * @param apiFootball API-Football kotası; henüz istek yapılmadıysa null
-     * @param apiFootballRequests API-Football istek özeti
-     * @param runs Zaman aralıklı çalışmalar (en yeni önce)
-     */
-    public record Report(LocalDate from, LocalDate to, Totals totals, List<Daily> daily, SearchMonth searchMonth, Quota apiFootball,
-                         Requests apiFootballRequests, List<RunView> runs) {
-    }
-
-    /**
-     * @param calls Çağrı
-     * @param failures Başarısız
-     * @param inputTokens Girdi token
-     * @param outputTokens Çıktı token
-     * @param estimatedCostUsd Tahmini maliyet
-     * @param averageDurationMs Ortalama süre
-     * @param searchQueries Arama sorgusu
-     */
-    public record Totals(int calls, int failures, long inputTokens, long outputTokens, BigDecimal estimatedCostUsd, int averageDurationMs,
-                         int searchQueries) {
-    }
-
-    /**
-     * @param date Gün
-     * @param purpose Tür
-     * @param provider Sağlayıcı
-     * @param model Model
-     * @param calls Çağrı
-     * @param failures Başarısız
-     * @param inputTokens Girdi token
-     * @param outputTokens Çıktı token
-     * @param searchQueries Arama sorgusu
-     * @param estimatedCostUsd Tahmini maliyet
-     */
-    public record Daily(LocalDate date, String purpose, String provider, String model, int calls, int failures, long inputTokens, long outputTokens,
-                        int searchQueries, BigDecimal estimatedCostUsd) {
-    }
-
-    /**
-     * Bu ayın (seçilen dönemden bağımsız) Google araması sayacı.
-     *
-     * @param used Kullanılan
-     * @param limit Absences__MonthlySearchLimit (0 = sınırsız)
-     * @param freeQuota Absences__FreeSearchesPerMonth (ücretsiz kota)
-     */
-    public record SearchMonth(int used, int limit, int freeQuota) {
-    }
-
-    /**
-     * @param limit Günlük istek hakkı
-     * @param remaining Kalan
-     * @param updatedAt Son okunduğu an
-     */
-    public record Quota(int limit, int remaining, OffsetDateTime updatedAt) {
-    }
-
-    /**
-     * @param requests İstek
-     * @param failures Başarısız
-     * @param averageDurationMs Ortalama süre
-     * @param endpoints Uç noktaya göre (çoktan aza)
-     * @param daily Güne göre (yeniden eskiye)
-     * @param recent Son istekler (en çok 50)
-     */
-    public record Requests(int requests, int failures, int averageDurationMs, List<Endpoint> endpoints, List<RequestDay> daily, List<Request> recent) {
-    }
-
-    /**
-     * @param endpoint Uç nokta
-     * @param requests İstek
-     * @param failures Başarısız
-     * @param averageDurationMs Ortalama süre
-     */
-    public record Endpoint(String endpoint, int requests, int failures, int averageDurationMs) {
-    }
-
-    /**
-     * @param date Gün
-     * @param requests İstek
-     * @param failures Başarısız
-     */
-    public record RequestDay(LocalDate date, int requests, int failures) {
-    }
-
-    /**
-     * @param at Zaman
-     * @param endpoint Uç nokta
-     * @param query Sorgu
-     * @param statusCode HTTP kodu
-     * @param success Başarılı mı
-     * @param error Hata
-     * @param durationMs Süre
-     * @param remaining İstekten sonra kalan kota
-     */
-    public record Request(OffsetDateTime at, String endpoint, String query, int statusCode, boolean success, String error, int durationMs,
-                          Integer remaining) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      * @param redis Spring'in string Redis istemcisi (API-Football kotası, v1 ile ortak kayıt)
      * @param json JSON eşleyici
@@ -166,7 +72,7 @@ public class AiUsageReport {
         this.redis = redis;
         this.json = json;
         this.clock = clock;
-        this.quotaKey = redisInstanceName + "apifootball:quota";
+        this.quotaKey = redisInstanceName + V1Keys.API_FOOTBALL_QUOTA;
         this.monthlySearchLimit = monthlySearchLimit;
         this.freeSearchesPerMonth = freeSearchesPerMonth;
     }
@@ -175,7 +81,7 @@ public class AiUsageReport {
      * @param days Son kaç gün (bugün dahil); 1–90 arasına sıkıştırılır
      * @return Rapor
      */
-    public Report build(int days) {
+    public AiUsageReportResponse build(int days) {
         int clamped = Math.max(1, Math.min(MAX_DAYS, days));
         LocalDate to = LocalDate.now(clock.withZone(MatchProvider.ISTANBUL));
         LocalDate from = to.minusDays(clamped - 1L);
@@ -200,8 +106,8 @@ public class AiUsageReport {
             .query(Integer.class)
             .single();
 
-        return new Report(from, to, totals(rows), daily(rows),
-            new SearchMonth(monthSearches, Math.max(0, monthlySearchLimit), Math.max(0, freeSearchesPerMonth)),
+        return new AiUsageReportResponse(from, to, totals(rows), daily(rows),
+            new AiUsageSearchMonth(monthSearches, Math.max(0, monthlySearchLimit), Math.max(0, freeSearchesPerMonth)),
             quota(), requests(fromTime), AiUsageRuns.build(rows, RUN_GAP, MAX_RUNS));
     }
 
@@ -209,8 +115,8 @@ public class AiUsageReport {
      * @param rows Dönemin çağrıları
      * @return Toplamlar (ortalama süre tam sayıya kesilir, v1'deki (int)Average)
      */
-    static Totals totals(List<Row> rows) {
-        return new Totals(rows.size(), (int) rows.stream().filter(r -> !r.success()).count(), sumTokens(rows, true), sumTokens(rows, false),
+    static AiUsageTotals totals(List<Row> rows) {
+        return new AiUsageTotals(rows.size(), (int) rows.stream().filter(r -> !r.success()).count(), sumTokens(rows, true), sumTokens(rows, false),
             cost(rows), rows.isEmpty() ? 0 : (int) rows.stream().mapToInt(Row::durationMs).average().orElse(0),
             rows.stream().mapToInt(Row::searchQueries).sum());
     }
@@ -219,7 +125,7 @@ public class AiUsageReport {
      * @param rows Dönemin çağrıları
      * @return Güne, türe, sağlayıcıya ve modele göre toplamlar; gün yeniden eskiye, sonra tür / sağlayıcı / model
      */
-    static List<Daily> daily(List<Row> rows) {
+    static List<AiUsageDaily> daily(List<Row> rows) {
         Map<List<Object>, List<Row>> groups = new LinkedHashMap<>();
         rows.forEach(row -> groups.computeIfAbsent(List.of(row.createdAt().toLocalDate(), row.purpose(), row.provider(), row.model()),
             key -> new ArrayList<>()).add(row));
@@ -228,19 +134,19 @@ public class AiUsageReport {
             .map(group -> {
                 Row first = group.get(0);
 
-                return new Daily(first.createdAt().toLocalDate(), first.purpose(), first.provider(), first.model(), group.size(),
+                return new AiUsageDaily(first.createdAt().toLocalDate(), first.purpose(), first.provider(), first.model(), group.size(),
                     (int) group.stream().filter(r -> !r.success()).count(), sumTokens(group, true), sumTokens(group, false),
                     group.stream().mapToInt(Row::searchQueries).sum(), cost(group));
             })
-            .sorted(Comparator.comparing(Daily::date).reversed().thenComparing(Daily::purpose).thenComparing(Daily::provider)
-                .thenComparing(Daily::model))
+            .sorted(Comparator.comparing(AiUsageDaily::date).reversed().thenComparing(AiUsageDaily::purpose).thenComparing(AiUsageDaily::provider)
+                .thenComparing(AiUsageDaily::model))
             .toList();
     }
 
     /**
      * @return API-Football kotası (v1 ve v2'nin ortak kaydı, PascalCase); yoksa ya da okunamazsa null
      */
-    private Quota quota() {
+    private ApiFootballQuota quota() {
         try {
             String text = redis.opsForValue().get(quotaKey);
             if (text == null) {
@@ -249,7 +155,7 @@ public class AiUsageReport {
 
             Map<?, ?> map = json.readValue(text, Map.class);
 
-            return new Quota(((Number) map.get("Limit")).intValue(), ((Number) map.get("Remaining")).intValue(),
+            return new ApiFootballQuota(((Number) map.get("Limit")).intValue(), ((Number) map.get("Remaining")).intValue(),
                 OffsetDateTime.parse(Objects.toString(map.get("UpdatedAt"))));
         } catch (RuntimeException ex) {
             LOG.warn("API-Football quota could not be read: " + ex.getMessage());
@@ -264,17 +170,17 @@ public class AiUsageReport {
      * @param fromTime Dönemin başı
      * @return Özet
      */
-    private Requests requests(OffsetDateTime fromTime) {
-        List<Endpoint> endpoints = jdbc.sql("""
+    private ApiFootballRequests requests(OffsetDateTime fromTime) {
+        List<ApiFootballEndpoint> endpoints = jdbc.sql("""
                 select endpoint, count(*) as requests, count(*) filter (where not success) as failures, avg(duration_ms) as duration
                 from matchforecast.api_football_requests where created_at >= :from group by endpoint
                 """)
             .param("from", fromTime)
-            .query((rs, row) -> new Endpoint(rs.getString("endpoint"), rs.getInt("requests"), rs.getInt("failures"),
+            .query((rs, row) -> new ApiFootballEndpoint(rs.getString("endpoint"), rs.getInt("requests"), rs.getInt("failures"),
                 (int) Math.rint(rs.getDouble("duration"))))
             .list()
             .stream()
-            .sorted(Comparator.comparingInt(Endpoint::requests).reversed().thenComparing(Endpoint::endpoint))
+            .sorted(Comparator.comparingInt(ApiFootballEndpoint::requests).reversed().thenComparing(ApiFootballEndpoint::endpoint))
             .toList();
 
         Map<LocalDate, int[]> days = new LinkedHashMap<>();
@@ -289,26 +195,26 @@ public class AiUsageReport {
                     counts[1]++;
                 }
             });
-        List<RequestDay> daily = days.entrySet().stream()
-            .map(e -> new RequestDay(e.getKey(), e.getValue()[0], e.getValue()[1]))
-            .sorted(Comparator.comparing(RequestDay::date).reversed())
+        List<ApiFootballRequestDay> daily = days.entrySet().stream()
+            .map(e -> new ApiFootballRequestDay(e.getKey(), e.getValue()[0], e.getValue()[1]))
+            .sorted(Comparator.comparing(ApiFootballRequestDay::date).reversed())
             .toList();
 
-        List<Request> recent = jdbc.sql("""
+        List<ApiFootballRequestEntry> recent = jdbc.sql("""
                 select created_at, endpoint, query, status_code, success, error, duration_ms, remaining
                 from matchforecast.api_football_requests where created_at >= :from order by id desc limit
                 """ + RECENT_REQUESTS)
             .param("from", fromTime)
-            .query((rs, row) -> new Request(rs.getObject("created_at", OffsetDateTime.class).atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
+            .query((rs, row) -> new ApiFootballRequestEntry(rs.getObject("created_at", OffsetDateTime.class).atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
                 rs.getString("endpoint"), rs.getString("query"), rs.getInt("status_code"), rs.getBoolean("success"), rs.getString("error"),
                 rs.getInt("duration_ms"), (Integer) rs.getObject("remaining")))
             .list();
 
-        int requests = endpoints.stream().mapToInt(Endpoint::requests).sum();
+        int requests = endpoints.stream().mapToInt(ApiFootballEndpoint::requests).sum();
         int average = requests == 0 ? 0
             : (int) Math.rint(endpoints.stream().mapToDouble(e -> (double) e.averageDurationMs() * e.requests()).sum() / requests);
 
-        return new Requests(requests, endpoints.stream().mapToInt(Endpoint::failures).sum(), average, endpoints, daily, recent);
+        return new ApiFootballRequests(requests, endpoints.stream().mapToInt(ApiFootballEndpoint::failures).sum(), average, endpoints, daily, recent);
     }
 
     private static long sumTokens(List<Row> rows, boolean input) {

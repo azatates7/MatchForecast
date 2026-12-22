@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.RecentForms.TeamRecentForm;
+import com.matchforecast.backendv2.models.common.match.TeamRecentForm;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import org.junit.jupiter.api.Test;
 
 /**

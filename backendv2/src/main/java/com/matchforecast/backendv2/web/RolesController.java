@@ -8,10 +8,11 @@ import static com.matchforecast.backendv2.web.AdminResponses.required;
 import static com.matchforecast.backendv2.web.AdminResponses.toResponse;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Objects;
 
 import com.matchforecast.backendv2.admin.RoleAdmin;
+import com.matchforecast.backendv2.models.request.admin.RolePermissionsRequest;
+import com.matchforecast.backendv2.models.request.admin.RoleRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,19 +46,6 @@ public class RolesController {
      */
     public RolesController(RoleAdmin roles) {
         this.roles = roles;
-    }
-
-    /**
-     * @param name Ad (en fazla 50)
-     * @param description Açıklama (en fazla 250)
-     */
-    public record RoleRequest(String name, String description) {
-    }
-
-    /**
-     * @param permissionIds Yetkilerin tamamı; boş liste tüm yetkileri kaldırır
-     */
-    public record RolePermissionsRequest(List<Integer> permissionIds) {
     }
 
     /**

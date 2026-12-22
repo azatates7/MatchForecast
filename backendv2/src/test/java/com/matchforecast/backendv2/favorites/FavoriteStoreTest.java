@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.matchforecast.backendv2.models.response.account.PendingFavoriteResponse;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -23,11 +24,11 @@ class FavoriteStoreTest {
 
     @Test
     void onlyFavoritesWithAPendingNotificationAreListed() {
-        List<FavoriteStore.PendingFavorite> rows = List.of(
-            new FavoriteStore.PendingFavorite(1, "A", "B", KICKOFF, FavoriteStore.SENT, FavoriteStore.PENDING),
-            new FavoriteStore.PendingFavorite(2, "C", "D", KICKOFF, FavoriteStore.OFF, FavoriteStore.SENT),
-            new FavoriteStore.PendingFavorite(3, "E", "F", KICKOFF, FavoriteStore.PENDING, FavoriteStore.OFF));
+        List<PendingFavoriteResponse> rows = List.of(
+            new PendingFavoriteResponse(1, "A", "B", KICKOFF, FavoriteStore.SENT, FavoriteStore.PENDING),
+            new PendingFavoriteResponse(2, "C", "D", KICKOFF, FavoriteStore.OFF, FavoriteStore.SENT),
+            new PendingFavoriteResponse(3, "E", "F", KICKOFF, FavoriteStore.PENDING, FavoriteStore.OFF));
 
-        assertThat(FavoriteStore.pending(rows)).extracting(FavoriteStore.PendingFavorite::fixtureId).containsExactly(1, 3);
+        assertThat(FavoriteStore.pending(rows)).extracting(PendingFavoriteResponse::fixtureId).containsExactly(1, 3);
     }
 }

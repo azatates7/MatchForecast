@@ -6,12 +6,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.SquadMatcher;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 
 /**
  * API-Football'un maça özel eksik listesi Gemini aramasını tamamlar; v1'deki ApiFootballInjuries ile aynı kurallar.
@@ -93,19 +93,19 @@ final class ApiFootballInjuries {
         String reason = injury.reason() == null ? "" : injury.reason();
         String lower = reason.toLowerCase(Locale.ROOT);
         String status = TeamAbsence.SUSPENDED;
-        Text text;
+        LocalizedText text;
         if (FixtureInjury.QUESTIONABLE.equalsIgnoreCase(injury.type())) {
             status = TeamAbsence.DOUBTFUL;
-            text = Text.of("Şüpheli", reason.isEmpty() ? "Doubtful" : reason);
+            text = LocalizedText.of("Şüpheli", reason.isEmpty() ? "Doubtful" : reason);
         } else if (lower.contains("yellow")) {
-            text = Text.of("Sarı kart cezası", "Yellow card suspension");
+            text = LocalizedText.of("Sarı kart cezası", "Yellow card suspension");
         } else if (lower.contains("red card")) {
-            text = Text.of("Kırmızı kart cezası", "Red card suspension");
+            text = LocalizedText.of("Kırmızı kart cezası", "Red card suspension");
         } else if (lower.contains("suspend")) {
-            text = Text.of("Cezalı", "Suspended");
+            text = LocalizedText.of("Cezalı", "Suspended");
         } else {
             status = TeamAbsence.INJURED;
-            text = Text.of(injuryTr(lower), reason.isEmpty() ? "Injured" : reason);
+            text = LocalizedText.of(injuryTr(lower), reason.isEmpty() ? "Injured" : reason);
         }
 
         return new TeamAbsence(team, injury.player(), status, text, null, null, null, null);

@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.UserResponse;
 import com.matchforecast.backendv2.security.IdentityPasswordHasher;
 import com.matchforecast.backendv2.web.Lang;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,28 +42,6 @@ public class UserAdmin {
     private final IdentityPasswordHasher hasher = new IdentityPasswordHasher();
 
     /**
-     * Kullanıcı (şifre hash'i ve 2FA bilgileri olmadan); v1'deki UserResponse. Zamanlar İstanbul saatiyle.
-     *
-     * @param id Kullanıcı id
-     * @param userName Kullanıcı adı
-     * @param email E-posta
-     * @param displayName Görünen ad
-     * @param isActive Aktif mi
-     * @param emailConfirmed E-posta doğrulandı mı
-     * @param createdAt Oluşturulma
-     * @param updatedAt Son değişiklik
-     * @param lastLoginAt Son giriş
-     * @param roles Doğrudan roller (ada göre)
-     * @param groups Gruplar (ada göre)
-     * @param permissions Etkin yetkiler (roller + grupların rolleri; Admin'de tümü)
-     * @param isDeleted Hesabını silmiş mi
-     */
-    public record UserView(int id, String userName, String email, String displayName, boolean isActive, boolean emailConfirmed,
-                           OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime lastLoginAt, List<String> roles, List<String> groups,
-                           List<String> permissions, boolean isDeleted) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      * @param guard Admin koruması
      * @param permissions Etkin yetkiler
@@ -78,7 +57,7 @@ public class UserAdmin {
     /**
      * @return Tüm kullanıcılar (id sırasıyla)
      */
-    public List<UserView> list() {
+    public List<UserResponse> list() {
         return withAccess(jdbc.sql(SELECT_USERS + " order by id").query(UserAdmin::row).list());
     }
 
@@ -86,8 +65,8 @@ public class UserAdmin {
      * @param id Kullanıcı id
      * @return Kullanıcı; yoksa boş
      */
-    public Optional<UserView> get(int id) {
-        List<UserView> users = jdbc.sql(SELECT_USERS + " where id = :id").param("id", id).query(UserAdmin::row).list();
+    public Optional<UserResponse> get(int id) {
+        List<UserResponse> users = jdbc.sql(SELECT_USERS + " where id = :id").param("id", id).query(UserAdmin::row).list();
 
         return withAccess(users).stream().findFirst();
     }
@@ -406,12 +385,12 @@ public class UserAdmin {
     /**
      * Kullanıcılara rol, grup ve etkin yetkiler eklenir (tek seferde).
      */
-    private List<UserView> withAccess(List<UserView> users) {
+    private List<UserResponse> withAccess(List<UserResponse> users) {
         if (users.isEmpty()) {
             return users;
         }
 
-        List<Integer> ids = users.stream().map(UserView::id).toList();
+        List<Integer> ids = users.stream().map(UserResponse::id).toList();
         Map<Integer, List<String>> roles = names("""
             select ur.user_id, r.name from matchforecast.user_roles ur join matchforecast.roles r on r.id = ur.role_id
             where ur.user_id in (:ids) order by r.name
@@ -422,7 +401,7 @@ public class UserAdmin {
             """, ids);
         Map<Integer, List<String>> access = permissions.forUsers(ids);
 
-        return users.stream().map(u -> new UserView(u.id(), u.userName(), u.email(), u.displayName(), u.isActive(), u.emailConfirmed(),
+        return users.stream().map(u -> new UserResponse(u.id(), u.userName(), u.email(), u.displayName(), u.isActive(), u.emailConfirmed(),
             u.createdAt(), u.updatedAt(), u.lastLoginAt(), roles.getOrDefault(u.id(), List.of()), groups.getOrDefault(u.id(), List.of()),
             access.getOrDefault(u.id(), List.of()), u.isDeleted())).toList();
     }
@@ -469,8 +448,8 @@ public class UserAdmin {
         return value.strip().toLowerCase(Locale.ROOT);
     }
 
-    private static UserView row(ResultSet rs, int row) throws SQLException {
-        return new UserView(rs.getInt("id"), rs.getString("user_name"), rs.getString("email"), rs.getString("display_name"),
+    private static UserResponse row(ResultSet rs, int row) throws SQLException {
+        return new UserResponse(rs.getInt("id"), rs.getString("user_name"), rs.getString("email"), rs.getString("display_name"),
             rs.getBoolean("is_active"), rs.getBoolean("email_confirmed"), istanbul(rs, "created_at"), istanbul(rs, "updated_at"),
             istanbul(rs, "last_login_at"), List.of(), List.of(), List.of(), rs.getBoolean("is_deleted"));
     }

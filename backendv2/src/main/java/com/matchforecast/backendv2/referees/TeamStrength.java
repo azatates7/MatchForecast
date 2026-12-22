@@ -10,11 +10,11 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.matchforecast.backendv2.forecasts.SquadValues;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 

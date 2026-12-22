@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.JobRun;
+import com.matchforecast.backendv2.models.response.admin.PopularTeamResponse;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.dao.DataAccessException;
@@ -45,23 +47,6 @@ public class JobRunStore {
     private final JdbcClient jdbc;
 
     /**
-     * Çalışma özeti; v1'deki DailyForecastRunResponse.
-     *
-     * @param startedAt Başlangıç
-     * @param finishedAt Bitiş
-     * @param force Elle yeniden üretim mi
-     * @param triggeredBy Elle başlatan; zamanlanmış çalışmada null
-     * @param total Hedef maç sayısı
-     * @param generated Üretilen
-     * @param alreadyCached Zaten hazır olan
-     * @param failed Başarısız maçlar ("Ev – Deplasman")
-     * @param fixtureIds Hazırlanan maçlar
-     */
-    public record Run(OffsetDateTime startedAt, OffsetDateTime finishedAt, boolean force, String triggeredBy, int total, int generated,
-                      int alreadyCached, List<String> failed, List<Integer> fixtureIds) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      */
     public JobRunStore(JdbcClient jdbc) {
@@ -74,7 +59,7 @@ public class JobRunStore {
      * @param job İş adı (daily-forecasts)
      * @param run Özet
      */
-    public void add(String job, Run run) {
+    public void add(String job, JobRun run) {
         try {
             // Diziler metin olarak gönderilir (JDBC dizi bağlama sürücüye göre değişir); maç adlarında virgül olabileceği için ayraç birim ayırıcı (0x1F).
             jdbc.sql(INSERT)
@@ -147,36 +132,25 @@ public class JobRunStore {
      * @param count En fazla kaç çalışma
      * @return Özetler (zamanlar İstanbul ofsetiyle)
      */
-    public List<Run> recent(String job, int count) {
+    public List<JobRun> recent(String job, int count) {
         return jdbc.sql("""
                 SELECT started_at, finished_at, force, triggered_by, total, generated, already_cached,
                        array_to_string(failed, E'\\x1f') AS failed, array_to_string(fixture_ids, ',') AS fixture_ids
                 FROM matchforecast.job_run_details WHERE job = :job ORDER BY started_at DESC LIMIT :count
                 """)
             .param("job", job).param("count", count)
-            .query((rs, row) -> new Run(istanbul(rs.getObject("started_at", OffsetDateTime.class)), istanbul(rs.getObject("finished_at", OffsetDateTime.class)),
+            .query((rs, row) -> new JobRun(istanbul(rs.getObject("started_at", OffsetDateTime.class)), istanbul(rs.getObject("finished_at", OffsetDateTime.class)),
                 rs.getBoolean("force"), rs.getString("triggered_by"), rs.getInt("total"), rs.getInt("generated"), rs.getInt("already_cached"),
                 split(rs.getString("failed"), "\u001f").toList(), split(rs.getString("fixture_ids"), ",").map(Integer::valueOf).toList()))
             .list();
     }
 
     /**
-     * Popüler takım; v1'deki PopularTeamResponse.
-     *
-     * @param teamId API-Football takım numarası
-     * @param name Takım adı
-     * @param createdAt Ekleme zamanı (İstanbul ofsetiyle)
-     * @param createdBy Ekleyen
-     */
-    public record PopularTeam(int teamId, String name, OffsetDateTime createdAt, String createdBy) {
-    }
-
-    /**
      * @return Popüler takımlar, ada göre
      */
-    public List<PopularTeam> popularTeamList() {
+    public List<PopularTeamResponse> popularTeamList() {
         return jdbc.sql("SELECT team_id, name, created_at, created_by FROM matchforecast.popular_teams ORDER BY name")
-            .query((rs, row) -> new PopularTeam(rs.getInt("team_id"), rs.getString("name"), istanbul(rs.getObject("created_at", OffsetDateTime.class)),
+            .query((rs, row) -> new PopularTeamResponse(rs.getInt("team_id"), rs.getString("name"), istanbul(rs.getObject("created_at", OffsetDateTime.class)),
                 rs.getString("created_by")))
             .list();
     }
@@ -185,7 +159,7 @@ public class JobRunStore {
      * @param team Eklenecek takım
      * @return Eklendiyse true; numara zaten listedeyse false
      */
-    public boolean addPopularTeam(PopularTeam team) {
+    public boolean addPopularTeam(PopularTeamResponse team) {
         return jdbc.sql("""
                 INSERT INTO matchforecast.popular_teams (team_id, name, created_at, created_by) VALUES (:teamId, :name, :createdAt, :createdBy)
                 ON CONFLICT (team_id) DO NOTHING

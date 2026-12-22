@@ -31,20 +31,23 @@ import java.util.stream.Stream;
 import com.matchforecast.backendv2.ai.AiCalls;
 import com.matchforecast.backendv2.ai.AiCompletion;
 import com.matchforecast.backendv2.ai.AiUsageStore;
-import com.matchforecast.backendv2.ask.AskResponse.AskSource;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AskProperties;
-import com.matchforecast.backendv2.fixtures.FixtureCalendar;
 import com.matchforecast.backendv2.fixtures.FixtureCalendarStore;
 import com.matchforecast.backendv2.forecasts.DailyMatchLimit;
 import com.matchforecast.backendv2.forecasts.ForecastLiveDetails;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
+import com.matchforecast.backendv2.forecasts.ForecastSamples;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.FixtureCalendar;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.request.AskRequest;
+import com.matchforecast.backendv2.models.response.ask.AskResponse;
+import com.matchforecast.backendv2.models.response.ask.AskSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -149,7 +152,7 @@ class AskServiceTest {
         when(calendar.read()).thenReturn(Optional.empty());
         when(reader.cachedIds(any())).thenAnswer(call -> call.<List<Integer>>getArgument(0).stream().filter(cachedIds::contains).toList());
         when(forecasts.stored(anyInt())).thenAnswer(call -> Optional.ofNullable(store.forecasts.get(call.<Integer>getArgument(0)))
-            .map(forecast -> json.convertValue(forecast, Map.class)));
+            .map(forecast -> ForecastSamples.read(json.writeValueAsString(forecast))));
         when(dailyLimit.isExempt(any())).thenReturn(true);
         when(dailyLimit.limit()).thenReturn(5);
         when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean())).thenAnswer(call -> {

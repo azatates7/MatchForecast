@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.matchforecast.backendv2.accuracy.FixtureResults;
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
 import com.matchforecast.backendv2.referees.RefereeRecords;
@@ -77,7 +78,7 @@ public class ApiFootballClient {
         this.json = json;
         this.redis = redis;
         this.properties = properties;
-        this.quotaKey = redisInstanceName + "apifootball:quota";
+        this.quotaKey = redisInstanceName + V1Keys.API_FOOTBALL_QUOTA;
         this.requestLog = requestLog;
         this.quotaAlert = quotaAlert;
     }

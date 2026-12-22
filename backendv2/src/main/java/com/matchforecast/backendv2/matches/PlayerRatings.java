@@ -14,12 +14,15 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
 import com.matchforecast.backendv2.matches.MatchDetails.EventTypes;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.PlayerRating;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * Canlı ya da bitmiş maçta oyuncu puanları (fixtures/players); v1'deki ParsePlayerRatings, Ordered, ApplyEvents ve oyuncu adı açma kuralları.
@@ -27,52 +30,6 @@ import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
 public final class PlayerRatings {
 
     private PlayerRatings() {
-    }
-
-    /**
-     * Oyuncunun maç puanı; v1'deki PlayerRating (aynı alanlar).
-     *
-     * @param playerId Oyuncu numarası
-     * @param name Ad
-     * @param photo Fotoğraf
-     * @param position Goalkeeper / Defender / Midfielder / Attacker
-     * @param number Forma numarası
-     * @param minutes Oynadığı dakika
-     * @param rating Puan (bir ondalık); oynadı ama puanı yoksa null
-     * @param substitute Oyuna sonradan girdi mi
-     * @param captain Kaptan mı
-     * @param goals Gol
-     * @param assists Asist
-     * @param subbedOff Oyundan çıktığı dakika
-     * @param subbedOn Oyuna girdiği dakika
-     * @param sentOff Atıldı mı
-     */
-    public record PlayerRating(Integer playerId, String name, String photo, String position, Integer number, Integer minutes, Double rating,
-                               boolean substitute, boolean captain, int goals, int assists, Integer subbedOff, Integer subbedOn, boolean sentOff) {
-
-        PlayerRating withSubstitute(boolean value) {
-            return new PlayerRating(playerId, name, photo, position, number, minutes, rating, value, captain, goals, assists, subbedOff, subbedOn, sentOff);
-        }
-
-        PlayerRating withName(String value) {
-            return new PlayerRating(playerId, value, photo, position, number, minutes, rating, substitute, captain, goals, assists, subbedOff, subbedOn,
-                sentOff);
-        }
-
-        PlayerRating withMarks(Integer off, Integer on, boolean sent) {
-            return new PlayerRating(playerId, name, photo, position, number, minutes, rating, substitute, captain, goals, assists, off, on, sent);
-        }
-    }
-
-    /**
-     * V1'deki MatchPlayerRatings: dizilişler yalnızca ilk 11 resmi kadro sırasıyla dizildiyse verilir.
-     *
-     * @param home Ev sahibi
-     * @param away Deplasman
-     * @param homeFormation Ev sahibi dizilişi
-     * @param awayFormation Deplasman dizilişi
-     */
-    public record MatchPlayerRatings(List<PlayerRating> home, List<PlayerRating> away, String homeFormation, String awayFormation) {
     }
 
     // ---------- API-Football cevapları ----------

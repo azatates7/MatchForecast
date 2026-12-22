@@ -5,8 +5,9 @@ import static com.matchforecast.backendv2.web.AdminResponses.problem;
 
 import java.util.function.Supplier;
 
-import com.matchforecast.backendv2.messaging.DlqAdmin;
 import com.matchforecast.backendv2.messaging.DlqAdmin.DlqException;
+import com.matchforecast.backendv2.messaging.DlqAdmin;
+import com.matchforecast.backendv2.models.response.admin.DlqPurgeResponse;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.amqp.AmqpException;
 import org.springframework.http.HttpStatus;
@@ -44,12 +45,6 @@ public class DlqController {
      */
     public DlqController(DlqAdmin dlq) {
         this.dlq = dlq;
-    }
-
-    /**
-     * @param deleted Silinen mesaj sayısı
-     */
-    public record PurgeResponse(int deleted) {
     }
 
     /**
@@ -113,7 +108,7 @@ public class DlqController {
      */
     @DeleteMapping
     public ResponseEntity<?> purge(@AuthenticationPrincipal Jwt jwt) {
-        return run(jwt, () -> new PurgeResponse(dlq.purge()));
+        return run(jwt, () -> new DlqPurgeResponse(dlq.purge()));
     }
 
     /**

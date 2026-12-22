@@ -7,12 +7,14 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
-import com.matchforecast.backendv2.matches.MatchData.CachedStandings;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.CachedStandings;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -110,10 +112,10 @@ class MatchDataParsersTest {
             "Galatasaray", "Fenerbahçe", "NS", null, null, null, null, null, 645, 611, null, null, null, null, null, 848, 2026, null);
         LeagueStandings standings = MatchDataParsers.pickGroup(groups, match);
 
-        assertThat(groups.groups().get(0).rows()).extracting(MatchData.StandingRow::team).containsExactly("A", "B");
+        assertThat(groups.groups().get(0).rows()).extracting(StandingRow::team).containsExactly("A", "B");
         assertThat(groups.groups().get(0).rows().get(0).home().goalsFor()).isEqualTo(3);
         assertThat(groups.groups().get(0).rows().get(0).goalsFor()).isEqualTo(5);
-        assertThat(standings.rows()).extracting(MatchData.StandingRow::team).containsExactly("Galatasaray", "Fenerbahçe");
+        assertThat(standings.rows()).extracting(StandingRow::team).containsExactly("Galatasaray", "Fenerbahçe");
         assertThat(standings.group()).isNull();
         assertThat(MatchDataParsers.repeatsLeague("Group A", "UEFA Europa League")).isFalse();
     }

@@ -7,14 +7,14 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.matchforecast.backendv2.forecasts.SquadValues;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
-import com.matchforecast.backendv2.referees.RefereeRecords.CategoryStats;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.RefereeCategoryStats;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
 import com.matchforecast.backendv2.referees.RefereeRecords.FixtureDiscipline;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
-import com.matchforecast.backendv2.referees.RefereeRecords.RefereeRecord;
 import com.matchforecast.backendv2.referees.TeamStrength.Tier;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -79,8 +79,8 @@ class RefereeRecordsTest {
         RefereeRecord record = records.build(match("Galatasaray", 645, "Kayserispor", 11), "Ali Palabıyık", fixtures, discipline, STANDINGS);
 
         assertThat(record.matchCategory()).isEqualTo(RefereeRecords.STRONG_VS_AVERAGE);
-        assertThat(record.categories()).extracting(CategoryStats::category).containsExactly("All", "StrongVsWeak", "AverageVsWeak");
-        CategoryStats strongVsWeak = record.categories().get(1);
+        assertThat(record.categories()).extracting(RefereeCategoryStats::category).containsExactly("All", "StrongVsWeak", "AverageVsWeak");
+        RefereeCategoryStats strongVsWeak = record.categories().get(1);
         assertThat(strongVsWeak.matches()).isEqualTo(2);
         assertThat(strongVsWeak.strongerWins()).isEqualTo(1);
         assertThat(strongVsWeak.strongerDraws()).isEqualTo(1);
@@ -89,7 +89,7 @@ class RefereeRecordsTest {
         assertThat(strongVsWeak.weakerYellowPerMatch()).isEqualTo(3.5);
         assertThat(strongVsWeak.strongerPenalties()).isEqualTo(2);
         assertThat(strongVsWeak.weakerPenalties()).isZero();
-        CategoryStats all = record.categories().get(0);
+        RefereeCategoryStats all = record.categories().get(0);
         assertThat(all.goalsPerMatch()).isEqualTo(2.33);
         assertThat(all.homeWins()).isEqualTo(1);
         assertThat(all.homeLosses()).isEqualTo(1);

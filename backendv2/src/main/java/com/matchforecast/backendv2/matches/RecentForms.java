@@ -10,7 +10,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiFunction;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentForm;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 
 /**
  * Maç detayındaki "Son 5 maç" tablosu; v1'deki RecentForm.Before ve RecentForm.WithTravelAsync ile aynı kurallar.
@@ -28,24 +29,6 @@ public final class RecentForms {
     private static final Duration SAME_MATCH = Duration.ofMinutes(30);
 
     private RecentForms() {
-    }
-
-    /**
-     * V1'deki MatchRecentForm.
-     *
-     * @param home Ev sahibinin son maçları
-     * @param away Deplasmanın son maçları
-     */
-    public record MatchRecentForm(TeamRecentForm home, TeamRecentForm away) {
-    }
-
-    /**
-     * V1'deki TeamRecentForm.
-     *
-     * @param team Takım
-     * @param last Bu maçtan önceki son 5 maç, en yeni önce
-     */
-    public record TeamRecentForm(String team, List<TeamRecentMatch> last) {
     }
 
     /**

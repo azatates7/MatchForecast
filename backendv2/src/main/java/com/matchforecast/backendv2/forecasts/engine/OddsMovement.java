@@ -4,9 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketLine;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OddsMove;
+import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
+import com.matchforecast.backendv2.models.common.forecast.MarketLine;
+import com.matchforecast.backendv2.models.common.forecast.OddsMove;
 
 /**
  * Oran hareketi: maç öncesi yenilemede güncel ortalama oran önceki tahminin oranıyla karşılaştırılır; v1'deki OddsMovement ile aynı kurallar.

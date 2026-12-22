@@ -2,6 +2,8 @@ package com.matchforecast.backendv2.matches;
 
 import java.util.Map;
 
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+
 /**
  * Misafirin görebileceği tek lig (API-Football'daki ülke ve lig adı); v1'deki GuestLeague ile aynı liste.
  * Bağlandığı ülkenin birinci ligi PopularLeagues'te varsa o lig, yoksa İngiltere / Premier League; ülke bilinmiyorsa Süper Lig (MatchAccess.guestLeague).

@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Prediction;
+import com.matchforecast.backendv2.models.common.forecast.Prediction;
 import org.junit.jupiter.api.Test;
 
 /**

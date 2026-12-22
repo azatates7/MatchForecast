@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.GroupResponse;
 import com.matchforecast.backendv2.web.Lang;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -24,18 +25,6 @@ public class GroupAdmin {
     private final JdbcClient jdbc;
     private final AdminGuard guard;
     private final Clock clock;
-
-    /**
-     * Grup; v1'deki GroupResponse.
-     *
-     * @param id Grup id
-     * @param name Ad
-     * @param description Açıklama
-     * @param roleIds Grubun rolleri
-     * @param memberIds Üyeler
-     */
-    public record GroupView(int id, String name, String description, List<Integer> roleIds, List<Integer> memberIds) {
-    }
 
     /**
      * @param id Oluşan grubun id'si; hata varsa null
@@ -58,9 +47,9 @@ public class GroupAdmin {
     /**
      * @return Tüm gruplar (ada göre)
      */
-    public List<GroupView> list() {
+    public List<GroupResponse> list() {
         return withLinks(jdbc.sql("select id, name, description from matchforecast.groups order by name")
-            .query((rs, row) -> new GroupView(rs.getInt(1), rs.getString(2), rs.getString(3), List.of(), List.of()))
+            .query((rs, row) -> new GroupResponse(rs.getInt(1), rs.getString(2), rs.getString(3), List.of(), List.of()))
             .list());
     }
 
@@ -68,10 +57,10 @@ public class GroupAdmin {
      * @param id Grup id
      * @return Grup; yoksa boş
      */
-    public Optional<GroupView> get(int id) {
+    public Optional<GroupResponse> get(int id) {
         return withLinks(jdbc.sql("select id, name, description from matchforecast.groups where id = :id")
             .param("id", id)
-            .query((rs, row) -> new GroupView(rs.getInt(1), rs.getString(2), rs.getString(3), List.of(), List.of()))
+            .query((rs, row) -> new GroupResponse(rs.getInt(1), rs.getString(2), rs.getString(3), List.of(), List.of()))
             .list()).stream().findFirst();
     }
 
@@ -218,7 +207,7 @@ public class GroupAdmin {
         return AdminResult.ok();
     }
 
-    private List<GroupView> withLinks(List<GroupView> groups) {
+    private List<GroupResponse> withLinks(List<GroupResponse> groups) {
         if (groups.isEmpty()) {
             return groups;
         }
@@ -226,7 +215,7 @@ public class GroupAdmin {
         Map<Integer, List<Integer>> roles = LinkTables.grouped(jdbc, "select group_id, role_id from matchforecast.group_roles order by role_id");
         Map<Integer, List<Integer>> members = LinkTables.grouped(jdbc, "select group_id, user_id from matchforecast.user_groups order by user_id");
 
-        return groups.stream().map(g -> new GroupView(g.id(), g.name(), g.description(), roles.getOrDefault(g.id(), List.of()),
+        return groups.stream().map(g -> new GroupResponse(g.id(), g.name(), g.description(), roles.getOrDefault(g.id(), List.of()),
             members.getOrDefault(g.id(), List.of()))).toList();
     }
 

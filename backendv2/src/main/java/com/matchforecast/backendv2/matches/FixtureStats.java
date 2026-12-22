@@ -3,9 +3,9 @@ package com.matchforecast.backendv2.matches;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.matchforecast.backendv2.matches.MatchDetails.StatisticsItem;
-import com.matchforecast.backendv2.matches.MatchDetails.TeamMatchStats;
+import com.matchforecast.backendv2.models.common.match.TeamMatchStats;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * Bitmiş lig maçının takım istatistikleri (fixtures?ids=): sezon ortalamaları (SeasonRatings) için; v1'deki FixtureStats.

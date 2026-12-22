@@ -19,6 +19,7 @@ import java.util.Optional;
 import com.matchforecast.backendv2.config.AuthProperties;
 import com.matchforecast.backendv2.config.JwtProperties;
 import com.matchforecast.backendv2.mail.MailService;
+import com.matchforecast.backendv2.models.response.auth.TokenResponse;
 import com.matchforecast.backendv2.security.AccessTokenIssuer;
 import com.matchforecast.backendv2.security.IdentityPasswordHasher;
 import com.matchforecast.backendv2.web.Lang;

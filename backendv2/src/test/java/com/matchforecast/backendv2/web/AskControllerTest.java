@@ -11,11 +11,11 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.OptionalLong;
 
-import com.matchforecast.backendv2.ask.AskRequest;
-import com.matchforecast.backendv2.ask.AskResponse;
 import com.matchforecast.backendv2.ask.AskService;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.matches.GuestLeague;
+import com.matchforecast.backendv2.models.request.AskRequest;
+import com.matchforecast.backendv2.models.response.ask.AskResponse;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

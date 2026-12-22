@@ -10,13 +10,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Bucket;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.Forecast;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Group;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.MatchResult;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Source;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyBucket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyGroup;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMatch;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyReportResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySource;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTopPick;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTotals;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyVersion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -74,9 +80,9 @@ class AccuracyReportTest {
         results.put(4, new MatchResult("PST", new ForecastSettlement.Result(null, null, null, null, null, null)));
         results.put(5, result(0, 0, 0, 0));
 
-        Report report = AccuracyReport.build(forecasts, results, FROM, TO, AccuracyReport.RECENT_COUNT);
+        AccuracyReportResponse report = AccuracyReport.build(forecasts, results, FROM, TO, AccuracyReport.RECENT_COUNT);
 
-        AccuracyReport.Totals t = report.totals();
+        AccuracyTotals t = report.totals();
         assertThat(List.of(t.forecasts(), t.evaluated(), t.pending(), t.voided(), t.excluded())).containsExactly(5, 2, 1, 1, 1);
         assertThat(t.resultHits()).isEqualTo(1);
         assertThat(t.resultAccuracy()).isEqualTo(50.0);
@@ -86,20 +92,20 @@ class AccuracyReportTest {
         assertThat(t.pickHitRate()).isEqualTo(66.7);
 
         // 60 ve 64 aynı aralıkta (ikisi de tuttu), 72 tutmadı (2-1 = 3 gol).
-        Bucket b60 = report.calibration().stream().filter(b -> b.from() == 60).findFirst().orElseThrow();
+        AccuracyBucket b60 = report.calibration().stream().filter(b -> b.from() == 60).findFirst().orElseThrow();
         assertThat(List.of(b60.picks(), b60.hits())).containsExactly(2, 2);
         assertThat(b60.hitRate()).isEqualTo(100.0);
-        Bucket b70 = report.calibration().stream().filter(b -> b.from() == 70).findFirst().orElseThrow();
+        AccuracyBucket b70 = report.calibration().stream().filter(b -> b.from() == 70).findFirst().orElseThrow();
         assertThat(b70.hitRate()).isEqualTo(0.0);
 
-        Group with = report.byAbsences().get(0);
+        AccuracyGroup with = report.byAbsences().get(0);
         assertThat(with.key()).isEqualTo("WithAbsences");
         assertThat(List.of(with.matches(), with.resultHits())).containsExactly(1, 1);
         assertThat(report.byAbsences().get(1).resultAccuracy()).isEqualTo(0.0);
 
         // En yeni önce
-        assertThat(report.recent()).extracting(AccuracyReport.Match::fixtureId).containsExactly(2, 1);
-        AccuracyReport.Match first = report.recent().get(1);
+        assertThat(report.recent()).extracting(AccuracyMatch::fixtureId).containsExactly(2, 1);
+        AccuracyMatch first = report.recent().get(1);
         assertThat(List.of(first.score(), first.halfTimeScore(), first.predictedResult())).containsExactly("2-1", "1-0", "Home");
         assertThat(first.resultHit()).isTrue();
         assertThat(report.markets().stream().filter(m -> m.market().equals("Match Winner")).findFirst().orElseThrow().label().tr())
@@ -130,13 +136,13 @@ class AccuracyReportTest {
     @Test
     void ignoresPicksBelowFiftyPercent() {
         // 2-1: KG Var (%45) tutardı ama %50'nin altında olduğu için hiçbir hesaba girmez; Ev (%60) girer.
-        Report report = AccuracyReport.build(
+        AccuracyReportResponse report = AccuracyReport.build(
             List.of(forecast(1, 60, 25, 15, null, false, new Object[] {"Match Winner", "Home", 60}, new Object[] {"Both Teams Score", "Yes", 45})),
             Map.of(1, result(2, 1, null, null)), FROM, TO, AccuracyReport.RECENT_COUNT);
 
         assertThat(List.of(report.totals().picks(), report.totals().pickHits(), report.totals().unsettledPicks())).containsExactly(1, 1, 0);
         assertThat(report.calibration()).noneMatch(b -> b.from() < 50);
-        assertThat(report.markets()).extracting(AccuracyReport.Market::market).containsExactly("Match Winner");
+        assertThat(report.markets()).extracting(AccuracyMarket::market).containsExactly("Match Winner");
     }
 
     @Test
@@ -147,17 +153,17 @@ class AccuracyReportTest {
             // 1-0: tutmadı
             withMarket(2, "v2+cal", 70, 50, new Object[] {"Goals Over/Under", "Over 2.5", 60}));
 
-        Report report = AccuracyReport.build(forecasts, Map.of(1, result(2, 1, null, null), 2, result(1, 0, null, null)), FROM, TO,
+        AccuracyReportResponse report = AccuracyReport.build(forecasts, Map.of(1, result(2, 1, null, null), 2, result(1, 0, null, null)), FROM, TO,
             AccuracyReport.RECENT_COUNT);
 
         // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 => ortalama 0,2
         assertThat(report.markets().get(0).brier()).isEqualTo(0.2);
-        Source over = report.sources().stream().filter(s -> s.key().equals("over25")).findFirst().orElseThrow();
+        AccuracySource over = report.sources().stream().filter(s -> s.key().equals("over25")).findFirst().orElseThrow();
         assertThat(over.matches()).isEqualTo(2);
         assertThat(over.model()).isEqualTo(0.425);
         assertThat(over.market()).isEqualTo(0.205);
         assertThat(report.sources()).anyMatch(s -> s.key().equals("result"));
-        assertThat(report.versions()).extracting(AccuracyReport.Version::version).containsExactlyInAnyOrder("legacy", "v2+cal");
+        assertThat(report.versions()).extracting(AccuracyVersion::version).containsExactlyInAnyOrder("legacy", "v2+cal");
     }
 
     private static Forecast withMarket(int id, String version, int over25Model, int over25Market, Object[]... picks) {
@@ -188,10 +194,10 @@ class AccuracyReportTest {
         String json = "{\"outcomes\":{\"home\":50,\"draw\":25,\"away\":25},\"predictions\":" + predictions.replace('\'', '"') + "}";
         Forecast forecast = new Forecast(1, KICKOFF, "Süper Lig", "Muş Sport Klübü", "B", KICKOFF.minusHours(2), json);
 
-        AccuracyReport.Match match = AccuracyReport.build(List.of(forecast), Map.of(1, result(2, 1, null, null)), FROM, TO, AccuracyReport.RECENT_COUNT)
+        AccuracyMatch match = AccuracyReport.build(List.of(forecast), Map.of(1, result(2, 1, null, null)), FROM, TO, AccuracyReport.RECENT_COUNT)
             .recent().get(0);
 
         assertThat(match.homeTeam()).isEqualTo("Muş Spor Kulübü");
-        assertThat(match.topPick()).isEqualTo(hit == null ? null : new AccuracyReport.TopPick(new AccuracyReport.Label("a", "b"), 68, hit));
+        assertThat(match.topPick()).isEqualTo(hit == null ? null : new AccuracyTopPick(new LocalizedText("a", "b"), 68, hit));
     }
 }

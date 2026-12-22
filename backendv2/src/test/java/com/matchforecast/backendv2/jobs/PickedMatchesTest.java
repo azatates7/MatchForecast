@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.matchforecast.backendv2.matches.GuestLeague;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.junit.jupiter.api.Test;
 
 /**

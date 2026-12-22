@@ -1,0 +1,499 @@
+{
+  "match": {
+    "id": 7,
+    "kickoff": "2026-12-22T20:00:00+03:00",
+    "league": "Süper Lig",
+    "country": "Turkey",
+    "homeTeam": "Galatasaray",
+    "awayTeam": "Fenerbahçe",
+    "status": "NS",
+    "elapsed": null,
+    "elapsedExtra": null,
+    "referee": "H. Umut Meler",
+    "homeGoals": null,
+    "awayGoals": null,
+    "homeTeamId": 1,
+    "awayTeamId": 2,
+    "halftimeHome": null,
+    "halftimeAway": null,
+    "venueName": "RAMS Park",
+    "venueCity": "Istanbul",
+    "refereeCountry": "Turkey",
+    "leagueId": 203,
+    "season": 2026,
+    "round": "Regular Season - 17"
+  },
+  "summary": {
+    "tr": "Dengeli maç.",
+    "en": "Balanced match."
+  },
+  "outcomes": {
+    "home": 48,
+    "draw": 27,
+    "away": 25,
+    "bttsYes": 55,
+    "firstHalfHome": 38,
+    "firstHalfDraw": 41,
+    "firstHalfAway": 21,
+    "penaltyYes": 27,
+    "likelyScores": [
+      {
+        "home": 2,
+        "away": 1,
+        "percent": 11
+      },
+      {
+        "home": 1,
+        "away": 1,
+        "percent": 10
+      }
+    ],
+    "likelyFirstHalfScores": [
+      {
+        "home": 0,
+        "away": 0,
+        "percent": 31
+      }
+    ]
+  },
+  "stats": [
+    {
+      "metric": "TotalGoals",
+      "label": {
+        "tr": "Toplam gol",
+        "en": "Total goals"
+      },
+      "expected": 2.65,
+      "rangeMin": 1,
+      "rangeMax": 4,
+      "lines": [
+        {
+          "line": 2.5,
+          "over": 54,
+          "under": 46
+        }
+      ],
+      "reasoning": {
+        "tr": "Hücum",
+        "en": "Attack"
+      }
+    },
+    {
+      "metric": "Corners",
+      "label": {
+        "tr": "Korner",
+        "en": "Corners"
+      },
+      "expected": 10.2,
+      "rangeMin": 7,
+      "rangeMax": 13,
+      "lines": [
+        {
+          "line": 9.5,
+          "over": 56,
+          "under": 44
+        }
+      ],
+      "reasoning": {
+        "tr": "Kanat",
+        "en": "Wings"
+      }
+    }
+  ],
+  "predictions": [
+    {
+      "rank": 1,
+      "label": {
+        "tr": "1,5 gol üstü",
+        "en": "Over 1.5 goals"
+      },
+      "market": "Goals Over/Under",
+      "selection": "Over 1.5",
+      "confidence": 74,
+      "reasoning": {
+        "tr": "Gol",
+        "en": "Goals"
+      },
+      "rawConfidence": 78
+    }
+  ],
+  "generatedAt": "2026-12-22T09:00:00.1234567+03:00",
+  "absences": {
+    "state": "Ready",
+    "players": [
+      {
+        "team": "Galatasaray",
+        "player": "Mauro Icardi",
+        "status": "Doubtful",
+        "reason": {
+          "tr": "Diz",
+          "en": "Knee"
+        },
+        "playerId": 50,
+        "position": "Attacker",
+        "number": 9,
+        "photo": null,
+        "contributionShare": 0.31,
+        "minutesShare": 0.8
+      },
+      {
+        "team": "Galatasaray",
+        "player": "Okan Kaya",
+        "status": "Doubtful",
+        "reason": {
+          "tr": "Hasta",
+          "en": "Ill"
+        },
+        "playerId": 51,
+        "position": "Defender",
+        "number": 4,
+        "photo": null,
+        "contributionShare": null,
+        "minutesShare": null
+      }
+    ],
+    "sources": [
+      {
+        "title": "Kulüp",
+        "url": "https://example.test/kadro"
+      }
+    ],
+    "checkedAt": "2026-12-22T08:59:00+03:00",
+    "referee": {
+      "name": "Halil Umut Meler",
+      "matches": 9,
+      "yellowPerMatch": 4.6,
+      "redPerMatch": 0.2,
+      "penaltiesPerMatch": 0.33,
+      "foulsPerMatch": 25.1,
+      "style": {
+        "tr": "Sert",
+        "en": "Strict"
+      },
+      "strictness": "high",
+      "var": "A",
+      "avar": "B",
+      "photo": null,
+      "photoSource": null,
+      "country": "Turkey"
+    },
+    "form": [
+      {
+        "team": "Galatasaray",
+        "last5": "WWDWL",
+        "leaguePosition": 1,
+        "venueMatches": 8,
+        "venueGoalsFor": 2.13,
+        "venueGoalsAgainst": 0.75,
+        "lastMatchDate": "2026-12-18",
+        "lastMatchCompetition": "Süper Lig",
+        "squadValueEur": 381500000,
+        "recent": [
+          {
+            "kickoff": "2026-12-18T20:00:00+03:00",
+            "competition": "Süper Lig",
+            "result": "W",
+            "fixtureId": 3,
+            "opponent": "Rizespor",
+            "isHome": true,
+            "goalsFor": 2,
+            "goalsAgainst": 0,
+            "venueCity": "Rize",
+            "travel": null,
+            "isLeague": true,
+            "leagueId": 203,
+            "season": 2026
+          }
+        ],
+        "previousMeeting": {
+          "kickoff": "2026-04-05T19:00:00+03:00",
+          "competition": "Süper Lig",
+          "result": "D",
+          "fixtureId": 4,
+          "opponent": "X",
+          "isHome": false,
+          "goalsFor": 1,
+          "goalsAgainst": 1,
+          "venueCity": "Rize",
+          "travel": null,
+          "isLeague": true,
+          "leagueId": 203,
+          "season": 2026
+        },
+        "points": 45,
+        "played": 17,
+        "pointsToLeader": 0,
+        "relegationMargin": 30,
+        "zone": "Champions League",
+        "venueForm": "WWDWW",
+        "streaks": {
+          "wins": 3,
+          "unbeaten": 7,
+          "scoring": 9,
+          "cleanSheets": 1,
+          "winless": 0,
+          "conceding": 0
+        },
+        "keyPlayers": [
+          {
+            "playerId": 50,
+            "name": "Mauro Icardi",
+            "starts": 14,
+            "teamMatches": 16,
+            "goals": 9,
+            "assists": 2,
+            "rating": 7.4,
+            "roles": [
+              "topScorer"
+            ]
+          }
+        ],
+        "nextMatch": {
+          "kickoff": "2026-12-27T20:00:00+03:00",
+          "competition": "Süper Lig",
+          "fixtureId": 90,
+          "opponent": "Trabzonspor",
+          "isHome": false
+        },
+        "restedRegulars": [
+          "Okan Kaya"
+        ],
+        "xgFor": 1.7,
+        "xgAgainst": 0.9,
+        "xgMatches": 5
+      },
+      {
+        "team": "Fenerbahçe",
+        "last5": "LDWWW",
+        "leaguePosition": 2,
+        "venueMatches": 8,
+        "venueGoalsFor": 2.13,
+        "venueGoalsAgainst": 0.75,
+        "lastMatchDate": "2026-12-18",
+        "lastMatchCompetition": "Süper Lig",
+        "squadValueEur": null,
+        "recent": [
+          {
+            "kickoff": "2026-12-18T20:00:00+03:00",
+            "competition": "Süper Lig",
+            "result": "W",
+            "fixtureId": 3,
+            "opponent": "Rizespor",
+            "isHome": true,
+            "goalsFor": 2,
+            "goalsAgainst": 0,
+            "venueCity": "Rize",
+            "travel": null,
+            "isLeague": true,
+            "leagueId": 203,
+            "season": 2026
+          }
+        ],
+        "previousMeeting": {
+          "kickoff": "2026-04-05T19:00:00+03:00",
+          "competition": "Süper Lig",
+          "result": "D",
+          "fixtureId": 4,
+          "opponent": "X",
+          "isHome": false,
+          "goalsFor": 1,
+          "goalsAgainst": 1,
+          "venueCity": "Rize",
+          "travel": null,
+          "isLeague": true,
+          "leagueId": 203,
+          "season": 2026
+        },
+        "points": 45,
+        "played": 17,
+        "pointsToLeader": 0,
+        "relegationMargin": 30,
+        "zone": "Champions League",
+        "venueForm": "WWDWW",
+        "streaks": {
+          "wins": 3,
+          "unbeaten": 7,
+          "scoring": 9,
+          "cleanSheets": 1,
+          "winless": 0,
+          "conceding": 0
+        },
+        "keyPlayers": [
+          {
+            "playerId": 50,
+            "name": "Edin Dzeko",
+            "starts": 14,
+            "teamMatches": 16,
+            "goals": 9,
+            "assists": 2,
+            "rating": 7.4,
+            "roles": [
+              "topScorer"
+            ]
+          }
+        ],
+        "nextMatch": {
+          "kickoff": "2026-12-27T20:00:00+03:00",
+          "competition": "Süper Lig",
+          "fixtureId": 90,
+          "opponent": "Trabzonspor",
+          "isHome": false
+        },
+        "restedRegulars": [
+          "Okan Kaya"
+        ],
+        "xgFor": 1.7,
+        "xgAgainst": 0.9,
+        "xgMatches": 5
+      }
+    ],
+    "lineups": [
+      {
+        "team": "Galatasaray",
+        "formation": "4-2-3-1",
+        "players": [
+          {
+            "name": "Mauro Icardi",
+            "number": 9,
+            "position": "Attacker",
+            "playerId": 50,
+            "photo": "https://media.example.test/50.png"
+          }
+        ],
+        "kind": "Probable",
+        "coach": "Okan Buruk",
+        "substitutes": null
+      }
+    ],
+    "broadcast": "bein sports 1",
+    "globalInterest": 62
+  },
+  "market": {
+    "bookmakers": 8,
+    "marketWeightPercent": 50,
+    "lines": [
+      {
+        "key": "home",
+        "model": 48,
+        "market": 50,
+        "blended": 49,
+        "averageOdd": 1.95
+      }
+    ],
+    "movement": [
+      {
+        "key": "home",
+        "from": 2.1,
+        "to": 1.95,
+        "fromAt": "2026-12-21T09:00:00+03:00"
+      }
+    ]
+  },
+  "coaches": {
+    "home": "Okan Buruk",
+    "away": "Yeni Hoca"
+  },
+  "lineups": null,
+  "preMatchRefreshAt": null,
+  "weather": {
+    "city": "Istanbul",
+    "temperature": 6.5,
+    "precipitation": 5.2,
+    "windSpeed": 28.3,
+    "windGusts": 45.1,
+    "weatherCode": 63,
+    "conditions": [
+      "heavyRain"
+    ],
+    "severe": true
+  },
+  "secondHalf": {
+    "generatedAt": "2026-12-22T20:50:00+03:00",
+    "halftimeHome": 1,
+    "halftimeAway": 0,
+    "expectedHomeGoals": 0.8,
+    "expectedAwayGoals": 0.6,
+    "goalYes": 75,
+    "over15": 41,
+    "finalHome": 66,
+    "finalDraw": 21,
+    "finalAway": 13,
+    "bothTeamsScore": 45,
+    "likelyFinalScores": [
+      {
+        "home": 1,
+        "away": 0,
+        "percent": 25
+      }
+    ],
+    "nextGoalHome": 43,
+    "nextGoalAway": 32,
+    "noMoreGoals": 25,
+    "expectedCorners": 4.6,
+    "cornersLine": 4.5,
+    "cornersOver": 50,
+    "expectedYellowCards": 2.2,
+    "yellowCardsLine": 2.5,
+    "yellowCardsOver": 38,
+    "summary": {
+      "tr": "Baskı",
+      "en": "Pressure"
+    },
+    "firstHalf": {
+      "home": {
+        "shots": 8,
+        "shotsOnTarget": 3,
+        "possession": 52,
+        "corners": 4,
+        "yellowCards": 1,
+        "redCards": null,
+        "fouls": 7,
+        "expectedGoals": 0.82
+      },
+      "away": {
+        "shots": 5,
+        "shotsOnTarget": 3,
+        "possession": 52,
+        "corners": 2,
+        "yellowCards": 1,
+        "redCards": null,
+        "fouls": 7,
+        "expectedGoals": 0.82
+      }
+    }
+  },
+  "previous": {
+    "generatedAt": "2026-12-22T00:10:00+03:00",
+    "outcomes": {
+      "home": 44,
+      "draw": 29,
+      "away": 27,
+      "bttsYes": 55,
+      "firstHalfHome": 38,
+      "firstHalfDraw": 41,
+      "firstHalfAway": 21,
+      "penaltyYes": 27,
+      "likelyScores": [
+        {
+          "home": 1,
+          "away": 1,
+          "percent": 11
+        },
+        {
+          "home": 1,
+          "away": 1,
+          "percent": 10
+        }
+      ],
+      "likelyFirstHalfScores": [
+        {
+          "home": 0,
+          "away": 0,
+          "percent": 31
+        }
+      ]
+    }
+  },
+  "version": "v3+cal+base",
+  "lineupsAfterForecast": false
+}

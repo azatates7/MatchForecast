@@ -3,10 +3,11 @@ package com.matchforecast.backendv2.forecasts.engine;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 
 /**
  * Eksik oyuncu listesini açıklanan resmi maç kadrosuyla (ilk 11 + yedekler) uzlaştırır; v1'deki OfficialSquad ile aynı kurallar.
@@ -17,7 +18,7 @@ import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
  */
 public final class OfficialSquad {
 
-    private static final Text LEFT_OUT = new Text("Maç kadrosuna alınmadı", "Left out of the matchday squad");
+    private static final LocalizedText LEFT_OUT = new LocalizedText("Maç kadrosuna alınmadı", "Left out of the matchday squad");
 
     private OfficialSquad() {
     }

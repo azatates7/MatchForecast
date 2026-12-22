@@ -7,8 +7,8 @@ import java.math.BigDecimal;
 
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MarketPrice;
 import org.junit.jupiter.api.Test;
 
 /**
