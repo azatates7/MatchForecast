@@ -1,12 +1,17 @@
 package com.matchforecast.backendv2.matches;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.cache.V2Cache;
@@ -59,6 +64,9 @@ public class MatchDataProvider {
     static final Duration PLAYER_SEASON_TTL = Duration.ofHours(12);
     static final Duration EMPTY_PLAYER_SEASON_TTL = Duration.ofDays(1);
 
+    // Maç istatistikleri bu süreden sonra hâlâ yoksa sağlayıcı o maçta vermiyor sayılır.
+    static final Duration STATS_SETTLE_TIME = Duration.ofDays(3);
+
     private static final Log LOG = LogFactory.getLog(MatchDataProvider.class);
 
     // Kadro 7 gün, maça özel eksikler 24 saat; boşlar daha kısa (v1 ile aynı).
@@ -75,16 +83,21 @@ public class MatchDataProvider {
     private final ApiFootballClient client;
     private final V2Cache cache;
     private final ApiFootballProperties properties;
+    private final Clock clock;
+    // Aynı lig için aynı anda tek istatistik yüklemesi.
+    private final ConcurrentHashMap<String, ReentrantLock> seasonStatsLocks = new ConcurrentHashMap<>();
 
     /**
      * @param client API-Football istemcisi
      * @param cache V2 önbelleği
      * @param properties API-Football ayarları
+     * @param clock Saat
      */
-    public MatchDataProvider(ApiFootballClient client, V2Cache cache, ApiFootballProperties properties) {
+    public MatchDataProvider(ApiFootballClient client, V2Cache cache, ApiFootballProperties properties, Clock clock) {
         this.client = client;
         this.cache = cache;
         this.properties = properties;
+        this.clock = clock;
     }
 
     /**
@@ -94,8 +107,8 @@ public class MatchDataProvider {
      * @return Maçlar
      */
     public List<TeamRecentMatch> recentMatches(int teamId) {
-        // V2: lig maçı işareti (isLeague) ve son 20 maç; önceki kayıtlarda yok.
-        String key = "team-recent:v2:" + teamId;
+        // V3: turnuva numarası ve sezonu (takımın kendi ligi için); önceki kayıtlarda yok.
+        String key = "team-recent:v3:" + teamId;
         Optional<TeamRecentMatch[]> cached = cache.get(key, TeamRecentMatch[].class);
         if (cached.isPresent()) {
             return Stream.of(cached.get()).map(match -> match.withKickoffIn(MatchProvider.ISTANBUL)).toList();
@@ -389,7 +402,8 @@ public class MatchDataProvider {
      * @return Oyuncular (hiç maçı olmayan oyuncu yok)
      */
     public List<PlayerSeasonStats> playerSeasonStats(int teamId, int season) {
-        String key = "player-season:" + teamId + ":" + season;
+        // V2: penaltı golleri.
+        String key = "player-season:v2:" + teamId + ":" + season;
         Optional<PlayerSeasonStats[]> cached = cache.get(key, PlayerSeasonStats[].class);
         if (cached.isPresent()) {
             return List.of(cached.get());
@@ -458,7 +472,8 @@ public class MatchDataProvider {
      * @return Maçlar
      */
     public List<RefereeRecords.RefereeFixture> seasonFixtures(int leagueId, int season) {
-        String key = "season-fixtures:" + leagueId + ":" + season;
+        // V2: ilk yarı skoru.
+        String key = "season-fixtures:v2:" + leagueId + ":" + season;
         Optional<RefereeRecords.RefereeFixture[]> cached = cache.get(key, RefereeRecords.RefereeFixture[].class);
         if (cached.isPresent()) {
             return List.of(cached.get());
@@ -468,6 +483,59 @@ public class MatchDataProvider {
         cache.set(key, fixtures.toArray(RefereeRecords.RefereeFixture[]::new), SEASON_FIXTURES_TTL);
 
         return fixtures;
+    }
+
+    /**
+     * Ligin bitmiş maçlarının xG, korner ve sarı kart sayıları (sezon ortalamaları için); v1'deki GetSeasonStatsAsync.
+     * - Sezon tek kayıtta saklanır, yalnızca kayıtta olmayan maçlar 20'şerli istenir.
+     * - İstatistiği gelmeyen maç boş değerle saklanır; yeni bitmiş maçta (STATS_SETTLE_TIME) saklanmaz, sonra yeniden denenir.
+     * - İstek yarıda kesilirse o ana kadar alınanlar saklanır ve döner.
+     *
+     * @param leagueId Lig
+     * @param season Sezon
+     * @param fixtures Ligin bitmiş maçları
+     * @return Bilinen istatistikler
+     */
+    public List<FixtureStats> seasonStats(int leagueId, int season, List<RefereeRecords.RefereeFixture> fixtures) {
+        String key = "season-stats:" + leagueId + ":" + season;
+        ReentrantLock lock = seasonStatsLocks.computeIfAbsent(key, name -> new ReentrantLock());
+        lock.lock();
+        try {
+            Map<Integer, FixtureStats> stats = new LinkedHashMap<>();
+            cache.get(key, FixtureStats[].class).ifPresent(cached -> Stream.of(cached).forEach(item -> stats.put(item.fixtureId(), item)));
+            Map<Integer, RefereeRecords.RefereeFixture> missing = new LinkedHashMap<>();
+            fixtures.stream().filter(fixture -> !stats.containsKey(fixture.fixtureId())).forEach(fixture -> missing.putIfAbsent(fixture.fixtureId(), fixture));
+            if (missing.isEmpty()) {
+                return List.copyOf(stats.values());
+            }
+
+            OffsetDateTime settled = OffsetDateTime.now(clock).minus(STATS_SETTLE_TIME);
+            List<Integer> ids = List.copyOf(missing.keySet());
+            try {
+                for (int start = 0; start < ids.size(); start += MAX_FIXTURE_IDS) {
+                    List<Integer> chunk = ids.subList(start, Math.min(ids.size(), start + MAX_FIXTURE_IDS));
+                    Map<Integer, FixtureStats> parsed = FixtureStats.parse(client.fixtureStats(chunk)).stream()
+                        .collect(Collectors.toMap(FixtureStats::fixtureId, item -> item, (first, second) -> first));
+                    for (Integer id : chunk) {
+                        FixtureStats found = parsed.get(id);
+                        if (found != null) {
+                            stats.put(id, found);
+                        } else if (missing.get(id).kickoff().isBefore(settled)) {
+                            stats.put(id, new FixtureStats(id, null, null, null, null));
+                        }
+                    }
+                }
+            } catch (RuntimeException ex) {
+                LOG.warn("Season statistics of league " + leagueId + " (" + season + ") are incomplete; continuing with " + stats.size() + " matches: "
+                    + ex.getMessage());
+            }
+
+            cache.set(key, stats.values().toArray(FixtureStats[]::new), MATCH_XG_TTL);
+
+            return List.copyOf(stats.values());
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**

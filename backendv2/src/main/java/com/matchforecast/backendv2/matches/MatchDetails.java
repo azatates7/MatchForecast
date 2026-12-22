@@ -423,7 +423,7 @@ public final class MatchDetails {
         return item == null || item.team() == null ? null : item.team().id();
     }
 
-    private static TeamMatchStats teamStats(StatisticsItem team) {
+    static TeamMatchStats teamStats(StatisticsItem team) {
         Map<String, Double> values = new LinkedHashMap<>();
         if (team != null && team.statistics() != null) {
             for (StatisticEntry entry : team.statistics()) {

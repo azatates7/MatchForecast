@@ -38,8 +38,8 @@ public final class EngineSamples {
      */
     static ForecastProperties options(int predictionCount, int minPick, int maxPick, Map<String, Integer> groupMinimums, double rho,
                                       double cornersDispersion, double yellowCardsDispersion) {
-        return new ForecastProperties(predictionCount, minPick, maxPick, 51, 52, groupMinimums, true, 60, 30, 50, 6, 6, true, 0.2, 4, 20, true,
-            rho, cornersDispersion, yellowCardsDispersion, true, 0.5, 5, 4, 20, 10, 1.5, 1.5);
+        return new ForecastProperties(predictionCount, minPick, maxPick, 51, 52, groupMinimums, true, 60, 30, 50, 6, 6, true, 0.2, 4, 20,
+            true, 240, 0.6, 0.3, 0.3, 20, 0.25, 0.2, true, rho, cornersDispersion, yellowCardsDispersion, true, 0.5, 0.2, 5, 4, 20, 10, 1.5, 1.5);
     }
 
     static ForecastProperties options() {

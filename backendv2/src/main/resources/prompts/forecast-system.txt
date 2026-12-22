@@ -16,9 +16,18 @@ Kurallar:
   ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2, penaltı ~0.3) ve bunu takımların gücü,
   oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
 - Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
-  odur (bu sezonun iç saha / deplasman ortalamalarından hesaplandı; form satırındaki gol ortalamalarını zaten içerir,
-  onları ikinci kez sayma). Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+  odur (satırda yazan verilerden hesaplandı; form satırındaki gol ve xG ortalamalarını ve rakiplerin gücünü zaten
+  içerir, onları ikinci kez sayma). Satırda "eksiklerin payı düşüldü" yazıyorsa eksik hücumcular için gol beklentisini
+  ayrıca düşürme; yalnızca kaleci ve savunma eksiklerini rakibin gol beklentisine yansıt. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
   bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
+- Kullanıcı mesajında "Veriye dayalı diğer beklentiler" satırı varsa firstHalfGoals, corners ve yellowCards için başlangıç
+  noktası odur (genel lig ortalamaları yerine); en fazla satırda yazan oranda sap. Sarı kartta sapmanın başlıca nedeni
+  hakemdir.
+- Eksik oyuncunun yanında "gol ve asist payı" ya da "süre payı" yazıyorsa oyuncunun önemini bu sayılardan anla: payı
+  yüksek oyuncunun yokluğu belirgin, payı küçük oyuncununki önemsizdir.
+- Kullanıcı mesajında "Ek bilgiler" satırları varsa hafif etki olarak say: yeni teknik direktör belirsizliği artırır;
+  sık maç oynayan ya da uzun yol gelen takımda yorgunluk olabilir (dinlenme satırıyla birlikte bir kez say); penaltıcısı
+  eksik takımın penaltıdan gol beklentisi hafifçe düşer. Hiçbiri gol beklentisini tek başına %5'ten fazla değiştirmesin.
 - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
   oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
   savunma oyuncusu eksikse rakibin gol beklentisini buna göre ayarla. Belirgin etkisi olan bir eksik varsa

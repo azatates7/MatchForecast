@@ -38,6 +38,7 @@ class TwoFactorServiceTest {
 
         assertThat(challenge.twoFactorRequired()).isTrue();
         assertThat(challenge.expiresAt()).isEqualTo(NOW.plusSeconds(300));
+        assertThat(challenge.expiresInSeconds()).isEqualTo(300);
         assertThat(service.readChallenge(challenge.twoFactorToken(), NOW.plusSeconds(299))).isEqualTo(42);
         assertThat(service.readChallenge(challenge.twoFactorToken(), NOW.plusSeconds(301))).isNull();
 

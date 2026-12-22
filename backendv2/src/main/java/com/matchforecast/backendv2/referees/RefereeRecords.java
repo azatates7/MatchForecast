@@ -93,9 +93,19 @@ public class RefereeRecords {
      * @param awayTeam Deplasman
      * @param homeGoals Ev sahibi golü
      * @param awayGoals Deplasman golü
+     * @param firstHalfHome Ev sahibinin ilk yarı golü; bilinmiyorsa null
+     * @param firstHalfAway Deplasmanın ilk yarı golü; bilinmiyorsa null
      */
     public record RefereeFixture(int fixtureId, OffsetDateTime kickoff, String referee, Integer homeTeamId, String homeTeam, Integer awayTeamId,
-                                 String awayTeam, Integer homeGoals, Integer awayGoals) {
+                                 String awayTeam, Integer homeGoals, Integer awayGoals, Integer firstHalfHome, Integer firstHalfAway) {
+
+        /**
+         * İlk yarı skoru bilinmeyen maç.
+         */
+        public RefereeFixture(int fixtureId, OffsetDateTime kickoff, String referee, Integer homeTeamId, String homeTeam, Integer awayTeamId,
+                              String awayTeam, Integer homeGoals, Integer awayGoals) {
+            this(fixtureId, kickoff, referee, homeTeamId, homeTeam, awayTeamId, awayTeam, homeGoals, awayGoals, null, null);
+        }
     }
 
     /**
@@ -443,9 +453,11 @@ public class RefereeRecords {
                 continue;
             }
 
+            ApiFootballModels.Goals halfTime = item.score() == null ? null : item.score().halftime();
             result.add(new RefereeFixture(item.fixture().id(), kickoff, refereeName(item.fixture().referee()), item.teams().home().id(),
                 item.teams().home().name() == null ? "" : item.teams().home().name(), item.teams().away().id(),
-                item.teams().away().name() == null ? "" : item.teams().away().name(), item.goals().home(), item.goals().away()));
+                item.teams().away().name() == null ? "" : item.teams().away().name(), item.goals().home(), item.goals().away(),
+                halfTime == null ? null : halfTime.home(), halfTime == null ? null : halfTime.away()));
         }
 
         result.sort(Comparator.comparing(RefereeFixture::kickoff).reversed());

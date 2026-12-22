@@ -12,23 +12,69 @@ import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
 import com.matchforecast.backendv2.matches.MatchSummary;
 
 /**
- * Veriye dayalı gol beklentisi: puan durumundaki iç saha / deplasman gol ortalamalarından, modelden bağımsız; v1'deki GoalBaseline ile aynı formül.
+ * Veriye dayalı beklenti, modelden bağımsız; v1'deki GoalBaseline ile aynı formül. Kaynaklar, sırayla:
+ * 1. SeasonRatings.forLeague: ligin bu ve önceki sezon maçları (son maçlar ağır, xG ve Elo dahil); korner, sarı kart ve ilk yarı golünü de verir.
+ * 2. SeasonRatings.forCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı.
+ * 3. From: puan durumundaki iç saha / deplasman gol ortalamaları; ilk ikisi alınamazsa kullanılır.
+ * Puan durumundan hesap (from):
  * - Lig ortalaması: iç saha maçlarında atılan gol / iç saha maçı (LH) ve deplasman maçlarında atılan gol / deplasman maçı (LA).
  * - Ev λ = LH × (ev sahibinin iç sahada attığı gol oranı / LH) × (deplasman takımının deplasmanda yediği gol oranı / LH); deplasman λ aynı şekilde LA ile.
  * - Az maçlı takımın oranı lig ortalamasına (1) doğru çekilir: ağırlık = maç / (maç + goalBaselineShrinkMatches).
  * - Puan durumu yoksa (kupa, eleme) ya da ligde yeterli iç saha maçı yoksa null: model tek başına çalışır.
- * Model bu değeri istemde görür ve en fazla goalBaselineMaxDeviation sapabilir (anchor).
+ * Model bu değeri istemde görür ve sınırlı sapabilir (anchor).
  *
  * @param home Ev sahibi gol beklentisi
  * @param away Deplasman gol beklentisi
  * @param leagueHome Ligde iç saha maçı başına ev sahibi golü
  * @param leagueAway Ligde deplasman maçı başına deplasman golü
  * @param leagueMatches Ortalamaların dayandığı maç sayısı
+ * @param source Hesabın kaynağı (SEASON, CUP, STANDINGS); istem metni ve kupa sapma payı buna göre seçilir
+ * @param homeElo Ev sahibinin Elo puanı; puan durumundan hesapta null
+ * @param awayElo Deplasman takımının Elo puanı; puan durumundan hesapta null
+ * @param usesXg Hesapta en az bir maçın xG'si kullanıldı mı
+ * @param firstHalf Maçtaki toplam ilk yarı golü beklentisi; hesaplanamadıysa null
+ * @param corners Maçtaki toplam korner beklentisi; hesaplanamadıysa null
+ * @param yellowCards Maçtaki toplam sarı kart beklentisi; hesaplanamadıysa null
+ * @param absencesApplied Kesin eksiklerin gol payı düşüldü mü (withAbsences)
  */
-public record GoalBaseline(double home, double away, double leagueHome, double leagueAway, int leagueMatches) {
+public record GoalBaseline(double home, double away, double leagueHome, double leagueAway, int leagueMatches, String source, Integer homeElo,
+                           Integer awayElo, boolean usesXg, Double firstHalf, Double corners, Double yellowCards, boolean absencesApplied) {
 
-    private static final String REASON = "Puan durumundaki iç saha / deplasman gol ortalamalarından.";
-    private static final String REASON_EN = "From home / away goal averages in the standings.";
+    public static final String SEASON = "season";
+    public static final String CUP = "cup";
+    public static final String STANDINGS = "standings";
+
+    private static final String REASON = "Takımların sezon verisinden hesaplandı.";
+    private static final String REASON_EN = "Calculated from the teams' season data.";
+
+    /**
+     * Puan durumundan hesaplanan beklenti.
+     */
+    public GoalBaseline(double home, double away, double leagueHome, double leagueAway, int leagueMatches) {
+        this(home, away, leagueHome, leagueAway, leagueMatches, STANDINGS, null, null, false, null, null, null, false);
+    }
+
+    /**
+     * Kesin eksik oyuncuların payını gol beklentisinden düşer (AbsenceImpact.goalFactor); ilk yarı beklentisi aynı oranda azalır.
+     *
+     * @param homeFactor Ev sahibinin çarpanı
+     * @param awayFactor Deplasman takımının çarpanı
+     * @return Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne
+     */
+    public GoalBaseline withAbsences(double homeFactor, double awayFactor) {
+        if (homeFactor >= 1 && awayFactor >= 1) {
+            return this;
+        }
+
+        double newHome = home * homeFactor;
+        double newAway = away * awayFactor;
+        Double newFirstHalf = firstHalf != null && home + away > 0
+            ? Double.valueOf(PoissonMath.round(firstHalf * (newHome + newAway) / (home + away), 2))
+            : firstHalf;
+
+        return new GoalBaseline(PoissonMath.round(newHome, 2), PoissonMath.round(newAway, 2), leagueHome, leagueAway, leagueMatches, source, homeElo,
+            awayElo, usesXg, newFirstHalf, corners, yellowCards, true);
+    }
 
     /**
      * Puan durumundan gol beklentisini hesaplar.
@@ -78,28 +124,41 @@ public record GoalBaseline(double home, double away, double leagueHome, double l
     /**
      * Modelin ev / deplasman gol beklentisini bu değerin ±maxDeviation aralığına çeker.
      * İlk yarı beklentisi aynı oranda ölçeklenir; model değer vermediyse bu değer kullanılır.
+     * İlk yarı golü, korner ve sarı kart beklentisi varsa modelin değeri onların ±statsDeviation aralığına çekilir; modelin vermediği metrik eklenmez.
      *
      * @param response Modelin cevabı
      * @param maxDeviation En fazla sapma oranı (0,2 = %20)
+     * @param statsDeviation İlk yarı golü, korner ve sarı kart için en fazla sapma oranı
      * @return Düzeltilmiş cevap
      */
-    public AiStatsResponse anchor(AiStatsResponse response, double maxDeviation) {
+    public AiStatsResponse anchor(AiStatsResponse response, double maxDeviation, double statsDeviation) {
         double deviation = Math.max(0, Math.min(1, maxDeviation));
         Double aiHome = expected(response.homeGoals());
         Double aiAway = expected(response.awayGoals());
         double anchoredHome = clamp(aiHome, home, deviation);
         double anchoredAway = clamp(aiAway, away, deviation);
 
-        AiMetric firstHalf = response.firstHalfGoals();
-        Double aiFirstHalf = expected(firstHalf);
+        AiMetric aiFirstHalfGoals = response.firstHalfGoals();
+        Double aiFirstHalf = expected(aiFirstHalfGoals);
         if (aiFirstHalf != null && aiHome != null && aiAway != null && aiHome + aiAway > 0) {
             double scaled = PoissonMath.round(aiFirstHalf * (anchoredHome + anchoredAway) / (aiHome + aiAway), 2);
-            firstHalf = new AiMetric(scaled, firstHalf.reasoning(), firstHalf.reasoningEn());
+            aiFirstHalfGoals = new AiMetric(scaled, aiFirstHalfGoals.reasoning(), aiFirstHalfGoals.reasoningEn());
         }
 
+        double statsLimit = Math.max(0, Math.min(1, statsDeviation));
+        Double firstHalfBaseline = firstHalf != null && home + away > 0
+            ? Double.valueOf(firstHalf * (anchoredHome + anchoredAway) / (home + away))
+            : firstHalf;
+
         return new AiStatsResponse(response.summary(), response.summaryEn(), metric(response.homeGoals(), anchoredHome),
-            metric(response.awayGoals(), anchoredAway), firstHalf, response.corners(), response.yellowCards(), response.redCards(),
-            response.penalties());
+            metric(response.awayGoals(), anchoredAway), limit(aiFirstHalfGoals, firstHalfBaseline, statsLimit), limit(response.corners(), corners, statsLimit),
+            limit(response.yellowCards(), yellowCards, statsLimit), response.redCards(), response.penalties());
+    }
+
+    private static AiMetric limit(AiMetric original, Double baseline, double deviation) {
+        return original == null || original.expected() == null || baseline == null
+            ? original
+            : new AiMetric(clamp(original.expected(), baseline, deviation), original.reasoning(), original.reasoningEn());
     }
 
     private static Double expected(AiMetric metric) {

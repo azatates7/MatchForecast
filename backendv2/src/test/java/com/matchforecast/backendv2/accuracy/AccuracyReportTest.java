@@ -18,6 +18,8 @@ import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
 import com.matchforecast.backendv2.accuracy.AccuracyReport.Source;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -170,5 +172,26 @@ class AccuracyReportTest {
         json.put("version", version);
 
         return new Forecast(id, KICKOFF.plusHours(id), "Süper Lig", "Ev" + id, "Dep" + id, KICKOFF.plusHours(id - 3L), JSON.writeValueAsString(json));
+    }
+
+    /**
+     * Öne çıkan tahmin listenin ilkidir; sonucu belirlenemiyorsa ya da adı kayıtlı değilse boş kalır.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "null", value = {
+        "[{'label':{'tr':'a','en':'b'},'market':'Goals Over/Under','selection':'Over 2.5','confidence':68},{'label':{'tr':'x','en':'x'},'market':'Match Winner','selection':'Away','confidence':60}] | true",
+        "[{'label':{'tr':'a','en':'b'},'market':'Goals Over/Under','selection':'Over 3.5','confidence':68}] | false",
+        "[{'label':{'tr':'?','en':'?'},'market':'Unknown','selection':'Over 3.5','confidence':68}] | null",
+        "[{'market':'Goals Over/Under','selection':'Over 2.5','confidence':68}] | null",
+        "[] | null"}, quoteCharacter = '`')
+    void topPickIsTheFirstPredictionWithItsResult(String predictions, Boolean hit) {
+        String json = "{\"outcomes\":{\"home\":50,\"draw\":25,\"away\":25},\"predictions\":" + predictions.replace('\'', '"') + "}";
+        Forecast forecast = new Forecast(1, KICKOFF, "Süper Lig", "Muş Sport Klübü", "B", KICKOFF.minusHours(2), json);
+
+        AccuracyReport.Match match = AccuracyReport.build(List.of(forecast), Map.of(1, result(2, 1, null, null)), FROM, TO, AccuracyReport.RECENT_COUNT)
+            .recent().get(0);
+
+        assertThat(match.homeTeam()).isEqualTo("Muş Spor Kulübü");
+        assertThat(match.topPick()).isEqualTo(hit == null ? null : new AccuracyReport.TopPick(new AccuracyReport.Label("a", "b"), 68, hit));
     }
 }

@@ -1,5 +1,6 @@
 package com.matchforecast.backendv2.matches;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -218,6 +219,16 @@ public class ApiFootballClient {
     }
 
     /**
+     * Birden çok maçın takım istatistikleri (fixtures?ids=1-2-3; en çok 20).
+     *
+     * @param fixtureIds Maç numaraları
+     * @return API-Football cevabı
+     */
+    public FixtureStats.Response fixtureStats(List<Integer> fixtureIds) {
+        return get(FixtureStats.Response.class, "/fixtures?ids={ids}", String.join("-", fixtureIds.stream().map(String::valueOf).toList()));
+    }
+
+    /**
      * Birden çok maçın sonucu ve istatistikleri (fixtures?ids=1-2-3; en çok 20).
      *
      * @param fixtureIds Maç numaraları
@@ -283,7 +294,7 @@ public class ApiFootballClient {
                         Lang.t("API-Football HTTP " + status + " döndü.", "API-Football returned HTTP " + status + "."));
                 }
 
-                T parsed = json.readValue(body, type);
+                T parsed = json.readValue(TeamNames.fix(new String(body, StandardCharsets.UTF_8)), type);
                 ApiFootballException error2 = errorOf(parsed.errors());
                 if (error2 != null) {
                     LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());

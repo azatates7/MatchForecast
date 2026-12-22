@@ -54,12 +54,15 @@ public final class ForecastPrompt {
      *
      * @param weather Başlama saatindeki hava
      * @param refereeRecord Hakemin bu sezonki maç türüne göre özeti
-     * @param goalBaseline Puan durumundan hesaplanan gol beklentisi
+     * @param goalBaseline Veriden hesaplanan beklenti
      * @param maxDeviation Modelin gol beklentisinin bu değerden en fazla sapma oranı (0,2 = %20)
+     * @param statsDeviation İlk yarı golü, korner ve sarı kart için en fazla sapma oranı
+     * @param notes Küçük etkiler (MatchNotes); boşsa yazılmaz
      */
-    public record Context(MatchWeather weather, RefereeRecord refereeRecord, GoalBaseline goalBaseline, double maxDeviation) {
+    public record Context(MatchWeather weather, RefereeRecord refereeRecord, GoalBaseline goalBaseline, double maxDeviation, double statsDeviation,
+                          List<String> notes) {
 
-        public static final Context EMPTY = new Context(null, null, null, 0);
+        public static final Context EMPTY = new Context(null, null, null, 0, 0, List.of());
     }
 
     /**
@@ -97,7 +100,7 @@ public final class ForecastPrompt {
         appendWeather(sb, context.weather());
         line(sb, "");
         appendForm(sb, match, forms);
-        appendGoalBaseline(sb, match, context.goalBaseline(), context.maxDeviation());
+        appendGoalBaseline(sb, match, context.goalBaseline(), context.maxDeviation(), context.statsDeviation());
         appendRest(sb, match, forms);
         appendPriority(sb, match, forms);
         appendStage(sb, match, forms);
@@ -106,6 +109,11 @@ public final class ForecastPrompt {
         appendAbsences(sb, match, absences);
         appendLineups(sb, match, officialLineups != null && !officialLineups.isEmpty() ? officialLineups
             : absences == null ? null : absences.lineups());
+        if (!context.notes().isEmpty()) {
+            line(sb, "Ek bilgiler:");
+            context.notes().forEach(note -> line(sb, "- " + note));
+        }
+
         line(sb, "");
         line(sb, "Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
 
@@ -136,18 +144,48 @@ public final class ForecastPrompt {
     }
 
     /*
-     * Ör: "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev 1,52, deplasman 1,18 gol, 118 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     * Ör: "Veriye dayalı gol beklentisi (son iki sezonun maçları, son maçlar ağır, xG dahil, rakip gücü dahil; lig ortalaması ev 1,52, deplasman 1,18 gol, 424 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     * "Veriye dayalı diğer beklentiler (iki takımın toplamı): ilk yarı golü 1,25, korner 9,8, sarı kart 4,6. En fazla %25 sapabilir."
      */
-    private static void appendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline baseline, double maxDeviation) {
+    private static void appendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline baseline, double maxDeviation, double statsDeviation) {
         if (baseline == null) {
             return;
         }
 
-        long percent = (long) Math.rint(Math.max(0, Math.min(1, maxDeviation)) * 100);
-        line(sb, "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev " + format("0.00", baseline.leagueHome())
-            + ", deplasman " + format("0.00", baseline.leagueAway()) + " gol, " + baseline.leagueMatches() + " maç): " + match.homeTeam() + " "
-            + format("0.00", baseline.home()) + ", " + match.awayTeam() + " " + format("0.00", baseline.away()) + ". En fazla %" + percent
-            + " sapabilir.");
+        String source = switch (baseline.source()) {
+            case GoalBaseline.SEASON -> "son iki sezonun maçları, son maçlar ağır" + (baseline.usesXg() ? ", xG dahil" : "") + ", rakip gücü dahil";
+            case GoalBaseline.CUP -> "takımların kendi ligindeki gücü (Elo) ve lig farkı";
+            default -> "bu sezonun iç saha / deplasman ortalamaları";
+        };
+        String league = GoalBaseline.CUP.equals(baseline.source()) ? "" : "; lig ortalaması ev " + format("0.00", baseline.leagueHome())
+            + ", deplasman " + format("0.00", baseline.leagueAway()) + " gol, " + baseline.leagueMatches() + " maç";
+        String elo = baseline.homeElo() == null || baseline.awayElo() == null ? "" : " Güç puanı (Elo): " + match.homeTeam() + " " + baseline.homeElo()
+            + ", " + match.awayTeam() + " " + baseline.awayElo() + ".";
+        line(sb, "Veriye dayalı gol beklentisi (" + source + league + "): " + match.homeTeam() + " " + format("0.00", baseline.home()) + ", "
+            + match.awayTeam() + " " + format("0.00", baseline.away()) + (baseline.absencesApplied() ? " (eksiklerin payı düşüldü)" : "")
+            + ". En fazla %" + percent(maxDeviation) + " sapabilir." + elo);
+
+        List<String> others = new ArrayList<>();
+        if (baseline.firstHalf() != null) {
+            others.add("ilk yarı golü " + format("0.00", baseline.firstHalf()));
+        }
+
+        if (baseline.corners() != null) {
+            others.add("korner " + format("0.0", baseline.corners()));
+        }
+
+        if (baseline.yellowCards() != null) {
+            others.add("sarı kart " + format("0.0", baseline.yellowCards()));
+        }
+
+        if (!others.isEmpty()) {
+            line(sb, "Veriye dayalı diğer beklentiler (iki takımın toplamı): " + String.join(", ", others) + ". En fazla %" + percent(statsDeviation)
+                + " sapabilir.");
+        }
+    }
+
+    private static long percent(double ratio) {
+        return (long) Math.rint(Math.max(0, Math.min(1, ratio)) * 100);
     }
 
     /*
@@ -182,6 +220,10 @@ public final class ForecastPrompt {
                 }
 
                 parts.add(venue + " maç başına " + String.join(", ", goals) + (form.venueMatches() != null ? " (" + form.venueMatches() + " maç)" : ""));
+            }
+
+            if (form.xgFor() != null && form.xgAgainst() != null && form.xgMatches() != null) {
+                parts.add("son " + form.xgMatches() + " maçta maç başına xG " + number(form.xgFor()) + " üretti, " + number(form.xgAgainst()) + " verdi");
             }
 
             // Kadro değeri yalnızca UEFA maçında: lig içinde sıra ve form daha belirleyici.
@@ -499,11 +541,18 @@ public final class ForecastPrompt {
             case "Attacker" -> "forvet, ";
             default -> "";
         };
-        String reason = p.reason() == null ? null : p.reason().tr();
+        List<String> shares = new ArrayList<>();
+        if (p.contributionShare() != null) {
+            shares.add("gol ve asist payı %" + percent(p.contributionShare()));
+        }
 
-        return reason == null || reason.isBlank()
-            ? p.player() + " (" + position + status + ")"
-            : p.player() + " (" + position + status + ", " + reason + ")";
+        if (p.minutesShare() != null) {
+            shares.add("süre payı %" + percent(p.minutesShare()));
+        }
+
+        String reason = p.reason() == null || p.reason().tr() == null || p.reason().tr().isBlank() ? "" : ", " + p.reason().tr();
+
+        return p.player() + " (" + position + status + reason + (shares.isEmpty() ? "" : "; " + String.join(", ", shares)) + ")";
     }
 
     private static String stripTrailingDots(String text) {

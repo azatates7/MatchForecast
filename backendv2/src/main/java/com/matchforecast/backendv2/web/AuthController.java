@@ -179,7 +179,7 @@ public class AuthController {
 
     /**
      * Kullanıcı adı ve şifre ile token.
-     * 200 token ya da 2FA challenge (twoFactorRequired, twoFactorToken, expiresAt; kod POST /2fa ile gönderilir), 401 başarısız (sebep sızdırılmaz), 410 hesap silinmiş, 423 hesap kilitli.
+     * 200 token ya da 2FA challenge (twoFactorRequired, twoFactorToken, expiresAt, expiresInSeconds; kod POST /2fa ile gönderilir), 401 başarısız (sebep sızdırılmaz), 410 hesap silinmiş, 423 hesap kilitli.
      *
      * @param request Kullanıcı adı ve şifre
      * @return Token veya hata

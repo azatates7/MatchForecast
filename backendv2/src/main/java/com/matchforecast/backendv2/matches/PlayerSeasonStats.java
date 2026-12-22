@@ -20,9 +20,18 @@ import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
  * @param tackles Top kapma
  * @param interceptions Top kesme
  * @param dribbles Başarılı çalım
+ * @param penaltiesScored Penaltıdan attığı gol; takımın penaltıcısı bundan bulunur
  */
 public record PlayerSeasonStats(int playerId, String name, int appearances, int starts, int minutes, int goals, int assists, Double rating,
-                                int tackles, int interceptions, int dribbles) {
+                                int tackles, int interceptions, int dribbles, int penaltiesScored) {
+
+    /**
+     * Penaltı golü olmayan oyuncu.
+     */
+    public PlayerSeasonStats(int playerId, String name, int appearances, int starts, int minutes, int goals, int assists, Double rating, int tackles,
+                             int interceptions, int dribbles) {
+        this(playerId, name, appearances, starts, minutes, goals, assists, rating, tackles, interceptions, dribbles, 0);
+    }
 
     // ---------- players?team=&season= cevabı ----------
 
@@ -32,9 +41,17 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
      * @param goals Gol / asist
      * @param tackles Savunma
      * @param dribbles Çalım
+     * @param penalty Penaltılar
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Entry(NamedRef team, Games games, PlayerRatings.Goals goals, Tackles tackles, Dribbles dribbles) {
+    public record Entry(NamedRef team, Games games, PlayerRatings.Goals goals, Tackles tackles, Dribbles dribbles, Penalty penalty) {
+    }
+
+    /**
+     * @param scored Penaltıdan attığı gol
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Penalty(Integer scored) {
     }
 
     /**
@@ -99,6 +116,7 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
         int tackles = 0;
         int interceptions = 0;
         int dribbles = 0;
+        int penalties = 0;
         double ratingSum = 0;
         int rated = 0;
         for (Entry entry : entries) {
@@ -131,6 +149,10 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
             if (entry.dribbles() != null) {
                 dribbles += number(entry.dribbles().success());
             }
+
+            if (entry.penalty() != null) {
+                penalties += number(entry.penalty().scored());
+            }
         }
 
         if (appearances == 0) {
@@ -140,7 +162,8 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
         // C# Math.Round(değer, 2) gibi yarımlar çifte yuvarlanır.
         Double average = rated == 0 ? null : Double.valueOf(Math.rint(ratingSum / rated * 100) / 100);
 
-        return new PlayerSeasonStats(playerId, name, appearances, starts, minutes, goals, assists, average, tackles, interceptions, dribbles);
+        return new PlayerSeasonStats(playerId, name, appearances, starts, minutes, goals, assists, average, tackles, interceptions, dribbles,
+            penalties);
     }
 
     private static int number(Integer value) {

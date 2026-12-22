@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
+import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -49,8 +51,21 @@ public class FeaturedOutcomes {
      * @param broadcast Türkiye'deki yayıncı kanal; bulunamadıysa null
      * @param importance Maç büyüklüğü puanı (FeaturedImportance; büyük olan önce gösterilir)
      * @param popular Maçta popüler takımlardan biri var; kartlarda büyüklükten önce gelir
+     * @param withLineups Tahmin resmi 11'lerle üretildi
+     * @param topPick Tahmin listesinin ilki; tahmin yoksa null
+     * @param likelyScore En olası maç sonu skoru ("2-1"); eski kayıtta null
      */
-    public record FeaturedOutcome(int fixtureId, int home, int draw, int away, String broadcast, int importance, boolean popular) {
+    public record FeaturedOutcome(int fixtureId, int home, int draw, int away, String broadcast, int importance, boolean popular,
+                                  boolean withLineups, FeaturedPick topPick, String likelyScore) {
+    }
+
+    /**
+     * Maçın en olası tahmini.
+     *
+     * @param label Adı
+     * @param confidence Olasılığı (%)
+     */
+    public record FeaturedPick(Text label, int confidence) {
     }
 
     /**
@@ -83,10 +98,12 @@ public class FeaturedOutcomes {
         for (int i = 0; i < top.size(); i++) {
             int id = top.get(i);
             FeaturedOutcome outcome = parseCached(cached.get(i));
-            if (outcome == null) {
-                outcome = stored.apply(id).flatMap(forecast -> fromStored(id, forecast)).orElse(null);
-                if (outcome != null) {
-                    put(outcome);
+            // Tahminsiz özet bu alan eklenmeden önce yazılmıştır; kayıttan bir kez yenilenir.
+            if (outcome == null || outcome.topPick() == null) {
+                FeaturedOutcome fresh = stored.apply(id).flatMap(forecast -> fromStored(id, forecast)).orElse(null);
+                if (fresh != null) {
+                    outcome = fresh;
+                    put(fresh);
                 }
             }
 
@@ -144,7 +161,27 @@ public class FeaturedOutcomes {
         Integer interest = absences.get("globalInterest") instanceof Number n ? n.intValue() : null;
         int importance = FeaturedImportance.score(text(match.get("country")), text(match.get("league")), interest);
 
-        return Optional.of(new FeaturedOutcome(fixtureId, home.intValue(), draw.intValue(), away.intValue(), broadcast, importance, false));
+        return Optional.of(new FeaturedOutcome(fixtureId, home.intValue(), draw.intValue(), away.intValue(), broadcast, importance, false,
+            withLineups(forecast), topPick(forecast), likelyScore(outcomes)));
+    }
+
+    private static boolean withLineups(Map<String, Object> forecast) {
+        return !Boolean.TRUE.equals(forecast.get("lineupsAfterForecast")) && forecast.get("lineups") instanceof List<?> lineups
+            && lineups.stream().anyMatch(item -> item instanceof Map<?, ?> lineup && TeamLineup.OFFICIAL.equals(lineup.get("kind")));
+    }
+
+    private static FeaturedPick topPick(Map<String, Object> forecast) {
+        return forecast.get("predictions") instanceof List<?> predictions && !predictions.isEmpty() && predictions.get(0) instanceof Map<?, ?> top
+            && top.get("label") instanceof Map<?, ?> label && top.get("confidence") instanceof Number confidence
+            ? new FeaturedPick(new Text(text(label.get("tr")), text(label.get("en"))), confidence.intValue())
+            : null;
+    }
+
+    private static String likelyScore(Map<?, ?> outcomes) {
+        return outcomes.get("likelyScores") instanceof List<?> scores && !scores.isEmpty() && scores.get(0) instanceof Map<?, ?> score
+            && score.get("home") instanceof Number home && score.get("away") instanceof Number away
+            ? home.intValue() + "-" + away.intValue()
+            : null;
     }
 
     /**
@@ -158,7 +195,8 @@ public class FeaturedOutcomes {
     static FeaturedOutcome present(FeaturedOutcome outcome, boolean popular, String manual) {
         String broadcast = manual != null ? Broadcasters.name(manual) : Broadcasters.precise(outcome.broadcast());
 
-        return new FeaturedOutcome(outcome.fixtureId(), outcome.home(), outcome.draw(), outcome.away(), broadcast, outcome.importance(), popular);
+        return new FeaturedOutcome(outcome.fixtureId(), outcome.home(), outcome.draw(), outcome.away(), broadcast, outcome.importance(), popular,
+            outcome.withLineups(), outcome.topPick(), outcome.likelyScore());
     }
 
     /**
@@ -176,13 +214,20 @@ public class FeaturedOutcomes {
                 && map.get("Away") instanceof Number away) {
                 int importance = map.get("Importance") instanceof Number n ? n.intValue() : 0;
 
-                return new FeaturedOutcome(id.intValue(), home.intValue(), draw.intValue(), away.intValue(), text(map.get("Broadcast")), importance, false);
+                return new FeaturedOutcome(id.intValue(), home.intValue(), draw.intValue(), away.intValue(), text(map.get("Broadcast")), importance, false,
+                    Boolean.TRUE.equals(map.get("WithLineups")), cachedPick(map.get("TopPick")), text(map.get("LikelyScore")));
             }
         } catch (RuntimeException ex) {
             LOG.warn("Featured outcome cache entry could not be read: " + ex.getMessage());
         }
 
         return null;
+    }
+
+    private static FeaturedPick cachedPick(Object value) {
+        return value instanceof Map<?, ?> pick && pick.get("Label") instanceof Map<?, ?> label && pick.get("Confidence") instanceof Number confidence
+            ? new FeaturedPick(new Text(text(label.get("Tr")), text(label.get("En"))), confidence.intValue())
+            : null;
     }
 
     /**
@@ -198,6 +243,16 @@ public class FeaturedOutcomes {
             map.put("Broadcast", outcome.broadcast());
             map.put("Importance", outcome.importance());
             map.put("Popular", false);
+            map.put("WithLineups", outcome.withLineups());
+            map.put("LikelyScore", outcome.likelyScore());
+            if (outcome.topPick() != null) {
+                Text label = outcome.topPick().label();
+                Map<String, Object> names = new HashMap<>();
+                names.put("Tr", label.tr());
+                names.put("En", label.en());
+                map.put("TopPick", Map.of("Label", names, "Confidence", outcome.topPick().confidence()));
+            }
+
             redis.opsForValue().set(keyPrefix + outcome.fixtureId(), json.writeValueAsString(map), CACHE_TTL);
         } catch (RuntimeException ex) {
             LOG.warn("Featured outcome of fixture " + outcome.fixtureId() + " could not be cached.", ex);

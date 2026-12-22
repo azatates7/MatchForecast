@@ -99,8 +99,7 @@ public final class RecentForms {
                 }
             }
 
-            matches.add(new TeamRecentMatch(match.kickoff(), match.competition(), match.result(), match.fixtureId(), match.opponent(), match.isHome(),
-                match.goalsFor(), match.goalsAgainst(), match.venueCity(), travel, match.isLeague()));
+            matches.add(match.withTravel(travel));
         }
 
         return new TeamRecentForm(form.team(), matches);
@@ -110,7 +109,7 @@ public final class RecentForms {
      * @param all Takımın maçları
      * @return İç saha maçlarında en sık görülen şehir (büyük-küçük harf duyarsız; eşitlikte ilk görülen); yoksa null
      */
-    static String homeCity(List<TeamRecentMatch> all) {
+    public static String homeCity(List<TeamRecentMatch> all) {
         Map<String, String> firstSpelling = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (TeamRecentMatch match : all) {

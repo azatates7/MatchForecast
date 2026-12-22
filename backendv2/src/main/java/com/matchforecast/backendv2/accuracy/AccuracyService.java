@@ -33,8 +33,8 @@ public class AccuracyService {
 
     public static final int MAX_DAYS = 180;
     private static final Duration CACHE_TTL = Duration.ofHours(1);
-    private static final String SUMMARY_KEY = "accuracy:summary:v1";
-    private static final String RECENT_KEY = "accuracy:recent:v1";
+    private static final String SUMMARY_KEY = "accuracy:summary:v2";
+    private static final String RECENT_KEY = "accuracy:recent:v2";
     private static final String SHOWCASE_KEY = "accuracy:showcase:v1";
 
     private final JdbcClient jdbc;
@@ -163,17 +163,26 @@ public class AccuracyService {
     }
 
     /**
+     * @param guest Misafir mi (listesi daha uzun)
+     * @return İsteyene göre ana sayfa isabet şeridi
+     */
+    public Summary summary(boolean guest) {
+        return guest ? summary().withRecent(recent(null, true)) : summary();
+    }
+
+    /**
      * @param before İmleçten sonraki sayfa; null ise ilk sayfa
+     * @param guest Misafir mi (sayfası daha uzun)
      * @return Sayfa
      */
-    public RecentPage recent(Cursor before) {
+    public RecentPage recent(Cursor before, boolean guest) {
         List<Match> recent = cache.get(RECENT_KEY, Match[].class).map(List::of).orElse(null);
         if (recent == null) {
             recent = report(AccuracySummaries.DAYS, Integer.MAX_VALUE).recent();
             cache.set(RECENT_KEY, recent.toArray(Match[]::new), CACHE_TTL);
         }
 
-        return AccuracySummaries.page(recent, before);
+        return AccuracySummaries.page(recent, before, guest ? AccuracySummaries.GUEST_RECENT_COUNT : AccuracySummaries.RECENT_COUNT);
     }
 
     /**

@@ -14,6 +14,7 @@ import com.matchforecast.backendv2.forecasts.ForecastSettlement.Result;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement.StoredForecast;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.matches.TeamNames;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -219,7 +220,7 @@ public class ForecastReader {
      */
     MatchSummary savedMatch(String resultJson) {
         try {
-            Map<?, ?> root = json.readValue(resultJson, Map.class);
+            Map<?, ?> root = json.readValue(TeamNames.fix(resultJson), Map.class);
             Object match = root.get("match");
             if (match == null) {
                 return null;
@@ -268,7 +269,8 @@ public class ForecastReader {
             .param("fixtureId", fixtureId)
             .query(String.class)
             .optional()
-            .filter(text -> !text.isBlank());
+            .filter(text -> !text.isBlank())
+            .map(TeamNames::fix);
     }
 
     /**

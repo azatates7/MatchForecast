@@ -1,6 +1,7 @@
 package com.matchforecast.backendv2.config;
 
 import java.util.Map;
+import java.util.stream.DoubleStream;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -24,12 +25,21 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param goalBaselineMaxDeviation Modelin bu beklentiden en fazla sapma oranı (0,2 = %20)
  * @param goalBaselineShrinkMatches Az maçlı takımı lig ortalamasına çekme gücü (maç)
  * @param goalBaselineMinLeagueMatches Ligde oynanmış olması gereken en az maç
+ * @param seasonRatings Beklenti ligin maç maç verisinden mi hesaplanır (SeasonRatings); kapalıysa yalnızca puan durumundan
+ * @param goalBaselineHalfLifeDays Maçın ağırlığının yarıya indiği gün
+ * @param goalBaselineXgWeight Gol yerine xG'nin payı (0-1)
+ * @param goalBaselineEloWeight Rakip gücünün (Elo) payı (0-1)
+ * @param goalBaselineCupMaxDeviation Kupa / Avrupa maçında modelin sapma payı (hesap daha kaba)
+ * @param statsShrinkMatches Korner, sarı kart ve ilk yarı golünde takım ortalamasını lig ortalamasına çekme gücü (maç)
+ * @param statsMaxDeviation Korner, sarı kart ve ilk yarı golünde modelin en fazla sapma oranı
+ * @param absenceWeight Kesin eksiklerin gol + asist payının ne kadarı takımın gol beklentisinden düşer
  * @param recentXg Form satırında son maçların xG ortalaması açık mı
  * @param dixonColesRho Skor tablosu düzeltmesi (-0,2 ile 0 arası); 0 = bağımsız Poisson
  * @param cornersDispersion Korner için negatif binom parametresi; 0 = Poisson
  * @param yellowCardsDispersion Sarı kart için negatif binom parametresi; 0 = Poisson
  * @param marketComparison Bahis oranlarıyla karşılaştırma açık mı
- * @param marketWeight Harmandaki piyasa payı (0-1)
+ * @param marketWeight Karşılaştırma tablosunda ve ilk yarı sonucunda piyasa payı (0-1)
+ * @param resultMarketWeight Maç sonu gol beklentisinde piyasa payı (0-1); 0 = kapalı
  * @param maxTeamGoals Takım gol beklentisi üst sınırı
  * @param maxFirstHalfGoals İlk yarı gol beklentisi üst sınırı
  * @param maxCorners Korner beklentisi üst sınırı
@@ -42,14 +52,27 @@ public record ForecastProperties(int predictionCount, int minPickProbability, in
                                  int bttsMinProbability, Map<String, Integer> groupMinProbability, boolean calibration, int calibrationDays,
                                  int calibrationMinSamples, double calibrationStrength, double calibrationMaxShift, int calibrationRefreshHours,
                                  boolean goalBaseline, double goalBaselineMaxDeviation, double goalBaselineShrinkMatches,
-                                 int goalBaselineMinLeagueMatches, boolean recentXg, double dixonColesRho, double cornersDispersion, double yellowCardsDispersion,
-                                 boolean marketComparison, double marketWeight, double maxTeamGoals, double maxFirstHalfGoals,
+                                 int goalBaselineMinLeagueMatches, boolean seasonRatings, double goalBaselineHalfLifeDays,
+                                 double goalBaselineXgWeight, double goalBaselineEloWeight, double goalBaselineCupMaxDeviation,
+                                 double statsShrinkMatches, double statsMaxDeviation, double absenceWeight, boolean recentXg, double dixonColesRho,
+                                 double cornersDispersion, double yellowCardsDispersion,
+                                 boolean marketComparison, double marketWeight, double resultMarketWeight, double maxTeamGoals,
+                                 double maxFirstHalfGoals,
                                  double maxCorners, double maxYellowCards, double maxRedCards, double maxPenalties) {
 
     /**
-     * Gruba özel sınır girilmediyse boş tablo kullanılır.
+     * Gruba özel sınır girilmediyse boş tablo kullanılır; oranlar v1'deki gibi açılışta denetlenir.
      */
     public ForecastProperties {
         groupMinProbability = groupMinProbability == null ? Map.of() : Map.copyOf(groupMinProbability);
+        if (DoubleStream.of(resultMarketWeight, goalBaselineXgWeight, goalBaselineEloWeight, goalBaselineCupMaxDeviation, statsMaxDeviation, absenceWeight)
+            .anyMatch(value -> !(value >= 0 && value <= 1))) {
+            throw new IllegalArgumentException("Forecast:ResultMarketWeight, GoalBaselineXgWeight, GoalBaselineEloWeight, GoalBaselineCupMaxDeviation, "
+                + "StatsMaxDeviation ve AbsenceWeight 0 ile 1 arasında olmalı.");
+        }
+
+        if (!(goalBaselineHalfLifeDays > 0) || !(statsShrinkMatches >= 0)) {
+            throw new IllegalArgumentException("Forecast:GoalBaselineHalfLifeDays 0'dan büyük, StatsShrinkMatches 0 ya da büyük olmalı.");
+        }
     }
 }

@@ -57,7 +57,7 @@ class GoalBaselineTest {
     void modelIsPulledIntoTheAllowedRangeAndFirstHalfScales() {
         GoalBaseline baseline = new GoalBaseline(2.0, 1.0, 1.5, 1.2, 100);
 
-        AiStatsResponse anchored = baseline.anchor(sample(3.0, 1.1, 1.64, 10.0, 4.0, 0.2, null), 0.2);
+        AiStatsResponse anchored = baseline.anchor(sample(3.0, 1.1, 1.64, 10.0, 4.0, 0.2, null), 0.2, 0.25);
 
         assertThat(anchored.homeGoals().expected()).isEqualTo(2.4);
         assertThat(anchored.awayGoals().expected()).isEqualTo(1.1);
@@ -70,10 +70,10 @@ class GoalBaselineTest {
     @Test
     void missingModelValueIsReplacedByBaseline() {
         AiStatsResponse anchored = new GoalBaseline(1.8, 0.9, 1.5, 1.2, 100)
-            .anchor(new AiStatsResponse(null, null, null, new AiMetric(null, "Gerekçe", null), null, null, null, null, null), 0.2);
+            .anchor(new AiStatsResponse(null, null, null, new AiMetric(null, "Gerekçe", null), null, null, null, null, null), 0.2, 0.25);
 
-        assertThat(anchored.homeGoals()).isEqualTo(new AiMetric(1.8, "Puan durumundaki iç saha / deplasman gol ortalamalarından.",
-            "From home / away goal averages in the standings."));
+        assertThat(anchored.homeGoals()).isEqualTo(new AiMetric(1.8, "Takımların sezon verisinden hesaplandı.",
+            "Calculated from the teams' season data."));
         assertThat(anchored.awayGoals()).isEqualTo(new AiMetric(0.9, "Gerekçe", null));
     }
 }

@@ -55,8 +55,9 @@ public class TwoFactorService {
      * @param twoFactorRequired Her zaman true (frontend bu alana bakar)
      * @param twoFactorToken İmzalı token
      * @param expiresAt Bitiş zamanı
+     * @param expiresInSeconds Aynı süre; ekran geri sayımı bununla kurar, cihazın saati yanlış olsa da süre doğru işler
      */
-    public record Challenge(boolean twoFactorRequired, String twoFactorToken, Instant expiresAt) {
+    public record Challenge(boolean twoFactorRequired, String twoFactorToken, Instant expiresAt, int expiresInSeconds) {
     }
 
     /**
@@ -88,7 +89,7 @@ public class TwoFactorService {
      */
     public TwoFactorService(JwtProperties jwt, Environment environment,
                             @Value("${matchforecast.auth.two-factor-issuer:MatchForecast}") String issuer,
-                            @Value("${matchforecast.auth.two-factor-challenge-minutes:5}") int challengeMinutes) {
+                            @Value("${matchforecast.auth.two-factor-challenge-minutes:1}") int challengeMinutes) {
         this.jwt = jwt;
         this.environment = environment;
         this.issuer = issuer;
@@ -103,12 +104,13 @@ public class TwoFactorService {
      * @return İmzalı challenge
      */
     public Challenge createChallenge(UserAccount user, Instant now) {
-        Instant expires = now.plus(Math.max(1, challengeMinutes), ChronoUnit.MINUTES);
+        int minutes = Math.max(1, challengeMinutes);
+        Instant expires = now.plus(minutes, ChronoUnit.MINUTES);
         String payload = user.getId() + ":" + expires.getEpochSecond();
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         String token = encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + "." + encoder.encodeToString(sign(payload));
 
-        return new Challenge(true, token, expires.truncatedTo(ChronoUnit.SECONDS));
+        return new Challenge(true, token, expires.truncatedTo(ChronoUnit.SECONDS), minutes * 60);
     }
 
     /**

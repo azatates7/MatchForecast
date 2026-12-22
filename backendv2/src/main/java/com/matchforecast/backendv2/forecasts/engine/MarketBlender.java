@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketLine;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
@@ -14,11 +16,113 @@ import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
 /**
  * Model olasılıklarını bahis piyasasıyla karşılaştırır ve harmanlar; v1'deki MarketBlender.
  * Harman = (1 - w) × model + w × piyasa (w = marketWeight).
- * Maç sonu pazarları yalnızca gösterilir; ilk yarı sonucu (İY 1 / X / 2) ise tahmine uygulanır, çünkü model ilk yarıyı tek bir gol beklentisinden türetir.
+ * - Maç sonu: gol beklentileri piyasanın beklentisiyle küçük ağırlıkla karıştırılır (blendGoals, resultMarketWeight); 1 / X / 2, alt / üst, KG ve muhtemel skorlar hep aynı beklentiden çıktığı için tutarlı kalır. Karşılaştırma tablosu harmanlanmamış modeli gösterir.
+ * - İlk yarı sonucu (İY 1 / X / 2) doğrudan harmanlanır (blendFirstHalf), çünkü model ilk yarıyı tek bir gol beklentisinden türetir.
  */
 public final class MarketBlender {
 
+    private static final BigDecimal OVER_LINE = new BigDecimal("2.5");
+
     private MarketBlender() {
+    }
+
+    /**
+     * Ev / deplasman gol beklentisi.
+     *
+     * @param home Ev sahibi
+     * @param away Deplasman
+     */
+    public record Goals(double home, double away) {
+    }
+
+    /**
+     * Modelin ev / deplasman gol beklentisini piyasanın beklentisiyle (marketGoals) geometrik olarak karıştırır.
+     * İlk yarı golü toplam golle aynı oranda ölçeklenir.
+     *
+     * @param response Modelin (veriye bağlanmış) cevabı
+     * @param odds Piyasa oranları; null olabilir
+     * @param weight Piyasanın ağırlığı (0-1)
+     * @param rho Skor tablosu düzeltmesi (dixonColesRho)
+     * @return Karıştırılmış cevap; maç sonucu oranı yoksa ya da ağırlık 0 ise aynı nesne
+     */
+    public static AiStatsResponse blendGoals(AiStatsResponse response, MarketOdds odds, double weight, double rho) {
+        Double home = response.homeGoals() == null ? null : response.homeGoals().expected();
+        Double away = response.awayGoals() == null ? null : response.awayGoals().expected();
+        if (weight <= 0 || home == null || away == null || home <= 0 || away <= 0) {
+            return response;
+        }
+
+        Goals market = marketGoals(odds, rho);
+        if (market == null) {
+            return response;
+        }
+
+        double share = Math.min(weight, 1);
+        double newHome = Math.pow(home, 1 - share) * Math.pow(market.home(), share);
+        double newAway = Math.pow(away, 1 - share) * Math.pow(market.away(), share);
+        AiMetric firstHalf = response.firstHalfGoals();
+        if (firstHalf != null && firstHalf.expected() != null) {
+            firstHalf = withExpected(firstHalf, firstHalf.expected() * (newHome + newAway) / (home + away));
+        }
+
+        return new AiStatsResponse(response.summary(), response.summaryEn(), withExpected(response.homeGoals(), newHome),
+            withExpected(response.awayGoals(), newAway), firstHalf, response.corners(), response.yellowCards(), response.redCards(), response.penalties());
+    }
+
+    /**
+     * Piyasa olasılıklarını (1 / X / 2, varsa 2,5 üst ve KG) en iyi açıklayan ev / deplasman gol beklentisi.
+     *
+     * @param odds Piyasa oranları; null olabilir
+     * @param rho Skor tablosu düzeltmesi
+     * @return Gol beklentileri; maç sonucu oranlarından biri yoksa null
+     */
+    public static Goals marketGoals(MarketOdds odds, double rho) {
+        if (odds == null || odds.home() == null || odds.draw() == null || odds.away() == null) {
+            return null;
+        }
+
+        // Adım küçülterek arama: iki bilinmeyen için yeterli ve her zaman aynı sonucu verir.
+        Goals best = new Goals(1.4, 1.2);
+        double error = error(best, odds, rho);
+        for (double step = 0.4; step > 0.005; step /= 2) {
+            double[][] moves = {{step, 0}, {-step, 0}, {0, step}, {0, -step}, {step, step}, {-step, -step}, {step, -step}, {-step, step}};
+            boolean improved = true;
+            while (improved) {
+                improved = false;
+                for (double[] move : moves) {
+                    Goals next = new Goals(best.home() + move[0], best.away() + move[1]);
+                    if (next.home() < 0.1 || next.home() > 5 || next.away() < 0.1 || next.away() > 5) {
+                        continue;
+                    }
+
+                    double nextError = error(next, odds, rho);
+                    if (nextError < error) {
+                        best = next;
+                        error = nextError;
+                        improved = true;
+                    }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static double error(Goals goals, MarketOdds odds, double rho) {
+        ScoreMatrix scores = new ScoreMatrix(goals.home(), goals.away(), Math.max(-0.2, Math.min(0, rho)));
+        ThreeWay result = scores.outcome();
+
+        return square(result.home(), odds.home()) + square(result.draw(), odds.draw()) + square(result.away(), odds.away())
+            + (odds.over25() == null ? 0 : square(scores.total().over(OVER_LINE), odds.over25()))
+            + (odds.bttsYes() == null ? 0 : square(scores.bothTeamsScore(), odds.bttsYes()));
+    }
+
+    private static double square(double model, MarketPrice price) {
+        return Math.pow(model - price.probability(), 2);
+    }
+
+    private static AiMetric withExpected(AiMetric metric, double expected) {
+        return new AiMetric(PoissonMath.round(expected, 2), metric.reasoning(), metric.reasoningEn());
     }
 
     /**
@@ -39,7 +143,7 @@ public final class MarketBlender {
         add(lines, "home", projection.result().home(), odds.home(), weight);
         add(lines, "draw", projection.result().draw(), odds.draw(), weight);
         add(lines, "away", projection.result().away(), odds.away(), weight);
-        add(lines, "over25", projection.over(StatMetric.TotalGoals, new BigDecimal("2.5")), odds.over25(), weight);
+        add(lines, "over25", projection.over(StatMetric.TotalGoals, OVER_LINE), odds.over25(), weight);
         add(lines, "bttsYes", projection.bothTeamsScore(), odds.bttsYes(), weight);
         add(lines, "fhHome", firstHalf == null ? null : firstHalf.home(), odds.firstHalfHome(), weight);
         add(lines, "fhDraw", firstHalf == null ? null : firstHalf.draw(), odds.firstHalfDraw(), weight);

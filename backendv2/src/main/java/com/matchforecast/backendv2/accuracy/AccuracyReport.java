@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.matches.TeamNames;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -177,9 +178,21 @@ public final class AccuracyReport {
      * @param picks Seçilmiş tahmin
      * @param pickHits Tutan
      * @param hadAbsences Eksik oyuncu raporuyla üretilmiş mi
+     * @param topPick Öne çıkan (ilk sıradaki) tahmin ve sonucu; sonucu belirlenemiyorsa null
      */
     public record Match(int fixtureId, OffsetDateTime kickoff, String league, String homeTeam, String awayTeam, String score, String halfTimeScore,
-                        String predictedResult, int predictedProbability, boolean resultHit, int picks, int pickHits, boolean hadAbsences) {
+                        String predictedResult, int predictedProbability, boolean resultHit, int picks, int pickHits, boolean hadAbsences,
+                        TopPick topPick) {
+    }
+
+    /**
+     * Maçın öne çıkan tahmini ve sonucu; v1'deki AccuracyTopPick.
+     *
+     * @param label Tahminin adı ("2,5 gol üstü")
+     * @param confidence Güven (%)
+     * @param hit Tuttu mu
+     */
+    public record TopPick(Label label, int confidence, boolean hit) {
     }
 
     /**
@@ -227,7 +240,8 @@ public final class AccuracyReport {
     }
 
     private record Evaluated(Forecast forecast, ForecastSettlement.Result result, String predicted, int predictedProbability, boolean resultHit,
-                             double brier, List<Pick> picks, int unsettled, boolean hadAbsences, String version, Map<String, Briers> sources) {
+                             double brier, List<Pick> picks, int unsettled, boolean hadAbsences, String version, Map<String, Briers> sources,
+                             TopPick topPick) {
     }
 
     /**
@@ -437,7 +451,22 @@ public final class AccuracyReport {
         String version = stored.get("version") instanceof String v ? v : LEGACY_VERSION;
 
         return new Evaluated(f, r, predicted, probability, predicted.equals(actual), brier, picks, unsettled, hadAbsences, version,
-            sources(stored.get("market"), actual, h, a));
+            sources(stored.get("market"), actual, h, a), topPick(stored, r));
+    }
+
+    // Öne çıkan tahmin: maç sayfasındaki gibi listenin ilki. Sonucu belirlenemiyorsa ya da adı kayıtlı değilse null.
+    private static TopPick topPick(Map<?, ?> stored, ForecastSettlement.Result result) {
+        if (!(stored.get("predictions") instanceof List<?> predictions) || predictions.isEmpty() || !(predictions.get(0) instanceof Map<?, ?> top)
+            || !(top.get("label") instanceof Map<?, ?> label) || !(top.get("market") instanceof String market)
+            || !(top.get("selection") instanceof String selection)) {
+            return null;
+        }
+
+        Boolean hit = ForecastSettlement.settle(market, selection, result);
+
+        return hit == null ? null
+            : new TopPick(new Label(label.get("tr") instanceof String tr ? tr : "", label.get("en") instanceof String en ? en : ""),
+                number(top.get("confidence")), hit);
     }
 
     /**
@@ -494,8 +523,8 @@ public final class AccuracyReport {
         String halfTime = r.halfTimeHomeGoals() != null && r.halfTimeAwayGoals() != null ? r.halfTimeHomeGoals() + "-" + r.halfTimeAwayGoals() : null;
 
         return new Match(e.forecast().fixtureId(), e.forecast().kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
-            e.forecast().league(), e.forecast().homeTeam(), e.forecast().awayTeam(), r.homeGoals() + "-" + r.awayGoals(), halfTime, e.predicted(),
-            e.predictedProbability(), e.resultHit(), e.picks().size(), hits(e.picks()), e.hadAbsences());
+            e.forecast().league(), TeamNames.fix(e.forecast().homeTeam()), TeamNames.fix(e.forecast().awayTeam()), r.homeGoals() + "-" + r.awayGoals(), halfTime, e.predicted(),
+            e.predictedProbability(), e.resultHit(), e.picks().size(), hits(e.picks()), e.hadAbsences(), e.topPick());
     }
 
     /**

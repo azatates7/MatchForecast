@@ -6,6 +6,7 @@ import static com.matchforecast.backendv2.web.AdminResponses.problem;
 import com.matchforecast.backendv2.accuracy.AccuracyReport;
 import com.matchforecast.backendv2.accuracy.AccuracyService;
 import com.matchforecast.backendv2.accuracy.AccuracySummaries;
+import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,19 +50,21 @@ public class AccuracyController {
     }
 
     /**
+     * @param jwt Doğrulanmış token (misafirin listesi daha uzun)
      * @return Ana sayfa isabet şeridi
      */
     @GetMapping("/summary")
-    public ResponseEntity<?> summary() {
-        return ResponseEntity.ok(accuracy.summary());
+    public ResponseEntity<?> summary(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(accuracy.summary(MatchAccess.isGuest(jwt)));
     }
 
     /**
      * @param before Önceki sayfanın son satırının imleci; yoksa ilk sayfa
+     * @param jwt Doğrulanmış token (misafirin sayfası daha uzun)
      * @return Sayfa ve sonraki sayfanın imleci; geçersiz imleç 400
      */
     @GetMapping("/summary/recent")
-    public ResponseEntity<?> recent(@RequestParam(required = false) String before) {
+    public ResponseEntity<?> recent(@RequestParam(required = false) String before, @AuthenticationPrincipal Jwt jwt) {
         AccuracySummaries.Cursor cursor = null;
         if (before != null) {
             cursor = AccuracySummaries.parseCursor(before);
@@ -70,7 +73,7 @@ public class AccuracyController {
             }
         }
 
-        return ResponseEntity.ok(accuracy.recent(cursor));
+        return ResponseEntity.ok(accuracy.recent(cursor, MatchAccess.isGuest(jwt)));
     }
 
     /**

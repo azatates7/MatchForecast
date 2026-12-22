@@ -15,12 +15,14 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import com.matchforecast.backendv2.ai.AiCalls;
 import com.matchforecast.backendv2.ai.AiCompletion;
@@ -34,6 +36,7 @@ import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.TeamForm;
+import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
 import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
@@ -50,10 +53,13 @@ import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
 import com.matchforecast.backendv2.referees.RefereeRecords;
+import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
 import com.matchforecast.backendv2.weather.MatchWeather;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.json.JsonMapper;
@@ -86,12 +92,13 @@ class ForecastServiceTest {
     private final Coaches coaches = mock(Coaches.class);
     private final RefereeRecords refereeRecords = mock(RefereeRecords.class);
     private final OpenMeteoWeather weather = mock(OpenMeteoWeather.class);
+    private final CityDistances distances = mock(CityDistances.class);
     private final ForecastCalibrationStore calibrations = mock(ForecastCalibrationStore.class);
     private final AiProperties aiProperties = new AiProperties(8000, 200,
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
     private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, calibrations, JsonMapper.builder().build(),
+        absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, distances, calibrations, JsonMapper.builder().build(),
         Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
 
     @BeforeEach
@@ -214,7 +221,7 @@ class ForecastServiceTest {
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur.",
             "Veriye dayalı gol beklentisi", "En fazla %20 sapabilir.", "- Galatasaray: açıklanan eksik yok", "  Yedekler: F. Muslera");
-        assertThat(result).containsEntry("version", "v2+base").containsEntry("secondHalf", Map.of("goalYes", 70))
+        assertThat(result).containsEntry("version", "v3+base").containsEntry("secondHalf", Map.of("goalYes", 70))
             .containsEntry("lineupsAfterForecast", false)
             .containsEntry("previous", Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30)));
         assertThat((Map<?, ?>) result.get("coaches")).extracting("home").isEqualTo("Okan Buruk");
@@ -285,5 +292,50 @@ class ForecastServiceTest {
         assertThat(result.get("outcomes")).isEqualTo(Map.of("home", 50, "draw", 25, "away", 25));
         verify(cache).set(eq("forecast:77"), eq(result), any());
         verify(publisher).publishForecast(anyString(), eq("Gemini"), anyString(), any());
+    }
+
+    /**
+     * Lig maçları varsa beklenti sezon verisinden gelir: isteme yazılır, modelin değeri ona bağlanır.
+     */
+    @Test
+    void seasonRatingsAnchorTheForecastAndNotesReachThePrompt() {
+        MatchSummary match = match("NS", NOW.plusHours(3), null);
+        // Ev sahibi (645) her maçını 3-0 kazanır, deplasman takımı (611) her maçını 1-3 kaybeder.
+        when(data.seasonFixtures(203, 2026)).thenReturn(IntStream.rangeClosed(1, 24).mapToObj(i -> i % 2 == 0
+            ? new RefereeFixture(i, NOW.minusDays(i * 4L), null, 645, "Galatasaray", 3, "C", 3, 0)
+            : new RefereeFixture(i, NOW.minusDays(i * 4L), null, 4, "D", 611, "Fenerbahce", 3, 1)).toList());
+        when(data.recentMatches(611)).thenReturn(IntStream.rangeClosed(1, 3).mapToObj(i ->
+            new TeamRecentMatch(NOW.minusDays(i * 5L), "Süper Lig", "L", i, "X", true, 0, 1, "Trabzon", null)).toList());
+        when(distances.distanceKm("Trabzon", "Istanbul")).thenReturn(910.0);
+        when(data.coachRecord(645)).thenReturn(new Coaches.CoachRecord("Yeni Hoca", LocalDate.of(2026, 12, 10), List.of()));
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.empty());
+        when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, null, null));
+        when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
+
+        Map<String, Object> result = service.forecast(match, "azat");
+
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
+        assertThat(prompt.getValue()).contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", "Ek bilgiler:",
+            "- Yeni teknik direktör: Galatasaray Yeni Hoca (10 gündür görevde).", "- Seyahat: Fenerbahce yaklaşık 900 km yol geliyor.");
+        assertThat(result).containsEntry("version", "v3+base");
+        assertThat(((Number) ((Map<?, ?>) ((List<?>) result.get("stats")).get(0)).get("expected")).doubleValue()).isGreaterThan(1.6);
+    }
+
+    /**
+     * Yeniden araştırmada kanal bulunamazsa önceki tahmindeki kanal korunur; bulunursa yenisi yazılır.
+     */
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {"null,TRT Spor", "S Sport,S Sport"})
+    void knownBroadcasterIsKeptWhenNewResearchMissesIt(String found, String expected) {
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.of(Map.of("absences", Map.of("state", "Ready", "broadcast", "TRT Spor"))));
+        when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, found, null));
+        when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
+
+        Map<String, Object> result = service.regenerate(match("NS", NOW.plusMinutes(40), null), ForecastService.PRE_MATCH);
+
+        assertThat((Map<?, ?>) result.get("absences")).extracting("broadcast").isEqualTo(expected);
     }
 }

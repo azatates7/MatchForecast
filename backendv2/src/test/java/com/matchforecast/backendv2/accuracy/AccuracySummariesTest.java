@@ -39,7 +39,7 @@ class AccuracySummariesTest {
     }
 
     private static Match match(int id, OffsetDateTime kickoff, int picks) {
-        return new Match(id, kickoff, "Süper Lig", "A", "B", "1-0", "0-0", "Home", 55, true, picks, 0, false);
+        return new Match(id, kickoff, "Süper Lig", "A", "B", "1-0", "0-0", "Home", 55, true, picks, 0, false, null);
     }
 
     @Test
@@ -102,14 +102,16 @@ class AccuracySummariesTest {
             .mapToObj(i -> match(100 - i, KICKOFF.minusHours(i == 3 ? 2 : i), 1))
             .toList();
 
-        RecentPage first = AccuracySummaries.page(recent, null);
-        RecentPage second = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(first.nextCursor()));
-        RecentPage third = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(second.nextCursor()));
+        RecentPage first = AccuracySummaries.page(recent, null, AccuracySummaries.GUEST_RECENT_COUNT);
+        RecentPage second = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(first.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
+        RecentPage third = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(second.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
 
         assertThat(first.items()).hasSize(10);
         assertThat(second.items().get(0).fixtureId()).isEqualTo(90);
         assertThat(third.items()).hasSize(5);
         assertThat(third.nextCursor()).isNull();
+        // Üyenin sayfası daha kısa.
+        assertThat(AccuracySummaries.page(recent, null, AccuracySummaries.RECENT_COUNT).items()).hasSize(5);
         assertThat(AccuracySummaries.parseCursor("abc")).isNull();
         assertThat(AccuracySummaries.parseCursor("1_2_3")).isNull();
     }

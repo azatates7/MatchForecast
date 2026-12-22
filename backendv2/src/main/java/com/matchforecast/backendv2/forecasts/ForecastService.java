@@ -20,6 +20,7 @@ import com.matchforecast.backendv2.ai.AiUsageStore;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
+import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
@@ -33,6 +34,7 @@ import com.matchforecast.backendv2.forecasts.engine.ForecastVersions;
 import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
 import com.matchforecast.backendv2.forecasts.engine.MarketBlender;
+import com.matchforecast.backendv2.forecasts.engine.MatchNotes;
 import com.matchforecast.backendv2.forecasts.engine.MatchProjection;
 import com.matchforecast.backendv2.forecasts.engine.OddsMovement;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
@@ -43,6 +45,7 @@ import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
 import com.matchforecast.backendv2.forecasts.engine.TeamForm;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
+import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
 import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
@@ -56,6 +59,7 @@ import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
 import com.matchforecast.backendv2.referees.RefereeRecords;
@@ -125,6 +129,7 @@ public class ForecastService {
     private final Coaches coaches;
     private final RefereeRecords refereeRecords;
     private final OpenMeteoWeather weather;
+    private final CityDistances distances;
     private final ForecastCalibrationStore calibrations;
     private final JsonMapper json;
     private final Clock clock;
@@ -145,6 +150,7 @@ public class ForecastService {
      * @param coaches Teknik direktörler
      * @param refereeRecords Hakemin bu sezonki maçları
      * @param weather Başlama saatindeki hava
+     * @param distances Şehirler arası mesafe (deplasman takımının yolu)
      * @param calibrations Geçmiş isabete göre olasılık düzeltmesi
      * @param json JSON eşleyici
      * @param clock Saat
@@ -153,7 +159,7 @@ public class ForecastService {
     public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
                            AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, V2Cache cache,
                            AbsenceReports absenceReports, FeaturedOutcomes featured, Coaches coaches, RefereeRecords refereeRecords,
-                           OpenMeteoWeather weather, ForecastCalibrationStore calibrations, JsonMapper json, Clock clock,
+                           OpenMeteoWeather weather, CityDistances distances, ForecastCalibrationStore calibrations, JsonMapper json, Clock clock,
                            @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
@@ -169,6 +175,7 @@ public class ForecastService {
         this.coaches = coaches;
         this.refereeRecords = refereeRecords;
         this.weather = weather;
+        this.distances = distances;
         this.calibrations = calibrations;
         this.json = json;
         this.clock = clock;
@@ -444,23 +451,36 @@ public class ForecastService {
         // Araştırmanın formu API-Football verisiyle birleştirilir (API verisi öncelikli).
         List<TeamForm> forms = TeamForms.build(match, homeRecent, awayRecent, standings, homeNext, awayNext,
             squadValues.find(match.homeTeam()), squadValues.find(match.awayTeam()), absences.form());
-        forms = enrich(match, forms, homeRecent, awayRecent, lineups, absences);
+        List<PlayerSeasonStats> homePlayers = players(match, match.homeTeamId());
+        List<PlayerSeasonStats> awayPlayers = players(match, match.awayTeamId());
+        forms = enrich(match, forms, homeRecent, awayRecent, homePlayers, awayPlayers, lineups, absences);
+        // Eksik oyuncuların gol ve süre payı: isteme yazılır, kesin eksiklerinki takımın gol beklentisinden düşülür.
+        absences = absences.withPlayers(AbsenceImpact.withShares(
+            AbsenceImpact.withShares(absences.players() == null ? List.of() : absences.players(), match.homeTeam(), homePlayers), match.awayTeam(), awayPlayers));
 
         MatchWeather conditions = failOpen(() -> weather.get(match), "weather", match.id());
         RefereeRecord refereeRecord = failOpen(() -> refereeRecords.load(match, standings), "referee record", match.id());
-        // Veriye dayalı gol beklentisi: isteme başlangıç noktası olarak girer, modelin değeri ondan en fazla goalBaselineMaxDeviation sapar.
-        GoalBaseline baseline = options.goalBaseline() ? GoalBaseline.from(standings, match, options) : null;
+        GoalBaseline baseline = baseline(match, homeRecent, awayRecent, standings, absences);
+        // Modelin değeri veriye dayalı beklentiden en fazla bu kadar sapar (kupa hesabı daha kaba, payı daha geniş).
+        double maxDeviation = baseline != null && GoalBaseline.CUP.equals(baseline.source()) ? options.goalBaselineCupMaxDeviation()
+            : options.goalBaselineMaxDeviation();
+        List<String> notes = MatchNotes.build(match,
+            new MatchNotes.Side(match.homeTeam(), homeRecent, homePlayers, coachRecord(match, match.homeTeamId())),
+            new MatchNotes.Side(match.awayTeam(), awayRecent, awayPlayers, coachRecord(match, match.awayTeamId())),
+            absences.players(), awayTripKm(match, homeRecent, awayRecent));
         String userPrompt = ForecastPrompt.buildUser(match, forms, lineups, absences,
-            new ForecastPrompt.Context(conditions, refereeRecord, baseline, options.goalBaselineMaxDeviation()));
+            new ForecastPrompt.Context(conditions, refereeRecord, baseline, maxDeviation, options.statsMaxDeviation(), notes));
         AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, false);
         AiStatsResponse response = AiResponseParser.parse(completion.text());
         if (baseline != null) {
-            response = baseline.anchor(response, options.goalBaselineMaxDeviation());
+            response = baseline.anchor(response, maxDeviation, options.statsMaxDeviation());
         }
 
         MatchProjection modelProjection = ProjectionBuilder.build(response, options);
-        // İlk yarı 1/X/2 piyasayla harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
-        MatchProjection projection = MarketBlender.blendFirstHalf(modelProjection, odds, options.marketWeight());
+        // Gol beklentisi piyasayla küçük ağırlıkla karıştırılır, ilk yarı 1/X/2 harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
+        AiStatsResponse blended = MarketBlender.blendGoals(response, odds, options.resultMarketWeight(), options.dixonColesRho());
+        MatchProjection projection = MarketBlender.blendFirstHalf(blended == response ? modelProjection : ProjectionBuilder.build(blended, options), odds,
+            options.marketWeight());
         // Geçmiş isabete göre olasılık düzeltmesi; kapalıysa ya da kurulamazsa düzeltme yok.
         ForecastCalibration calibration = calibrations.get();
         boolean calibrated = calibration.count() > 0;
@@ -490,18 +510,72 @@ public class ForecastService {
     }
 
     /**
+     * Veriye dayalı beklenti: sezon verisinden (son maç ağırlığı, xG, Elo, korner / kart), alınamazsa puan durumundan; kesin eksiklerin payı düşülür.
+     *
+     * @param match Maç
+     * @param homeRecent Ev sahibinin oynanmış maçları
+     * @param awayRecent Deplasman takımının oynanmış maçları
+     * @param standings Puan durumu; yoksa null
+     * @param absences Payları yazılmış eksik oyuncu raporu
+     * @return Beklenti; kapalıysa ya da veri yetersizse null
+     */
+    private GoalBaseline baseline(MatchSummary match, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent, LeagueStandings standings,
+                                  AbsenceReport absences) {
+        if (!options.goalBaseline()) {
+            return null;
+        }
+
+        GoalBaseline baseline = options.seasonRatings()
+            ? failOpen(() -> SeasonRatingsLoader.load(data, match, homeRecent, awayRecent, options), "season ratings", match.id())
+            : null;
+        if (baseline == null) {
+            baseline = GoalBaseline.from(standings, match, options);
+        }
+
+        return baseline == null ? null : baseline.withAbsences(
+            AbsenceImpact.goalFactor(absences.players(), match.homeTeam(), options.absenceWeight()),
+            AbsenceImpact.goalFactor(absences.players(), match.awayTeam(), options.absenceWeight()));
+    }
+
+    private List<PlayerSeasonStats> players(MatchSummary match, Integer teamId) {
+        if (match.season() == null) {
+            return List.of();
+        }
+
+        return teamData(teamId, id -> data.playerSeasonStats(id, match.season()), "player stats", match.id());
+    }
+
+    private Coaches.CoachRecord coachRecord(MatchSummary match, Integer teamId) {
+        return teamId == null ? null : failOpen(() -> data.coachRecord(teamId), "coach record", match.id());
+    }
+
+    // Deplasman takımının şehrinden maçın şehrine kuş uçuşu mesafe; şehirlerden biri bilinmiyorsa ya da aynıysa null.
+    private Double awayTripKm(MatchSummary match, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent) {
+        String venue = match.venueCity() != null ? match.venueCity() : RecentForms.homeCity(homeRecent);
+        String from = RecentForms.homeCity(awayRecent);
+        if (venue == null || from == null || from.equalsIgnoreCase(venue)) {
+            return null;
+        }
+
+        return failOpen(() -> distances.distanceKm(from, venue), "away trip", match.id());
+    }
+
+    /**
      * Form satırlarına son maçların xG ortalaması, öne çıkan oyuncular ve rotasyon eklenir; alınamayan bilgi null kalır.
      *
      * @param match Maç
      * @param forms Form satırları
      * @param homeRecent Ev sahibinin oynanmış maçları
      * @param awayRecent Deplasman takımının oynanmış maçları
+     * @param homePlayers Ev sahibinin oyuncularının sezon istatistiği
+     * @param awayPlayers Deplasman takımının oyuncularının sezon istatistiği
      * @param lineups Resmi ilk 11'ler
      * @param absences Resmi kadroyla uzlaştırılmış eksik oyuncu raporu
      * @return Yeni form satırları
      */
     private List<TeamForm> enrich(MatchSummary match, List<TeamForm> forms, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent,
-                                  List<TeamLineup> lineups, AbsenceReport absences) {
+                                  List<PlayerSeasonStats> homePlayers, List<PlayerSeasonStats> awayPlayers, List<TeamLineup> lineups,
+                                  AbsenceReport absences) {
         List<TeamForm> result = new ArrayList<>();
         for (TeamForm form : forms) {
             boolean isHome = form.team().equals(match.homeTeam());
@@ -514,9 +588,9 @@ public class ForecastService {
                 enriched = xg == null ? enriched : enriched.withRecentXg(xg);
             }
 
-            if (teamId != null && match.season() != null) {
-                List<PlayerSeasonStats> stats = failOpen(() -> data.playerSeasonStats(teamId, match.season()), "player stats", match.id());
-                enriched = stats == null || stats.isEmpty() ? enriched : enriched.withKeyPlayers(KeyPlayers.of(stats));
+            List<PlayerSeasonStats> stats = teamId == null ? List.of() : isHome ? homePlayers : awayPlayers;
+            if (!stats.isEmpty()) {
+                enriched = enriched.withKeyPlayers(KeyPlayers.of(stats));
             }
 
             TeamLineup lineup = lineups.stream().filter(l -> l.team().equals(form.team())).findFirst().orElse(null);
@@ -531,6 +605,7 @@ public class ForecastService {
     /**
      * Yeniden üretimde önceki tahminden taşınanlar.
      * - İkinci yarı analizi bir kez üretilir, tahmin yenilense de korunur.
+     * - Araştırma bu kez yayıncı kanalı bulamadıysa önceki tahmindeki kanal kalır; boş değer bulunmuş kanalı silmesin.
      * - Maç öncesi yenilemede önceki olasılıklar (ekranda "tahmin değişti" notu) ve oran hareketi saklanır.
      *
      * @param result Yeni tahmin (yerinde değiştirilir)
@@ -546,6 +621,11 @@ public class ForecastService {
 
         Map<String, Object> earlier = stored.get();
         result.put("secondHalf", earlier.get("secondHalf"));
+        if (result.get("absences") instanceof AbsenceReport report && report.broadcast() == null
+            && earlier.get("absences") instanceof Map<?, ?> earlierReport && earlierReport.get("broadcast") instanceof String channel) {
+            result.put("absences", report.withBroadcast(channel));
+        }
+
         if (!preMatch || earlier.get("generatedAt") == null || earlier.get("outcomes") == null) {
             return;
         }

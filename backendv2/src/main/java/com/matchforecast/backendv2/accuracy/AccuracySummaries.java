@@ -28,7 +28,9 @@ public final class AccuracySummaries {
     public static final int DAYS = 30;
     public static final int MIN_PICKS = 30;
     public static final int MIN_RESULT_MATCHES = 20;
-    public static final int RECENT_COUNT = 10;
+    public static final int RECENT_COUNT = 5;
+    // Misafirin ana sayfasında üyeye göre daha az bölüm vardır; boş kalmasın diye liste daha uzundur.
+    public static final int GUEST_RECENT_COUNT = 10;
     public static final int TREND_DAYS = 14;
     // Günlük oran bu kadar tahminden azsa çizgide boşluk bırakılır (2-3 tahminlik gün %0 / %100 diye zıplamasın).
     public static final int MIN_DAY_PICKS = 5;
@@ -58,6 +60,15 @@ public final class AccuracySummaries {
     public record Summary(int days, int picks, Double pickHitRate, List<SummaryMarket> markets, List<Match> recent, List<Day> daily,
                           Bucket calibration, int resultMatches, Double resultAccuracy, List<Bucket> buckets, List<Market> marketStats,
                           String recentNext) {
+
+        /**
+         * @param page Son değerlendirilen maçların sayfası
+         * @return Listesi değiştirilmiş kopya
+         */
+        public Summary withRecent(RecentPage page) {
+            return new Summary(days, picks, pickHitRate, markets, page.items(), daily, calibration, resultMatches, resultAccuracy, buckets, marketStats,
+                page.nextCursor());
+        }
     }
 
     /**
@@ -91,7 +102,7 @@ public final class AccuracySummaries {
      */
     public static Summary summarize(Report report) {
         AccuracyReport.Totals totals = report.totals();
-        RecentPage page = page(report.recent(), null);
+        RecentPage page = page(report.recent(), null, RECENT_COUNT);
         Double resultAccuracy = totals.evaluated() >= MIN_RESULT_MATCHES ? totals.resultAccuracy() : null;
         if (totals.picks() < MIN_PICKS) {
             return new Summary(DAYS, totals.picks(), null, List.of(), page.items(), null, null, totals.evaluated(), resultAccuracy, null, null,
@@ -111,22 +122,23 @@ public final class AccuracySummaries {
     }
 
     /**
-     * En yeni önce sıralı listeden imleçten sonraki en çok RECENT_COUNT maçı keser.
+     * En yeni önce sıralı listeden imleçten sonraki en çok size maçı keser.
      * "Sonra" başlama anı daha eski, aynı anda fikstür numarası daha küçük demektir. İmlecin maçı listeden silinmiş olsa da karşılaştırma değerle yapılır.
      *
      * @param recent Başlama anı ve fikstür numarasına göre azalan sıralı maçlar
      * @param before Önceki sayfanın son satırı; null ise ilk sayfa
+     * @param size Sayfadaki maç sayısı (üyede RECENT_COUNT, misafirde GUEST_RECENT_COUNT)
      * @return Sayfa
      */
-    public static RecentPage page(List<Match> recent, Cursor before) {
+    public static RecentPage page(List<Match> recent, Cursor before, int size) {
         List<Match> items = new ArrayList<>(recent.stream()
             .filter(m -> before == null || m.kickoff().toInstant().isBefore(before.kickoff())
                 || (m.kickoff().toInstant().equals(before.kickoff()) && m.fixtureId() < before.fixtureId()))
-            .limit(RECENT_COUNT + 1L)
+            .limit(size + 1L)
             .toList());
-        boolean hasMore = items.size() > RECENT_COUNT;
+        boolean hasMore = items.size() > size;
         if (hasMore) {
-            items.remove(RECENT_COUNT);
+            items.remove(size);
         }
 
         return new RecentPage(items, hasMore ? cursor(items.get(items.size() - 1)) : null);

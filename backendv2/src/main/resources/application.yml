@@ -99,17 +99,28 @@ matchforecast:
     calibration-strength: ${Forecast__CalibrationStrength:50}
     calibration-max-shift: ${Forecast__CalibrationMaxShift:6}
     calibration-refresh-hours: ${Forecast__CalibrationRefreshHours:6}
-    # Puan durumundan hesaplanan gol beklentisi (GoalBaseline) ve son maçların xG ortalaması (RecentXg).
+    # Veriden hesaplanan gol beklentisi (GoalBaseline) ve son maçların xG ortalaması (RecentXg).
     goal-baseline: ${Forecast__GoalBaseline:true}
     goal-baseline-max-deviation: ${Forecast__GoalBaselineMaxDeviation:0.2}
     goal-baseline-shrink-matches: ${Forecast__GoalBaselineShrinkMatches:4}
     goal-baseline-min-league-matches: ${Forecast__GoalBaselineMinLeagueMatches:20}
+    # Beklenti ligin maç maç verisinden (SeasonRatings: son maç ağırlığı, xG, Elo, korner / kart); kapalıysa yalnızca puan durumundan.
+    season-ratings: ${Forecast__SeasonRatings:true}
+    goal-baseline-half-life-days: ${Forecast__GoalBaselineHalfLifeDays:240}
+    goal-baseline-xg-weight: ${Forecast__GoalBaselineXgWeight:0.6}
+    goal-baseline-elo-weight: ${Forecast__GoalBaselineEloWeight:0.3}
+    goal-baseline-cup-max-deviation: ${Forecast__GoalBaselineCupMaxDeviation:0.3}
+    stats-shrink-matches: ${Forecast__StatsShrinkMatches:20}
+    stats-max-deviation: ${Forecast__StatsMaxDeviation:0.25}
+    absence-weight: ${Forecast__AbsenceWeight:0.2}
     recent-xg: ${Forecast__RecentXg:true}
     dixon-coles-rho: ${Forecast__DixonColesRho:-0.1}
     corners-dispersion: ${Forecast__CornersDispersion:40}
     yellow-cards-dispersion: ${Forecast__YellowCardsDispersion:20}
     market-comparison: ${Forecast__MarketComparison:true}
     market-weight: ${Forecast__MarketWeight:0.5}
+    # Maç sonu gol beklentisinde piyasanın payı; 0 = kapalı.
+    result-market-weight: ${Forecast__ResultMarketWeight:0.2}
     max-team-goals: ${Forecast__MaxTeamGoals:5}
     max-first-half-goals: ${Forecast__MaxFirstHalfGoals:4}
     max-corners: ${Forecast__MaxCorners:20}
@@ -174,7 +185,7 @@ matchforecast:
     registration-code-minutes: ${Auth__RegistrationCodeMinutes:3}
     # İki adımlı doğrulama: authenticator uygulamasında görünen ad ve giriş ikinci adımının süresi (dakika); v1'deki Auth:TwoFactorIssuer / TwoFactorChallengeMinutes.
     two-factor-issuer: ${Auth__TwoFactorIssuer:MatchForecast}
-    two-factor-challenge-minutes: ${Auth__TwoFactorChallengeMinutes:5}
+    two-factor-challenge-minutes: ${Auth__TwoFactorChallengeMinutes:1}
   mail:
     # Gönderen adres boşsa Smtp__Username kullanılır.
     from-address: ${Smtp__FromAddress:}

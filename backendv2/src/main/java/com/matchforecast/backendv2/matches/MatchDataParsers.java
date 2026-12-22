@@ -82,7 +82,8 @@ public final class MatchDataParsers {
 
             String city = item.fixture().venue() == null ? null : ApiFootballModels.city(item.fixture().venue().city());
             result.add(new TeamRecentMatch(kickoff, league, res, item.fixture().id(), side.opponent().name(), side.home(), own, opponentGoals, city, null,
-                isLeagueRound(item.league() == null ? null : item.league().round())));
+                isLeagueRound(item.league() == null ? null : item.league().round()), item.league() == null ? null : item.league().id(),
+                item.league() == null ? null : item.league().season()));
         }
 
         result.sort(Comparator.comparing(TeamRecentMatch::kickoff).reversed());
@@ -97,7 +98,7 @@ public final class MatchDataParsers {
      * @param round API-Football league.round
      * @return Lig haftasıysa true, değilse false; tur bilinmiyorsa null
      */
-    static Boolean isLeagueRound(String round) {
+    public static Boolean isLeagueRound(String round) {
         if (round == null || round.isBlank()) {
             return null;
         }

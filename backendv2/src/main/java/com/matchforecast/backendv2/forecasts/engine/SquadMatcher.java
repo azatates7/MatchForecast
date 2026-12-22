@@ -98,7 +98,7 @@ public final class SquadMatcher {
         LineupPlayer match = find(absence.player(), playerId, squad);
 
         return match == null ? absence : new TeamAbsence(absence.team(), absence.player(), absence.status(), absence.reason(), match.playerId(),
-            match.position(), match.number(), match.photo());
+            match.position(), match.number(), match.photo(), absence.contributionShare(), absence.minutesShare());
     }
 
     // "M. İcardi" => ["m", "icardi"]; nokta, tire ve kesme işareti ayırıcıdır.
