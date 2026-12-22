@@ -60,9 +60,6 @@ export const LINEUP_STAGE_HINT: Record<LineupStage, MessageKey> = {
   official: 'countdown.stage.official'
 }
 
-// Çubukta resmi 11 işaretinin yeri (%): 12 saat ile 45 dk arası çubuğun bu kadarını, son 45 dk kalanını doldurur. Gerçek ölçekte son 45 dk görünmeyecek kadar dar kalırdı.
-export const LINEUP_MARK = 75
-
 export interface CountdownView {
   /** waiting: 45 dk'dan uzak; due: resmi 11 bekleniyor; published: 11'ler açıklandı, tahmin henüz yenilenmedi; official: tahmin 11'lerle yenilendi. */
   stage: LineupStage | 'published'
@@ -73,36 +70,27 @@ export interface CountdownView {
   /** Çubuğun içindeki açıklama */
   text: string
   hint: MessageKey
-  /** Doluluk (%) */
-  percent: number
-  /** Resmi 11'in beklendiği an (ISO) */
-  lineupsAt: string
 }
 
 /**
- * Maça kalan süre görünümü (köşe rozeti + ilerleme çubuğu); başlamış ya da 12 saatten uzak maçta null.
- * updatedAt: tahmin resmi 11'lerle yenilendiyse yenilenme anı (metinde saat yazar); saat bilinmiyorsa (ana sayfa kartı) true.
+ * Maça kalan süre görünümü (köşe rozeti + tam dolu renkli çubuk); başlamış ya da 12 saatten uzak maçta null.
+ * ready: maçın analizi var mı; yoksa çubukta "Analiz hazır" yazmaz. published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
  */
 export function countdownView(
-  kickoff: string, now: number, t: Translate, time: (iso: string) => string, lineups: { published?: boolean; updatedAt?: string | boolean | null }
+  kickoff: string, now: number, t: Translate, time: (iso: string) => string, state: { ready: boolean; published?: boolean; updated?: boolean }
 ): CountdownView | null {
   const left = minutesToKickoff(kickoff, now)
   if (left === null)
     return null
 
-  const lineupsAt = new Date(Date.parse(kickoff) - LINEUP_MINUTES * 60_000).toISOString()
-  const base = lineupStage(kickoff, now, !!lineups.updatedAt)
-  const stage = base !== 'official' && lineups.published ? 'published' : base
-  const early = COUNTDOWN_MAX_HOURS * 60 - LINEUP_MINUTES
-  const percent = stage === 'official' ? 100
-    : left > LINEUP_MINUTES ? (LINEUP_MARK * (COUNTDOWN_MAX_HOURS * 60 - left)) / early
-      : LINEUP_MARK + ((100 - LINEUP_MARK) * (LINEUP_MINUTES - left)) / LINEUP_MINUTES
-  const text = stage === 'waiting' ? t('countdown.bar.waiting', { time: time(lineupsAt) })
-    : stage === 'official' && typeof lineups.updatedAt === 'string' ? `${t('countdown.bar.official')} ${time(lineups.updatedAt)}`
-      : t(`countdown.bar.${stage}`)
+  const base = lineupStage(kickoff, now, !!state.updated)
+  const stage = base !== 'official' && state.published ? 'published' : base
+  const lineupsAt = time(new Date(Date.parse(kickoff) - LINEUP_MINUTES * 60_000).toISOString())
+  const text = stage === 'official' ? t('countdown.bar.official')
+    : t(`countdown.${state.ready ? 'bar' : 'pending'}.${stage}`, { time: lineupsAt })
 
   return {
-    stage, left: durationText(left, t), label: countdownText(kickoff, now, t)!, text, percent: Math.round(percent), lineupsAt,
+    stage, left: durationText(left, t), label: countdownText(kickoff, now, t)!, text,
     hint: stage === 'published' ? 'countdown.stage.published' : LINEUP_STAGE_HINT[stage]
   }
 }

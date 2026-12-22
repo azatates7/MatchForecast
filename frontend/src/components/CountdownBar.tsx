@@ -2,16 +2,15 @@ import type { CountdownView } from '../Countdown'
 import { useI18n } from '../i18n/useI18n'
 
 /*
- * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında resmi 11 aşamasını yazan ilerleme çubuğu. Rozet, saran karta göre konumlanır (.has-countdown).
- * Süre ve aşama Countdown.ts > countdownView'den gelir. steps verilirse (maç başlığı) çubuğun altında analiz / resmi 11 / başlangıç saatleri de yazar.
+ * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında analizin durumunu yazan tam dolu renkli çubuk. Rozet, saran karta göre konumlanır (.has-countdown).
+ * Süre ve aşama Countdown.ts > countdownView'den gelir. Maç başlayınca ikisi de gösterilmez.
  * Angular karşılığı: frontend-angular/src/app/components/countdown-bar.ts
  */
 interface Props {
   view: CountdownView
-  steps?: { analysis: string | null; lineups: string; kickoff: string }
 }
 
-export default function CountdownBar({ view, steps }: Props) {
+export default function CountdownBar({ view }: Props) {
   const { t } = useI18n()
 
   return (
@@ -23,17 +22,8 @@ export default function CountdownBar({ view, steps }: Props) {
         {view.left}
       </span>
       <span className={`countdown-bar is-${view.stage}`} title={t(view.hint)}>
-        <span className="countdown-fill" style={{ width: `${view.percent}%` }} />
-        {view.stage !== 'official' && <span className="countdown-mark" />}
-        <span className="countdown-text">{view.text}</span>
+        {view.text}
       </span>
-      {steps && (
-        <span className="countdown-steps">
-          <span>{t('countdown.step.analysis')}{steps.analysis && ` ${steps.analysis}`}</span>
-          <span>{t('countdown.step.lineups')} {steps.lineups}</span>
-          <span>{t('countdown.step.kickoff')} {steps.kickoff}</span>
-        </span>
-      )}
     </>
   )
 }

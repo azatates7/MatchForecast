@@ -1113,11 +1113,11 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const weather = forecast?.weather ?? null
   const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
   const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
-  // Başlamamış maçta kalan süre ve resmi 11 aşaması (analiz => resmi 11 => başlangıç); resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
+  // Başlamamış maçta kalan süre ve analizin durumu; resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
   const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t)
   const official = (forecast?.lineups ?? []).some(l => l.kind === 'Official')
   const countdown = untilKickoff
-    ? countdownView(match.kickoff, now ?? Date.now(), t, time, { published: official, updatedAt: official && !forecast?.lineupsAfterForecast ? forecast?.generatedAt : null })
+    ? countdownView(match.kickoff, now ?? Date.now(), t, time, { ready: !!forecast, published: official, updated: official && !forecast?.lineupsAfterForecast })
     : null
 
   return (
@@ -1156,9 +1156,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />
         </h2>
-        {countdown && (
-          <CountdownBar view={countdown} steps={{ analysis: forecast ? time(forecast.generatedAt) : null, lineups: time(countdown.lineupsAt), kickoff: time(match.kickoff) }} />
-        )}
+        {countdown && <CountdownBar view={countdown} />}
         {/* Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
         {(weather || forecast?.absences?.broadcast) && (
           <p className="fixture-meta">

@@ -89,8 +89,7 @@
         }
       </h2>
       @if (countdown) {
-        <app-countdown-bar [view]="countdown"
-          [steps]="{ analysis: forecast() ? checkedAt(forecast()!.generatedAt) : null, lineups: checkedAt(countdown.lineupsAt), kickoff: checkedAt(m.kickoff) }" />
+        <app-countdown-bar [view]="countdown" />
       }
       <!-- Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
       @if (forecast()?.weather || forecast()?.absences?.broadcast) {

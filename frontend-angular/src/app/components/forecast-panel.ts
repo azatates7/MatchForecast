@@ -102,7 +102,7 @@ export class ForecastPanel {
     const official = (f?.lineups ?? []).some(l => l.kind === 'Official');
 
     return countdownView(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), iso => this.checkedAt(iso),
-      { published: official, updatedAt: official && !f?.lineupsAfterForecast ? f?.generatedAt : null });
+      { ready: !!f, published: official, updated: official && !f?.lineupsAfterForecast });
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.

@@ -3,8 +3,8 @@ import type { CountdownView } from '../core/countdown';
 import { I18nService } from '../core/i18n/i18n.service';
 
 /*
- * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında resmi 11 aşamasını yazan ilerleme çubuğu. Rozet, saran karta göre konumlanır (.has-countdown).
- * Süre ve aşama core/countdown.ts > countdownView'den gelir. steps verilirse (maç başlığı) çubuğun altında analiz / resmi 11 / başlangıç saatleri de yazar.
+ * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında analizin durumunu yazan tam dolu renkli çubuk. Rozet, saran karta göre konumlanır (.has-countdown).
+ * Süre ve aşama core/countdown.ts > countdownView'den gelir. Maç başlayınca ikisi de gösterilmez.
  * React karşılığı: frontend/src/components/CountdownBar.tsx
  */
 @Component({
@@ -18,24 +18,10 @@ import { I18nService } from '../core/i18n/i18n.service';
       </svg>
       {{ v.left }}
     </span>
-    <span [class]="'countdown-bar is-' + v.stage" [title]="i18n.t(v.hint)">
-      <span class="countdown-fill" [style.width.%]="v.percent"></span>
-      @if (v.stage !== 'official') {
-        <span class="countdown-mark"></span>
-      }
-      <span class="countdown-text">{{ v.text }}</span>
-    </span>
-    @if (steps(); as s) {
-      <span class="countdown-steps">
-        <span>{{ i18n.t('countdown.step.analysis') }}{{ s.analysis ? ' ' + s.analysis : '' }}</span>
-        <span>{{ i18n.t('countdown.step.lineups') }} {{ s.lineups }}</span>
-        <span>{{ i18n.t('countdown.step.kickoff') }} {{ s.kickoff }}</span>
-      </span>
-    }
+    <span [class]="'countdown-bar is-' + v.stage" [title]="i18n.t(v.hint)">{{ v.text }}</span>
   `,
 })
 export class CountdownBar {
   protected readonly i18n = inject(I18nService);
   readonly view = input.required<CountdownView>();
-  readonly steps = input<{ analysis: string | null; lineups: string; kickoff: string } | null>(null);
 }
