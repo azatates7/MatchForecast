@@ -34,7 +34,7 @@ Diğer her şey (Jwt, Auth, Redis, Smtp...) v1'in `app_settings` tablosundan oku
 cd backendv2
 ./mvnw verify                                       # Testler Supabase / Redis / RabbitMQ istemez
 docker compose -f docker-compose.dev.yml up -d      # İsteğe bağlı: RabbitMQ (panel: localhost:15672)
-./mvnw spring-boot:run                              # Ya da VS Code'da F5 (launch.json → envFile)
+./mvnw spring-boot:run                              # Ya da VS Code'da F5 (launch.json => envFile)
 ```
 
 ## Ortak kaynak kuralları
@@ -42,5 +42,5 @@ docker compose -f docker-compose.dev.yml up -d      # İsteğe bağlı: RabbitMQ
 - **Supabase:** tabloların sahibi v1'in EF Core migration'larıdır. V2 şema değiştirmez (`ddl-auto: none`), `hangfire` şemasına dokunmaz. Yazdığı tek yerler: `users` (kilitleme sayacı, son giriş, yeniden hash), `refresh_tokens`, `forecasts`, `forecast_requests`.
 - **Şifreler:** ASP.NET Core Identity V3 biçimi (PBKDF2-HMAC-SHA512, 100.000 iterasyon); v2'nin ürettiği hash v1'de de geçerlidir.
 - **Redis:** v2 önbelleği `MatchForecastV2:` önekiyle yazar; v1'in "Cache Temizle" işlemi bu anahtarlara dokunmaz.
-- **RabbitMQ:** `matchforecast.forecast` exchange → `matchforecast.forecast.generated` kuyruğu → DB. Bozuk mesaj veya 3 başarısız deneme → `matchforecast.forecast.generated.dlq`. Gövde ve başlıklar v1'in Kafka mesajıyla aynı.
+- **RabbitMQ:** `matchforecast.forecast` exchange => `matchforecast.forecast.generated` kuyruğu => DB. Bozuk mesaj veya 3 başarısız deneme => `matchforecast.forecast.generated.dlq`. Gövde ve başlıklar v1'in Kafka mesajıyla aynı.
 - **Arka plan işleri:** gece analizi, maç öncesi yenileme, sonuç işleme ve push şimdilik yalnızca v1'de çalışır.

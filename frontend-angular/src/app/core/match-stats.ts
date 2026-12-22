@@ -28,6 +28,7 @@ export class MatchStats {
   private readonly state = computed(
     () => {
       const m = this.match();
+
       return { id: m.id, active: isLive(m) || isFinished(m), live: isLive(m) };
     },
     { equal: (a, b) => a.id === b.id && a.active === b.active && a.live === b.live },
@@ -36,6 +37,7 @@ export class MatchStats {
   protected readonly active = computed(() => this.state().active);
   protected readonly rows = computed(() => {
     const s = this.stats();
+
     return s && this.state().active ? statisticsRows(s) : [];
   });
 
@@ -43,7 +45,9 @@ export class MatchStats {
     effect(onCleanup => {
       const { id, active, live } = this.state();
       untracked(() => { this.stats.set(null); this.loaded.set(false); });
-      if (!active) return;
+      if (!active)
+        return;
+
       let cancelled = false;
       const load = () =>
         getMatchStatistics(id)

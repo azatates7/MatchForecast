@@ -28,7 +28,7 @@ public class CityDistances {
 
     private static final Log LOG = LogFactory.getLog(CityDistances.class);
 
-    // API-Football ülke adları Open-Meteo'dakinden farklı olabilir (England → United Kingdom).
+    // API-Football ülke adları Open-Meteo'dakinden farklı olabilir (England => United Kingdom).
     private static final Map<String, List<String>> COUNTRY_ALIASES = Map.of(
         "england", List.of("United Kingdom"),
         "scotland", List.of("United Kingdom"),

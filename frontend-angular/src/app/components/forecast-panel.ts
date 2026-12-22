@@ -65,6 +65,7 @@ export class ForecastPanel {
     const contexts = f?.absences ? teamContexts(f.absences, f.match) : [];
     const side = (name: string, teamId: number | null | undefined, home: boolean, coach: string | null) => {
       const c = contexts.find(x => x.home === home);
+
       return {
         name,
         teamId: teamId ?? null,
@@ -75,6 +76,7 @@ export class ForecastPanel {
         coach,
       };
     };
+
     return [
       side(m.homeTeam, m.homeTeamId, true, this.coaches()?.home ?? f?.coaches?.home ?? null),
       side(m.awayTeam, m.awayTeamId, false, this.coaches()?.away ?? f?.coaches?.away ?? null),
@@ -93,9 +95,12 @@ export class ForecastPanel {
 
   // Köşe rozeti ve aşama çubuğu (başlamamış maçta, 12 saat kala başlar).
   protected countdown(m: MatchSummary) {
-    if (!this.untilKickoff(m)) return null;
+    if (!this.untilKickoff(m))
+      return null;
+
     const f = this.forecast();
     const official = (f?.lineups ?? []).some(l => l.kind === 'Official');
+
     return countdownView(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), iso => this.checkedAt(iso),
       { published: official, updatedAt: official && !f?.lineupsAfterForecast ? f?.generatedAt : null });
   }
@@ -103,6 +108,7 @@ export class ForecastPanel {
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.
   protected kickoffDayLabel(m: MatchSummary): string {
     const d = kickoffDay(m.kickoff, this.now() ?? Date.now(), this.i18n.locale());
+
     return 'key' in d ? this.i18n.t(d.key) : d.text;
   }
   protected hasProbable(lineups: LineupView[]): boolean {
@@ -133,12 +139,14 @@ export class ForecastPanel {
   protected highlightMeta(f: ForecastResult): string[] {
     const score = shareScore(f);
     const n = f.predictions.length;
+
     return [score ? this.i18n.t('highlight.score', { score }) : null, n > 1 ? this.i18n.t('highlight.ofN', { n }) : null]
       .filter((x): x is string => !!x);
   }
 
   protected reasonsTitle(f: ForecastResult): string {
     const favorite = reasonsFavorite(f).team;
+
     return favorite ? this.i18n.t('reasons.titleTeam', { team: favorite }) : this.i18n.t('reasons.titleDraw');
   }
 
@@ -166,8 +174,10 @@ export class ForecastPanel {
     const text = shareText(f, this.i18n.t.bind(this.i18n), this.i18n.locale());
     if (navigator.share) {
       navigator.share({ title: teams, text, url }).catch(() => undefined); // Kullanıcı kapattıysa sessiz
+
       return;
     }
+
     navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
       this.shareCopied.set(true);
       setTimeout(() => this.shareCopied.set(false), 1500);
@@ -195,10 +205,13 @@ export class ForecastPanel {
 
   protected context(f: ForecastResult) {
     const teams = teamContexts(f.absences, f.match);
-    if (teams.length === 0) return null;
+    if (teams.length === 0)
+      return null;
+
     const home = teams.find(c => c.home);
     const away = teams.find(c => !c.home);
     const rows = contextRows(home, away, this.i18n.t.bind(this.i18n), this.i18n.locale());
+
     return {
       home, away,
       top: rows.filter(r => r.key === 'context.row.position'),
@@ -278,7 +291,9 @@ export class ForecastPanel {
   protected readonly stuck = signal(false);
   private readonly stickyObserver = effect(onCleanup => {
     const el = this.fixtureHead()?.nativeElement;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
+    if (!el || typeof IntersectionObserver === 'undefined')
+      return;
+
     const io = new IntersectionObserver(([e]) => this.stuck.set(e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [0, 1] });
     io.observe(el);
     onCleanup(() => { io.disconnect(); this.stuck.set(false); });
@@ -286,6 +301,7 @@ export class ForecastPanel {
 
   protected stickyMain(m: MatchSummary): string {
     const f = finalScore(m) ?? this.score(m);
+
     return f ? `${f[0]} – ${f[1]}` : this.checkedAt(m.kickoff);
   }
 
@@ -358,7 +374,9 @@ export class ForecastPanel {
   protected positionTitle(a: Absence): string {
     const t = this.i18n.t.bind(this.i18n);
     const parts = a.position ? [t(POSITION_NAME[a.position])] : [];
-    if (a.number !== null) parts.push(t('absences.number', { n: a.number }));
+    if (a.number !== null)
+      parts.push(t('absences.number', { n: a.number }));
+
     return parts.join(' · ');
   }
 
@@ -398,6 +416,7 @@ export class ForecastPanel {
 
   protected readonly closed = computed(() => {
     const m = this.match();
+
     return m ? analysisClosed(m, this.now() ?? Date.now()) : null;
   });
   protected readonly retryable = computed(() => this.canRetry() && !this.closed());
@@ -409,6 +428,7 @@ export class ForecastPanel {
   private readonly savedState = signal<{ id: number; f: ForecastResult | null; loading: boolean } | null>(null);
   protected readonly savedFor = computed(() => {
     const s = this.savedState();
+
     return s && s.id === this.match()?.id ? s : null;
   });
   protected readonly shown = computed(() => (this.closed() ? this.savedFor()?.f ?? null : this.forecast()));
@@ -440,11 +460,14 @@ export class ForecastPanel {
   protected readonly coaches = signal<MatchCoaches | null>(null);
   private readonly coachKey = computed(() => {
     const m = this.match();
+
     return m ? `${m.id}:${m.status !== 'NS' && m.status !== 'TBD'}` : null;
   });
   private readonly coachLoader = effect(onCleanup => {
     const key = this.coachKey();
-    if (key === null) return;
+    if (key === null)
+      return;
+
     let cancelled = false;
     getMatchCoaches(Number(key.split(':')[0])).then(c => { if (!cancelled) this.coaches.set(c ?? null); }).catch(() => { /* tahmindeki ad kalır */ });
     onCleanup(() => { cancelled = true; this.coaches.set(null); });
@@ -453,6 +476,7 @@ export class ForecastPanel {
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   private readonly goals = goalFlash(() => {
     const m = this.match();
+
     return m && this.live() ? [m] : [];
   });
   protected readonly goal = computed(() => this.goals().size > 0);
@@ -466,6 +490,7 @@ export class ForecastPanel {
 
   protected finished(m: MatchSummary): string {
     this.i18n.lang();
+
     return finishedLabel(m);
   }
 
@@ -473,7 +498,9 @@ export class ForecastPanel {
   protected weatherLine(w: MatchWeather): string {
     const info = weatherInfo(w.weatherCode);
     const parts = [`${info.icon} ${Math.round(w.temperature)}°C`, this.i18n.t(info.key), this.i18n.t('weather.wind', { speed: Math.round(w.windSpeed) })];
-    if (w.precipitation > 0) parts.push(this.i18n.t('weather.rain', { mm: w.precipitation.toLocaleString(this.i18n.locale()) }));
+    if (w.precipitation > 0)
+      parts.push(this.i18n.t('weather.rain', { mm: w.precipitation.toLocaleString(this.i18n.locale()) }));
+
     return parts.join(' · ');
   }
 
@@ -484,6 +511,7 @@ export class ForecastPanel {
 
   protected severe(w: MatchWeather): string {
     this.i18n.lang();
+
     return severeConditions(w);
   }
 
@@ -496,11 +524,13 @@ export class ForecastPanel {
 
   protected halftime(m: MatchSummary): string | null {
     const score = halftimeScore(m);
+
     return score ? this.i18n.t('fixture.halftime', { score }) : null;
   }
 
   protected minute(m: MatchSummary): string {
     this.i18n.lang();
+
     return minuteLabel(m, this.fetchedAt() ?? Date.now(), this.now() ?? Date.now());
   }
 
@@ -527,6 +557,7 @@ export class ForecastPanel {
     const cards: ResultCard[] = [];
     if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
       cards.push(card(this.i18n.t('outcome.firstHalf'), o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway, o.likelyFirstHalfScores));
+
     cards.push(card(this.i18n.t('outcome.fullTime'), o.home, o.draw, o.away, o.likelyScores));
 
     return cards;

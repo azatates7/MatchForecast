@@ -7,7 +7,9 @@ import { useState } from 'react'
 
 // Rol/grup/yetki adları gibi kısa listeler; boşsa tire gösterilir.
 export function Chips({ items }: { items: string[] }) {
-  if (items.length === 0) return <span className="admin-muted">—</span>
+  if (items.length === 0)
+    return <span className="admin-muted">—</span>
+
   return <span className="chips">{items.map(x => <span key={x} className="chip">{x}</span>)}</span>
 }
 
@@ -26,11 +28,16 @@ export function useAction() {
       setState({ busy: false, error: (e as Error).message })
     }
   }
+
   return { ...state, run }
 }
 
 export function ActionStatus({ state }: { state: ActionState }) {
-  if (state.error) return <p className="note-error admin-status" role="alert">{state.error}</p>
-  if (state.info) return <p className="auth-info admin-status" role="status">{state.info}</p>
+  if (state.error)
+    return <p className="note-error admin-status" role="alert">{state.error}</p>
+
+  if (state.info)
+    return <p className="auth-info admin-status" role="status">{state.info}</p>
+
   return null
 }

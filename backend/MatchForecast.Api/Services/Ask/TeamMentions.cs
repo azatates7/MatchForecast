@@ -6,7 +6,7 @@ namespace MatchForecast.Api.Services.Ask;
 /*
  * Soruda adı geçen takımları bulur (AI çağrılmadan).
  * - Aksan ve büyük / küçük harf yok sayılır; Türkçe ekler kesme işaretinden sonra ("Trabzonspor'un") ya da bitişik ("Galatasarayın") olabilir.
- * - Kısaltılmış ad da tutar ("Trabzon" → Trabzonspor); en az 5 harf aranır.
+ * - Kısaltılmış ad da tutar ("Trabzon" => Trabzonspor); en az 5 harf aranır.
  * - Sorudaki "Trabzonspor" adı "1461 Trabzon FK" sayılmaz: "spor" ek değil, başka kulübün adıdır. Yalnızca "Trabzon" yazılırsa Trabzonspor önce gelir (SporBonus).
  * - Birçok takımda geçen sözcükler (City, United, Real ...) tek başına eşleşme sayılmaz, yalnızca adayları ayırır ("Manchester City" / "Manchester United").
  */

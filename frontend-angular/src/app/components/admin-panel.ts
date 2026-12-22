@@ -44,7 +44,9 @@ export class AdminPanel {
       this.active();
       const nav = this.nav()?.nativeElement;
       const el = nav?.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (!nav || !el) return;
+      if (!nav || !el)
+        return;
+
       const offset = el.getBoundingClientRect().left - nav.getBoundingClientRect().left;
       nav.scrollLeft += offset - (nav.clientWidth - el.offsetWidth) / 2;
     });

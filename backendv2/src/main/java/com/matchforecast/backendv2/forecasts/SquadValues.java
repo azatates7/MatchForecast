@@ -155,7 +155,7 @@ public class SquadValues {
 
     /**
      * Ad karşılaştırma anahtarı; v1'deki Normalize ile aynı.
-     * "Galatasaray A.Ş." → "galatasaray a s", "1. FC Köln" → "koln", "Beşiktaş JK" → "besiktas jk".
+     * "Galatasaray A.Ş." => "galatasaray a s", "1. FC Köln" => "koln", "Beşiktaş JK" => "besiktas jk".
      *
      * @param name Takım adı
      * @return Anahtar

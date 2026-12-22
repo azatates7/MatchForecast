@@ -23,7 +23,9 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
   useEffect(() => {
     setStats(null)
     setLoaded(false)
-    if (!active) return
+    if (!active)
+      return
+
     let cancelled = false
     const load = () => getMatchStatistics(match.id)
       .then(s => { if (!cancelled) setStats(s ?? null) })
@@ -31,6 +33,7 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
       .finally(() => { if (!cancelled) setLoaded(true) })
     load()
     const stopPolling = live ? visibleInterval(load, STATS_REFRESH_MS) : undefined
+
     return () => { cancelled = true; stopPolling?.() }
   }, [match.id, active, live])
 
@@ -41,7 +44,9 @@ export default function MatchStats({ match }: { match: MatchSummary }) {
     </h3>
   )
   if (!active || rows.length === 0) {
-    if (active && !loaded) return null
+    if (active && !loaded)
+      return null
+
     return (
       <section className="match-stats">
         {title}

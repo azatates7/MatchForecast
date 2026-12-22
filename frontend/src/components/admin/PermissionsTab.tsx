@@ -34,7 +34,9 @@ export default function PermissionsTab() {
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr')
     const sorted = [...permissions].sort((a, b) => a.key.localeCompare(b.key))
-    if (!q) return sorted
+    if (!q)
+      return sorted
+
     return sorted.filter(p => [p.key, p.name, p.nameEn, p.description ?? ''].some(s => s.toLocaleLowerCase('tr').includes(q)))
   }, [permissions, query])
 

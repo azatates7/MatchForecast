@@ -169,7 +169,7 @@ public final class PlayerRatings {
     // ---------- Ayrıştırma ----------
 
     /**
-     * fixtures/players → iki takımın puanları; v1'deki ParsePlayerRatings.
+     * fixtures/players => iki takımın puanları; v1'deki ParsePlayerRatings.
      * Takım eşlemesi numarayla, yoksa sırayla (ilk ev sahibi). Hiç oynamayan oyuncu atlanır; iki takımda da oyuncu yoksa null.
      * Sıra: ilk 11 resmi kadrodaki sırayla (diziliş de verilir), kadro yoksa mevkiye göre; ardından oyuna girenler (en çok oynayan önce).
      *
@@ -310,7 +310,7 @@ public final class PlayerRatings {
      * Kısaltılmış adlar ("J. Oblak") takım kadrosunun açılmış adlarıyla değiştirilir.
      *
      * @param players Oyuncular
-     * @param names Numara → açılmış ad
+     * @param names Numara => açılmış ad
      * @return Oyuncular
      */
     public static List<PlayerRating> withFullNames(List<PlayerRating> players, Map<Integer, String> names) {
@@ -318,7 +318,7 @@ public final class PlayerRatings {
     }
 
     /**
-     * players?team=&season= → numara → açılmış ad; v1'deki ParsePlayerNames.
+     * players?team=&season= => numara => açılmış ad; v1'deki ParsePlayerNames.
      *
      * @param response Cevap
      * @return Adlar
@@ -344,7 +344,7 @@ public final class PlayerRatings {
     }
 
     /**
-     * "O. Buruk" + firstname "Okan" → "Okan Buruk"; v1'deki CoachName (oyuncu adlarında da kullanılır).
+     * "O. Buruk" + firstname "Okan" => "Okan Buruk"; v1'deki CoachName (oyuncu adlarında da kullanılır).
      * Yalnızca kısaltılmış ilk ad açılır; baş harf tutmazsa ya da ad kısaltma değilse olduğu gibi kalır.
      *
      * @param name Ad

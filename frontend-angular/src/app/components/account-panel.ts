@@ -163,6 +163,7 @@ export class AccountPanel {
     this.pwDone.set(false);
     if (this.next() !== this.repeat()) {
       this.pwError.set(this.i18n.t('auth.mismatch'));
+
       return;
     }
 

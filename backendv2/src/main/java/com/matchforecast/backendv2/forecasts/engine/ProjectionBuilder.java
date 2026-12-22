@@ -29,10 +29,10 @@ import org.springframework.http.HttpStatus;
 
 /**
  * Model çıktısını doğrular ve olasılıklara çevirir; v1'deki ProjectionBuilder ile aynı kurallar.
- * - Ev veya deplasman gol beklentisi yoksa tahmin üretilemez (1X2, KG ve toplam gol bunlara bağlı) → ForecastException.
+ * - Ev veya deplasman gol beklentisi yoksa tahmin üretilemez (1X2, KG ve toplam gol bunlara bağlı) => ForecastException.
  * - Diğer metriklerden biri eksik / geçersizse yalnızca o metrik atlanır; varsayılan değer uydurulmaz.
  * - Negatif değerler 0'a, aşırı değerler ayarlardaki üst sınırlara çekilir; ilk yarı golü toplamı geçemez.
- * Dağılımlar: ev / deplasman gol → Poisson, toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu, korner / sarı kart → negatif binom, kırmızı kart ve penaltı → Poisson.
+ * Dağılımlar: ev / deplasman gol => Poisson, toplam, ilk yarı ve ikinci yarı gol => Dixon-Coles skor tablosu, korner / sarı kart => negatif binom, kırmızı kart ve penaltı => Poisson.
  */
 public final class ProjectionBuilder {
 

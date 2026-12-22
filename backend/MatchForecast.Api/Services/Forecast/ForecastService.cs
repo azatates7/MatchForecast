@@ -865,7 +865,7 @@ public sealed class ForecastService(
         if (result.Absences is not null)
             result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, OfficialSquad.Reconcile(result.Absences, result.Lineups), cancellationToken), result.Lineups) };
 
-        // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
+        // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" => "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
         // Birden fazla kanal virgülle yazılır ("TRT Spor, beIN SPORTS MAX 1"); numaralı kanalın yanındaki numarasız marka ("beIN SPORTS") atılır, tek başına ise kalır.
         var manual = overrides is null ? null : (await overrides.GetBroadcastsAsync(cancellationToken)).GetValueOrDefault(result.Match.Id);
         if (result.Absences is not null)
@@ -903,7 +903,7 @@ public sealed class ForecastService(
     }
 
     /*
-     * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" → "Okan Buruk") önce üretilmiş olabilir.
+     * Önbellekteki tahmin, teknik direktör adı açılmadan (CoachName, "O. Buruk" => "Okan Buruk") önce üretilmiş olabilir.
      * Adlardan biri hâlâ kısaltmaysa gösterilirken yeniden okunur; tahmin yeniden üretilmez, AI çağrılmaz. Adlar coach:v3 önbelleğinden gelir (API isteği takım başına önbellek süresinde bir kez). Önbellekteki kayıt değiştirilmez; süresi dolup tahmin yeniden üretilince tam ad zaten içinde olur.
      */
     private async Task<ForecastResult> WithFullCoachNamesAsync(ForecastResult cached, CancellationToken cancellationToken)
@@ -930,7 +930,7 @@ public sealed class ForecastService(
      * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. Kayıt son maçtan sonra bir değişiklik gösteriyorsa (hoca ayrıldı / yeni hoca başladı) kayıttaki geçerlidir (UnlessReplacedAsync). API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
      * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
      * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
-     * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" → "Burak Yılmaz", ManualNames) o ad kullanılır.
+     * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" => "Burak Yılmaz", ManualNames) o ad kullanılır.
      * MatchesController.GetCoaches da kullanır.
      */
     public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken cancellationToken)
@@ -996,8 +996,8 @@ public sealed class ForecastService(
 
     /*
      * Son maçın resmi 11'indeki hoca, teknik direktör kaydı o maçtan sonraki bir değişikliği gösteriyorsa kullanılmaz (ör. Feyenoord: hoca son maçından sonra istifa etti, sıradaki maçta eski hoca görünüyordu):
-     * - Kayıttaki şu anki hoca başka biri ve görevi son maç günü ya da sonrasında başlamışsa (yeni / geçici hoca) → kayıttaki hoca.
-     * - Son maçın hocası kayıtta bu takımdan ayrılmış görünüyorsa → kayıttaki şu anki hoca; o da yoksa null (eski hoca gösterilmez, prompt'a da girmez).
+     * - Kayıttaki şu anki hoca başka biri ve görevi son maç günü ya da sonrasında başlamışsa (yeni / geçici hoca) => kayıttaki hoca.
+     * - Son maçın hocası kayıtta bu takımdan ayrılmış görünüyorsa => kayıttaki şu anki hoca; o da yoksa null (eski hoca gösterilmez, prompt'a da girmez).
      * Kayıt alınamazsa ya da önbellekteki eski biçimde değişiklik bilgisi yoksa son maçın hocası kalır (fail-open).
      */
     private async Task<string?> UnlessReplacedAsync(string lastCoach, int teamId, DateTimeOffset lastKickoff, CancellationToken cancellationToken)
@@ -1108,7 +1108,7 @@ public sealed class ForecastService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Sağlayıcının gerçek kodu (ör. 429) kaydedilir; istemciye dönen kod farklı olabilir (429 → 503).
+            // Sağlayıcının gerçek kodu (ör. 429) kaydedilir; istemciye dönen kod farklı olabilir (429 => 503).
             var fe = ex as ForecastException;
             await RecordUsageAsync(fixtureId, purpose, null, fe?.UpstreamStatusCode ?? fe?.StatusCode, started);
             throw;

@@ -229,7 +229,7 @@ public final class MatchDataParsers {
     }
 
     /**
-     * Grup adının tüm kelimeleri lig adında geçiyorsa grup adı ligi tekrarlıyor sayılır ("UEFA Conference League" → gizlenir, "Group A" → gösterilir).
+     * Grup adının tüm kelimeleri lig adında geçiyorsa grup adı ligi tekrarlıyor sayılır ("UEFA Conference League" => gizlenir, "Group A" => gösterilir).
      *
      * @param group Grup adı
      * @param league Lig adı
@@ -351,7 +351,7 @@ public final class MatchDataParsers {
     }
 
     /**
-     * API kısaltması (G / D / M / F) → mevki adı.
+     * API kısaltması (G / D / M / F) => mevki adı.
      *
      * @param pos Kısaltma
      * @return Mevki; bilinmiyorsa null

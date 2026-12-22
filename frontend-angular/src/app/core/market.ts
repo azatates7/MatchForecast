@@ -27,7 +27,9 @@ export const MARKET_AGREEMENT = 5
  * diff: tahmin olasılığı - piyasa olasılığı (puan).
  */
 export function pickMarket(p: Prediction, m: MarketComparison | null | undefined): { market: number; odd: number | null; diff: number } | null {
-  if (!m) return null
+  if (!m)
+    return null
+
   const line = (key: MarketKey) => m.lines.find(l => l.key === key)
   const direct = (key: MarketKey) => { const l = line(key); return l ? { market: l.market, odd: l.averageOdd } : null }
   const inverse = (key: MarketKey) => { const l = line(key); return l ? { market: 100 - l.market, odd: null } : null }
@@ -46,5 +48,6 @@ export function pickMarket(p: Prediction, m: MarketComparison | null | undefined
       break
     }
   }
+
   return r ? { ...r, market: Math.round(r.market), diff: Math.round(p.confidence - r.market) } : null
 }

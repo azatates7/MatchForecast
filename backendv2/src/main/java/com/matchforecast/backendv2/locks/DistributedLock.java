@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 /**
  * Örnekler arası kilit; v1'deki DistributedLock ile aynı kurallar ve aynı anahtarlar (v1'in Redis öneki), yani iki API aynı kilidi görür.
  * - Önce Redis (SET NX PX, sahipli); Redis'e ulaşılamazsa veritabanı (distributed_locks).
- * - failOpen: ikisine de ulaşılamazsa true → kilitsiz devam, false → alınamadı (iş atlanır; aynı işin tekrar tekrar yapılmasındansa yapılmaması tercih edilir).
+ * - failOpen: ikisine de ulaşılamazsa true => kilitsiz devam, false => alınamadı (iş atlanır; aynı işin tekrar tekrar yapılmasındansa yapılmaması tercih edilir).
  * - Kilidi yalnızca sahibi bırakır; bırakılamayan kilit süresi dolunca düşer.
  */
 @Component

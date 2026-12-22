@@ -419,7 +419,7 @@ public class RefereeRecords {
     // ---------- API-Football cevaplarının ayrıştırılması ----------
 
     /**
-     * fixtures?league=&season=&status=FT-AET-PEN → bitmiş maçlar (hakem adı ülke eki atılmış), en yeni önce; v1'deki ParseSeasonFixtures.
+     * fixtures?league=&season=&status=FT-AET-PEN => bitmiş maçlar (hakem adı ülke eki atılmış), en yeni önce; v1'deki ParseSeasonFixtures.
      *
      * @param response Cevap
      * @return Maçlar

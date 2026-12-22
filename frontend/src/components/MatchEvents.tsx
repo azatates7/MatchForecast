@@ -21,15 +21,20 @@ export default function MatchEvents({ match }: { match: MatchSummary }) {
 
   useEffect(() => {
     setEvents(null)
-    if (!active) return
+    if (!active)
+      return
+
     let cancelled = false
     const load = () => getMatchEvents(match.id).then(e => { if (!cancelled) setEvents(e) }).catch(() => { /* bölüm gizli kalır */ })
     load()
     const stopPolling = live ? visibleInterval(load, EVENTS_REFRESH_MS) : undefined
+
     return () => { cancelled = true; stopPolling?.() }
   }, [match.id, active, live])
 
-  if (!active || events === null) return null
+  if (!active || events === null)
+    return null
+
   const rows = timelineRows(match, events)
 
   return (
@@ -60,7 +65,9 @@ export default function MatchEvents({ match }: { match: MatchSummary }) {
 // Oyuncu adı tıklanınca Transfermarkt sayfası yeni sekmede açılır (kadrodaki fotoğraflarla aynı yönlendirme); oyuncu değilse düz metin.
 function EventName({ text, player }: { text: string; player: TimelinePlayer | null }) {
   const { t, locale } = useI18n()
-  if (!player) return <>{text}</>
+  if (!player)
+    return <>{text}</>
+
   return (
     <a className="event-player" href={transfermarktUrl('player', player.id, player.name, locale)} target="_blank" rel="noopener noreferrer"
       title={t('links.transfermarkt', { name: player.name })}>{text}</a>

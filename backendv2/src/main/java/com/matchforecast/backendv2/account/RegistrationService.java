@@ -96,7 +96,7 @@ public class RegistrationService {
     }
 
     /**
-     * 1. adımın sonucu: başarılıysa pending, değilse hata metni (conflict: ad / e-posta alınmış → 409).
+     * 1. Adımın sonucu: başarılıysa pending, değilse hata metni (conflict: ad / e-posta alınmış => 409).
      *
      * @param pending Bekleyen kayıt
      * @param error Hata metni
@@ -106,7 +106,7 @@ public class RegistrationService {
     }
 
     /**
-     * 2. adımın sonucu: başarılıysa token'lar, değilse hata metni.
+     * 2. Adımın sonucu: başarılıysa token'lar, değilse hata metni.
      *
      * @param token Token'lar
      * @param error Hata metni

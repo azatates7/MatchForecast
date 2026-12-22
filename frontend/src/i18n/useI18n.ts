@@ -8,6 +8,7 @@ import type { MessageKey } from './messages'
  */
 export function useI18n() {
   const lang = useSyncExternalStore(subscribeLang, getLang)
+
   return useMemo(() => ({
     lang,
     setLang,

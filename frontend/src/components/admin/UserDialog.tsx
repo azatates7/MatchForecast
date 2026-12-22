@@ -72,7 +72,9 @@ export default function UserDialog({ me, user, roles, groups, canManage, onChang
 
   const submitProfile = (e: FormEvent) => {
     e.preventDefault()
-    if (!user) return
+    if (!user)
+      return
+
     profile.run(async () => {
       await updateUser(user.id, { email: email.trim(), displayName: displayName.trim() || null, isActive })
       await onChanged()
@@ -81,7 +83,9 @@ export default function UserDialog({ me, user, roles, groups, canManage, onChang
 
   const submitPassword = (e: FormEvent) => {
     e.preventDefault()
-    if (!user) return
+    if (!user)
+      return
+
     passwordAction.run(async () => {
       await setUserPassword(user.id, password)
       setPassword('')

@@ -42,7 +42,9 @@ export default function UsersTab({ me }: Props) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr')
-    if (!q) return users
+    if (!q)
+      return users
+
     return users.filter(u => [u.userName, u.displayName ?? '', u.email].some(s => s.toLocaleLowerCase('tr').includes(q)))
   }, [users, query])
 

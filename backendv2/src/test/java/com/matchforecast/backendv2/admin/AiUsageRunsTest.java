@@ -101,7 +101,7 @@ class AiUsageRunsTest {
         assertThat(totals.calls()).isEqualTo(4);
         assertThat(totals.failures()).isEqualTo(1);
         assertThat(totals.estimatedCostUsd()).isEqualByComparingTo("0.04");
-        // (10 + 20 + 10 + 10) / 4 = 12,5 sn → tam sayıya kesilir
+        // (10 + 20 + 10 + 10) / 4 = 12,5 sn => tam sayıya kesilir
         assertThat(totals.averageDurationMs()).isEqualTo(12_500);
         assertThat(totals.searchQueries()).isEqualTo(1);
     }

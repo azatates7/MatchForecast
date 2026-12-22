@@ -27,11 +27,14 @@ export const getLang = (): Lang => current
 
 export const subscribeLang = (listener: () => void): (() => void) => {
   listeners.add(listener)
+
   return () => { listeners.delete(listener) }
 }
 
 export function setLang(lang: Lang): void {
-  if (lang === current) return
+  if (lang === current)
+    return
+
   current = lang
   document.documentElement.lang = lang
   document.title = t('brand', undefined, lang)
@@ -41,13 +44,15 @@ export function setLang(lang: Lang): void {
 }
 
 /**
- * Sunucunun bildirdiği varsayılan dil, bağlanılan ülkeye göre (Türkiye → tr, Almanya → de, diğer → en).
+ * Sunucunun bildirdiği varsayılan dil, bağlanılan ülkeye göre (Türkiye => tr, Almanya => de, diğer => en).
  * Yalnızca kullanıcı dili kendisi seçmediyse (kayıtlı seçim veya ?lang= yoksa) uygulanır ve seçim olarak kaydedilmez: başka ülkeden girince o ülkenin dili geçerli olur.
  */
 export function applyDefaultLang(lang: Lang): void {
   let saved: string | null = null
   try { saved = localStorage.getItem(LANG_KEY) } catch { /* yok say */ }
-  if (isLang(saved) || lang === current) return
+  if (isLang(saved) || lang === current)
+    return
+
   current = lang
   document.documentElement.lang = lang
   document.title = t('brand', undefined, lang)
@@ -57,7 +62,9 @@ export function applyDefaultLang(lang: Lang): void {
 export function t(key: MessageKey, params?: Params, lang: Lang = current): string {
   // Almanca kısmi çeviridir (messages.ts); olmayan anahtar İngilizce gösterilir.
   let text = messages[lang][key] ?? messages.en[key]
-  if (params) for (const [name, value] of Object.entries(params)) text = text.split(`{${name}}`).join(String(value))
+  if (params)
+    for (const [name, value] of Object.entries(params)) text = text.split(`{${name}}`).join(String(value))
+
   return text
 }
 

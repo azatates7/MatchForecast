@@ -41,12 +41,13 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
 // Kalan süre "2:41" biçiminde.
 const mmss = (ms: number) => {
   const total = Math.max(0, Math.ceil(ms / 1000))
+
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca onAuthenticated çağrılır.
-// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara → SMS kodu → kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
-// Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
+// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara => SMS kodu => kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
+// Kayıt: form => e-postaya 6 haneli kod (3 dk) => kod ekranı (geri sayım, yeni kod, bilgileri düzenle) => hesap açılır.
 // startWithRegister: misafirin "Ücretsiz kayıt ol" düğmesinden gelindiyse kayıt formuyla açılır.
 // Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
 // Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
@@ -85,20 +86,27 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [showcase, setShowcase] = useState<LoginShowcase | null>(null)
 
   useEffect(() => {
-    if (mode !== 'verifyEmail' && mode !== 'phoneCode' && mode !== 'twoFactor') return
+    if (mode !== 'verifyEmail' && mode !== 'phoneCode' && mode !== 'twoFactor')
+      return
+
     const id = setInterval(() => setClock(Date.now()), 1000)
+
     return () => clearInterval(id)
   }, [mode])
 
   useEffect(() => {
     const url = new URL(window.location.href)
-    if (!url.searchParams.has('resetToken')) return
+    if (!url.searchParams.has('resetToken'))
+      return
+
     url.searchParams.delete('resetToken')
     history.replaceState(null, '', url)
   }, [])
 
   useEffect(() => {
-    if (!focusUserName) return
+    if (!focusUserName)
+      return
+
     setFocusUserName(false)
     userNameInput.current?.focus()
     userNameInput.current?.scrollIntoView({ block: 'center' })
@@ -137,8 +145,10 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
         setUserName(deleted.userName)
         setEmail(deleted.email)
         switchTo('register', (e as Error).message)
+
         return
       }
+
       setState({ loading: false, error: (e as Error).message })
     }
   }
@@ -149,27 +159,34 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   useEffect(() => { runRef.current = run })
   useEffect(() => {
     const element = googleButton.current
-    if (mode !== 'login' || !element || !googleClientId) return
+    if (mode !== 'login' || !element || !googleClientId)
+      return
+
     renderGoogleButton(element, googleClientId, idToken => void runRef.current(async () => askCode(await loginWithGoogle(idToken)), true))
       .catch((e: Error) => setState({ loading: false, error: e.message }))
   }, [mode, googleClientId, lang])
 
   // Şifre/Google doğru ama 2FA açıksa kod ekranına geçilir (false: oturum henüz açılmadı).
   const askCode = (challenge: TwoFactorChallenge | null): void | false => {
-    if (!challenge) return
+    if (!challenge)
+      return
+
     setTwoFactorToken(challenge.twoFactorToken)
     setCodeExpiresAt(Date.now() + (challenge.expiresInSeconds ?? TWO_FACTOR_SECONDS) * 1000)
     setClock(Date.now())
     setCode('')
     setPassword('')
     setMode('twoFactor')
+
     return false
   }
 
   // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye oturum açılana kadar bellekte kalır.
   const sendCode = async (info?: string) => {
     // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
-    if (/\s/.test(userName.trim())) throw new Error(t('auth.userNameSpace'))
+    if (/\s/.test(userName.trim()))
+      throw new Error(t('auth.userNameSpace'))
+
     const pending = await register(userName.trim(), email.trim(), password, displayName.trim())
     setPendingEmail(pending.email)
     setCodeExpiresAt(Date.parse(pending.expiresAt))
@@ -201,7 +218,9 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   // Süre dolduysa giriş ekranına dönülür; gönderilmiş kodun cevabı beklenir.
   const twoFactorTimedOut = mode === 'twoFactor' && !state.loading && clock >= codeExpiresAt
   useEffect(() => {
-    if (!twoFactorTimedOut) return
+    if (!twoFactorTimedOut)
+      return
+
     setTwoFactorToken('')
     setCode('')
     switchTo('login', t('auth.twoFactorTimeout'))
@@ -266,8 +285,10 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
       case 'reset':
         if (password !== passwordRepeat) {
           setState({ loading: false, error: t('auth.mismatch') })
+
           return
         }
+
         void run(async () => {
           await resetPassword(resetToken ?? '', password)
           setResetToken(null)

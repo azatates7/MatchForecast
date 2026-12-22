@@ -230,7 +230,7 @@ public class SecondHalfTests
 
         var prompt = SecondHalfPrompt.BuildUser(match, baseline, null, events);
 
-        Assert.Contains("- 30' Amed SK: oyuncu değişikliği (D. Saba → Furkan Soyalp)", prompt);
+        Assert.Contains("- 30' Amed SK: oyuncu değişikliği (D. Saba => Furkan Soyalp)", prompt);
         Assert.Contains("İlk yarıdaki oyuncu değişiklikleri", prompt);
         Assert.Contains("- Amed SK: 1 değişiklik", prompt);
         Assert.Contains("30': çıkan D. Saba, giren Furkan Soyalp, 45. dakikadan önce; çıkan kilit oyuncu: sezonda 14/16 maçta ilk 11, 6 gol, 2 asist", prompt);

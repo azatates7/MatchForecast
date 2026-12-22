@@ -140,7 +140,7 @@ public sealed class OpenMeteoWeatherProvider(
     private static string ApiKey(WeatherOptions opt) =>
         string.IsNullOrWhiteSpace(opt.ApiKey) ? "" : $"&apikey={Uri.EscapeDataString(opt.ApiKey)}";
 
-    // API-Football ülke adları Open-Meteo'dakinden farklı olabilir (England → United Kingdom).
+    // API-Football ülke adları Open-Meteo'dakinden farklı olabilir (England => United Kingdom).
     private static readonly Dictionary<string, string[]> CountryAliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["England"] = ["United Kingdom"],

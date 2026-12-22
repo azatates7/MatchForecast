@@ -52,9 +52,10 @@ const carriedOver = (m: MatchSummary, day?: string) => !!day && m.kickoff.slice(
 const time = (iso: string, locale: string) =>
   new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-/** "Turkey / Süper Lig" → ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
+/** "Turkey / Süper Lig" => ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
 const splitLeague = (league: string) => {
   const i = league.indexOf(' / ')
+
   return i > 0 ? { country: league.slice(0, i), name: league.slice(i + 3) } : { country: '', name: league }
 }
 
@@ -75,8 +76,11 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
       ))}
     </div>
   )
-  if (error) return <p className="note note-error">{error}</p>
-  if (matches.length === 0) return <p className="note">{emptyText ?? t('matches.empty')}</p>
+  if (error)
+    return <p className="note note-error">{error}</p>
+
+  if (matches.length === 0)
+    return <p className="note">{emptyText ?? t('matches.empty')}</p>
 
   // Lig bazında grupla (Süper Lig en üstte), sıralama API'den gelen başlama saatine göre korunur. Dünden devam eden maçı olan lig her şeyin üstüne alınır (sıralama kararlı: diğer ligler kendi sırasında kalır).
   // Dünden devam eden maçların ligi en üstte, sonra favori ligler.
@@ -92,7 +96,9 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
   // 1 / X / 2 yüzdeleri (en olası vurgulu) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
   const odds = (m: MatchSummary) => {
     const o = outcomes?.get(m.id)
-    if (!o || isFinished(m)) return null
+    if (!o || isFinished(m))
+      return null
+
     const fav = favouriteOutcome(o)
     const pick = o.topPick && { label: loc(o.topPick.label), p: pct(o.topPick.confidence) }
 
@@ -121,6 +127,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
       {groups.map(([league, items]) => {
         // Seçili maçın ligi ve arama sonuçları katlı olsa da açık gösterilir.
         const open = expandAll || !onToggleLeague || leagueOpen(league, shownFavorites, collapsedLeagues ?? new Set()) || items.some(m => m.id === selectedId)
+
         return (
         <div key={league} className="league">
           <h2 className="league-name">
@@ -138,6 +145,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
               // Canlı maçta anlık skor; bitmiş maçta (ör. dünün listesi) son skor ve saat yerine MS / UZ / PEN.
               const final = finalScore(m)
               const score = liveScore(m) ?? final
+
               return (
                 <li key={m.id} className="match-row">
                   <a
@@ -190,6 +198,7 @@ function TeamLogo({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
   if (src && !failed)
     return <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+
   return <span className="match-ini" aria-hidden="true" style={{ background: `hsl(${initialsHue(name)} 45% 38%)` }}>{teamInitials(name)}</span>
 }
 
@@ -197,6 +206,7 @@ function TeamLogo({ src, name }: { src: string | null; name: string }) {
 function FavoriteStar({ on, guest, onToggle }: { on: boolean; guest: boolean; onToggle: () => void }) {
   const { t } = useI18n()
   const label = t(guest ? 'guestFav.star' : on ? 'favorite.remove' : 'favorite.add')
+
   return (
     <button type="button" className={`match-fav${on ? ' is-on' : ''}${guest ? ' is-guest' : ''}`} onClick={onToggle} aria-pressed={guest ? undefined : on} title={label} aria-label={label}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">

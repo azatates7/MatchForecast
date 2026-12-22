@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * İkinci yarı analizinin hesabı; v1'deki SecondHalfBuilder. Model ikinci yarının beklenen değerlerini verir (SecondHalfPrompt); burada:
  * - Gol: Dixon-Coles skor tablosu ikinci yarı için kurulur. İkinci yarı gol olasılıkları doğrudan bu tablodan; maç sonu olasılıkları her hücreye ilk yarı skoru eklenerek hesaplanır.
  * - Sonraki gol: ikinci yarıda hiç gol olmaması tablodaki 0-0; gol olursa sahibinin payı λ_ev / (λ_ev + λ_dep).
- * - Korner ve sarı kart: maç öncesi analizdeki gibi negatif binom; çizgi beklentiye en yakın x.5 (ör. 4.6 → 4.5).
+ * - Korner ve sarı kart: maç öncesi analizdeki gibi negatif binom; çizgi beklentiye en yakın x.5 (ör. 4.6 => 4.5).
  * Değerler makul aralığa sıkıştırılır (model uç değer yazarsa tablo bozulmasın). Yuvarlama v1 ile aynı (yarımda çifte).
  */
 public final class SecondHalfBuilder {
@@ -172,7 +172,7 @@ public final class SecondHalfBuilder {
     }
 
     /**
-     * Beklentinin tam kısmının yarım üstü (en az 0.5): 4.6 → 4.5, 4.1 → 4.5, 0.3 → 0.5. Böylece "üst" olasılığı ~%50 civarı kalır.
+     * Beklentinin tam kısmının yarım üstü (en az 0.5): 4.6 => 4.5, 4.1 => 4.5, 0.3 => 0.5. Böylece "üst" olasılığı ~%50 civarı kalır.
      *
      * @param expected Beklenen değer
      * @return Çizgi

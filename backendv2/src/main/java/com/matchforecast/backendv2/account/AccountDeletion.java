@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kullanıcının kendi hesabını silmesi ("Hesabım" → Hesabı sil); v1'deki AuthService.DeleteAccountAsync ile aynı kurallar.
+ * Kullanıcının kendi hesabını silmesi ("Hesabım" => Hesabı sil); v1'deki AuthService.DeleteAccountAsync ile aynı kurallar.
  * Yumuşak silme: users satırı kalır (is_deleted, deleted_at); görünen ad, 2FA ve kurtarma telefonu temizlenir. Rol ve grup atamaları, favoriler, bildirim abonelikleri, Google girişi, bekleyen şifre sıfırlama ve telefon kodları silinir; tüm oturumlar kapanır.
  * Aynı e-postayla yeniden kayıt hesabı geri açar (RegistrationService). Misafir hesabı ve son aktif Admin silinemez.
  */

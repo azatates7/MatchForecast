@@ -166,7 +166,7 @@ public final class MatchDetails {
     }
 
     /**
-     * fixtures/events → olaylar (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır); v1'deki ParseEvents.
+     * fixtures/events => olaylar (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır); v1'deki ParseEvents.
      * - Taraf: olayın takımı (numara, yoksa ad) ev / deplasmanla eşlenir; eşleşmeyen olay atlanır.
      * - Oyuncu değişikliği: API'nin player / assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur (resmi 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
      * - Skor: her golden sonra ev-dep; kendi kalesine golün yönü maçın güncel skoruyla tutan yoruma göre seçilir.
@@ -363,7 +363,7 @@ public final class MatchDetails {
     // ---------- İstatistikler ----------
 
     /**
-     * fixtures/statistics → iki takımın istatistikleri; v1'deki ParseStatistics.
+     * fixtures/statistics => iki takımın istatistikleri; v1'deki ParseStatistics.
      * Takım numarası biliniyorsa ona göre, bilinmiyorsa sıraya göre (ilk ev sahibi) eşlenir. İki takımın verisi yoksa null.
      *
      * @param response Cevap
@@ -400,7 +400,7 @@ public final class MatchDetails {
     }
 
     /**
-     * fixtures/statistics → iki takımın xG'si; ilk takım ev sahibi sayılır (API sırası).
+     * fixtures/statistics => iki takımın xG'si; ilk takım ev sahibi sayılır (API sırası).
      *
      * @param response Cevap
      * @return XG'ler; iki takımın numarası okunamazsa null

@@ -346,7 +346,7 @@ public class MatchDataProvider {
      *
      * @param teamId Takım
      * @param season Sezon
-     * @return Numara → ad
+     * @return Numara => ad
      */
     public Map<Integer, String> playerNames(int teamId, int season) {
         String key = "player-names:" + teamId + ":" + season;

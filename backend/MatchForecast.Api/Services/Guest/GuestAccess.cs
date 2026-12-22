@@ -10,7 +10,7 @@ namespace MatchForecast.Api.Services.Guest;
 /*
  * Misafir (Guest rolü) kısıtları. Frontend'deki gizleme yalnızca görünüm içindir; asıl kontrol burada, API tarafında yapılır.
  * - Yalnızca bugünün maçları (tarih parametresi yok sayılır).
- * - Yalnızca tek lig (GuestLeague): bağlandığı ülkenin popüler birinci ligi (Türkiye → Süper Lig, Almanya → Bundesliga ...), popüler ligi olmayan ülkede İngiltere / Premier League. Ülke, Cloudflare'in eklediği CF-IPCountry header'ından okunur (LeagueFor).
+ * - Yalnızca tek lig (GuestLeague): bağlandığı ülkenin popüler birinci ligi (Türkiye => Süper Lig, Almanya => Bundesliga ...), popüler ligi olmayan ülkede İngiltere / Premier League. Ülke, Cloudflare'in eklediği CF-IPCountry header'ından okunur (LeagueFor).
  * - Cache temizleyemez, toplu AI tahmini (popular/forecasts) çalıştıramaz.
  */
 public static class GuestAccess
@@ -44,7 +44,7 @@ public static class GuestAccess
     }
 
     /// <summary>
-    /// Misafirin göreceği lig: ülkenin popüler birinci ligi (Almanya → Bundesliga), popüler ligi olmayan ülkede Premier League, ülke bilinmiyorsa Süper Lig.
+    /// Misafirin göreceği lig: ülkenin popüler birinci ligi (Almanya =&gt; Bundesliga), popüler ligi olmayan ülkede Premier League, ülke bilinmiyorsa Süper Lig.
     /// </summary>
     /// <param name="http">İstek bağlamı.</param>
     /// <returns>Misafirin ligi.</returns>

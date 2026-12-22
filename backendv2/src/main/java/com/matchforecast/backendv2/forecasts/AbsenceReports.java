@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Maçın eksik oyuncu raporu; v1'deki GetAsync ile aynı zamanlama ve önbellek kuralları. Redis anahtarları ve JSON biçimi v1 ile ortaktır: birinin araştırdığı maçı diğeri yeniden aramaz.
- * - Absences__Enabled kapalıysa → Unavailable. Maç gününe Absences__PreliminaryDaysAhead günden fazla varsa → Pending.
+ * - Absences__Enabled kapalıysa => Unavailable. Maç gününe Absences__PreliminaryDaysAhead günden fazla varsa => Pending.
  * - Hazır rapor varsa o kullanılır ve API-Football'un güncel eksik listesiyle tamamlanır (AbsenceResearcher.supplement).
  * - Rapor yoksa JobsV2__AbsenceResearch açıkken v2 arar: maç günü "absences:v1:{id}", daha önce "absences:v1:pre:{id}" (ön bilgi, maç günü yeniden aranır).
  *   Kapalıyken aramayı v1 yapar; maç günü raporu yoksa ön bilgi okunur, o da yoksa Unavailable.

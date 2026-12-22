@@ -38,10 +38,10 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
    Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi, eksiklerin gol ve süre payı, ek bilgiler) prompt'a eklenir.
 5. **Olasılıklar:** `ProjectionBuilder` değerleri doğrular/sınırlar (`Forecast:Max*`) ve dağılımları kurar:
-   - toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu (`Forecast:DixonColesRho`, varsayılan −0,10);
+   - toplam, ilk yarı ve ikinci yarı gol => Dixon-Coles skor tablosu (`Forecast:DixonColesRho`, varsayılan −0,10);
      **ikinci yarı = toplam − ilk yarı** (modelden ayrıca istenmez)
-   - korner / sarı kart → negatif binom (`CornersDispersion`, `YellowCardsDispersion`)
-   - ev/deplasman gol, kırmızı kart, penaltı → Poisson
+   - korner / sarı kart => negatif binom (`CornersDispersion`, `YellowCardsDispersion`)
+   - ev/deplasman gol, kırmızı kart, penaltı => Poisson
 6. **Tahmin listesi:** `PredictionSelector`, `ForecastCatalog`'daki seçeneklerden `MinPickProbability`–`MaxPickProbability`
    bandındakileri tercih ederek, her gruptan en fazla bir tane olmak üzere `PredictionCount` (10) tahmin seçer.
    Seçenek olasılıkları önce **kalibre edilir** (`ForecastCalibration`, `Forecast:Calibration`): son `CalibrationDays` (60)
@@ -127,15 +127,15 @@ gider (anonim; yeni sekme token göndermez). Uç `transfermarkt_links` tablosund
 numarası olmayan oyuncuda (kadroyla eşleşmemiş) frontend doğrudan aramaya bağlanır. İngilizce arayüzde transfermarkt.com,
 diğerlerinde transfermarkt.com.tr.
 - Eşleştirme kaynağı: [reep](https://github.com/withqwerty/reep) (Wikidata'dan derlenmiş, CC0) `data/teams.csv` ve
-  `data/people.csv` (`key_api_football` → `key_transfermarkt`; people'da yalnızca `type = player`). v0 dosyaları Haziran 2026'dan
+  `data/people.csv` (`key_api_football` => `key_transfermarkt`; people'da yalnızca `type = player`). v0 dosyaları Haziran 2026'dan
   beri güncellenmiyor: sonradan çıkan oyuncular aramaya düşer. Adresler `Transfermarkt:TeamsCsvUrl` / `PeopleCsvUrl`.
 - Kulüplerde reep'te API-Football numarası çoğu zaman boş olduğundan, Transfermarkt numarası olan tüm kulüpler adlarıyla
   içe aktarılır. Numara eşleşmesi yoksa ad anahtarıyla bulunur (`TransfermarktLinks.NameKey`: aksansız, "FC/SK/JK" gibi
-  kısaltmalar atılmış): önce tam eşit ad, yoksa o adla başlayanlar ("Coventry" → "Coventry City"); kadın/genç/rezerv takımları
+  kısaltmalar atılmış): önce tam eşit ad, yoksa o adla başlayanlar ("Coventry" => "Coventry City"); kadın/genç/rezerv takımları
   elenir, birden fazla aday kalırsa Transfermarkt numarası en küçük olan seçilir. Bulunamazsa arama.
 - reep'te kulüp adı çoğu zaman İngilizcedir ("FC Bayern Munich"), API-Football yerel adı verir ("Bayern München"). Bu yüzden
   aynı satırdaki ad biçimli kimlikler (`key_kicker`, `key_worldfootball`, `key_capology`, `key_clubelo`) ek ad anahtarı olarak
-  ayrı satırlara yazılır; aramada düz anahtar bulunmazsa Almanca yazım denenir ("München" → "muenchen"). Bu değişiklikten
+  ayrı satırlara yazılır; aramada düz anahtar bulunmazsa Almanca yazım denenir ("München" => "muenchen"). Bu değişiklikten
   sonra içe aktarma bir kez elle çalıştırılmalıdır (aşağıdaki uç). reep kulüp listesi eksiktir (ör. FC Barcelona, Olympiakos,
   Legia yok); bunlar aramaya düşer.
 - İçe aktarma (`TransfermarktImportJob`, Hangfire): tablo boşsa veya kulüp ad anahtarları yoksa açılışta kendiliğinden kuyruğa alınır
@@ -161,7 +161,7 @@ tablo yok, enum adıyla metin olarak tutulur) iki türü ayırır:
 - `match_result_score`: `ResultSettlementWorker` maç sonucu geldiğinde doldurur (`4-1`; iptal/ertelemede durum kodu, ör. `PST`).
   Tahmin maç bittikten sonra üretildiyse skor hemen yazılır.
 
-**Stat ve hava durumu:** Stat API-Football fikstüründen (`fixture.venue`), hava Open-Meteo'dan (stat şehri → koordinat, başlama
+**Stat ve hava durumu:** Stat API-Football fikstüründen (`fixture.venue`), hava Open-Meteo'dan (stat şehri => koordinat, başlama
 saatinin saatlik tahmini; ~15 gün ilerisi). Tahmin üretilirken prompt'a "Stat" ve "Hava" satırları girer; zorlu koşulda
 (yağış ≥ 4 mm/sa, kar, fırtına, rüzgâr ≥ 40 km/sa veya hamle ≥ 60, sıcaklık ≥ 32 °C ya da ≤ −5 °C — `Weather:*`) model gol,
 ilk yarı golü ve korneri ~%5-10 düşürür, sarı kartı hafifçe artırabilir; zorlu koşul yoksa havayı etkisiz sayar. Hava sonuçla
@@ -198,8 +198,8 @@ gösterir (`GET /api/matches/picked?date=`; çalışma kaydındaki `job_runs.fix
 diğer maçlar korunur ve ✓ ile işaretlenir ama bu filtreye girmez. Kayıtlı seçim okunurken bugünkü kurallarla süzülür
 (`DailyForecastJob.IsEligible`): `PopularLeagues`'ten çıkarılan ligin ya da listeden silinen popüler takımın maçı, iş yeniden
 çalışmadan bu filtreden ve öne çıkan maçlardan düşer (eklenen lig / takım ise ancak sonraki çalışmada girer). Gece işi günün tüm Süper Lig ve Türkiye Kupası maçlarını +
-popüler liglerden `DailyForecast:PopularCount` (30) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli →
-Zamanlanmış işler → Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
+popüler liglerden `DailyForecast:PopularCount` (30) maçı alır. **Popüler takımlar** (`popular_teams` tablosu; admin paneli =>
+Zamanlanmış işler => Popüler takımlar) listesindeki takımların maçları da (hazırlık maçları hariç) lig popüler olmasa da
 alınır ve kontenjana sayılmaz. Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında
 görünür. Migration: `AddPopularTeams` (ilk 15 büyük Avrupa kulübüyle). Ayar `app_settings` tablosunda tutulduğu için mevcut kurulumda
 değer elle güncellenmelidir. Migration: `AddJobRunFixtureIds` (`job_runs.fixture_ids integer[]`).
@@ -227,8 +227,8 @@ yazar.
 
 **Listede olmayan seçili maç:** Liste bitmiş maçları göstermez; izlenen maç bitince listeden düşer. Ekran o zaman (ya da başka
 günden bağlantıyla açılan, başlama saati geçmiş maçta) `GET /api/matches/{id}` ile güncel durumu sorar; maç canlıyken
-dakikada bir yineler, bitince durur. Seçili maçın bilgisi sırasıyla: güncel liste → tek maç sorgusu → listeden son görülen
-kopya → tahmindeki kopya. Tek maç önbelleği (`fixture:{id}`) canlıda ve başlama saati geçmiş "NS"de 1 dk, maç öncesinde
+dakikada bir yineler, bitince durur. Seçili maçın bilgisi sırasıyla: güncel liste => tek maç sorgusu => listeden son görülen
+kopya => tahmindeki kopya. Tek maç önbelleği (`fixture:{id}`) canlıda ve başlama saati geçmiş "NS"de 1 dk, maç öncesinde
 başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya başladıktan sonra da dönebiliyordu).
 
 **Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /

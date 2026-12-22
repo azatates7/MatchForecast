@@ -490,7 +490,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 
 .match-teams { display: flex; flex-direction: column; line-height: 1.3; }
-/* Admin: API-Football takım numarası (maç listesi ve Popüler takımlar). user-select: all → tek tıkla tamamı seçilir. */
+/* Admin: API-Football takım numarası (maç listesi ve Popüler takımlar). user-select: all => tek tıkla tamamı seçilir. */
 .team-id { margin-left: 0.35rem; font-size: 0.72rem; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; user-select: all; }
 
 /* Tahmini önbellekte hazır maç: anında açılır */
@@ -1131,7 +1131,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .jobs-add input.jobs-team-id { flex: 0 0 7rem; }
 .jobs-section .admin-hint + .jobs-times { margin-top: 0.6rem; }
 .jobs-meta { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
-/* Yönetim → Maç bilgileri: bulunan maçın kartı (alanlar alt alta; yeni düzeltme alanı aynı ızgaraya eklenir) */
+/* Yönetim => Maç bilgileri: bulunan maçın kartı (alanlar alt alta; yeni düzeltme alanı aynı ızgaraya eklenir) */
 .match-info-find { margin-top: 0.6rem; }
 .match-info-card .admin-hint { margin-top: 0.75rem; }
 .match-info-card { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -1613,7 +1613,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .event-row.side-away .event-card { grid-column: 3; justify-self: start; }
 .event-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .event-main { font-weight: 700; overflow-wrap: anywhere; }
-/* Olaydaki oyuncu adı → Transfermarkt (yeni sekme); metin rengini korur, üzerine gelince altı çizilir. */
+/* Olaydaki oyuncu adı => Transfermarkt (yeni sekme); metin rengini korur, üzerine gelince altı çizilir. */
 .event-player { color: inherit; text-decoration: none; }
 .event-player:hover, .event-player:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .event-score { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2118,14 +2118,14 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-sticky-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surface); }
 /* Maç öncesi yenilemede (resmi 11'le) tahmin notu: değiştiyse sarı vurgulu. */
 .forecast-unchanged { margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem; }
-/* Resmi 11'lerle değişen tahmin: önce → şimdi, altında 1 / X / 2 olasılıklarının kayması. */
+/* Resmi 11'lerle değişen tahmin: önce => şimdi, altında 1 / X / 2 olasılıklarının kayması. */
 .forecast-change { max-width: 46rem; margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .change-title { margin: 0 0 0.7rem; font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
 .change-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.25rem; }
 .change-side { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.6rem 0.5rem; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
 .change-side.is-before { color: var(--muted); }
 .change-side.is-after { border-color: var(--pitch); background: var(--pitch-soft); }
-.change-side.is-after::before { content: '→'; position: absolute; top: 50%; left: -2.25rem; width: 2.25rem; transform: translateY(-50%); color: var(--pitch); font-size: 1.3rem; font-weight: 700; }
+.change-side.is-after::before { content: '=>'; position: absolute; top: 50%; left: -2.25rem; width: 2.25rem; transform: translateY(-50%); color: var(--pitch); font-size: 1.3rem; font-weight: 700; }
 .change-when { font-size: 0.75rem; font-weight: 600; }
 .change-score { font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .change-name { max-width: 100%; font-size: 0.88rem; line-height: 1.3; overflow-wrap: anywhere; }

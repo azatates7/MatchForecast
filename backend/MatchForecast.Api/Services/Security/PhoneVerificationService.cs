@@ -42,7 +42,7 @@ public sealed class PhoneVerificationService(
     /// <summary>
     /// Numarayı E.164 biçimine çevirir; yönetici Türkiye dışında da olabilir.
     /// Ülke kodlu yazım ("+44 7700 900123", "0044…") her ülke için kabul edilir: ülke kodu dahil 8–15 hane, ilk hane 0 olamaz.
-    /// Ülke kodsuz yazım Türkiye numarası sayılır ("0532 123 45 67", "5321234567" → "+905321234567").
+    /// Ülke kodsuz yazım Türkiye numarası sayılır ("0532 123 45 67", "5321234567" =&gt; "+905321234567").
     /// Türkiye (+90) numarasında yalnızca cep (5XX) kabul edilir; ülke kodundan sonra yazılan yurt içi 0 atılır ("+90 0532…").
     /// Geçersizse null.
     /// </summary>
@@ -76,7 +76,7 @@ public sealed class PhoneVerificationService(
     }
 
     /// <summary>
-    /// Maskeli gösterim: "+905321234567" → "+90 5** *** ** 67"; diğer ülkelerde ilk 3 ve son 2 hane görünür ("+447700900123" → "+447 ******* 23").
+    /// Maskeli gösterim: "+905321234567" =&gt; "+90 5** *** ** 67"; diğer ülkelerde ilk 3 ve son 2 hane görünür ("+447700900123" =&gt; "+447 ******* 23").
     /// </summary>
     /// <param name="e164">E.164 numara (Normalize sonucu)</param>
     /// <returns>Maskeli numara</returns>

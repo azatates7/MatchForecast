@@ -19,8 +19,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * Maç bilgilerini elle düzeltme (admin paneli → Maç bilgileri; match_overrides, v1 ile ortak tablo); v1'deki MatchInfoController'ın iş kuralları.
- * Şimdilik yalnızca yayıncı kanalı. Ad tek biçimde saklanır ("tabii spor 1" → "Tabii Spor 1").
+ * Maç bilgilerini elle düzeltme (admin paneli => Maç bilgileri; match_overrides, v1 ile ortak tablo); v1'deki MatchInfoController'ın iş kuralları.
+ * Şimdilik yalnızca yayıncı kanalı. Ad tek biçimde saklanır ("tabii spor 1" => "Tabii Spor 1").
  * Kayıt hemen geçerlidir: ana sayfa kartları bir sonraki istekte yeni değeri gösterir (MatchOverrideStore önbelleği silinir; tahmin önbelleğine dokunulmaz, AI çağrılmaz).
  */
 @Service

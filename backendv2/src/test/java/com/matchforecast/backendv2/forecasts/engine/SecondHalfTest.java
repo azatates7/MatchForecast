@@ -105,7 +105,7 @@ class SecondHalfTest {
             .doesNotContain("Penalties")
             .contains("- Maç sonucu olasılıkları: ev %40, beraberlik %30, deplasman %30")
             .contains("İlk yarı istatistikleri alınamadı")
-            .contains("- 30' Amed SK: oyuncu değişikliği (D. Saba → Furkan Soyalp)\n")
+            .contains("- 30' Amed SK: oyuncu değişikliği (D. Saba => Furkan Soyalp)\n")
             .contains("- 40' Çorum FK: sarı kart (Umut)")
             .doesNotContain("60'")
             .contains("İlk yarıdaki oyuncu değişiklikleri")

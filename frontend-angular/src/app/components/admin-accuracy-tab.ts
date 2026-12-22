@@ -54,10 +54,13 @@ export class AccuracyTab implements OnInit {
     return n.toLocaleString(this.i18n.locale());
   }
 
-  // 66.7 → "%66,7" (tr) / "66.7%" (en); örnek yoksa "–".
+  // 66.7 => "%66,7" (tr) / "66.7%" (en); örnek yoksa "–".
   protected rate(v: number | null): string {
-    if (v === null) return '–';
+    if (v === null)
+      return '–';
+
     const n = v.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 1 });
+
     return this.i18n.lang() === 'en' ? `${n}%` : `%${n}`;
   }
 
@@ -69,8 +72,11 @@ export class AccuracyTab implements OnInit {
 
   // Gerçekleşme − ortalama güven (puan); negatif = model fazla iddialı. 5 puandan küçük fark renklendirilmez.
   protected diff(hitRate: number | null, confidence: number | null): { text: string; cls: string } {
-    if (hitRate === null || confidence === null) return { text: '–', cls: '' };
+    if (hitRate === null || confidence === null)
+      return { text: '–', cls: '' };
+
     const d = Math.round((hitRate - confidence) * 10) / 10;
+
     return { text: `${d > 0 ? '+' : ''}${d.toLocaleString(this.i18n.locale())}`, cls: Math.abs(d) < 5 ? '' : d < 0 ? 'acc-neg' : 'acc-pos' };
   }
 

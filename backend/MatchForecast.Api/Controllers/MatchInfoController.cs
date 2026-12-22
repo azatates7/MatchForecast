@@ -19,7 +19,7 @@ namespace MatchForecast.Api.Controllers;
  * Maç bilgilerini elle düzeltme (matches.manage yetkisi; Admin örtük olarak sahip). Admin panelindeki "Maç bilgileri" sekmesi kullanır. Şimdilik yalnızca yayıncı kanalı; yeni alanlar MatchInfoRequest + match_overrides kolonu olarak eklenir.
  * - GET: düzeltme girilmiş maçlar (en yeni maç önce, en fazla 100).
  * - GET {fixtureId}: maçın bilgisi, varsa düzeltmesi ve araştırmanın bulduğu yayıncı (karşılaştırma için). Maç yoksa 404.
- * - PUT {fixtureId} { "broadcast": "Tabii Spor 1" }: düzeltmeyi kaydeder; tüm alanlar boşsa satırı siler. Ad tek biçimde saklanır ("tabii spor 1" → "Tabii Spor 1"). Hemen geçerlidir: tahmin ekranı ve ana sayfa kartları bir sonraki istekte yeni değeri gösterir (MatchOverrideStore önbelleği silinir; tahmin önbelleğine dokunulmaz, AI çağrılmaz).
+ * - PUT {fixtureId} { "broadcast": "Tabii Spor 1" }: düzeltmeyi kaydeder; tüm alanlar boşsa satırı siler. Ad tek biçimde saklanır ("tabii spor 1" => "Tabii Spor 1"). Hemen geçerlidir: tahmin ekranı ve ana sayfa kartları bir sonraki istekte yeni değeri gösterir (MatchOverrideStore önbelleği silinir; tahmin önbelleğine dokunulmaz, AI çağrılmaz).
  * - DELETE {fixtureId}: düzeltmeyi kaldırır; araştırmanın bulduğu değer geri gelir.
  */
 [ApiController]

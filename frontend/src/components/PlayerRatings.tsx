@@ -19,16 +19,21 @@ export default function PlayerRatings({ match }: { match: MatchSummary }) {
   useEffect(() => {
     if (!finished && !live) {
       setRatings(null)
+
       return
     }
+
     let cancelled = false
     getMatchRatings(match.id).then(r => { if (!cancelled) setRatings(r ?? null) }).catch(() => { /* önceki puanlar kalır */ })
+
     return () => { cancelled = true }
   }, [match.id, finished, live, tick])
 
   useEffect(() => setRatings(null), [match.id])
 
-  if ((!finished && !live) || !ratings) return null
+  if ((!finished && !live) || !ratings)
+    return null
+
   const best = bestRated(ratings)
 
   return (
@@ -69,6 +74,7 @@ export default function PlayerRatings({ match }: { match: MatchSummary }) {
 
 function Badge({ p, best }: { p: PlayerRating; best: boolean }) {
   const { t } = useI18n()
+
   return (
     <span className={`rating-badge is-${ratingTone(p.rating)}`} title={best ? t('ratings.best') : undefined}>
       {best && '★ '}{ratingText(p.rating)}
@@ -80,6 +86,7 @@ function Badge({ p, best }: { p: PlayerRating; best: boolean }) {
 function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
   const { t, locale } = useI18n()
   const label = t('links.transfermarkt', { name: p.name })
+
   return (
     <div className="pitch-player" title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name}>
       <a className="tm-link rating-photo" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
@@ -108,6 +115,7 @@ function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
 // Liste satırı (oyuna girenler; dizilişsiz ilk 11): puan, tam ad, gol / asist / kaptan, mevki, süre.
 function RatingRow({ p, best }: { p: PlayerRating; best: boolean }) {
   const { t, locale } = useI18n()
+
   return (
     <li className="rating-row">
       <Badge p={p} best={best} />

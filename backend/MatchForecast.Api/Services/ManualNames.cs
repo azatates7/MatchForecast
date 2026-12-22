@@ -6,9 +6,9 @@ namespace MatchForecast.Api.Services;
 
 /*
  * Elle düzeltilen adlar, statik dosyadan: Data/manual-names.json (derlemeye gömülü kaynak; SquadValues gibi).
- * - coaches: API-Football'un açamadığı kısaltılmış teknik direktör adı ("B. Yılmaz" → "Burak Yılmaz"). Yalnızca takım ve kısaltma birlikte eşleşirse uygulanır; hoca değişince resmi 11'deki kısaltma da değişir, kayıt kendiliğinden devre dışı kalır.
+ * - coaches: API-Football'un açamadığı kısaltılmış teknik direktör adı ("B. Yılmaz" => "Burak Yılmaz"). Yalnızca takım ve kısaltma birlikte eşleşirse uygulanır; hoca değişince resmi 11'deki kısaltma da değişir, kayıt kendiliğinden devre dışı kalır.
  *   transfermarktId varsa hoca adı Transfermarkt profiline gider (LinksController).
- * - teams: Transfermarkt'ta adı farklı ya da reep eşleştirmesinde olmayan kulüp ("Amed" → "Amed SK", 12382). API-Football numarası ya da adlardan biri eşleşirse kullanılır; veritabanındaki eşleştirmeden önce bakılır.
+ * - teams: Transfermarkt'ta adı farklı ya da reep eşleştirmesinde olmayan kulüp ("Amed" => "Amed SK", 12382). API-Football numarası ya da adlardan biri eşleşirse kullanılır; veritabanındaki eşleştirmeden önce bakılır.
  * - Adlar SquadValues.Normalize ile karşılaştırılır (büyük-küçük harf, Türkçe / aksanlı harf, FC / SK gibi ekler önemsiz).
  * - Dosya elle güncellenir; değişiklik yeniden derleme / dağıtımla gelir.
  */

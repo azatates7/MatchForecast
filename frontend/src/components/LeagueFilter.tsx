@@ -42,15 +42,20 @@ export default function LeagueFilter({ options, selected, total, selectedCount, 
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open)
+      return
+
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(e.target as Node))
+        setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape')
+        setOpen(false)
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
+
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
@@ -108,6 +113,7 @@ export default function LeagueFilter({ options, selected, total, selectedCount, 
           )}
           {options.map(([key, count]) => {
             const isFavorite = favorites.includes(key)
+
             return (
               <label key={key} className="league-multi-option">
                 <input type="checkbox" checked={selected.includes(key)} onChange={() => onToggle(key)} />

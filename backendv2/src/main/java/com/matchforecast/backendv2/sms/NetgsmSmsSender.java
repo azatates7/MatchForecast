@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Netgsm REST v2 ile SMS; v1'deki NetgsmSmsSender ile aynı istek ve kurallar.
  * - POST {BaseUrl}sms/rest/v2/send, Basic auth (UserCode:Password), gövde { msgheader, encoding, messages: [{ msg, no }] }.
  * - Başarılı cevapta "code" "00"dır; diğer kodlar (yetki, başlık, bakiye) hata sayılır ve kodla birlikte fırlatılır.
- * - Türkiye numarası yurt içi biçime çevrilir ("+905321234567" → "5321234567"); yurt dışı "00" + ülke kodu ile gönderilir (Netgsm hesabında yurt dışı gönderim açık olmalı).
+ * - Türkiye numarası yurt içi biçime çevrilir ("+905321234567" => "5321234567"); yurt dışı "00" + ülke kodu ile gönderilir (Netgsm hesabında yurt dışı gönderim açık olmalı).
  * - encoding TR: Türkçe karakterler bozulmasın. Sms__Enabled=false iken gönderim yapılmaz.
  * Ayarlar v1 ile aynı adlardır (Sms__*; app_settings'ten de gelir).
  */

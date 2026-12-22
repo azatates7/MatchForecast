@@ -13,9 +13,11 @@ export default function ScoreAnnouncer({ matches }: { matches: MatchSummary[] })
     .filter(m => changed.has(m.id))
     .map(m => {
       const score = liveScore(m)
+
       return score ? t('live.scoreChanged', { home: m.homeTeam, homeGoals: score[0], away: m.awayTeam, awayGoals: score[1] }) : ''
     })
     .filter(Boolean)
     .join(' ')
+
   return <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{text}</div>
 }

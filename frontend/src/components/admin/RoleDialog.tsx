@@ -14,13 +14,14 @@ interface Props {
   onClose: () => void
 }
 
-// Yetkiler alanına (anahtarın ilk parçası: "users.view" → "users") göre gruplanır; alanlar ve yetkiler anahtara göre sıralı.
+// Yetkiler alanına (anahtarın ilk parçası: "users.view" => "users") göre gruplanır; alanlar ve yetkiler anahtara göre sıralı.
 const groupByArea = (permissions: PermissionResponse[]) => {
   const areas = new Map<string, PermissionResponse[]>()
   for (const p of [...permissions].sort((a, b) => a.key.localeCompare(b.key))) {
     const area = p.key.split('.')[0]
     areas.set(area, [...(areas.get(area) ?? []), p])
   }
+
   return [...areas]
 }
 
@@ -53,8 +54,10 @@ export default function RoleDialog({ role, permissions, onChanged, onCreated, on
     const body = { name: name.trim(), description: description.trim() || null }
     if (!role) {
       info.run(async () => { const created = await createRole(body); await onCreated(created.id) })
+
       return
     }
+
     info.run(async () => { await updateRole(role.id, body); await onChanged() }, t('admin.saved'))
   }
 

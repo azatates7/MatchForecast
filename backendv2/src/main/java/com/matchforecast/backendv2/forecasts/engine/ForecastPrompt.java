@@ -113,8 +113,7 @@ public final class ForecastPrompt {
     }
 
     /*
-     * Ör: "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur."
-     * Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
+     * Ör: "Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur." Zorlu koşul yoksa satır "zorlu koşul yok" ile biter; model bu durumda havayı etkisiz sayar.
      */
     private static void appendWeather(StringBuilder sb, MatchWeather weather) {
         if (weather == null) {

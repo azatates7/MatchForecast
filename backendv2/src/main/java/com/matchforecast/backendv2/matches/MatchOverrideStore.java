@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Elle girilen maç bilgisi düzeltmelerini (match_overrides; admin paneli → Maç bilgileri) okur; v1'deki MatchOverrideStore.
+ * Elle girilen maç bilgisi düzeltmelerini (match_overrides; admin paneli => Maç bilgileri) okur; v1'deki MatchOverrideStore.
  * Tablo küçük olduğu için tamamı tek önbellek kaydında tutulur. Kayıt v1 ile ortaktır ("match-overrides:v1", v1 önekiyle): v1 panelinden yapılan değişiklik kaydı sildiğinde v2 de bir sonraki istekte yeni değeri görür.
  * Kayıt biçimi v1'inkiyle aynıdır ({"123":"TRT Spor"}); iki taraf da birbirinin yazdığını okuyabilir.
  * Okuma başarısız olursa (DB / Redis) boş liste döner: araştırmanın bulduğu yayıncı gösterilir (fail-open).
@@ -85,7 +85,7 @@ public class MatchOverrideStore {
 
     /**
      * @param text Önbellekteki JSON ({"123":"TRT Spor"})
-     * @return Fikstür → kanal
+     * @return Fikstür => kanal
      */
     @SuppressWarnings("unchecked")
     Map<Integer, String> parse(String text) {

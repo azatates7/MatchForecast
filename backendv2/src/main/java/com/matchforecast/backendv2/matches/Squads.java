@@ -160,7 +160,7 @@ public final class Squads {
     }
 
     /**
-     * API-Football'un iki kez kodladığı adı düzeltir ("MÃ¼ller" → "Müller"); v1'deki RepairMojibake.
+     * API-Football'un iki kez kodladığı adı düzeltir ("MÃ¼ller" => "Müller"); v1'deki RepairMojibake.
      *
      * @param text Ad
      * @return Düzeltilmiş ad; geçerli UTF-8 çıkmazsa aynısı

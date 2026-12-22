@@ -32,6 +32,7 @@ export class LeagueTable {
   private readonly playing = computed(() => isLive(this.match()));
   private readonly key = computed(() => {
     const m = this.match();
+
     return `${m.id}|${m.status}|${m.homeGoals ?? ''}|${m.awayGoals ?? ''}`;
   });
   private shownId: number | null = null;
@@ -39,6 +40,7 @@ export class LeagueTable {
 
   protected isMatchTeam(r: StandingRow): boolean {
     const m = this.match();
+
     return (r.teamId !== null && (r.teamId === m.homeTeamId || r.teamId === m.awayTeamId)) || r.team === m.homeTeam || r.team === m.awayTeam;
   }
 
@@ -48,6 +50,7 @@ export class LeagueTable {
 
   protected rankClass(r: StandingRow): string {
     const zone = standingZone(r.description);
+
     return zone ? `standings-rank zone-${zone}` : 'standings-rank';
   }
 
@@ -64,7 +67,9 @@ export class LeagueTable {
       this.key();
       const live = this.live() || this.playing();
       const id = untracked(() => this.match().id);
-      if (this.shownId !== id) untracked(() => this.standings.set(undefined));
+      if (this.shownId !== id)
+        untracked(() => this.standings.set(undefined));
+
       this.shownId = id;
       let cancelled = false;
       const load = () => getMatchStandings(id).then(s => { if (!cancelled) this.standings.set(s ?? null); })

@@ -55,7 +55,7 @@ public final class AppSettingsCrypto {
             throw new IllegalArgumentException("Encrypted setting is too short.");
         }
 
-        // V1: nonce | tag | veri → Java: veri | tag
+        // V1: nonce | tag | veri => Java: veri | tag
         byte[] encryptedWithTag = new byte[encryptedLength + TAG_SIZE];
         System.arraycopy(data, NONCE_SIZE + TAG_SIZE, encryptedWithTag, 0, encryptedLength);
         System.arraycopy(data, NONCE_SIZE, encryptedWithTag, encryptedLength, TAG_SIZE);
@@ -86,7 +86,7 @@ public final class AppSettingsCrypto {
             byte[] encryptedWithTag = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
             int encryptedLength = encryptedWithTag.length - TAG_SIZE;
 
-            // Java: veri | tag → V1: nonce | tag | veri
+            // Java: veri | tag => V1: nonce | tag | veri
             byte[] output = new byte[NONCE_SIZE + TAG_SIZE + encryptedLength];
             System.arraycopy(nonce, 0, output, 0, NONCE_SIZE);
             System.arraycopy(encryptedWithTag, encryptedLength, output, NONCE_SIZE, TAG_SIZE);

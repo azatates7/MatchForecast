@@ -39,6 +39,7 @@ export function countdownText(kickoff: string, now: number, t: Translate): strin
   const left = minutesToKickoff(kickoff, now)
   if (left === null)
     return null
+
   if (left <= 1)
     return t('countdown.soon')
 

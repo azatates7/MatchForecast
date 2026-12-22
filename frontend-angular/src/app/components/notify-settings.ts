@@ -112,18 +112,22 @@ export class NotifySettings {
   }
 
   protected onDocumentClick(e: MouseEvent) {
-    if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false);
+    if (this.open() && !this.host.nativeElement.contains(e.target as Node))
+      this.open.set(false);
   }
 
   protected change(key: keyof NotificationSettings, value: boolean) {
     const previous = this.settings();
-    if (!previous) return;
+    if (!previous)
+      return;
+
     const next = { ...previous, [key]: value };
     this.settings.set(next);
     saveNotificationSettings(next)
       .then(saved => {
         this.settings.set(saved);
         this.status.set('saved');
+
         return getPendingFavorites().then(list => this.pending.set(list)); // Kapatılan tür listede "kapalı" görünsün
       })
       .catch(() => { this.settings.set(previous); this.status.set('failed'); });
@@ -134,6 +138,7 @@ export class NotifySettings {
     const locale = this.i18n.locale();
     const clock = new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
     const day = kickoffDay(iso, Date.now(), locale);
+
     return 'key' in day && day.key === 'fixture.today' ? clock : `${'key' in day ? this.i18n.t(day.key) : day.text} ${clock}`;
   }
 

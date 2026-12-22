@@ -346,7 +346,7 @@ public class ForecastServiceTests
         var match = new MatchSummary(1, new DateTimeOffset(2026, 11, 28, 21, 0, 0, TimeSpan.FromHours(3)), "Süper Lig", "Turkey", "A", "B", "NS");
         var service = CreateServiceWith(cacheMinutes: 1440 * 7);
 
-        // 26.11 20:00 → 28.11 00:00 = 28 saat (yedi günlük ayar yerine)
+        // 26.11 20:00 => 28.11 00:00 = 28 saat (yedi günlük ayar yerine)
         Assert.Equal(TimeSpan.FromHours(28), service.ForecastCacheTtl(match, AbsenceReport.PendingReport(), now));
     }
 
@@ -358,7 +358,7 @@ public class ForecastServiceTests
         var service = CreateServiceWith(cacheMinutes: 1440);
         var preliminary = new AbsenceReport(AbsenceReport.Preliminary, [], [], DateTimeOffset.Now);
 
-        // 27.11 20:00 → 28.11 00:00 = 4 saat: maç günü tahmin kesinleşen eksiklerle yeniden üretilir.
+        // 27.11 20:00 => 28.11 00:00 = 4 saat: maç günü tahmin kesinleşen eksiklerle yeniden üretilir.
         Assert.Equal(TimeSpan.FromHours(4), service.ForecastCacheTtl(match, preliminary, now));
     }
 

@@ -69,7 +69,9 @@ export class PlayerRatings {
         untracked(() => this.ratings.set(null));
 
       this.lastId = id;
-      if (!finished && !live) return;
+      if (!finished && !live)
+        return;
+
       let cancelled = false;
       getMatchRatings(id).then(r => { if (!cancelled) this.ratings.set(r ?? null); }).catch(() => { /* önceki puanlar kalır */ });
       onCleanup(() => { cancelled = true; });

@@ -51,7 +51,7 @@ public class GoalBaselineTests
 
         var anchored = baseline.Anchor(ai, 0.2);
 
-        Assert.Equal(2.4, anchored.HomeGoals!.Expected);  // 3,0 → en fazla 2,0 × 1,2
+        Assert.Equal(2.4, anchored.HomeGoals!.Expected);  // 3,0 => en fazla 2,0 × 1,2
         Assert.Equal(1.1, anchored.AwayGoals!.Expected);  // Aralıkta, değişmez
         Assert.Equal(1.4, anchored.FirstHalfGoals!.Expected); // 1,64 × 3,5 / 4,1
         Assert.Equal("a", anchored.HomeGoals.Reasoning);

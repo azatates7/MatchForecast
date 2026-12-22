@@ -8,8 +8,8 @@ namespace MatchForecast.Infrastructure.Sms;
 /*
  * Netgsm REST v2 ile SMS: POST sms/rest/v2/send, Basic auth (UserCode:Password), gövde { msgheader, encoding, messages: [{ msg, no }] }.
  * - Başarılı cevapta "code" "00"dır; diğer kodlar (yetki, başlık, bakiye) hata sayılır ve kodla birlikte exception fırlatılır.
- * - Türkiye numarası Netgsm'in yurt içi biçimine çevrilir: "+905321234567" → "5321234567".
- * - Yurt dışı numara "00" + ülke kodu ile gönderilir: "+447700900123" → "00447700900123". Netgsm hesabında yurt dışı SMS gönderimi açık olmalıdır; kapalıysa Netgsm hata kodu döner ve exception fırlatılır.
+ * - Türkiye numarası Netgsm'in yurt içi biçimine çevrilir: "+905321234567" => "5321234567".
+ * - Yurt dışı numara "00" + ülke kodu ile gönderilir: "+447700900123" => "00447700900123". Netgsm hesabında yurt dışı SMS gönderimi açık olmalıdır; kapalıysa Netgsm hata kodu döner ve exception fırlatılır.
  * - encoding TR: mesajdaki Türkçe karakterler bozulmasın.
  * - Enabled=false iken gönderim yapılmaz, InvalidOperationException fırlatılır.
  */

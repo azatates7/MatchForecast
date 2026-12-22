@@ -65,8 +65,10 @@ export class PermissionDialog implements OnInit {
         await createPermission({ key: this.key().trim(), ...common });
         this.done.emit();
       });
+
       return;
     }
+
     // Sistem yetkisinde anahtar gönderilmez (null = değişmez)
     const body = { key: permission.isSystem ? null : this.key().trim(), ...common };
     runAction(this.info, async () => {

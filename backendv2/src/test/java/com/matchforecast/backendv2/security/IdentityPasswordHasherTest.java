@@ -37,7 +37,7 @@ class IdentityPasswordHasherTest {
     void newHashUsesCurrentV1Format() {
         String hash = hasher.hash(PASSWORD);
 
-        // 1 + 12 başlık + 16 salt + 32 alt anahtar = 61 byte → 84 base64 karakter; ilk byte 0x01 → "AQAAAAI" (SHA512)
+        // 1 + 12 başlık + 16 salt + 32 alt anahtar = 61 byte => 84 base64 karakter; ilk byte 0x01 => "AQAAAAI" (SHA512)
         assertThat(hash).hasSize(84).startsWith("AQAAAAIAAYag");
         assertThat(hasher.verify(hash, PASSWORD)).isEqualTo(Result.SUCCESS);
     }

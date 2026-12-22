@@ -49,7 +49,9 @@ export default function KafkaTab() {
   }
   const replay = (m: KafkaDlqMessage) => runReplay(() => replayKafkaDlq(m.partition, m.offset))
   const replayAll = () => {
-    if (!report || !window.confirm(t('kafka.confirmAll', { n: num(report.pending) }))) return
+    if (!report || !window.confirm(t('kafka.confirmAll', { n: num(report.pending) })))
+      return
+
     runReplay(replayAllKafkaDlq)
   }
   const runAndReload = (call: () => Promise<string>) => {
@@ -61,18 +63,25 @@ export default function KafkaTab() {
   }
   const broker = report?.broker ?? 'Kafka'
   const dismiss = (m: KafkaDlqMessage) => {
-    if (!window.confirm(t(broker === 'RabbitMQ' ? 'kafka.confirmDismissRabbit' : 'kafka.confirmDismiss'))) return
+    if (!window.confirm(t(broker === 'RabbitMQ' ? 'kafka.confirmDismissRabbit' : 'kafka.confirmDismiss')))
+      return
+
     runAndReload(async () => { await dismissKafkaDlq(m.partition, m.offset); return t('kafka.dismissed') })
   }
   const purge = () => {
-    if (!report || !window.confirm(t('kafka.confirmPurge', { n: num(report.total), broker }))) return
+    if (!report || !window.confirm(t('kafka.confirmPurge', { n: num(report.total), broker })))
+      return
+
     runAndReload(async () => t('kafka.purged', { n: num((await purgeKafkaDlq()).deleted) }))
   }
   const sendTest = () => {
-    if (!window.confirm(t('kafka.confirmTest', { broker }))) return
+    if (!window.confirm(t('kafka.confirmTest', { broker })))
+      return
+
     runAndReload(async () => {
       const r = await sendDlqTest()
       await new Promise(resolve => setTimeout(resolve, TEST_RELOAD_MS))
+
       return t('kafka.testSent', { destination: r.destination })
     })
   }

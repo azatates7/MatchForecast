@@ -113,7 +113,7 @@ public static class DependencyInjection
                 .RequireAuthenticatedUser()
                 .RequireAssertion(c => !GuestAccess.IsGuest(c.User)));
         });
-        // [RequirePermission(...)] → "perm:{anahtar}" policy'leri çalışma anında üretilir (PermissionAuthorization.cs).
+        // [RequirePermission(...)] => "perm:{anahtar}" policy'leri çalışma anında üretilir (PermissionAuthorization.cs).
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<PermissionResolver>();
         services.AddScoped<AdminGuard>();

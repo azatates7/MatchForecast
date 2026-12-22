@@ -12,7 +12,8 @@ export default function CacheTab() {
   const [state, setState] = useState<ActionState>({ busy: false })
 
   const clear = async () => {
-    if (!window.confirm(t('cache.confirm'))) return
+    if (!window.confirm(t('cache.confirm')))
+      return
 
     setState({ busy: true })
     try {

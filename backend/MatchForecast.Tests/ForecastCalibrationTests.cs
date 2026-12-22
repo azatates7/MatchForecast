@@ -18,7 +18,7 @@ public class ForecastCalibrationTests
     [Fact]
     public void Apply_ShiftsBucket_TowardsObservedHitRate_ShrunkBySampleSize()
     {
-        // 100 tahmin, %74 dedik, %82 tuttu: fark +8; 100 / (100 + 50) = 2/3 uygulanır → +5,3
+        // 100 tahmin, %74 dedik, %82 tuttu: fark +8; 100 / (100 + 50) = 2/3 uygulanır => +5,3
         var calibration = ForecastCalibration.Build(Picks("Goals Over/Under", 74, 100, 82), Options);
 
         Assert.Equal(79, calibration.Apply("Goals Over/Under", 74));

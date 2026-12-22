@@ -58,10 +58,10 @@ class AccuracyReportTest {
     @Test
     void computesResultAccuracyBrierCalibrationAndAbsenceGroups() {
         List<Forecast> forecasts = List.of(
-            // 1) Ev %60 → 2-1 tuttu; 2 seçenekten 1'i tuttu, sarı kart karar verilemez; eksik listesiyle üretildi.
+            // 1) Ev %60 => 2-1 tuttu; 2 seçenekten 1'i tuttu, sarı kart karar verilemez; eksik listesiyle üretildi.
             forecast(1, 60, 25, 15, "Ready", false, new Object[] {"Match Winner", "Home", 60}, new Object[] {"Goals Over/Under", "Under 2.5", 72},
                 new Object[] {"Yellow Cards Over/Under", "Over 3.5", 66}),
-            // 2) Deplasman %50 → 1-1 tutmadı; KG Var tuttu; eksik listesi yoktu.
+            // 2) Deplasman %50 => 1-1 tutmadı; KG Var tuttu; eksik listesi yoktu.
             forecast(2, 20, 30, 50, "Unavailable", false, new Object[] {"Both Teams Score", "Yes", 64}),
             forecast(3, 40, 30, 30, null, false),
             forecast(4, 40, 30, 30, null, false),
@@ -78,7 +78,7 @@ class AccuracyReportTest {
         assertThat(List.of(t.forecasts(), t.evaluated(), t.pending(), t.voided(), t.excluded())).containsExactly(5, 2, 1, 1, 1);
         assertThat(t.resultHits()).isEqualTo(1);
         assertThat(t.resultAccuracy()).isEqualTo(50.0);
-        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 → ortalama 0.5125
+        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 => ortalama 0.5125
         assertThat(t.brierScore()).isBetween(0.512, 0.513);
         assertThat(List.of(t.picks(), t.pickHits(), t.unsettledPicks())).containsExactly(3, 2, 1);
         assertThat(t.pickHitRate()).isEqualTo(66.7);
@@ -148,7 +148,7 @@ class AccuracyReportTest {
         Report report = AccuracyReport.build(forecasts, Map.of(1, result(2, 1, null, null), 2, result(1, 0, null, null)), FROM, TO,
             AccuracyReport.RECENT_COUNT);
 
-        // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 → ortalama 0,2
+        // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 => ortalama 0,2
         assertThat(report.markets().get(0).brier()).isEqualTo(0.2);
         Source over = report.sources().stream().filter(s -> s.key().equals("over25")).findFirst().orElseThrow();
         assertThat(over.matches()).isEqualTo(2);

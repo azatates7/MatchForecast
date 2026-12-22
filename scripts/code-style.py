@@ -12,12 +12,15 @@ Kurallar (--rule):
 Diller (--lang): java, net, react, angular, python, other (belgeler, yapılandırma, kabuk betikleri)
 
 Zorunlu ve uyarı: ENFORCED tablosundaki kural / dil çiftleri zorunludur, uyulmazsa betik 1 ile çıkar. Diğerleri (eski kodu henüz çevrilmemiş olanlar)
-yalnızca sayılır. "--apply" tek başına yalnızca zorunlu çiftleri düzeltir; uyarı olanlar ancak "--rule" ile açıkça istenirse düzeltilir.
+yalnızca sayılır. "--apply" tek başına yalnızca zorunlu çiftleri düzeltir; uyarı olanlar "--rule" ile tek tek
+ya da "--all" ile hepsi birden istenirse düzeltilir.
 
 Kullanım: python3 scripts/code-style.py                                   hepsini denetler
           python3 scripts/code-style.py --rule arrow --diff [yol...]      yapılacak değişikliği gösterir, dosyaya dokunmaz
           python3 scripts/code-style.py --rule layout --lang java --list  uymayan dosyaları listeler (uyarı olanlar dahil)
           python3 scripts/code-style.py --apply [yol...]                  zorunlu kuralları düzeltir (yol verilmezse bütün depo)
+          python3 scripts/code-style.py --all --diff                      zorunlu ve uyarı olan bütün değişiklikleri gösterir
+          python3 scripts/code-style.py --all --apply                     zorunlu ve uyarı olan bütün kuralları tek seferde düzeltir
           COMMENT_LAYOUT_DEBUG=1 ile birleştirilen her yorum satırı stderr'e yazılır.
 Uygulanmış migration'lar, üretilen dosyalar ve git'in yok saydığı dosyalar atlanır.
 """
@@ -1079,13 +1082,15 @@ def main():
     parser.add_argument('paths', nargs='*', help='dosya ya da klasör; verilmezse bütün depo')
     parser.add_argument('--rule', action='append', choices=RULES)
     parser.add_argument('--lang', action='append', choices=LANGS)
+    parser.add_argument('--all', action='store_true', help='--apply ile: uyarı olan kuralları da düzelt')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--diff', action='store_true', help='değişikliği göster')
     mode.add_argument('--list', action='store_true', help='uyarı olan dosyaları da listele')
     mode.add_argument('--apply', action='store_true', help='düzelt')
     args = parser.parse_args()
 
-    warned, failed, fixed_files = {}, 0, 0
+    wanted = args.all or bool(args.rule)
+    warned, failed, fixed_files, skipped = {}, 0, 0, 0
     for path in tracked([os.path.relpath(os.path.abspath(p), ROOT) for p in args.paths]):
         lang = language(path)
         if args.lang and lang not in args.lang:
@@ -1104,15 +1109,16 @@ def main():
         original = text = text.replace('\r\n', '\n') if crlf else text
         for name in args.rule or RULES:
             enforced = lang in ENFORCED[name]
-            if args.apply and not enforced and not args.rule:
+            new, count, notes = RULES[name](path, text)
+            if args.apply and not enforced and not wanted:
+                skipped += count + len(notes)
                 continue
 
-            new, count, notes = RULES[name](path, text)
             if count == 0 and not notes:
                 continue
 
             for note in notes:
-                if enforced or args.rule:
+                if enforced or wanted:
                     print(f'{path}: {note}')
             total = count + len(notes)
             if args.apply:
@@ -1138,6 +1144,8 @@ def main():
 
     if args.apply:
         print(f'{fixed_files} dosya düzeltildi.')
+        if skipped:
+            print(f'{skipped} uyarı düzeltilmedi (zorunlu değil). Görmek için: --all --diff, hepsini düzeltmek için: python3 scripts/code-style.py --all --apply')
 
         return 0
 

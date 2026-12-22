@@ -26,7 +26,7 @@ class ForecastCalibrationTest {
 
     @Test
     void shiftGrowsWithSamplesAndIsCapped() {
-        // %74 denen 100 tahminin 82'si tuttu: fark 8 × 100 / 150 = 5,33 → 79.
+        // %74 denen 100 tahminin 82'si tuttu: fark 8 × 100 / 150 = 5,33 => 79.
         ForecastCalibration calibration = ForecastCalibration.build(
             Stream.concat(picks(GOALS, 74, 100, 82).stream(), picks("Match Winner", 65, 200, 190).stream()).toList(), options());
 

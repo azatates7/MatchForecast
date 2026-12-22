@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 /**
  * Yayıncı kanal adını tek biçime getirir; v1'deki GeminiAbsenceResearcher.BroadcasterName ve Precise.
  * Okunurken uygulanır: ana sayfa kartları (öne çıkan maçlar) elle girilen kanalı ve araştırmanın bulduğunu bu biçimde gösterir.
- * Invariant: dil kuralı kullanılmaz (Locale.ROOT); Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın.
+ * Invariant: dil kuralı kullanılmaz (Locale.ROOT); Türkçe kuralla "TIVIBU" => "tıvıbu" olmasın.
  */
 public final class Broadcasters {
 
@@ -20,7 +20,7 @@ public final class Broadcasters {
     // Birden fazla kanalı ayıran yazımlar: virgül, "/", ";", " ve ", " and ", " & ", " + ". Rakamdan önceki virgül ayırıcı değildir: "TV8,5" tek kanaldır.
     private static final Pattern SEPARATOR = Pattern.compile("\\s*(?:,(?!\\d)|[;/])\\s*|\\s+(?:ve|and|&|\\+)\\s+", Pattern.CASE_INSENSITIVE);
 
-    // Markanın kendi yazımı: "Bein Sports Max 1" → "beIN SPORTS MAX 1" (kelime kelime biçimlemeden sonra uygulanır).
+    // Markanın kendi yazımı: "Bein Sports Max 1" => "beIN SPORTS MAX 1" (kelime kelime biçimlemeden sonra uygulanır).
     private static final Pattern BEIN_BRAND = Pattern.compile("^Bein Sports(?: (Max|Haber))?\\b");
 
     private static final String BEIN = "beIN SPORTS";
@@ -30,8 +30,8 @@ public final class Broadcasters {
     }
 
     /**
-     * Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
-     * Birden fazla kanal virgülle yazılır ("TRT Spor ve beIN SPORTS MAX 1" → "TRT Spor, beIN SPORTS MAX 1"); aynı kanal bir kez yazılır.
+     * Kanal adı tek biçimde: kelime başları büyük ("tabii spor" => "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
+     * Birden fazla kanal virgülle yazılır ("TRT Spor ve beIN SPORTS MAX 1" => "TRT Spor, beIN SPORTS MAX 1"); aynı kanal bir kez yazılır.
      *
      * @param name Kanal adı (elle girilen)
      * @return Biçimlenmiş kanal adı
@@ -42,7 +42,7 @@ public final class Broadcasters {
 
     /**
      * Araştırmanın bulduğu kanal: name() biçimi; kanal kalmazsa null.
-     * Numarasız marka ("beIN SPORTS") yalnızca aynı markanın numaralı kanalı da yazılmışsa atılır ("beIN SPORTS, beIN SPORTS 2" → "beIN SPORTS 2"); tek başına ise gösterilir.
+     * Numarasız marka ("beIN SPORTS") yalnızca aynı markanın numaralı kanalı da yazılmışsa atılır ("beIN SPORTS, beIN SPORTS 2" => "beIN SPORTS 2"); tek başına ise gösterilir.
      *
      * @param name Kanal adı (birden fazla olabilir)
      * @return Kanallar ya da null

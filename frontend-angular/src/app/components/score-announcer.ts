@@ -21,6 +21,7 @@ export class ScoreAnnouncer {
       .filter(m => this.changed().has(m.id))
       .map(m => {
         const score = liveScore(m);
+
         return score ? this.i18n.t('live.scoreChanged', { home: m.homeTeam, homeGoals: score[0], away: m.awayTeam, awayGoals: score[1] }) : '';
       })
       .filter(Boolean)

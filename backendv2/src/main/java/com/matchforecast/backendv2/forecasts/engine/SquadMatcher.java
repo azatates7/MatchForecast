@@ -11,7 +11,7 @@ import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
  * Oyuncuyu adıyla maç kadrosundaki oyuncuya bağlar; v1'deki SquadMatcher'ın ada göre eşleştirmesi.
  * 1. Aksan ve büyük / küçük harf yok sayılır; tam ad eşitse o oyuncu.
  * 2. Değilse soyadı (son parça) aynı olanlar; birden fazlaysa adın baş harfi de tutmalı ("Mauro Icardi" ~ "M. Icardi").
- * 3. Tek adla anılan oyuncu ("Gabriel Sara" → kadroda "Sara"): adın bir parçası kadrodaki tek parçalı ada (en az 4 harf) eşitse.
+ * 3. Tek adla anılan oyuncu ("Gabriel Sara" => kadroda "Sara"): adın bir parçası kadrodaki tek parçalı ada (en az 4 harf) eşitse.
  * Tek aday kalmazsa eşleştirme yapılmaz.
  */
 public final class SquadMatcher {
@@ -101,7 +101,7 @@ public final class SquadMatcher {
             match.position(), match.number(), match.photo());
     }
 
-    // "M. İcardi" → ["m", "icardi"]; nokta, tire ve kesme işareti ayırıcıdır.
+    // "M. İcardi" => ["m", "icardi"]; nokta, tire ve kesme işareti ayırıcıdır.
     private static String[] tokens(String text) {
         if (text == null) {
             return new String[0];

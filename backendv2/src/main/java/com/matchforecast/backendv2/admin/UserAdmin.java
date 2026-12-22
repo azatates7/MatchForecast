@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kullanıcı yönetimi (admin paneli → Kullanıcılar); v1'deki UsersController'ın iş kuralları.
+ * Kullanıcı yönetimi (admin paneli => Kullanıcılar); v1'deki UsersController'ın iş kuralları.
  * Kilitlenme koruması: kimse kendi hesabını pasife alamaz / silemez, kendi Admin'liğini (doğrudan rol veya Admin rolü veren grup) kaldıramaz; son aktif Admin de pasife alınamaz, silinemez ve Admin'liği kaldırılamaz (AdminGuard).
  * Şifre hash'i hiçbir zaman dışarı çıkmaz. Kullanıcı adı ve e-posta küçük harfe çevrilir (unique index büyük / küçük harf duyarlı; iki ayrı kayıt olmasın).
  * Pasife alma, şifre belirleme ve 2FA sıfırlama kullanıcının açık oturumlarını (refresh token) kapatır.

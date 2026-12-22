@@ -143,7 +143,7 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
 
         var mapped = await client.GetAsync("/api/links/transfermarkt/team/987645?lang=tr");
         var unmapped = await client.GetAsync("/api/links/transfermarkt/player/987001?name=Leif%20Davis&lang=en");
-        // "coach" artık geçerli (hoca adı → profil / arama, ManualNamesTests); bilinmeyen tür 404.
+        // "coach" artık geçerli (hoca adı => profil / arama, ManualNamesTests); bilinmeyen tür 404.
         var badKind = await client.GetAsync("/api/links/transfermarkt/referee/1");
 
         Assert.Equal(HttpStatusCode.Redirect, mapped.StatusCode);
@@ -152,7 +152,7 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         Assert.Equal(HttpStatusCode.NotFound, badKind.StatusCode);
     }
 
-    // API-Football numarası eşleşmeyen kulüp adından bulunur (ör. API "Ipswich" → reep "Ipswich Town").
+    // API-Football numarası eşleşmeyen kulüp adından bulunur (ör. API "Ipswich" => reep "Ipswich Town").
     [Fact]
     public async Task Redirect_FindsTeamByName_WhenIdNotMapped()
     {
@@ -170,7 +170,7 @@ public class TransfermarktLinksTests(WebApplicationFactory<Program> factory) : I
         Assert.Equal("https://www.transfermarkt.com.tr/ipswich-town/startseite/verein/677", response.Headers.Location!.AbsoluteUri);
     }
 
-    // API "Bayern München" → düz anahtarla ("bayern munchen") yok, Almanca yazımla ek ad satırı ("bayern muenchen") bulunur.
+    // API "Bayern München" => düz anahtarla ("bayern munchen") yok, Almanca yazımla ek ad satırı ("bayern muenchen") bulunur.
     [Fact]
     public async Task Redirect_FindsTeamByGermanSpellingAlias()
     {

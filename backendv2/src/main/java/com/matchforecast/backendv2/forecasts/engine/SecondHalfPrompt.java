@@ -129,7 +129,7 @@ public final class SecondHalfPrompt {
     }
 
     /**
-     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan → giren, dakika ve çıkan oyuncunun önemi.
+     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan => giren, dakika ve çıkan oyuncunun önemi.
      * Önem, maç öncesi tahmindeki takım formunun kilit oyuncularından (keyPlayers) okunur; oyuncu numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
      */
     private static void appendSubstitutions(StringBuilder sb, MatchSummary match, Map<String, Object> baseline, List<MatchEvent> first) {
@@ -213,7 +213,7 @@ public final class SecondHalfPrompt {
             case EventTypes.YELLOW_CARD -> "sarı kart";
             case EventTypes.SECOND_YELLOW -> "ikinci sarıdan kırmızı kart";
             case EventTypes.RED_CARD -> "kırmızı kart";
-            case EventTypes.SUBSTITUTION -> "oyuncu değişikliği (" + orUnknown(e.related()) + " → " + orUnknown(e.player()) + ")";
+            case EventTypes.SUBSTITUTION -> "oyuncu değişikliği (" + orUnknown(e.related()) + " => " + orUnknown(e.player()) + ")";
             case EventTypes.VAR -> "VAR kararı" + (e.detail() == null ? "" : " (" + e.detail() + ")");
             default -> e.type();
         };

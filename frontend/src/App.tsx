@@ -47,6 +47,7 @@ const CURRENT_REFRESH_MS = 60_000
 
 const toIsoDate = (d: Date) => {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+
   return local.toISOString().slice(0, 10)
 }
 
@@ -56,6 +57,7 @@ const todayInIstanbul = () => istanbulDate(new Date())
 const shiftDate = (iso: string, days: number) => {
   const d = new Date(`${iso}T12:00:00`)
   d.setDate(d.getDate() + days)
+
   return toIsoDate(d)
 }
 
@@ -99,21 +101,27 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Üst barın yüksekliği --topbar-h olarak yazılır: sabit üst barın altındaki sticky liste / yan panel onun altından başlar.
   const topbarRef = useRef<HTMLElement>(null)
-  // Dil seçilmemişse bağlanılan ülkenin dili (VPN dahil; Türkiye → tr, Almanya → de, diğer → en); giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
+  // Dil seçilmemişse bağlanılan ülkenin dili (VPN dahil; Türkiye => tr, Almanya => de, diğer => en); giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
   useEffect(() => {
     getAuthConfig().then(c => { if (c.defaultLang) applyDefaultLang(c.defaultLang) }).catch(() => undefined)
   }, [])
   useEffect(() => {
     const el = topbarRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    if (!el || typeof ResizeObserver === 'undefined')
+      return
+
     const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`))
     ro.observe(el)
+
     return () => ro.disconnect()
   }, [loggedIn])
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen)
+      return
+
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
     document.addEventListener('keydown', onKey)
+
     return () => document.removeEventListener('keydown', onKey)
   }, [menuOpen])
   const [signUpNext, setSignUpNext] = useState(false)
@@ -163,9 +171,12 @@ export default function App() {
   useEffect(() => { setDate(d => clampMatchDate(d, anyDate)) }, [anyDate])
   // Çekmece açıkken Esc kapatır.
   useEffect(() => {
-    if (!listOpen) return
+    if (!listOpen)
+      return
+
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setListOpen(false) }
     window.addEventListener('keydown', onKey)
+
     return () => window.removeEventListener('keydown', onKey)
   }, [listOpen])
 
@@ -174,6 +185,7 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHashChange)
+
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
   const adminRoute = parseAdminHash(hash)
@@ -192,24 +204,34 @@ export default function App() {
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
   const selectMatch = (id: number) => {
     setListOpen(false)
-    if (parseMatchHash(window.location.hash) === id) analyze(id)
-    else window.location.hash = matchHash(id)
+    if (parseMatchHash(window.location.hash) === id)
+      analyze(id)
+    else
+      window.location.hash = matchHash(id)
   }
   // Yönetimden dönüşte açık maç varsa onun adresine dönülür, yoksa adres temizlenir.
   const backToMatches = () => {
-    if (selectedId !== null) window.location.hash = matchHash(selectedId)
-    else resetHash()
+    if (selectedId !== null)
+      window.location.hash = matchHash(selectedId)
+    else
+      resetHash()
   }
 
   // silent=true: arka plan yenilemesi; listeyi "yükleniyor" durumuna sokmaz, hata olursa eski listeyi korur.
   const loadMatches = useCallback((silent: boolean, isCancelled: () => boolean = () => false) => {
-    if (!silent) setMatchesState({ loading: true })
+    if (!silent)
+      setMatchesState({ loading: true })
+
     // Popüler maç listesi maçlarla birlikte beklenir: filtre varsayılan açık olduğu için ayrı gelirse liste bir an "bu gün için maç yok" görünürdü. Alınamazsa (null) önceki liste korunur.
     Promise.all([getMatches(date), getPicked(date).catch(() => null)])
       .then(([data, pickedIds]) => {
-        if (isCancelled()) return
+        if (isCancelled())
+          return
+
         setMatches(data)
-        if (pickedIds) setPicked(new Set(pickedIds))
+        if (pickedIds)
+          setPicked(new Set(pickedIds))
+
         setFetchedAt(Date.now())
         setNow(Date.now())
         setMatchesState({ loading: false })
@@ -217,7 +239,9 @@ export default function App() {
         getAnalyzed(date).then(ids => { if (!isCancelled()) setAnalyzed(new Set(ids)) }).catch(() => {})
       })
       .catch((e: Error) => {
-        if (isCancelled() || silent) return
+        if (isCancelled() || silent)
+          return
+
         setMatchesState({ loading: false, error: e.message })
       })
   }, [date])
@@ -229,34 +253,44 @@ export default function App() {
 
   // Giriş yapılınca üst barda gösterilecek ad ve roller alınır
   useEffect(() => {
-    if (!loggedIn) return
+    if (!loggedIn)
+      return
+
     let cancelled = false
     getMe().then(data => { if (!cancelled) setMe(data) }).catch(() => { if (!cancelled) setMeFailed(true) })
+
     return () => { cancelled = true }
   }, [loggedIn])
 
   // Favori ligler kullanıcıya özgüdür; misafirde (paylaşılan hesap) yoktur. Yüklenemezse filtre favorisiz çalışır.
   useEffect(() => {
-    if (!me || isGuest) return
+    if (!me || isGuest)
+      return
+
     let cancelled = false
     getFavoriteLeagues().then(data => { if (!cancelled) setFavorites(data) }).catch(() => {})
     getFavoriteMatches().then(data => { if (!cancelled) setFavoriteMatches(new Set(data)) }).catch(() => {})
     // Bildirim anahtarı önceden alınır: yıldıza dokununca izin penceresi beklemeden açılsın.
     void loadPushKey()
+
     return () => { cancelled = true }
   }, [me, isGuest])
 
   // Misafir her zaman bugünü görür (önceki oturumda başka bir tarih seçilmiş olabilir)
   useEffect(() => {
-    if (isGuest) setDate(todayInIstanbul())
+    if (isGuest)
+      setDate(todayInIstanbul())
   }, [isGuest])
 
   // Tarih değişince (veya giriş yapılınca) listeyi yükle ve lig filtresini sıfırla (yeni tarihte o lig olmayabilir)
   useEffect(() => {
-    if (!loggedIn) return
+    if (!loggedIn)
+      return
+
     let cancelled = false
     setLeagues([])
     loadMatches(false, () => cancelled)
+
     return () => { cancelled = true }
   }, [loadMatches, loggedIn])
 
@@ -274,28 +308,38 @@ export default function App() {
 
   // Sıradaki başlama saatinde liste bir kez yenilenir; maç hâlâ "NS" görünüyorsa yukarıdaki yenileme devralır.
   useEffect(() => {
-    if (!loggedIn) return
+    if (!loggedIn)
+      return
+
     const nowMs = Date.now()
     const next = Math.min(...matches.filter(m => m.status === 'NS').map(m => Date.parse(m.kickoff)).filter(t => t > nowMs))
-    if (!Number.isFinite(next)) return
+    if (!Number.isFinite(next))
+      return
+
     let cancelled = false
     const timer = setTimeout(() => { setNow(Date.now()); loadMatches(true, () => cancelled) }, Math.min(next - nowMs + 5_000, 2 ** 31 - 1))
+
     return () => { cancelled = true; clearTimeout(timer) }
   }, [matches, loadMatches, loggedIn])
 
   // Canlı (ya da başlaması gereken) maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
   useEffect(() => {
-    if (!loggedIn || !hasLive) return
+    if (!loggedIn || !hasLive)
+      return
+
     let cancelled = false
     const stopRefresh = visibleInterval(() => loadMatches(true, () => cancelled), LIVE_REFRESH_MS)
     const stopTick = visibleInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
+
     return () => { cancelled = true; stopRefresh(); stopTick() }
   }, [hasLive, loadMatches, loggedIn])
 
   // Arama metnine uyan maçlar. Lig filtresindeki sayılar da bunlardan hesaplanır ki aramayla tutarlı olsun.
   const searched = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr')
-    if (!q) return matches
+    if (!q)
+      return matches
+
     return matches.filter(m => [m.homeTeam, m.awayTeam, m.league, m.country].some(s => s.toLocaleLowerCase('tr').includes(q)))
   }, [matches, query])
 
@@ -306,6 +350,7 @@ export default function App() {
     for (const m of searched) counts.set(leagueKey(m), (counts.get(leagueKey(m)) ?? 0) + 1)
     for (const l of leagues) if (!counts.has(l)) counts.set(l, 0)
     const fav = (k: string) => (favorites.includes(k) ? 0 : 1)
+
     return [...counts].sort(([a], [b]) => fav(a) - fav(b) || a.localeCompare(b, lang))
   }, [searched, leagues, favorites, lang])
 
@@ -329,7 +374,9 @@ export default function App() {
     [filtered, picked, pickedFilter, favoritesFilter, favoriteMatches])
   const toggleLeagueOpen = (league: string) => setCollapsedLeagues(prev => {
     const next = new Set(prev)
-    if (!next.delete(league)) next.add(league)
+    if (!next.delete(league))
+      next.add(league)
+
     return next
   })
 
@@ -337,11 +384,14 @@ export default function App() {
   useEffect(() => {
     if (!loggedIn) {
       setFeatured([])
+
       return
     }
+
     setFeatured(null)
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => { if (!cancelled) setFeatured([]) })
+
     return () => { cancelled = true }
   }, [date, loggedIn, homeRefresh])
 
@@ -349,21 +399,26 @@ export default function App() {
   const featuredCount = useRef(0)
   useEffect(() => { featuredCount.current = featured?.length ?? 0 }, [featured])
   useEffect(() => {
-    if (!loggedIn || featuredCount.current === 0) return
+    if (!loggedIn || featuredCount.current === 0)
+      return
+
     let cancelled = false
     getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => undefined)
+
     return () => { cancelled = true }
   }, [fetchedAt, date, loggedIn])
 
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   useEffect(() => {
-    if (forecast) setOpenedOutcomes(prev => (prev.get(forecast.match.id) === forecast ? prev : new Map(prev).set(forecast.match.id, forecast)))
+    if (forecast)
+      setOpenedOutcomes(prev => (prev.get(forecast.match.id) === forecast ? prev : new Map(prev).set(forecast.match.id, forecast)))
   }, [forecast])
 
   const outcomeMap = useMemo(() => {
     const map = new Map<number, ListOutcome>()
     for (const o of featured ?? []) map.set(o.fixtureId, o)
     for (const [id, f] of openedOutcomes) map.set(id, listOutcome(f))
+
     return map
   }, [featured, openedOutcomes])
 
@@ -382,6 +437,7 @@ export default function App() {
   const toggleLeague = (key: string) =>
     setLeagues(prev => {
       const next = prev.includes(key) ? prev.filter(l => l !== key) : [...prev, key]
+
       return leagueOptions.every(([k]) => next.includes(k)) ? [] : next
     })
 
@@ -400,8 +456,11 @@ export default function App() {
     const wasFavorite = favoriteMatches.has(id)
     const flip = (set: ReadonlySet<number>, on: boolean) => {
       const next = new Set(set)
-      if (on) next.add(id)
-      else next.delete(id)
+      if (on)
+        next.add(id)
+      else
+        next.delete(id)
+
       return next
     }
     setFavoriteMatches(prev => flip(prev, !wasFavorite))
@@ -422,8 +481,11 @@ export default function App() {
           setFavoriteMatches(prev => flip(prev, false))
           saved.then(() => removeFavoriteMatch(id)).then(ids => setFavoriteMatches(new Set(ids)), () => undefined)
         }
+
         // Her not oturumda bir kez (ör. iPhone notu her yıldızda tekrar çıkmasın).
-        if (!PUSH_NOTES.includes(result) || shownPushNotes.current.has(result)) return
+        if (!PUSH_NOTES.includes(result) || shownPushNotes.current.has(result))
+          return
+
         shownPushNotes.current.add(result)
         setPushNote(result)
       })
@@ -446,6 +508,7 @@ export default function App() {
       setHomeRefresh(n => n + 1)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
+
     resetHash()
     clearSelection()
     setDate(todayInIstanbul())
@@ -473,25 +536,33 @@ export default function App() {
     if (!known) {
       try {
         known = await getMatch(id)
-        if (seq !== requestSeq.current) return
+        if (seq !== requestSeq.current)
+          return
+
         setCurrent({ match: known, at: Date.now() })
       } catch {
         // Durum öğrenilemedi: analiz istenir.
       }
       // Bu sırada seçim değiştiyse (ör. misafir ana sayfaya yönlendirildi) eski istek ekranı "analiz ediliyor"a döndürmesin.
-      if (seq !== requestSeq.current) return
+      if (seq !== requestSeq.current)
+        return
     }
+
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff))
       // Geçmiş günün listesine geçilmez: maç listesi bitmiş maçları göstermez, o gün boş görünürdü (bağlantıyla açılan eski maç).
-      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, anyDate)) setDate(prev => (prev === day ? prev : day))
+      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, anyDate))
+        setDate(prev => (prev === day ? prev : day))
+
       return
     }
 
     setForecastState({ loading: true })
     try {
       const result = await getForecast(id, refresh)
-      if (seq !== requestSeq.current) return
+      if (seq !== requestSeq.current)
+        return
+
       setForecast(result)
       setForecastState({ loading: false })
       setAnalyzed(prev => (prev.has(result.match.id) ? prev : new Set(prev).add(result.match.id)))
@@ -499,10 +570,13 @@ export default function App() {
       // O gün seçilebilir değilse (ör. normal kullanıcıya geçmiş bir maçın bağlantısı) maç açılır, liste olduğu günde kalır.
       if (!refresh) {
         const day = istanbulDate(new Date(result.match.kickoff))
-        if (isSelectableDate(day, anyDate)) setDate(prev => (prev === day ? prev : day))
+        if (isSelectableDate(day, anyDate))
+          setDate(prev => (prev === day ? prev : day))
       }
     } catch (e) {
-      if (seq !== requestSeq.current) return
+      if (seq !== requestSeq.current)
+        return
+
       setForecastState({ loading: false, error: (e as Error).message })
     }
   }
@@ -513,9 +587,13 @@ export default function App() {
    */
   const guestRedirected = useRef(false)
   useEffect(() => {
-    if (!isGuest || matchesState.loading || matchesState.error) return
+    if (!isGuest || matchesState.loading || matchesState.error)
+      return
+
     const foreign = adminRoute.admin || (routeMatchId !== null && !matches.some(m => m.id === routeMatchId))
-    if (!foreign) return
+    if (!foreign)
+      return
+
     guestRedirected.current = true
     replaceHash(window.location.pathname + window.location.search)
     setHash('')
@@ -527,7 +605,9 @@ export default function App() {
   // Misafirin bugün tek maçı varsa beklemeden o maçın tahmini açılır (listeden seçim gerekmez).
   // Yalnızca hiç maç seçilmemişken çalışır; arama sonucu tek maça düşünce tetiklenmesin diye tüm liste (matches) kullanılır.
   useEffect(() => {
-    if (!isGuest || guestRedirected.current || matchesState.loading || matchesState.error || selectedId !== null || routeMatchId !== null || matches.length !== 1) return
+    if (!isGuest || guestRedirected.current || matchesState.loading || matchesState.error || selectedId !== null || routeMatchId !== null || matches.length !== 1)
+      return
+
     // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
     replaceHash(matchHash(matches[0].id))
     setHash(window.location.hash)
@@ -538,12 +618,16 @@ export default function App() {
   // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
   const routeWaiting = routeMatchId !== null && restricted && (matchesState.loading || !matches.some(m => m.id === routeMatchId))
   useEffect(() => {
-    if (!loggedIn || routeWaiting) return
+    if (!loggedIn || routeWaiting)
+      return
+
     if (routeMatchId !== null) {
-      if (routeMatchId !== selectedId) analyze(routeMatchId)
+      if (routeMatchId !== selectedId)
+        analyze(routeMatchId)
     } else if (!adminRoute.admin && selectedId !== null) {
       clearSelection()
     }
+
     // Yalnızca adres, giriş ve bekleme durumu değişince çalışır; selectedId/analyze eklenirse her seçimde tekrar tetiklenir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn, routeMatchId, adminRoute.admin, routeWaiting])
@@ -575,7 +659,7 @@ export default function App() {
   }
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste => tek maç sorgusu (listede yoksa) => listeden son görülen kopya => tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   const listed = matches.find(m => m.id === selectedId)
   useEffect(() => { if (listed) lastListed.current = listed }, [listed])
@@ -592,22 +676,28 @@ export default function App() {
   const knownKickoff = (fromLastList ?? fromForecast)?.kickoff
   const kickoffPassed = knownKickoff === undefined || Date.parse(knownKickoff) <= Date.now()
   useEffect(() => {
-    if (!loggedIn || unlistedId == null || !kickoffPassed) return
+    if (!loggedIn || unlistedId == null || !kickoffPassed)
+      return
+
     let cancelled = false
     let timer: number | undefined
     const load = () => getMatch(unlistedId)
       .then(m => {
-        if (cancelled) return
+        if (cancelled)
+          return
+
         setCurrent({ match: m, at: Date.now() })
         setNow(Date.now())
-        if (isLive(m) || m.status === 'NS') timer = window.setTimeout(load, CURRENT_REFRESH_MS)
+        if (isLive(m) || m.status === 'NS')
+          timer = window.setTimeout(load, CURRENT_REFRESH_MS)
       })
       .catch(() => { /* bulunamadı / ağ hatası: tahmindeki bilgiyle kalınır */ })
     load()
+
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [unlistedId, kickoffPassed, loggedIn])
 
-  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" → MK, "Guest User" → GU.
+  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" => MK, "Guest User" => GU.
   const userName = me ? shownUserName(me, t('guest.name')) : ''
   const initials = userInitials(userName) || '•'
 
@@ -666,13 +756,16 @@ export default function App() {
     }
 
     if (next === 'account') {
-      if (isGuest) setMenuOpen(true)
-      else openAccount()
+      if (isGuest)
+        setMenuOpen(true)
+      else
+        openAccount()
 
       return
     }
 
-    if (showAdmin || showAccount) backToMatches()
+    if (showAdmin || showAccount)
+      backToMatches()
 
     if (next === 'ask') {
       setAskOpen(true)
@@ -684,7 +777,8 @@ export default function App() {
     if (wasOpen)
       return
 
-    if (next === 'favorites' && isGuest) setGuestFavNote(true)
+    if (next === 'favorites' && isGuest)
+      setGuestFavNote(true)
     else if (next === 'favorites') {
       setOnlyFavorites(true)
       setOnlyPicked(false)
@@ -695,7 +789,8 @@ export default function App() {
     }
 
     // Misafirde o gün maç yoksa liste çekmece değil, sayfanın kendisidir.
-    if (!guestEmpty) setListOpen(true)
+    if (!guestEmpty)
+      setListOpen(true)
   }
 
   return (
@@ -834,7 +929,9 @@ export default function App() {
                 aria-label={`${t('matches.picked')} (${pickedCount})`}
                 title={t('matches.pickedHint')}
                 onClick={() => {
-                  if (!isAdmin && pickedFilter) return // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+                  if (!isAdmin && pickedFilter)
+                    return // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+
                   setOnlyPicked(isAdmin ? !pickedFilter : true)
                   setOnlyFavorites(false)
                 }}

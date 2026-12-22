@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# SonarCloud analizi: begin → derleme + testler (kapsama: OpenCover) → end. Yerelde ve pipeline'da aynı komut.
-#   export SONAR_TOKEN=...            # SonarCloud → My Account → Security; repoya / sohbete yazılmaz
+# SonarCloud analizi: begin => derleme + testler (kapsama: OpenCover) => end. Yerelde ve pipeline'da aynı komut.
+#   export SONAR_TOKEN=...            # SonarCloud => My Account => Security; repoya / sohbete yazılmaz
 #   ./scripts/sonar.sh
 # Organizasyon ve proje anahtarı ortamdan değiştirilebilir (SONAR_ORGANIZATION, SONAR_PROJECT_KEY).
-# Ön koşul: SonarCloud'da Administration → Analysis Method → Automatic Analysis kapalı (açıkken CI analizi reddedilir).
+# Ön koşul: SonarCloud'da Administration => Analysis Method => Automatic Analysis kapalı (açıkken CI analizi reddedilir).
 # Sonuç birkaç dakika içinde https://sonarcloud.io/project/overview?id=<proje anahtarı> adresinde görünür.
 set -euo pipefail
 cd "$(dirname "$0")/.."

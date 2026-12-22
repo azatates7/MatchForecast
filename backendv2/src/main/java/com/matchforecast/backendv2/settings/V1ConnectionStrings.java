@@ -6,8 +6,7 @@ import java.util.Map;
 
 /**
  * V1'in bağlantı dizelerini Spring ayarlarına çevirir; böylece iki API aynı ortam değişkenlerini kullanır.
- * Npgsql: "Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require" → spring.datasource.*
- * StackExchange.Redis: "host:port,password=...,ssl=True" → spring.data.redis.*
+ * Npgsql: "Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require" => spring.datasource.* StackExchange.Redis: "host:port,password=...,ssl=True" => spring.data.redis.*
  */
 public final class V1ConnectionStrings {
 
@@ -95,7 +94,7 @@ public final class V1ConnectionStrings {
      * @param text Bağlantı dizesi
      * @param pairSeparator Parça ayırıcı
      * @param valueSeparator Anahtar / değer ayırıcı
-     * @return Anahtar → değer
+     * @return Anahtar => değer
      */
     static Map<String, String> parse(String text, char pairSeparator, char valueSeparator) {
         Map<String, String> parts = new LinkedHashMap<>();

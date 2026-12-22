@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Elle girilen Transfermarkt karşılıkları (manual-names.json; v1'deki ManualNames.CoachTransfermarktId ve FindTeam).
  * - coaches[].transfermarktId: hoca adı Transfermarkt profiline gider.
- * - teams: Transfermarkt'ta adı farklı ya da eşleştirmede olmayan kulüp ("Amed" → "Amed SK", 12382); veritabanındaki eşleştirmeden önce bakılır.
+ * - teams: Transfermarkt'ta adı farklı ya da eşleştirmede olmayan kulüp ("Amed" => "Amed SK", 12382); veritabanındaki eşleştirmeden önce bakılır.
  * Adlar SquadValues.normalize ile karşılaştırılır. Dosya v1'deki Data/manual-names.json'un kopyasıdır; birlikte güncellenir.
  */
 @Component

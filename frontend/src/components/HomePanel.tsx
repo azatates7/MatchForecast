@@ -40,6 +40,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   useEffect(() => {
     let cancelled = false
     getAccuracySummary().then(data => { if (!cancelled) setSummary(data) }).catch(() => {})
+
     return () => { cancelled = true }
   }, [])
 
@@ -122,6 +123,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
               const fav = favouriteOutcome(o)
               // Başlamamış maçta köşe rozeti ve aşama çubuğu (12 saatten uzakta ya da canlıda yok).
               const countdown = live ? null : countdownView(m.kickoff, now, t, time, { updatedAt: o.withLineups })
+
               return (
               <a href={matchHash(m.id)} className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <span className="home-card-top">
@@ -269,6 +271,7 @@ function AccuracyCard({ summary, rate }: { summary: AccuracySummary; rate: numbe
   const days = summary.daily?.length ?? 0
   const values = (summary.daily ?? []).map(d => (d.hitRate == null ? '–' : pct(Math.round(d.hitRate)))).join(', ')
   const cal = summary.calibration
+
   return (
     <section className="home-accuracy" aria-label={t('home.accuracyAria', { days: summary.days, picks: summary.picks })}>
       <h2 className="home-title">{t('home.accuracyTitle')}</h2>
@@ -307,9 +310,12 @@ function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay
 
   // Dokunmayla açılan balon, çizginin dışına dokununca kapanır (fare ayrılınca zaten kapanır).
   useEffect(() => {
-    if (!tip) return
+    if (!tip)
+      return
+
     const close = (e: PointerEvent) => { if (!figRef.current?.contains(e.target as Node)) setTip(null) }
     document.addEventListener('pointerdown', close)
+
     return () => document.removeEventListener('pointerdown', close)
   }, [tip])
 
@@ -318,7 +324,9 @@ function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay
     const fig = figRef.current
     const ctm = svg?.getScreenCTM()
     const p = points[index]
-    if (!svg || !fig || !ctm || !p) return
+    if (!svg || !fig || !ctm || !p)
+      return
+
     const pt = svg.createSVGPoint()
     pt.x = p.x
     pt.y = p.y ?? TREND_H
@@ -330,7 +338,9 @@ function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay
   const showAt = (e: ReactPointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
     const ctm = svg?.getScreenCTM()
-    if (!svg || !ctm || points.length < 2) return
+    if (!svg || !ctm || points.length < 2)
+      return
+
     const pt = svg.createSVGPoint()
     pt.x = e.clientX
     pt.y = e.clientY
@@ -342,8 +352,12 @@ function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay
     const last = points.length - 1
     const current = tip?.index ?? last
     const next = e.key === 'ArrowLeft' ? current - 1 : e.key === 'ArrowRight' ? current + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? last : null
-    if (e.key === 'Escape') setTip(null)
-    if (next === null) return
+    if (e.key === 'Escape')
+      setTip(null)
+
+    if (next === null)
+      return
+
     e.preventDefault()
     show(Math.min(last, Math.max(0, next)))
   }
@@ -376,14 +390,18 @@ function AccuracyTrend({ daily, path, ariaLabel, caption }: { daily: AccuracyDay
 function AccuracyTables({ summary }: { summary: AccuracySummary }) {
   const { t, pct, loc, locale, lang } = useI18n()
   const num = (n: number) => n.toLocaleString(locale)
-  // 74.6 → "%74,6" (tr) / "74.6%" (en); örnek yoksa "–".
+  // 74.6 => "%74,6" (tr) / "74.6%" (en); örnek yoksa "–".
   const rate = (v: number | null) => {
-    if (v === null) return '–'
+    if (v === null)
+      return '–'
+
     const n = v.toLocaleString(locale, { maximumFractionDigits: 1 })
+
     return lang === 'en' ? `${n}%` : `%${n}`
   }
   const buckets = summary.buckets ?? []
   const markets = summary.marketStats ?? []
+
   return (
     <>
       {buckets.length > 0 && (
@@ -406,6 +424,7 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
               <tbody>
                 {buckets.map(b => {
                   const gap = confidenceGap(b.hitRate, b.averageConfidence)
+
                   return (
                     <tr key={b.from}>
                       <td className="admin-nowrap">{pct(b.from)} – {pct(b.to)}</td>
@@ -441,6 +460,7 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
                 {markets.map(m => {
                   // Gerçekleşme − ortalama güven (puan), Ortalamalar tablosuyla aynı: negatif = fazla iddialı, pozitif = temkinli.
                   const gap = confidenceGap(m.hitRate, m.averageConfidence)
+
                   return (
                     <tr key={m.market}>
                       <td>{loc(m.label)}</td>
@@ -463,6 +483,7 @@ function AccuracyTables({ summary }: { summary: AccuracySummary }) {
 // Logo yüklenemezse baş harfler (listedeki TeamLogo gibi); bozuk resim simgesi görünmez.
 function HomeLogo({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
+
   return src && !failed
     ? <img className="home-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
     : <span className="home-initials" aria-hidden="true">{teamInitials(name)}</span>

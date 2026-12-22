@@ -24,7 +24,7 @@ namespace MatchForecast.Api.Services.Security;
  * - Her yenilemede eski token iptal edilir, yenisi verilir (rotation). İptal edilmiş bir token tekrar gelirse token çalınmış olabilir: kullanıcının tüm aktif refresh token'ları iptal edilir ve yeniden giriş gerekir (reuse detection).
  * - Başarısız durumlarda null döner; çağıran tek tip 401 verir, sebebi (kullanıcı yok / şifre yanlış / pasif) dışarı sızmaz.
  * - Kayıt (e-posta koduyla iki adımlı), Google ile giriş ve şifre sıfırlama da burada; hepsi sonunda aynı token çiftini üretir.
- * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu → Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
+ * - Giriş kilitleme (kullanıcı adı bazında): art arda Auth:MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu => Auth:LockoutMinutes boyunca giriş yapılamaz (kilitliyken şifre doğru olsa da). Tam başarılı girişte sayaç sıfırlanır.
  *   IP başına rate limit farklı IP'lerden aynı hesaba yapılan denemeleri durduramadığı için. Bedeli: biri bilerek hatalı deneyerek bir hesabı 15 dk kilitleyebilir (Cloudflare rate limit kuralı bunu azaltır).
  * - Silinmiş hesap (User.IsDeleted, yumuşak silme): şifre (veya Google) doğru olsa da giriş yapılmaz; LoginOutcome.Deleted döner ve kullanıcı kayıt ekranına yönlendirilir. Aynı e-postayla kayıt hesabı geri açar (CompleteRegistrationAsync).
  *   Durum yalnızca şifre doğruysa söylenir: yanlış şifreyle hesabın silinmiş olduğu anlaşılmaz.
@@ -833,7 +833,7 @@ public sealed partial class AuthService(
             .Select(r => r.Name)
             .ToListAsync(cancellationToken);
 
-        // Etkin yetkiler (Admin → tümü). Token'a yazılır; rol/yetki değişikliği bir sonraki token yenilemesinde yansır.
+        // Etkin yetkiler (Admin => tümü). Token'a yazılır; rol/yetki değişikliği bir sonraki token yenilemesinde yansır.
         var permissions = (await permissionResolver.ForUsersAsync([user.Id], cancellationToken))[user.Id];
 
         // Admin için 2FA zorunlu (geçiş süresi yok): 2FA'sı kapalı Admin'in token'ına Admin rolü ve hiçbir yetki yazılmaz.

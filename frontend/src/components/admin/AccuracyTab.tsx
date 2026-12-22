@@ -35,17 +35,23 @@ export default function AccuracyTab() {
   useEffect(() => { reload() }, [reload])
 
   const num = (n: number) => n.toLocaleString(locale)
-  // 66.7 → "%66,7" (tr) / "66.7%" (en); örnek yoksa "–".
+  // 66.7 => "%66,7" (tr) / "66.7%" (en); örnek yoksa "–".
   const rateText = (v: number | null) => {
-    if (v === null) return '–'
+    if (v === null)
+      return '–'
+
     const n = v.toLocaleString(locale, { maximumFractionDigits: 1 })
+
     return lang === 'en' ? `${n}%` : `%${n}`
   }
   const brier = (v: number | null) => (v === null ? '–' : v.toLocaleString(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 }))
   // Gerçekleşme − ortalama güven (puan); negatif = model fazla iddialı.
   const diff = (hitRate: number | null, confidence: number | null) => {
-    if (hitRate === null || confidence === null) return { text: '–', cls: '' }
+    if (hitRate === null || confidence === null)
+      return { text: '–', cls: '' }
+
     const d = Math.round((hitRate - confidence) * 10) / 10
+
     return { text: `${d > 0 ? '+' : ''}${d.toLocaleString(locale)}`, cls: Math.abs(d) < 5 ? '' : d < 0 ? 'acc-neg' : 'acc-pos' }
   }
   const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
@@ -118,6 +124,7 @@ export default function AccuracyTab() {
                 <tbody>
                   {report.calibration.map(b => {
                     const d = diff(b.hitRate, b.averageConfidence)
+
                     return (
                       <tr key={b.from}>
                         <td className="admin-nowrap">{pct(b.from)} – {pct(b.to)}</td>
@@ -153,6 +160,7 @@ export default function AccuracyTab() {
                 <tbody>
                   {report.markets.map(m => {
                     const d = diff(m.hitRate, m.averageConfidence)
+
                     return (
                       <tr key={m.market}>
                         <td>{loc(m.label)}</td>
@@ -190,6 +198,7 @@ export default function AccuracyTab() {
                       // En iyi (en küçük) Brier vurgulanır.
                       const best = Math.min(x.model, x.market, x.blended)
                       const cls = (v: number) => `usage-num${v === best ? ' acc-pos' : ''}`
+
                       return (
                         <tr key={x.key}>
                           <td>{loc(x.label)}</td>
@@ -226,6 +235,7 @@ export default function AccuracyTab() {
                   <tbody>
                     {report.versions.map(v => {
                       const d = diff(v.hitRate, v.averageConfidence)
+
                       return (
                         <tr key={v.version}>
                           <td className="admin-nowrap">{v.version}</td>

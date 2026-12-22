@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Maçın iki teknik direktörü; v1'deki ForecastService.GetCoachesAsync, CoachLineups ve ManualNames.CoachName ile aynı kurallar.
- * Sıra: maçın resmi 11'indeki ad (maça özel) → takımın son maçının resmi 11'indeki ad (teknik direktör kaydı sonradan bir değişiklik göstermiyorsa) → elle düzeltilen tam ad (manual-names.json) → API-Football'un teknik direktör kaydı (kısaltmayı açmak için).
+ * Sıra: maçın resmi 11'indeki ad (maça özel) => takımın son maçının resmi 11'indeki ad (teknik direktör kaydı sonradan bir değişiklik göstermiyorsa) => elle düzeltilen tam ad (manual-names.json) => API-Football'un teknik direktör kaydı (kısaltmayı açmak için).
  * Hiçbir adım hata fırlatmaz: alınamayan kaynak atlanır.
  */
 @Component
@@ -177,8 +177,8 @@ public class Coaches {
 
     /**
      * V1'deki UnlessReplacedAsync:
-     * - Kayıttaki şu anki hoca başka biri ve görevi son maç günü ya da sonrasında başlamışsa → kayıttaki hoca.
-     * - Son maçın hocası kayıtta ayrılmış görünüyorsa → kayıttaki şu anki hoca (yoksa null).
+     * - Kayıttaki şu anki hoca başka biri ve görevi son maç günü ya da sonrasında başlamışsa => kayıttaki hoca.
+     * - Son maçın hocası kayıtta ayrılmış görünüyorsa => kayıttaki şu anki hoca (yoksa null).
      * Kayıt alınamazsa son maçın hocası kalır.
      */
     private String unlessReplaced(String lastCoach, int teamId, OffsetDateTime lastKickoff) {

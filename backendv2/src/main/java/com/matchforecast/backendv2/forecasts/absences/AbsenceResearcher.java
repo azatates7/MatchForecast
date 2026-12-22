@@ -306,7 +306,7 @@ public class AbsenceResearcher {
         }
     }
 
-    // Takım adı → kadro; numarası olmayan ya da kadrosu alınamayan takım atlanır, eksikleri yalnızca adla listelenir.
+    // Takım adı => kadro; numarası olmayan ya da kadrosu alınamayan takım atlanır, eksikleri yalnızca adla listelenir.
     private Map<String, List<LineupPlayer>> squads(MatchSummary match) {
         Map<String, List<LineupPlayer>> squads = new LinkedHashMap<>();
         addSquad(match.homeTeam(), match.homeTeamId(), squads);

@@ -83,7 +83,7 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
             regularTime ? YellowCards(item, "away") : null);
     }
 
-    // statistics[] içinden takımın (teams.home/away.id) "Yellow Cards" değeri. Kart görmeyen takımda değer null gelir → 0.
+    // statistics[] içinden takımın (teams.home/away.id) "Yellow Cards" değeri. Kart görmeyen takımda değer null gelir => 0.
     // İstatistik hiç yoksa (küçük ligler) null.
     private static int? YellowCards(JsonElement item, string side)
     {

@@ -157,7 +157,7 @@ public class JobAdmin {
                     updated_at = :now, updated_by = :by
                 """)
             .param("key", TIMES_SETTING_KEY).param("value", format(newTimes))
-            .param("description", "Gece maç analizinin her gün çalışma saatleri (admin paneli → Zamanlanmış işler).")
+            .param("description", "Gece maç analizinin her gün çalışma saatleri (admin paneli => Zamanlanmış işler).")
             .param("targetProject", TARGET_PROJECT).param("environment", environmentName)
             .param("now", now).param("by", updatedBy == null || updatedBy.isBlank() ? "System" : updatedBy)
             .update();

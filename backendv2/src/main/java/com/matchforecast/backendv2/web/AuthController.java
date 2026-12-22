@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * V1 ve v2 aynı tabloları kullandığı için bir taraftan alınan refresh token diğer tarafta da yenilenebilir.
  * Giriş, refresh, kayıt ve şifre sıfırlama uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
  * Google girişi: Google Identity Services butonunun verdiği ID token doğrulanır (GoogleIdTokenValidator), bizim token çiftimiz ya da 2FA challenge döner.
- * SMS ile şifre kurtarma (yalnızca kurtarma telefonu doğrulanmış yöneticiler): phone-recovery → phone-recovery/verify → reset-password.
+ * SMS ile şifre kurtarma (yalnızca kurtarma telefonu doğrulanmış yöneticiler): phone-recovery => phone-recovery/verify => reset-password.
  */
 @RestController
 @RequestMapping("/api/v2/auth")
@@ -212,7 +212,7 @@ public class AuthController {
     }
 
     /**
-     * Giriş sonucu → HTTP; v1'deki ToResult ile aynı: token veya 2FA challenge 200, silinmiş hesap 410, kilitli 423, diğer her şey 401.
+     * Giriş sonucu => HTTP; v1'deki ToResult ile aynı: token veya 2FA challenge 200, silinmiş hesap 410, kilitli 423, diğer her şey 401.
      *
      * @param outcome Giriş sonucu
      * @param failedMessage Başarısızlıkta gösterilecek metin

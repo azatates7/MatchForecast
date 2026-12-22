@@ -364,7 +364,7 @@ export interface OddsMove {
 export interface AuthConfigResponse {
   googleClientId: string | null
   guestLoginEnabled: boolean
-  /** Dil seçilmemişse açılacak dil, bağlanılan ülkeye göre (TR → tr, DE → de, diğer → en); ülke bilinmiyorsa null */
+  /** Dil seçilmemişse açılacak dil, bağlanılan ülkeye göre (TR => tr, DE => de, diğer => en); ülke bilinmiyorsa null */
   defaultLang?: 'tr' | 'en' | 'de' | null
   /** Misafirin göreceği lig ("Ülke / Lig"), giriş ekranındaki "Bugünün ... maçları" notu için */
   guestLeague?: string | null
@@ -435,7 +435,7 @@ export interface UserResponse {
   roles: string[]
   /** Üyesi olduğu grup adları */
   groups: string[]
-  /** Etkin yetkiler (doğrudan + grup rolleri; Admin → tümü), salt okunur */
+  /** Etkin yetkiler (doğrudan + grup rolleri; Admin => tümü), salt okunur */
   permissions: string[]
   /** Kullanıcı hesabını silmiş (yumuşak silme; aynı e-postayla yeniden kayıtta geri açılır) */
   isDeleted?: boolean
@@ -689,7 +689,7 @@ export interface PopularTeam {
 }
 
 /**
- * Maç bilgisi düzeltmesi (yönetim paneli → Maç bilgileri; GET/PUT /api/admin/match-info). broadcast: elle girilen yayıncı (null = düzeltme yok); detectedBroadcast: araştırmanın bulduğu (yalnızca tek maç sorgusunda). updatedAt/By: düzeltme yoksa null.
+ * Maç bilgisi düzeltmesi (yönetim paneli => Maç bilgileri; GET/PUT /api/admin/match-info). broadcast: elle girilen yayıncı (null = düzeltme yok); detectedBroadcast: araştırmanın bulduğu (yalnızca tek maç sorgusunda). updatedAt/By: düzeltme yoksa null.
  */
 export interface MatchInfo {
   fixtureId: number

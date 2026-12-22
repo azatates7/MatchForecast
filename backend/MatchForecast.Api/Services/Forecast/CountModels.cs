@@ -81,7 +81,7 @@ public sealed class CountDistribution
 /*
  * Ev ve deplasman gollerinin birlikte dağılımı (skor tablosu, 0-10 gol).
  * Dixon-Coles düzeltmesi: bağımsız Poisson düşük skorlu sonuçları (0-0, 1-1) eksik, 1-0 ve 0-1'i fazla hesaplar. rho < 0 iken 0-0 ve 1-1 artar, 1-0 ve 0-1 azalır; beraberlik ve alt seçenekleri gerçekçi düzeye gelir.
- * Takımların kendi gol dağılımı (marjinaller) değişmez, yalnızca birlikte dağılım düzeltilir. rho = 0 → bağımsız Poisson.
+ * Takımların kendi gol dağılımı (marjinaller) değişmez, yalnızca birlikte dağılım düzeltilir. rho = 0 => bağımsız Poisson.
  */
 public sealed class ScoreMatrix
 {

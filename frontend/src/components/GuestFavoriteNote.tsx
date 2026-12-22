@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/useI18n'
  */
 export default function GuestFavoriteNote({ onSignUp, onClose }: { onSignUp: () => void; onClose: () => void }) {
   const { t } = useI18n()
+
   return (
     <div className="push-note" role="status">
       <p>

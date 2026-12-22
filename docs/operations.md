@@ -30,14 +30,14 @@ Dış izleme neden gerekli: sunucu, Docker veya API tamamen durursa uygulamanın
 ve e-posta atamaz. UptimeRobot bu durumu dışarıdan yakalar.
 
 **UptimeRobot kurulumu:**
-1. uptimerobot.com → **New monitor** → **HTTP(s)**.
+1. uptimerobot.com => **New monitor** => **HTTP(s)**.
 2. URL: `https://matchforecast.online/healthz/ready`, aralık **5 dakika**. nginx `/healthz` ile başlayan adresleri
    API'ye yönlendirir (`location /healthz`).
 3. **Alert contacts**: e-posta (isteğe bağlı mobil uygulama veya Telegram).
 
 **Test:** sunucuda `cd /opt/matchforecast`, sonra
-- `docker compose -f docker-compose.prod.yml stop api` → 5–10 dk içinde DOWN e-postası; `start api` → UP e-postası.
-- `stop redis` → `/healthz/ready` Degraded/503; hem UptimeRobot hem `HealthMonitorService` e-postası. `start redis` ile
+- `docker compose -f docker-compose.prod.yml stop api` => 5–10 dk içinde DOWN e-postası; `start api` => UP e-postası.
+- `stop redis` => `/healthz/ready` Degraded/503; hem UptimeRobot hem `HealthMonitorService` e-postası. `start redis` ile
   düzelir.
 
 ## Mesaj kuyruğu: Kafka ↔ RabbitMQ
@@ -107,13 +107,13 @@ Kurulum:
 
 Bildirim tercihleri: üst bardaki zil (üyelerde). "Kadrolar açıklanınca" / "Maç başlayınca" hesaba bağlıdır
 (`GET/PUT /api/me/notification-settings`). Kapalı tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş maç
-için bildirim gelmez. Misafir yıldıza dokununca üyelik notu çıkar ("Ücretsiz kayıt ol" → kayıt formu).
+için bildirim gelmez. Misafir yıldıza dokununca üyelik notu çıkar ("Ücretsiz kayıt ol" => kayıt formu).
 Zilde bildirimi bekleyen maç sayısı (rozet) ve panelde liste (`GET /api/me/favorite-matches/pending`; yalnızca
 `match_favorites` ve tercihten okunur). Favoriye eklerken tarayıcı bildirim izni verilmezse (reddedildi / pencere
 kapatıldı) favori otomatik geri alınır ve not gösterilir.
 
 iPhone / iPad: bildirim yalnızca ana ekrana eklenen sitede çalışır (iOS 16.4+). Safari sekmesinde yıldıza dokunan
-kullanıcıya "Paylaş → Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
+kullanıcıya "Paylaş => Ana Ekrana Ekle" notu gösterilir. Site bu yüzden kurulabilir (manifest + simgeler, `public/`).
 `sw.js` yalnızca bildirimleri gösterir, önbellek tutmaz; nginx onu önbelleklemez.
 
 ## İzleme: OpenTelemetry + Grafana Cloud
@@ -122,7 +122,7 @@ API izleri (trace), metrikleri ve Warning / Error loglarını OTLP ile Grafana C
 Sunucuda ek servis yok. `OTEL_EXPORTER_OTLP_ENDPOINT` boşsa OpenTelemetry hiç eklenmez (yerel, test ve CI etkilenmez).
 
 Kurulum:
-1. grafana.com'da Free hesap → stack → *Connections → OpenTelemetry (OTLP)*: endpoint ve token (Instance ID + API token).
+1. grafana.com'da Free hesap => stack => *Connections => OpenTelemetry (OTLP)*: endpoint ve token (Instance ID + API token).
 2. Sunucudaki `.env`'e ekle (api servisi `env_file: .env` ile alır; değerler `app_settings`'e kopyalanmaz):
    ```
    OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -131,7 +131,7 @@ Kurulum:
    OTEL_SERVICE_NAME=matchforecast-api
    # OTEL_TRACES_SAMPLER_ARG=0.1   # isteğe bağlı: izlerin %10'u (varsayılan hepsi)
    ```
-3. `docker compose -f docker-compose.prod.yml up -d api`. Birkaç dakika içinde *Explore → Traces* altında `matchforecast-api`.
+3. `docker compose -f docker-compose.prod.yml up -d api`. Birkaç dakika içinde *Explore => Traces* altında `matchforecast-api`.
 4. Kapatmak için `OTEL_EXPORTER_OTLP_ENDPOINT` silinip API yeniden başlatılır.
 
 Ne gider:
@@ -151,22 +151,22 @@ Yerelde denemek: `docker run -p 3000:3000 -p 4318:4318 grafana/otel-lgtm` ve
 
 Dosyalar: `ops/grafana/matchforecast-dashboard.json` (uygulama panosu), `ops/grafana/alert-rules.yaml` (alarm kuralları).
 
-**1. Panolar** (*Dashboards → New → Import*):
+**1. Panolar** (*Dashboards => New => Import*):
 - `19924` ASP.NET Core ve `19925` ASP.NET Core Endpoint (.NET ekibinin hazır panoları): istek sayısı, süre, hata, Kestrel.
   Veri kaynağı olarak stack'in Prometheus'u (`grafanacloud-<stack>-prom`) seçilir; `job` = `matchforecast-api`.
 - `matchforecast-dashboard.json` (*Upload dashboard JSON file*): hata oranı, p95, API-Football kota kullanımı, AI süresi /
   token / maliyet, gösterilen tahminler (önbellek / kayıt / yeni), günlük hak reddi, push, Hangfire işleri.
-- Panelde veri yoksa metrik adını *Explore → Metrics* içinde `mf_` yazarak doğrulayın (OTLP dönüşümü: nokta → alt çizgi,
-  saniye → `_seconds`, sayaç → `_total`). Maliyet metriği `mf_ai_cost_USD_total` olabilir; pano bunu desenle bulur.
+- Panelde veri yoksa metrik adını *Explore => Metrics* içinde `mf_` yazarak doğrulayın (OTLP dönüşümü: nokta => alt çizgi,
+  saniye => `_seconds`, sayaç => `_total`). Maliyet metriği `mf_ai_cost_USD_total` olabilir; pano bunu desenle bulur.
 
-**2. Bildirim kanalı** (*Alerting → Contact points → Add contact point*):
+**2. Bildirim kanalı** (*Alerting => Contact points => Add contact point*):
 - E-posta: Integration = Email, adres(ler) girilir, *Test* ile denenir.
-- Telegram: Telegram'da `@BotFather` → `/newbot` → bot token'ı alınır. Bota bir mesaj yazılıp
+- Telegram: Telegram'da `@BotFather` => `/newbot` => bot token'ı alınır. Bota bir mesaj yazılıp
   `https://api.telegram.org/bot<token>/getUpdates` adresinden `chat.id` okunur. Integration = Telegram, *BOT API Token* ve
   *Chat ID* girilir. Token yalnızca Grafana'da durur (repoya, `.env`'e, sohbete yazılmaz).
-- *Notification policies → Default policy* bu kanala yönlendirilir (ya da `service=matchforecast` etiketiyle ayrı bir politika).
+- *Notification policies => Default policy* bu kanala yönlendirilir (ya da `service=matchforecast` etiketiyle ayrı bir politika).
 
-**3. Alarmlar** (*Alerting → Alert rules → New alert rule*), her biri için: sorgu = `alert-rules.yaml`'daki `expr`,
+**3. Alarmlar** (*Alerting => Alert rules => New alert rule*), her biri için: sorgu = `alert-rules.yaml`'daki `expr`,
 koşul *IS ABOVE 0* (eşik ifadenin içinde), klasör `MatchForecast`, değerlendirme grubu 1 dk, *Pending period* = `for`:
 
 | Alarm | Koşul | Bekleme |
@@ -176,7 +176,7 @@ koşul *IS ABOVE 0* (eşik ifadenin içinde), klasör `MatchForecast`, değerlen
 | API-Football kotası | Günlük kotanın > %90'ı kullanıldı | 5 dk |
 
 Komut satırından tek seferde: `mimirtool rules load ops/grafana/alert-rules.yaml --address=<Prometheus URL>
---id=<Instance ID> --key=<token>` (bilgiler *Connections → Prometheus*; token yalnızca bu komutta).
+--id=<Instance ID> --key=<token>` (bilgiler *Connections => Prometheus*; token yalnızca bu komutta).
 Denemek için: kuralın *Preview* ekranı değeri gösterir; kanal *Test* düğmesiyle sınanır.
 
 ## Gece yarısını geçen maçlar
@@ -192,16 +192,16 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
 
 Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kanalı bulamazsa önceki tahmindeki kanal korunur.
 Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
-**Yönetim → Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
+**Yönetim => Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
 araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
 
 - Hemen geçerlidir (yeniden başlatma gerekmez); maç başlığında ve ana sayfa kartında bir sonraki istekte görünür.
 - Okunurken uygulanır: kayıtlı tahmin, maç öncesi yenileme ve tahmin önbelleği değişmez, AI çağrılmaz.
-- Ad tek biçimde saklanır ("tabii spor 1" → "Tabii Spor 1"). Alan boş bırakılıp kaydedilirse ya da "Kaldır" ile düzeltme
+- Ad tek biçimde saklanır ("tabii spor 1" => "Tabii Spor 1"). Alan boş bırakılıp kaydedilirse ya da "Kaldır" ile düzeltme
   silinir; araştırmanın bulduğu kanal geri gelir.
 - Kayıtlar `match_overrides` tablosunda; yetki `matches.manage` (Admin örtük olarak sahip). İleride başka maç bilgileri
   (ör. stadyum) aynı sekmeye ve tabloya kolon olarak eklenir.
-- Eski yöntemin (`app_settings` → `Forecast:BroadcastOverrides:<id>`) kayıtları artık okunmaz; varsa silinebilir.
+- Eski yöntemin (`app_settings` => `Forecast:BroadcastOverrides:<id>`) kayıtları artık okunmaz; varsa silinebilir.
 
 ## Kadro değerleri (UEFA maçları)
 
@@ -233,8 +233,8 @@ docker compose -f docker-compose.prod.yml up -d --build
   Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
 - `./storage` klasörü `api` konteynerine bağlanır; haftalık fikstür dosyası (`fixtures.json`) burada kalır. Klasörü Docker oluşturur, dosyayı
   uygulama ilk açılışta yazar. Ayarları `appsettings.json` içindeki `FixtureCalendar` bölümündedir (yönetim panelinde değil).
-- `backend/Dockerfile`: `sdk:10.0` → `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
-- Frontend Dockerfile'ları: `node:22-alpine` ile build → `nginx:alpine`. `nginx.conf` SPA'yı sunar, `/api/` ve
+- `backend/Dockerfile`: `sdk:10.0` => `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
+- Frontend Dockerfile'ları: `node:22-alpine` ile build => `nginx:alpine`. `nginx.conf` SPA'yı sunar, `/api/` ve
   `/healthz`'yi `http://api:8080`'e yönlendirir.
 - Güvenlik header'ları: `security-headers.conf` (iki frontend'de aynı; `check-shared.sh` denetler) her location'a
   include edilir: Content-Security-Policy, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS.
@@ -243,7 +243,7 @@ docker compose -f docker-compose.prod.yml up -d --build
   CDN) eklenince CSP'ye de eklenmeli; tarayıcı konsolunda "Refused to load …" görünür. Acil durumda başlık adı
   `Content-Security-Policy-Report-Only` yapılarak engelleme kapatılır. Kontrol:
   `curl -sI https://matchforecast.online/ | grep -i content-security`.
-- `azure-pipelines.yml`: `main`'e push → `dotnet test` → sunucuda `git pull --ff-only` ve
+- `azure-pipelines.yml`: `main`'e push => `dotnet test` => sunucuda `git pull --ff-only` ve
   `docker compose -f docker-compose.prod.yml up -d --build`. Angular build hatası deploy adımında görülür; push etmeden
   önce yerelde `npm run build` çalıştırın.
 
@@ -265,7 +265,7 @@ cd frontend-angular && npm test -- --watch=false   # Vitest
 
 `ApiFootballQuotaHandler` her API-Football cevabını `ApiFootballRequestLog` kuyruğuna atar (uç nokta, sorgu, HTTP durumu,
 `errors` alanı, süre, kalan kota); `ApiFootballRequestLogWriter` birkaç saniyede bir toplu yazar (`api_football_requests`)
-ve 30 günden eskileri siler. İstek kaydı isteği bekletmez ve hatası isteği bozmaz. Yönetim paneli → AI kullanımı: toplam,
+ve 30 günden eskileri siler. İstek kaydı isteği bekletmez ve hatası isteği bozmaz. Yönetim paneli => AI kullanımı: toplam,
 uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballRequests`.
 
 ## Geliştirme notları
@@ -318,7 +318,7 @@ Sıradaki işler (öneri):
 
 ## Kod kalitesi (SonarCloud)
 
-Analiz `scripts/sonar.sh` ile yapılır (`dotnet-sonarscanner`: begin → derleme → testler + kapsama → end). Aynı script
+Analiz `scripts/sonar.sh` ile yapılır (`dotnet-sonarscanner`: begin => derleme => testler + kapsama => end). Aynı script
 yerelde ve Azure Pipelines'ta çalışır; Azure DevOps eklentisi gerekmez.
 
 **Yerelde (Azure'a dokunmadan):** 1-3. adımlar yapıldıktan sonra repo kökünde:
@@ -330,19 +330,19 @@ export SONAR_TOKEN=<token>     # repoya, sohbete, .env'e yazılmaz
 
 Pipeline'a geçmek istenirse 4. adım yeterli. Kurulum bir kez:
 
-1. **SonarCloud hesabı:** [sonarcloud.io](https://sonarcloud.io) → GitHub ile giriş → **+ → Analyze new project** → GitHub
+1. **SonarCloud hesabı:** [sonarcloud.io](https://sonarcloud.io) => GitHub ile giriş => **+ => Analyze new project** => GitHub
    organizasyonu (`azatates7`) içe aktarılır, `MatchForecast` deposu seçilir. Organizasyon anahtarı (ör. `azatates7`) ve
    proje anahtarı (ör. `azatates7_MatchForecast`) proje sayfasında **Information** altında görünür.
-2. **Otomatik analizi kapatmak:** Proje → **Administration → Analysis Method** → *Automatic Analysis* kapalı, *With other
+2. **Otomatik analizi kapatmak:** Proje => **Administration => Analysis Method** => *Automatic Analysis* kapalı, *With other
    CI tools* seçili. (Açık kalırsa pipeline analizi "otomatik analizle çakışıyor" hatası verir.)
-3. **Token:** Sağ üst profil → **My Account → Security → Generate Tokens** (tür: *Project analysis token*, proje:
+3. **Token:** Sağ üst profil => **My Account => Security => Generate Tokens** (tür: *Project analysis token*, proje:
    MatchForecast). Token bir kez gösterilir.
-4. **Pipeline değişkenleri:** Azure DevOps → Pipelines → MatchForecast → **Edit → Variables**:
+4. **Pipeline değişkenleri:** Azure DevOps => Pipelines => MatchForecast => **Edit => Variables**:
    - `SonarOrganization` = organizasyon anahtarı, `SonarProjectKey` = proje anahtarı (düz değişken),
    - `SONAR_TOKEN` = token (**Keep this value secret** işaretli).
    `SonarProjectKey` boşsa adım atlanır, eskisi gibi yalnızca testler çalışır.
-5. **Çalıştırma:** `main`'e push. "Backend testleri + SonarCloud analizi" adımı: `begin` → çözüm derlemesi → testler
-   (kapsama OpenCover biçiminde, `coverlet.collector`) → `end`. Sonuç SonarCloud'da (hatalar, kod kokuları, güvenlik
+5. **Çalıştırma:** `main`'e push. "Backend testleri + SonarCloud analizi" adımı: `begin` => çözüm derlemesi => testler
+   (kapsama OpenCover biçiminde, `coverlet.collector`) => `end`. Sonuç SonarCloud'da (hatalar, kod kokuları, güvenlik
    bulguları, kapsama, tekrar eden kod) ve README rozetlerinde.
 6. **Kalite kapısı:** Varsayılan "Sonar way" yeni koda uygulanır (yeni kodda kapsama ≥ %80, tekrar ≤ %3, yeni hata yok).
    **New Code** tanımı *Previous version* ya da *Number of days: 30* seçilebilir.

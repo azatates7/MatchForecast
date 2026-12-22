@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * API-Football ülke adı (İngilizce, ör. hakem alanındaki "Halil Umut Meler, Turkey") → bayrak kodu; v1'deki CountryCodes listesinin aynısı.
+ * API-Football ülke adı (İngilizce, ör. hakem alanındaki "Halil Umut Meler, Turkey") => bayrak kodu; v1'deki CountryCodes listesinin aynısı.
  * Kod API-Football'un bayrak adresiyle aynıdır (media.api-sports.io/flags/{kod}.svg): ISO 3166-1 alfa-2, küçük harf; Birleşik Krallık ülkeleri ayrı (gb-eng, gb-sct, gb-wls, gb-nir).
  * Listede olmayan ülke için null (bayrak gösterilmez). Yeni bir ülke görülürse v1 ile birlikte buraya da eklenir.
  */

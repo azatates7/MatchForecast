@@ -9,7 +9,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * İkinci yarı analizinin hesabı. Model ikinci yarının beklenen değerlerini verir (SecondHalfPrompt); burada:
  * - Gol: Dixon-Coles skor tablosu (ForecastOptions.DixonColesRho) ikinci yarı için kurulur. İkinci yarı gol olasılıkları doğrudan bu tablodan; maç sonu olasılıkları her hücreye ilk yarı skoru eklenerek hesaplanır.
  * - Sonraki gol: ikinci yarıda hiç gol olmaması tablodaki 0-0; gol olursa sahibinin payı λ_ev / (λ_ev + λ_dep).
- * - Korner ve sarı kart: maç öncesi analizdeki gibi negatif binom; çizgi beklentiye en yakın x.5 (ör. 4.6 → 4.5).
+ * - Korner ve sarı kart: maç öncesi analizdeki gibi negatif binom; çizgi beklentiye en yakın x.5 (ör. 4.6 => 4.5).
  * Değerler makul aralığa sıkıştırılır (model uç değer yazarsa tablo bozulmasın).
  */
 public static class SecondHalfBuilder
@@ -82,7 +82,7 @@ public static class SecondHalfBuilder
             firstHalf);
     }
 
-    // Beklentinin tam kısmının yarım üstü (en az 0.5): 4.6 → 4.5, 4.1 → 4.5, 0.3 → 0.5. Böylece "üst" olasılığı ~%50 civarı kalır.
+    // Beklentinin tam kısmının yarım üstü (en az 0.5): 4.6 => 4.5, 4.1 => 4.5, 0.3 => 0.5. Böylece "üst" olasılığı ~%50 civarı kalır.
     public static decimal Line(double expected) => Math.Max(0.5m, (decimal)Math.Floor(expected) + 0.5m);
 
     private static int Pct(double p) => (int)Math.Round(Math.Clamp(p, 0, 1) * 100);

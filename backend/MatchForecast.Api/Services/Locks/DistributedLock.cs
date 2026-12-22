@@ -17,8 +17,8 @@ public readonly record struct LockLease(bool Acquired, string? Token, LockStore 
 /*
  * Örnekler arası kilit: önce Redis (SET NX PX, sahipli); Redis'e ulaşılamazsa veritabanı (distributed_locks).
  * - İşlerin tek çalışma kilitleri (maç öncesi yenileme, ikinci yarı işi, girişte ısıtma) ve "bu maç işlendi" işaretleri Redis kesintisinde de çalışır; önceden kesintide bu işler atlanıyordu.
- * - failOpen: Redis'e de veritabanına da ulaşılamazsa true → kilitsiz devam (maç üretim kilidi; üretim engellenmesin), false → alınamadı (iş atlanır; aynı işin tekrar tekrar yapılmasındansa yapılmaması tercih edilir).
- * - Veritabanı kilidi EF ile yazılır (testlerdeki bellek içi sağlayıcıda da çalışır): satır yoksa eklenir (aynı anda iki ekleme → anahtar çakışması), süresi dolmuşsa devralınır (Token eşzamanlılık belirteci → ikinci devralma reddedilir).
+ * - failOpen: Redis'e de veritabanına da ulaşılamazsa true => kilitsiz devam (maç üretim kilidi; üretim engellenmesin), false => alınamadı (iş atlanır; aynı işin tekrar tekrar yapılmasındansa yapılmaması tercih edilir).
+ * - Veritabanı kilidi EF ile yazılır (testlerdeki bellek içi sağlayıcıda da çalışır): satır yoksa eklenir (aynı anda iki ekleme => anahtar çakışması), süresi dolmuşsa devralınır (Token eşzamanlılık belirteci => ikinci devralma reddedilir).
  * - scopes null ise yalnızca Redis kullanılır (birim testlerinde doğrudan oluşturulan servisler için).
  */
 public sealed class DistributedLock(IRedisCacheService cache, IServiceScopeFactory? scopes, ILogger<DistributedLock>? logger = null, TimeProvider? clock = null)

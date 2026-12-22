@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Ev ve deplasman gollerinin birlikte dağılımı (skor tablosu, 0-10 gol); v1'deki ScoreMatrix.
  * Dixon-Coles düzeltmesi: rho < 0 iken 0-0 ve 1-1 artar, 1-0 ve 0-1 azalır; bağımsız Poisson'un beraberliği düşük hesaplaması giderilir.
- * Rho = 0 → bağımsız Poisson.
+ * Rho = 0 => bağımsız Poisson.
  */
 public final class ScoreMatrix {
 

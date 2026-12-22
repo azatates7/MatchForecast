@@ -4,7 +4,7 @@ using Xunit;
 
 namespace MatchForecast.Tests;
 
-// Hakem fotoğrafı: Wikidata arama sonucunun hakem olup olmadığı ve P18 (görsel) → Commons adresleri.
+// Hakem fotoğrafı: Wikidata arama sonucunun hakem olup olmadığı ve P18 (görsel) => Commons adresleri.
 public class RefereePhotoTests
 {
     [Theory]

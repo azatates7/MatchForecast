@@ -15,9 +15,9 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Controllers;
 
 /*
- * Yöneticinin kendi kurtarma telefonu (yönetim paneli → Güvenlik). Her yönetici yalnızca kendi numarasını görür (maskeli) ve değiştirir: uçlar "me" altındadır, kullanıcı id'si token'dan gelir; kullanıcı listesi / UserResponse numarayı içermez.
+ * Yöneticinin kendi kurtarma telefonu (yönetim paneli => Güvenlik). Her yönetici yalnızca kendi numarasını görür (maskeli) ve değiştirir: uçlar "me" altındadır, kullanıcı id'si token'dan gelir; kullanıcı listesi / UserResponse numarayı içermez.
  * Yalnızca Admin rolü token'da olan (2FA'yı tamamlamış) yönetici. Silme ucu yoktur (gerekirse DB'den).
- * Akış: POST (numara → SMS kodu) → POST verify (kod doğruysa users.telephone güncellenir). Ayrıntılar: PhoneVerificationService.
+ * Akış: POST (numara => SMS kodu) => POST verify (kod doğruysa users.telephone güncellenir). Ayrıntılar: PhoneVerificationService.
  */
 [ApiController]
 [Route("api/me/phone")]

@@ -30,6 +30,7 @@ export class ForecastSettlement {
   );
   protected readonly s = computed(() => {
     const d = this.preloaded() ?? this.data();
+
     return d && this.state().finished && d.picks.length > 0 ? d : null;
   });
   protected readonly shownPicks = computed(() => {
@@ -48,7 +49,9 @@ export class ForecastSettlement {
       const { id, finished } = this.state();
       const preloaded = this.preloaded();
       untracked(() => this.data.set(null));
-      if (!finished || preloaded) return;
+      if (!finished || preloaded)
+        return;
+
       let cancelled = false;
       getMatchSettlement(id).then(r => { if (!cancelled) this.data.set(r ?? null); }).catch(() => { /* bölüm gizli kalır */ });
       onCleanup(() => { cancelled = true; });
@@ -72,6 +75,7 @@ export class ForecastSettlement {
       s.firstHalf?.score ? this.i18n.t('settlement.halfTime', { score: s.firstHalf.score }) : null,
       s.fullTime?.score ? this.i18n.t('settlement.fullTimeShort', { score: s.fullTime.score }) : null
     ].filter(Boolean);
+
     return parts.length > 0 ? parts.join(' · ') : null;
   }
 
@@ -89,11 +93,13 @@ export class ForecastSettlement {
 
   protected stateLabel(p: Pick<SettledPick, 'hit'>): string {
     const state = pickState(p);
+
     return this.i18n.t(state === 'hit' ? 'settlement.hit' : state === 'miss' ? 'settlement.miss' : 'settlement.pending');
   }
 
   protected badge(p: Pick<SettledPick, 'hit'>): string {
     const state = pickState(p);
+
     return `${state === 'hit' ? '✓' : state === 'miss' ? '✕' : '…'}`;
   }
 }

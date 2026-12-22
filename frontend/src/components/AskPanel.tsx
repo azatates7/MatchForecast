@@ -33,7 +33,8 @@ export default function AskPanel({ matchId, open, onOpenChange }: { matchId: num
 
   const ask = async (text: string) => {
     const trimmed = text.trim()
-    if (trimmed.length < 2 || busy) return
+    if (trimmed.length < 2 || busy)
+      return
 
     const last = [...messages].reverse().find(m => m.sources?.length)?.sources?.[0].fixtureId ?? null
     setMessages(list => [...list, { from: 'user', text: trimmed }])

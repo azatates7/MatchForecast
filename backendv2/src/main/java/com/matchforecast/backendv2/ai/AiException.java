@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 /**
  * AI çağrısı yapılamadı; mesaj kullanıcıya gösterilir (istek dilinde).
  * Sağlayıcının ham cevabı ve anahtar bilgisi mesaja konmaz; ayrıntı yalnızca loglanır.
- * UpstreamStatus, ai_usages.status_code'a sağlayıcının gerçek kodunu (ör. 429) yazmak içindir; kullanıcıya dönen kod farklı olabilir (429 → 503).
+ * UpstreamStatus, ai_usages.status_code'a sağlayıcının gerçek kodunu (ör. 429) yazmak içindir; kullanıcıya dönen kod farklı olabilir (429 => 503).
  */
 public class AiException extends RuntimeException {
 

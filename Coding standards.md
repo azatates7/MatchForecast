@@ -14,8 +14,8 @@ Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Stud
 
 ```csharp
 /// <summary>
-/// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) korunur.
-/// Invariant: Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın.
+/// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" => "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) korunur.
+/// Invariant: Türkçe kuralla "TIVIBU" => "tıvıbu" olmasın.
 /// </summary>
 /// <param name="name">Kanal adı</param>
 /// <returns>Biçimlenmiş kanal adı</returns>
@@ -30,7 +30,7 @@ public static string BroadcasterName(string name) => ...
 /// </summary>
 /// <remarks>
 /// - Maç gününe Absences:PreliminaryDaysAhead günden fazla varsa arama yapılmaz ("Pending").
-/// - Fail-open: kapalı, anahtar yok, kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
+/// - Fail-open: kapalı, anahtar yok, kota veya geçersiz cevap => "Unavailable"; tahmin akışı durmaz.
 /// </remarks>
 public sealed class GeminiAbsenceResearcher(...)
 ```
@@ -50,7 +50,7 @@ public sealed class GeminiAbsenceResearcher(...)
 ## Backend
 
 - **Saat:** `DateTime.Now` / `DateTimeOffset.UtcNow` yerine DI'daki `TimeProvider`: `clock.GetLocalNow()`, `clock.GetUtcNow()`,
-  gün hesabında `clock.GetIstanbulToday()`. Bilerek sistem saatinde kalanlar `docs/architecture.md` → Saat.
+  gün hesabında `clock.GetIstanbulToday()`. Bilerek sistem saatinde kalanlar `docs/architecture.md` => Saat.
 - **İptal:** her async metot `CancellationToken` alır ve alt çağrılara iletir. Yarıda kalmaması gereken kayıt yazımında bilerek
   `CancellationToken.None` kullanılır ve nedeni yorumda yazılır.
 - **Fail-open:** dış servis hatası (Gemini, API-Football, Redis, SMTP, push) ana akışı durdurmaz; Warning loglanır, boş /

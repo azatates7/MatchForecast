@@ -28,7 +28,8 @@ export class CacheTab {
   protected readonly action = signal<ActionState>(idle());
 
   protected async clear() {
-    if (!window.confirm(this.i18n.t('cache.confirm'))) return;
+    if (!window.confirm(this.i18n.t('cache.confirm')))
+      return;
 
     this.action.set({ busy: true });
     try {

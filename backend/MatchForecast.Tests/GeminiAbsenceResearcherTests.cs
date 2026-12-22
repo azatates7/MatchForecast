@@ -455,7 +455,7 @@ public class GeminiAbsenceResearcherTests
         Assert.Equal(("WDW", (DateOnly?)null, (string?)null), (form[1].Last5, form[1].LastMatchDate, form[1].LastMatchCompetition));
 
         var old = GeminiAbsenceResearcher.ParseForm(Referee($$"""[ { "team": "CSKA Sofia", "lastMatchDate": "{{D(-31)}}" }, { "team": "Trabzonspor", "lastMatchDate": "26.11.2026" } ]"""), match);
-        Assert.Empty(old); // 30 günden eski ve biçimi yanlış tarih → takımın başka verisi yok
+        Assert.Empty(old); // 30 günden eski ve biçimi yanlış tarih => takımın başka verisi yok
     }
 
     [Fact]

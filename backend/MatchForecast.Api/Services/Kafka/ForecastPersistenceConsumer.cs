@@ -95,7 +95,7 @@ public sealed class ForecastPersistenceConsumer(
     }
 
     /*
-     * event-type başlığına göre: ForecastViewed → görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) → tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
+     * event-type başlığına göre: ForecastViewed => görüntüleme satırı (gövde ForecastView); diğerleri (ForecastGenerated ve başlıksız eski mesajlar) => tahmin + üretim satırı. Görüntülemede request-id yoksa mesaj anlamsızdır, DLQ'ya gider.
      */
     private async Task HandleAsync(ConsumeResult<int, string> result, CancellationToken cancellationToken)
     {

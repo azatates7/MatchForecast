@@ -23,7 +23,7 @@ namespace MatchForecast.Api.Services.Ask;
 
 /*
  * "Bana Sor": soruyu projenin kendi kayıtlarıyla cevaplar (RAG: önce kayıt bulunur, sonra model yalnızca o kayıtla cevap yazar).
- * 1. Sorulan maç bulunur (AI'sız): "bu maç" → ekranda açık maç; takım adı → dünün, bugünün ve yarının maçları, orada yoksa geçmiş tahminler; "bugün" gibi genel soru → günün maçları.
+ * 1. Sorulan maç bulunur (AI'sız): "bu maç" => ekranda açık maç; takım adı => dünün, bugünün ve yarının maçları, orada yoksa geçmiş tahminler; "bugün" gibi genel soru => günün maçları.
  *    Yakın günlerde maçı olmayan takımın ya da "ne zaman / fikstür" sorusunun maçı haftalık fikstür dosyasından gelir (FixtureCalendarStore; bugün ve yarın her zaman güncel listeden okunur).
  * 2. Maçın tahmini önce önbellekten (Redis), yoksa veritabanından okunur.
  * 3. Tahmini olmayan maçta yalnızca tarih ve saat verilir: analiz maç günü hazır olur. Soru geçmişle ilgiliyse aynı takımların son maçları (tahmin + sonuç) eklenir.

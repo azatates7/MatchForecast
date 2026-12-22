@@ -14,8 +14,8 @@ namespace MatchForecast.Api.Services.Security;
  * Sistemi yöneticisiz bırakacak değişiklikleri yakalar (kullanıcı, rol ve grup uçları ortak kullanır).
  * "Admin" = Admin rolü doğrudan verilmiş VEYA Admin rolü veren bir grubun üyesi.
  * Çağıran, değişiklik sonrası Admin'liğini kaybedecek kullanıcıları hesaplar; CheckLossAsync karar verir:
- * - İsteği yapan kişi kaybedenler arasındaysa (kendi Admin'liğini kaldırıyor) → reddedilir.
- * - Değişiklikten sonra hiç aktif Admin kalmıyorsa → reddedilir.
+ * - İsteği yapan kişi kaybedenler arasındaysa (kendi Admin'liğini kaldırıyor) => reddedilir.
+ * - Değişiklikten sonra hiç aktif Admin kalmıyorsa => reddedilir.
  */
 public sealed class AdminGuard(AppDbContext db)
 {

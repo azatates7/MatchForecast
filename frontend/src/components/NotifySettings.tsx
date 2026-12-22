@@ -32,21 +32,27 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
   useEffect(() => {
     let cancelled = false
     getPendingFavorites().then(list => { if (!cancelled) setPending(list) }).catch(() => undefined)
+
     return () => { cancelled = true }
   }, [favoriteIds, open])
 
   // Tercihler ilk açılışta okunur; sonra bellekteki değer kullanılır.
   useEffect(() => {
-    if (!open || settings) return
+    if (!open || settings)
+      return
+
     getNotificationSettings().then(setSettings).catch(() => setStatus('failed'))
   }, [open, settings])
 
   useEffect(() => {
-    if (!open) return
+    if (!open)
+      return
+
     const onClick = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onClick)
     document.addEventListener('keydown', onKey)
+
     return () => {
       document.removeEventListener('mousedown', onClick)
       document.removeEventListener('keydown', onKey)
@@ -54,7 +60,9 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
   }, [open])
 
   const change = (key: keyof NotificationSettings, value: boolean) => {
-    if (!settings) return
+    if (!settings)
+      return
+
     const previous = settings
     const next = { ...settings, [key]: value }
     setSettings(next)
@@ -62,6 +70,7 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
       .then(saved => {
         setSettings(saved)
         setStatus('saved')
+
         return getPendingFavorites().then(setPending) // Kapatılan tür listede "kapalı" görünsün
       })
       .catch(() => { setSettings(previous); setStatus('failed') })
@@ -70,6 +79,7 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
   const time = (iso: string) => {
     const clock = new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     const day = kickoffDay(iso, Date.now(), locale)
+
     return 'key' in day && day.key === 'fixture.today' ? clock : `${'key' in day ? t(day.key) : day.text} ${clock}`
   }
 

@@ -54,7 +54,7 @@ public class LinksController {
      * @param kind team / player / coach
      * @param id API-Football numarası (hocada 0)
      * @param name Ekrandaki ad
-     * @param lang Arayüz dili ("en" → transfermarkt.com)
+     * @param lang Arayüz dili ("en" => transfermarkt.com)
      * @return 302 Transfermarkt profiline ya da aramasına; bilinmeyen tür 404
      */
     @GetMapping("/api/v2/links/transfermarkt/{kind}/{id}")
@@ -95,7 +95,7 @@ public class LinksController {
             }
         }
 
-        // Adreste Transfermarkt'taki ad kullanılır ("Coventry" → "coventry-city"); kayıtta ad yoksa gelen ad.
+        // Adreste Transfermarkt'taki ad kullanılır ("Coventry" => "coventry-city"); kayıtta ad yoksa gelen ad.
         Optional<Link> link = links.find(kind, id);
         if (link.isPresent()) {
             String linkName = link.get().name() != null && !link.get().name().isEmpty() ? link.get().name() : name;

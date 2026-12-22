@@ -224,7 +224,7 @@ public sealed class JobsController(
             {
                 Key = TimesSettingKey,
                 Value = value,
-                Description = "Gece maç analizinin her gün çalışma saatleri (admin paneli → Zamanlanmış işler).",
+                Description = "Gece maç analizinin her gün çalışma saatleri (admin paneli => Zamanlanmış işler).",
                 TargetProject = DatabaseSettings.TargetProject,
                 Environment = env,
                 CreatedBy = User.Identity?.Name ?? "System"

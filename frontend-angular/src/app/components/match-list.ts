@@ -94,6 +94,7 @@ export class MatchList {
   protected readonly favourite = favouriteOutcome;
   protected odds(m: MatchSummary): ListOutcome | null {
     const o = this.outcomes().get(m.id);
+
     return o && !isFinished(m) ? o : null;
   }
   // Skoru değişen canlı maç satırı birkaç saniye parlar.
@@ -110,12 +111,14 @@ export class MatchList {
 
   protected finished(m: MatchSummary): string {
     this.i18n.lang();
+
     return finishedLabel(m);
   }
 
   // minuteLabel i18n.ts'teki o anki dili kullanır; lang() okunur ki dil değişince etiket yeniden hesaplansın.
   protected minute(m: MatchSummary): string {
     this.i18n.lang();
+
     return minuteLabel(m, this.fetchedAt(), this.now());
   }
 
@@ -123,19 +126,22 @@ export class MatchList {
     return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
   }
 
-  /** "Turkey / Süper Lig" → ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
+  /** "Turkey / Süper Lig" => ad: Süper Lig, ülke: Turkey (başlıkta ad büyük, ülke küçük gösterilir; gruplama anahtarı değişmez). */
   protected leagueName(league: string): string {
     const i = league.indexOf(' / ');
+
     return i > 0 ? league.slice(i + 3) : league;
   }
 
   protected leagueCountry(league: string): string {
     const i = league.indexOf(' / ');
+
     return i > 0 ? league.slice(0, i) : '';
   }
 
   // Değer döndürmez: Angular, dinleyici false dönerse preventDefault çağırır ve Ctrl + tık yeni sekme açamazdı.
   protected openMatch(event: MouseEvent, id: number): void {
-    if (isPlainClick(event)) this.select.emit(id);
+    if (isPlainClick(event))
+      this.select.emit(id);
   }
 }

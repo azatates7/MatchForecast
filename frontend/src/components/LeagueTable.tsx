@@ -26,13 +26,16 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
 
   // Maç değişince tablo boşaltılıp yüklenir; aynı maçta skor değişince ya da canlıyken dakikada bir yerinde yenilenir.
   useEffect(() => {
-    if (shownId.current !== match.id) setStandings(undefined)
+    if (shownId.current !== match.id)
+      setStandings(undefined)
+
     shownId.current = match.id
     let cancelled = false
     const load = () => getMatchStandings(match.id).then(s => { if (!cancelled) setStandings(s ?? null) })
       .catch(() => { if (!cancelled) setStandings(prev => prev ?? null) /* ilk yükleme başarısızsa bölüm gizlenir */ })
     load()
     const stopPolling = live || playing ? visibleInterval(load, LIVE_STANDINGS_MS) : undefined
+
     return () => { cancelled = true; stopPolling?.() }
   }, [match.id, scoreKey, live, playing])
 
@@ -42,7 +45,10 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
         {Array.from({ length: 12 }, (_, i) => <span className="skeleton-line" key={i} style={{ width: i === 0 ? '40%' : '100%' }} />)}
       </section>
     )
-  if (!standings) return null
+
+  if (!standings)
+    return null
+
   const zones = standingZones(standings.rows.map(r => r.description))
   const isMatchTeam = (team: string, id: number | null) =>
     (id !== null && (id === match.homeTeamId || id === match.awayTeamId)) || team === match.homeTeam || team === match.awayTeam
@@ -71,6 +77,7 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
         <tbody>
           {standings.rows.map(r => {
             const zone = standingZone(r.description)
+
             return (
               <tr key={`${r.rank}-${r.team}`} className={isMatchTeam(r.team, r.teamId) ? 'is-match' : undefined}>
                 <td className={`standings-rank${zone ? ` zone-${zone}` : ''}`} title={r.description ?? undefined}>

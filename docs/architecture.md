@@ -6,7 +6,7 @@ Katmanlar, klasör yapısı, kimlik doğrulama ve uç noktalar. Genel bakış i�
 
 ```
 MatchForecast/
-├── azure-pipelines.yml              CI/CD: main'e push → test → VPS'te deploy (self-hosted agent)
+├── azure-pipelines.yml              CI/CD: main'e push => test => VPS'te deploy (self-hosted agent)
 ├── docker-compose.yml               yerel: redis + api + web
 ├── docker-compose.prod.yml          canlı: aynı servisler + cloudflared, açık port yok; web = frontend-angular
 ├── MatchForecast.slnx               çözüm: Api, Infrastructure, Common, Models, Data, Logger, Tests
@@ -44,7 +44,7 @@ MatchForecast/
 │   │   ├── Redis/                   RedisCacheService, InMemoryRedisCacheService (testler)
 │   │   ├── Weather/                 IWeatherProvider, OpenMeteoWeatherProvider
 │   │   ├── ApiFootball/             IOddsProvider, ApiFootballOddsProvider, ApiFootballQuota, MarketOdds, PopularLeagues,
-│   │   │                            CountryCodes (hakem ülkesi → bayrak kodu)
+│   │   │                            CountryCodes (hakem ülkesi => bayrak kodu)
 │   │   ├── Kafka/                   KafkaClientFactory, KafkaForecastPublisher (DB fallback: anahtarlı IForecastStore)
 │   │   ├── Persistence/             IForecastStore, ForecastRequestInfo, ForecastView (uygulaması Api'de ForecastStore)
 │   │   ├── Referees/                WikidataRefereePhotoProvider (hakem fotoğrafı, Wikimedia Commons)
@@ -75,7 +75,7 @@ MatchForecast/
 ```
 
 **Servis kayıtları (katman bazlı):** her proje kendi `DependencyInjection.cs` dosyasında kayıt yapar; `Program.cs`
-bunları sırayla çağırır: `DatabaseSettings.LoadAsync` (ayarlar DB'den) → `AddData` → `AddInfrastructure` → `AddApi`
+bunları sırayla çağırır: `DatabaseSettings.LoadAsync` (ayarlar DB'den) => `AddData` => `AddInfrastructure` => `AddApi`
 (iş mantığı, işler, kimlik doğrulama; rate limit `RateLimitingRegistration`'da). Yeni bir dış servis istemcisi
 Infrastructure'a eklenir. `Program.cs`'te yalnızca açılış işleri (admin / misafir oluşturma, iş zamanlaması) ve middleware
 sırası kalır.
@@ -87,7 +87,7 @@ sırası kalır.
   eklenmez: hata maille bildirilir, genel bir kesintide tekrar yalnızca maliyet doğurur. Tek deneme, 90 sn zaman aşımı.
 - Eklenmeyen diğerleri: Ollama (yerel), SourceLinkChecker (SSRF korumalı kaynak denetimi), Web Push (POST, çift bildirim riski),
   Transfermarkt içe aktarma (15 dk'lık tek indirme).
-- Devre kesici: 5+ istekte %50 hata → 30 sn açık; bu sürede çağrı beklemeden `BrokenCircuitException` alır.
+- Devre kesici: 5+ istekte %50 hata => 30 sn açık; bu sürede çağrı beklemeden `BrokenCircuitException` alır.
 - Zaman aşımı `TimeoutRejectedException` fırlatır (OperationCanceledException değil); fail-open catch'ler bunu yakalar.
 - Olaylar Grafana'da `resilience_polly_strategy_events_total` metriğiyle görünür.
 
@@ -113,7 +113,7 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
 ## Kimlik doğrulama, roller ve yetkiler
 
 - **Giriş:** kullanıcı adı + şifre (PBKDF2), kayıt (`User` rolüyle doğrudan giriş), Google ID token, şifresiz misafir.
-  Misafir yalnızca bugünün, bağlandığı ülkenin ligindeki maçları görür (`GuestLeague`: Almanya → Bundesliga, Türkiye → Süper Lig ...);
+  Misafir yalnızca bugünün, bağlandığı ülkenin ligindeki maçları görür (`GuestLeague`: Almanya => Bundesliga, Türkiye => Süper Lig ...);
   ülkenin birinci ligi popüler değilse Premier League, ülke bilinmiyorsa Süper Lig. Ülke `CF-IPCountry` başlığından okunur
   (`RateLimiting:TrustCloudflareHeader` açıkken).
   Şifre sıfırlama bağlantısı e-postayla gelir; başarılı sıfırlama tüm oturumları kapatır.
@@ -125,10 +125,10 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
 - **Yetkiler:** veritabanındaki satırlardır (`area.action`). Etkin yetkiler = doğrudan ve gruptan gelen tüm rollerin
   yetkileri; **`Admin` tüm yetkilere sahiptir.** JWT'ye `perm` claim'i olarak yazılır; değişiklikler **token yenilenince**
   yansır. Asıl kontrol API'dedir (`[RequirePermission(...)]`, `PermissionPolicy.HasPermission`).
-- **Giriş kilitleme:** kullanıcı adı bazında art arda `Auth:MaxFailedLoginAttempts` (5) hatalı şifre veya doğrulama kodu →
+- **Giriş kilitleme:** kullanıcı adı bazında art arda `Auth:MaxFailedLoginAttempts` (5) hatalı şifre veya doğrulama kodu =>
   `Auth:LockoutMinutes` (15) dk kilit (423; doğru şifre de kabul edilmez). Başarılı girişte sayaç sıfırlanır. Admin
   kilidi erken açabilir: `DELETE /api/users/{id}/lockout`.
-- **İki adımlı doğrulama (TOTP):** yönetim paneli → Güvenlik sekmesinden kurulur (QR + authenticator kodu, 8 kurtarma
+- **İki adımlı doğrulama (TOTP):** yönetim paneli => Güvenlik sekmesinden kurulur (QR + authenticator kodu, 8 kurtarma
   kodu bir kez gösterilir). Açıksa şifre/Google adımı token yerine `{ twoFactorRequired, twoFactorToken }` döner;
   kod `POST /api/auth/2fa` ile gönderilir. Secret AES-GCM ile şifreli (`AppSettings:EncryptionKey`), kurtarma kodlarının
   yalnızca hash'i tutulur, aynı kod iki kez kabul edilmez. Telefonunu kaybeden kullanıcı için `DELETE /api/users/{id}/2fa`.
@@ -261,7 +261,7 @@ yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapat�
 ## Çoklu dil (TR / EN / DE)
 
 - Site adı: TR **"Maç Analiz"**, EN **"Match Forecast"**, DE **"Spielanalyse"**. Öncelik `?lang=` > `localStorage` (kullanıcının seçimi) > bağlanılan
-  ülke (Türkiye → Türkçe, Almanya → Almanca, diğer → İngilizce; `GuestAccess.DefaultLang`, `GET /api/auth/config` `defaultLang`)
+  ülke (Türkiye => Türkçe, Almanya => Almanca, diğer => İngilizce; `GuestAccess.DefaultLang`, `GET /api/auth/config` `defaultLang`)
   > tarayıcı dili (ülke bilinmiyorsa).
 - Arayüz metinleri `messages.ts`'tedir (iki frontend'de aynı); anahtar önce `tr`'ye eklenir, `en` eksikse derleme hata verir.
 - Backend mesajları `Lang.T("Türkçe", "English", "Deutsch")` (Almancası verilmeyen metin İngilizce döner); tahminler iki dilli üretilir.

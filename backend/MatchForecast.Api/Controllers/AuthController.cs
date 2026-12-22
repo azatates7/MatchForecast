@@ -54,7 +54,7 @@ public sealed class AuthController(AuthService auth, GoogleIdTokenValidator goog
             Lang.T("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired.",
                 "Der Bestätigungscode ist falsch oder der Anmeldeschritt ist abgelaufen."));
 
-    // Giriş sonucu → HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla açılır), diğer her şey 401 (sebep sızdırılmaz).
+    // Giriş sonucu => HTTP: token veya 2FA challenge 200, kilitli 423, silinmiş hesap 410 (kayıt ekranı bu ad / e-postayla açılır), diğer her şey 401 (sebep sızdırılmaz).
     private IActionResult ToResult(LoginOutcome outcome, string failedMessage)
     {
         if (outcome.Token is not null)

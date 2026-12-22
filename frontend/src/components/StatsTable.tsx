@@ -10,14 +10,17 @@ interface Props {
 function formatLine(metric: StatProjection['metric'], l: LineProbability) {
   const over = pct(l.over)
   const under = pct(l.under)
-  if (metric === 'RedCards' || metric === 'Penalties') return t('stats.yesNo', { over, under })
+  if (metric === 'RedCards' || metric === 'Penalties')
+    return t('stats.yesNo', { over, under })
+
   return t('stats.line', { line: l.line.toFixed(1), over, under })
 }
 
 export default function StatsTable({ stats }: Props) {
   // formatLine i18n.ts'teki o anki dili kullanır; hook, dil değişince tablonun yeniden çizilmesini sağlar.
   const { t, loc } = useI18n()
-  if (stats.length === 0) return null
+  if (stats.length === 0)
+    return null
 
   return (
     <section className="stats" aria-labelledby="stats-title" data-section="stats">

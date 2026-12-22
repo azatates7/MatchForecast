@@ -94,7 +94,8 @@ export class AskPanel {
       this.messages();
       this.busy();
       const element = this.log()?.nativeElement;
-      if (element) requestAnimationFrame(() => element.scrollTo({ top: element.scrollHeight }));
+      if (element)
+        requestAnimationFrame(() => element.scrollTo({ top: element.scrollHeight }));
     });
   }
 
@@ -118,7 +119,8 @@ export class AskPanel {
 
   protected async ask(text: string) {
     const trimmed = text.trim();
-    if (trimmed.length < 2 || this.busy()) return;
+    if (trimmed.length < 2 || this.busy())
+      return;
 
     const last = [...this.messages()].reverse().find((m) => m.sources?.length)?.sources?.[0].fixtureId ?? null;
     this.messages.update((list) => [...list, { from: 'user', text: trimmed }]);

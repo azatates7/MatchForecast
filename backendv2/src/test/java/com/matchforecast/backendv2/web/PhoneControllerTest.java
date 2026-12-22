@@ -65,7 +65,7 @@ class PhoneControllerTest {
         when(phones.verifyRecovery("a@b.com", "000000")).thenReturn(new PhoneVerificationService.RecoveryResult(null, "Kod hatalı."));
 
         assertThat(auth.phoneRecovery(new PhoneRecoveryRequest("a@b.com", "05321234567")).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        // Numara geçersizse servis null döner → 400.
+        // Numara geçersizse servis null döner => 400.
         assertThat(auth.phoneRecovery(new PhoneRecoveryRequest("a@b.com", "12")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(auth.phoneRecovery(new PhoneRecoveryRequest("ab.com", "05321234567")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(auth.phoneRecoveryVerify(new PhoneRecoveryVerifyRequest("a@b.com", "123456")).getBody())

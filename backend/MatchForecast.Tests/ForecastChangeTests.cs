@@ -38,8 +38,8 @@ public class ForecastChangeTests
         var tr = ForecastChange.Message(Match, before, after, "tr");
         var en = ForecastChange.Message(Match, before, after, "en");
 
-        Assert.Equal("Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 → Beraberlik 1-1.", tr.Body);
-        Assert.Equal("Galatasaray – Fenerbahçe: forecast changed with the starting XIs. Galatasaray win 2-1 → Draw 1-1.", en.Body);
+        Assert.Equal("Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 => Beraberlik 1-1.", tr.Body);
+        Assert.Equal("Galatasaray – Fenerbahçe: forecast changed with the starting XIs. Galatasaray win 2-1 => Draw 1-1.", en.Body);
         Assert.Equal(("/#match/7", "match-7-forecast"), (tr.Url, tr.Tag));
     }
 }

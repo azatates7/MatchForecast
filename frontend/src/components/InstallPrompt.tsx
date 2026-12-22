@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/useI18n'
 import { INSTALL_DELAY_MS, type InstallPromptEvent, installSnoozed, iosBrowser, isStandalone, snoozeInstall } from '../Home'
 
 /*
- * "Ana ekrana ekle" önerisi (Home.ts kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iPhone ve iPad'de tarayıcıya göre (Safari, Chrome, diğerleri) Paylaş → Ana Ekrana Ekle adımı yazılır (iosBrowser). "Şimdi değil" 30 gün gizler. Angular karşılığı: install-prompt.ts
+ * "Ana ekrana ekle" önerisi (Home.ts kuralları): Android / masaüstünde "Ekle" tarayıcının kurulum penceresini açar; iPhone ve iPad'de tarayıcıya göre (Safari, Chrome, diğerleri) Paylaş => Ana Ekrana Ekle adımı yazılır (iosBrowser). "Şimdi değil" 30 gün gizler. Angular karşılığı: install-prompt.ts
  */
 export default function InstallPrompt() {
   const { t } = useI18n()
@@ -12,12 +12,15 @@ export default function InstallPrompt() {
   const [hidden, setHidden] = useState(() => isStandalone() || installSnoozed())
 
   useEffect(() => {
-    if (hidden) return
+    if (hidden)
+      return
+
     const onPrompt = (e: Event) => { e.preventDefault(); setEvent(e as InstallPromptEvent) }
     const onInstalled = () => { snoozeInstall(); setHidden(true) }
     window.addEventListener('beforeinstallprompt', onPrompt)
     window.addEventListener('appinstalled', onInstalled)
     const timer = setTimeout(() => setReady(true), INSTALL_DELAY_MS)
+
     return () => {
       window.removeEventListener('beforeinstallprompt', onPrompt)
       window.removeEventListener('appinstalled', onInstalled)
@@ -26,15 +29,20 @@ export default function InstallPrompt() {
   }, [hidden])
 
   const ios = iosBrowser()
-  if (hidden || !ready || (!event && !ios)) return null
+  if (hidden || !ready || (!event && !ios))
+    return null
 
   const close = () => { snoozeInstall(); setHidden(true) }
   const install = async () => {
-    if (!event) return
+    if (!event)
+      return
+
     await event.prompt()
     const { outcome } = await event.userChoice
-    if (outcome === 'accepted') close()
-    else setEvent(null)
+    if (outcome === 'accepted')
+      close()
+    else
+      setEvent(null)
   }
 
   return (

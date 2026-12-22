@@ -25,6 +25,7 @@ const REMOVED_FROM_CARDS = new Set<AnalysisClosed | null>(['finished', 'cancelle
 
 export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): FeaturedCard[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
+
   return matches
     .filter(m => byId.has(m.id) && !REMOVED_FROM_CARDS.has(analysisClosed(m, nowMs)))
     .sort((a, b) => Number(byId.get(b.id)!.popular ?? false) - Number(byId.get(a.id)!.popular ?? false)
@@ -131,10 +132,11 @@ export function activeTab(s: { ask: boolean; list: boolean; favorites: boolean; 
 export function favouriteOutcome(o: { home: number; draw: number; away: number }): 'home' | 'draw' | 'away' | null {
   const max = Math.max(o.home, o.draw, o.away)
   const tops = (['home', 'draw', 'away'] as const).filter(k => o[k] === max)
+
   return tops.length === 1 ? tops[0] : null
 }
 
-// Logo yoksa (eski kayıt) ya da yüklenemezse gösterilen baş harfler ("Real Madrid" → "RM").
+// Logo yoksa (eski kayıt) ya da yüklenemezse gösterilen baş harfler ("Real Madrid" => "RM").
 export const teamInitials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR')
 
@@ -142,6 +144,7 @@ export const teamInitials = (name: string): string =>
 export function initialsHue(name: string): number {
   let h = 0
   for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) % 360
+
   return h
 }
 
@@ -181,19 +184,24 @@ export const accuracyRate = (s: AccuracySummary | null): number | null =>
 export function trendPath(daily: AccuracyDay[] | null | undefined, width: number, height: number): string | null {
   const days = daily ?? []
   const scale = trendScale(days, width)
-  if (!scale) return null
+  if (!scale)
+    return null
+
   let path = ''
   let pen = false
   days.forEach((d, i) => {
     if (d.hitRate == null) {
       pen = false
+
       return
     }
+
     const x = Math.round(i * scale.step * 10) / 10
     const y = trendY(d.hitRate, scale, height)
     path += pen ? `L${x} ${y}` : `M${x} ${y}h0`
     pen = true
   })
+
   return path
 }
 
@@ -202,8 +210,11 @@ interface TrendScale { lo: number; hi: number; step: number }
 
 function trendScale(days: AccuracyDay[], width: number): TrendScale | null {
   const values = days.map(d => d.hitRate).filter((v): v is number => v != null)
-  if (values.length < 2 || days.length < 2) return null
+  if (values.length < 2 || days.length < 2)
+    return null
+
   const pad = Math.max(0, 20 - (Math.max(...values) - Math.min(...values))) / 2 + 2
+
   return { lo: Math.max(0, Math.min(...values) - pad), hi: Math.min(100, Math.max(...values) + pad), step: width / (days.length - 1) }
 }
 
@@ -217,7 +228,9 @@ export interface TrendPoint { index: number; x: number; y: number | null; day: A
 export function trendPoints(daily: AccuracyDay[] | null | undefined, width: number, height: number): TrendPoint[] {
   const days = daily ?? []
   const scale = trendScale(days, width)
-  if (!scale) return []
+  if (!scale)
+    return []
+
   return days.map((day, index) => ({
     index,
     x: Math.round(index * scale.step * 10) / 10,
@@ -226,9 +239,10 @@ export function trendPoints(daily: AccuracyDay[] | null | undefined, width: numb
   }))
 }
 
-// Tek ondalıklı oran: 72.6 → "%72,6" (tr) / "72.6%" (en); ipucunda yuvarlanmamış günlük değer görünsün diye.
+// Tek ondalıklı oran: 72.6 => "%72,6" (tr) / "72.6%" (en); ipucunda yuvarlanmamış günlük değer görünsün diye.
 export function rateText(value: number, locale: string, lang: string): string {
   const n = value.toLocaleString(locale, { maximumFractionDigits: 1 })
+
   return lang === 'en' ? `${n}%` : `%${n}`
 }
 
@@ -236,6 +250,7 @@ export function rateText(value: number, locale: string, lang: string): string {
 export function ringDash(hits: number, total: number, r: number): string {
   const circumference = 2 * Math.PI * r
   const filled = total > 0 ? (hits / total) * circumference : 0
+
   return `${filled.toFixed(1)} ${circumference.toFixed(1)}`
 }
 
@@ -250,11 +265,13 @@ export function settledOutcomeRows(s: MatchSettlement, homeTeam: string, awayTea
   const name = (o: SettledOutcome['outcome']) => (o === 'home' ? homeTeam : o === 'away' ? awayTeam : draw)
   const rows: { key: 'highlight.firstHalf' | 'highlight.fullTime'; name: string; probability: number; score: string | null; hit: boolean | null }[] = []
   for (const [key, o] of [['highlight.firstHalf', s.firstHalf], ['highlight.fullTime', s.fullTime]] as const)
-    if (o) rows.push({ key, name: name(o.outcome), probability: o.probability, score: o.score ?? null, hit: o.hit })
+    if (o)
+      rows.push({ key, name: name(o.outcome), probability: o.probability, score: o.score ?? null, hit: o.hit })
+
   return rows
 }
 
-// Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" → "AA", "karma" → "K"; ad yoksa boş (düğmede simge yok, metin aria-label'da). Türkçe büyük harf ("i" → "İ").
+// Üst bar hesap düğmesinin baş harfleri (telefon): "Azat Ateş" => "AA", "karma" => "K"; ad yoksa boş (düğmede simge yok, metin aria-label'da). Türkçe büyük harf ("i" => "İ").
 /*
  * Misafirin görebileceği ligin adı (API /api/me guestLeague: "Turkey / Süper Lig", Türkiye dışından "England / Premier League").
  * Eski API alanı göndermezse Süper Lig. Mesajlarda {league} olarak kullanılır.
@@ -264,7 +281,7 @@ export const guestLeagueName = (guestLeague?: string | null) => (guestLeague ?? 
 export const userInitials = (name?: string | null) =>
   (name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr')
 
-// Yalnızca gösterilen gün (tarih seçme yetkisi olmayanlar: üye ve misafir): "2026-12-09" → "9 Aralık 2026 Çarşamba".
+// Yalnızca gösterilen gün (tarih seçme yetkisi olmayanlar: üye ve misafir): "2026-12-09" => "9 Aralık 2026 Çarşamba".
 // Gün İstanbul takvimindedir; UTC öğlen alınır ki hiçbir saat diliminde bir önceki / sonraki güne kaymasın.
 export const dayLabel = (day: string, locale: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' })
@@ -279,11 +296,15 @@ export const ISTANBUL_TZ = 'Europe/Istanbul'
 export function timeZoneNote(now = new Date()): string | null {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (!tz) return null
+    if (!tz)
+      return null
+
     const offset = (zone: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
       .formatToParts(now).find(p => p.type === 'timeZoneName')?.value ?? ''
     const user = offset(tz)
-    if (!user || user === offset(ISTANBUL_TZ)) return null
+    if (!user || user === offset(ISTANBUL_TZ))
+      return null
+
     return `${tz.split('/').pop()!.replace(/_/g, ' ')} (${user})`
   } catch {
     return null // shortOffset desteklenmiyorsa (çok eski tarayıcı) not gösterilmez; saatler yine yerel
@@ -295,7 +316,7 @@ export const APP_VERSION = '2.0.0'
 export const appVersionShort = APP_VERSION.split('.').slice(0, 2).join('.')
 
 /*
- * "Ana ekrana ekle" önerisi: uygulama ana ekrandan açılmamışsa (standalone değil) gösterilir. Android / masaüstü Chrome'da tarayıcının kurulum penceresi (beforeinstallprompt) açılır; iOS Safari'de bu olay olmadığı için Paylaş → Ana Ekrana Ekle adımı yazılır. "Şimdi değil" ya da kurulum sonrası INSTALL_SNOOZE_DAYS gün gösterilmez (yalnızca bu cihaz). Sayfa açılır açılmaz değil, INSTALL_DELAY_MS sonra çıkar (ilk izlenimi bölmesin).
+ * "Ana ekrana ekle" önerisi: uygulama ana ekrandan açılmamışsa (standalone değil) gösterilir. Android / masaüstü Chrome'da tarayıcının kurulum penceresi (beforeinstallprompt) açılır; iOS Safari'de bu olay olmadığı için Paylaş => Ana Ekrana Ekle adımı yazılır. "Şimdi değil" ya da kurulum sonrası INSTALL_SNOOZE_DAYS gün gösterilmez (yalnızca bu cihaz). Sayfa açılır açılmaz değil, INSTALL_DELAY_MS sonra çıkar (ilk izlenimi bölmesin).
  */
 const INSTALL_SNOOZED_KEY = 'matchforecast.installSnoozedAt'
 export const INSTALL_SNOOZE_DAYS = 30
@@ -307,21 +328,25 @@ export const isStandalone = () =>
 
 /*
  * iPhone / iPad tarayıcısı: iOS sitelerin kurulum penceresini açmasına izin vermez (beforeinstallprompt yok), kart adımları yazar. Safari her sürümde ekler; Chrome, Edge, Firefox ve diğerleri iOS 16.4'ten beri Paylaş menüsünden ekleyebilir, daha eski iOS'ta onlarda öneri gösterilmez (null). iPad masaüstü kimliği gönderir ("Macintosh" + dokunmatik).
- * 'chrome': Paylaş simgesi adres çubuğunda; 'menu': Edge, Firefox ve diğerleri (menü → Paylaş).
+ * 'chrome': Paylaş simgesi adres çubuğunda; 'menu': Edge, Firefox ve diğerleri (menü => Paylaş).
  */
 export type IosBrowser = 'safari' | 'chrome' | 'menu'
 
 export function iosBrowser(ua = globalThis.navigator?.userAgent ?? '', touchPoints = globalThis.navigator?.maxTouchPoints ?? 0): IosBrowser | null {
   const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && touchPoints > 1)
-  if (!ios) return null
+  if (!ios)
+    return null
 
-  if (/crios/i.test(ua)) return supportsThirdParty(ua) ? 'chrome' : null
-  if (/fxios|edgios|opios|opt\/|yabrowser|duckduckgo|gsa\//i.test(ua) || !/safari/i.test(ua)) return supportsThirdParty(ua) ? 'menu' : null
+  if (/crios/i.test(ua))
+    return supportsThirdParty(ua) ? 'chrome' : null
+
+  if (/fxios|edgios|opios|opt\/|yabrowser|duckduckgo|gsa\//i.test(ua) || !/safari/i.test(ua))
+    return supportsThirdParty(ua) ? 'menu' : null
 
   return 'safari'
 }
 
-// "OS 17_2" → 17.2 ≥ 16.4; sürüm okunamazsa (iPad masaüstü kimliği) destekli sayılır.
+// "OS 17_2" => 17.2 ≥ 16.4; sürüm okunamazsa (iPad masaüstü kimliği) destekli sayılır.
 function supportsThirdParty(ua: string): boolean {
   const m = /OS (\d+)_(\d+)/.exec(ua)
 
@@ -335,6 +360,7 @@ export const shownUserName = (me: { roles: readonly string[]; displayName?: stri
 export function installSnoozed(now = Date.now()): boolean {
   try {
     const at = Number(localStorage.getItem(INSTALL_SNOOZED_KEY) ?? 0)
+
     return at > 0 && now - at < INSTALL_SNOOZE_DAYS * 86_400_000
   } catch {
     return false
@@ -400,9 +426,12 @@ export function editCode(raw: string, caret: number, previous: string, digitsOnl
   const dropAt = (i: number) => { chars = chars.slice(0, i) + chars.slice(i + 1) }
 
   if (raw.length === previous.length - 1 && chars === codeValue(previous)) {
-    if (forward) dropAt(before)
-    else if (before > 0) dropAt(--before)
-  } else if (before < chars.length && chars.length > (/^\d*$/.test(chars) ? 6 : 8)) dropAt(before)
+    if (forward)
+      dropAt(before)
+    else if (before > 0)
+      dropAt(--before)
+  } else if (before < chars.length && chars.length > (/^\d*$/.test(chars) ? 6 : 8))
+    dropAt(before)
 
   const code = formatCode(chars, digitsOnly)
   const typed = codeValue(code).length
@@ -420,7 +449,7 @@ export const codeCaretStep = (caret: number, length: number, direction: -1 | 1):
   direction < 0 ? Math.max(0, caret - (caret % 2 === 1 ? 1 : 2)) : Math.min(length, caret - (caret % 2) + 2)
 
 /*
- * Kurtarma telefonu için ülke kodları (ISO bölge kodu → arama kodu). Ülke adı dile göre Intl.DisplayNames ile yazılır; Türkiye varsayılandır.
+ * Kurtarma telefonu için ülke kodları (ISO bölge kodu => arama kodu). Ülke adı dile göre Intl.DisplayNames ile yazılır; Türkiye varsayılandır.
  * Listede olmayan ülke için numara "+" ile ülke koduyla yazılabilir: o zaman seçili ülke kodu yok sayılır.
  */
 export const PHONE_COUNTRIES: { region: string; dial: string }[] = [
@@ -449,7 +478,7 @@ export function phoneCountryLabel(region: string, locale: string): string {
 
 /**
  * API'ye giden numara: "+" ya da "00" ile yazılmışsa olduğu gibi, değilse seçili ülkenin koduyla birleştirilir.
- * Yurt içi baştaki 0 atılır ("0532 123 45 67" + Türkiye → "+90 532 123 45 67"); boşsa boş metin.
+ * Yurt içi baştaki 0 atılır ("0532 123 45 67" + Türkiye => "+90 532 123 45 67"); boşsa boş metin.
  */
 export function phoneWithCountry(region: string, number: string): string {
   const text = number.trim()
@@ -461,7 +490,7 @@ export function phoneWithCountry(region: string, number: string): string {
   return `+${dial} ${text.replace(/^[\s(]*0+/, '')}`
 }
 
-/** "aşırı soğuk, sert rüzgâr" → "Aşırı Soğuk, Sert Rüzgâr" (uyarı rozetinde başlık yazımı; Türkçede i → İ). */
+/** "aşırı soğuk, sert rüzgâr" => "Aşırı Soğuk, Sert Rüzgâr" (uyarı rozetinde başlık yazımı; Türkçede i => İ). */
 export const titleCase = (text: string, locale: string) =>
   text.replace(/(^|[\s,(])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase(locale))
 
@@ -469,7 +498,10 @@ export const titleCase = (text: string, locale: string) =>
  * Gerçekleşme − ortalama güven (puan, bir ondalık); negatif = model fazla iddialı. 5 puandan büyük farklar renklenir (acc-neg / acc-pos). Değerlerden biri yoksa null. Ana sayfadaki "Ortalamalar" tablosu ve yönetimdeki kalibrasyon için.
  */
 export function confidenceGap(hitRate: number | null, confidence: number | null): { gap: number; cls: '' | 'acc-neg' | 'acc-pos' } | null {
-  if (hitRate === null || confidence === null) return null
+  if (hitRate === null || confidence === null)
+    return null
+
   const gap = Math.round((hitRate - confidence) * 10) / 10
+
   return { gap, cls: Math.abs(gap) < 5 ? '' : gap < 0 ? 'acc-neg' : 'acc-pos' }
 }

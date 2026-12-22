@@ -17,7 +17,7 @@ public static class DailyForecastSchedule
 
     public static string JobId(TimeOnly time) => $"{JobIdPrefix}-{time.ToString("HHmm", CultureInfo.InvariantCulture)}";
 
-    // Saat (İstanbul) → her gün o saatte çalışan cron ("15 0 * * *" = 00:15).
+    // Saat (İstanbul) => her gün o saatte çalışan cron ("15 0 * * *" = 00:15).
     public static string DailyCron(TimeOnly time) => $"{time.Minute} {time.Hour} * * *";
 
     // "dakika saat * * *" biçimindeki cron'un saati; başka biçimdeyse (ör. günde birkaç kez, haftanın bir günü) null.
@@ -36,7 +36,7 @@ public static class DailyForecastSchedule
     public static bool TryParseTime(string? value, out TimeOnly time) =>
         TimeOnly.TryParseExact(value?.Trim(), new[] { "HH:mm", "H:mm" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
 
-    // "00:15, 12:15" → sıralı, tekrarsız saat listesi; geçersiz parçalar atlanır.
+    // "00:15, 12:15" => sıralı, tekrarsız saat listesi; geçersiz parçalar atlanır.
     public static IReadOnlyList<TimeOnly> ParseTimes(string? csv) =>
         (csv ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(s => TryParseTime(s, out var t) ? t : (TimeOnly?)null)

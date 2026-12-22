@@ -41,8 +41,10 @@ export default function PermissionDialog({ permission, roleNames, onChanged, onD
     const common = { name: name.trim(), nameEn: nameEn.trim(), description: description.trim() || null }
     if (!permission) {
       info.run(async () => { await createPermission({ key: key.trim(), ...common }); await onDone() })
+
       return
     }
+
     // Sistem yetkisinde anahtar gönderilmez (null = değişmez)
     const body = { key: permission.isSystem ? null : key.trim(), ...common }
     info.run(async () => { await updatePermission(permission.id, body); await onChanged() }, t('admin.saved'))

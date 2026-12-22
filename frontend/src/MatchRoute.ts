@@ -10,16 +10,22 @@ export const matchHash = (id: number) => `#match/${id}`
  * Ctrl / Cmd / Shift / Alt ile ya da orta tuşla tıklamada false: tarayıcı yeni sekme / pencere açar. Sağ tık menüsündeki "yeni sekmede aç" da bağlantı olduğu için çalışır.
  */
 export const isPlainClick = (e: { button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void }): boolean => {
-  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return false
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+    return false
+
   e.preventDefault()
+
   return true
 }
 
-// "#match/1557485" → 1557485; başka her şey (boş, #admin, bozuk sayı) → null
+// "#match/1557485" => 1557485; başka her şey (boş, #admin, bozuk sayı) => null
 export const parseMatchHash = (hash: string): number | null => {
   const m = /^#match\/(\d{1,10})$/.exec(hash)
-  if (!m) return null
+  if (!m)
+    return null
+
   const id = Number(m[1])
+
   return id > 0 && id <= 2_147_483_647 ? id : null
 }
 
@@ -36,6 +42,7 @@ export const istanbulDate = (d: Date) => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
     .formatToParts(d)
   const get = (type: string) => parts.find(p => p.type === type)?.value ?? ''
+
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
@@ -49,23 +56,31 @@ export const MATCH_DAYS_BACK = 1
 export const addDays = (iso: string, days: number) => {
   const d = new Date(`${iso}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
+
   return d.toISOString().slice(0, 10)
 }
 
 export const selectableRange = () => {
   const today = istanbulDate(new Date())
+
   return { min: addDays(today, -MATCH_DAYS_BACK), max: addDays(today, MATCH_DAYS_AHEAD) }
 }
 
 export const isSelectableDate = (iso: string, anyDate: boolean) => {
-  if (anyDate) return true
+  if (anyDate)
+    return true
+
   const { min, max } = selectableRange()
+
   return iso >= min && iso <= max
 }
 
 // Aralık dışındaki tarihi en yakın seçilebilir güne çeker (yetkisi olana dokunmaz).
 export const clampMatchDate = (iso: string, anyDate: boolean) => {
-  if (anyDate) return iso
+  if (anyDate)
+    return iso
+
   const { min, max } = selectableRange()
+
   return iso < min ? min : iso > max ? max : iso
 }

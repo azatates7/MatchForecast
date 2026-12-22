@@ -30,26 +30,31 @@ export const ADMIN_TABS: readonly AdminTabDef[] = [
   { id: 'security', permission: null, label: 'admin.tab.security' }
 ]
 
-// Maç bilgileri: "1635637", "#match/1635637" ya da tam bağlantı (…/#match/1635637) → 1635637; başka her şey → null.
+// Maç bilgileri: "1635637", "#match/1635637" ya da tam bağlantı (…/#match/1635637) => 1635637; başka her şey => null.
 export const parseFixtureId = (input: string): number | null => {
   const match = /^\s*(?:\S*#match\/)?(\d{1,10})\s*$/.exec(input)
   const id = match ? Number(match[1]) : NaN
+
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
 export const adminHash = (tab?: AdminTab) => (tab ? `#admin/${tab}` : '#admin')
 
-// "#admin" → sekme yok (ilk görünen sekme açılır); "#admin/roles" → roles; başka bir şey → yönetim görünümü değil.
+// "#admin" => sekme yok (ilk görünen sekme açılır); "#admin/roles" => roles; başka bir şey => yönetim görünümü değil.
 export const parseAdminHash = (hash: string): { admin: boolean; tab: AdminTab | null } => {
   const match = /^#admin(?:\/([a-z]+))?$/.exec(hash)
-  if (!match) return { admin: false, tab: null }
+  if (!match)
+    return { admin: false, tab: null }
+
   const tab = ADMIN_TABS.find(x => x.id === match[1])?.id ?? null
+
   return { admin: true, tab }
 }
 
 // Yetkili olduğu en az bir sekme varsa panel açılır; yetki istemeyen sekmeler (Güvenlik) o zaman eklenir.
 export const visibleAdminTabs = (me: MeResponse | null) => {
   const permitted = ADMIN_TABS.filter(x => x.permission !== null && hasPermission(me, x.permission))
+
   return permitted.length === 0 ? [] : ADMIN_TABS.filter(x => x.permission === null || permitted.includes(x))
 }
 

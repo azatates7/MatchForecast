@@ -159,7 +159,7 @@ public final class ApiFootballModels {
     }
 
     /**
-     * "Halil Umut Meler, Turkey" → "Halil Umut Meler"; atama açıklanmadıysa null.
+     * "Halil Umut Meler, Turkey" => "Halil Umut Meler"; atama açıklanmadıysa null.
      *
      * @param referee API-Football hakem alanı
      * @return Hakem adı
@@ -169,7 +169,7 @@ public final class ApiFootballModels {
     }
 
     /**
-     * "Halil Umut Meler, Turkey" → "tr"; ülke eki yoksa ya da tanınmıyorsa null.
+     * "Halil Umut Meler, Turkey" => "tr"; ülke eki yoksa ya da tanınmıyorsa null.
      *
      * @param referee API-Football hakem alanı
      * @return Bayrak kodu

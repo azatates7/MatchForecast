@@ -26,6 +26,7 @@ function SearchMonth({ month }: { month: AiUsageSearchMonth }) {
   const num = (n: number) => n.toLocaleString(locale)
   const level = month.limit <= 0 ? 'ok' : month.used >= month.limit ? 'full' : month.used >= month.limit * 0.9 ? 'near' : 'ok'
   const percent = month.limit > 0 ? Math.min(100, Math.round((month.used / month.limit) * 100)) : 0
+
   return (
     <div className={`usage-quota${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
       <div className="usage-quota-head"><span>{t('admin.usage.quota.google')}</span><b>{month.limit > 0 ? `${num(month.used)} / ${num(month.limit)}` : num(month.used)}</b></div>
@@ -41,12 +42,15 @@ function SearchMonth({ month }: { month: AiUsageSearchMonth }) {
  */
 function ApiFootballQuotaLine({ quota }: { quota: ApiFootballQuota | null }) {
   const { t, locale } = useI18n()
-  if (!quota) return <div className="usage-quota"><p>{t('admin.usage.apiFootballNone')}</p></div>
+  if (!quota)
+    return <div className="usage-quota"><p>{t('admin.usage.apiFootballNone')}</p></div>
+
   const num = (n: number) => n.toLocaleString(locale)
   const time = new Date(quota.updatedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   const level = quota.remaining <= 0 ? 'full' : quota.remaining * 100 <= quota.limit * 20 ? 'near' : 'ok'
   const used = Math.max(0, quota.limit - quota.remaining)
   const percent = quota.limit > 0 ? Math.min(100, Math.round((used / quota.limit) * 100)) : 0
+
   return (
     <div className={`usage-quota${level === 'ok' ? '' : ` is-${level}`}`} role={level === 'ok' ? undefined : 'status'}>
       <div className="usage-quota-head"><span>{t('admin.usage.quota.apiFootball')}</span><b>{num(used)} / {num(quota.limit)}</b></div>
@@ -66,6 +70,7 @@ function ApiFootballRequestsSection({ data }: { data: ApiFootballRequests }) {
   const ms = (n: number) => `${num(n)} ms`
   const date = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale)
   const time = (iso: string) => new Date(iso).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
   return (
     <section className="usage-af">
       <h3 className="section-title">{t('admin.usage.af.title')}</h3>
@@ -163,6 +168,7 @@ function RunsTable({ runs }: { runs: AiUsageRun[] }) {
   const num = (n: number) => n.toLocaleString(locale)
   const usd = (n: number) => {
     const digits = n === 0 ? 2 : 4
+
     return n.toLocaleString(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits })
   }
   const day = (d: Date) => d.toLocaleDateString(locale)
@@ -171,15 +177,22 @@ function RunsTable({ runs }: { runs: AiUsageRun[] }) {
   const range = (r: AiUsageRun) => {
     const start = new Date(r.start)
     const end = new Date(r.end)
-    if (r.calls === 1) return `${day(start)} ${clock(start)}`
+    if (r.calls === 1)
+      return `${day(start)} ${clock(start)}`
+
     return day(start) === day(end) ? `${day(start)} ${clock(start)} – ${clock(end)}` : `${day(start)} ${clock(start)} – ${day(end)} ${clock(end)}`
   }
   const duration = (ms: number) => {
     const total = Math.round(ms / 1000)
-    if (total >= 3600) return t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
-    if (total >= 60) return t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 })
+    if (total >= 3600)
+      return t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
+
+    if (total >= 60)
+      return t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 })
+
     return t('admin.usage.dur.s', { s: total })
   }
+
   return (
     <section className="usage-runs">
       <h3 className="section-title">{t('admin.usage.runs.title')}</h3>
@@ -262,6 +275,7 @@ export default function UsageTab() {
   // Küçük tutarlar ($0,0012 gibi) yuvarlanıp 0 görünmesin diye sabit 4 ondalık (kolon hizalı kalır); 0 ise $0,00.
   const usd = (n: number) => {
     const digits = n === 0 ? 2 : 4
+
     return n.toLocaleString(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits })
   }
   const date = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale)

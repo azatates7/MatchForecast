@@ -65,6 +65,7 @@ function ResultBar({ title, prefix, home, draw, away }: { title: string; prefix:
     { key: 'X', name: t('outcome.draw'), value: draw, className: 'seg-draw' },
     { key: '2', name: t('outcome.away'), value: away, className: 'seg-away' },
   ]
+
   return (
     <div className="result">
       <p className="result-title">{title}</p>
@@ -90,6 +91,7 @@ function ResultBar({ title, prefix, home, draw, away }: { title: string; prefix:
 // "1-1 %13 · 1-0 %11 · 2-0 %10"
 function LikelyScores({ title, scores }: { title: string; scores: ScoreChance[] }) {
   const { t, pct } = useI18n()
+
   return (
     <p className="likely" title={t('outcome.likelyHint')}>
       <span className="likely-key">{title}</span>
@@ -112,16 +114,21 @@ function SecondHalf({ match, forecast, onUpdate }: { match: MatchSummary; foreca
   const status = match.status
 
   if (!sh) {
-    if (status === '1H') return <p className="prematch-note">{t('secondHalf.opensAtHalfTime')}</p>
-    if (status !== 'HT') return ['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'].includes(status)
+    if (status === '1H')
+      return <p className="prematch-note">{t('secondHalf.opensAtHalfTime')}</p>
+
+    if (status !== 'HT')
+      return ['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'].includes(status)
       ? <p className="prematch-note">{t('secondHalf.onlyAtHalfTime')}</p>
       : null
+
     const create = () => {
       setState({ loading: true })
       createSecondHalf(match.id)
         .then(f => { setState({ loading: false }); onUpdate?.(f) })
         .catch((e: Error) => setState({ loading: false, error: e.message }))
     }
+
     return (
       <section className="second-half">
         <h3 className="section-title">{t('secondHalf.title')}</h3>
@@ -134,6 +141,7 @@ function SecondHalf({ match, forecast, onUpdate }: { match: MatchSummary; foreca
   }
 
   const time = new Date(sh.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+
   return <SecondHalfCard match={match} sh={sh} time={time} />
 }
 
@@ -142,6 +150,7 @@ function SecondHalfCard({ match, sh, time }: { match: MatchSummary; sh: SecondHa
   const num = (n: number, digits = 1) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const line = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const summary = loc(sh.summary)
+
   return (
     <section className="second-half outcomes">
       <h3 className="section-title">{t('secondHalf.title')}</h3>
@@ -196,14 +205,17 @@ function FirstHalfStats({ home, away }: { home: TeamMatchStats; away: TeamMatchS
   const xg = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const rows: [string, string][] = []
   const add = (key: Parameters<typeof t>[0], h: number | null, a: number | null, f: (n: number) => string = String) => {
-    if (h != null && a != null) rows.push([t(key), `${f(h)}-${f(a)}`])
+    if (h != null && a != null)
+      rows.push([t(key), `${f(h)}-${f(a)}`])
   }
   add('secondHalf.stat.shots', home.shots, away.shots)
   add('secondHalf.stat.onTarget', home.shotsOnTarget, away.shotsOnTarget)
   add('secondHalf.stat.possession', home.possession, away.possession, n => `%${n}`)
   add('secondHalf.stat.corners', home.corners, away.corners)
   add('secondHalf.stat.xg', home.expectedGoals, away.expectedGoals, xg)
-  if (rows.length === 0) return null
+  if (rows.length === 0)
+    return null
+
   return (
     <p className="likely sh-stats">
       <span className="likely-key">{t('secondHalf.firstHalf')}</span>
@@ -217,6 +229,7 @@ function YesNo({ yes, yesLabel, noLabel }: { yes: number; yesLabel: string; noLa
   const { pct } = useI18n()
   const yesText = `${yesLabel} ${pct(yes)}`
   const noText = `${noLabel} ${pct(100 - yes)}`
+
   return yes >= 50
     ? <><strong>{yesText}</strong> · {noText}</>
     : <>{yesText} · <strong>{noText}</strong></>
@@ -294,6 +307,7 @@ function Market({ m, officialLineups }: { m: MarketComparison; officialLineups: 
   // Oran hareketi yalnızca resmi 11 açıklandıktan (tahmin yenilendikten) sonra, ilk orandan değişen satırlar için gösterilir.
   const moves = officialLineups ? m.movement ?? [] : []
   const move = (key: string) => moves.find(x => x.key === key)
+
   return (
     <section className="market">
       <h3 className="section-title">
@@ -328,7 +342,7 @@ function Market({ m, officialLineups }: { m: MarketComparison; officialLineups: 
                 <td className="num">{odd(l.averageOdd)}</td>
                 {moves.length > 0 && (
                   <td className={`num odds-move${move(l.key) ? (move(l.key)!.to < move(l.key)!.from ? ' is-down' : ' is-up') : ''}`}>
-                    {move(l.key) ? `${odd(move(l.key)!.from)} → ${odd(move(l.key)!.to)} ${move(l.key)!.to < move(l.key)!.from ? '▼' : '▲'}` : '–'}
+                    {move(l.key) ? `${odd(move(l.key)!.from)} => ${odd(move(l.key)!.to)} ${move(l.key)!.to < move(l.key)!.from ? '▼' : '▲'}` : '–'}
                   </td>
                 )}
                 <td className="num"><strong>{pct(l.blended)}</strong></td>
@@ -348,7 +362,9 @@ function Market({ m, officialLineups }: { m: MarketComparison; officialLineups: 
 function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceReport }) {
   const { t, locale, pct } = useI18n()
   const teams = teamContexts(report, match)
-  if (teams.length === 0) return null
+  if (teams.length === 0)
+    return null
+
   const home = teams.find(c => c.home)
   const away = teams.find(c => !c.home)
   const rows = contextRows(home, away, t, locale)
@@ -416,10 +432,12 @@ function MatchContext({ match, report }: { match: MatchSummary; report: AbsenceR
  */
 function FormBadges({ c }: { c: TeamContext }) {
   const { t, locale } = useI18n()
+
   return (
     <span className="form-results">
       {c.form.map((r, i) => {
         const tip = formTip(r, c.recent[i], t, locale)
+
         return <span key={i} className={`form-result is-${r}`} data-tip={tip} aria-label={tip} tabIndex={0}>{t(FORM_LABEL[r])}</span>
       })}
     </span>
@@ -433,6 +451,7 @@ function Referee({ referee, country, matchId }: { referee: RefereeInfo; country?
   const stats = refereeStats(referee)
   const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
   const style = referee.style ? loc(referee.style) : ''
+
   return (
     <section className="referee" data-section="referee">
       <h3 className="section-title">{t('referee.title')}</h3>
@@ -616,6 +635,7 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
 
     return next !== null
   })
+
   return (
     <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
@@ -695,6 +715,7 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
 function PlayerPhoto({ name, playerId, initials, photo }: { name: string; playerId: number | null; initials: string; photo: string | null }) {
   const { t, locale } = useI18n()
   const label = t('links.transfermarkt', { name })
+
   return (
     <a className="tm-link" href={transfermarktUrl('player', playerId, name, locale)} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}>
       <span className="absence-photo" aria-hidden="true">
@@ -708,6 +729,7 @@ function PlayerPhoto({ name, playerId, initials, photo }: { name: string; player
 // Sabit başlıktaki küçük logo: baş harfler, üstünde logo (yüklenemezse gizlenir).
 function StickyLogo({ name, teamId }: { name: string; teamId?: number | null }) {
   const logo = teamLogo(teamId)
+
   return (
     <span className="fixture-sticky-logo">
       {playerInitials(name)}
@@ -726,6 +748,7 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
 }) {
   const { t, locale } = useI18n()
   const logo = teamLogo(teamId)
+
   return (
     <span className="fixture-side">
       {/* Logo tıklanınca kulübün Transfermarkt sayfası (yeni sekme) */}
@@ -758,7 +781,9 @@ function PeriodBox({ f }: { f: ForecastResult }) {
   const { t, pct } = useI18n()
   const periods = periodSummaries(f)
   const label = (o: 'home' | 'draw' | 'away') => (o === 'home' ? f.match.homeTeam : o === 'away' ? f.match.awayTeam : t('outcome.draw'))
-  if (periods.length === 0) return null
+  if (periods.length === 0)
+    return null
+
   return (
     <div className="highlight-periods">
       {periods.map(p => (
@@ -785,8 +810,10 @@ function useAccuracySummary(): AccuracySummary | null {
     let cancelled = false
     accuracyRequest ??= getAccuracySummary().catch(() => null)
     accuracyRequest.then(s => { if (!cancelled) setSummary(s) })
+
     return () => { cancelled = true }
   }, [])
+
   return summary
 }
 
@@ -796,7 +823,8 @@ function useAccuracySummary(): AccuracySummary | null {
 function ForecastChange({ f }: { f: ForecastResult }) {
   const { t, pct } = useI18n()
   const card = forecastChangeCard(f, t, pct)
-  if (!card) return <p className="forecast-unchanged">{forecastChangeText(f, t, pct)}</p>
+  if (!card)
+    return <p className="forecast-unchanged">{forecastChangeText(f, t, pct)}</p>
 
   return (
     <section className="forecast-change" aria-label={forecastChangeText(f, t, pct) ?? undefined}>
@@ -813,7 +841,7 @@ function ForecastChange({ f }: { f: ForecastResult }) {
       <ul className="change-shifts">
         {card.shifts.map(s => (
           <li key={s.key}>
-            <b>{s.label}</b> {s.before} → {s.after}
+            <b>{s.label}</b> {s.before} {'=>'} {s.after}
             {s.delta !== 0 && <span className={s.delta > 0 ? 'is-up' : 'is-down'}>{s.delta > 0 ? '▲' : '▼'} {Math.abs(s.delta)}</span>}
           </li>
         ))}
@@ -831,7 +859,9 @@ function Highlight({ f }: { f: ForecastResult }) {
   const score = shareScore(f)
   const favorite = reasonsFavorite(f).team
   const reasonsTitle = favorite ? t('reasons.titleTeam', { team: favorite }) : t('reasons.titleDraw')
-  if (!top && reasons.length === 0 && !doubts) return null
+  if (!top && reasons.length === 0 && !doubts)
+    return null
+
   return (
     <section className={`highlight${top && (reasons.length > 0 || doubts) ? '' : ' is-single'}`} data-section="highlight">
       <div className="highlight-head">
@@ -954,13 +984,16 @@ function ShareButton({ f }: { f: ForecastResult }) {
     const text = shareText(f, t, locale)
     if (navigator.share) {
       navigator.share({ title: teams, text, url }).catch(() => undefined) // Kullanıcı kapattıysa sessiz
+
       return
     }
+
     navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     }, () => undefined)
   }
+
   return (
     <button type="button" className="share-btn" onClick={share} title={t('share.shareTitle')}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -978,9 +1011,11 @@ function ForecastLoading() {
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
     const timer = window.setInterval(() => setElapsed(Date.now() - start), 1000)
+
     return () => window.clearInterval(timer)
   }, [start])
   const active = loadingStepIndex(elapsed)
+
   return (
     <section className="loading-card" aria-busy="true">
       <h3 className="section-title">{t('loading.title')}</h3>
@@ -1016,16 +1051,22 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const hasMatch = !!match
   useEffect(() => {
     const el = headRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
+    if (!el || typeof IntersectionObserver === 'undefined')
+      return
+
     const io = new IntersectionObserver(([e]) => setStuck(e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [0, 1] })
     io.observe(el)
+
     return () => { io.disconnect(); setStuck(false) }
   }, [hasMatch, coachMatchId])
   const started = !!match && match.status !== 'NS' && match.status !== 'TBD'
   useEffect(() => {
-    if (coachMatchId === undefined) return
+    if (coachMatchId === undefined)
+      return
+
     let cancelled = false
     getMatchCoaches(coachMatchId).then(c => { if (!cancelled) setCoaches(c ?? null) }).catch(() => { /* tahmindeki ad kalır */ })
+
     return () => { cancelled = true; setCoaches(null) }
   }, [coachMatchId, started])
 
@@ -1072,7 +1113,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const weather = forecast?.weather ?? null
   const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
   const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
-  // Başlamamış maçta kalan süre ve resmi 11 aşaması (analiz → resmi 11 → başlangıç); resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
+  // Başlamamış maçta kalan süre ve resmi 11 aşaması (analiz => resmi 11 => başlangıç); resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
   const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t)
   const official = (forecast?.lineups ?? []).some(l => l.kind === 'Official')
   const countdown = untilKickoff

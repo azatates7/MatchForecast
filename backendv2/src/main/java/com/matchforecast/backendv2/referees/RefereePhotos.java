@@ -98,7 +98,7 @@ public class RefereePhotos {
 
     /**
      * @param description Wikidata açıklaması
-     * @return "Turkish football referee", "Türk futbol hakemi" → true; "footballer" → false
+     * @return "Turkish football referee", "Türk futbol hakemi" => true; "footballer" => false
      */
     static boolean isReferee(String description) {
         String lower = description.toLowerCase(Locale.ROOT);

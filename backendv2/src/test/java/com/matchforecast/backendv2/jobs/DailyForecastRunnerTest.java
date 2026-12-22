@@ -32,7 +32,7 @@ import org.springframework.http.HttpStatus;
  */
 class DailyForecastRunnerTest {
 
-    // İstanbul: 19 Aralık 23:45 → hedef gün 20 Aralık
+    // İstanbul: 19 Aralık 23:45 => hedef gün 20 Aralık
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-19T20:45:00Z"), ZoneOffset.UTC);
     private static final LocalDate DAY = LocalDate.of(2026, 12, 20);
 

@@ -24,8 +24,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Kaçan gece analizini açılışta telafi eder; v1'deki DailyForecastCatchUpService ile aynı kural.
- * Quartz bellekte çalıştığı için uygulama planlı saatte kapalıysa o çalışma hiç yapılmaz. Açılıştan 1 dakika sonra bir kez bakılır:
- * bugünün geçmiş son planlı saatinden beri çalışma yoksa iş force=false ile bir kez çalışır (hazır maçlar atlanır).
+ * Quartz bellekte çalıştığı için uygulama planlı saatte kapalıysa o çalışma hiç yapılmaz. Açılıştan 1 dakika sonra bir kez bakılır: bugünün geçmiş son planlı saatinden beri çalışma yoksa iş force=false ile bir kez çalışır (hazır maçlar atlanır).
  * İlk planlı saatten önce telafi yapılmaz: dünün kaçan çalışması bugünün maçlarını kapsamaz.
  */
 @Component

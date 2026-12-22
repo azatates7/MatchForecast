@@ -21,7 +21,7 @@ public sealed record AiMetric(double? Expected, string? Reasoning, string? Reaso
 
 /*
  * Doğrulanmış λ'lar ve bunlardan türetilen tüm olasılıklar. Result/BothTeamsScore/FirstHalf yuvarlanmamış değerlerdir; tahmin seçimi bunlarla yapılır, ekranda gösterilen yüzdeler Outcomes ve Stats içindedir.
- * Distributions: her metriğin dağılımı (üst/alt ve aralık bunlardan hesaplanır): ev/deplasman gol → Poisson, toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu, korner/sarı kart → negatif binom, kırmızı kart ve penaltı → Poisson.
+ * Distributions: her metriğin dağılımı (üst/alt ve aralık bunlardan hesaplanır): ev/deplasman gol => Poisson, toplam, ilk yarı ve ikinci yarı gol => Dixon-Coles skor tablosu, korner/sarı kart => negatif binom, kırmızı kart ve penaltı => Poisson.
  */
 public sealed record MatchProjection(
     IReadOnlyDictionary<StatMetric, double> Lambdas,

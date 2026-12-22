@@ -3,7 +3,7 @@ import type { WritableSignal } from '@angular/core';
 /*
  * Yönetim sekmelerinin ortak işlem durumu (Kullanıcılar, Roller, Gruplar, Yetkiler).
  * React karşılığı: frontend/src/components/admin/adminUi.tsx (useAction / ActionStatus).
- * Şablonlarda durum satırı: error → .note-error.admin-status, info → .auth-info.admin-status.
+ * Şablonlarda durum satırı: error => .note-error.admin-status, info => .auth-info.admin-status.
  */
 export interface ActionState { busy: boolean; error?: string; info?: string }
 

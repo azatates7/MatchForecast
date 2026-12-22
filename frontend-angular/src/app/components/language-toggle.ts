@@ -53,7 +53,8 @@ export class LanguageToggle {
   protected readonly open = signal(false);
 
   protected onPointer(event: Event) {
-    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.open.set(false);
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node))
+      this.open.set(false);
   }
 
   protected choose(lang: Lang) {

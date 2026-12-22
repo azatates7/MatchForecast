@@ -18,6 +18,7 @@ Yazım kurallarının hepsi tek betiktedir: `scripts/code-style.py` (Java, .NET,
 
 - Uyarı olan kurallarda eski kod henüz çevrilmemiştir; betik sayısını yazar ama hata vermez.
 - `--apply` tek başına yalnızca zorunlu kuralları düzeltir. Uyarı olan bir kuralı uygulamak için adı yazılmalıdır: `--rule arrow --apply`.
+- `--all --apply` zorunlu ve uyarı olan bütün kuralları tek komutla düzeltir; önce `--all --diff` ile bakılır, sonra derleyip testler çalıştırılır.
 - `--lang java|net|react|angular|python|other` ve yol vererek daraltılır; `--diff` dosyaya dokunmadan gösterir, `--list` uyarı olan dosyaları listeler.
 - Bir dilin eski kodu çevrilince betikteki `ENFORCED` tablosuna eklenir.
 
@@ -49,8 +50,8 @@ düzeltme: `--rule arrow --apply` (istenirse yalnızca verilen yollar).
 
 ```csharp
 /// <summary>
-/// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) korunur.
-/// Invariant: Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın.
+/// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" => "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) korunur.
+/// Invariant: Türkçe kuralla "TIVIBU" => "tıvıbu" olmasın.
 /// </summary>
 /// <param name="name">Kanal adı</param>
 /// <returns>Biçimlenmiş kanal adı</returns>
@@ -88,7 +89,7 @@ virgül ya da noktalı virgülle bitip alt satır küçük harfle başlıyorsa a
 ``` Tırnakla başlayan
 satır, üst satır cümlenin ortasında bittiyse devam sayılır ("... yalnızca formu taşıyan" + `"bilgi alınamadı" raporu ...`).
 
-**İlk harf büyük:** yorumun ilk karakteri harfse büyük harftir (Türkçe kuralıyla `i` → `İ`, `ı` → `I`); tam satır yorumlarda,
+**İlk harf büyük:** yorumun ilk karakteri harfse büyük harftir (Türkçe kuralıyla `i` => `İ`, `ı` => `I`); tam satır yorumlarda,
 `/* */` bloklarında, madde başından (`- `) sonra ve satır sonundaki yorumlarda (`return null; // Bilinmeyen harf`) aynı.
 Backend, frontend ve `scripts` / `.githooks` (`#` yorumları) için geçerlidir. Yorum bir kod adıyla başlıyorsa olduğu gibi kalır
 (`// cancellationToken iletilir`, `// onSwipe true dönerse`, `// null: bilinmiyor`); `code-style.py` ilk kelime aynı dosyanın
@@ -109,7 +110,7 @@ return null; // Bilinmeyen harf, sonuçlara güvenilmez
 /// </summary>
 /// <remarks>
 /// - Maç gününe Absences:PreliminaryDaysAhead günden fazla varsa arama yapılmaz ("Pending").
-/// - Fail-open: kapalı, anahtar yok, kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
+/// - Fail-open: kapalı, anahtar yok, kota veya geçersiz cevap => "Unavailable"; tahmin akışı durmaz.
 /// </remarks>
 public sealed class GeminiAbsenceResearcher(...)
 ```
@@ -166,7 +167,7 @@ public sealed class GeminiAbsenceResearcher(...)
 ## Backend
 
 - **Saat:** `DateTime.Now` / `DateTimeOffset.UtcNow` yerine DI'daki `TimeProvider`: `clock.GetLocalNow()`, `clock.GetUtcNow()`,
-  gün hesabında `clock.GetIstanbulToday()`. Bilerek sistem saatinde kalanlar `docs/architecture.md` → Saat.
+  gün hesabında `clock.GetIstanbulToday()`. Bilerek sistem saatinde kalanlar `docs/architecture.md` => Saat.
 - **İptal:** her async metot `CancellationToken` alır ve alt çağrılara iletir. Yarıda kalmaması gereken kayıt yazımında bilerek
   `CancellationToken.None` kullanılır ve nedeni yorumda yazılır.
 - **Fail-open:** dış servis hatası (Gemini, API-Football, Redis, SMTP, push) ana akışı durdurmaz; Warning loglanır, boş /

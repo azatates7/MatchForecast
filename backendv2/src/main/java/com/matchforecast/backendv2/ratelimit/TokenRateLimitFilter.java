@@ -102,7 +102,7 @@ public class TokenRateLimitFilter extends OncePerRequestFilter {
 
     /**
      * İstemci IP'si; v1'deki ClientIp ile aynı kural.
-     * Cloudflare → cloudflared → nginx → API zincirinde bağlantı adresi cloudflared container'ıdır ve herkes için aynıdır; gerçek IP CF-Connecting-IP başlığındadır.
+     * Cloudflare => cloudflared => nginx => API zincirinde bağlantı adresi cloudflared container'ıdır ve herkes için aynıdır; gerçek IP CF-Connecting-IP başlığındadır.
      *
      * @param request İstek
      * @return IP

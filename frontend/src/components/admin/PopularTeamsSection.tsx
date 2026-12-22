@@ -5,7 +5,7 @@ import type { PopularTeam } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
 /*
- * Zamanlanmış işler → Popüler takımlar (popular_teams). Bu takımların maçları gece analizine her zaman alınır.
+ * Zamanlanmış işler => Popüler takımlar (popular_teams). Bu takımların maçları gece analizine her zaman alınır.
  * Takım API-Football numarası + adla eklenir; numara admin maç listesinde takım adının yanında görünür (#541).
  * × ile listeden çıkarılır. Asıl yetki kontrolü API'dedir (jobs.manage). Angular karşılığı: admin-popular-teams.ts
  */
@@ -33,7 +33,9 @@ export default function PopularTeamsSection() {
     const id = Number(teamId)
     const trimmed = name.trim()
     action.run(async () => {
-      if (!Number.isInteger(id) || id <= 0 || !trimmed) throw new Error(t('jobs.teamInvalid'))
+      if (!Number.isInteger(id) || id <= 0 || !trimmed)
+        throw new Error(t('jobs.teamInvalid'))
+
       await addPopularTeam(id, trimmed)
       setTeamId('')
       setName('')

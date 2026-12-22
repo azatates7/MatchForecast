@@ -308,10 +308,10 @@ public class ApiFootballClient {
 
     /**
      * "errors" alanını kullanıcı hatasına çevirir; v1'deki KnownError ile aynı kurallar.
-     * - plan: plan bu tarihi vermiyor → 400.
-     * - requests: günlük kota doldu → 429.
-     * - rateLimit: dakikalık sınır aşıldı → 429.
-     * - diğerleri (hatalı anahtar vb.) → 502.
+     * - plan: plan bu tarihi vermiyor => 400.
+     * - requests: günlük kota doldu => 429.
+     * - rateLimit: dakikalık sınır aşıldı => 429.
+     * - Diğerleri (hatalı anahtar vb.) => 502.
      *
      * @param errors API-Football "errors" alanı (boş liste, nesne veya null)
      * @return Hata; yoksa null

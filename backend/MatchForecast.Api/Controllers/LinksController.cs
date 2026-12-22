@@ -43,7 +43,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
             .Where(x => x.Kind == kind && x.ApiFootballId == id)
             .Select(x => new { x.TransfermarktId, x.Name })
             .FirstOrDefaultAsync(cancellationToken);
-        // Adreste Transfermarkt'taki ad kullanılır ("Coventry" → "coventry-city"); kayıtta ad yoksa gelen ad.
+        // Adreste Transfermarkt'taki ad kullanılır ("Coventry" => "coventry-city"); kayıtta ad yoksa gelen ad.
         if (link is not null)
             return Redirect(TransfermarktLinks.ProfileUrl(kind, link.TransfermarktId, link.Name.Length > 0 ? link.Name : name, lang));
 
@@ -53,7 +53,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         return Redirect(TransfermarktLinks.SearchUrl(name, lang));
     }
 
-    // Önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" → "muenchen") denenir (TransfermarktLinks.NameKeys).
+    // Önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" => "muenchen") denenir (TransfermarktLinks.NameKeys).
     private async Task<(int TransfermarktId, string Name)?> FindTeamByNameAsync(string name, CancellationToken cancellationToken)
     {
         foreach (var key in TransfermarktLinks.NameKeys(name))

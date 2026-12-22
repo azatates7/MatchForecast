@@ -67,8 +67,11 @@ async function readJson<T>(res: Response): Promise<T> {
     const validation = problem?.errors ? Object.values(problem.errors as Record<string, string[]>).flat()[0] : undefined
     throw new ApiError(problem?.detail ?? validation ?? t('api.failed', { status: res.status }), res.status, problem)
   }
+
   // 204 No Content (PUT/DELETE) gövde içermez
-  if (res.status === 204) return undefined as T
+  if (res.status === 204)
+    return undefined as T
+
   return res.json() as Promise<T>
 }
 
@@ -78,8 +81,11 @@ const postJson = (url: string, body: unknown) =>
 // Token gelirse oturum açılır ve null döner; hesapta iki adımlı doğrulama açıksa challenge döner (kod completeTwoFactor ile).
 async function finishLogin(res: Response): Promise<TwoFactorChallenge | null> {
   const body = await readJson<TokenResponse | TwoFactorChallenge>(res)
-  if ('twoFactorRequired' in body && body.twoFactorRequired) return body
+  if ('twoFactorRequired' in body && body.twoFactorRequired)
+    return body
+
   saveSession(body as TokenResponse)
+
   return null
 }
 
@@ -103,6 +109,7 @@ export const getLoginShowcase = async (): Promise<LoginShowcase> =>
 // Kayıt iki adımlı: register e-postaya 6 haneli kod gönderir (hesap henüz açılmaz); verifyRegistration kod doğruysa hesabı açar ve doğrudan giriş yapılmış olur. Kod 3 dakika geçerlidir; aynı bilgilerle register yeniden çağrılırsa yeni kod gider.
 export async function register(userName: string, email: string, password: string, displayName: string): Promise<RegistrationPending> {
   const body = { userName, email, password, displayName: displayName || null }
+
   return readJson<RegistrationPending>(await postJson('/api/auth/register', body))
 }
 
@@ -122,7 +129,8 @@ export async function loginAsGuest(): Promise<void> {
 // E-posta kayıtlı olmasa da başarılı döner (hangi e-postaların kayıtlı olduğu anlaşılmasın).
 export async function forgotPassword(email: string): Promise<void> {
   const res = await postJson('/api/auth/forgot-password', { email })
-  if (!res.ok) await readJson(res)
+  if (!res.ok)
+    await readJson(res)
 }
 
 // SMS ile şifre kurtarma (yalnızca kurtarma telefonu doğrulanmış yöneticiler). 1. adım: bilgiler eşleşmese de aynı yanıt döner (hangi hesabın yönetici olduğu anlaşılmasın).
@@ -137,19 +145,22 @@ export async function verifyPhoneRecovery(email: string, code: string): Promise<
 
 export async function resetPassword(token: string, password: string): Promise<void> {
   const res = await postJson('/api/auth/reset-password', { token, password })
-  if (!res.ok) await readJson(res)
+  if (!res.ok)
+    await readJson(res)
 }
 
 // Sunucudaki refresh token iptal edilir; istek başarısız olsa bile yerel oturum kapanır.
 export async function logout(): Promise<void> {
   const refreshToken = readRefreshToken()
   clearSession()
-  if (refreshToken) await postJson('/api/auth/revoke', { refreshToken }).catch(() => undefined)
+  if (refreshToken)
+    await postJson('/api/auth/revoke', { refreshToken }).catch(() => undefined)
 }
 
 // Yetkiler değişince (ör. Admin 2FA'yı açtı) yeni token alınır; mevcut access token yetkileri eski haliyle taşır.
 export const renewSession = async (): Promise<boolean> => {
   accessToken = null
+
   return (await refreshAccessToken()) !== null
 }
 
@@ -157,18 +168,25 @@ function refreshAccessToken(): Promise<string | null> {
   if (!refreshing) {
     refreshing = (async () => {
       const refreshToken = readRefreshToken()
-      if (!refreshToken) return null
+      if (!refreshToken)
+        return null
+
       const res = await postJson('/api/auth/refresh', { refreshToken }).catch(() => null)
       if (!res?.ok) {
         // 401: refresh token geçersiz/süresi dolmuş -> oturum biter. Ağ hatasında oturum korunur, sonra tekrar denenir.
-        if (res?.status === 401) clearSession()
+        if (res?.status === 401)
+          clearSession()
+
         return null
       }
+
       const tokens = await res.json() as TokenResponse
       saveSession(tokens)
+
       return tokens.accessToken
     })().finally(() => { refreshing = null })
   }
+
   return refreshing
 }
 
@@ -190,17 +208,23 @@ const send = (url: string, token: string, method: string, body?: unknown) =>
 
 async function request<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   let token = accessToken ?? await refreshAccessToken()
-  if (!token) sessionExpired()
+  if (!token)
+    sessionExpired()
 
   let res = await send(url, token, method, body)
 
   if (res.status === 401) {
     // Access token süresi dolmuş: bir kez yenileyip tekrar dene. Başka bir istek zaten yenilediyse onu kullan.
-    if (accessToken === token) accessToken = null
+    if (accessToken === token)
+      accessToken = null
+
     token = accessToken ?? await refreshAccessToken()
-    if (!token) sessionExpired()
+    if (!token)
+      sessionExpired()
+
     res = await send(url, token, method, body)
-    if (res.status === 401) sessionExpired()
+    if (res.status === 401)
+      sessionExpired()
   }
 
   return readJson<T>(res)
@@ -243,35 +267,35 @@ export const getMatch = (id: number) =>
 export const getMatchEvents = (id: number) =>
   request<MatchEvent[]>(`/api/matches/${id}/events`)
 
-// Canlı / bitmiş maçın takım istatistikleri; bitmiş maçta herkese, canlıda yalnızca Admin (diğerlerine 403). Başlamamış maçta 204 → undefined.
+// Canlı / bitmiş maçın takım istatistikleri; bitmiş maçta herkese, canlıda yalnızca Admin (diğerlerine 403). Başlamamış maçta 204 => undefined.
 export const getMatchStatistics = (id: number) =>
   request<MatchStatistics | undefined>(`/api/matches/${id}/statistics`)
 
-// İki takımın maç öncesi son 5 maçı (API-Football); herkese açık (misafir yalnızca bugünün izinli maçlarında). Takım numarası yoksa 204 → undefined.
+// İki takımın maç öncesi son 5 maçı (API-Football); herkese açık (misafir yalnızca bugünün izinli maçlarında). Takım numarası yoksa 204 => undefined.
 export const getRecentForm = (id: number) =>
   request<MatchRecentForm | undefined>(`/api/matches/${id}/recent-form`)
 
-// Bitmiş maçta oyuncu puanları (herkese açık); maç bitmediyse ya da puan henüz yoksa 204 → undefined.
+// Bitmiş maçta oyuncu puanları (herkese açık); maç bitmediyse ya da puan henüz yoksa 204 => undefined.
 export const getMatchRatings = (id: number) =>
   request<MatchPlayerRatings | undefined>(`/api/matches/${id}/ratings`)
 
-// Hakemin bu sezonki maçlarının türe göre özeti (büyük maç, güçlü – zayıf, orta – zayıf ...). Hakem yoksa 204 → undefined.
+// Hakemin bu sezonki maçlarının türe göre özeti (büyük maç, güçlü – zayıf, orta – zayıf ...). Hakem yoksa 204 => undefined.
 export const getRefereeRecord = (id: number) =>
   request<RefereeRecord | undefined>(`/api/matches/${id}/referee-record`)
 
-// İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa API-Football kaydı. Bulunamazsa 204 → undefined.
+// İki takımın teknik direktörü (herkese açık; tahminden bağımsız): maça 90 dk kala ve sonrasında resmi 11'deki ad, yoksa API-Football kaydı. Bulunamazsa 204 => undefined.
 export const getMatchCoaches = (id: number) =>
   request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
-// Analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin; yalnızca Admin (accuracy.view). Kayıt yoksa 204 → undefined.
+// Analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin; yalnızca Admin (accuracy.view). Kayıt yoksa 204 => undefined.
 export const getSavedForecast = (id: number) =>
   request<ForecastResult | undefined>(`/api/matches/${id}/forecast/saved`)
 
-// Bitmiş maçta kayıtlı tahminin sonucu (seçenek seçenek tuttu / tutmadı); tahmin ya da skor yoksa 204 → undefined.
+// Bitmiş maçta kayıtlı tahminin sonucu (seçenek seçenek tuttu / tutmadı); tahmin ya da skor yoksa 204 => undefined.
 export const getMatchSettlement = (id: number) =>
   request<MatchSettlement | undefined>(`/api/matches/${id}/settlement`)
 
-// Maçın liginin puan durumu (herkese açık); lig usulü olmayan turnuvada ya da veri yoksa 204 → undefined.
+// Maçın liginin puan durumu (herkese açık); lig usulü olmayan turnuvada ya da veri yoksa 204 => undefined.
 export const getMatchStandings = (id: number) =>
   request<LeagueStandings | undefined>(`/api/matches/${id}/standings`)
 
@@ -329,7 +353,7 @@ export const getNotificationSettings = () =>
 export const saveNotificationSettings = (body: NotificationSettings) =>
   request<NotificationSettings>('/api/me/notification-settings', 'PUT', body)
 
-// Web Push: VAPID açık anahtarı (push kapalıysa 204 → undefined), tarayıcı aboneliğinin kaydı / silinmesi, deneme bildirimi.
+// Web Push: VAPID açık anahtarı (push kapalıysa 204 => undefined), tarayıcı aboneliğinin kaydı / silinmesi, deneme bildirimi.
 export const getPushPublicKey = () =>
   request<{ publicKey: string } | undefined>('/api/push/public-key')
 
@@ -418,7 +442,7 @@ export const saveMatchInfo = (fixtureId: number, broadcast: string) =>
   request<MatchInfo>(`/api/admin/match-info/${fixtureId}`, 'PUT', { broadcast })
 export const removeMatchInfo = (fixtureId: number) => request<void>(`/api/admin/match-info/${fixtureId}`, 'DELETE')
 
-// Kendi hesabının iki adımlı doğrulaması (yönetim paneli → Güvenlik).
+// Kendi hesabının iki adımlı doğrulaması (yönetim paneli => Güvenlik).
 export const getTwoFactor = () => request<TwoFactorStatus>('/api/me/2fa')
 export const setupTwoFactor = () => request<TwoFactorSetup>('/api/me/2fa/setup', 'POST')
 export const enableTwoFactor = (code: string) => request<TwoFactorRecoveryCodes>('/api/me/2fa/enable', 'POST', { code })
@@ -426,7 +450,7 @@ export const disableTwoFactor = (code: string) => request<void>('/api/me/2fa/dis
 export const regenerateRecoveryCodes = (code: string) =>
   request<TwoFactorRecoveryCodes>('/api/me/2fa/recovery-codes', 'POST', { code })
 
-// Yöneticinin kendi kurtarma telefonu (yönetim paneli → Güvenlik). Yönetici değilse 403. Numara SMS koduyla doğrulanınca kaydedilir; silme yok.
+// Yöneticinin kendi kurtarma telefonu (yönetim paneli => Güvenlik). Yönetici değilse 403. Numara SMS koduyla doğrulanınca kaydedilir; silme yok.
 export const getPhone = () => request<PhoneStatus>('/api/me/phone')
 export const startPhoneChange = (phone: string) => request<PhoneCodeSent>('/api/me/phone', 'POST', { phone })
 export const verifyPhoneChange = (code: string) => request<PhoneStatus>('/api/me/phone/verify', 'POST', { code })

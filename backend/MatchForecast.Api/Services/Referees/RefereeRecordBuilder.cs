@@ -13,7 +13,7 @@ namespace MatchForecast.Api.Services.Referees;
  * - Takım gücü TeamStrength'ten: ulusal ligde güçlü takım listesi ve küme düşme hattı, Avrupa kupalarında UEFA kulüp sıralaması (popüler lig kulübü maça göre yükseltilir, TeamStrength.AdjustPair), milli takımlarda FIFA sıralaması. Puan durumu güncel olduğu için eski maçlarda yaklaşıktır; gücü bilinmeyen takımın maçı yalnızca "tümü"nde sayılır.
  * - "Üst" takım seviyesi yüksek olan, aynı seviyede puan durumu / sıralamada yukarıdaki takımdır; kart ve penaltı dağılımı hakemin güçlü / zayıf takıma tutumunu gösterir.
  * - Ev sahibi / deplasman dağılımı (sonuç, sarı kart, penaltı) takım gücünden bağımsızdır; hakemin iç saha avantajına tutumunu gösterir.
- * - Hakemin bu sezon bu turnuvada MinFixtures'tan az maçı varsa önce ülkenin üst liginde bu sezon yönettiği maçlar (kupa / alt lig maçı: Türkiye Kupası → Süper Lig), hâlâ azsa önceki sezonun maçları eklenir; bilinen lig ve hakemde özet boş kalmasın. Başlıkta kullanılan ligler yazılır ("Ziraat Türkiye Kupası · Süper Lig").
+ * - Hakemin bu sezon bu turnuvada MinFixtures'tan az maçı varsa önce ülkenin üst liginde bu sezon yönettiği maçlar (kupa / alt lig maçı: Türkiye Kupası => Süper Lig), hâlâ azsa önceki sezonun maçları eklenir; bilinen lig ve hakemde özet boş kalmasın. Başlıkta kullanılan ligler yazılır ("Ziraat Türkiye Kupası · Süper Lig").
  * - Kart / penaltı olayları alınamazsa (kota, dakikalık sınır) özet yine sonuçlarla döner; kart sütunları boş kalır (fail-open). Önceki sezon da alınamazsa bu sezonla devam edilir.
  */
 public static class RefereeRecordBuilder
@@ -52,7 +52,7 @@ public static class RefereeRecordBuilder
         var fixtures = RefereeFixtures(await odds.GetSeasonFixturesAsync(league, season, cancellationToken), match, referee);
         var leagues = new List<string> { match.League };
 
-        // Kupa / alt lig maçında hakemin bu turnuvadaki maçı azdır: ülkenin üst liginde bu sezon yönettiği maçlar eklenir (ör. Türkiye Kupası → Süper Lig).
+        // Kupa / alt lig maçında hakemin bu turnuvadaki maçı azdır: ülkenin üst liginde bu sezon yönettiği maçlar eklenir (ör. Türkiye Kupası => Süper Lig).
         if (fixtures.Count < MinFixtures && TopLeagues.TryGetValue(match.Country, out var top) && top.Id != league)
         {
             var added = await TryFixturesAsync(odds, top.Id, season, match, referee, logger, cancellationToken);
@@ -87,7 +87,7 @@ public static class RefereeRecordBuilder
     }
 
     /// <summary>
-    /// Ülkenin üst ligi (API-Football ülke adı → lig numarası ve adı); kupa ya da alt lig maçında hakemin bu ligdeki maçları da kullanılır.
+    /// Ülkenin üst ligi (API-Football ülke adı =&gt; lig numarası ve adı); kupa ya da alt lig maçında hakemin bu ligdeki maçları da kullanılır.
     /// </summary>
     private static readonly Dictionary<string, (int Id, string Name)> TopLeagues = new(StringComparer.OrdinalIgnoreCase)
     {

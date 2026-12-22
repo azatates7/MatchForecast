@@ -15,7 +15,7 @@ import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
 
 /**
  * API-Football'un maça özel eksik listesi Gemini aramasını tamamlar; v1'deki ApiFootballInjuries ile aynı kurallar.
- * - Durum: kart / ceza gerekçesi → Suspended; diğer "Missing Fixture" → Injured; "Questionable" → Doubtful.
+ * - Durum: kart / ceza gerekçesi => Suspended; diğer "Missing Fixture" => Injured; "Questionable" => Doubtful.
  * - Birleştirme: Gemini'nin bulduğu oyuncu korunur (gerekçesi daha ayrıntılı); API'de cezalı görünen oyuncu Suspended yapılır (ceza kesindir). Gemini'de olmayan oyuncu eklenir.
  * - İstem: liste Gemini'ye de verilir; muhtemel 11'e bu oyuncuları koymaz.
  */
@@ -27,7 +27,7 @@ final class ApiFootballInjuries {
     /**
      * @param injuries API kayıtları
      * @param match Maç
-     * @param squads Takım kadroları (takım adı → kadro)
+     * @param squads Takım kadroları (takım adı => kadro)
      * @return Maçın iki takımının eksikleri; kadroyla eşleşene mevki, numara ve fotoğraf eklenir
      */
     static List<TeamAbsence> toAbsences(List<FixtureInjury> injuries, MatchSummary match, Map<String, List<LineupPlayer>> squads) {

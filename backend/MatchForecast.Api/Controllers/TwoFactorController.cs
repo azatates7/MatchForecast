@@ -14,8 +14,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Api.Controllers;
 
 /*
- * Giriş yapmış kullanıcının kendi iki adımlı doğrulaması (yönetim paneli → Güvenlik). Misafire kapalı.
- * Akış: setup (QR + secret) → authenticator'daki kodla enable (kurtarma kodları bir kez gösterilir) → girişte kod istenir.
+ * Giriş yapmış kullanıcının kendi iki adımlı doğrulaması (yönetim paneli => Güvenlik). Misafire kapalı.
+ * Akış: setup (QR + secret) => authenticator'daki kodla enable (kurtarma kodları bir kez gösterilir) => girişte kod istenir.
  * Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod (veya kurtarma kodu) ister: açık kalmış bir oturumu ele geçiren biri 2FA'yı kendiliğinden kapatamasın. Telefonu kaybeden kullanıcı için: DELETE /api/users/{id}/2fa (users.manage).
  */
 [ApiController]

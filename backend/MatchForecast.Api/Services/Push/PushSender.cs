@@ -28,7 +28,7 @@ public interface IPushSender
 
 /*
  * VAPID imzalı Web Push gönderimi (WebPush paketi: içerik şifreleme + imza). Push kapalıysa (anahtar yok) hiçbir şey göndermez.
- * Hata fırlatmaz: 404 / 410 → Gone (abonelik silinir), diğer hatalar loglanır → Failed (bildirim düşer, tekrar denenmez).
+ * Hata fırlatmaz: 404 / 410 => Gone (abonelik silinir), diğer hatalar loglanır => Failed (bildirim düşer, tekrar denenmez).
  */
 public sealed class WebPushSender(HttpClient http, IOptions<PushOptions> options, ILogger<WebPushSender> logger) : IPushSender
 {

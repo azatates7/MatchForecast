@@ -17,7 +17,7 @@ public interface IRefereePhotoProvider
 /*
  * Hakem fotoğrafı Wikidata'dan: API-Football ve kullandığımız diğer kaynaklar hakem görseli vermiyor.
  * 1) wbsearchentities ile ad aranır (önce İngilizce, sonra Türkçe etiketler); açıklamasında "referee" / "hakem" geçen ilk sonuç alınır (aynı adlı futbolcu ya da başka kişi seçilmesin).
- * 2) wbgetentities ile o kişinin "görsel" (P18) özelliği okunur → Wikimedia Commons dosyası.
+ * 2) wbgetentities ile o kişinin "görsel" (P18) özelliği okunur => Wikimedia Commons dosyası.
  * Görseller serbest lisanslıdır (çoğu CC BY-SA); atıf için Commons dosya sayfası da döner, arayüz görsele bağlar.
  * Yalnızca Wikipedia'da sayfası ve fotoğrafı olan (genelde üst düzey) hakemler bulunur; diğerlerinde null.
  * Sonuç 30 gün, "bulunamadı" 7 gün önbellekte tutulur; aynı hakem için Wikidata'ya tekrar gidilmez.
@@ -89,12 +89,12 @@ public sealed class WikidataRefereePhotoProvider(
         return ParseImage(doc.RootElement, id);
     }
 
-    // "Turkish football referee", "association football referee", "Türk futbol hakemi" → true; "footballer" → false.
+    // "Turkish football referee", "association football referee", "Türk futbol hakemi" => true; "footballer" => false.
     public static bool IsRefereeDescription(string description) =>
         description.Contains("referee", StringComparison.OrdinalIgnoreCase)
         || description.Contains("hakem", StringComparison.OrdinalIgnoreCase);
 
-    // wbgetentities cevabındaki ilk P18 (görsel) → Commons adresleri; yoksa null.
+    // wbgetentities cevabındaki ilk P18 (görsel) => Commons adresleri; yoksa null.
     public static RefereePhoto? ParseImage(JsonElement root, string id)
     {
         if (!root.TryGetProperty("entities", out var entities) || !entities.TryGetProperty(id, out var entity)

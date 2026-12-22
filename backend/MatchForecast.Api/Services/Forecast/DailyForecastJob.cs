@@ -15,7 +15,7 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Gece maç analizi (Hangfire recurring job; çalışma saatleri panelden, varsayılan her gün 23:45, İstanbul saati).
- * - Hedef gün (MatchDay.Target): 23:00'ten sonraki çalışma ERTESİ günün maçlarını hazırlar (23:45 → yarın), önceki çalışmalar (elle dahil) bugünü. Bugünün seçimi ve önbelleği 00:00'a kadar dokunulmadan kalır; yeni seçim ertesi günün listesidir (JobRunStore.LatestPickedAsync penceresi).
+ * - Hedef gün (MatchDay.Target): 23:00'ten sonraki çalışma ERTESİ günün maçlarını hazırlar (23:45 => yarın), önceki çalışmalar (elle dahil) bugünü. Bugünün seçimi ve önbelleği 00:00'a kadar dokunulmadan kalır; yeni seçim ertesi günün listesidir (JobRunStore.LatestPickedAsync penceresi).
  * - Ortak maç: hedef maçın önbellekte daha önceki bir tahmini varsa (ör. kullanıcı açtığı için maçtan önceki günün ön bilgisiyle üretilmiş) ve maç günü araması (Ready) ile üretilmemişse silinip maç günü verisiyle yeniden üretilir.
  * - Kapsam: günün tüm Türkiye Süper Lig ve Türkiye Kupası maçları + bunlar dışındaki popüler liglerden DailyForecast:PopularCount (20) maç.
  *   popular_teams tablosundaki takımların maçları da (hazırlık hariç) lig ne olursa olsun alınır, kontenjana sayılmaz.

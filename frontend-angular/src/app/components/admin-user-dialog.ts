@@ -34,6 +34,7 @@ export class UserDialog implements OnInit {
 
   protected readonly isSelf = computed(() => {
     const user = this.user();
+
     return !!user && user.userName.toLowerCase() === this.me().userName.toLowerCase();
   });
   protected readonly isGuest = computed(() => !!this.user()?.roles.includes('Guest'));
@@ -108,7 +109,9 @@ export class UserDialog implements OnInit {
   protected submitProfile(e: Event) {
     e.preventDefault();
     const user = this.user();
-    if (!user) return;
+    if (!user)
+      return;
+
     this.run(this.profile, async () => {
       await updateUser(user.id, { email: this.email().trim(), displayName: this.displayName().trim() || null, isActive: this.isActive() });
       this.changed.emit();
@@ -132,7 +135,9 @@ export class UserDialog implements OnInit {
   protected submitPassword(e: Event) {
     e.preventDefault();
     const user = this.user();
-    if (!user) return;
+    if (!user)
+      return;
+
     this.run(this.passwordAction, async () => {
       await setUserPassword(user.id, this.password());
       this.password.set('');

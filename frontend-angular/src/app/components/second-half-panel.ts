@@ -26,8 +26,12 @@ export class SecondHalfPanel {
   // Analiz yokken gösterilecek durum: 'create' (devre arası), 'opens' (ilk yarı), 'missed' (sonrası), null (başlamamış).
   protected readonly mode = computed<'create' | 'opens' | 'missed' | null>(() => {
     const status = this.match().status;
-    if (status === 'HT') return 'create';
-    if (status === '1H') return 'opens';
+    if (status === 'HT')
+      return 'create';
+
+    if (status === '1H')
+      return 'opens';
+
     return ['2H', 'ET', 'BT', 'P', 'FT', 'AET', 'PEN'].includes(status) ? 'missed' : null;
   });
 
@@ -50,6 +54,7 @@ export class SecondHalfPanel {
     const i18n = this.i18n;
     const title = i18n.t('secondHalf.final');
     const prefix = i18n.t('outcome.fullTimeShort');
+
     return {
       title,
       prefix,
@@ -66,13 +71,15 @@ export class SecondHalfPanel {
   protected firstHalf(home: TeamMatchStats, away: TeamMatchStats): { key: string; value: string }[] {
     const rows: { key: string; value: string }[] = [];
     const add = (key: MessageKey, h: number | null, a: number | null, f: (n: number) => string = String) => {
-      if (h != null && a != null) rows.push({ key: this.i18n.t(key), value: `${f(h)}-${f(a)}` });
+      if (h != null && a != null)
+        rows.push({ key: this.i18n.t(key), value: `${f(h)}-${f(a)}` });
     };
     add('secondHalf.stat.shots', home.shots, away.shots);
     add('secondHalf.stat.onTarget', home.shotsOnTarget, away.shotsOnTarget);
     add('secondHalf.stat.possession', home.possession, away.possession, n => `%${n}`);
     add('secondHalf.stat.corners', home.corners, away.corners);
     add('secondHalf.stat.xg', home.expectedGoals, away.expectedGoals, n => this.num(n, 2));
+
     return rows;
   }
 }

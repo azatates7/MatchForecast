@@ -28,10 +28,13 @@ export default function RefereeRecord({ matchId, summary = false }: { matchId: n
     setTableOpen(false)
     let cancelled = false
     getRefereeRecord(matchId).then(r => { if (!cancelled) setRecord(r ?? null) }).catch(() => { /* tablo gizli kalır */ })
+
     return () => { cancelled = true }
   }, [matchId])
 
-  if (!record) return null
+  if (!record)
+    return null
+
   const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 })
   const homeSplit = hasHomeSplit(record)
   const view: RefereeSplit = homeSplit ? split : 'stronger'

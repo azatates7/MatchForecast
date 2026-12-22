@@ -7,7 +7,7 @@ import type { PhoneCodeSent, PhoneStatus } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
 /*
- * Güvenlik sekmesi → Kurtarma telefonu: yönetici kendi numarasını ekler / değiştirir (SMS koduyla doğrulanınca kaydedilir; silme yok).
+ * Güvenlik sekmesi => Kurtarma telefonu: yönetici kendi numarasını ekler / değiştirir (SMS koduyla doğrulanınca kaydedilir; silme yok).
  * Ülke kodu listeden seçilir (varsayılan Türkiye) ya da numara "+" ile ülke koduyla yazılır. Numara sunucuda yalnızca hash olarak tutulur; ekranda maskeli hali görünür. Yönetici değilse (API 403) bölüm hiç gösterilmez.
  * Angular karşılığı: admin-phone-section.ts
  */
@@ -26,27 +26,33 @@ export default function PhoneSection() {
       setStatus(await getPhone())
     } catch (e) {
       // Yönetici değil (ya da 2FA tamamlanmadı): bölüm görünmez. Diğer hatalarda da sekmenin geri kalanı çalışsın diye gizlenir.
-      if (!(e instanceof ApiError) || e.status === 403) setHidden(true)
+      if (!(e instanceof ApiError) || e.status === 403)
+        setHidden(true)
     }
   }, [])
 
   useEffect(() => { reload() }, [reload])
 
   const send = () => action.run(async () => {
-    if (!phone.trim()) throw new Error(t('phone.numberRequired'))
+    if (!phone.trim())
+      throw new Error(t('phone.numberRequired'))
+
     setSent(await startPhoneChange(phoneWithCountry(region, phone)))
     setCode('')
   })
 
   const verify = () => action.run(async () => {
-    if (!codeValue(code)) throw new Error(t('security.codeRequired'))
+    if (!codeValue(code))
+      throw new Error(t('security.codeRequired'))
+
     setStatus(await verifyPhoneChange(codeValue(code)))
     setSent(null)
     setPhone('')
     setCode('')
   }, t('phone.verified'))
 
-  if (hidden || !status) return null
+  if (hidden || !status)
+    return null
 
   return (
     <section className="jobs-section">

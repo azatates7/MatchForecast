@@ -36,7 +36,7 @@ public static class SquadMatcher
         if (candidates.Count == 1)
             return candidates[0];
 
-        // Tek adla anılan oyuncular (ör. "Talisca", "Gabriel Sara" → kadroda "Sara") için: adın herhangi bir parçası kadrodaki tek parçalı ada eşitse ve bu tek aday ise.
+        // Tek adla anılan oyuncular (ör. "Talisca", "Gabriel Sara" => kadroda "Sara") için: adın herhangi bir parçası kadrodaki tek parçalı ada eşitse ve bu tek aday ise.
         var single = squad.Where(p => Tokens(p.Name) is { Length: 1 } t && name.Contains(t[0]) && t[0].Length >= 4).ToList();
 
         return single.Count == 1 ? single[0] : null;
@@ -47,7 +47,7 @@ public static class SquadMatcher
             ? absence with { PlayerId = p.Id, Position = p.Position, Number = p.Number, Photo = p.Photo }
             : absence;
 
-    // "M. İcardi" → ["m", "icardi"]; nokta, tire ve kesme işareti ayırıcıdır.
+    // "M. İcardi" => ["m", "icardi"]; nokta, tire ve kesme işareti ayırıcıdır.
     private static string[] Tokens(string s) =>
         Normalize(s).Split([' ', '.', '-', '\''], StringSplitOptions.RemoveEmptyEntries);
 

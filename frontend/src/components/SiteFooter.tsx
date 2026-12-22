@@ -7,6 +7,7 @@ import { appVersionShort } from '../Home'
  */
 export default function SiteFooter() {
   const { t, lang } = useI18n()
+
   return (
     <footer className="site-foot">
       <p>

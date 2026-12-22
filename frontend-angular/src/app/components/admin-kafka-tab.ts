@@ -56,7 +56,8 @@ export class KafkaTab implements OnInit {
       info = this.i18n.t('kafka.result', { replayed: this.num(r.replayed), skipped: this.num(r.skipped), failed: this.num(r.failed) });
       await this.reload();
     }).then(() => {
-      if (info && !this.action().error) this.action.set({ busy: false, info });
+      if (info && !this.action().error)
+        this.action.set({ busy: false, info });
     });
   }
 
@@ -66,7 +67,9 @@ export class KafkaTab implements OnInit {
 
   protected replayAll() {
     const report = this.report();
-    if (!report || !window.confirm(this.i18n.t('kafka.confirmAll', { n: this.num(report.pending) }))) return;
+    if (!report || !window.confirm(this.i18n.t('kafka.confirmAll', { n: this.num(report.pending) })))
+      return;
+
     this.runReplay(replayAllKafkaDlq);
   }
 
@@ -76,29 +79,38 @@ export class KafkaTab implements OnInit {
       info = await call();
       await this.reload();
     }).then(() => {
-      if (info && !this.action().error) this.action.set({ busy: false, info });
+      if (info && !this.action().error)
+        this.action.set({ busy: false, info });
     });
   }
 
   protected dismiss(m: KafkaDlqMessage) {
-    if (!window.confirm(this.i18n.t(this.broker() === 'RabbitMQ' ? 'kafka.confirmDismissRabbit' : 'kafka.confirmDismiss'))) return;
+    if (!window.confirm(this.i18n.t(this.broker() === 'RabbitMQ' ? 'kafka.confirmDismissRabbit' : 'kafka.confirmDismiss')))
+      return;
+
     this.runAndReload(async () => {
       await dismissKafkaDlq(m.partition, m.offset);
+
       return this.i18n.t('kafka.dismissed');
     });
   }
 
   protected purge() {
     const report = this.report();
-    if (!report || !window.confirm(this.i18n.t('kafka.confirmPurge', { n: this.num(report.total), broker: this.broker() }))) return;
+    if (!report || !window.confirm(this.i18n.t('kafka.confirmPurge', { n: this.num(report.total), broker: this.broker() })))
+      return;
+
     this.runAndReload(async () => this.i18n.t('kafka.purged', { n: this.num((await purgeKafkaDlq()).deleted) }));
   }
 
   protected sendTest() {
-    if (!window.confirm(this.i18n.t('kafka.confirmTest', { broker: this.broker() }))) return;
+    if (!window.confirm(this.i18n.t('kafka.confirmTest', { broker: this.broker() })))
+      return;
+
     this.runAndReload(async () => {
       const r = await sendDlqTest();
       await new Promise(resolve => setTimeout(resolve, TEST_RELOAD_MS));
+
       return this.i18n.t('kafka.testSent', { destination: r.destination });
     });
   }

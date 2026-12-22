@@ -73,7 +73,7 @@ public class CountModelsTests
         // Sarı kart 3.5 Üst: Poisson %67, negatif binom %65 (uçlarda daha temkinli)
         Assert.Equal(67, plain.Stats.Single(s => s.Metric == StatMetric.YellowCards).Lines.Single(l => l.Line == 3.5m).Over);
         Assert.Equal(65, tuned.Stats.Single(s => s.Metric == StatMetric.YellowCards).Lines.Single(l => l.Line == 3.5m).Over);
-        // Korner aralığı genişler: 6-14 → 6-15
+        // Korner aralığı genişler: 6-14 => 6-15
         Assert.Equal((6, 15), (tuned.Stats.Single(s => s.Metric == StatMetric.Corners).RangeMin, tuned.Stats.Single(s => s.Metric == StatMetric.Corners).RangeMax));
     }
 }

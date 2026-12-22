@@ -15,7 +15,7 @@ public sealed class AuthOptions
     // Kayıtta e-postaya gönderilen 6 haneli kodun geçerlilik süresi; kod girilmezse hesap açılmaz.
     public int RegistrationCodeMinutes { get; set; } = 3;
 
-    // Kullanıcı adı bazında giriş kilitleme: art arda MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu → LockoutMinutes boyunca giriş yapılamaz. 0 = kapalı. Başarılı girişte sayaç sıfırlanır.
+    // Kullanıcı adı bazında giriş kilitleme: art arda MaxFailedLoginAttempts hatalı şifre veya doğrulama kodu => LockoutMinutes boyunca giriş yapılamaz. 0 = kapalı. Başarılı girişte sayaç sıfırlanır.
     public int MaxFailedLoginAttempts { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 15;
 

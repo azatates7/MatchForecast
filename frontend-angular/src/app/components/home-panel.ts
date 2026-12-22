@@ -63,6 +63,7 @@ export class HomePanel {
   protected readonly trendAria = computed(() => {
     this.i18n.lang();
     const values = (this.summary()?.daily ?? []).map(d => (d.hitRate == null ? '–' : this.i18n.pct(Math.round(d.hitRate)))).join(', ');
+
     return this.i18n.t('home.accuracyTrendAria', { days: this.trendDays(), values });
   });
   // Çizgi ipucu (React: HomePanel AccuracyTrend): fare / dokunma / ok tuşlarıyla gezilen günün noktası ve balonu.
@@ -72,17 +73,21 @@ export class HomePanel {
   protected readonly trendDot = computed(() => {
     const a = this.trendActive();
     const p = a ? this.trendPoints()[a.index] : undefined;
+
     return p && p.y !== null ? { x: p.x, y: p.y } : null;
   });
   protected readonly trendTip = computed(() => {
     this.i18n.lang();
     const a = this.trendActive();
     const p = a ? this.trendPoints()[a.index] : undefined;
-    if (!a || !p) return null;
+    if (!a || !p)
+      return null;
+
     const date = new Date(`${p.day.date}T00:00:00`).toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
     const text = p.day.hitRate == null
       ? this.i18n.t('home.accuracyTipFew', { date, picks: p.day.picks })
       : this.i18n.t('home.accuracyTip', { date, rate: rateText(p.day.hitRate, this.i18n.locale(), this.i18n.lang()), hits: p.day.hits, picks: p.day.picks });
+
     return { left: a.left, text };
   });
 
@@ -91,7 +96,9 @@ export class HomePanel {
     const svg = svgRef as SVGSVGElement;
     const ctm = svg.getScreenCTM();
     const p = this.trendPoints()[index];
-    if (!ctm || !p) return;
+    if (!ctm || !p)
+      return;
+
     const pt = svg.createSVGPoint();
     pt.x = p.x;
     pt.y = p.y ?? this.trendH;
@@ -105,7 +112,9 @@ export class HomePanel {
     const svg = svgRef as SVGSVGElement;
     const ctm = svg.getScreenCTM();
     const count = this.trendPoints().length;
-    if (!ctm || count < 2) return;
+    if (!ctm || count < 2)
+      return;
+
     const pt = svg.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
@@ -117,28 +126,36 @@ export class HomePanel {
     const last = this.trendPoints().length - 1;
     const current = this.trendActive()?.index ?? last;
     const next = e.key === 'ArrowLeft' ? current - 1 : e.key === 'ArrowRight' ? current + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? last : null;
-    if (e.key === 'Escape') this.trendActive.set(null);
-    if (next === null) return;
+    if (e.key === 'Escape')
+      this.trendActive.set(null);
+
+    if (next === null)
+      return;
+
     e.preventDefault();
     this.trendShow(Math.min(last, Math.max(0, next)), svgRef, fig);
   }
 
   protected trendFocus(svgRef: Element, fig: HTMLElement) {
-    if (!this.trendActive()) this.trendShow(this.trendPoints().length - 1, svgRef, fig);
+    if (!this.trendActive())
+      this.trendShow(this.trendPoints().length - 1, svgRef, fig);
   }
 
   protected trendHide(e?: PointerEvent) {
-    if (!e || e.pointerType === 'mouse') this.trendActive.set(null);
+    if (!e || e.pointerType === 'mouse')
+      this.trendActive.set(null);
   }
 
   // Dokunmayla açılan balon, çizginin dışına dokununca kapanır.
   @HostListener('document:pointerdown', ['$event'])
   protected onDocumentPointerDown(e: PointerEvent) {
-    if (this.trendActive() && !this.trendFigure?.contains(e.target as Node)) this.trendActive.set(null);
+    if (this.trendActive() && !this.trendFigure?.contains(e.target as Node))
+      this.trendActive.set(null);
   }
   protected readonly calibration = computed(() => {
     this.i18n.lang();
     const c = this.summary()?.calibration;
+
     return c?.hitRate == null ? null : this.i18n.t('home.accuracyCalibration', { from: c.from, to: c.to, rate: this.i18n.pct(Math.round(c.hitRate)) });
   });
 
@@ -216,6 +233,7 @@ export class HomePanel {
 
   protected minute(m: MatchSummary): string {
     this.i18n.lang();
+
     return minuteLabel(m, this.fetchedAt(), this.now());
   }
 
@@ -238,6 +256,7 @@ export class HomePanel {
 
   // Değer döndürmez: Angular, dinleyici false dönerse preventDefault çağırır ve Ctrl + tık yeni sekme açamazdı.
   protected openMatch(event: MouseEvent, id: number): void {
-    if (isPlainClick(event)) this.select.emit(id);
+    if (isPlainClick(event))
+      this.select.emit(id);
   }
 }

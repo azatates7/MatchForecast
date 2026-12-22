@@ -44,6 +44,7 @@ const CURRENT_REFRESH_MS = 60_000;
 
 const toIsoDate = (d: Date) => {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+
   return local.toISOString().slice(0, 10);
 };
 
@@ -53,6 +54,7 @@ const todayInIstanbul = () => istanbulDate(new Date());
 const shiftDate = (iso: string, days: number) => {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + days);
+
   return toIsoDate(d);
 };
 
@@ -119,12 +121,14 @@ export class App {
   private readonly topbar = viewChild<ElementRef<HTMLElement>>('topbar');
   private readonly topbarHeight = effect(onCleanup => {
     const el = this.topbar()?.nativeElement;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined')
+      return;
+
     const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`));
     ro.observe(el);
     onCleanup(() => ro.disconnect());
   });
-  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" → MK, "Guest User" → GU.
+  // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" => MK, "Guest User" => GU.
   protected readonly userName = computed(() => { const me = this.me(); return me ? shownUserName(me, this.i18n.t('guest.name')) : ''; });
   protected readonly initials = computed(() => userInitials(this.userName()) || '•');
   // /api/me başarısız olursa kısıtlı görünümde takılı kalınmasın diye (API kısıtları yine uygular)
@@ -163,6 +167,7 @@ export class App {
     const map = new Map<number, ListOutcome>();
     for (const o of this.featured() ?? []) map.set(o.fixtureId, o);
     for (const [id, f] of this.openedOutcomes()) map.set(id, listOutcome(f));
+
     return map;
   });
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
@@ -204,15 +209,19 @@ export class App {
 
   protected selectMatch(id: number) {
     this.listOpen.set(false);
-    if (parseMatchHash(location.hash) === id) this.analyze(id);
-    else location.hash = matchHash(id);
+    if (parseMatchHash(location.hash) === id)
+      this.analyze(id);
+    else
+      location.hash = matchHash(id);
   }
 
   // Yönetimden dönüşte açık maç varsa onun adresine dönülür, yoksa adres temizlenir.
   protected backToMatches() {
     const id = this.selectedId();
-    if (id !== null) location.hash = matchHash(id);
-    else this.resetHash();
+    if (id !== null)
+      location.hash = matchHash(id);
+    else
+      this.resetHash();
   }
 
   // Listede olmayan seçili maçın güncel durumu; at: alındığı an (dakika etiketi buradan ilerletilir).
@@ -225,6 +234,7 @@ export class App {
    */
   protected readonly hasLive = computed(() => {
     const now = this.now();
+
     return this.matches().some(m => isLive(m) || (m.status === 'NS' && Date.parse(m.kickoff) <= now))
       || (this.current() !== null && isLive(this.current()!.match));
   });
@@ -232,7 +242,9 @@ export class App {
   // Arama metnine uyan maçlar. Lig filtresindeki sayılar da bunlardan hesaplanır ki aramayla tutarlı olsun.
   protected readonly searched = computed(() => {
     const q = this.query().trim().toLocaleLowerCase('tr');
-    if (!q) return this.matches();
+    if (!q)
+      return this.matches();
+
     return this.matches().filter(m => [m.homeTeam, m.awayTeam, m.league, m.country].some(s => s.toLocaleLowerCase('tr').includes(q)));
   });
 
@@ -244,11 +256,13 @@ export class App {
     for (const l of this.leagues()) if (!counts.has(l)) counts.set(l, 0);
     const favorites = this.favorites();
     const fav = (k: string) => (favorites.includes(k) ? 0 : 1);
+
     return [...counts].sort(([a], [b]) => fav(a) - fav(b) || a.localeCompare(b, this.i18n.lang()));
   });
 
   protected readonly filtered = computed(() => {
     const leagues = this.leagues();
+
     return leagues.length > 0 ? this.searched().filter(m => leagues.includes(leagueKey(m))) : this.searched();
   });
 
@@ -304,13 +318,16 @@ export class App {
     }
 
     if (next === 'account') {
-      if (this.isGuest()) this.menuOpen.set(true);
-      else this.openAccount();
+      if (this.isGuest())
+        this.menuOpen.set(true);
+      else
+        this.openAccount();
 
       return;
     }
 
-    if (otherScreen) this.backToMatches();
+    if (otherScreen)
+      this.backToMatches();
 
     if (next === 'ask') {
       this.askOpen.set(true);
@@ -322,7 +339,8 @@ export class App {
     if (wasOpen)
       return;
 
-    if (next === 'favorites' && this.isGuest()) this.guestFavNote.set(true);
+    if (next === 'favorites' && this.isGuest())
+      this.guestFavNote.set(true);
     else if (next === 'favorites') {
       this.onlyFavorites.set(true);
       this.onlyPicked.set(false);
@@ -333,11 +351,14 @@ export class App {
     }
 
     // Misafirde o gün maç yoksa liste çekmece değil, sayfanın kendisidir.
-    if (!this.guestEmpty()) this.listOpen.set(true);
+    if (!this.guestEmpty())
+      this.listOpen.set(true);
   }
 
   protected togglePicked() {
-    if (!this.isAdmin() && this.pickedFilter()) return; // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+    if (!this.isAdmin() && this.pickedFilter())
+      return; // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
+
     this.onlyPicked.set(this.isAdmin() ? !this.pickedFilter() : true);
     this.onlyFavorites.set(false);
   }
@@ -345,25 +366,30 @@ export class App {
   protected toggleFavorites() {
     const on = !this.favoritesFilter();
     this.onlyFavorites.set(on);
-    if (on) this.onlyPicked.set(false);
+    if (on)
+      this.onlyPicked.set(false);
   }
 
   // Üst bar kısayolları: süzgeci açınca telefonda maç listesi çekmecesi de açılır; tekrar tıklamak süzgeci kaldırır.
   protected toggleLiveShortcut() {
     const on = !this.liveFilter();
     this.quick.set(on ? 'live' : null);
-    if (on) this.listOpen.set(true);
+    if (on)
+      this.listOpen.set(true);
   }
 
   protected toggleFavoritesShortcut() {
     const on = !this.favoritesFilter();
     this.toggleFavorites();
-    if (on) this.listOpen.set(true);
+    if (on)
+      this.listOpen.set(true);
   }
 
   protected toggleLeagueOpen(league: string) {
     const next = new Set(this.collapsedLeagues());
-    if (!next.delete(league)) next.add(league);
+    if (!next.delete(league))
+      next.add(league);
+
     this.collapsedLeagues.set(next);
   }
 
@@ -377,8 +403,10 @@ export class App {
     this.homeRefresh();
     if (!this.loggedIn()) {
       this.featured.set([]);
+
       return;
     }
+
     this.featured.set(null);
     let cancelled = false;
     getFeatured(date).then(data => { if (!cancelled) this.featured.set(data); }).catch(() => { if (!cancelled) this.featured.set([]); });
@@ -389,7 +417,9 @@ export class App {
   private readonly featuredRefresher = effect(onCleanup => {
     this.fetchedAt();
     const date = untracked(this.date);
-    if (!untracked(this.loggedIn) || !untracked(this.featured)?.length) return;
+    if (!untracked(this.loggedIn) || !untracked(this.featured)?.length)
+      return;
+
     let cancelled = false;
     getFeatured(date).then(data => { if (!cancelled && untracked(this.date) === date) this.featured.set(data); }).catch(() => undefined);
     onCleanup(() => { cancelled = true; });
@@ -398,7 +428,9 @@ export class App {
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   private readonly openedOutcomeTracker = effect(() => {
     const f = this.forecast();
-    if (!f) return;
+    if (!f)
+      return;
+
     untracked(() => {
       if (this.openedOutcomes().get(f.match.id) !== f)
         this.openedOutcomes.set(new Map(this.openedOutcomes()).set(f.match.id, f));
@@ -406,7 +438,7 @@ export class App {
   });
 
   /*
-   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste → tek maç sorgusu (listede yoksa) → listeden son görülen kopya → tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
+   * Seçili maçın bilgisi, en güncelden başlayarak: güncel liste => tek maç sorgusu (listede yoksa) => listeden son görülen kopya => tahmindeki kopya (üretim anının durumu; ör. maç öncesi "NS"). Maç bitince liste onu çıkarır; o zaman tek maç sorgusu sonucu getirir ve başlıkta saat yerine skor + MS + İY görünür.
    */
   private readonly listed = computed(() => this.matches().find(m => m.id === this.selectedId()));
   private readonly source = computed(() => {
@@ -414,12 +446,19 @@ export class App {
     const listed = this.listed();
     if (listed) {
       this.lastListed = listed;
+
       return { match: listed, fresh: true, at: this.fetchedAt() };
     }
+
     const cur = this.current();
-    if (cur?.match.id === id) return { match: cur.match, fresh: true, at: cur.at };
-    if (this.lastListed?.id === id) return { match: this.lastListed, fresh: true, at: this.fetchedAt() };
+    if (cur?.match.id === id)
+      return { match: cur.match, fresh: true, at: cur.at };
+
+    if (this.lastListed?.id === id)
+      return { match: this.lastListed, fresh: true, at: this.fetchedAt() };
+
     const f = this.forecast();
+
     return f?.match.id === id ? { match: f.match, fresh: false, at: this.fetchedAt() } : null;
   });
   protected readonly selected = computed(() => this.source()?.match ?? null);
@@ -429,8 +468,11 @@ export class App {
   // Listede olmayan maç: başlama saati geçmişse ya da hiç bilinmiyorsa (bağlantıyla açılan, tahmini olmayan bitmiş maç: analiz 409 döner, başlık tek maç sorgusuyla çizilir) tek maç sorgusu yapılır.
   private readonly unlistedStarted = computed(() => {
     const id = this.selectedId();
-    if (id == null || this.listed()) return null;
+    if (id == null || this.listed())
+      return null;
+
     const known = this.lastListed?.id === id ? this.lastListed : this.forecast()?.match.id === id ? this.forecast()!.match : null;
+
     return !known || Date.parse(known.kickoff) <= Date.now() ? id : null;
   });
 
@@ -446,7 +488,9 @@ export class App {
 
     // Giriş yapılınca üst barda gösterilecek ad ve roller alınır
     effect(onCleanup => {
-      if (!this.loggedIn()) return;
+      if (!this.loggedIn())
+        return;
+
       let cancelled = false;
       getMe().then(data => { if (!cancelled) this.me.set(data); }).catch(() => { if (!cancelled) this.meFailed.set(true); });
       onCleanup(() => { cancelled = true; });
@@ -454,7 +498,9 @@ export class App {
 
     // Favori ligler kullanıcıya özgüdür; misafirde (paylaşılan hesap) yoktur. Yüklenemezse filtre favorisiz çalışır.
     effect(onCleanup => {
-      if (!this.me() || this.isGuest()) return;
+      if (!this.me() || this.isGuest())
+        return;
+
       let cancelled = false;
       getFavoriteLeagues().then(data => { if (!cancelled) this.favorites.set(data); }).catch(() => {});
       getFavoriteMatches().then(data => { if (!cancelled) this.favoriteMatches.set(new Set(data)); }).catch(() => {});
@@ -465,12 +511,15 @@ export class App {
 
     // Misafir her zaman bugünü görür (önceki oturumda başka bir tarih seçilmiş olabilir)
     effect(() => {
-      if (this.isGuest()) this.date.set(todayInIstanbul());
+      if (this.isGuest())
+        this.date.set(todayInIstanbul());
     });
 
     // Tarih değişince (veya giriş yapılınca) listeyi yükle ve lig filtresini sıfırla (yeni tarihte o lig olmayabilir)
     effect(onCleanup => {
-      if (!this.loggedIn()) return;
+      if (!this.loggedIn())
+        return;
+
       const date = this.date();
       let cancelled = false;
       this.leagues.set([]);
@@ -484,10 +533,14 @@ export class App {
      */
     effect(() => {
       const state = this.matchesState();
-      if (!this.isGuest() || state.loading || state.error) return;
+      if (!this.isGuest() || state.loading || state.error)
+        return;
+
       const id = this.routeMatchId();
       const foreign = this.adminRoute().admin || (id !== null && !this.matches().some(m => m.id === id));
-      if (!foreign) return;
+      if (!foreign)
+        return;
+
       untracked(() => {
         this.guestRedirected = true;
         replaceHash(location.pathname + location.search);
@@ -501,7 +554,9 @@ export class App {
     effect(() => {
       const state = this.matchesState();
       const matches = this.matches();
-      if (!this.isGuest() || this.guestRedirected || state.loading || state.error || this.selectedId() !== null || this.routeMatchId() !== null || matches.length !== 1) return;
+      if (!this.isGuest() || this.guestRedirected || state.loading || state.error || this.selectedId() !== null || this.routeMatchId() !== null || matches.length !== 1)
+        return;
+
       // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
       replaceHash(matchHash(matches[0].id));
       this.hash.set(location.hash);
@@ -511,13 +566,18 @@ export class App {
     // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
     // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
     effect(() => {
-      if (!this.loggedIn()) return;
+      if (!this.loggedIn())
+        return;
+
       const id = this.routeMatchId();
       const admin = this.adminRoute().admin;
-      if (id !== null && this.restricted() && (this.matchesState().loading || !this.matches().some(m => m.id === id))) return;
+      if (id !== null && this.restricted() && (this.matchesState().loading || !this.matches().some(m => m.id === id)))
+        return;
+
       untracked(() => {
         if (id !== null) {
-          if (id !== this.selectedId()) this.analyze(id);
+          if (id !== this.selectedId())
+            this.analyze(id);
         } else if (!admin && this.selectedId() !== null) {
           this.clearSelection();
         }
@@ -527,15 +587,20 @@ export class App {
     // Listede olmayan ve başlamış seçili maçın güncel durumu: canlıyken (ya da gecikmeli başlamada) dakikada bir sorulur, bitince / ertelenince durur.
     effect(onCleanup => {
       const id = this.unlistedStarted();
-      if (!this.loggedIn() || id == null) return;
+      if (!this.loggedIn() || id == null)
+        return;
+
       let cancelled = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const load = () => getMatch(id)
         .then(m => {
-          if (cancelled) return;
+          if (cancelled)
+            return;
+
           this.current.set({ match: m, at: Date.now() });
           this.now.set(Date.now());
-          if (isLive(m) || m.status === 'NS') timer = setTimeout(load, CURRENT_REFRESH_MS);
+          if (isLive(m) || m.status === 'NS')
+            timer = setTimeout(load, CURRENT_REFRESH_MS);
         })
         .catch(() => { /* bulunamadı / ağ hatası: tahmindeki bilgiyle kalınır */ });
       untracked(load);
@@ -544,10 +609,14 @@ export class App {
 
     // Sıradaki başlama saatinde liste bir kez yenilenir; maç hâlâ "NS" görünüyorsa aşağıdaki yenileme devralır.
     effect(onCleanup => {
-      if (!this.loggedIn()) return;
+      if (!this.loggedIn())
+        return;
+
       const nowMs = Date.now();
       const next = Math.min(...this.matches().filter(m => m.status === 'NS').map(m => Date.parse(m.kickoff)).filter(t => t > nowMs));
-      if (!Number.isFinite(next)) return;
+      if (!Number.isFinite(next))
+        return;
+
       let cancelled = false;
       const timer = setTimeout(() => {
         this.now.set(Date.now());
@@ -558,7 +627,9 @@ export class App {
 
     // Canlı (ya da başlaması gereken) maç varsa: listeyi periyodik yenile ve dakika etiketini ilerlet
     effect(onCleanup => {
-      if (!this.loggedIn() || !this.hasLive()) return;
+      if (!this.loggedIn() || !this.hasLive())
+        return;
+
       let cancelled = false;
       const stopRefresh = visibleInterval(() => this.loadMatches(this.date(), true, () => cancelled), LIVE_REFRESH_MS);
       const stopTick = visibleInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
@@ -570,7 +641,8 @@ export class App {
   // Paneldeki bir eylem (Yönetim, Önbelleği Sil, Çıkış) menüyü kapatır; dil / tema değişikliği açık bırakır.
   protected onMenuClick(e: Event) {
     const target = e.target as Element;
-    if (target.closest('button') && !target.closest('.top-menu-prefs')) this.menuOpen.set(false);
+    if (target.closest('button') && !target.closest('.top-menu-prefs'))
+      this.menuOpen.set(false);
   }
 
   @HostListener('document:keydown.escape')
@@ -617,13 +689,19 @@ export class App {
 
   // silent=true: arka plan yenilemesi; listeyi "yükleniyor" durumuna sokmaz, hata olursa eski listeyi korur.
   private loadMatches(date: string, silent: boolean, isCancelled: () => boolean = () => false) {
-    if (!silent) this.matchesState.set({ loading: true });
+    if (!silent)
+      this.matchesState.set({ loading: true });
+
     // Popüler maç listesi maçlarla birlikte beklenir: filtre varsayılan açık olduğu için ayrı gelirse liste bir an "bu gün için maç yok" görünürdü. Alınamazsa (null) önceki liste korunur.
     Promise.all([getMatches(date), getPicked(date).catch(() => null)])
       .then(([data, pickedIds]) => {
-        if (isCancelled()) return;
+        if (isCancelled())
+          return;
+
         this.matches.set(data);
-        if (pickedIds) this.picked.set(new Set(pickedIds));
+        if (pickedIds)
+          this.picked.set(new Set(pickedIds));
+
         this.fetchedAt.set(Date.now());
         this.now.set(Date.now());
         this.matchesState.set({ loading: false });
@@ -631,7 +709,9 @@ export class App {
         getAnalyzed(date).then(ids => { if (!isCancelled()) this.analyzed.set(new Set(ids)); }).catch(() => {});
       })
       .catch((e: Error) => {
-        if (isCancelled() || silent) return;
+        if (isCancelled() || silent)
+          return;
+
         this.matchesState.set({ loading: false, error: e.message });
       });
   }
@@ -672,6 +752,7 @@ export class App {
   // Misafir ve o gün maç yok: arama gizlenir, telefonda liste paneli "Bir maç seçin" yerine doğrudan görünür (CSS .guest-empty).
   protected readonly guestEmpty = computed(() => {
     const state = this.matchesState();
+
     return this.isGuest() && !state.loading && !state.error && this.matches().length === 0;
   });
 
@@ -687,7 +768,9 @@ export class App {
 
   // Elle aralık dışı bir tarih yazılırsa en yakın seçilebilir güne çekilir; input da düzeltilen değeri göstersin diye ayrıca yazılır.
   protected onDateInput(input: HTMLInputElement) {
-    if (!input.value) return;
+    if (!input.value)
+      return;
+
     const value = clampMatchDate(input.value, this.anyDate());
     input.value = value;
     this.date.set(value);
@@ -697,6 +780,7 @@ export class App {
   protected toggleLeague(key: string) {
     this.leagues.update(prev => {
       const next = prev.includes(key) ? prev.filter(l => l !== key) : [...prev, key];
+
       return this.leagueOptions().every(([k]) => next.includes(k)) ? [] : next;
     });
   }
@@ -715,15 +799,19 @@ export class App {
    */
   // Bildirim panelindeki ×: yalnızca favoriyse çıkarır (toggle eklemeye dönmesin).
   protected unfavorite(id: number) {
-    if (this.favoriteMatches().has(id)) this.toggleFavoriteMatch(id);
+    if (this.favoriteMatches().has(id))
+      this.toggleFavoriteMatch(id);
   }
 
   protected toggleFavoriteMatch(id: number) {
     const wasFavorite = this.favoriteMatches().has(id);
     const flip = (set: ReadonlySet<number>, on: boolean) => {
       const next = new Set(set);
-      if (on) next.add(id);
-      else next.delete(id);
+      if (on)
+        next.add(id);
+      else
+        next.delete(id);
+
       return next;
     };
     this.favoriteMatches.update(prev => flip(prev, !wasFavorite));
@@ -744,7 +832,10 @@ export class App {
           this.favoriteMatches.update(prev => flip(prev, false));
           saved.then(() => removeFavoriteMatch(id)).then(ids => this.favoriteMatches.set(new Set(ids)), () => undefined);
         }
-        if (!PUSH_NOTES.includes(result) || this.shownPushNotes.has(result)) return;
+
+        if (!PUSH_NOTES.includes(result) || this.shownPushNotes.has(result))
+          return;
+
         this.shownPushNotes.add(result);
         this.pushNote.set(result);
       });
@@ -764,25 +855,33 @@ export class App {
     if (!known) {
       try {
         known = await getMatch(id);
-        if (seq !== this.requestSeq) return;
+        if (seq !== this.requestSeq)
+          return;
+
         this.current.set({ match: known, at: Date.now() });
       } catch {
         // Durum öğrenilemedi: analiz istenir.
       }
       // Bu sırada seçim değiştiyse (ör. misafir ana sayfaya yönlendirildi) eski istek ekranı "analiz ediliyor"a döndürmesin.
-      if (seq !== this.requestSeq) return;
+      if (seq !== this.requestSeq)
+        return;
     }
+
     if (known && analysisClosed(known, Date.now())) {
       const day = istanbulDate(new Date(known.kickoff));
       // Geçmiş günün listesine geçilmez: maç listesi bitmiş maçları göstermez, o gün boş görünürdü (bağlantıyla açılan eski maç).
-      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, this.anyDate()) && this.date() !== day) this.date.set(day);
+      if (!refresh && day >= todayInIstanbul() && isSelectableDate(day, this.anyDate()) && this.date() !== day)
+        this.date.set(day);
+
       return;
     }
 
     this.forecastState.set({ loading: true });
     try {
       const result = await getForecast(id, refresh);
-      if (seq !== this.requestSeq) return;
+      if (seq !== this.requestSeq)
+        return;
+
       this.forecast.set(result);
       this.forecastState.set({ loading: false });
       this.analyzed.update(prev => (prev.has(result.match.id) ? prev : new Set(prev).add(result.match.id)));
@@ -790,16 +889,20 @@ export class App {
       // O gün seçilebilir değilse (ör. normal kullanıcıya geçmiş bir maçın bağlantısı) maç açılır, liste olduğu günde kalır.
       if (!refresh) {
         const day = istanbulDate(new Date(result.match.kickoff));
-        if (isSelectableDate(day, this.anyDate()) && this.date() !== day) this.date.set(day);
+        if (isSelectableDate(day, this.anyDate()) && this.date() !== day)
+          this.date.set(day);
       }
     } catch (e) {
-      if (seq !== this.requestSeq) return;
+      if (seq !== this.requestSeq)
+        return;
+
       this.forecastState.set({ loading: false, error: (e as Error).message });
     }
   }
 
   protected retry() {
     const id = this.selectedId();
-    if (id) this.analyze(id, true);
+    if (id)
+      this.analyze(id, true);
   }
 }

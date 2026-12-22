@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Giriş yapmış kullanıcının kendi iki adımlı doğrulaması (yönetim paneli → Güvenlik); v1'deki TwoFactorController ile aynı kurallar.
- * Akış: setup (QR + secret) → authenticator'daki kodla enable (kurtarma kodları bir kez gösterilir) → girişte kod istenir.
+ * Giriş yapmış kullanıcının kendi iki adımlı doğrulaması (yönetim paneli => Güvenlik); v1'deki TwoFactorController ile aynı kurallar.
+ * Akış: setup (QR + secret) => authenticator'daki kodla enable (kurtarma kodları bir kez gösterilir) => girişte kod istenir.
  * Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod (veya kurtarma kodu) ister: açık kalmış bir oturumu ele geçiren biri 2FA'yı kendiliğinden kapatamasın.
  * Admin için 2FA zorunlu; kapatılamaz (telefonu kaybeden Admin'in 2FA'sını başka bir yönetici v1'den sıfırlar).
  */

@@ -1,7 +1,7 @@
 namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
- * API-Football ülke adı (İngilizce, ör. hakem alanındaki "Halil Umut Meler, Turkey") → bayrak kodu.
+ * API-Football ülke adı (İngilizce, ör. hakem alanındaki "Halil Umut Meler, Turkey") => bayrak kodu.
  * Kod API-Football'un bayrak adresiyle aynıdır (media.api-sports.io/flags/{kod}.svg): ISO 3166-1 alfa-2, küçük harf;
  * Birleşik Krallık ülkeleri ayrı (gb-eng, gb-sct, gb-wls, gb-nir). Listede olmayan ülke için null (bayrak gösterilmez).
  * Liste hakem ve lig ülkelerinin çoğunu kapsar; yeni bir ülke görülürse buraya eklenir.

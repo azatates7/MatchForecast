@@ -48,6 +48,7 @@ export class GroupDialog implements OnInit {
     const members = this.group()?.memberIds ?? [];
     const matches = (u: UserResponse) => !q || [u.userName, u.displayName ?? ''].some(s => s.toLocaleLowerCase('tr').includes(q));
     const order = (u: UserResponse) => (members.includes(u.id) ? 0 : 1);
+
     return this.users().filter(matches).sort((a, b) => order(a) - order(b) || a.userName.localeCompare(b.userName));
   });
 
@@ -84,8 +85,10 @@ export class GroupDialog implements OnInit {
         const created = await createGroup(body);
         this.created.emit(created.id);
       });
+
       return;
     }
+
     runAction(this.info, async () => {
       await updateGroup(group.id, body);
       this.changed.emit();

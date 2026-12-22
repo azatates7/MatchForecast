@@ -18,7 +18,7 @@ import org.springframework.core.env.MapPropertySource;
 /**
  * V1 ile ortak ayarları, bean'ler oluşmadan önce ortama ekler.
  * Ortamdan yalnızca v1'deki iki değer okunur: ConnectionStrings__Supabase ve AppSettings__EncryptionKey.
- * Diğer her şey (Jwt, Smtp, Redis, Auth...) v1'in app_settings satırlarından gelir; anahtarlar "Jwt:SecretKey" → "Jwt__SecretKey" biçimine çevrilir, böylece application.yml'deki ${Jwt__SecretKey} hem ortamdan hem DB'den okunur.
+ * Diğer her şey (Jwt, Smtp, Redis, Auth...) v1'in app_settings satırlarından gelir; anahtarlar "Jwt:SecretKey" => "Jwt__SecretKey" biçimine çevrilir, böylece application.yml'deki ${Jwt__SecretKey} hem ortamdan hem DB'den okunur.
  * V1'deki gibi DB değerleri ortam değişkenlerini ezer.
  * Redis__ConnectionString (StackExchange biçimi) spring.data.redis.* ayarlarına çevrilir.
  * Bağlantı dizesi yoksa (testler) DB'ye gidilmez.
@@ -70,7 +70,7 @@ public final class SharedSettingsInitializer implements ApplicationContextInitia
     /**
      * V1'deki Forecast:GroupMinProbability:{Grup} ayarları.
      *
-     * @param settings Ayarlar ("Forecast__GroupMinProbability__Grup" → değer)
+     * @param settings Ayarlar ("Forecast__GroupMinProbability__Grup" => değer)
      * @return ForecastProperties.groupMinProbability'ye bağlanan ayarlar
      */
     static Map<String, Object> groupMinimums(Map<String, Object> settings) {
@@ -114,7 +114,7 @@ public final class SharedSettingsInitializer implements ApplicationContextInitia
      * @param dataSource Spring.datasource.* ayarları
      * @param settingsEnvironment Ortam adı (Production / Development)
      * @param crypto Çözücü
-     * @return Anahtar ("Jwt:SecretKey") → değer
+     * @return Anahtar ("Jwt:SecretKey") => değer
      */
     private static Map<String, String> loadSettings(Map<String, Object> dataSource, String settingsEnvironment, AppSettingsCrypto crypto) {
         String sql = "select key, value, is_encrypted from matchforecast.app_settings "

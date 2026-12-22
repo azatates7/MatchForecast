@@ -76,7 +76,7 @@ public final class TransfermarktLinks {
     }
 
     /**
-     * Kulüp adı arama anahtarı: "Beşiktaş JK" → "besiktas", "1. FC Köln" → "koln", "Paris Saint-Germain" → "paris saint germain".
+     * Kulüp adı arama anahtarı: "Beşiktaş JK" => "besiktas", "1. FC Köln" => "koln", "Paris Saint-Germain" => "paris saint germain".
      *
      * @param name Kulüp adı
      * @return Anahtar
@@ -88,7 +88,7 @@ public final class TransfermarktLinks {
     }
 
     /**
-     * Aramada denenecek anahtarlar: önce düz anahtar ("Bayern München" → "bayern munchen"), farklıysa Almanca yazımı ("bayern muenchen").
+     * Aramada denenecek anahtarlar: önce düz anahtar ("Bayern München" => "bayern munchen"), farklıysa Almanca yazımı ("bayern muenchen").
      *
      * @param name Kulüp adı
      * @return Anahtarlar
@@ -102,8 +102,8 @@ public final class TransfermarktLinks {
     }
 
     /**
-     * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da "key " ile başlayanlardır ("Coventry" → "Coventry City").
-     * Tam eşit olan önce gelir; ana takım olmayanlar (kadın, genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası küçüktür: "Inter" → Inter Milan).
+     * Ada göre kulüp seçimi (API-Football numarasıyla eşleşme yoksa). Adaylar ad anahtarı key'e eşit olanlar ya da "key " ile başlayanlardır ("Coventry" => "Coventry City").
+     * Tam eşit olan önce gelir; ana takım olmayanlar (kadın, genç, rezerv) elenir. Birden fazla aday kalırsa Transfermarkt numarası en küçük olan (köklü kulüplerin numarası küçüktür: "Inter" => Inter Milan).
      *
      * @param candidates Adaylar
      * @param key Aranan anahtar
@@ -124,7 +124,7 @@ public final class TransfermarktLinks {
     }
 
     /**
-     * "Barış Alper Yılmaz" → "baris-alper-yilmaz"; boşsa "-". Yalnızca ASCII harf ve rakam kalır (v1'deki char.IsAsciiLetterOrDigit).
+     * "Barış Alper Yılmaz" => "baris-alper-yilmaz"; boşsa "-". Yalnızca ASCII harf ve rakam kalır (v1'deki char.IsAsciiLetterOrDigit).
      *
      * @param name Ad
      * @return Adres parçası

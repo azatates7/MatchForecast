@@ -52,7 +52,7 @@ public static class ForecastChange
     }
 
     /// <summary>
-    /// Bildirim: "Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 → Beraberlik 1-1."
+    /// Bildirim: "Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 =&gt; Beraberlik 1-1."
     /// </summary>
     /// <param name="match">Maç.</param>
     /// <param name="previous">Yenilemeden önceki tahmin.</param>
@@ -63,7 +63,7 @@ public static class ForecastChange
     {
         var en = lang.StartsWith("en", StringComparison.OrdinalIgnoreCase);
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
-        var change = $"{Text(match, FullTime(previous.Outcomes), en)} → {Text(match, FullTime(current), en)}";
+        var change = $"{Text(match, FullTime(previous.Outcomes), en)} => {Text(match, FullTime(current), en)}";
 
         return en
             ? new PushMessage("Forecast updated", $"{teams}: forecast changed with the starting XIs. {change}.", $"/#match/{match.Id}", $"match-{match.Id}-forecast")

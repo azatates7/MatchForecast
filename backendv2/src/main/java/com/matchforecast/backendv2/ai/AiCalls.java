@@ -57,7 +57,7 @@ public class AiCalls {
 
             return completion;
         } catch (AiException ex) {
-            // Sağlayıcının gerçek kodu (ör. 429) kaydedilir; kullanıcıya dönen kod farklı olabilir (429 → 503).
+            // Sağlayıcının gerçek kodu (ör. 429) kaydedilir; kullanıcıya dönen kod farklı olabilir (429 => 503).
             Integer status = ex.getUpstreamStatus() != null ? ex.getUpstreamStatus() : Integer.valueOf(ex.getStatus().value());
             usage.record(fixtureId, purpose, null, status, Duration.ofNanos(System.nanoTime() - started));
 

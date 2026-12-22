@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * AI kullanım ve tahmini maliyet raporu (admin paneli → AI kullanımı); v1'deki AiUsageController ile aynı gövde.
+ * AI kullanım ve tahmini maliyet raporu (admin paneli => AI kullanımı); v1'deki AiUsageController ile aynı gövde.
  * AI çağrıları (ai_usages) ve API-Football istekleri (api_football_requests) v1 ve v2'nin ortak tablolarıdır; rapor iki sürümün kullanımını birlikte gösterir.
  * Gruplama bellekte yapılır: zamanlar İstanbul saatine dönüştürülerek okunur, gün sınırı DB'deki UTC'ye göre kaymaz. Satır sayısı küçüktür (günde birkaç yüz çağrı, en fazla 90 gün).
  */

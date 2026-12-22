@@ -28,10 +28,12 @@ export const liveScore = (m: MatchSummary): [number, number] | null =>
  * API verisi en fazla birkaç dakikada bir tazelendiği için, son çekimden bu yana geçen süre dakikaya eklenir; böylece yenilemeler arasında da dakika ilerler.
  */
 export function minuteLabel(m: MatchSummary, fetchedAt: number, now: number): string {
-  if (PAUSED[m.status]) return t(PAUSED[m.status])
+  if (PAUSED[m.status])
+    return t(PAUSED[m.status])
 
   const limit = RUNNING[m.status]
-  if (limit === undefined || m.elapsed == null) return t('status.live')
+  if (limit === undefined || m.elapsed == null)
+    return t('status.live')
 
   const sinceFetch = Math.max(0, Math.floor((now - fetchedAt) / 60000))
   const total = m.elapsed + (m.elapsedExtra ?? 0) + sinceFetch
@@ -57,13 +59,25 @@ export const isOver = (m: MatchSummary) => OVER.has(m.status)
 export type AnalysisClosed = 'finished' | 'cancelled' | 'late' | 'suspended'
 
 export function analysisClosed(m: MatchSummary, nowMs: number): AnalysisClosed | null {
-  if (['PST', 'CANC', 'ABD'].includes(m.status)) return 'cancelled'
-  if (['INT', 'SUSP'].includes(m.status)) return 'suspended'
-  if (isOver(m)) return 'finished'
+  if (['PST', 'CANC', 'ABD'].includes(m.status))
+    return 'cancelled'
+
+  if (['INT', 'SUSP'].includes(m.status))
+    return 'suspended'
+
+  if (isOver(m))
+    return 'finished'
+
   const sinceKickoff = (nowMs - Date.parse(m.kickoff)) / 60_000
-  if (m.status === 'NS' && sinceKickoff > 180) return 'finished'
-  if (['ET', 'BT', 'P'].includes(m.status)) return 'late'
-  if (m.status === '2H' && (m.elapsed ?? Math.floor(sinceKickoff) - 15) > 60) return 'late'
+  if (m.status === 'NS' && sinceKickoff > 180)
+    return 'finished'
+
+  if (['ET', 'BT', 'P'].includes(m.status))
+    return 'late'
+
+  if (m.status === '2H' && (m.elapsed ?? Math.floor(sinceKickoff) - 15) > 60)
+    return 'late'
+
   return null
 }
 
@@ -87,21 +101,48 @@ export const eventMinute = (minute: number, extra: number | null) => (extra ? `$
  */
 export function eventDetailKey(detail: string | null): MessageKey | null {
   const d = detail?.toLowerCase() ?? ''
-  if (!d) return null
+  if (!d)
+    return null
+
   if (d.includes('goal cancelled') || d.includes('goal disallowed'))
     return d.includes('offside') ? 'events.detail.goalCancelledOffside' : 'events.detail.goalCancelled'
-  if (d.includes('goal confirmed')) return 'events.detail.goalConfirmed'
-  if (d.includes('penalty confirmed')) return 'events.detail.penaltyConfirmed'
-  if (d.includes('penalty cancelled')) return 'events.detail.penaltyCancelled'
-  if (d.includes('card upgrade') || d.includes('red card')) return 'events.detail.cardUpgrade'
-  if (d.includes('foul') || ['holding', 'tripping', 'pushing', 'tackle', 'roughing'].some(w => d.includes(w))) return 'events.detail.foul'
-  if (d.includes('argument') || d.includes('dissent')) return 'events.detail.argument'
-  if (d.includes('time wasting') || d.includes('delay')) return 'events.detail.timeWasting'
-  if (d.includes('handball')) return 'events.detail.handball'
-  if (d.includes('unsportsmanlike')) return 'events.detail.unsportsmanlike'
-  if (d.includes('simulation') || d.includes('diving')) return 'events.detail.simulation'
-  if (d.includes('violent')) return 'events.detail.violent'
-  if (d.includes('persistent')) return 'events.detail.persistent'
+
+  if (d.includes('goal confirmed'))
+    return 'events.detail.goalConfirmed'
+
+  if (d.includes('penalty confirmed'))
+    return 'events.detail.penaltyConfirmed'
+
+  if (d.includes('penalty cancelled'))
+    return 'events.detail.penaltyCancelled'
+
+  if (d.includes('card upgrade') || d.includes('red card'))
+    return 'events.detail.cardUpgrade'
+
+  if (d.includes('foul') || ['holding', 'tripping', 'pushing', 'tackle', 'roughing'].some(w => d.includes(w)))
+    return 'events.detail.foul'
+
+  if (d.includes('argument') || d.includes('dissent'))
+    return 'events.detail.argument'
+
+  if (d.includes('time wasting') || d.includes('delay'))
+    return 'events.detail.timeWasting'
+
+  if (d.includes('handball'))
+    return 'events.detail.handball'
+
+  if (d.includes('unsportsmanlike'))
+    return 'events.detail.unsportsmanlike'
+
+  if (d.includes('simulation') || d.includes('diving'))
+    return 'events.detail.simulation'
+
+  if (d.includes('violent'))
+    return 'events.detail.violent'
+
+  if (d.includes('persistent'))
+    return 'events.detail.persistent'
+
   return null
 }
 
@@ -126,18 +167,25 @@ export function timelineRows(m: MatchSummary, events: MatchEvent[]): TimelineRow
   const showHalftime = PAST_FIRST_HALF.has(m.status)
   let halftimeAdded = false
   const halftime = () => {
-    if (showHalftime && !halftimeAdded) rows.push({ kind: 'divider', key: 'ht', label: t('events.halftime') })
+    if (showHalftime && !halftimeAdded)
+      rows.push({ kind: 'divider', key: 'ht', label: t('events.halftime') })
+
     halftimeAdded = true
   }
   events.forEach((e, i) => {
-    if (e.minute > 45) halftime()
+    if (e.minute > 45)
+      halftime()
+
     rows.push(eventRow(e, i))
   })
-  if (showHalftime && !halftimeAdded && m.status === 'HT') halftime()
+  if (showHalftime && !halftimeAdded && m.status === 'HT')
+    halftime()
+
   if (FINISHED.has(m.status)) {
     halftime()
     rows.push({ kind: 'divider', key: 'ft', label: t('events.fulltime') })
   }
+
   return rows
 }
 
@@ -197,6 +245,7 @@ export function statisticsRows(s: MatchStatistics): StatRow[] {
     ['liveStats.yellow', s.home.yellowCards, s.away.yellowCards, String],
     ['liveStats.red', s.home.redCards, s.away.redCards, String],
   ]
+
   return rows
     .filter(([, h, a]) => h !== null || a !== null)
     .map(([key, h, a, fmt]) => {
@@ -204,6 +253,7 @@ export function statisticsRows(s: MatchStatistics): StatRow[] {
       const away = a ?? 0
       const total = home + away
       const homePct = total > 0 ? Math.round((home / total) * 100) : 0
+
       return { key, home: fmt(home), away: fmt(away), homePct, awayPct: total > 0 ? 100 - homePct : 0 }
     })
 }
@@ -214,17 +264,30 @@ export function groupByLeague(matches: MatchSummary[]): [string, MatchSummary[]]
     const key = `${m.country} / ${m.league}`
     groups.set(key, [...(groups.get(key) ?? []), m])
   }
+
   return [...groups].sort(([a], [b]) => Number(b === SUPER_LIG_KEY) - Number(a === SUPER_LIG_KEY))
 }
 
-// WMO hava kodu → kısa metin ve simge (Open-Meteo weather_code).
+// WMO hava kodu => kısa metin ve simge (Open-Meteo weather_code).
 export function weatherInfo(code: number): { key: MessageKey; icon: string } {
-  if (code === 0 || code === 1) return { key: 'weather.clear', icon: '☀️' }
-  if (code === 2 || code === 3) return { key: 'weather.cloudy', icon: '☁️' }
-  if (code === 45 || code === 48) return { key: 'weather.fog', icon: '🌫️' }
-  if (code >= 51 && code <= 57) return { key: 'weather.drizzle', icon: '🌦️' }
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { key: 'weather.snowy', icon: '❄️' }
-  if (code >= 95) return { key: 'weather.thunder', icon: '⛈️' }
+  if (code === 0 || code === 1)
+    return { key: 'weather.clear', icon: '☀️' }
+
+  if (code === 2 || code === 3)
+    return { key: 'weather.cloudy', icon: '☁️' }
+
+  if (code === 45 || code === 48)
+    return { key: 'weather.fog', icon: '🌫️' }
+
+  if (code >= 51 && code <= 57)
+    return { key: 'weather.drizzle', icon: '🌦️' }
+
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+    return { key: 'weather.snowy', icon: '❄️' }
+
+  if (code >= 95)
+    return { key: 'weather.thunder', icon: '⛈️' }
+
   return { key: 'weather.rainy', icon: '🌧️' }
 }
 

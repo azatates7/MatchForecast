@@ -27,10 +27,12 @@ export default function RecentForm({ matchId }: { matchId: number }) {
     let alive = true
     setData(null)
     getRecentForm(matchId).then(d => { if (alive) setData(d ?? null) }).catch(() => { if (alive) setData(null) })
+
     return () => { alive = false }
   }, [matchId])
 
-  if (!data) return null
+  if (!data)
+    return null
 
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
   const rows = (matches: TeamRecentMatch[]) => matches.length === 0
@@ -71,6 +73,7 @@ function TravelIcon({ m }: { m: TeamRecentMatch }) {
   const travel = travelOf(m)
   if (!travel)
     return <span className="recent-form-side" title={m.isHome === false ? t('recentForm.vsAway') : undefined}>{m.isHome === false ? '@' : ''}</span>
+
   return (
     <span className={`recent-form-side is-${travel}`} title={t(TRAVEL_TITLE_KEYS[travel])} role="img" aria-label={t(TRAVEL_TITLE_KEYS[travel])}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={TRAVEL_ICONS[travel]} /></svg>

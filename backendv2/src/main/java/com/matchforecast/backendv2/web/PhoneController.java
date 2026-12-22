@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Yöneticinin kendi kurtarma telefonu (yönetim paneli → Güvenlik); v1'deki /api/me/phone ile aynı istek, yanıt ve HTTP kodları.
+ * Yöneticinin kendi kurtarma telefonu (yönetim paneli => Güvenlik); v1'deki /api/me/phone ile aynı istek, yanıt ve HTTP kodları.
  * Her yönetici yalnızca kendi numarasını görür (maskeli) ve değiştirir: kullanıcı id'si token'dan gelir.
  * Yalnızca Admin rolü token'da olan, aktif ve silinmemiş kullanıcı; diğerleri 403. Silme ucu yoktur (v1 gibi).
- * Akış: POST (numara → SMS kodu, 202) → POST verify (kod doğruysa numara kaydedilir, güncel durum döner). Ayrıntılar: PhoneVerificationService.
+ * Akış: POST (numara => SMS kodu, 202) => POST verify (kod doğruysa numara kaydedilir, güncel durum döner). Ayrıntılar: PhoneVerificationService.
  * POST uçlarına IP başına hız sınırı uygulanır (TokenRateLimitFilter).
  */
 @RestController

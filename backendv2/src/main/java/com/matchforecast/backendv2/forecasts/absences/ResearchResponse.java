@@ -334,7 +334,7 @@ final class ResearchResponse {
         return a == null && b == null ? null : Integer.valueOf((int) ((a == null ? 0 : a) + (b == null ? 0 : b)));
     }
 
-    // Önce birebir, olmazsa biri diğerini içeriyorsa ("Trabzonspor A.Ş." → "Trabzonspor"); tanınmayan takım null.
+    // Önce birebir, olmazsa biri diğerini içeriyorsa ("Trabzonspor A.Ş." => "Trabzonspor"); tanınmayan takım null.
     private static String team(String text, MatchSummary match) {
         if (text == null || text.isBlank()) {
             return null;

@@ -43,7 +43,9 @@ export class JobsTab implements OnInit {
     let timer: ReturnType<typeof setInterval> | undefined;
     effect(() => {
       const running = this.status()?.running != null;
-      if (running && !timer) timer = setInterval(() => this.reload(true), POLL_MS);
+      if (running && !timer)
+        timer = setInterval(() => this.reload(true), POLL_MS);
+
       if (!running && timer) { clearInterval(timer); timer = undefined; }
     });
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
@@ -54,7 +56,9 @@ export class JobsTab implements OnInit {
   }
 
   protected async reload(silent = false) {
-    if (!silent) this.state.set({ loading: true });
+    if (!silent)
+      this.state.set({ loading: true });
+
     try {
       this.status.set(await getDailyForecastJob());
       this.state.set({ loading: false });
@@ -65,7 +69,9 @@ export class JobsTab implements OnInit {
 
   // force=false: "Eksikleri tamamla" (hedefleri yeniden seçer, yalnızca tahmini olmayanları üretir)
   protected run(force = true) {
-    if (!window.confirm(this.i18n.t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing'))) return;
+    if (!window.confirm(this.i18n.t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing')))
+      return;
+
     runAction(this.action, async () => {
       await runDailyForecastJob(force);
       // Hangfire işi bir iki saniye içinde alır; ilerleme görünsün diye kısa bir bekleme sonrası yenilenir.
@@ -76,7 +82,9 @@ export class JobsTab implements OnInit {
 
   // İkinci yarı analizi zamanlanmaz; devre arasındaki maçlar için buradan elle başlatılır.
   protected runHalfTime() {
-    if (!window.confirm(this.i18n.t('jobs.confirmHalfTime'))) return;
+    if (!window.confirm(this.i18n.t('jobs.confirmHalfTime')))
+      return;
+
     runAction(this.action, () => runHalfTimeJob(), this.i18n.t('jobs.halfTimeStarted'));
   }
 
@@ -84,8 +92,10 @@ export class JobsTab implements OnInit {
   private saveTimes(times: string[], error?: string) {
     if (error) {
       this.scheduleAction.set({ busy: false, error });
+
       return;
     }
+
     runAction(this.scheduleAction, async () => {
       await updateDailyForecastSchedule(times);
       await this.reload(true);

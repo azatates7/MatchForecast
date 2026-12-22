@@ -9,7 +9,7 @@ import { codeValue } from '../../Home'
 
 /*
  * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini açabilen herkese görünür (AdminView: permission null).
- * Akış: Kurulumu başlat → QR'ı okut → kodu gir → kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod ister. Angular karşılığı: admin-security-tab.ts
+ * Akış: Kurulumu başlat => QR'ı okut => kodu gir => kurtarma kodları bir kez gösterilir. Kapatmak ve kurtarma kodlarını yenilemek geçerli bir kod ister. Angular karşılığı: admin-security-tab.ts
  * Zorunlu 2FA kutusunda (App, me.twoFactorRequired) da kullanılır: onDone, kurtarma kodları "Kaydettim" ile kapatılınca çağrılır.
  * Altında yöneticinin kurtarma telefonu (PhoneSection; yönetici değilse görünmez, zorunlu 2FA kutusunda da gösterilmez).
  */
@@ -35,7 +35,9 @@ export default function SecurityTab({ onDone }: { onDone?: () => void } = {}) {
   useEffect(() => { reload() }, [reload])
 
   const requireCode = () => {
-    if (!codeValue(code)) throw new Error(t('security.codeRequired'))
+    if (!codeValue(code))
+      throw new Error(t('security.codeRequired'))
+
     return codeValue(code)
   }
 
@@ -60,7 +62,9 @@ export default function SecurityTab({ onDone }: { onDone?: () => void } = {}) {
   })
 
   const disable = () => {
-    if (!window.confirm(t('security.confirmDisable'))) return
+    if (!window.confirm(t('security.confirmDisable')))
+      return
+
     action.run(async () => {
       await disableTwoFactor(requireCode())
       setCode('')

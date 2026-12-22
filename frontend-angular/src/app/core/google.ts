@@ -26,13 +26,16 @@ function loadScript(): Promise<void> {
       document.head.appendChild(script)
     })
   }
+
   return scriptLoading
 }
 
 export async function renderGoogleButton(parent: HTMLElement, clientId: string, onCredential: (idToken: string) => void) {
   await loadScript()
   const id = window.google?.accounts.id
-  if (!id) throw new Error(t('auth.googleFailed'))
+  if (!id)
+    throw new Error(t('auth.googleFailed'))
+
   id.initialize({ client_id: clientId, callback: response => onCredential(response.credential) })
   parent.replaceChildren()
   // Buton metni seçili dilde; dil değişince Auth-Panel butonu yeniden çizer.

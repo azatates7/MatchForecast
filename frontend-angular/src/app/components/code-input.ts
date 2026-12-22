@@ -37,7 +37,8 @@ export class CodeInput {
   constructor() {
     // Sonradan eklenen alanda autofocus özniteliği çalışmaz; giriş ekranında kod alanı doğrudan odaklanır.
     afterNextRender(() => {
-      if (this.login()) this.field().nativeElement.focus();
+      if (this.login())
+        this.field().nativeElement.focus();
     });
   }
 
@@ -56,6 +57,7 @@ export class CodeInput {
     const field = event.target as HTMLInputElement;
     if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
       || field.selectionStart !== field.selectionEnd) return;
+
     event.preventDefault();
     const caret = codeCaretStep(field.selectionStart ?? 0, field.value.length, event.key === 'ArrowLeft' ? -1 : 1);
     field.setSelectionRange(caret, caret);
@@ -64,6 +66,7 @@ export class CodeInput {
 
   protected track() {
     const field = this.field().nativeElement;
-    if (document.activeElement === field) this.atEnd.set(field.selectionStart === field.value.length);
+    if (document.activeElement === field)
+      this.atEnd.set(field.selectionStart === field.value.length);
   }
 }

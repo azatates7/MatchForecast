@@ -20,7 +20,7 @@ public static class CacheKeys
     // v2: ilk yarı sonucu (First Half Winner) oranları
     public static string Odds(int fixtureId) => $"odds:v2:{fixtureId}";
     public static string Squad(int teamId) => $"squad:v1:{teamId}";
-    // v2: baş harf yerine ilk ad ("O. Buruk" → "Okan Buruk") v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
+    // v2: baş harf yerine ilk ad ("O. Buruk" => "Okan Buruk") v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
     // v2: maç kadrosunun yedekleri (substitutes); v1 kayıtlarında yedek yok.
     public static string Lineups(int fixtureId) => $"lineups:v2:{fixtureId}";
@@ -72,7 +72,7 @@ public static class CacheKeys
     public const string LoginShowcase = "login:showcase:v1";
     // Yapay zeka sohbetinin cevabı; anahtar prompt'un tamamının özeti (soru + kullanılan kayıtlar + dil).
     public static string AskAnswer(string promptHash) => $"ask:v1:{promptHash}";
-    // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür → yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
+    // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür => yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
     public const string MatchOverrides = "match-overrides:v1";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----

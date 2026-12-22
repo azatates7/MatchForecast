@@ -1,7 +1,7 @@
 namespace MatchForecast.Data.Entity;
 
 /*
- * Zamanlanmış/elle başlatılan işlerin çalışma kaydı (admin paneli → Zamanlanmış işler → Son çalışmalar).
+ * Zamanlanmış/elle başlatılan işlerin çalışma kaydı (admin paneli => Zamanlanmış işler => Son çalışmalar).
  * Redis'teki geçmiş yeniden başlatma/Redis sıfırlanmasıyla kayboluyordu; kalıcı kayıt burada tutulur.
  * - Job: JobRunNames.DailyForecasts (gece analizi) veya JobRunNames.PreMatch (maç öncesi tekil yenileme).
  * - TriggeredBy: elle başlatanın kullanıcı adı; zamanlayıcıda null.

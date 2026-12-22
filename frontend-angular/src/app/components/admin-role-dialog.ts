@@ -5,13 +5,14 @@ import { createRole, deleteRole, setRolePermissions, updateRole } from '../core/
 import type { PermissionResponse, RoleResponse } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
 
-// Yetkiler alanına (anahtarın ilk parçası: "users.view" → "users") göre gruplanır; alanlar ve yetkiler anahtara göre sıralı.
+// Yetkiler alanına (anahtarın ilk parçası: "users.view" => "users") göre gruplanır; alanlar ve yetkiler anahtara göre sıralı.
 const groupByArea = (permissions: PermissionResponse[]) => {
   const areas = new Map<string, PermissionResponse[]>();
   for (const p of [...permissions].sort((a, b) => a.key.localeCompare(b.key))) {
     const area = p.key.split('.')[0];
     areas.set(area, [...(areas.get(area) ?? []), p]);
   }
+
   return [...areas];
 };
 
@@ -48,6 +49,7 @@ export class RoleDialog implements OnInit {
   protected readonly areas = computed(() => groupByArea(this.permissions()));
   protected readonly assigned = computed(() => {
     const role = this.role();
+
     return role ? role.userCount + role.groupCount : 0;
   });
 
@@ -83,8 +85,10 @@ export class RoleDialog implements OnInit {
         const created = await createRole(body);
         this.created.emit(created.id);
       });
+
       return;
     }
+
     runAction(this.info, async () => {
       await updateRole(role.id, body);
       this.changed.emit();

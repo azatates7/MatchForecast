@@ -7,7 +7,7 @@ namespace MatchForecast.Api.Options;
  * - Cron: eski / gelişmiş ayar; yalnızca Times boşsa kullanılır. "dakika saat * * *" biçimindeyse saat olarak okunur, başka biçimdeyse (ör. "0 3 * * 1") tek bir job olarak aynen kaydedilir.
  * - PopularCount: Süper Lig ve Türkiye Kupası maçlarına ek olarak analiz edilecek, bunlar dışındaki popüler maç sayısı.
  * - MaxMatches: gece işinin bir günde seçeceği en çok maç (üst sınır). Süper Lig / Türkiye Kupası / popüler takım maçları önce, popüler ligler lig sırasıyla sonra alınır; fazlası kesilir. 0 = sınırsız.
- * Her zaman alınacak takımlar ayar değil, popular_teams tablosudur (admin paneli → Zamanlanmış işler → Popüler takımlar).
+ * Her zaman alınacak takımlar ayar değil, popular_teams tablosudur (admin paneli => Zamanlanmış işler => Popüler takımlar).
  */
 public sealed class DailyForecastOptions
 {

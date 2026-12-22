@@ -45,6 +45,7 @@ export class LeagueFilter {
   protected readonly favoritesActive = computed(() => {
     const keys = this.favoriteKeys();
     const selected = this.selected();
+
     return keys.length > 0 && selected.length === keys.length && keys.every(k => selected.includes(k));
   });
 
@@ -60,7 +61,8 @@ export class LeagueFilter {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected onDocumentDown(e: MouseEvent) {
-    if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false);
+    if (this.open() && !this.host.nativeElement.contains(e.target as Node))
+      this.open.set(false);
   }
 
   protected isSelected(key: string): boolean {
@@ -72,8 +74,10 @@ export class LeagueFilter {
   }
 
   protected onFavoritesChange() {
-    if (this.favoritesActive()) this.selectAll.emit();
-    else this.selectFavorites.emit(this.favoriteKeys());
+    if (this.favoritesActive())
+      this.selectAll.emit();
+    else
+      this.selectFavorites.emit(this.favoriteKeys());
   }
 
   // Label içindeki buton: tıklama kutucuğu değiştirmesin diye varsayılan davranış engellenir.

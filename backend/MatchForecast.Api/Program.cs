@@ -42,7 +42,7 @@ try
         return;
     }
 
-    // OpenTelemetry (izler, metrikler, uyarı / hata logları → Grafana Cloud). OTEL_EXPORTER_OTLP_ENDPOINT yoksa hiçbir şey eklenmez.
+    // OpenTelemetry (izler, metrikler, uyarı / hata logları => Grafana Cloud). OTEL_EXPORTER_OTLP_ENDPOINT yoksa hiçbir şey eklenmez.
     builder.AddTelemetry();
 
     /*
@@ -68,7 +68,7 @@ try
 
     var app = builder.Build();
 
-    // Bekleyen migration'ları uygular; ardından seed (AppDbContext.OnConfiguring → UseAsyncSeeding) çalışır.
+    // Bekleyen migration'ları uygular; ardından seed (AppDbContext.OnConfiguring => UseAsyncSeeding) çalışır.
     // Connection string yoksa (ör. CI'daki testler) atlanır. DB'ye ulaşılamazsa uygulama açılmaz (fail-fast).
     if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Supabase")))
     {

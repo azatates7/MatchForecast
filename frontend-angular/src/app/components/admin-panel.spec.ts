@@ -61,6 +61,7 @@ describe('AdminPanel', () => {
         : u.includes('/api/permissions') ? permissions
         : u.includes('/api/roles') ? roles
         : [];
+
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as typeof fetch;
 

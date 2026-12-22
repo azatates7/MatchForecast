@@ -46,9 +46,9 @@ class ForecastChangeTest {
         Map<String, Object> forecast = forecast(outcomes(52, 26, 22, 2, 1), outcomes(30, 36, 34, 1, 1));
 
         PushMessage turkish = ForecastChange.message(MATCH, forecast, "tr");
-        assertThat(turkish.body()).isEqualTo("Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 → Beraberlik 1-1.");
+        assertThat(turkish.body()).isEqualTo("Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 => Beraberlik 1-1.");
         assertThat(ForecastChange.message(MATCH, forecast, "en").body())
-            .isEqualTo("Galatasaray – Fenerbahçe: forecast changed with the starting XIs. Galatasaray win 2-1 → Draw 1-1.");
+            .isEqualTo("Galatasaray – Fenerbahçe: forecast changed with the starting XIs. Galatasaray win 2-1 => Draw 1-1.");
         assertThat(turkish.url()).isEqualTo("/#match/7");
         assertThat(turkish.tag()).isEqualTo("match-7-forecast");
     }

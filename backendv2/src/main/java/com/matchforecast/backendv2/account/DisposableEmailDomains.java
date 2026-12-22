@@ -36,7 +36,7 @@ public final class DisposableEmailDomains {
             domain = domain.substring(0, domain.length() - 1);
         }
 
-        // Alt alan adları: "a.b.mailinator.com" → "b.mailinator.com" → "mailinator.com".
+        // Alt alan adları: "a.b.mailinator.com" => "b.mailinator.com" => "mailinator.com".
         while (!domain.isEmpty()) {
             if (DOMAINS.contains(domain)) {
                 return true;

@@ -11,7 +11,7 @@ namespace MatchForecast.Api.Observability;
  * OpenTelemetry: izler (trace), metrikler ve uyarı / hata logları OTLP ile dışarı (Grafana Cloud) gönderilir.
  * Ayarlar yalnızca ortam değişkeninden okunur (app_settings'e kopyalanmaz; token gizlidir):
  *   OTEL_EXPORTER_OTLP_ENDPOINT   boşsa OpenTelemetry hiç eklenmez (yerel geliştirme, testler, CI etkilenmez)
- *   OTEL_EXPORTER_OTLP_HEADERS    Authorization=Basic ... (Grafana Cloud → Connections → OpenTelemetry)
+ *   OTEL_EXPORTER_OTLP_HEADERS    Authorization=Basic ... (Grafana Cloud => Connections => OpenTelemetry)
  *   OTEL_EXPORTER_OTLP_PROTOCOL   http/protobuf
  *   OTEL_SERVICE_NAME             varsayılan matchforecast-api
  *   OTEL_TRACES_SAMPLER_ARG       izlerin kaydedilen oranı, 0-1 (varsayılan 1 = hepsi; trafik artınca ör. 0.1)

@@ -233,7 +233,7 @@
             <ul class="change-shifts">
               @for (s of card.shifts; track s.key) {
                 <li>
-                  <b>{{ s.label }}</b> {{ s.before }} → {{ s.after }}
+                  <b>{{ s.label }}</b> {{ s.before }} =&gt; {{ s.after }}
                   @if (s.delta !== 0) {
                     <span [class.is-up]="s.delta > 0" [class.is-down]="s.delta < 0">{{ s.delta > 0 ? '▲' : '▼' }} {{ s.delta > 0 ? s.delta : -s.delta }}</span>
                   }
@@ -776,7 +776,7 @@
                     @if (moves.length > 0) {
                       @let mv = moveOf(moves, l.key);
                       <td class="num odds-move" [class.is-down]="!!mv && mv.to < mv.from" [class.is-up]="!!mv && mv.to > mv.from">
-                        {{ mv ? odd(mv.from) + ' → ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
+                        {{ mv ? odd(mv.from) + ' => ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
                       </td>
                     }
                     <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>

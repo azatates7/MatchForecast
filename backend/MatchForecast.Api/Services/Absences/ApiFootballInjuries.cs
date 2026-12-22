@@ -5,7 +5,7 @@ namespace MatchForecast.Api.Services.Absences;
 
 /*
  * API-Football'un maça özel eksik listesi (/injuries?fixture=) Gemini aramasını tamamlar. Gemini web aramasında sarı kart cezası gibi küçük haberleri kaçırabiliyor; API'deki kayıt kulübün / federasyonun açıklamasından gelir.
- * - Durum: "Missing Fixture" + kart / ceza gerekçesi → Suspended; diğer "Missing Fixture" → Injured; "Questionable" → Doubtful.
+ * - Durum: "Missing Fixture" + kart / ceza gerekçesi => Suspended; diğer "Missing Fixture" => Injured; "Questionable" => Doubtful.
  * - Birleştirme: Gemini'nin bulduğu oyuncu korunur (gerekçesi daha ayrıntılı); API'de cezalı görünen oyuncu Gemini'de başka durumdaysa Suspended yapılır (ceza kesindir). Gemini'de olmayan oyuncu eklenir. Eşleştirme kadro numarasıyla, yoksa adla (SquadMatcher: "D. Saba" ~ "Dia Saba").
  * - Prompt: API'deki liste Gemini'ye de verilir; muhtemel 11'e bu oyuncuları koymaz.
  */
@@ -16,7 +16,7 @@ public static class ApiFootballInjuries
     /// </summary>
     /// <param name="injuries">API-Football'un maça özel eksik listesi.</param>
     /// <param name="match">Maç (takım numaraları HomeTeamId / AwayTeamId ile eşlenir).</param>
-    /// <param name="teamSquads">Takım adı → kadro.</param>
+    /// <param name="teamSquads">Takım adı =&gt; kadro.</param>
     /// <returns>Maçın takımlarına ait eksik oyuncular; takımı eşleşmeyen kayıt atlanır.</returns>
     public static IReadOnlyList<TeamAbsence> ToAbsences(IReadOnlyList<FixtureInjury> injuries, MatchSummary match,
         IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads)

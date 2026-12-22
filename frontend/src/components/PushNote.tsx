@@ -18,7 +18,9 @@ const TEXT: Partial<Record<PushSetup, MessageKey>> = {
 export default function PushNote({ result, onClose }: { result: PushSetup; onClose: () => void }) {
   const { t } = useI18n()
   const key = TEXT[result]
-  if (!key) return null
+  if (!key)
+    return null
+
   return (
     <div className={`push-note${result === 'enabled' ? ' is-ok' : ''}`} role="status">
       <p>

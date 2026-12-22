@@ -18,9 +18,11 @@ export default function CodeInput({ value, onChange, digitsOnly = false, login =
   useEffect(() => {
     const track = () => {
       const el = field.current
-      if (el && document.activeElement === el) setAtEnd(el.selectionStart === el.value.length)
+      if (el && document.activeElement === el)
+        setAtEnd(el.selectionStart === el.value.length)
     }
     document.addEventListener('selectionchange', track)
+
     return () => document.removeEventListener('selectionchange', track)
   }, [])
 
@@ -36,7 +38,9 @@ export default function CodeInput({ value, onChange, digitsOnly = false, login =
 
   const step = (e: KeyboardEvent<HTMLInputElement>) => {
     const el = e.currentTarget
-    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || el.selectionStart !== el.selectionEnd) return
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || el.selectionStart !== el.selectionEnd)
+      return
+
     e.preventDefault()
     const caret = codeCaretStep(el.selectionStart ?? 0, el.value.length, e.key === 'ArrowLeft' ? -1 : 1)
     el.setSelectionRange(caret, caret)

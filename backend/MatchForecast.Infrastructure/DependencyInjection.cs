@@ -50,7 +50,7 @@ public static class DependencyInjection
         services.Configure<OddsProviderOptions>(configuration.GetSection(OddsProviderOptions.Section));
         // Günlük kota takibi: API-Football HttpClient'larına handler olarak eklenir (Api'deki sonuç istemcisi de kullanır).
         services.AddSingleton<ApiFootballQuotaTracker>();
-        // İstek kaydı: handler kuyruğa atar, writer toplu yazar (yönetim paneli → AI kullanımı).
+        // İstek kaydı: handler kuyruğa atar, writer toplu yazar (yönetim paneli => AI kullanımı).
         services.AddSingleton<ApiFootballRequestLog>();
         services.AddHostedService<ApiFootballRequestLogWriter>();
         services.AddTransient<ApiFootballQuotaHandler>();
@@ -253,7 +253,7 @@ public static class DependencyInjection
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)"))
             .AddExternalApiResilience(TimeSpan.FromSeconds(8), maxRetries: 1);
 
-        // Transfermarkt bağlantıları: API-Football → Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
+        // Transfermarkt bağlantıları: API-Football => Transfermarkt eşleştirmesini reep CSV'lerinden içe aktaran iş.
         // people.csv büyük olduğu için uzun zaman aşımı; GitHub kimliksiz isteklerde User-Agent ister.
         // Dayanıklılık hattı eklenmez: elle / açılışta bir kez çalışan iş, 15 dakikalık indirme deneme zaman aşımına sığmaz.
         services.Configure<TransfermarktOptions>(configuration.GetSection(TransfermarktOptions.Section));

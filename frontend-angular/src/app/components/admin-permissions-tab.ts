@@ -26,18 +26,22 @@ export class PermissionsTab implements OnInit {
   protected readonly filtered = computed(() => {
     const q = this.query().trim().toLocaleLowerCase('tr');
     const sorted = [...this.permissions()].sort((a, b) => a.key.localeCompare(b.key));
-    if (!q) return sorted;
+    if (!q)
+      return sorted;
+
     return sorted.filter(p => [p.key, p.name, p.nameEn, p.description ?? ''].some(s => s.toLocaleLowerCase('tr').includes(q)));
   });
 
   protected readonly editingPermission = computed(() => {
     const id = this.editing();
+
     return typeof id === 'number' ? this.permissions().find(p => p.id === id) ?? null : null;
   });
 
   // Diyalog, açılan yetki değişince yeniden oluşturulsun diye tek elemanlı liste (@for track ile); React'teki key karşılığı.
   protected readonly dialogKeys = computed(() => {
     const id = this.editing();
+
     return id === 'new' || this.editingPermission() ? [id] : [];
   });
 

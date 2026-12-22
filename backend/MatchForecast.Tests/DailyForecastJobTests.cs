@@ -201,10 +201,10 @@ public class DailyForecastJobTests
     {
         var all = new[]
         {
-            SuperLig(1, hour: -0.5),                          // Önceki gün 23:30 TSİ → dahil değil
-            SuperLig(2, hour: 0),                             // 00:00 TSİ → dahil
-            SuperLig(3, hour: 23.5),                          // 23:30 TSİ → dahil
-            Match(10, "Premier League", "England", hour: 24.5), // Ertesi gün 00:30 → dahil değil
+            SuperLig(1, hour: -0.5),                          // Önceki gün 23:30 TSİ => dahil değil
+            SuperLig(2, hour: 0),                             // 00:00 TSİ => dahil
+            SuperLig(3, hour: 23.5),                          // 23:30 TSİ => dahil
+            Match(10, "Premier League", "England", hour: 24.5), // Ertesi gün 00:30 => dahil değil
             Match(11, "Premier League", "England", hour: 21),
         };
 
@@ -282,7 +282,7 @@ public class DailyForecastCatchUpTests
     [Fact]
     public void MissedRun_ReturnsLatestPassedSlot_WhenNoRunSinceThen()
     {
-        // 13:00'te açıldı; son çalışma dün 12:15 → bugünün 12:15'i kaçmış (00:15 de kaçmış ama tek telafi yeter).
+        // 13:00'te açıldı; son çalışma dün 12:15 => bugünün 12:15'i kaçmış (00:15 de kaçmış ama tek telafi yeter).
         Assert.Equal(At(4, 12, 15), DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 13, 0), At(3, 12, 16)));
         // Hiç çalışma kaydı yok.
         Assert.Equal(At(4, 0, 15), DailyForecastCatchUpService.MissedRun(Times, Istanbul, At(4, 9, 0), null));

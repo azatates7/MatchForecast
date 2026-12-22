@@ -72,7 +72,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Kullanıcının maç analizi isteği; v1'deki ForecastService.GetForecastAsync (useSaved) ile aynı akış.
- * 1. Analizi kapalı maç (bitti, ertelendi, kesildi, 60. dakika geçti) → 409; AI çağrılmaz, eski analiz gösterilmez.
+ * 1. Analizi kapalı maç (bitti, ertelendi, kesildi, 60. dakika geçti) => 409; AI çağrılmaz, eski analiz gösterilmez.
  * 2. Hazır tahmin varsa o döner (önce v2'nin kısa önbelleği, sonra forecasts tablosu: v1'in ya da v2'nin son ürettiği); AI çağrılmaz, görüntüleme kaydı yazılır.
  * 3. Yoksa maç kilitlenir, girdiler API-Football'dan toplanır, Gemini çağrılır, olasılıklar hesaplanır ve tahmin kaydedilir (RabbitMQ açıksa kuyruk, değilse doğrudan veritabanı).
  * Sonuç v1'in ForecastResult JSON'uyla aynı biçimdedir (Map); v1 ekranları ve sonuçlandırma v2'nin ürettiği tahmini de okur.

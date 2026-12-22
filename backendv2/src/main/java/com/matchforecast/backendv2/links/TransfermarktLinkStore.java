@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * API-Football → Transfermarkt eşleştirmeleri (transfermarkt_links; v1'in içe aktarma işi doldurur). Tek indeksli okumalar yapılır.
+ * API-Football => Transfermarkt eşleştirmeleri (transfermarkt_links; v1'in içe aktarma işi doldurur). Tek indeksli okumalar yapılır.
  */
 @Component
 public class TransfermarktLinkStore {
@@ -55,7 +55,7 @@ public class TransfermarktLinkStore {
     }
 
     /**
-     * Ada göre kulüp: önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" → "muenchen").
+     * Ada göre kulüp: önce düz ad anahtarı, bulunamazsa Almanca yazımı ("München" => "muenchen").
      *
      * @param name Kulüp adı
      * @return Eşleşme; yoksa boş

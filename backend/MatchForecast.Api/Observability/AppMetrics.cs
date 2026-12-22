@@ -54,7 +54,7 @@ public static class AppMetrics
 
     public static void DailyLimitHit() => DailyLimitHits.Add(1);
 
-    // type: bildirim etiketinden (match-1-lineups → lineups, match-1-kickoff → kickoff, test → test); result: sent / gone / failed.
+    // type: bildirim etiketinden (match-1-lineups => lineups, match-1-kickoff => kickoff, test => test); result: sent / gone / failed.
     public static void PushSent(string? tag, string result) =>
         PushesSent.Add(1, new KeyValuePair<string, object?>("type", PushType(tag)), new("result", result));
 

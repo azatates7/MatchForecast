@@ -6,7 +6,7 @@ import type { MatchInfo } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
 /*
- * Yönetim → Maç bilgileri (matches.manage). Maç numarası ya da bağlantısıyla maç getirilir; yayıncı kanalı elle düzeltilir.
+ * Yönetim => Maç bilgileri (matches.manage). Maç numarası ya da bağlantısıyla maç getirilir; yayıncı kanalı elle düzeltilir.
  * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir. Angular karşılığı: admin-match-info-tab.ts
  */
 export default function MatchInfoTab() {
@@ -48,14 +48,18 @@ export default function MatchInfoTab() {
     const id = parseFixtureId(query)
     if (id === null) {
       action.run(async () => { throw new Error(t('matchInfo.invalidId')) })
+
       return
     }
+
     load(id)
   }
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    if (!current) return
+    if (!current)
+      return
+
     const cleared = broadcast.trim() === ''
     action.run(async () => {
       show(await saveMatchInfo(current.fixtureId, broadcast))
@@ -66,7 +70,9 @@ export default function MatchInfoTab() {
   const remove = (info: MatchInfo) =>
     action.run(async () => {
       await removeMatchInfo(info.fixtureId)
-      if (current?.fixtureId === info.fixtureId) show({ ...current, broadcast: null, updatedAt: null, updatedBy: null })
+      if (current?.fixtureId === info.fixtureId)
+        show({ ...current, broadcast: null, updatedAt: null, updatedBy: null })
+
       await reload()
     }, t('matchInfo.removed', { match: info.matchLabel }))
 

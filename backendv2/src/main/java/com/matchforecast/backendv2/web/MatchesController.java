@@ -621,7 +621,7 @@ public class MatchesController {
 
     /**
      * Maçın analizi; v1'deki GET /api/matches/{id}/forecast ile aynı kurallar.
-     * - AI hız sınırı (kullanıcı başına, misafir IP'ye göre; v1 ile ortak sayaç) → 429 + Retry-After.
+     * - AI hız sınırı (kullanıcı başına, misafir IP'ye göre; v1 ile ortak sayaç) => 429 + Retry-After.
      * - Misafir yalnızca bugünün kendi ligindeki maçları açabilir; diğerleri yokmuş gibi 404.
      * - Günlük maç sınırı: bugün açılmış maç tekrar açılabilir; tahmini önbellekte olan (v1'de ya da v2'de yeni üretilmiş) açık maç ve kapalı maç sayılmaz. Hak yalnızca tahmin başarıyla dönünce düşer.
      * - Hazır tahmin varsa o döner (AI çağrılmaz); yoksa üretilir. Yanıt görüntüleyenin yetkisine göre filtrelenir.

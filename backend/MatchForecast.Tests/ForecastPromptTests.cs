@@ -95,7 +95,7 @@ public class ForecastPromptTests
 
         var prompt = ForecastPrompt.BuildUser(Match, report);
 
-        // Faul bilinmiyor → yazılmaz; tarzın sonundaki nokta çiftlenmez.
+        // Faul bilinmiyor => yazılmaz; tarzın sonundaki nokta çiftlenmez.
         Assert.Contains("Hakem: Halil Umut Meler — maç başına 4,8 sarı, 0,2 kırmızı, 0,25 penaltı (12 maç). Tarz: Sert müdahaleye hızlı kart gösterir.", Lines(prompt));
     }
 

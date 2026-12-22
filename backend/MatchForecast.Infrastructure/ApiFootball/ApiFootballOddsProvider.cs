@@ -245,7 +245,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * "O. Buruk" + firstname "Okan" → "Okan Buruk". firstname / lastname birleştirilmez: resmi tam adlar çok uzun olabilir ("José Mário" + "dos Santos Mourinho Félix"); burada yalnızca kısaltılmış ilk ad açılır → "José Mourinho".
+     * "O. Buruk" + firstname "Okan" => "Okan Buruk". firstname / lastname birleştirilmez: resmi tam adlar çok uzun olabilir ("José Mário" + "dos Santos Mourinho Félix"); burada yalnızca kısaltılmış ilk ad açılır => "José Mourinho".
      * Baş harf firstname'in ilk harfiyle uyuşmazsa ya da name kısaltma değilse (ör. "Pep Guardiola") name olduğu gibi kalır.
      */
     public static string? CoachName(string? name, string? firstName)
@@ -792,7 +792,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * Biten maçın xG'si (fixtures/statistics, tek istek iki takım). Önbellek maç numarasına göre: xG var → 120 gün, yok → 7 gün (aynı lig için tekrar tekrar istek atılmasın).
+     * Biten maçın xG'si (fixtures/statistics, tek istek iki takım). Önbellek maç numarasına göre: xG var => 120 gün, yok => 7 gün (aynı lig için tekrar tekrar istek atılmasın).
      * Takım numarası olmayan ya da iki takımı vermeyen cevap null döner ve önbelleğe yazılmaz.
      */
     public async Task<MatchXg?> GetMatchXgAsync(int fixtureId, CancellationToken cancellationToken)
@@ -973,7 +973,7 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Takımın sezon oyuncularının açılmış adları (players?team=&season=, sayfalı; en çok PlayerNamePages sayfa).
-     * "J. Oblak" + firstname "Jan" → "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
+     * "J. Oblak" + firstname "Jan" => "Jan Oblak" (CoachName ile aynı kural; kısaltma değilse ad olduğu gibi). Kadro hafta içinde pek değişmediği için 7 gün önbellek; boşsa 1 gün.
      */
     public async Task<IReadOnlyDictionary<int, string>> GetPlayerNamesAsync(int teamId, int season, CancellationToken cancellationToken)
     {
@@ -1026,7 +1026,7 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
-     * response[] { player { id, name, firstname }, statistics[] { team { id }, games { appearences, lineups, minutes, rating }, goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Kısaltılmış ad firstname ile açılır ("G. Orban" → "Gyula Orban", CoachName).
+     * response[] { player { id, name, firstname }, statistics[] { team { id }, games { appearences, lineups, minutes, rating }, goals { total, assists }, tackles { total, interceptions }, dribbles { success } } }. Kısaltılmış ad firstname ile açılır ("G. Orban" => "Gyula Orban", CoachName).
      * Yalnızca bu takımın satırları toplanır (oyuncu sezon içinde takım değiştirdiyse eski takımınınkiler sayılmaz). Puan, maç sayısına göre ağırlıklı ortalamadır. Hiç maçı olmayan oyuncu atlanır.
      */
     public static IEnumerable<PlayerSeasonStats> ParsePlayerSeasonStats(JsonElement root, int teamId)
@@ -1090,7 +1090,7 @@ public sealed class ApiFootballOddsProvider(
         }
     }
 
-    // response[] { player { id, name, firstname } } → (id, açılmış ad)
+    // response[] { player { id, name, firstname } } => (id, açılmış ad)
     public static IEnumerable<(int Id, string Name)> ParsePlayerNames(JsonElement root)
     {
         if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
@@ -1363,7 +1363,7 @@ public sealed class ApiFootballOddsProvider(
         return words.Count > 0 && words.IsSubsetOf(Words(league));
     }
 
-    // API kısaltması (G / D / M / F) → kadrodaki mevki adı (ekran aynı çevirileri kullanır); bilinmiyorsa null.
+    // API kısaltması (G / D / M / F) => kadrodaki mevki adı (ekran aynı çevirileri kullanır); bilinmiyorsa null.
     private static string? RatingPosition(string? pos) => pos?.Trim().ToUpperInvariant() switch
     {
         "G" => "Goalkeeper",
@@ -1407,7 +1407,7 @@ public sealed class ApiFootballOddsProvider(
         && r.EnumerateArray().Any(e => string.Equals(OptionalString(e, "type"), "subst", StringComparison.OrdinalIgnoreCase));
 
     /*
-     * /fixtures/events cevabı → MatchEvent listesi (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır).
+     * /fixtures/events cevabı => MatchEvent listesi (zaman sırasıyla; penaltı atışları ve tanınmayan türler atlanır).
      * - Taraf: olayın takımı (id, yoksa ad) ev/deplasmanla eşlenir; eşleşmeyen olay atlanır.
      * - Oyuncu değişikliği: API'nin player/assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur (resmi ilk 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
      * - Skor: her golden sonra ev-dep. Kendi kalesine golün hangi takıma yazıldığı iki türlü hesaplanır; maçın güncel skoruyla tutan seçilir (skor bilinmiyorsa gol rakibe yazılır).
@@ -1559,7 +1559,7 @@ public sealed class ApiFootballOddsProvider(
     private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
 
     /*
-     * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" → "Martínez", "MÃ¼ller" → "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
+     * API-Football bazı adları iki kez kodlanmış gönderir: UTF-8 baytları Latin-1 diye okunmuş ("MartÃ\u00adnez" => "Martínez", "MÃ¼ller" => "Müller"). Metinde Ã / Â / Ä / Å varsa ve tüm karakterler tek baytlıksa, baytlar UTF-8 olarak yeniden çözülür; geçerli UTF-8 değilse (ör. gerçekten "JOÃO" yazılmışsa) metin olduğu gibi kalır.
      */
     public static string? RepairMojibake(string? text)
     {
@@ -1604,9 +1604,9 @@ public sealed class ApiFootballOddsProvider(
 
     /*
      * Uygulama arızası olmayan, beklenen API-Football hataları 5xx yerine 4xx döner; böylece hata maili tetiklenmez (ExceptionMiddleware yalnızca 5xx'i mailler) ve kullanıcı anlaşılır bir mesaj görür.
-     * - plan: ücretsiz plan bu tarihi vermiyor (ör. yarından sonrası) → 400.
-     * - requests: günlük istek kotası doldu → 429 (kota uyarısını ApiFootballQuotaTracker ayrıca, günde bir kez mailler).
-     * - rateLimit: dakikalık sınır aşıldı → 429.
+     * - plan: ücretsiz plan bu tarihi vermiyor (ör. yarından sonrası) => 400.
+     * - requests: günlük istek kotası doldu => 429 (kota uyarısını ApiFootballQuotaTracker ayrıca, günde bir kez mailler).
+     * - rateLimit: dakikalık sınır aşıldı => 429.
      */
     private static ForecastException? KnownError(JsonElement errors)
     {
@@ -1693,7 +1693,7 @@ public sealed class ApiFootballOddsProvider(
         return text.Length == 0 ? null : text;
     }
 
-    // "Halil Umut Meler, Turkey" → "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.
+    // "Halil Umut Meler, Turkey" => "Halil Umut Meler". Atama açıklanmadıysa alan null veya boş gelir.
     public static string? ParseReferee(JsonElement fixture)
     {
         if (!fixture.TryGetProperty("referee", out var r) || r.ValueKind != JsonValueKind.String)
@@ -1704,7 +1704,7 @@ public sealed class ApiFootballOddsProvider(
         return name.Length == 0 ? null : name;
     }
 
-    // "Halil Umut Meler, Turkey" → "tr" (bayrak kodu, CountryCodes). Ülke eki yoksa ya da tanınmıyorsa null.
+    // "Halil Umut Meler, Turkey" => "tr" (bayrak kodu, CountryCodes). Ülke eki yoksa ya da tanınmıyorsa null.
     public static string? ParseRefereeCountry(JsonElement fixture)
     {
         if (!fixture.TryGetProperty("referee", out var r) || r.ValueKind != JsonValueKind.String)

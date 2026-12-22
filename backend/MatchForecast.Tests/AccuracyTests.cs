@@ -72,13 +72,13 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
     {
         var forecasts = new List<AccuracyForecast>
         {
-            // 1) Ev %60 → 2-1 tuttu; 2 seçenekten 1'i tuttu; eksik listesiyle üretildi.
+            // 1) Ev %60 => 2-1 tuttu; 2 seçenekten 1'i tuttu; eksik listesiyle üretildi.
             Forecast(1, (60, 25, 15), absences: "Ready",
                 ("Match Winner", "Home", 60), ("Goals Over/Under", "Under 2.5", 72), ("Yellow Cards Over/Under", "Over 3.5", 66)),
-            // 2) Deplasman %50 → 1-1 tutmadı; KG Var tuttu; eksik listesi yoktu.
+            // 2) Deplasman %50 => 1-1 tutmadı; KG Var tuttu; eksik listesi yoktu.
             Forecast(2, (20, 30, 50), absences: "Unavailable", ("Both Teams Score", "Yes", 64)),
-            Forecast(3, (40, 30, 30), absences: null),                 // Sonuç yok → bekliyor
-            Forecast(4, (40, 30, 30), absences: null),                 // Ertelendi → void
+            Forecast(3, (40, 30, 30), absences: null),                 // Sonuç yok => bekliyor
+            Forecast(4, (40, 30, 30), absences: null),                 // Ertelendi => void
             Forecast(5, (40, 30, 30), absences: null, generatedAfterKickoff: true) // Maç başladıktan sonra üretildi
         };
         var results = new Dictionary<int, MatchResult>
@@ -94,7 +94,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var t = report.Totals;
         Assert.Equal((5, 2, 1, 1, 1), (t.Forecasts, t.Evaluated, t.Pending, t.Void, t.Excluded));
         Assert.Equal((1, 50.0), (t.ResultHits, t.ResultAccuracy));
-        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 → ortalama 0.5125
+        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 => ortalama 0.5125
         Assert.InRange(t.BrierScore!.Value, 0.512, 0.513);
         Assert.Equal((3, 2, 66.7, 1), (t.Picks, t.PickHits, t.PickHitRate, t.UnsettledPicks));
 
@@ -127,7 +127,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new AppDbContext(options);
         db.Forecasts.AddRange(
-            Record(1, now - ResultSettlementWorker.SettleAfterKickoff), // 21:05 başladı → sorulur
+            Record(1, now - ResultSettlementWorker.SettleAfterKickoff), // 21:05 başladı => sorulur
             Record(2, now.AddMinutes(-114)));                             // Henüz erken
         await db.SaveChangesAsync();
         var provider = new FakeResultProvider(new FixtureResult(1, "FT", 1, 0, 0, 0));
@@ -148,8 +148,8 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
             Record(1, now.AddHours(-20)),  // Bitti
             Record(2, now.AddHours(-18)),  // Ertelendi
             Record(3, now.AddHours(-3)),   // Hâlâ canlı görünüyor
-            Record(4, now.AddHours(-1)),   // 115 dk dolmadı → sorulmaz
-            Record(5, now.AddDays(-10)),   // LookbackDays dışında → vazgeçildi
+            Record(4, now.AddHours(-1)),   // 115 dk dolmadı => sorulmaz
+            Record(5, now.AddDays(-10)),   // LookbackDays dışında => vazgeçildi
             Record(6, now.AddHours(-30)));  // Sonucu zaten var
         db.MatchResults.Add(new MatchResult { FixtureId = 6, Status = "FT", HomeGoals = 0, AwayGoals = 0 });
         await db.SaveChangesAsync();
@@ -390,7 +390,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
 
         var report = AccuracyReportBuilder.Build(forecasts, results, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
 
-        // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 → ortalama 0,2
+        // (0,8 − 1)² = 0,04 ve (0,6 − 0)² = 0,36 => ortalama 0,2
         Assert.Equal(0.2, report.Markets.Single().Brier);
         var over = report.Sources!.Single(x => x.Key == "over25");
         Assert.Equal(2, over.Matches);

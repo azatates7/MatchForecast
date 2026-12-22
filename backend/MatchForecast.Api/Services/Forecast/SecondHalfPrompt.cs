@@ -109,7 +109,7 @@ public static class SecondHalfPrompt
     }
 
     /*
-     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan → giren, dakika ve çıkan oyuncunun önemi. Önem, maç öncesi tahmindeki takım formunun kilit oyuncularından (KeyPlayers: sezonda ilk 11'de başlama, gol, asist) okunur; oyuncu numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
+     * İlk yarıdaki oyuncu değişiklikleri, takım takım: çıkan => giren, dakika ve çıkan oyuncunun önemi. Önem, maç öncesi tahmindeki takım formunun kilit oyuncularından (KeyPlayers: sezonda ilk 11'de başlama, gol, asist) okunur; oyuncu numarasıyla, yoksa adla eşleşir. Değişiklik yoksa bölüm yazılmaz.
      */
     private static void AppendSubstitutions(StringBuilder sb, MatchSummary match, ForecastResult baseline, IReadOnlyList<MatchEvent> first)
     {
@@ -162,7 +162,7 @@ public static class SecondHalfPrompt
         MatchEventTypes.YellowCard => "sarı kart",
         MatchEventTypes.SecondYellow => "ikinci sarıdan kırmızı kart",
         MatchEventTypes.RedCard => "kırmızı kart",
-        MatchEventTypes.Substitution => $"oyuncu değişikliği ({e.Related ?? "?"} → {e.Player ?? "?"})",
+        MatchEventTypes.Substitution => $"oyuncu değişikliği ({e.Related ?? "?"} => {e.Player ?? "?"})",
         MatchEventTypes.Var => $"VAR kararı{(e.Detail is { } d ? $" ({d})" : "")}",
         _ => e.Type
     };

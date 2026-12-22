@@ -29,18 +29,22 @@ export class UsersTab implements OnInit {
 
   protected readonly filtered = computed(() => {
     const q = this.query().trim().toLocaleLowerCase('tr');
-    if (!q) return this.users();
+    if (!q)
+      return this.users();
+
     return this.users().filter(u => [u.userName, u.displayName ?? '', u.email].some(s => s.toLocaleLowerCase('tr').includes(q)));
   });
 
   protected readonly editingUser = computed(() => {
     const id = this.editing();
+
     return typeof id === 'number' ? this.users().find(u => u.id === id) ?? null : null;
   });
 
   // Diyalog, açılan kullanıcı değişince yeniden oluşturulsun diye tek elemanlı liste (@for track ile); React'teki key karşılığı.
   protected readonly dialogKeys = computed(() => {
     const id = this.editing();
+
     return id === 'new' || this.editingUser() ? [id] : [];
   });
 

@@ -24,12 +24,14 @@ export class RolesTab implements OnInit {
 
   protected readonly editingRole = computed(() => {
     const id = this.editing();
+
     return typeof id === 'number' ? this.roles().find(r => r.id === id) ?? null : null;
   });
 
   // Diyalog, açılan rol değişince yeniden oluşturulsun diye tek elemanlı liste (@for track ile); React'teki key karşılığı.
   protected readonly dialogKeys = computed(() => {
     const id = this.editing();
+
     return id === 'new' || this.editingRole() ? [id] : [];
   });
 

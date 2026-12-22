@@ -72,6 +72,7 @@ export class UsageTab implements OnInit {
   // Küçük tutarlar ($0,0012 gibi) yuvarlanıp 0 görünmesin diye sabit 4 ondalık (kolon hizalı kalır); 0 ise $0,00.
   protected usd(n: number): string {
     const digits = n === 0 ? 2 : 4;
+
     return n.toLocaleString(this.i18n.locale(), { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
@@ -120,7 +121,9 @@ export class UsageTab implements OnInit {
     const end = new Date(r.end);
     const day = (d: Date) => d.toLocaleDateString(locale);
     const clock = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    if (r.calls === 1) return `${day(start)} ${clock(start)}`;
+    if (r.calls === 1)
+      return `${day(start)} ${clock(start)}`;
+
     return day(start) === day(end) ? `${day(start)} ${clock(start)} – ${clock(end)}` : `${day(start)} ${clock(start)} – ${day(end)} ${clock(end)}`;
   }
 
@@ -134,8 +137,12 @@ export class UsageTab implements OnInit {
 
   protected duration(ms: number): string {
     const total = Math.round(ms / 1000);
-    if (total >= 3600) return this.i18n.t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) });
-    if (total >= 60) return this.i18n.t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 });
+    if (total >= 3600)
+      return this.i18n.t('admin.usage.dur.hm', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) });
+
+    if (total >= 60)
+      return this.i18n.t('admin.usage.dur.ms', { m: Math.floor(total / 60), s: total % 60 });
+
     return this.i18n.t('admin.usage.dur.s', { s: total });
   }
 }

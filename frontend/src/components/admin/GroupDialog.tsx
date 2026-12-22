@@ -46,6 +46,7 @@ export default function GroupDialog({ me, group, roles, users, onChanged, onCrea
     const q = memberQuery.trim().toLocaleLowerCase('tr')
     const matches = (u: UserResponse) => !q || [u.userName, u.displayName ?? ''].some(s => s.toLocaleLowerCase('tr').includes(q))
     const selected = (u: UserResponse) => (group?.memberIds.includes(u.id) ? 0 : 1)
+
     return users.filter(matches).sort((a, b) => selected(a) - selected(b) || a.userName.localeCompare(b.userName))
   }, [users, memberQuery, group])
 
@@ -54,8 +55,10 @@ export default function GroupDialog({ me, group, roles, users, onChanged, onCrea
     const body = { name: name.trim(), description: description.trim() || null }
     if (!group) {
       info.run(async () => { const created = await createGroup(body); await onCreated(created.id) })
+
       return
     }
+
     info.run(async () => { await updateGroup(group.id, body); await onChanged() }, t('admin.saved'))
   }
 

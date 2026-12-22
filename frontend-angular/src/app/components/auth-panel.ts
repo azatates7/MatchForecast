@@ -32,6 +32,7 @@ const takeResetToken = (): string | null => {
     url.searchParams.delete('resetToken');
     history.replaceState(null, '', url);
   }   
+
   return token;
 };
 
@@ -49,12 +50,13 @@ const SUBMIT_LABELS: Record<Mode, [idle: MessageKey, busy: MessageKey]> = {
 // Kalan süre "2:41" biçiminde.
 const mmss = (ms: number) => {
   const total = Math.max(0, Math.ceil(ms / 1000));
+
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
 // Giriş, kayıt (+ e-posta kodu), şifremi unuttum ve şifre sıfırlama ekranları. Oturum açılınca "authenticated" yayınlanır.
-// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara → SMS kodu → kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
-// Kayıt: form → e-postaya 6 haneli kod (3 dk) → kod ekranı (geri sayım, yeni kod, bilgileri düzenle) → hesap açılır.
+// SMS ile kurtarma (yönetici): e-posta + kayıtlı numara => SMS kodu => kod doğruysa sıfırlama token'ı gelir ve e-postadaki bağlantıyla aynı şifre sıfırlama ekranı açılır.
+// Kayıt: form => e-postaya 6 haneli kod (3 dk) => kod ekranı (geri sayım, yeni kod, bilgileri düzenle) => hesap açılır.
 // Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
 // Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
 // React karşılığı: frontend/src/components/AuthPanel.tsx
@@ -126,7 +128,9 @@ export class AuthPanel implements OnInit {
 
     // İki adımlı doğrulamada süre dolduysa giriş ekranına dönülür; gönderilmiş kodun cevabı beklenir.
     effect(() => {
-      if (this.mode() !== 'twoFactor' || this.state().loading || !this.codeExpired()) return;
+      if (this.mode() !== 'twoFactor' || this.state().loading || !this.codeExpired())
+        return;
+
       this.twoFactorToken.set('');
       this.code.set('');
       this.switchTo('login', this.i18n.t('auth.twoFactorTimeout'));
@@ -137,7 +141,9 @@ export class AuthPanel implements OnInit {
       const element = this.googleButton()?.nativeElement;
       const clientId = this.googleClientId();
       this.i18n.lang();
-      if (!element || !clientId) return;
+      if (!element || !clientId)
+        return;
+
       renderGoogleButton(element, clientId, idToken => void this.run(async () => this.askCode(await loginWithGoogle(idToken)), true))
         .catch((e: Error) => this.state.set({ loading: false, error: e.message }));
     });
@@ -145,7 +151,9 @@ export class AuthPanel implements OnInit {
 
   // Google Client ID ayarlı değilse veya misafir kullanıcısı yoksa ilgili buton hiç gösterilmez.
   ngOnInit() {
-    if (this.startWithRegister() && !this.resetToken) this.mode.set('register');
+    if (this.startWithRegister() && !this.resetToken)
+      this.mode.set('register');
+
     getLoginShowcase().then(s => this.showcase.set(s)).catch(() => undefined);
     getAuthConfig()
       .then(c => {
@@ -161,20 +169,25 @@ export class AuthPanel implements OnInit {
 
   // Şifre/Google doğru ama 2FA açıksa kod ekranına geçilir (false: oturum henüz açılmadı).
   private askCode(challenge: TwoFactorChallenge | null): void | false {
-    if (!challenge) return;
+    if (!challenge)
+      return;
+
     this.twoFactorToken.set(challenge.twoFactorToken);
     this.codeExpiresAt.set(Date.now() + (challenge.expiresInSeconds ?? TWO_FACTOR_SECONDS) * 1000);
     this.clock.set(Date.now());
     this.code.set('');
     this.password.set('');
     this.mode.set('twoFactor');
+
     return false;
   }
 
   // Kaydın 1. adımı (ve "Yeni kod gönder"): kod e-postaya gider, kod ekranına geçilir. Şifre, yeni kod istenebilsin diye oturum açılana kadar bellekte kalır.
   private async sendCode(info?: string) {
     // Kullanıcı adındaki boşluk istek gönderilmeden açık mesajla yakalanır; diğer kurallar backend'de (RegisterRequest).
-    if (/\s/.test(this.userName().trim())) throw new Error(this.i18n.t('auth.userNameSpace'));
+    if (/\s/.test(this.userName().trim()))
+      throw new Error(this.i18n.t('auth.userNameSpace'));
+
     const pending = await register(this.userName().trim(), this.email().trim(), this.password(), this.displayName().trim());
     this.pendingEmail.set(pending.email);
     this.codeExpiresAt.set(Date.parse(pending.expiresAt));
@@ -275,8 +288,10 @@ export class AuthPanel implements OnInit {
       case 'reset':
         if (this.password() !== this.passwordRepeat()) {
           this.state.set({ loading: false, error: this.i18n.t('auth.mismatch') });
+
           return;
         }
+
         void this.run(async () => {
           await resetPassword(this.resetToken ?? '', this.password());
           this.resetToken = null;
@@ -330,8 +345,10 @@ export class AuthPanel implements OnInit {
         this.userName.set(deleted.userName);
         this.email.set(deleted.email);
         this.switchTo('register', (e as Error).message);
+
         return;
       }
+
       this.state.set({ loading: false, error: (e as Error).message });
     }
   }

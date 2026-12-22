@@ -426,7 +426,7 @@ describe('forecastChangeText', () => {
     const draw = { home: 30, draw: 36, away: 34, likelyScores: [{ home: 1, away: 1, percent: 13 }] };
     const same = { home: 49, draw: 28, away: 23, likelyScores: [{ home: 2, away: 1, percent: 9 }] };
 
-    expect(forecastChangeText(base(draw, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişti: Galatasaray %52 · 2-1 → Beraberlik %36 · 1-1');
+    expect(forecastChangeText(base(draw, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişti: Galatasaray %52 · 2-1 => Beraberlik %36 · 1-1');
     expect(forecastChangeText(base(same, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişmedi: Galatasaray %49 · 2-1');
     expect(forecastChangeText(base(same, null), t, pct)).toBeNull();
     expect(forecastChangeCard(base(same, before), t, pct)).toBeNull();

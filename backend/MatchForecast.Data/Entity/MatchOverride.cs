@@ -1,7 +1,7 @@
 namespace MatchForecast.Data.Entity;
 
 /*
- * Maç bilgilerinde elle yapılan düzeltmeler (admin paneli → Maç bilgileri; MatchInfoController). Maç başına bir satır.
+ * Maç bilgilerinde elle yapılan düzeltmeler (admin paneli => Maç bilgileri; MatchInfoController). Maç başına bir satır.
  * - FixtureId: API-Football fikstür numarası (anahtar; otomatik üretilmez). Eşleştirme yalnızca bununla yapılır.
  * - MatchLabel / League / Kickoff: panel listesinde maçı tanımak için kayıt anındaki kopya.
  * - Broadcast: yayıncı kanalı; araştırmanın (Gemini) bulduğunun yerine geçer. Boş = düzeltme yok.

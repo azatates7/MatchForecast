@@ -65,7 +65,7 @@ public class ForecastPersistenceListener {
     }
 
     /**
-     * Event-type başlığına göre: ForecastViewed → görüntüleme satırı; diğerleri → tahmin + üretim satırı.
+     * Event-type başlığına göre: ForecastViewed => görüntüleme satırı; diğerleri => tahmin + üretim satırı.
      *
      * @param message Kuyruktaki mesaj
      */

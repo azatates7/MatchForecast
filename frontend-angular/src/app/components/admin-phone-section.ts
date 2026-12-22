@@ -7,7 +7,7 @@ import { CodeInput } from './code-input';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
- * Güvenlik sekmesi → Kurtarma telefonu: yönetici kendi numarasını ekler / değiştirir (SMS koduyla doğrulanınca kaydedilir; silme yok).
+ * Güvenlik sekmesi => Kurtarma telefonu: yönetici kendi numarasını ekler / değiştirir (SMS koduyla doğrulanınca kaydedilir; silme yok).
  * Ülke kodu listeden seçilir (varsayılan Türkiye) ya da numara "+" ile ülke koduyla yazılır. Numara sunucuda yalnızca hash olarak tutulur; ekranda maskeli hali görünür. Yönetici değilse (API 403) bölüm hiç gösterilmez.
  * React karşılığı: frontend/src/components/admin/PhoneSection.tsx
  */
@@ -38,13 +38,16 @@ export class PhoneSection implements OnInit {
       this.status.set(await getPhone());
     } catch (e) {
       // Yönetici değil (ya da 2FA tamamlanmadı): bölüm görünmez. Diğer hatalarda da sekmenin geri kalanı çalışsın diye gizlenir.
-      if (!(e instanceof ApiError) || e.status === 403) this.hidden.set(true);
+      if (!(e instanceof ApiError) || e.status === 403)
+        this.hidden.set(true);
     }
   }
 
   protected send() {
     runAction(this.action, async () => {
-      if (!this.phone().trim()) throw new Error(this.i18n.t('phone.numberRequired'));
+      if (!this.phone().trim())
+        throw new Error(this.i18n.t('phone.numberRequired'));
+
       this.sent.set(await startPhoneChange(phoneWithCountry(this.region(), this.phone())));
       this.code.set('');
     });
@@ -52,7 +55,9 @@ export class PhoneSection implements OnInit {
 
   protected verify() {
     runAction(this.action, async () => {
-      if (!codeValue(this.code())) throw new Error(this.i18n.t('security.codeRequired'));
+      if (!codeValue(this.code()))
+        throw new Error(this.i18n.t('security.codeRequired'));
+
       this.status.set(await verifyPhoneChange(codeValue(this.code())));
       this.sent.set(null);
       this.phone.set('');

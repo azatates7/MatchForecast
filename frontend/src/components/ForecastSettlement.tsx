@@ -22,13 +22,18 @@ export default function ForecastSettlement({ match, preloaded, limit, onMore }: 
 
   useEffect(() => {
     setS(null)
-    if (!finished || preloaded) return
+    if (!finished || preloaded)
+      return
+
     let cancelled = false
     getMatchSettlement(match.id).then(r => { if (!cancelled) setS(r ?? null) }).catch(() => { /* bölüm gizli kalır */ })
+
     return () => { cancelled = true }
   }, [match.id, finished, preloaded])
 
-  if (!finished || !s || s.picks.length === 0) return null
+  if (!finished || !s || s.picks.length === 0)
+    return null
+
   const time = new Date(s.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const ht = s.halfTimeHomeGoals != null && s.halfTimeAwayGoals != null ? `${s.halfTimeHomeGoals}-${s.halfTimeAwayGoals}` : null
   const num = (v: number) => v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -77,6 +82,7 @@ export default function ForecastSettlement({ match, preloaded, limit, onMore }: 
         <tbody className="settlement-outcomes">
           {settledOutcomeRows(s, match.homeTeam, match.awayTeam, t('outcome.draw')).map(o => {
             const state = pickState(o)
+
             return (
               <tr key={o.key}>
                 {/* "Maç Sonucu Fenerbahçe · Beklenen Skor 2-1"; olasılık seçenekler gibi Olasılık sütununda. */}
@@ -97,6 +103,7 @@ export default function ForecastSettlement({ match, preloaded, limit, onMore }: 
         <tbody>
           {shownPicks.map(p => {
             const state = pickState(p)
+
             return (
               <tr key={`${p.market}-${p.selection}`}>
                 <td>{loc(p.label)}</td>

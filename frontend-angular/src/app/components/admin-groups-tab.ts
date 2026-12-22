@@ -26,12 +26,14 @@ export class GroupsTab implements OnInit {
 
   protected readonly editingGroup = computed(() => {
     const id = this.editing();
+
     return typeof id === 'number' ? this.groups().find(g => g.id === id) ?? null : null;
   });
 
   // Diyalog, açılan grup değişince yeniden oluşturulsun diye tek elemanlı liste (@for track ile); React'teki key karşılığı.
   protected readonly dialogKeys = computed(() => {
     const id = this.editing();
+
     return id === 'new' || this.editingGroup() ? [id] : [];
   });
 

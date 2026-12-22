@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * VAPID imzalı Web Push gönderimi; v1'deki WebPushSender ile aynı anahtarlar (Push__PublicKey / Push__PrivateKey) ve aynı bildirim gövdesi.
- * Push kapalıysa (anahtarlardan biri boş) hiçbir şey göndermez. Hata fırlatmaz: 404 / 410 → GONE (abonelik silinir), diğer hatalar loglanır → FAILED (tekrar denenmez).
+ * Push kapalıysa (anahtarlardan biri boş) hiçbir şey göndermez. Hata fırlatmaz: 404 / 410 => GONE (abonelik silinir), diğer hatalar loglanır => FAILED (tekrar denenmez).
  */
 @Component
 public class PushSender {

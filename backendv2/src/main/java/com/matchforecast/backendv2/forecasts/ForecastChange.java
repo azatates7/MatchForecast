@@ -32,7 +32,7 @@ public final class ForecastChange {
     }
 
     /**
-     * Bildirim: "Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 → Beraberlik 1-1."
+     * Bildirim: "Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 => Beraberlik 1-1."
      *
      * @param match Maç
      * @param forecast Yenilenmiş tahmin (changed true dönmüş)
@@ -42,7 +42,7 @@ public final class ForecastChange {
     public static PushMessage message(MatchSummary match, Map<String, Object> forecast, String language) {
         boolean english = language != null && language.toLowerCase(Locale.ROOT).startsWith("en");
         String teams = match.homeTeam() + " – " + match.awayTeam();
-        String change = text(match, fullTime(Objects.requireNonNull(previousOutcomes(forecast))), english) + " → "
+        String change = text(match, fullTime(Objects.requireNonNull(previousOutcomes(forecast))), english) + " => "
             + text(match, fullTime((Map<?, ?>) forecast.get("outcomes")), english);
         String url = "/#match/" + match.id();
         String tag = "match-" + match.id() + "-forecast";

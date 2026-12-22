@@ -69,8 +69,10 @@ export interface RatingsTeamView {
 export function ratingsTeams(m: MatchSummary, r: MatchPlayerRatings): RatingsTeamView[] {
   const view = (team: string, players: PlayerRating[], formation: string | null | undefined): RatingsTeamView => {
     const starters = players.filter(p => !p.substitute)
+
     return { team, formation: formation ?? null, pitch: pitchRows(formation ?? null, starters), starters, subs: players.filter(p => p.substitute) }
   }
+
   return [view(m.homeTeam, r.home, r.homeFormation), view(m.awayTeam, r.away, r.awayFormation)]
 }
 
@@ -82,6 +84,7 @@ export type StandingZone = 'cl' | 'el' | 'ecl' | 'promotion' | 'relegation'
 // Canlı skor rozetinin rengi: takım önde / berabere / geride ("2-1" takımın golü önce).
 export function liveScoreTone(score: string): 'win' | 'draw' | 'lose' {
   const [a, b] = score.split('-').map(Number)
+
   return a > b ? 'win' : a === b ? 'draw' : 'lose'
 }
 
@@ -94,36 +97,55 @@ export const goalKey = (m: MatchSummary): string | null =>
   m.homeGoals == null || m.awayGoals == null ? null : `${m.homeGoals}-${m.awayGoals}`
 
 /*
- * Skoru değişen maçlar (listede ya da maç başlığında kısa süre parlar). Yalnızca önceki yenilemede de skoru bilinen maç sayılır: ilk yükleme ve başlama (skorsuz → 0-0) animasyon oynatmaz. next: sonraki karşılaştırma için skorlar.
+ * Skoru değişen maçlar (listede ya da maç başlığında kısa süre parlar). Yalnızca önceki yenilemede de skoru bilinen maç sayılır: ilk yükleme ve başlama (skorsuz => 0-0) animasyon oynatmaz. next: sonraki karşılaştırma için skorlar.
  */
 export function scoreChanges(prev: ReadonlyMap<number, string>, matches: MatchSummary[]): { next: Map<number, string>; changed: number[] } {
   const next = new Map<number, string>()
   const changed: number[] = []
   for (const m of matches) {
     const key = goalKey(m)
-    if (key === null) continue
+    if (key === null)
+      continue
+
     const before = prev.get(m.id)
-    if (before !== undefined && before !== key) changed.push(m.id)
+    if (before !== undefined && before !== key)
+      changed.push(m.id)
+
     next.set(m.id, key)
   }
+
   return { next, changed }
 }
 
 export function standingZone(description: string | null): StandingZone | null {
   const d = description?.toLowerCase() ?? ''
-  if (d.includes('relegation')) return 'relegation'
-  if (d.includes('champions league')) return 'cl'
-  if (d.includes('europa league')) return 'el'
-  if (d.includes('conference league')) return 'ecl'
-  if (d.includes('promotion') || d.includes('play-off') || d.includes('playoff')) return 'promotion'
+  if (d.includes('relegation'))
+    return 'relegation'
+
+  if (d.includes('champions league'))
+    return 'cl'
+
+  if (d.includes('europa league'))
+    return 'el'
+
+  if (d.includes('conference league'))
+    return 'ecl'
+
+  if (d.includes('promotion') || d.includes('play-off') || d.includes('playoff'))
+    return 'promotion'
+
   return null
 }
 
-// "Mauro Icardi" → "MI", "Talisca" → "TA"; nokta ve tire ayırıcıdır.
+// "Mauro Icardi" => "MI", "Talisca" => "TA"; nokta ve tire ayırıcıdır.
 export function playerInitials(name: string): string {
   const parts = name.split(/[\s.\-]+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR')
+  if (parts.length === 0)
+    return '?'
+
+  if (parts.length === 1)
+    return parts[0].slice(0, 2).toLocaleUpperCase('tr-TR')
+
   return (parts[0][0] + parts[parts.length - 1][0]).toLocaleUpperCase('tr-TR')
 }
 
@@ -194,10 +216,18 @@ export function hasAbsenceList(report: AbsenceReport | null | undefined): boolea
 
 // Dipnot: tahminin hangi eksik oyuncu (ve hakem) bilgisiyle üretildiğini söyler.
 export function absenceFootnote(report: AbsenceReport | null | undefined) {
-  if (report?.state === 'Preliminary') return 'forecast.footnotePreliminary' as const
-  if (report?.state === 'Ready' && refereeUsedInForecast(report.referee)) return 'forecast.footnoteReferee' as const
-  if (report?.state === 'Ready') return 'forecast.footnote' as const
-  if (report?.state === 'Pending') return 'forecast.footnotePending' as const
+  if (report?.state === 'Preliminary')
+    return 'forecast.footnotePreliminary' as const
+
+  if (report?.state === 'Ready' && refereeUsedInForecast(report.referee))
+    return 'forecast.footnoteReferee' as const
+
+  if (report?.state === 'Ready')
+    return 'forecast.footnote' as const
+
+  if (report?.state === 'Pending')
+    return 'forecast.footnotePending' as const
+
   return 'forecast.footnoteNoAbsences' as const
 }
 
@@ -301,7 +331,7 @@ const STAT_LABEL = {
 } as const
 
 // Bulunan maç başı ortalamalar, gösterim sırasıyla (sarı, kırmızı, penaltı, faul); bulunmayanlar atlanır.
-// Bayrak kodu (backend CountryCodes: "tr", "gb-eng") → API-Football bayrak görseli ve kısa etiket ("TR", "ENG").
+// Bayrak kodu (backend CountryCodes: "tr", "gb-eng") => API-Football bayrak görseli ve kısa etiket ("TR", "ENG").
 export const flagUrl = (code: string) => `https://media.api-sports.io/flags/${code}.svg`
 export const countryLabel = (code: string) => (code.startsWith('gb-') ? code.slice(3) : code).toUpperCase()
 
@@ -463,7 +493,9 @@ export function refereeUsedInForecast(r: RefereeInfo | null | undefined): boolea
 
 // Kaynak adı: başlık (genelde alan adı) yoksa URL'nin host'u.
 export function sourceLabel(s: AbsenceSource): string {
-  if (s.title) return s.title
+  if (s.title)
+    return s.title
+
   try { return new URL(s.url).hostname } catch { return s.url }
 }
 
@@ -513,7 +545,7 @@ export function previousMatchText(c: TeamContext, t: Translate): string | null {
   return name ? t('context.previous', { name }) : null
 }
 
-// Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 → "1" olmasın).
+// Kadro değeri kısa biçimde: "€312,5 Mn" / "€1,04 Mr" (tr), "€312.5M" / "€1.04B" (en). Milyarda iki basamak (1,04 => "1" olmasın).
 export const squadValueText = (eur: number, locale: string) =>
   new Intl.NumberFormat(locale, {
     style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: eur >= 1_000_000_000 ? 2 : 1
@@ -524,6 +556,7 @@ const istanbulDay = (iso: string) => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
     .formatToParts(new Date(iso))
   const get = (type: string) => parts.find(p => p.type === type)?.value ?? ''
+
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
@@ -536,6 +569,7 @@ const dayDiff = (from: string, to: string) =>
  */
 export function teamContexts(report: AbsenceReport | null | undefined, match: MatchSummary): TeamContext[] {
   const matchDay = istanbulDay(match.kickoff)
+
   return (report?.form ?? [])
     .map((f: TeamForm): TeamContext => {
       const rest = f.lastMatchDate ? dayDiff(f.lastMatchDate, matchDay) : null
@@ -544,6 +578,7 @@ export function teamContexts(report: AbsenceReport | null | undefined, match: Ma
       // Önceki maç: son 5 maç içinden tarihi LastMatchDate ile aynı olan (backend ikisini aynı maçtan doldurur).
       const previous = restDays !== null ? (f.recent ?? []).find(m => istanbulDay(m.kickoff) === f.lastMatchDate) : undefined
       const form = (f.last5 ?? '').split('').filter((c): c is FormResult => c === 'W' || c === 'D' || c === 'L').reverse()
+
       return {
         team: f.team,
         home: f.team === match.homeTeam,
@@ -594,6 +629,7 @@ const lineupPlayer = (p: LineupPlayer): LineupViewPlayer => ({
 export function matchLineups(f: ForecastResult): LineupView[] {
   const official = f.lineups ?? []
   const probable = f.absences?.lineups ?? []
+
   return [f.match.homeTeam, f.match.awayTeam]
     .map(team => official.find(l => l.team === team) ?? probable.find(l => l.team === team)
       ?? { team, formation: null, players: [], kind: null, substitutes: null })
@@ -607,25 +643,28 @@ export function matchLineups(f: ForecastResult): LineupView[] {
 }
 
 /**
- * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 → [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
+ * Saha görünümü için oyuncuları dizilişe göre satırlara böler: önce kaleci, sonra dizilişteki her hat (ör. 4-2-3-1 => [1, 4, 2, 3, 1]). Liste sırası kaleciden hücuma doğrudur (muhtemel 11 böyle istenir, resmi 11 API'de böyle gelir).
  * Diziliş yoksa veya oyuncu sayısı tutmuyorsa null (ekranda liste görünümü kullanılır).
  */
 export function pitchRows<T>(formation: string | null, players: T[]): T[][] | null {
   const lines = formation?.split('-').map(Number)
   if (!lines || lines.some(n => !Number.isInteger(n) || n < 1) || 1 + lines.reduce((a, b) => a + b, 0) !== players.length)
     return null
+
   const rows: T[][] = [players.slice(0, 1)]
   let i = 1
   for (const n of lines) {
     rows.push(players.slice(i, i + n))
     i += n
   }
+
   return rows
 }
 
-/** Sahada gösterilecek kısa ad: "Carl Rushworth" → "C. Rushworth"; tek parçalı ad olduğu gibi. */
+/** Sahada gösterilecek kısa ad: "Carl Rushworth" => "C. Rushworth"; tek parçalı ad olduğu gibi. */
 export function shortName(name: string): string {
   const parts = name.trim().split(/\s+/)
+
   return parts.length < 2 ? name.trim() : `${parts[0][0]}. ${parts.slice(1).join(' ')}`
 }
 
@@ -642,13 +681,16 @@ export interface PeriodSummary {
 }
 
 /*
- * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: maç sonu favorisi ya da uyumlu en olası skor (backend ForecastChange ile aynı kural). Önceki tahmin yoksa null. Metin: "Galatasaray %48 · 2-1 → Beraberlik %34 · 1-1".
+ * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: maç sonu favorisi ya da uyumlu en olası skor (backend ForecastChange ile aynı kural). Önceki tahmin yoksa null. Metin: "Galatasaray %48 · 2-1 => Beraberlik %34 · 1-1".
  */
 export function forecastChange(f: ForecastResult): { changed: boolean; before: PeriodSummary; after: PeriodSummary } | null {
-  if (!f.previous) return null
+  if (!f.previous)
+    return null
+
   const fullTime = (x: ForecastResult) => periodSummaries(x).find(p => p.period === 'fullTime')!
   const before = fullTime({ ...f, outcomes: f.previous.outcomes })
   const after = fullTime(f)
+
   return { changed: before.outcome !== after.outcome || before.score !== after.score, before, after }
 }
 
@@ -658,22 +700,29 @@ export interface ForecastShift { key: 'home' | 'draw' | 'away'; label: string; b
 /** Tahmin değişikliği kartı: önceki ve şimdiki favori + muhtemel skor, altında 1 / X / 2 olasılıklarının kayması. Değişmediyse null (tek satırlık not yeter). */
 export function forecastChangeCard(f: ForecastResult, t: Translate, pct: (n: number) => string): { before: ForecastSide; after: ForecastSide; shifts: ForecastShift[] } | null {
   const c = forecastChange(f)
-  if (!c?.changed) return null
+  if (!c?.changed)
+    return null
+
   const side = (p: PeriodSummary): ForecastSide =>
     ({ name: p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : t('outcome.draw'), percent: pct(p.percent), score: p.score })
   const shift = (key: ForecastShift['key'], label: string): ForecastShift => {
     const before = f.previous!.outcomes[key]
+
     return { key, label, before: pct(before), after: pct(f.outcomes[key]), delta: f.outcomes[key] - before }
   }
+
   return { before: side(c.before), after: side(c.after), shifts: [shift('home', '1'), shift('draw', 'X'), shift('away', '2')] }
 }
 
 /** Tahmin değişikliği notunun metni (React ve Angular aynı). */
 export function forecastChangeText(f: ForecastResult, t: Translate, pct: (n: number) => string): string | null {
   const c = forecastChange(f)
-  if (!c) return null
+  if (!c)
+    return null
+
   const side = (p: PeriodSummary) =>
     `${p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : t('outcome.draw')} ${pct(p.percent)}${p.score ? ` · ${p.score}` : ''}`
+
   return c.changed
     ? t('forecast.changed', { before: side(c.before), after: side(c.after) })
     : t('forecast.unchanged', { after: side(c.after) })
@@ -690,12 +739,15 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
   const withScore = (p: { outcome: 'home' | 'draw' | 'away'; percent: number }, scores?: { home: number; away: number }[] | null) => {
     const top = scores?.[0]
     const match = scores?.find(s => fits(s, p.outcome)) ?? top
+
     return { ...p, score: match ? `${match.home}-${match.away}` : null, scoreTop: !!match && match === top }
   }
   const result: PeriodSummary[] = []
   if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
     result.push({ period: 'firstHalf', ...withScore(pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), o.likelyFirstHalfScores) })
+
   result.push({ period: 'fullTime', ...withScore(pick(o.home, o.draw, o.away), o.likelyScores) })
+
   return result
 }
 
@@ -705,8 +757,11 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
  */
 export function transfermarktUrl(kind: 'player' | 'team' | 'coach', apiId: number | null | undefined, name: string, locale: string): string {
   const lang = locale.startsWith('en') ? 'en' : 'tr'
-  if (apiId || kind !== 'player') return `/api/links/transfermarkt/${kind}/${apiId ?? 0}?name=${encodeURIComponent(name)}&lang=${lang}`
+  if (apiId || kind !== 'player')
+    return `/api/links/transfermarkt/${kind}/${apiId ?? 0}?name=${encodeURIComponent(name)}&lang=${lang}`
+
   const host = lang === 'en' ? 'www.transfermarkt.com' : 'www.transfermarkt.com.tr'
+
   return `https://${host}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(name)}`
 }
 
@@ -716,9 +771,12 @@ export const teamLogo = (teamId?: number | null): string | null =>
 
 /** Lig sırası rozeti: Türkçe "16.", İngilizce "16th" / "1st" / "2nd" / "3rd". */
 export function rankLabel(n: number, locale: string): string {
-  if (!locale.startsWith('en')) return `${n}.`
+  if (!locale.startsWith('en'))
+    return `${n}.`
+
   const tens = n % 100
   const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'
+
   return `${n}${suffix}`
 }
 
@@ -727,8 +785,12 @@ export function kickoffDay(iso: string, now: number, locale: string): { key: 'fi
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const kickoff = new Date(iso)
   const diff = Math.round((day(kickoff) - day(new Date(now))) / 86_400_000)
-  if (diff === 0) return { key: 'fixture.today' }
-  if (diff === 1) return { key: 'fixture.tomorrow' }
+  if (diff === 0)
+    return { key: 'fixture.today' }
+
+  if (diff === 1)
+    return { key: 'fixture.tomorrow' }
+
   return { text: kickoff.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }
 }
 
@@ -736,6 +798,7 @@ export function kickoffDay(iso: string, now: number, locale: string): { key: 'fi
 export function expectedGoals(stats: StatProjection[]): { home: number; away: number } | null {
   const home = stats.find(s => s.metric === 'HomeGoals')?.expected
   const away = stats.find(s => s.metric === 'AwayGoals')?.expected
+
   return home != null && away != null ? { home, away } : null
 }
 
@@ -767,6 +830,7 @@ export function stampTime(iso: string, locale: string, now: number = Date.now())
 export function updatedBeforeMatch(f: ForecastResult): boolean {
   const kickoff = Date.parse(f.match.kickoff)
   const generated = Date.parse(f.generatedAt)
+
   return generated < kickoff && kickoff - generated <= PRE_MATCH_UPDATED_MINUTES * 60_000
 }
 /*
@@ -774,7 +838,7 @@ export function updatedBeforeMatch(f: ForecastResult): boolean {
  * Saf veri + metin (reasonText); React ve Angular aynı fonksiyonu kullanır. Kaynak: API-Football (backend form satırı).
  * - Kazanma olasılığı, lig sırası, kadro değeri ve favorinin kendi eksikleri gerekçe değildir (olasılık zaten başlıkta; sıra ve kadro değeri yanıltıcı olabilir).
  * - Eksiklerden yalnızca rakibin KİLİT oyuncusu madde olur: sezonda maçların çoğunda ilk 11, gol + asistte öne çıkan ya da takımın alan lideri (en golcü, en çok asist, en çok top kapan, en çok top kesen, en çok çalım atan). Alan lideri önce ve rolüyle yazılır: "FK Jablonec eksik: J. Hübschman (en çok top kesen)".
- * - Sıra (güçlüden zayıfa): rakibin kilit eksiği → favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe, yenilmezlik, gol atma) → saha formu (iç saha / deplasman) → formdaki oyuncu → gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") → ikinci seri → rakibin olumsuz serisi (kazanamama, gol yeme) → rakibin çok gol yemesi → rakibin yakın maçı → puan farkı (en son; daha somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
+ * - Sıra (güçlüden zayıfa): rakibin kilit eksiği => favorinin en güçlü serisi (seri uzunluğu / eşik; galibiyet, gol yememe, yenilmezlik, gol atma) => saha formu (iç saha / deplasman) => formdaki oyuncu => gol formu ("Son 5 maçta 13 gol attı, 3 gol yedi") => ikinci seri => rakibin olumsuz serisi (kazanamama, gol yeme) => rakibin çok gol yemesi => rakibin yakın maçı => puan farkı (en son; daha somut madde yoksa). Eşiği geçmeyen madde atlanır; hiçbiri yoksa bölüm gösterilmez.
  * - Beraberlik öne çıkıyorsa takımların beraberlik eğilimi ve benzer formu anlatılır.
  * Eşikler REASON_THRESHOLDS'ta.
  */
@@ -846,6 +910,7 @@ export function reasonsFavorite(f: ForecastResult): { side: 'home' | 'draw' | 'a
     { side: 'draw' as const, pct: outcomes.draw, team: null },
     { side: 'away' as const, pct: outcomes.away, team: match.awayTeam }
   ]
+
   return sides.reduce((a, b) => (b.pct > a.pct ? b : a))
 }
 
@@ -860,12 +925,13 @@ const formPoints = (x: FormTally) => x.w * 3 + x.d
 // Son en çok 5 maçın atılan / yenen golleri (skoru bilinen maçlar); yeterli maç yoksa null.
 const goalTotals = (recent: TeamRecentMatch[] | null | undefined) => {
   const games = (recent ?? []).slice(0, 5).filter(m => m.goalsFor != null && m.goalsAgainst != null)
+
   return games.length >= REASON_THRESHOLDS.goalMatches
     ? { matches: games.length, scored: games.reduce((a, m) => a + m.goalsFor!, 0), conceded: games.reduce((a, m) => a + m.goalsAgainst!, 0) }
     : null
 }
 
-// Soyadı anahtarı ("D. Vlahović" ve "Dušan Vlahović" → "vlahovic"): aksanlar atılır, küçük harf, son sözcük.
+// Soyadı anahtarı ("D. Vlahović" ve "Dušan Vlahović" => "vlahovic"): aksanlar atılır, küçük harf, son sözcük.
 const surnameKey = (name: string) =>
   name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').toLowerCase().trim().split(/\s+/).pop() ?? ''
 
@@ -886,7 +952,9 @@ const mainRole = (p: KeyPlayer): KeyPlayerRole | null => ROLE_ORDER.find(r => p.
 function inStartingEleven(f: ForecastResult, team: string, player: KeyPlayer): boolean {
   const lineup = (f.lineups ?? []).find(l => l.team === team && l.kind === 'Official')
     ?? (f.absences?.lineups ?? []).find(l => l.team === team)
-  if (!lineup || lineup.players.length === 0) return true
+  if (!lineup || lineup.players.length === 0)
+    return true
+
   return lineup.players.some(p => (p.playerId != null && p.playerId === player.playerId) || surnameKey(p.name) === surnameKey(player.name))
 }
 
@@ -898,6 +966,7 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const formOf = (team: string) => forms.find(x => x.team === team)
   const tallyOf = (team: string) => {
     const last5 = formOf(team)?.last5
+
     return last5 && last5.length >= 3 ? resultTally(team, last5) : null
   }
 
@@ -905,12 +974,14 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
     const reasons: ForecastReason[] = []
     for (const team of [match.homeTeam, match.awayTeam]) {
       const t = tallyOf(team)
-      if (t && t.d >= T.draws) reasons.push({ kind: 'draws', team, draws: t.d })
+      if (t && t.d >= T.draws)
+        reasons.push({ kind: 'draws', team, draws: t.d })
     }
     const home = tallyOf(match.homeTeam)
     const away = tallyOf(match.awayTeam)
     if (home && away && Math.abs(formPoints(home) - formPoints(away)) <= T.closeFormPoints)
       reasons.push({ kind: 'formClose', team: home, rival: away })
+
     return reasons.slice(0, MAX_REASONS)
   }
 
@@ -939,16 +1010,21 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
   const s = fav?.streaks
   const streaks: { reason: ForecastReason; strength: number }[] = []
   const addStreak = (streak: StreakKind, count: number, threshold: number) => {
-    if (count >= threshold) streaks.push({ reason: { kind: 'streak', streak, count }, strength: count / threshold })
+    if (count >= threshold)
+      streaks.push({ reason: { kind: 'streak', streak, count }, strength: count / threshold })
   }
   if (s) {
     addStreak('wins', s.wins, T.winStreak)
     addStreak('cleanSheets', s.cleanSheets, T.cleanSheetStreak)
-    if (s.wins < T.winStreak) addStreak('unbeaten', s.unbeaten, T.unbeatenStreak)
+    if (s.wins < T.winStreak)
+      addStreak('unbeaten', s.unbeaten, T.unbeatenStreak)
+
     addStreak('scoring', s.scoring, T.scoringStreak)
   }
+
   const [firstStreak, secondStreak] = streaks.sort((a, b) => b.strength - a.strength).map(x => x.reason)
-  if (firstStreak) primary.push(firstStreak)
+  if (firstStreak)
+    primary.push(firstStreak)
 
   // Saha formu: ev sahibi favoride iç saha, deplasman favorisinde deplasman maçları.
   if (fav?.venueForm && fav.venueForm.length >= T.venueMatches) {
@@ -966,25 +1042,30 @@ export function forecastReasons(f: ForecastResult): ForecastReason[] {
     .filter(p => !listedIds.has(p.playerId) && !listedSurnames.has(surnameKey(p.name)) && p.goals + p.assists >= T.keyContributions)
     .filter(p => inStartingEleven(f, teamName, p))
     .sort((a, b) => b.goals + b.assists - (a.goals + a.assists))[0]
-  if (star) primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
+  if (star)
+    primary.push({ kind: 'inFormPlayer', player: star.name, team: teamName, goals: star.goals, assists: star.assists })
 
   // Gol formu: favori son maçlarda çok gol atıyor ya da rakiplerini açık farkla geçiyor.
   const goals = goalTotals(fav?.recent)
   if (goals && (goals.scored >= T.goalsPerMatch * goals.matches || goals.scored - goals.conceded >= T.goalDiffPerMatch * goals.matches))
     secondary.push({ kind: 'goals', ...goals })
 
-  if (secondStreak) secondary.push(secondStreak)
+  if (secondStreak)
+    secondary.push(secondStreak)
 
   // Rakibin birkaç gün sonra başka turnuvada maçı var (önceliği orası olabilir); rotasyon zaten yazıldıysa tekrarlanmaz.
   const rivalNext = rival?.nextMatch
   if (rivalNext && rivalNext.competition !== match.league && !primary.some(r => r.kind === 'rivalRotation')) {
     const days = dayDiff(istanbulDay(match.kickoff), istanbulDay(rivalNext.kickoff))
-    if (days > 0 && days <= T.rivalNextDays) secondary.push({ kind: 'rivalNextMatch', rival: rivalName, days, competition: rivalNext.competition })
+    if (days > 0 && days <= T.rivalNextDays)
+      secondary.push({ kind: 'rivalNextMatch', rival: rivalName, days, competition: rivalNext.competition })
   }
 
   const rs = rival?.streaks
-  if (rs && rs.winless >= T.rivalWinless) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'winless', count: rs.winless })
-  else if (rs && rs.conceding >= T.rivalConceding) secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'conceding', count: rs.conceding })
+  if (rs && rs.winless >= T.rivalWinless)
+    secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'winless', count: rs.winless })
+  else if (rs && rs.conceding >= T.rivalConceding)
+    secondary.push({ kind: 'rivalStreak', rival: rivalName, streak: 'conceding', count: rs.conceding })
 
   // Rakibin savunması son maçlarda çok gol yiyor.
   const rivalGoals = goalTotals(rival?.recent)
@@ -1039,10 +1120,15 @@ export function favoriteDoubtsText(d: NonNullable<ReturnType<typeof favoriteDoub
  */
 // Kilit oyuncunun nedeni: lider rolü, yoksa gol + asist (eşik üstündeyse), yoksa ilk 11 oranı; hiçbiri yoksa yalnızca ad.
 function keyPlayerText(p: AbsentKeyPlayer, t: Translate): string {
-  if (p.role) return t('reasons.playerRole', { player: p.name, role: t(ROLE_KEYS[p.role]) })
+  if (p.role)
+    return t('reasons.playerRole', { player: p.name, role: t(ROLE_KEYS[p.role]) })
+
   if (p.goals + p.assists >= REASON_THRESHOLDS.keyContributions)
     return p.assists > 0 ? t('reasons.playerContrib', { player: p.name, goals: p.goals, assists: p.assists }) : t('reasons.playerGoals', { player: p.name, n: p.goals })
-  if (p.matches > 0 && p.starts > 0) return t('reasons.playerStarts', { player: p.name, starts: p.starts, matches: p.matches })
+
+  if (p.matches > 0 && p.starts > 0)
+    return t('reasons.playerStarts', { player: p.name, starts: p.starts, matches: p.matches })
+
   return p.name
 }
 
@@ -1057,6 +1143,7 @@ export function reasonText(r: ForecastReason, t: Translate): string {
       // "J. Hübschman (en çok top kesen), N. Dismas (16 maçta 15 kez ilk 11) +1": neden kilit olduğu oyuncunun yanında yazılır.
       const names = r.players.map(p => keyPlayerText(p, t)).join(', ')
         + (r.count > r.players.length ? ` +${r.count - r.players.length}` : '')
+
       return t('reasons.rivalKeyAbsence', { rival: r.rival, names })
     }
     case 'streak':
@@ -1144,6 +1231,7 @@ export const TRAVEL_ICONS: Record<'home' | 'bus' | 'plane', string> = {
 export function shareText(f: ForecastResult, t: Translate, locale: string, now: number = Date.now()): string {
   const time = new Date(f.match.kickoff).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const score = shareScore(f)
+
   return [
     t('share.match', { teams: `${f.match.homeTeam} – ${f.match.awayTeam}`, day: shareDay(f.match.kickoff, now, locale, t), time }),
     f.absences?.broadcast?.trim() || null,
@@ -1156,12 +1244,18 @@ function shareDay(iso: string, now: number, locale: string, t: Translate): strin
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const kickoff = new Date(iso)
   const diff = Math.round((day(kickoff) - day(new Date(now))) / 86_400_000)
-  if (diff === 0) return t('fixture.today')
-  if (diff === 1) return t('fixture.tomorrow')
+  if (diff === 0)
+    return t('fixture.today')
+
+  if (diff === 1)
+    return t('fixture.tomorrow')
+
   if (diff > 1 && diff < 7) {
     const name = kickoff.toLocaleDateString(locale, { weekday: 'long' })
+
     return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
   }
+
   return kickoff.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
@@ -1189,10 +1283,13 @@ export const loadingStepIndex = (elapsedMs: number) =>
  * Maç bilgisi yoksa yalnızca sonucun adı (Galibiyet…). Satırlar \n ile ayrılır (CSS white-space: pre-line).
  */
 export function formTip(result: FormResult, m: TeamRecentMatch | undefined, t: Translate, locale: string): string {
-  if (!m) return t(FORM_NAME[result])
+  if (!m)
+    return t(FORM_NAME[result])
+
   const score = m.goalsFor != null && m.goalsAgainst != null ? `${m.goalsFor}-${m.goalsAgainst}` : t(FORM_NAME[result])
   const venue = m.isHome == null ? null : t(m.isHome ? 'context.venueHomeShort' : 'context.venueAwayShort')
   const day = new Date(m.kickoff).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+
   return [`${m.opponent ?? t(FORM_NAME[result])} ${m.opponent ? score : ''}`.trim(), [day, venue, m.competition].filter(Boolean).join(' · ')].join('\n')
 }
 
@@ -1210,9 +1307,12 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
   const row = (key: MessageKey, cell: (c: TeamContext) => ContextCell | null, value?: (c: TeamContext) => number | null, higher = true): ContextRow | null => {
     const h = home ? cell(home) : null
     const a = away ? cell(away) : null
-    if (!h && !a) return null
+    if (!h && !a)
+      return null
+
     return { key, home: h, away: a, better: value ? better(home && value(home), away && value(away), higher) : null }
   }
+
   return [
     row('context.row.position', c => (c.position != null ? { text: rankLabel(c.position, locale) } : null), c => c.position, false),
     row('context.row.venue', c => (c.goalsFor != null || c.goalsAgainst != null
@@ -1237,8 +1337,11 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
  */
 export function squadShare(home: TeamContext | undefined, away: TeamContext | undefined): { homeShare: number; richer: string; diff: number } | null {
   const h = home?.squadValue, a = away?.squadValue
-  if (!home || !away || h == null || a == null || h <= 0 || a <= 0) return null
+  if (!home || !away || h == null || a == null || h <= 0 || a <= 0)
+    return null
+
   const [big, small, richer] = h >= a ? [h, a, home.team] : [a, h, away.team]
+
   return { homeShare: (h / (h + a)) * 100, richer, diff: Math.round((big / small - 1) * 100) }
 }
 
@@ -1247,25 +1350,32 @@ export function squadShare(home: TeamContext | undefined, away: TeamContext | un
  */
 export function accuracyBadge(summary: AccuracySummary | null | undefined, top: Prediction | undefined):
   { kind: 'market' | 'all'; rate: number; picks: number; days: number } | null {
-  if (!summary || !top) return null
+  if (!summary || !top)
+    return null
+
   const market = summary.markets.find(m => m.market === top.market && m.hitRate != null)
-  if (market) return { kind: 'market', rate: Math.round(market.hitRate!), picks: market.picks, days: summary.days }
+  if (market)
+    return { kind: 'market', rate: Math.round(market.hitRate!), picks: market.picks, days: summary.days }
+
   return summary.pickHitRate != null ? { kind: 'all', rate: Math.round(summary.pickHitRate), picks: summary.picks, days: summary.days } : null
 }
 
 /*
  * Takım adına Türkçe bulunma eki (kesme işaretiyle): "Amed'de", "Galatasaray'da", "Göztepe'de", "Konyaspor'da", "Çorum FK'da".
- * Ünlü uyumu son ünlüye göre (a ı o u → a, e i ö ü → e); sert ünsüzle (ç f h k p s ş t) biten adda d → t ("Gaziantep'te").
+ * Ünlü uyumu son ünlüye göre (a ı o u => a, e i ö ü => e); sert ünsüzle (ç f h k p s ş t) biten adda d => t ("Gaziantep'te").
  * Son sözcük kısaltmaysa (FK, SK, FC) harfin okunuşu esas alınır: k "ka" (FK'da), diğerleri "-e" ile okunur (FC'de).
  */
 export function turkishLocative(name: string): string {
   const word = name.trim().split(/\s+/).pop() ?? ''
   const isAbbr = word.length > 1 && word === word.toLocaleUpperCase('tr-TR') && /\p{L}/u.test(word)
-  if (isAbbr) return `${name}'${word.endsWith('K') ? 'da' : 'de'}`
+  if (isAbbr)
+    return `${name}'${word.endsWith('K') ? 'da' : 'de'}`
+
   const lower = word.toLocaleLowerCase('tr-TR')
   const vowel = [...lower].reverse().find(c => 'aıoueiöü'.includes(c))
   const back = vowel ? 'aıou'.includes(vowel) : true
   const last = lower.at(-1) ?? ''
   const hard = 'çfhkpsşt'.includes(last)
+
   return `${name}'${hard ? 't' : 'd'}${back ? 'a' : 'e'}`
 }

@@ -28,6 +28,7 @@ export class MatchEvents {
   private readonly state = computed(
     () => {
       const m = this.match();
+
       return { id: m.id, active: isLive(m) || isFinished(m), live: isLive(m) };
     },
     { equal: (a, b) => a.id === b.id && a.active === b.active && a.live === b.live },
@@ -37,6 +38,7 @@ export class MatchEvents {
   protected readonly rows = computed(() => {
     this.i18n.lang();
     const events = this.events();
+
     return events && this.state().active ? timelineRows(this.match(), events) : null;
   });
   protected readonly empty = computed(() => this.events()?.length === 0);
@@ -49,7 +51,9 @@ export class MatchEvents {
     effect(onCleanup => {
       const { id, active, live } = this.state();
       untracked(() => this.events.set(null));
-      if (!active) return;
+      if (!active)
+        return;
+
       let cancelled = false;
       const load = () =>
         getMatchEvents(id)

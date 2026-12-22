@@ -8,7 +8,9 @@ export function visibleInterval(fn: () => void, ms: number): () => void {
   let lastRun = Date.now()
   const run = () => { lastRun = Date.now(); fn() }
   const stop = () => {
-    if (timer === undefined) return
+    if (timer === undefined)
+      return
+
     clearInterval(timer)
     timer = undefined
   }
@@ -19,13 +21,20 @@ export function visibleInterval(fn: () => void, ms: number): () => void {
   const onChange = () => {
     if (document.visibilityState !== 'visible') {
       stop()
+
       return
     }
-    if (Date.now() - lastRun >= ms) run()
+
+    if (Date.now() - lastRun >= ms)
+      run()
+
     start()
   }
-  if (document.visibilityState === 'visible') start()
+  if (document.visibilityState === 'visible')
+    start()
+
   document.addEventListener('visibilitychange', onChange)
+
   return () => {
     stop()
     document.removeEventListener('visibilitychange', onChange)

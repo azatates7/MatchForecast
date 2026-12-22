@@ -102,7 +102,7 @@ public sealed class RabbitMqPersistenceConsumer(
     /// Dönüş null ise kayıt başarılı; değilse mesaj DLQ'ya taşınmalı ve dönen metin hata nedenidir.
     /// </summary>
     /// <param name="body">Mesaj gövdesi (JSON)</param>
-    /// <param name="header">Başlık okuyucusu (ad → değer)</param>
+    /// <param name="header">Başlık okuyucusu (ad =&gt; değer)</param>
     /// <param name="cancellationToken">İptal belirteci</param>
     /// <returns>Hata nedeni ya da null</returns>
     public async Task<string?> ProcessAsync(string body, Func<string, string?> header, CancellationToken cancellationToken)

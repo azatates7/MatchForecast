@@ -42,6 +42,7 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
     e.preventDefault()
     if (pw.next !== pw.repeat) {
       setPwState({ busy: false, error: t('auth.mismatch') })
+
       return
     }
 

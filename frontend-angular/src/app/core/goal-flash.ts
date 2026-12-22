@@ -3,7 +3,7 @@ import { scoreChanges } from './absences';
 import type { MatchSummary } from './types';
 
 /*
- * Skoru değişen maçların numaraları (GOAL_FLASH_MS boyunca): liste satırı ve maç başlığı kısa süre parlar. İlk yükleme ve başlama (skorsuz → 0-0) sayılmaz (scoreChanges). Bileşen kurucusunda (injection context) çağrılır.
+ * Skoru değişen maçların numaraları (GOAL_FLASH_MS boyunca): liste satırı ve maç başlığı kısa süre parlar. İlk yükleme ve başlama (skorsuz => 0-0) sayılmaz (scoreChanges). Bileşen kurucusunda (injection context) çağrılır.
  * React karşılığı: frontend/src/components/useGoalFlash.ts
  */
 export const GOAL_FLASH_MS = 5000;
@@ -16,10 +16,13 @@ export function goalFlash(matches: () => MatchSummary[]): Signal<ReadonlySet<num
   effect(() => {
     const { next, changed } = scoreChanges(prev, matches());
     prev = next;
-    if (changed.length === 0) return;
+    if (changed.length === 0)
+      return;
+
     flash.set(new Set(changed));
     clearTimeout(timer);
     timer = setTimeout(() => flash.set(new Set()), GOAL_FLASH_MS);
   });
+
   return flash.asReadonly();
 }

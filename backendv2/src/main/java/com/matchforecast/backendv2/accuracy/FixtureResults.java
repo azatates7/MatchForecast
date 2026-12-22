@@ -65,7 +65,7 @@ public final class FixtureResults {
         return results;
     }
 
-    // Kart görmeyen takımda değer null gelir → 0; istatistik ya da satır hiç yoksa null.
+    // Kart görmeyen takımda değer null gelir => 0; istatistik ya da satır hiç yoksa null.
     private static Integer yellowCards(JsonNode item, String side) {
         Integer teamId = number(item.path("teams").path(side).path("id"));
         if (teamId == null) {

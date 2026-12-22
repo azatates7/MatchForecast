@@ -162,7 +162,7 @@ matchforecast:
     # V1'in Redis öneki; sayaç anahtarı v1 ile ortak olsun diye aynı olmalı.
     redis-instance-name: ${Redis__InstanceName:MatchForecast:}
   auth:
-    # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre → hesap bu kadar dakika kilitli (0 = kapalı).
+    # V1'deki Auth:* değerleri: art arda bu kadar hatalı şifre => hesap bu kadar dakika kilitli (0 = kapalı).
     max-failed-login-attempts: ${Auth__MaxFailedLoginAttempts:5}
     lockout-minutes: ${Auth__LockoutMinutes:15}
     # Google ile giriş için OAuth Client ID (v1'deki Auth:GoogleClientId); boşsa giriş ekranında Google butonu gösterilmez.

@@ -31,7 +31,9 @@ export default function JobsTab() {
   const [minute, setMinute] = useState('15')
 
   const reload = useCallback(async (silent = false) => {
-    if (!silent) setState({ loading: true })
+    if (!silent)
+      setState({ loading: true })
+
     try {
       setStatus(await getDailyForecastJob())
       setState({ loading: false })
@@ -45,8 +47,11 @@ export default function JobsTab() {
   // Çalışırken birkaç saniyede bir sessizce yenile; bitince durur.
   const running = status?.running != null
   useEffect(() => {
-    if (!running) return
+    if (!running)
+      return
+
     const id = setInterval(() => reload(true), POLL_MS)
+
     return () => clearInterval(id)
   }, [running, reload])
 
@@ -57,7 +62,9 @@ export default function JobsTab() {
 
   // force=false: "Eksikleri tamamla" (hedefleri yeniden seçer, yalnızca tahmini olmayanları üretir)
   const run = (force = true) => {
-    if (!window.confirm(t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing'))) return
+    if (!window.confirm(t(force ? 'jobs.confirmRun' : 'jobs.confirmRunMissing')))
+      return
+
     action.run(async () => {
       await runDailyForecastJob(force)
       // Hangfire işi bir iki saniye içinde alır; ilerleme görünsün diye kısa bir bekleme sonrası yenilenir.
@@ -68,14 +75,18 @@ export default function JobsTab() {
 
   // İkinci yarı analizi zamanlanmaz; devre arasındaki maçlar için buradan elle başlatılır.
   const runHalfTime = () => {
-    if (!window.confirm(t('jobs.confirmHalfTime'))) return
+    if (!window.confirm(t('jobs.confirmHalfTime')))
+      return
+
     action.run(() => runHalfTimeJob(), t('jobs.halfTimeStarted'))
   }
 
   // Saat listesini kaydeder; doğrulama hatası API'ye gitmeden gösterilir.
   const saveTimes = (times: string[], error?: string) => {
     scheduleAction.run(async () => {
-      if (error) throw new Error(error)
+      if (error)
+        throw new Error(error)
+
       await updateDailyForecastSchedule(times)
       await reload(true)
     }, t('jobs.scheduleSaved', { times: [...times].sort((a, b) => a.localeCompare(b)).join(', ') }))

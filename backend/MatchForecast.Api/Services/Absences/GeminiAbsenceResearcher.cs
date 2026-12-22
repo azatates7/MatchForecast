@@ -37,7 +37,7 @@ public interface IAbsenceResearcher
  * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer. Önbellekteki rapor her okunuşta API'nin güncel listesiyle tamamlanır (SupplementAsync): arama günde bir yapılsa da sonradan açıklanan ceza görünür.
  * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11 oluşturulur (RecentLineups).
  * - Sonuç Absences:CacheMinutes kadar önbellekte kalır; başarısız deneme 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
- * - Fail-open: kapalı, anahtar yok, ücretsiz katman (400), kota veya geçersiz cevap → "Unavailable"; tahmin akışı durmaz.
+ * - Fail-open: kapalı, anahtar yok, ücretsiz katman (400), kota veya geçersiz cevap => "Unavailable"; tahmin akışı durmaz.
  * - Her gerçek arama (önbellekten gelmeyen) AI kullanım raporuna (ai_usages, Purpose=Absences) token ve sorgu sayısıyla yazılır.
  * - Absences:MonthlySearchLimit: bu ayki sorgu sayısı sınıra ulaştıysa arama yapılmaz ("Unavailable"), ay başında açılır.
  * - Kaynaklar: Google'ın döndürdüğü arama kaynakları (groundingChunks); Gemini bazen bunları göndermediği için yoksa modelin cevabına yazdığı adresler açılabilir olduğu denetlenerek kullanılır (ISourceLinkChecker).
@@ -508,7 +508,7 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /// <summary>
-    /// İki takımın kadrosu (takım adı → kadro).
+    /// İki takımın kadrosu (takım adı =&gt; kadro).
     /// Takım id'si yoksa o takım atlanır; hata olursa boş (fail-open).
     /// </summary>
     /// <param name="match">Maç özet bilgisi</param>
@@ -987,7 +987,7 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /// <summary>
-    /// Model cevabındaki takım adını fikstürdeki adla eşler: önce birebir, olmazsa biri diğerini içeriyorsa (ör. "Trabzonspor A.Ş." → "Trabzonspor").
+    /// Model cevabındaki takım adını fikstürdeki adla eşler: önce birebir, olmazsa biri diğerini içeriyorsa (ör. "Trabzonspor A.Ş." =&gt; "Trabzonspor").
     /// Tanınmayan takım için null.
     /// </summary>
     /// <param name="team">Model cevabındaki takım adı</param>
@@ -1120,15 +1120,15 @@ public sealed class GeminiAbsenceResearcher(
     private static readonly Regex ChannelSeparator = new(@"\s*(?:,(?!\d)|[;/])\s*|\s+(?:ve|and|&|\+)\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     /// <summary>
-    /// Markanın kendi yazımı: "Bein Sports Max 1" → "beIN SPORTS MAX 1" (kelime kelime biçimlemeden sonra uygulanır).
+    /// Markanın kendi yazımı: "Bein Sports Max 1" =&gt; "beIN SPORTS MAX 1" (kelime kelime biçimlemeden sonra uygulanır).
     /// </summary>
     private static readonly Regex BeinBrand = new(@"^Bein Sports(?: (Max|Haber))?\b", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     /// <summary>
-    /// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" → "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
+    /// Kanal adı tek biçimde: kelime başları büyük ("tabii spor" =&gt; "Tabii Spor"); bilinen kısaltmalar (TRT, TNT…) ve tamamı büyük en fazla 3 harflik parçalar korunur.
     /// Markanın kendi yazımı kullanılır ("beIN SPORTS 1", "beIN SPORTS MAX 1").
-    /// Birden fazla kanal virgülle yazılır ("TRT Spor ve beIN SPORTS MAX 1" → "TRT Spor, beIN SPORTS MAX 1"); aynı kanal bir kez yazılır.
-    /// Invariant: Türkçe kuralla "TIVIBU" → "tıvıbu" olmasın; okunurken de uygulanır (ForecastService.WithLiveDetailsAsync, MatchesController.GetFeatured).
+    /// Birden fazla kanal virgülle yazılır ("TRT Spor ve beIN SPORTS MAX 1" =&gt; "TRT Spor, beIN SPORTS MAX 1"); aynı kanal bir kez yazılır.
+    /// Invariant: Türkçe kuralla "TIVIBU" =&gt; "tıvıbu" olmasın; okunurken de uygulanır (ForecastService.WithLiveDetailsAsync, MatchesController.GetFeatured).
     /// </summary>
     /// <param name="name">Kanal adı</param>
     /// <returns>Biçimlenmiş kanal adı</returns>
@@ -1137,7 +1137,7 @@ public sealed class GeminiAbsenceResearcher(
 
     /// <summary>
     /// Araştırmanın bulduğu kanal: BroadcasterName biçimi; kanal kalmazsa null.
-    /// Numarasız marka ("beIN SPORTS") yalnızca aynı markanın numaralı kanalı da yazılmışsa atılır ("beIN SPORTS, beIN SPORTS 2" → "beIN SPORTS 2"); tek başına ise gösterilir: numara bilinmese de yayıncı bilgisi boş kalmaz.
+    /// Numarasız marka ("beIN SPORTS") yalnızca aynı markanın numaralı kanalı da yazılmışsa atılır ("beIN SPORTS, beIN SPORTS 2" =&gt; "beIN SPORTS 2"); tek başına ise gösterilir: numara bilinmese de yayıncı bilgisi boş kalmaz.
     /// </summary>
     /// <param name="name">Kanal adı (birden fazla olabilir)</param>
     /// <returns>Kanallar ya da null</returns>

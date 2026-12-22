@@ -10,7 +10,7 @@ public sealed record GuestLeague(string Country, string League)
     public static readonly GuestLeague Home = new("Turkey", "Süper Lig");
     public static readonly GuestLeague Default = new("England", "Premier League");
 
-    // CF-IPCountry kodu (ISO 3166-1 alpha-2) → o ülkenin popüler birinci ligi. Yeni lig eklenirse PopularLeagues'te de olmalı: gece analizi yalnızca oradaki ligleri hazırlar.
+    // CF-IPCountry kodu (ISO 3166-1 alpha-2) => o ülkenin popüler birinci ligi. Yeni lig eklenirse PopularLeagues'te de olmalı: gece analizi yalnızca oradaki ligleri hazırlar.
     public static readonly IReadOnlyDictionary<string, GuestLeague> ByCountry = new Dictionary<string, GuestLeague>(StringComparer.OrdinalIgnoreCase)
     {
         ["TR"] = Home,
