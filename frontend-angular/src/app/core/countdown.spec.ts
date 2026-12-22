@@ -9,19 +9,19 @@ const at = (minutes: number, lineups: Parameters<typeof countdownView>[4] = { re
 
 describe('countdownView', () => {
   it('says when the ready analysis will be updated', () => {
-    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', text: 'Analiz hazır · İlk 11\'lerin açıklanmasıyla (22:00) güncellenecektir' });
+    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', kind: 'pre', short: 'Maç öncesi analiz hazır', text: 'Maç öncesi analiz hazır · İlk 11\'lerin açıklanmasıyla (22:00) güncellenecektir' });
     expect(at(300)!.left).toBe('5 sa');
     expect(at(46)!.stage).toBe('waiting');
-    expect(at(45)).toMatchObject({ stage: 'due', text: 'Analiz hazır · İlk 11\'ler açıklanınca güncellenecektir' });
+    expect(at(45)).toMatchObject({ stage: 'due', kind: 'pre', text: 'Maç öncesi analiz hazır · İlk 11\'ler açıklanınca güncellenecektir' });
   });
 
   it('says the analysis is ready with the line-ups only after it was refreshed with them', () => {
-    expect(at(30, { ready: true, published: true })).toMatchObject({ stage: 'published', text: 'İlk 11\'ler açıklandı · Analiz henüz güncellenmedi' });
-    expect(at(12, { ready: true, published: true, updated: true })).toMatchObject({ stage: 'official', left: '12 dk', text: 'Maç kadroları ile analiz hazır' });
+    expect(at(30, { ready: true, published: true })).toMatchObject({ stage: 'published', kind: 'pre', short: 'Maç öncesi analiz hazır' });
+    expect(at(12, { ready: true, published: true, updated: true })).toMatchObject({ stage: 'official', left: '12 dk', kind: 'lineup', short: 'Kadrolu analiz hazır', text: 'Kadrolu analiz hazır' });
   });
 
   it('does not claim a ready analysis when there is none', () => {
-    expect(at(312, { ready: false })!.text).toBe('İlk 11\'ler açıklanacak (22:00)');
+    expect(at(312, { ready: false })).toMatchObject({ kind: 'none', text: 'İlk 11\'ler açıklanacak (22:00)', short: 'İlk 11\'ler açıklanacak (22:00)' });
     expect(at(30, { ready: false })!.text).toBe('İlk 11\'ler bekleniyor');
   });
 

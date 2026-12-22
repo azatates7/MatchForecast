@@ -3,7 +3,7 @@ import type { CountdownView } from '../core/countdown';
 import { I18nService } from '../core/i18n/i18n.service';
 
 /*
- * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında analizin durumunu yazan tam dolu renkli çubuk. Rozet, saran karta göre konumlanır (.has-countdown).
+ * Maça kalan süre (OSM tarzı): sol üst köşede süre rozeti, altında analizin tipini yazan renkli çubuk (ana sayfa kartında compact: tek satır). Rozet, saran karta göre konumlanır (.has-countdown).
  * Süre ve aşama core/countdown.ts > countdownView'den gelir. Maç başlayınca ikisi de gösterilmez.
  * React karşılığı: frontend/src/components/CountdownBar.tsx
  */
@@ -12,16 +12,17 @@ import { I18nService } from '../core/i18n/i18n.service';
   host: { style: 'display: contents' },
   template: `
     @let v = view();
-    <span [class]="'countdown-badge is-' + v.stage" role="img" [attr.aria-label]="v.label" [title]="v.label">
+    <span [class]="'countdown-badge is-' + v.kind" role="img" [attr.aria-label]="v.label" [title]="v.label">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9" /><path [attr.d]="v.stage === 'official' ? 'm8 12.5 2.7 2.7L16 9.6' : 'M12 7v5l3 2'" />
+        <circle cx="12" cy="12" r="9" /><path [attr.d]="v.kind === 'lineup' ? 'm8 12.5 2.7 2.7L16 9.6' : 'M12 7v5l3 2'" />
       </svg>
       {{ v.left }}
     </span>
-    <span [class]="'countdown-bar is-' + v.stage" [title]="i18n.t(v.hint)">{{ v.text }}</span>
+    <span [class]="'countdown-bar is-' + v.kind + (compact() ? ' is-compact' : '')" [title]="compact() ? v.text : i18n.t(v.hint)">{{ compact() ? v.short : v.text }}</span>
   `,
 })
 export class CountdownBar {
   protected readonly i18n = inject(I18nService);
   readonly view = input.required<CountdownView>();
+  readonly compact = input(false);
 }

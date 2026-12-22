@@ -132,7 +132,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
                 </span>
                 {team(m.homeTeam, homeLogo, score?.[0] ?? null)}
                 {team(m.awayTeam, awayLogo, score?.[1] ?? null)}
-                {countdown && <CountdownBar view={countdown} />}
+                {countdown && <CountdownBar view={countdown} compact />}
                 <span className="home-bar" aria-hidden="true">
                   <span className="home-bar-home" style={{ width: `${o.home}%` }} />
                   <span className="home-bar-draw" style={{ width: `${o.draw}%` }} />
@@ -171,6 +171,18 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   )
 }
 
+// Biten maçta tahmin etiketi: tuttuysa yeşil, tutmadıysa kırmızı.
+function RecentTag({ hit, title, text, rate }: { hit: boolean; title: string; text: string; rate: string }) {
+  const { t } = useI18n()
+
+  return (
+    <span className={`recent-tag${hit ? '' : ' is-miss'}`} title={`${title}: ${t(hit ? 'accuracy.topHit' : 'accuracy.topMiss')}`}>
+      <b aria-hidden="true">{hit ? '✓' : '✗'}</b><span className="sr-only">{title}, {t(hit ? 'accuracy.topHit' : 'accuracy.topMiss')}: </span>
+      {text} <small>{rate}</small>
+    </span>
+  )
+}
+
 /*
  * Son değerlendirilen maçlar: üyede 5'erli, misafirde 10'arlı sayfalar (sayıyı API belirler); altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
  * İlk sayfa özetle gelir. Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
@@ -185,7 +197,6 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
   const [cursors, setCursors] = useState<(string | null)[]>([null])
   const [loading, setLoading] = useState(false)
   const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
-  const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
   // Özet yenilenince ilk sayfaya dönülür.
   useEffect(() => {
@@ -220,25 +231,15 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
                     title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
                 : <>{m.homeTeam} – {m.awayTeam}</>}
             </div>
-            <div className="recent-card-meta">
-              <time dateTime={m.kickoff}>{dayMonth(m.kickoff)} {clock(m.kickoff)}</time> · {leagueName(m.league)} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
-            </div>
-            {m.topPick && (
-              <div className={`recent-card-top${m.topPick.hit ? '' : ' is-miss'}`}>
-                <span className="recent-card-star" aria-hidden="true">★</span>
-                <span><small>{t('highlight.title')}</small><b>{loc(m.topPick.label)}</b> · {pct(m.topPick.confidence)}</span>
-                <span className={m.topPick.hit ? 'acc-hit' : 'acc-miss'}><span aria-hidden="true">{m.topPick.hit ? '✓' : '✗'}</span> {t(m.topPick.hit ? 'accuracy.topHit' : 'accuracy.topMiss')}</span>
-              </div>
-            )}
+            <span className="recent-card-score" title={t('accuracy.col.score')}><b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}</span>
+            <div className="recent-card-meta"><time dateTime={m.kickoff}>{dayMonth(m.kickoff)}</time> · {leagueName(m.league)}</div>
             <div className="recent-card-foot">
-              <span className="recent-card-pick">
-                <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}
-                {t(`accuracy.outcome.${m.predictedResult}`)} {pct(m.predictedProbability)}
+              <RecentTag hit={m.resultHit} title={t('outcome.fullTime')} text={t(`accuracy.outcome.${m.predictedResult}`)} rate={pct(m.predictedProbability)} />
+              {m.topPick && <RecentTag hit={m.topPick.hit} title={t('highlight.title')} text={loc(m.topPick.label)} rate={pct(m.topPick.confidence)} />}
+              <span className="recent-card-count" role="img" aria-label={`${t('accuracy.col.picksHit')}: ${m.pickHits} / ${m.picks}`} title={t('accuracy.col.picksHit')}>
+                <span className="recent-card-bar"><i style={{ width: `${m.picks > 0 ? Math.round((m.pickHits / m.picks) * 100) : 0}%` }} /></span>
+                {m.pickHits}/{m.picks}
               </span>
-              <div className="recent-card-bar" role="img" aria-label={`${t('accuracy.col.picksHit')}: ${m.pickHits} / ${m.picks}`}>
-                <i style={{ width: `${m.picks > 0 ? Math.round((m.pickHits / m.picks) * 100) : 0}%` }} />
-              </div>
-              <span className="recent-card-count">{m.pickHits}/{m.picks}</span>
             </div>
           </li>
         ))}

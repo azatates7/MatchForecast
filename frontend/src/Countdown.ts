@@ -63,18 +63,22 @@ export const LINEUP_STAGE_HINT: Record<LineupStage, MessageKey> = {
 export interface CountdownView {
   /** waiting: 45 dk'dan uzak; due: resmi 11 bekleniyor; published: 11'ler açıklandı, tahmin henüz yenilenmedi; official: tahmin 11'lerle yenilendi. */
   stage: LineupStage | 'published'
+  /** Analizin tipi ve rengi. pre: maç öncesi analiz (mavi); lineup: kadrolu analiz (yeşil); none: analiz yok (gri). */
+  kind: 'pre' | 'lineup' | 'none'
   /** Köşe rozeti: "38 dk" */
   left: string
   /** Rozetin ekran okuyucu metni ve ipucu: "Başlamasına 38 dk" */
   label: string
   /** Çubuğun içindeki açıklama */
   text: string
+  /** Ana sayfa kartındaki tek satır: "Maç öncesi analiz hazır" / "Kadrolu analiz hazır" */
+  short: string
   hint: MessageKey
 }
 
 /**
  * Maça kalan süre görünümü (köşe rozeti + tam dolu renkli çubuk); başlamış ya da 12 saatten uzak maçta null.
- * ready: maçın analizi var mı; yoksa çubukta "Analiz hazır" yazmaz. published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
+ * ready: maçın analizi var mı; yoksa çubukta analizin hazır olduğu yazmaz. published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
  */
 export function countdownView(
   kickoff: string, now: number, t: Translate, time: (iso: string) => string, state: { ready: boolean; published?: boolean; updated?: boolean }
@@ -89,8 +93,11 @@ export function countdownView(
   const text = stage === 'official' ? t('countdown.bar.official')
     : t(`countdown.${state.ready ? 'bar' : 'pending'}.${stage}`, { time: lineupsAt })
 
+  const kind = stage === 'official' ? 'lineup' : state.ready ? 'pre' : 'none'
+
   return {
-    stage, left: durationText(left, t), label: countdownText(kickoff, now, t)!, text,
+    stage, kind, left: durationText(left, t), label: countdownText(kickoff, now, t)!, text,
+    short: kind === 'pre' ? t('countdown.ready') : text,
     hint: stage === 'published' ? 'countdown.stage.published' : LINEUP_STAGE_HINT[stage]
   }
 }

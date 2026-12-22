@@ -91,6 +91,21 @@
       @if (countdown) {
         <app-countdown-bar [view]="countdown" />
       }
+      <!-- Maç sonucu olasılıkları (1-X-2); bitmiş maçta gösterilmez. -->
+      @if (shown(); as sf) {
+        @if (!finalScore(m)) {
+          <div class="fixture-outcomes" role="group" [attr.aria-label]="i18n.t('outcome.fullTime')">
+            <span class="home-bar" aria-hidden="true">
+              <span class="home-bar-home" [style.width.%]="sf.outcomes.home"></span>
+              <span class="home-bar-draw" [style.width.%]="sf.outcomes.draw"></span>
+              <span class="home-bar-away" [style.width.%]="sf.outcomes.away"></span>
+            </span>
+            @for (o of headOutcomes(sf); track o.key) {
+              <span class="fixture-outcome" [class.is-fav]="o.fav"><span [title]="o.name">{{ o.name }}</span>&ngsp;<b>{{ i18n.pct(o.value) }}</b></span>
+            }
+          </div>
+        }
+      }
       <!-- Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
       @if (forecast()?.weather || forecast()?.absences?.broadcast) {
         <p class="fixture-meta">
@@ -593,97 +608,108 @@
         <section class="absences lineups" data-section="lineups" [appSwipe]="lineupSwipe">
           <h3 class="section-title">{{ i18n.t('lineups.title') }}</h3>
           @if (noLineups(lineups)) {
-            <p class="absences-note">{{ i18n.t('lineups.none') }}</p>
-          } @else if (hasProbable(lineups)) {
-            <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
-          }
-          <app-team-tabs [teams]="lineupTabs(lineups)" [active]="lineupTeam()" (activeChange)="lineupTeam.set($event)" [label]="i18n.t('absences.teamTabs')" />
-          <div class="absences-grid">
-            @for (l of lineups; track l.team; let i = $index) {
-              <div class="absences-team" [class.is-inactive]="i !== lineupTeam()">
-                <div class="lineup-head">
-                  <h4>{{ l.team }}</h4>
-                  @if (l.formation) {
-                    <span class="lineup-formation">{{ l.formation }}</span>
-                  }
-                  @if (l.kind) {
-                    <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
-                      {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
-                    </span>
-                  }
-                </div>
-                @if (l.kind === null) {
-                  <p class="absences-none">{{ i18n.t('lineups.teamNone') }}</p>
+            <!-- İki takımın da 11'i yoksa boş takım kutuları yerine tek bilgi kutusu. -->
+            <div class="lineups-empty">
+              <span class="lineups-empty-icon" aria-hidden="true">11</span>
+              <p>
+                <strong>{{ i18n.t(started(f.match) ? 'lineups.missing' : 'lineups.noneTitle') }}</strong>
+                @if (!started(f.match)) {
+                  <small>{{ i18n.t('lineups.none') }}</small>
                 }
-                @if (pitchRows(l.formation, l.players); as rows) {
-                  <!-- Saha görünümü: kaleci üstte, hatlar dizilişe göre (Maçkolik tarzı) -->
-                  <div class="pitch">
-                    @for (row of rows; track $index) {
-                      <div class="pitch-row">
-                        @for (p of row; track p.name) {
-                          <div class="pitch-player" [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name">
-                            <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
-                               [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
-                              <span class="absence-photo" aria-hidden="true">
-                                {{ p.initials }}
-                                @if (p.photo) {
-                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                                }
-                              </span>
-                            </a>
-                            <span class="pitch-label">
-                              @if (p.number !== null) {
-                                <span class="pitch-number">{{ p.number }}</span>
-                              }
-                              <span>{{ shortName(p.name) }}</span>
-                            </span>
-                          </div>
-                        }
-                      </div>
+              </p>
+            </div>
+          } @else {
+            @if (hasProbable(lineups)) {
+              <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
+            }
+            <app-team-tabs [teams]="lineupTabs(lineups)" [active]="lineupTeam()" (activeChange)="lineupTeam.set($event)" [label]="i18n.t('absences.teamTabs')" />
+            <div class="absences-grid">
+              @for (l of lineups; track l.team; let i = $index) {
+                <div class="absences-team" [class.is-inactive]="i !== lineupTeam()">
+                  <div class="lineup-head">
+                    <h4>{{ l.team }}</h4>
+                    @if (l.formation) {
+                      <span class="lineup-formation">{{ l.formation }}</span>
+                    }
+                    @if (l.kind) {
+                      <span [class]="'absence-tag ' + (l.kind === 'Official' ? 'lineup-official' : 'absence-doubtful')">
+                        {{ i18n.t(l.kind === 'Official' ? 'lineups.official' : 'lineups.probable') }}
+                      </span>
                     }
                   </div>
-                } @else if (l.players.length > 0) {
-                <ol class="lineup-list">
-                  @for (p of l.players; track p.name) {
-                    <li>
-                      <span class="lineup-number">{{ p.number ?? '' }}</span>
-                      <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
-                         [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
-                        <span class="absence-photo" aria-hidden="true">
-                          {{ p.initials }}
-                          @if (p.photo) {
-                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
-                          }
-                        </span>
-                      </a>
-                      <span>{{ p.name }}</span>
-                      @if (p.position) {
-                        <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
-                      }
-                    </li>
+                  @if (l.kind === null) {
+                    <p class="absences-none">{{ i18n.t('lineups.teamNone') }}</p>
                   }
-                </ol>
-                }
-                @if (l.substitutes.length > 0) {
-                  <!-- Resmi maç kadrosunun yedekleri (kadroda 11 + yedek olmayan oyuncu oynamaz); muhtemel 11'de son maçlardan muhtemel yedekler. -->
-                  <div class="lineup-bench">
-                    <h4 class="lineup-bench-title">{{ i18n.t(l.kind === 'Official' ? 'lineups.bench' : 'lineups.probableBench') }}</h4>
-                    <ul class="lineup-bench-list">
-                      @for (p of l.substitutes; track p.name) {
-                        <li>
-                          <span class="lineup-number">{{ p.number ?? '' }}</span>
-                          <span>{{ p.name }}</span>
-                          @if (p.position) {
-                            <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
+                  @if (pitchRows(l.formation, l.players); as rows) {
+                    <!-- Saha görünümü: kaleci üstte, hatlar dizilişe göre (Maçkolik tarzı) -->
+                    <div class="pitch">
+                      @for (row of rows; track $index) {
+                        <div class="pitch-row">
+                          @for (p of row; track p.name) {
+                            <div class="pitch-player" [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name">
+                              <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
+                                 [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
+                                <span class="absence-photo" aria-hidden="true">
+                                  {{ p.initials }}
+                                  @if (p.photo) {
+                                    <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                                  }
+                                </span>
+                              </a>
+                              <span class="pitch-label">
+                                @if (p.number !== null) {
+                                  <span class="pitch-number">{{ p.number }}</span>
+                                }
+                                <span>{{ shortName(p.name) }}</span>
+                              </span>
+                            </div>
                           }
-                        </li>
+                        </div>
                       }
-                    </ul>
-                  </div>
-                }
-              </div>
-            }
-          </div>
+                    </div>
+                  } @else if (l.players.length > 0) {
+                  <ol class="lineup-list">
+                    @for (p of l.players; track p.name) {
+                      <li>
+                        <span class="lineup-number">{{ p.number ?? '' }}</span>
+                        <a class="tm-link" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
+                           [title]="i18n.t('links.transfermarkt', { name: p.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
+                          <span class="absence-photo" aria-hidden="true">
+                            {{ p.initials }}
+                            @if (p.photo) {
+                              <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                            }
+                          </span>
+                        </a>
+                        <span>{{ p.name }}</span>
+                        @if (p.position) {
+                          <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
+                        }
+                      </li>
+                    }
+                  </ol>
+                  }
+                  @if (l.substitutes.length > 0) {
+                    <!-- Resmi maç kadrosunun yedekleri (kadroda 11 + yedek olmayan oyuncu oynamaz); muhtemel 11'de son maçlardan muhtemel yedekler. -->
+                    <div class="lineup-bench">
+                      <h4 class="lineup-bench-title">{{ i18n.t(l.kind === 'Official' ? 'lineups.bench' : 'lineups.probableBench') }}</h4>
+                      <ul class="lineup-bench-list">
+                        @for (p of l.substitutes; track p.name) {
+                          <li>
+                            <span class="lineup-number">{{ p.number ?? '' }}</span>
+                            <span>{{ p.name }}</span>
+                            @if (p.position) {
+                              <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
         </section>
       }
 

@@ -115,6 +115,18 @@ export class ForecastPanel {
     return lineups.some(l => l.kind === 'Probable');
   }
 
+  protected started(m: MatchSummary): boolean {
+    return Date.parse(m.kickoff) <= (this.now() ?? Date.now());
+  }
+
+  // Maç başlığındaki 1-X-2 olasılıkları.
+  protected headOutcomes(f: ForecastResult) {
+    const fav = favouriteOutcome(f.outcomes);
+    const names = { home: f.match.homeTeam, draw: this.i18n.t('outcome.draw'), away: f.match.awayTeam };
+
+    return (['home', 'draw', 'away'] as const).map(key => ({ key, name: names[key], value: f.outcomes[key], fav: fav === key }));
+  }
+
   protected noLineups(lineups: LineupView[]): boolean {
     return lineups.every(l => l.kind === null);
   }

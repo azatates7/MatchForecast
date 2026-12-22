@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
@@ -15,7 +16,7 @@ import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, Res
  */
 @Component({
   selector: 'app-home-panel',
-  imports: [CountdownBar],
+  imports: [NgTemplateOutlet, CountdownBar],
   templateUrl: './home-panel.html',
 })
 export class HomePanel {
@@ -239,11 +240,6 @@ export class HomePanel {
 
   protected dayMonth(iso: string): string {
     return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
-  }
-
-  /** Maçın başlama saati ("Son değerlendirilen maçlar" kartında tarihin yanında) */
-  protected clock(iso: string): string {
-    return new Date(iso).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
   }
 
   protected outcome(o: ResultOutcome): string {

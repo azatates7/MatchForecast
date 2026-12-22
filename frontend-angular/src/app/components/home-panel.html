@@ -81,7 +81,7 @@
               </span>
             }
             @if (countdown) {
-              <app-countdown-bar [view]="countdown" />
+              <app-countdown-bar [view]="countdown" [compact]="true" />
             }
             <span class="home-bar" aria-hidden="true">
               <span class="home-bar-home" [style.width.%]="c.outcome.home"></span>
@@ -195,25 +195,17 @@
                   {{ m.homeTeam }} – {{ m.awayTeam }}
                 }
               </div>
-              <div class="recent-card-meta">
-                <time [attr.datetime]="m.kickoff">{{ dayMonth(m.kickoff) }} {{ clock(m.kickoff) }}</time> · {{ i18n.leagueName(m.league) }} · {{ i18n.t('accuracy.col.score') }} <b>{{ m.score }}</b>@if (m.halfTimeScore) { ({{ m.halfTimeScore }})}
-              </div>
-              @if (m.topPick; as top) {
-                <div class="recent-card-top" [class.is-miss]="!top.hit">
-                  <span class="recent-card-star" aria-hidden="true">★</span>
-                  <span><small>{{ i18n.t('highlight.title') }}</small><b>{{ i18n.loc(top.label) }}</b> · {{ i18n.pct(top.confidence) }}</span>
-                  <span [class]="top.hit ? 'acc-hit' : 'acc-miss'"><span aria-hidden="true">{{ top.hit ? '✓' : '✗' }}</span> {{ i18n.t(top.hit ? 'accuracy.topHit' : 'accuracy.topMiss') }}</span>
-                </div>
-              }
+              <span class="recent-card-score" [title]="i18n.t('accuracy.col.score')"><b>{{ m.score }}</b>@if (m.halfTimeScore) {&ngsp;({{ m.halfTimeScore }})}</span>
+              <div class="recent-card-meta"><time [attr.datetime]="m.kickoff">{{ dayMonth(m.kickoff) }}</time> · {{ i18n.leagueName(m.league) }}</div>
               <div class="recent-card-foot">
-                <span class="recent-card-pick">
-                  <span [class]="m.resultHit ? 'acc-hit' : 'acc-miss'" aria-hidden="true">{{ m.resultHit ? '✓' : '✗' }}</span>
-                  {{ outcome(m.predictedResult) }} {{ i18n.pct(m.predictedProbability) }}
+                <ng-container *ngTemplateOutlet="recentTag; context: { hit: m.resultHit, title: i18n.t('outcome.fullTime'), text: outcome(m.predictedResult), rate: i18n.pct(m.predictedProbability) }" />
+                @if (m.topPick; as top) {
+                  <ng-container *ngTemplateOutlet="recentTag; context: { hit: top.hit, title: i18n.t('highlight.title'), text: i18n.loc(top.label), rate: i18n.pct(top.confidence) }" />
+                }
+                <span class="recent-card-count" role="img" [attr.aria-label]="i18n.t('accuracy.col.picksHit') + ': ' + m.pickHits + ' / ' + m.picks" [title]="i18n.t('accuracy.col.picksHit')">
+                  <span class="recent-card-bar"><i [style.width.%]="m.picks > 0 ? round((m.pickHits / m.picks) * 100) : 0"></i></span>
+                  {{ m.pickHits }}/{{ m.picks }}
                 </span>
-                <div class="recent-card-bar" role="img" [attr.aria-label]="i18n.t('accuracy.col.picksHit') + ': ' + m.pickHits + ' / ' + m.picks">
-                  <i [style.width.%]="m.picks > 0 ? round((m.pickHits / m.picks) * 100) : 0"></i>
-                </div>
-                <span class="recent-card-count">{{ m.pickHits }}/{{ m.picks }}</span>
               </div>
             </li>
           }
@@ -282,3 +274,11 @@
   }
 }
 </div>
+
+<!-- Biten maçta tahmin etiketi: tuttuysa yeşil, tutmadıysa kırmızı. -->
+<ng-template #recentTag let-hit="hit" let-title="title" let-text="text" let-rate="rate">
+  <span class="recent-tag" [class.is-miss]="!hit" [title]="title + ': ' + i18n.t(hit ? 'accuracy.topHit' : 'accuracy.topMiss')">
+    <b aria-hidden="true">{{ hit ? '✓' : '✗' }}</b><span class="sr-only">{{ title }}, {{ i18n.t(hit ? 'accuracy.topHit' : 'accuracy.topMiss') }}:&ngsp;</span>
+    {{ text }}&ngsp;<small>{{ rate }}</small>
+  </span>
+</ng-template>

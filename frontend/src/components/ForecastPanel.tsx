@@ -624,7 +624,27 @@ function Absences({ match, report, officialAt }: { match: MatchSummary; report: 
 /*
  * İlk 11: takım başına resmi 11 (API-Football, maçtan ~30 dk önce) ya da yoksa basının muhtemel 11'i. Oyuncu fotoğrafı, numarası ve mevkisi kadrodan; eşleşmeyen oyuncuda baş harfler. Hiç 11 yoksa bölüm çıkmaz.
  */
-function Lineups({ lineups }: { lineups: LineupView[] }) {
+// Maç başlığının altında maç sonucu olasılıkları (1-X-2); bitmiş maçta gösterilmez.
+function HeadOutcomes({ f }: { f: ForecastResult }) {
+  const { t, pct } = useI18n()
+  const { home, draw, away } = f.outcomes
+  const fav = favouriteOutcome(f.outcomes)
+
+  return (
+    <div className="fixture-outcomes" role="group" aria-label={t('outcome.fullTime')}>
+      <span className="home-bar" aria-hidden="true">
+        <span className="home-bar-home" style={{ width: `${home}%` }} />
+        <span className="home-bar-draw" style={{ width: `${draw}%` }} />
+        <span className="home-bar-away" style={{ width: `${away}%` }} />
+      </span>
+      {([['home', f.match.homeTeam, home], ['draw', t('outcome.draw'), draw], ['away', f.match.awayTeam, away]] as const).map(([key, name, value]) => (
+        <span key={key} className={`fixture-outcome${fav === key ? ' is-fav' : ''}`}><span title={name}>{name}</span> <b>{pct(value)}</b></span>
+      ))}
+    </div>
+  )
+}
+
+function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean }) {
   const { t } = useI18n()
   // Telefonda tek takımın 11'i (sekme, sola / sağa kaydırma); genişte iki takım yan yana.
   const [active, setActive] = useState(0)
@@ -636,12 +656,25 @@ function Lineups({ lineups }: { lineups: LineupView[] }) {
     return next !== null
   })
 
+  // İki takımın da 11'i yoksa boş takım kutuları yerine tek bilgi kutusu.
+  if (lineups.every(l => l.kind === null))
+    return (
+      <section className="absences lineups" data-section="lineups">
+        <h3 className="section-title">{t('lineups.title')}</h3>
+        <div className="lineups-empty">
+          <span className="lineups-empty-icon" aria-hidden="true">11</span>
+          <p>
+            <strong>{t(started ? 'lineups.missing' : 'lineups.noneTitle')}</strong>
+            {!started && <small>{t('lineups.none')}</small>}
+          </p>
+        </div>
+      </section>
+    )
+
   return (
     <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
-      {lineups.every(l => l.kind === null)
-        ? <p className="absences-note">{t('lineups.none')}</p>
-        : lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
+      {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
       <TeamTabs teams={lineups.map(l => ({ name: l.team, badge: l.formation }))} active={active} onChange={setActive} label={t('absences.teamTabs')} />
       <div className="absences-grid">
         {lineups.map((l, i) => (
@@ -1157,6 +1190,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />
         </h2>
         {countdown && <CountdownBar view={countdown} />}
+        {shown && !final && <HeadOutcomes f={shown} />}
         {/* Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
         {(weather || forecast?.absences?.broadcast) && (
           <p className="fixture-meta">
@@ -1255,7 +1289,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             <RecentForm matchId={shown.match.id} />
             {shown.absences?.referee && <Referee referee={shown.absences.referee} country={shown.match.refereeCountry ?? match?.refereeCountry ?? shown.absences.referee.country} matchId={shown.match.id} />}
             {shown.absences && <Absences match={shown.match} report={shown.absences} officialAt={officialLineupUpdate(shown)} />}
-            <Lineups lineups={matchLineups(shown)} />
+            <Lineups lineups={matchLineups(shown)} started={Date.parse(match.kickoff) <= (now ?? Date.now())} />
             {standings}
           </div>
 
