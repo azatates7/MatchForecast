@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.push.PushSender.PushMessage;
 
 /**

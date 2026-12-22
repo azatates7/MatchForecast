@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Service;

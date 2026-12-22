@@ -18,14 +18,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchWeather;
+import com.matchforecast.backendv2.models.common.match.RefereeCategoryStats;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords;
-import com.matchforecast.backendv2.referees.RefereeRecords.CategoryStats;
-import com.matchforecast.backendv2.referees.RefereeRecords.RefereeRecord;
-import com.matchforecast.backendv2.weather.MatchWeather;
 
 /**
  * Tahmin isteğinin metinleri; v1'deki ForecastPrompt ile aynı biçim. Model bahis seçeneği seçmez, yalnızca metriklerin beklenen değerlerini verir.
@@ -391,7 +395,7 @@ public final class ForecastPrompt {
      * Yalnızca hakemin istatistiği veya tarzı bulunduysa yazılır; yalnızca ad biliniyorsa yazılmaz (model adı görünce kendi bilgisiyle varsayım yapmasın). Ör:
      * "Hakem: Halil Umut Meler — maç başına 4,8 sarı, 0,2 kırmızı, 0,3 penaltı (12 maç). Tarz: Sert müdahaleye hızlı kart gösterir."
      */
-    private static void appendReferee(StringBuilder sb, AbsenceReport.RefereeInfo r) {
+    private static void appendReferee(StringBuilder sb, RefereeInfo r) {
         String style = r == null || r.style() == null ? null : r.style().tr();
         boolean hasStyle = style != null && !style.isBlank();
         if (r == null || (r.yellowPerMatch() == null && r.redPerMatch() == null && r.penaltiesPerMatch() == null && r.foulsPerMatch() == null
@@ -436,7 +440,7 @@ public final class ForecastPrompt {
      * "Bu maç güçlü – zayıf takım maçı. Hakemin bu türdeki 5 maçında üst takım (daha güçlü ya da puan durumunda yukarıdaki): 4 galibiyet, 1 beraberlik, 0 mağlubiyet; ..."
      */
     private static void appendRefereeRecord(StringBuilder sb, RefereeRecord record) {
-        CategoryStats all = record == null ? null : category(record, RefereeRecords.ALL);
+        RefereeCategoryStats all = record == null ? null : category(record, RefereeRecords.ALL);
         if (all == null) {
             return;
         }
@@ -455,7 +459,7 @@ public final class ForecastPrompt {
             + (perMatch.isEmpty() ? "." : "; maç başına " + String.join(", ", perMatch) + "."));
 
         String label = categoryLabel(record.matchCategory());
-        CategoryStats same = label == null ? null : category(record, record.matchCategory());
+        RefereeCategoryStats same = label == null ? null : category(record, record.matchCategory());
         if (same != null) {
             StringBuilder text = new StringBuilder("Bu maç " + label + ". Hakemin bu türdeki " + same.matches()
                 + " maçında üst takım (daha güçlü ya da puan durumunda yukarıdaki): " + same.strongerWins() + " galibiyet, " + same.strongerDraws()
@@ -477,7 +481,7 @@ public final class ForecastPrompt {
         line(sb, "");
     }
 
-    private static CategoryStats category(RefereeRecord record, String category) {
+    private static RefereeCategoryStats category(RefereeRecord record, String category) {
         return record.categories().stream().filter(c -> c.category().equals(category)).findFirst().orElse(null);
     }
 
@@ -514,7 +518,7 @@ public final class ForecastPrompt {
             return;
         }
 
-        List<AbsenceReport.TeamAbsence> all = absences.players() == null ? List.of() : absences.players();
+        List<TeamAbsence> all = absences.players() == null ? List.of() : absences.players();
         for (String team : List.of(match.homeTeam(), match.awayTeam())) {
             List<String> players = all.stream().filter(p -> team.equals(p.team())).map(ForecastPrompt::describe).toList();
             line(sb, "- " + team + ": " + (players.isEmpty() ? "açıklanan eksik yok" : String.join("; ", players)));
@@ -522,13 +526,13 @@ public final class ForecastPrompt {
     }
 
     // "M. Icardi (forvet, sakat, Diz sakatlığı)"; mevki kadrodan eşleştiyse yazılır.
-    private static String describe(AbsenceReport.TeamAbsence p) {
+    private static String describe(TeamAbsence p) {
         String status;
-        if (AbsenceReport.TeamAbsence.SUSPENDED.equals(p.status())) {
+        if (TeamAbsence.SUSPENDED.equals(p.status())) {
             status = "cezalı";
-        } else if (AbsenceReport.TeamAbsence.NOT_IN_SQUAD.equals(p.status())) {
+        } else if (TeamAbsence.NOT_IN_SQUAD.equals(p.status())) {
             status = "kadroda yok";
-        } else if (AbsenceReport.TeamAbsence.INJURED.equals(p.status())) {
+        } else if (TeamAbsence.INJURED.equals(p.status())) {
             status = "sakat";
         } else {
             status = "şüpheli";

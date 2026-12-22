@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.oauth2.jwt.Jwt;

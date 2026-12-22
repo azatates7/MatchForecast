@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 

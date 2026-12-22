@@ -7,9 +7,9 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 
-import com.matchforecast.backendv2.messaging.ForecastMessages.ForecastPayload;
 import com.matchforecast.backendv2.messaging.ForecastMessages.InvalidMessageException;
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastPayload;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,21 +46,21 @@ class ForecastMessagesTest {
     @Test
     void readsRequestHeadersLikeV1() {
         UUID id = UUID.randomUUID();
-        RequestInfo request = ForecastMessages.readRequest(Map.of(
+        ForecastRequestInfo request = ForecastMessages.readRequest(Map.of(
             "request-id", id.toString(),
             "initiated-by", "scheduler",
             "requested-at", "2026-12-18T03:00:00.0000000+03:00",
             "request-kind", "SecondHalf"), NOW);
 
-        assertThat(request).isEqualTo(new RequestInfo(id, "scheduler", OffsetDateTime.parse("2026-12-18T03:00:00+03:00"), "SecondHalf"));
+        assertThat(request).isEqualTo(new ForecastRequestInfo(id, "scheduler", OffsetDateTime.parse("2026-12-18T03:00:00+03:00"), "SecondHalf"));
     }
 
     @Test
     void missingOptionalHeadersFallBackLikeV1() {
         UUID id = UUID.randomUUID();
-        RequestInfo request = ForecastMessages.readRequest(Map.of("request-id", id.toString(), "request-kind", "Unknown"), NOW);
+        ForecastRequestInfo request = ForecastMessages.readRequest(Map.of("request-id", id.toString(), "request-kind", "Unknown"), NOW);
 
-        assertThat(request).isEqualTo(new RequestInfo(id, "system", NOW, "Generated"));
+        assertThat(request).isEqualTo(new ForecastRequestInfo(id, "system", NOW, "Generated"));
         assertThat(ForecastMessages.readRequest(Map.of(), NOW)).isNull();
         assertThat(ForecastMessages.readRequest(Map.of("request-id", "not-a-guid"), NOW)).isNull();
     }

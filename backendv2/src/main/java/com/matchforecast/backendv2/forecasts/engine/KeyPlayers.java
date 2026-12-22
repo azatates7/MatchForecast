@@ -13,11 +13,12 @@ import java.util.TreeSet;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm.KeyPlayer;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.models.common.forecast.KeyPlayer;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 
 /**
  * Takımın öne çıkan oyuncuları ve rotasyon (resmi 11'de olmayan düzenli oyuncular); v1'deki RecentForm.KeyPlayers ve RestedRegulars ile aynı kurallar.

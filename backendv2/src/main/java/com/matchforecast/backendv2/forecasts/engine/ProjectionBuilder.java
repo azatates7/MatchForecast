@@ -15,13 +15,13 @@ import java.util.stream.Collectors;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.LineProbability;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ScoreChance;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatProjection;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ThreeWay;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.LineProbability;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.forecast.ScoreChance;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
+import com.matchforecast.backendv2.models.common.forecast.StatProjection;
 import com.matchforecast.backendv2.web.Lang;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,20 +43,20 @@ public final class ProjectionBuilder {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectionBuilder.class);
 
-    private record MetricDef(StatMetric metric, Text label, List<BigDecimal> lines) {
+    private record MetricDef(StatMetric metric, LocalizedText label, List<BigDecimal> lines) {
     }
 
     // Sıra, ekrandaki istatistik tablosunun sırasıdır. Korner için çizgi yoktur: yalnızca beklenen sayı ve aralık gösterilir.
     private static final List<MetricDef> DEFS = List.of(
-        new MetricDef(StatMetric.HomeGoals, new Text("Ev sahibi gol", "Home goals"), lines("0.5", "1.5")),
-        new MetricDef(StatMetric.AwayGoals, new Text("Deplasman gol", "Away goals"), lines("0.5", "1.5")),
-        new MetricDef(StatMetric.TotalGoals, new Text("Toplam gol", "Total goals"), lines("1.5", "2.5", "3.5")),
-        new MetricDef(StatMetric.FirstHalfGoals, new Text("İlk yarı gol", "First-half goals"), lines("0.5", "1.5")),
-        new MetricDef(StatMetric.SecondHalfGoals, new Text("İkinci yarı gol", "Second-half goals"), lines("0.5", "1.5")),
-        new MetricDef(StatMetric.Corners, new Text("Korner", "Corners"), List.of()),
-        new MetricDef(StatMetric.YellowCards, new Text("Sarı kart", "Yellow cards"), lines("3.5", "4.5", "5.5")),
-        new MetricDef(StatMetric.RedCards, new Text("Kırmızı kart", "Red cards"), lines("0.5")),
-        new MetricDef(StatMetric.Penalties, new Text("Penaltı", "Penalties"), lines("0.5")));
+        new MetricDef(StatMetric.HomeGoals, new LocalizedText("Ev sahibi gol", "Home goals"), lines("0.5", "1.5")),
+        new MetricDef(StatMetric.AwayGoals, new LocalizedText("Deplasman gol", "Away goals"), lines("0.5", "1.5")),
+        new MetricDef(StatMetric.TotalGoals, new LocalizedText("Toplam gol", "Total goals"), lines("1.5", "2.5", "3.5")),
+        new MetricDef(StatMetric.FirstHalfGoals, new LocalizedText("İlk yarı gol", "First-half goals"), lines("0.5", "1.5")),
+        new MetricDef(StatMetric.SecondHalfGoals, new LocalizedText("İkinci yarı gol", "Second-half goals"), lines("0.5", "1.5")),
+        new MetricDef(StatMetric.Corners, new LocalizedText("Korner", "Corners"), List.of()),
+        new MetricDef(StatMetric.YellowCards, new LocalizedText("Sarı kart", "Yellow cards"), lines("3.5", "4.5", "5.5")),
+        new MetricDef(StatMetric.RedCards, new LocalizedText("Kırmızı kart", "Red cards"), lines("0.5")),
+        new MetricDef(StatMetric.Penalties, new LocalizedText("Penaltı", "Penalties"), lines("0.5")));
 
     private ProjectionBuilder() {
     }
@@ -71,7 +71,7 @@ public final class ProjectionBuilder {
      */
     public static MatchProjection build(AiStatsResponse ai, ForecastProperties options) {
         Map<StatMetric, Double> lambdas = new EnumMap<>(StatMetric.class);
-        Map<StatMetric, Text> reasons = new EnumMap<>(StatMetric.class);
+        Map<StatMetric, LocalizedText> reasons = new EnumMap<>(StatMetric.class);
 
         take(lambdas, reasons, StatMetric.HomeGoals, ai.homeGoals(), options.maxTeamGoals());
         take(lambdas, reasons, StatMetric.AwayGoals, ai.awayGoals(), options.maxTeamGoals());
@@ -170,10 +170,10 @@ public final class ProjectionBuilder {
      * @param parts Gerekçeler
      * @return Birleşik gerekçe
      */
-    public static Text join(Text... parts) {
-        return new Text(
-            joinText(Arrays.stream(parts).map(Text::tr).toList()),
-            joinText(Arrays.stream(parts).map(Text::en).toList()));
+    public static LocalizedText join(LocalizedText... parts) {
+        return new LocalizedText(
+            joinText(Arrays.stream(parts).map(LocalizedText::tr).toList()),
+            joinText(Arrays.stream(parts).map(LocalizedText::en).toList()));
     }
 
     private static String joinText(List<String> parts) {
@@ -184,7 +184,7 @@ public final class ProjectionBuilder {
             .collect(Collectors.joining(" "));
     }
 
-    private static void take(Map<StatMetric, Double> lambdas, Map<StatMetric, Text> reasons, StatMetric metric, AiMetric value, double max) {
+    private static void take(Map<StatMetric, Double> lambdas, Map<StatMetric, LocalizedText> reasons, StatMetric metric, AiMetric value, double max) {
         Double expected = value == null ? null : value.expected();
         if (expected == null || expected.isNaN() || expected.isInfinite()) {
             log.warn("AI response has no valid expected value for {}; metric skipped.", metric);
@@ -193,7 +193,7 @@ public final class ProjectionBuilder {
         }
 
         lambdas.put(metric, round2(Math.max(0, Math.min(max, expected))));
-        reasons.put(metric, Text.of(value.reasoning(), value.reasoningEn()));
+        reasons.put(metric, LocalizedText.of(value.reasoning(), value.reasoningEn()));
     }
 
     private static List<ScoreChance> likelyScores(ScoreMatrix matrix) {
@@ -202,7 +202,7 @@ public final class ProjectionBuilder {
             .toList();
     }
 
-    private static StatProjection toStat(MetricDef def, double lambda, CountDistribution distribution, Text reasoning) {
+    private static StatProjection toStat(MetricDef def, double lambda, CountDistribution distribution, LocalizedText reasoning) {
         List<LineProbability> lines = def.lines().stream()
             .map(line -> {
                 int over = PoissonMath.toPercent(distribution.over(line));
@@ -215,11 +215,11 @@ public final class ProjectionBuilder {
             distribution.quantile(0.90), lines, reasoning);
     }
 
-    private static Text secondHalfReason(double total, double firstHalf) {
+    private static LocalizedText secondHalfReason(double total, double firstHalf) {
         DecimalFormat tr = new DecimalFormat("0.0#", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("tr-TR")));
         DecimalFormat en = new DecimalFormat("0.0#", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
-        return new Text(
+        return new LocalizedText(
             "Toplam gol beklentisinden (" + tr.format(total) + ") ilk yarı beklentisi (" + tr.format(firstHalf) + ") çıkarılarak hesaplandı.",
             "Total goal expectation (" + en.format(total) + ") minus the first-half expectation (" + en.format(firstHalf) + ").");
     }

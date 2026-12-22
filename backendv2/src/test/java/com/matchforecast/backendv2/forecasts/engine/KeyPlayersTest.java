@@ -8,14 +8,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm.FormStreaks;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm.KeyPlayer;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.models.common.forecast.FormStreaks;
+import com.matchforecast.backendv2.models.common.forecast.KeyPlayer;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -117,7 +118,7 @@ class KeyPlayersTest {
     void formSurvivesJsonRoundTripWithV1Names() {
         JsonMapper json = JsonMapper.builder().build();
         TeamForm form = EMPTY.withKeyPlayers(List.of(new KeyPlayer(1, "A", 5, 9, 1, 2, 7.1, List.of(KeyPlayers.TOP_SCORER))))
-            .withStreaks("WD", new FormStreaks(1, 2, 3, 4, 5, 6)).withRestedRegulars(List.of("B")).withRecentXg(new RecentXg.Result(1.6, 1.0, 5));
+            .withStreaks("WD", new FormStreaks(1, 2, 3, 4, 5, 6)).withRestedRegulars(List.of("B")).withRecentXg(1.6, 1.0, 5);
 
         String text = json.writeValueAsString(form);
 

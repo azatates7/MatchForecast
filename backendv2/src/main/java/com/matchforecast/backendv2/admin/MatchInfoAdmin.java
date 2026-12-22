@@ -12,7 +12,8 @@ import com.matchforecast.backendv2.forecasts.Broadcasters;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.admin.MatchInfoResponse;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,22 +38,6 @@ public class MatchInfoAdmin {
     private final Clock clock;
 
     /**
-     * Maçın bilgisi; v1'deki MatchInfoResponse. Zamanlar İstanbul saatiyle.
-     *
-     * @param fixtureId Maç numarası
-     * @param matchLabel "Ev – Deplasman"
-     * @param league Lig
-     * @param kickoff Başlama zamanı
-     * @param broadcast Elle girilen yayıncı; yoksa null
-     * @param detectedBroadcast Araştırmanın bulduğu yayıncı (karşılaştırma için; listede null)
-     * @param updatedAt Son değişiklik
-     * @param updatedBy Son değiştiren
-     */
-    public record MatchInfoView(int fixtureId, String matchLabel, String league, OffsetDateTime kickoff, String broadcast, String detectedBroadcast,
-                                OffsetDateTime updatedAt, String updatedBy) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      * @param matches Maç sağlayıcı
      * @param forecasts Kayıtlı tahmin (araştırmanın bulduğu yayıncı)
@@ -70,7 +55,7 @@ public class MatchInfoAdmin {
     /**
      * @return Düzeltme girilmiş maçlar (en yeni maç önce, en fazla 100)
      */
-    public List<MatchInfoView> list() {
+    public List<MatchInfoResponse> list() {
         return jdbc.sql(SELECT + " order by kickoff desc, updated_at desc limit " + LIST_LIMIT)
             .query((rs, row) -> row(rs, null))
             .list();
@@ -80,7 +65,7 @@ public class MatchInfoAdmin {
      * @param fixtureId Maç numarası
      * @return Maçın bilgisi, varsa düzeltmesi ve araştırmanın bulduğu yayıncı; maç yoksa boş
      */
-    public Optional<MatchInfoView> get(int fixtureId) {
+    public Optional<MatchInfoResponse> get(int fixtureId) {
         Optional<MatchSummary> match = matches.getMatch(fixtureId);
         if (match.isEmpty()) {
             return Optional.empty();
@@ -89,9 +74,9 @@ public class MatchInfoAdmin {
         String detected = normalize(forecasts.stored(fixtureId)
             .map(forecast -> forecast.get("absences") instanceof Map<?, ?> absences && absences.get("broadcast") instanceof String b ? b : null)
             .orElse(null));
-        Optional<MatchInfoView> saved = jdbc.sql(SELECT + " where fixture_id = :id").param("id", fixtureId).query((rs, row) -> row(rs, detected)).optional();
+        Optional<MatchInfoResponse> saved = jdbc.sql(SELECT + " where fixture_id = :id").param("id", fixtureId).query((rs, row) -> row(rs, detected)).optional();
 
-        return Optional.of(saved.orElseGet(() -> new MatchInfoView(fixtureId, label(match.get()), match.get().league(),
+        return Optional.of(saved.orElseGet(() -> new MatchInfoResponse(fixtureId, label(match.get()), match.get().league(),
             match.get().kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(), null, detected, null, null)));
     }
 
@@ -103,7 +88,7 @@ public class MatchInfoAdmin {
      * @param updatedBy Değiştiren kullanıcı adı
      * @return Maçın güncel bilgisi; maç yoksa boş
      */
-    public Optional<MatchInfoView> save(int fixtureId, String broadcast, String updatedBy) {
+    public Optional<MatchInfoResponse> save(int fixtureId, String broadcast, String updatedBy) {
         Optional<MatchSummary> match = matches.getMatch(fixtureId);
         if (match.isEmpty()) {
             return Optional.empty();
@@ -170,8 +155,8 @@ public class MatchInfoAdmin {
         return match.homeTeam() + " – " + match.awayTeam();
     }
 
-    private static MatchInfoView row(ResultSet rs, String detected) throws SQLException {
-        return new MatchInfoView(rs.getInt("fixture_id"), rs.getString("match_label"), rs.getString("league"), istanbul(rs, "kickoff"),
+    private static MatchInfoResponse row(ResultSet rs, String detected) throws SQLException {
+        return new MatchInfoResponse(rs.getInt("fixture_id"), rs.getString("match_label"), rs.getString("league"), istanbul(rs, "kickoff"),
             rs.getString("broadcast"), detected, istanbul(rs, "updated_at"), rs.getString("updated_by"));
     }
 

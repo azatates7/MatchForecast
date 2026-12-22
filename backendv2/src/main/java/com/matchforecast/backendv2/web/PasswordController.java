@@ -1,6 +1,7 @@
 package com.matchforecast.backendv2.web;
 
 import com.matchforecast.backendv2.account.PasswordGenerator;
+import com.matchforecast.backendv2.models.response.account.PasswordResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -17,13 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v2/password")
 public class PasswordController {
-
-    /**
-     * @param password Üretilen şifre
-     * @param length Uzunluğu
-     */
-    public record PasswordResponse(String password, int length) {
-    }
 
     /**
      * Rastgele, güvenli bir şifre üretir (büyük/küçük harf, rakam ve sembol içerir).

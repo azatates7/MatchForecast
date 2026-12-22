@@ -29,32 +29,33 @@ import com.matchforecast.backendv2.ai.AiCompletion;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
 import com.matchforecast.backendv2.forecasts.engine.EngineSamples;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm;
 import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
-import com.matchforecast.backendv2.referees.RefereeRecords;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MarketPrice;
+import com.matchforecast.backendv2.models.common.match.MatchCoaches;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchWeather;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.VenueRecord;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
-import com.matchforecast.backendv2.weather.MatchWeather;
+import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,7 @@ class ForecastServiceTest {
         TeamForm researchedAway = new TeamForm("Fenerbahce", "LDW", null, null, null, null, null, null, null, null, null, null, null, null, null,
             null, null);
         when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY,
-            List.of(new TeamAbsence("Fenerbahce", "Dzeko", "Injured", new Text("Diz sakatlığı", "Knee injury"), null, null, null, null)),
+            List.of(new TeamAbsence("Fenerbahce", "Dzeko", "Injured", new LocalizedText("Diz sakatlığı", "Knee injury"), null, null, null, null)),
             List.of(), NOW, null, List.of(researchedAway), null, null, null));
 
         Map<String, Object> result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
@@ -235,11 +236,11 @@ class ForecastServiceTest {
             null, null, null, null, null));
         when(data.playerSeasonStats(645, 2026)).thenReturn(List.of(new PlayerSeasonStats(9, "Mauro Icardi", 16, 15, 1300, 12, 3, 7.3, 1, 1, 1)));
         when(data.playerSeasonStats(611, 2026)).thenThrow(new IllegalStateException("quota"));
-        when(coaches.resolve(any(), any())).thenReturn(new Coaches.MatchCoaches("Okan Buruk", null));
+        when(coaches.resolve(any(), any())).thenReturn(new MatchCoaches("Okan Buruk", null));
         when(weather.get(any())).thenReturn(new MatchWeather("Istanbul", 6, 5.2, 28, 45.0, 63, List.of(MatchWeather.HEAVY_RAIN)));
         when(refereeRecords.load(any(), any())).thenReturn(null);
         when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY,
-            List.of(new TeamAbsence("Galatasaray", "Mauro Icardi", TeamAbsence.INJURED, new Text("Diz", "Knee"), 9, null, null, null)),
+            List.of(new TeamAbsence("Galatasaray", "Mauro Icardi", TeamAbsence.INJURED, new LocalizedText("Diz", "Knee"), 9, null, null, null)),
             List.of(), NOW, null, null, null, null, null));
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
 
@@ -259,7 +260,7 @@ class ForecastServiceTest {
             .containsExactly("home", 2.1, 1.95);
         assertThat(((Map<?, ?>) result.get("absences")).get("form").toString()).contains("topScorer");
 
-        ArgumentCaptor<RequestInfo> request = ArgumentCaptor.forClass(RequestInfo.class);
+        ArgumentCaptor<ForecastRequestInfo> request = ArgumentCaptor.forClass(ForecastRequestInfo.class);
         verify(publisher).publishForecast(anyString(), anyString(), anyString(), request.capture());
         assertThat(request.getValue().kind()).isEqualTo("Refresh");
     }

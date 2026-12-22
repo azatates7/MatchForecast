@@ -21,6 +21,12 @@ V1'in uçları `/api/v2/...` altında aynı istek ve yanıt gövdeleriyle bulunu
 
 V1'den kasıtlı farklar: zamanlar +03:00 ile döner, doğrulama hatası tek mesajdır.
 
+## Klasörler
+
+- `src/main/java`: controller, servis ve işler.
+- `src/models/java`: API modelleri. İstek gövdeleri `models/request`, yanıt gövdeleri `models/response`, ortak türler `models/common` altındadır.
+- `src/test/java`: testler.
+
 ## Ortam değişkenleri (`backendv2/.env`, repoya girmez)
 
 ```bash
@@ -56,5 +62,5 @@ cd ../frontend && npm run dev                       # React: /api/v2 istekleri l
 - `docker-compose.prod.yml`'deki `api-v2` servisi: `.env`'i v1 ile paylaşır, dışarıya port açmaz. Gereken iki değer `ConnectionStrings__Supabase` ve `AppSettings__EncryptionKey`; gerisi Production `app_settings` satırlarından gelir.
 - nginx `/api/v2/` isteklerini v2'ye gönderir. Kontrol: `https://<site>/healthz/v2`.
 - `./storage` salt okunur bağlanır: haftalık fikstür dosyasını v1 yazar.
-- React (`frontend/`) v2'yi, Angular (`frontend-angular/`) v1'i kullanır. React'i yayınlamak için `web` → `build: ./frontend`. React'i v1'e döndürmek için imaj `VITE_API_BASE=/api` build argümanıyla derlenir, `frontend/share-api.conf` da v1'e çevrilir.
+- React (`frontend/`) v2'yi, Angular (`frontend-angular/`) v1'i kullanır. React'i yayınlamak için `web` => `build: ./frontend`. React'i v1'e döndürmek için imaj `VITE_API_BASE=/api` build argümanıyla derlenir, `frontend/share-api.conf` da v1'e çevrilir.
 - Yalnızca v2'yi durdurmak v1'i ve Angular'ı etkilemez: `docker compose -f docker-compose.prod.yml stop api-v2`.

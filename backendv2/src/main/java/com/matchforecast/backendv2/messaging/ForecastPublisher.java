@@ -6,7 +6,8 @@ import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastPayload;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.amqp.AmqpException;
@@ -59,9 +60,9 @@ public class ForecastPublisher {
      * @param aiModel AI modeli
      * @param request İşlem bilgisi; yoksa null
      */
-    public void publishForecast(String resultJson, String aiProvider, String aiModel, RequestInfo request) {
+    public void publishForecast(String resultJson, String aiProvider, String aiModel, ForecastRequestInfo request) {
         // Bozuk gövde kuyruğa hiç girmesin; fallback da aynı alanlara ihtiyaç duyar.
-        ForecastMessages.ForecastPayload payload = ForecastMessages.readForecast(resultJson, json);
+        ForecastPayload payload = ForecastMessages.readForecast(resultJson, json);
         MessageProperties properties = properties(ForecastMessaging.FORECAST_GENERATED, payload.match().id(), request);
         properties.setHeader(ForecastMessaging.AI_PROVIDER_HEADER, aiProvider);
         properties.setHeader(ForecastMessaging.AI_MODEL_HEADER, aiModel);
@@ -78,7 +79,7 @@ public class ForecastPublisher {
      * @param kickoff Başlama zamanı
      * @param request İşlem bilgisi
      */
-    public void publishView(int fixtureId, OffsetDateTime kickoff, RequestInfo request) {
+    public void publishView(int fixtureId, OffsetDateTime kickoff, ForecastRequestInfo request) {
         byte[] body = json.writeValueAsBytes(Map.of("fixtureId", fixtureId, "kickoff", kickoff));
         if (!send(new Message(body, properties(ForecastMessaging.FORECAST_VIEWED, fixtureId, request)), fixtureId)) {
             persistence.saveView(fixtureId, kickoff, request);
@@ -122,7 +123,7 @@ public class ForecastPublisher {
      * @param request İşlem bilgisi; yoksa null
      * @return Mesaj özellikleri
      */
-    private static MessageProperties properties(String eventType, int fixtureId, RequestInfo request) {
+    private static MessageProperties properties(String eventType, int fixtureId, ForecastRequestInfo request) {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         properties.setContentEncoding(StandardCharsets.UTF_8.name());

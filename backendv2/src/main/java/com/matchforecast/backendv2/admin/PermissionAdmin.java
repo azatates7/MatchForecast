@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.PermissionResponse;
 import com.matchforecast.backendv2.web.Lang;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -27,20 +28,6 @@ public class PermissionAdmin {
 
     private final JdbcClient jdbc;
     private final Clock clock;
-
-    /**
-     * Yetki; v1'deki PermissionResponse.
-     *
-     * @param id Yetki id
-     * @param key Anahtar (ör. users.view)
-     * @param name Ad (Türkçe)
-     * @param nameEn Ad (İngilizce)
-     * @param description Açıklama
-     * @param isSystem Sistem yetkisi mi
-     * @param roleIds Yetkinin verildiği roller
-     */
-    public record PermissionView(int id, String key, String name, String nameEn, String description, boolean isSystem, List<Integer> roleIds) {
-    }
 
     /**
      * @param id Oluşan yetkinin id'si; hata varsa null
@@ -61,7 +48,7 @@ public class PermissionAdmin {
     /**
      * @return Tüm yetkiler (anahtara göre)
      */
-    public List<PermissionView> list() {
+    public List<PermissionResponse> list() {
         return withRoles(jdbc.sql(SELECT_PERMISSIONS + " order by key").query(PermissionAdmin::row).list());
     }
 
@@ -69,7 +56,7 @@ public class PermissionAdmin {
      * @param id Yetki id
      * @return Yetki; yoksa boş
      */
-    public Optional<PermissionView> get(int id) {
+    public Optional<PermissionResponse> get(int id) {
         return withRoles(jdbc.sql(SELECT_PERMISSIONS + " where id = :id").param("id", id).query(PermissionAdmin::row).list()).stream().findFirst();
     }
 
@@ -182,7 +169,7 @@ public class PermissionAdmin {
         return jdbc.sql("select count(*) from matchforecast.permissions where key = :key").param("key", key).query(Long.class).single() > 0;
     }
 
-    private List<PermissionView> withRoles(List<PermissionView> permissions) {
+    private List<PermissionResponse> withRoles(List<PermissionResponse> permissions) {
         if (permissions.isEmpty()) {
             return permissions;
         }
@@ -190,12 +177,12 @@ public class PermissionAdmin {
         Map<Integer, List<Integer>> roles = LinkTables.grouped(jdbc,
             "select permission_id, role_id from matchforecast.role_permissions order by role_id");
 
-        return permissions.stream().map(p -> new PermissionView(p.id(), p.key(), p.name(), p.nameEn(), p.description(), p.isSystem(),
+        return permissions.stream().map(p -> new PermissionResponse(p.id(), p.key(), p.name(), p.nameEn(), p.description(), p.isSystem(),
             roles.getOrDefault(p.id(), List.of()))).toList();
     }
 
-    private static PermissionView row(ResultSet rs, int row) throws SQLException {
-        return new PermissionView(rs.getInt("id"), rs.getString("key"), rs.getString("name"), rs.getString("name_en"), rs.getString("description"),
+    private static PermissionResponse row(ResultSet rs, int row) throws SQLException {
+        return new PermissionResponse(rs.getInt("id"), rs.getString("key"), rs.getString("name"), rs.getString("name_en"), rs.getString("description"),
             rs.getBoolean("is_system"), List.of());
     }
 

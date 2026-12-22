@@ -4,11 +4,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatProjection;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ThreeWay;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
+import com.matchforecast.backendv2.models.common.forecast.StatProjection;
 
 /**
  * Doğrulanmış λ'lar ve bunlardan türetilen tüm olasılıklar; v1'deki MatchProjection.
@@ -23,7 +23,7 @@ import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ThreeWay;
  * @param stats İstatistik tablosu
  * @param distributions Metrik başına dağılım
  */
-public record MatchProjection(Map<StatMetric, Double> lambdas, Map<StatMetric, Text> reasons, ThreeWay result, double bothTeamsScore,
+public record MatchProjection(Map<StatMetric, Double> lambdas, Map<StatMetric, LocalizedText> reasons, ThreeWay result, double bothTeamsScore,
                               ThreeWay firstHalf, OutcomeProbabilities outcomes, List<StatProjection> stats,
                               Map<StatMetric, CountDistribution> distributions) {
 

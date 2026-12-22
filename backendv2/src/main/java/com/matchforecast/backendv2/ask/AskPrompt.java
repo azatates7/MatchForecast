@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.web.Lang;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;

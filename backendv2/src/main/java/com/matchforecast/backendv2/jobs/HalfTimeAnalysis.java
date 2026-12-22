@@ -13,7 +13,7 @@ import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.ForecastViewer;
 import com.matchforecast.backendv2.locks.DistributedLock;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import jakarta.annotation.PreDestroy;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;

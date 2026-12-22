@@ -9,8 +9,8 @@ import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCatalog.CatalogOption;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Prediction;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.Prediction;
 
 /**
  * Katalogdaki seçeneklerden tahmin listesini seçer; v1'deki PredictionSelector ile aynı kurallar, sonuç deterministiktir.
@@ -76,9 +76,9 @@ public final class PredictionSelector {
         List<Prediction> predictions = new ArrayList<>();
         for (int i = 0; i < chosen.size(); i++) {
             Candidate candidate = chosen.get(i);
-            Text[] reasons = candidate.option().reasonFrom().stream()
-                .map(metric -> projection.reasons().getOrDefault(metric, Text.EMPTY))
-                .toArray(Text[]::new);
+            LocalizedText[] reasons = candidate.option().reasonFrom().stream()
+                .map(metric -> projection.reasons().getOrDefault(metric, LocalizedText.EMPTY))
+                .toArray(LocalizedText[]::new);
             predictions.add(new Prediction(i + 1, candidate.option().label(), candidate.option().market(), candidate.option().selection(),
                 candidate.percent(), ProjectionBuilder.join(reasons), calibration == null ? null : candidate.raw()));
         }

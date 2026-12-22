@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.push.PushSender.PushMessage;
 import org.junit.jupiter.api.Test;
 

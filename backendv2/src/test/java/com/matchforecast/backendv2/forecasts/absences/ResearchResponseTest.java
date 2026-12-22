@@ -9,13 +9,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.RefereeInfo;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -41,7 +41,7 @@ class ResearchResponseTest {
               "foulsPerMatch": 140, "style": "Kartı erken çıkarır.", "styleEn": "Books early.", "var": "Ali Şansalan", "avar": "A. Şansalan", "country": "Turkey" }
             """), null);
 
-        assertThat(referee).isEqualTo(new RefereeInfo(MELER, 12, 5.3, 0.2, 0.3, null, Text.of("Kartı erken çıkarır.", "Books early."), "Strict",
+        assertThat(referee).isEqualTo(new RefereeInfo(MELER, 12, 5.3, 0.2, 0.3, null, LocalizedText.of("Kartı erken çıkarır.", "Books early."), "Strict",
             "Ali Şansalan", null, null, null, "tr"));
     }
 
@@ -95,9 +95,9 @@ class ResearchResponseTest {
             assertThat(lineup.kind()).isEqualTo(TeamLineup.PROBABLE);
             assertThat(lineup.players()).hasSize(11).contains(new LineupPlayer("OyuncuB", 7, "Goalkeeper", 70, "b.png"));
         });
-        TeamAbsence injured = new TeamAbsence("Trabzonspor", "OyuncuC", TeamAbsence.INJURED, Text.EMPTY, null, null, null, null);
+        TeamAbsence injured = new TeamAbsence("Trabzonspor", "OyuncuC", TeamAbsence.INJURED, LocalizedText.EMPTY, null, null, null, null);
         assertThat(ResearchResponse.lineups(raw, MATCH, squads, List.of(injured))).isEmpty();
-        assertThat(ResearchResponse.lineups(raw, MATCH, squads, List.of(injured.with(TeamAbsence.DOUBTFUL, Text.EMPTY)))).hasSize(1);
+        assertThat(ResearchResponse.lineups(raw, MATCH, squads, List.of(injured.with(TeamAbsence.DOUBTFUL, LocalizedText.EMPTY)))).hasSize(1);
     }
 
     @ParameterizedTest

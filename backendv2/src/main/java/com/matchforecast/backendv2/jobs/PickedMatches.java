@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 
 /**
  * "Günün popüler maçları": gece analizinin o gün seçtiği maçlar, bugünkü kurallarla süzülmüş; v1'deki MatchesController.PickedAsync.

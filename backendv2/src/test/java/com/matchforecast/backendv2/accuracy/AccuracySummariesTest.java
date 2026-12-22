@@ -8,15 +8,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Bucket;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Day;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Label;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Market;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Match;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Report;
-import com.matchforecast.backendv2.accuracy.AccuracyReport.Totals;
-import com.matchforecast.backendv2.accuracy.AccuracySummaries.RecentPage;
-import com.matchforecast.backendv2.accuracy.AccuracySummaries.Summary;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyBucket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyDay;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMatch;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyRecentPageResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyReportResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySummaryMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySummaryResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTotals;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -27,45 +28,45 @@ class AccuracySummariesTest {
     private static final LocalDate TO = LocalDate.of(2026, 12, 5);
     private static final OffsetDateTime KICKOFF = OffsetDateTime.parse("2026-11-20T20:00:00+03:00");
 
-    private static Totals totals(int evaluated, int picks, Double rate) {
-        return new Totals(100, evaluated, 5, 1, 4, 55, 61.1, 0.58, picks, (int) (picks * (rate == null ? 0 : rate) / 100), rate, 64.0, 3);
+    private static AccuracyTotals totals(int evaluated, int picks, Double rate) {
+        return new AccuracyTotals(100, evaluated, 5, 1, 4, 55, 61.1, 0.58, picks, (int) (picks * (rate == null ? 0 : rate) / 100), rate, 64.0, 3);
     }
 
-    private static Report report(int picks, Double rate, List<Day> daily, List<Bucket> calibration, Object[]... markets) {
-        return new Report(TO.minusDays(29), TO, totals(90, picks, rate), calibration,
-            Arrays.stream(markets).map(m -> new Market((String) m[0], new Label((String) m[0], (String) m[0]), (Integer) m[1], 0, (Double) m[2], 60.0, null))
+    private static AccuracyReportResponse report(int picks, Double rate, List<AccuracyDay> daily, List<AccuracyBucket> calibration, Object[]... markets) {
+        return new AccuracyReportResponse(TO.minusDays(29), TO, totals(90, picks, rate), calibration,
+            Arrays.stream(markets).map(m -> new AccuracyMarket((String) m[0], new LocalizedText((String) m[0], (String) m[0]), (Integer) m[1], 0, (Double) m[2], 60.0, null))
                 .toList(),
             List.of(), List.of(), daily, List.of(), List.of());
     }
 
-    private static Match match(int id, OffsetDateTime kickoff, int picks) {
-        return new Match(id, kickoff, "Süper Lig", "A", "B", "1-0", "0-0", "Home", 55, true, picks, 0, false, null);
+    private static AccuracyMatch match(int id, OffsetDateTime kickoff, int picks) {
+        return new AccuracyMatch(id, kickoff, "Süper Lig", "A", "B", "1-0", "0-0", "Home", 55, true, picks, 0, false, null);
     }
 
     @Test
     void takesMostPickedMarkets() {
-        Summary summary = AccuracySummaries.summarize(report(400, 66.2, List.of(), List.of(), new Object[] {"Result", 90, 61.0},
+        AccuracySummaryResponse summary = AccuracySummaries.summarize(report(400, 66.2, List.of(), List.of(), new Object[] {"Result", 90, 61.0},
             new Object[] {"Goals", 120, 68.0}, new Object[] {"Btts", 80, 64.0}, new Object[] {"Corners", 70, 71.0}, new Object[] {"Cards", 40, 66.0},
             new Object[] {"Empty", 200, null}));
 
         assertThat(summary.pickHitRate()).isEqualTo(66.2);
-        assertThat(summary.markets()).extracting(AccuracySummaries.SummaryMarket::market).containsExactly("Goals", "Result", "Btts", "Corners", "Cards");
+        assertThat(summary.markets()).extracting(AccuracySummaryMarket::market).containsExactly("Goals", "Result", "Btts", "Corners", "Cards");
         // Ana sayfadaki "Tahmin türüne göre" tablosu: tahmini olan bütün türler, en çok tahmin yapılan önce.
-        assertThat(summary.marketStats()).extracting(Market::market).containsExactly("Empty", "Goals", "Result", "Btts", "Corners", "Cards");
+        assertThat(summary.marketStats()).extracting(AccuracyMarket::market).containsExactly("Empty", "Goals", "Result", "Btts", "Corners", "Cards");
     }
 
     @Test
     void resultAccuracyNeedsEnoughEvaluatedMatchesAndFewPicksHideRate() {
-        Summary summary = AccuracySummaries.summarize(report(400, 66.2, List.of(), List.of()));
+        AccuracySummaryResponse summary = AccuracySummaries.summarize(report(400, 66.2, List.of(), List.of()));
         assertThat(summary.resultMatches()).isEqualTo(90);
         assertThat(summary.resultAccuracy()).isEqualTo(61.1);
 
-        Report few = report(10, 50.0, List.of(), List.of());
-        few = new Report(few.from(), few.to(), totals(AccuracySummaries.MIN_RESULT_MATCHES - 1, 10, 50.0), few.calibration(), few.markets(),
+        AccuracyReportResponse few = report(10, 50.0, List.of(), List.of());
+        few = new AccuracyReportResponse(few.from(), few.to(), totals(AccuracySummaries.MIN_RESULT_MATCHES - 1, 10, 50.0), few.calibration(), few.markets(),
             few.byAbsences(), few.recent(), few.daily(), few.sources(), few.versions());
         assertThat(AccuracySummaries.summarize(few).resultAccuracy()).isNull();
 
-        Summary thin = AccuracySummaries.summarize(report(AccuracySummaries.MIN_PICKS - 1, 80.0, List.of(), List.of(), new Object[] {"Result", 10, 80.0}));
+        AccuracySummaryResponse thin = AccuracySummaries.summarize(report(AccuracySummaries.MIN_PICKS - 1, 80.0, List.of(), List.of(), new Object[] {"Result", 10, 80.0}));
         assertThat(thin.pickHitRate()).isNull();
         assertThat(thin.markets()).isEmpty();
         assertThat(thin.daily()).isNull();
@@ -73,10 +74,10 @@ class AccuracySummariesTest {
 
     @Test
     void trendFillsLast14DaysAndHidesThinDays() {
-        List<Day> daily = List.of(new Day(TO.minusDays(20), 30, 20, 66.7), new Day(TO.minusDays(3), 12, 9, 75.0),
-            new Day(TO, AccuracySummaries.MIN_DAY_PICKS - 1, 4, 100.0));
+        List<AccuracyDay> daily = List.of(new AccuracyDay(TO.minusDays(20), 30, 20, 66.7), new AccuracyDay(TO.minusDays(3), 12, 9, 75.0),
+            new AccuracyDay(TO, AccuracySummaries.MIN_DAY_PICKS - 1, 4, 100.0));
 
-        List<Day> trend = AccuracySummaries.summarize(report(400, 66.2, daily, List.of())).daily();
+        List<AccuracyDay> trend = AccuracySummaries.summarize(report(400, 66.2, daily, List.of())).daily();
 
         assertThat(trend).hasSize(AccuracySummaries.TREND_DAYS);
         assertThat(trend.get(0).date()).isEqualTo(TO.plusDays(1L - AccuracySummaries.TREND_DAYS));
@@ -88,8 +89,8 @@ class AccuracySummariesTest {
 
     @Test
     void calibrationTakesMostPickedBucketFrom60() {
-        List<Bucket> buckets = List.of(new Bucket(50, 59, 200, 110, 55.0, 55.0), new Bucket(60, 69, 90, 60, 66.7, 64.0),
-            new Bucket(70, 79, 120, 86, 71.7, 74.0), new Bucket(80, 89, AccuracySummaries.MIN_BUCKET_PICKS - 1, 15, 78.9, 83.0));
+        List<AccuracyBucket> buckets = List.of(new AccuracyBucket(50, 59, 200, 110, 55.0, 55.0), new AccuracyBucket(60, 69, 90, 60, 66.7, 64.0),
+            new AccuracyBucket(70, 79, 120, 86, 71.7, 74.0), new AccuracyBucket(80, 89, AccuracySummaries.MIN_BUCKET_PICKS - 1, 15, 78.9, 83.0));
 
         assertThat(AccuracySummaries.summarize(report(400, 66.2, List.of(), buckets)).calibration().from()).isEqualTo(70);
         assertThat(AccuracySummaries.summarize(report(400, 66.2, List.of(), List.of())).calibration()).isNull();
@@ -98,13 +99,13 @@ class AccuracySummariesTest {
     @Test
     void pagesWithCursorWithoutSkippingOrRepeating() {
         // 25 maç; 3. ve 4. aynı saatte başlıyor (fikstür numarası azalan sırada).
-        List<Match> recent = IntStream.range(0, 25)
+        List<AccuracyMatch> recent = IntStream.range(0, 25)
             .mapToObj(i -> match(100 - i, KICKOFF.minusHours(i == 3 ? 2 : i), 1))
             .toList();
 
-        RecentPage first = AccuracySummaries.page(recent, null, AccuracySummaries.GUEST_RECENT_COUNT);
-        RecentPage second = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(first.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
-        RecentPage third = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(second.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
+        AccuracyRecentPageResponse first = AccuracySummaries.page(recent, null, AccuracySummaries.GUEST_RECENT_COUNT);
+        AccuracyRecentPageResponse second = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(first.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
+        AccuracyRecentPageResponse third = AccuracySummaries.page(recent, AccuracySummaries.parseCursor(second.nextCursor()), AccuracySummaries.GUEST_RECENT_COUNT);
 
         assertThat(first.items()).hasSize(10);
         assertThat(second.items().get(0).fixtureId()).isEqualTo(90);
@@ -118,7 +119,7 @@ class AccuracySummariesTest {
 
     @Test
     void showcaseSkipsMatchesWithoutPicks() {
-        List<Match> recent = List.of(match(3, KICKOFF, 0), match(2, KICKOFF.minusHours(1), 10));
+        List<AccuracyMatch> recent = List.of(match(3, KICKOFF, 0), match(2, KICKOFF.minusHours(1), 10));
 
         assertThat(AccuracySummaries.showcaseCandidate(recent).fixtureId()).isEqualTo(2);
         assertThat(AccuracySummaries.showcaseCandidate(List.of())).isNull();

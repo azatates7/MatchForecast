@@ -16,15 +16,19 @@ import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
-import com.matchforecast.backendv2.matches.MatchData.CachedStandings;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
+import com.matchforecast.backendv2.models.common.match.CachedStandings;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.PlayerRating;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -165,15 +169,15 @@ public class MatchDataProvider {
      * @param teamId Takım numarası
      * @return Oyuncular (playerId her zaman dolu)
      */
-    public List<MatchData.LineupPlayer> squad(int teamId) {
+    public List<LineupPlayer> squad(int teamId) {
         String key = "squad:" + teamId;
-        Optional<MatchData.LineupPlayer[]> cached = cache.get(key, MatchData.LineupPlayer[].class);
+        Optional<LineupPlayer[]> cached = cache.get(key, LineupPlayer[].class);
         if (cached.isPresent()) {
             return List.of(cached.get());
         }
 
-        List<MatchData.LineupPlayer> squad = Squads.squad(client.squad(teamId));
-        cache.set(key, squad.toArray(MatchData.LineupPlayer[]::new), squad.isEmpty() ? EMPTY_SQUAD_TTL : SQUAD_TTL);
+        List<LineupPlayer> squad = Squads.squad(client.squad(teamId));
+        cache.set(key, squad.toArray(LineupPlayer[]::new), squad.isEmpty() ? EMPTY_SQUAD_TTL : SQUAD_TTL);
 
         return squad;
     }
@@ -284,7 +288,7 @@ public class MatchDataProvider {
      *
      * @param ratings Puanlar; yoksa null
      */
-    record CachedRatings(PlayerRatings.MatchPlayerRatings ratings) {
+    record CachedRatings(MatchPlayerRatings ratings) {
     }
 
     /**
@@ -294,7 +298,7 @@ public class MatchDataProvider {
      * @param match Maç
      * @return Puanlar
      */
-    public PlayerRatings.MatchPlayerRatings playerRatings(MatchSummary match) {
+    public MatchPlayerRatings playerRatings(MatchSummary match) {
         boolean live = MatchStatus.isLive(match.status());
         if (!live && !MatchStatus.isFinished(match.status())) {
             return null;
@@ -314,9 +318,9 @@ public class MatchDataProvider {
             LOG.warn("Lineups for fixture " + match.id() + " could not be loaded; ratings are ordered by position: " + ex.getMessage());
         }
 
-        PlayerRatings.MatchPlayerRatings ratings = PlayerRatings.parse(response, match, lineups);
+        MatchPlayerRatings ratings = PlayerRatings.parse(response, match, lineups);
         if (ratings != null && match.season() != null) {
-            ratings = new PlayerRatings.MatchPlayerRatings(fullNames(ratings.home(), match.homeTeamId(), match.season()),
+            ratings = new MatchPlayerRatings(fullNames(ratings.home(), match.homeTeamId(), match.season()),
                 fullNames(ratings.away(), match.awayTeamId(), match.season()), ratings.homeFormation(), ratings.awayFormation());
         }
 
@@ -340,7 +344,7 @@ public class MatchDataProvider {
         return ratings;
     }
 
-    private List<PlayerRatings.PlayerRating> fullNames(List<PlayerRatings.PlayerRating> players, Integer teamId, int season) {
+    private List<PlayerRating> fullNames(List<PlayerRating> players, Integer teamId, int season) {
         if (teamId == null || players.stream().noneMatch(player -> player.playerId() != null)) {
             return players;
         }

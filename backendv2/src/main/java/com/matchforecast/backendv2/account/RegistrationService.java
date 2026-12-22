@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.mail.MailService;
+import com.matchforecast.backendv2.models.response.auth.RegistrationPendingResponse;
+import com.matchforecast.backendv2.models.response.auth.TokenResponse;
 import com.matchforecast.backendv2.security.IdentityPasswordHasher;
 import com.matchforecast.backendv2.web.Lang;
 import org.apache.commons.logging.Log;
@@ -86,23 +88,13 @@ public class RegistrationService {
     private final String siteUrl;
 
     /**
-     * Kaydın 1. adımının sonucu; v1'deki RegistrationPendingResponse (202).
-     *
-     * @param email Kodun gönderildiği e-posta
-     * @param expiresAt Kodun son geçerlilik anı
-     * @param codeLength Kodun uzunluğu
-     */
-    public record Pending(String email, OffsetDateTime expiresAt, int codeLength) {
-    }
-
-    /**
      * 1. Adımın sonucu: başarılıysa pending, değilse hata metni (conflict: ad / e-posta alınmış => 409).
      *
      * @param pending Bekleyen kayıt
      * @param error Hata metni
      * @param conflict Ad / e-posta alınmışsa true
      */
-    public record StartResult(Pending pending, String error, boolean conflict) {
+    public record StartResult(RegistrationPendingResponse pending, String error, boolean conflict) {
     }
 
     /**
@@ -209,7 +201,7 @@ public class RegistrationService {
                 "Die Bestätigungs-E-Mail konnte nicht gesendet werden; prüfe die Adresse und versuche es erneut."), false);
         }
 
-        return new StartResult(new Pending(email, expiresAt.atZoneSameInstant(TokenResponse.ISTANBUL).toOffsetDateTime(), CODE_LENGTH), null,
+        return new StartResult(new RegistrationPendingResponse(email, expiresAt.atZoneSameInstant(TokenResponse.ISTANBUL).toOffsetDateTime(), CODE_LENGTH), null,
             false);
     }
 

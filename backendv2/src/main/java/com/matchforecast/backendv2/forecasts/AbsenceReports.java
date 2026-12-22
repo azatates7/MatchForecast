@@ -8,9 +8,9 @@ import java.util.List;
 
 import com.matchforecast.backendv2.config.AbsencesProperties;
 import com.matchforecast.backendv2.forecasts.absences.AbsenceResearcher;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;

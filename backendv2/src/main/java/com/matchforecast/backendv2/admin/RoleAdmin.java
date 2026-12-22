@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.RoleResponse;
 import com.matchforecast.backendv2.web.Lang;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -35,22 +36,6 @@ public class RoleAdmin {
     private final Clock clock;
 
     /**
-     * Rol; v1'deki RoleResponse.
-     *
-     * @param id Rol id
-     * @param name Ad
-     * @param description Açıklama
-     * @param isSystem Sistem rolü mü (adı değişmez, silinmez)
-     * @param hasAllPermissions Admin: tüm yetkilere örtük olarak sahip
-     * @param permissionIds Atanmış yetkiler
-     * @param userCount Doğrudan atanmış kullanıcı sayısı
-     * @param groupCount Atanmış grup sayısı
-     */
-    public record RoleView(int id, String name, String description, boolean isSystem, boolean hasAllPermissions, List<Integer> permissionIds,
-                           int userCount, int groupCount) {
-    }
-
-    /**
      * @param id Oluşan rolün id'si; hata varsa null
      * @param result Sonuç
      */
@@ -69,7 +54,7 @@ public class RoleAdmin {
     /**
      * @return Tüm roller (ada göre)
      */
-    public List<RoleView> list() {
+    public List<RoleResponse> list() {
         return withPermissions(jdbc.sql(SELECT_ROLES + " order by r.name").query(RoleAdmin::row).list());
     }
 
@@ -77,7 +62,7 @@ public class RoleAdmin {
      * @param id Rol id
      * @return Rol; yoksa boş
      */
-    public Optional<RoleView> get(int id) {
+    public Optional<RoleResponse> get(int id) {
         return withPermissions(jdbc.sql(SELECT_ROLES + " where r.id = :id").param("id", id).query(RoleAdmin::row).list()).stream().findFirst();
     }
 
@@ -151,7 +136,7 @@ public class RoleAdmin {
      */
     @Transactional
     public AdminResult delete(int id, boolean force) {
-        Optional<RoleView> role = get(id);
+        Optional<RoleResponse> role = get(id);
         if (role.isEmpty()) {
             return AdminResult.notFound();
         }
@@ -203,7 +188,7 @@ public class RoleAdmin {
         return AdminResult.ok();
     }
 
-    private List<RoleView> withPermissions(List<RoleView> roles) {
+    private List<RoleResponse> withPermissions(List<RoleResponse> roles) {
         if (roles.isEmpty()) {
             return roles;
         }
@@ -211,14 +196,14 @@ public class RoleAdmin {
         Map<Integer, List<Integer>> permissions = LinkTables.grouped(jdbc,
             "select role_id, permission_id from matchforecast.role_permissions order by permission_id");
 
-        return roles.stream().map(r -> new RoleView(r.id(), r.name(), r.description(), r.isSystem(), r.hasAllPermissions(),
+        return roles.stream().map(r -> new RoleResponse(r.id(), r.name(), r.description(), r.isSystem(), r.hasAllPermissions(),
             permissions.getOrDefault(r.id(), List.of()), r.userCount(), r.groupCount())).toList();
     }
 
-    private static RoleView row(ResultSet rs, int row) throws SQLException {
+    private static RoleResponse row(ResultSet rs, int row) throws SQLException {
         String name = rs.getString("name");
 
-        return new RoleView(rs.getInt("id"), name, rs.getString("description"), rs.getBoolean("is_system"), AdminGuard.ADMIN_ROLE.equals(name),
+        return new RoleResponse(rs.getInt("id"), name, rs.getString("description"), rs.getBoolean("is_system"), AdminGuard.ADMIN_ROLE.equals(name),
             List.of(), rs.getInt("user_count"), rs.getInt("group_count"));
     }
 

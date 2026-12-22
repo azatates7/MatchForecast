@@ -12,12 +12,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamMatchStats;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * Maç detay ekranının canlı verileri: olaylar (fixtures/events), takım istatistikleri (fixtures/statistics) ve canlı puan durumu; v1'deki ApiFootballOddsProvider ile aynı kurallar ve aynı JSON alanları.
@@ -46,51 +50,6 @@ public final class MatchDetails {
 
         private EventTypes() {
         }
-    }
-
-    /**
-     * Maç olayı; v1'deki MatchEvent.
-     *
-     * @param minute Dakika
-     * @param extra Uzatma dakikası
-     * @param side "home" / "away"
-     * @param type EventTypes
-     * @param player Golü atan, kartı gören, VAR kararının oyuncusu; değişiklikte giren
-     * @param playerId Oyuncu numarası
-     * @param related Asist yapan; değişiklikte çıkan
-     * @param relatedId İlgili oyuncunun numarası
-     * @param detail Kartın gerekçesi ya da VAR kararı
-     * @param score Gol olaylarında o golden sonraki skor ("ev-dep")
-     */
-    public record MatchEvent(int minute, Integer extra, String side, String type, String player, Integer playerId, String related,
-                             Integer relatedId, String detail, String score) {
-
-        MatchEvent withScore(String newScore) {
-            return new MatchEvent(minute, extra, side, type, player, playerId, related, relatedId, detail, newScore);
-        }
-    }
-
-    /**
-     * Takımın maç istatistikleri; v1'deki TeamMatchStats.
-     *
-     * @param shots Toplam şut
-     * @param shotsOnTarget İsabetli şut
-     * @param possession Topa sahip olma (%)
-     * @param corners Korner
-     * @param yellowCards Sarı kart
-     * @param redCards Kırmızı kart
-     * @param fouls Faul
-     * @param expectedGoals xG
-     */
-    public record TeamMatchStats(Integer shots, Integer shotsOnTarget, Integer possession, Integer corners, Integer yellowCards, Integer redCards,
-                                 Integer fouls, Double expectedGoals) {
-    }
-
-    /**
-     * @param home Ev sahibi
-     * @param away Deplasman
-     */
-    public record MatchStatistics(TeamMatchStats home, TeamMatchStats away) {
     }
 
     // ---------- API-Football cevapları ----------

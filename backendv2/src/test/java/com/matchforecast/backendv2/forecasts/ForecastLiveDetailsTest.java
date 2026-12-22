@@ -18,13 +18,13 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereePhotos;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

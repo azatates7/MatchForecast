@@ -5,11 +5,11 @@ import static com.matchforecast.backendv2.forecasts.engine.EngineSamples.sample;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketLine;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.ThreeWay;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
+import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
+import com.matchforecast.backendv2.models.common.forecast.MarketLine;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MarketPrice;
 import org.junit.jupiter.api.Test;
 
 /**

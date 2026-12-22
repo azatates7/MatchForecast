@@ -6,7 +6,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

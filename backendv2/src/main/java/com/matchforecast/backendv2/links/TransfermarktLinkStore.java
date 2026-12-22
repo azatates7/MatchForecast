@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.matchforecast.backendv2.links.TransfermarktLinks.Candidate;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.TransfermarktStatusResponse;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -22,16 +23,6 @@ public class TransfermarktLinkStore {
      * @param name Transfermarkt'taki ad (boş olabilir)
      */
     public record Link(int transfermarktId, String name) {
-    }
-
-    /**
-     * Eşleştirme sayıları; v1'deki TransfermarktLinkStatus.
-     *
-     * @param teams Kulüp (farklı Transfermarkt numarası)
-     * @param players Oyuncu
-     * @param importedAt Son içe aktarma; hiç yoksa null
-     */
-    public record Status(int teams, int players, OffsetDateTime importedAt) {
     }
 
     /**
@@ -102,7 +93,7 @@ public class TransfermarktLinkStore {
     /**
      * @return Eşleştirme sayıları ve son içe aktarma zamanı
      */
-    public Status status() {
+    public TransfermarktStatusResponse status() {
         return jdbc.sql("""
                 select (select count(distinct transfermarkt_id) from matchforecast.transfermarkt_links where kind = 'team'),
                        (select count(*) from matchforecast.transfermarkt_links where kind = 'player'),
@@ -111,7 +102,7 @@ public class TransfermarktLinkStore {
             .query((rs, row) -> {
                 OffsetDateTime importedAt = rs.getObject(3, OffsetDateTime.class);
 
-                return new Status(rs.getInt(1), rs.getInt(2),
+                return new TransfermarktStatusResponse(rs.getInt(1), rs.getInt(2),
                     importedAt == null ? null : importedAt.atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime());
             })
             .single();

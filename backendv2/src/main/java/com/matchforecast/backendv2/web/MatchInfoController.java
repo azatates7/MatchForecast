@@ -8,7 +8,8 @@ import static com.matchforecast.backendv2.web.AdminResponses.toResponse;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.admin.MatchInfoAdmin;
-import com.matchforecast.backendv2.admin.MatchInfoAdmin.MatchInfoView;
+import com.matchforecast.backendv2.models.request.admin.MatchInfoRequest;
+import com.matchforecast.backendv2.models.response.admin.MatchInfoResponse;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,12 +43,6 @@ public class MatchInfoController {
      */
     public MatchInfoController(MatchInfoAdmin matchInfo) {
         this.matchInfo = matchInfo;
-    }
-
-    /**
-     * @param broadcast Yayıncı kanalı (en fazla 100); boşsa düzeltme kaldırılır
-     */
-    public record MatchInfoRequest(String broadcast) {
     }
 
     /**
@@ -99,7 +94,7 @@ public class MatchInfoController {
         return allowed(jwt) ? toResponse(matchInfo.remove(fixtureId, jwt.getClaimAsString(V1JwtClaims.NAME))) : forbidden();
     }
 
-    private static ResponseEntity<?> orNotFound(Optional<MatchInfoView> view, int fixtureId) {
+    private static ResponseEntity<?> orNotFound(Optional<MatchInfoResponse> view, int fixtureId) {
         return view.<ResponseEntity<?>>map(ResponseEntity::ok)
             .orElseGet(() -> problem(HttpStatus.NOT_FOUND, Lang.t(fixtureId + " numaralı maç bulunamadı.", "Match " + fixtureId + " was not found.")));
     }

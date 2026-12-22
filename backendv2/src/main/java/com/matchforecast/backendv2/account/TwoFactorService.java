@@ -17,16 +17,18 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import javax.imageio.ImageIO;
-
+import com.matchforecast.backendv2.config.JwtProperties;
+import com.matchforecast.backendv2.models.response.account.TwoFactorSetupResponse;
+import com.matchforecast.backendv2.models.response.account.TwoFactorStatusResponse;
+import com.matchforecast.backendv2.models.response.auth.TwoFactorChallengeResponse;
+import com.matchforecast.backendv2.settings.AppSettingsCrypto;
 import com.google.zxing.WriterException;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.google.zxing.qrcode.encoder.ByteMatrix;
 import com.google.zxing.qrcode.encoder.Encoder;
-import com.matchforecast.backendv2.config.JwtProperties;
-import com.matchforecast.backendv2.settings.AppSettingsCrypto;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import javax.imageio.ImageIO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
@@ -48,32 +50,6 @@ public class TwoFactorService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int QR_MODULE_PIXELS = 6;
     private static final int QR_QUIET_ZONE = 4;
-
-    /**
-     * Giriş ikinci adımı için verilen challenge.
-     *
-     * @param twoFactorRequired Her zaman true (frontend bu alana bakar)
-     * @param twoFactorToken İmzalı token
-     * @param expiresAt Bitiş zamanı
-     * @param expiresInSeconds Aynı süre; ekran geri sayımı bununla kurar, cihazın saati yanlış olsa da süre doğru işler
-     */
-    public record Challenge(boolean twoFactorRequired, String twoFactorToken, Instant expiresAt, int expiresInSeconds) {
-    }
-
-    /**
-     * @param enabled 2FA açık mı
-     * @param recoveryCodesLeft Kalan kurtarma kodu
-     */
-    public record Status(boolean enabled, int recoveryCodesLeft) {
-    }
-
-    /**
-     * @param secret Elle girmek için 4'erli gruplanmış Base32 secret
-     * @param otpAuthUri QR içeriği
-     * @param qrCodePng QR kodu (data:image/png;base64,...)
-     */
-    public record Setup(String secret, String otpAuthUri, String qrCodePng) {
-    }
 
     private final JwtProperties jwt;
     private final Environment environment;
@@ -103,14 +79,14 @@ public class TwoFactorService {
      * @param now Şu an
      * @return İmzalı challenge
      */
-    public Challenge createChallenge(UserAccount user, Instant now) {
+    public TwoFactorChallengeResponse createChallenge(UserAccount user, Instant now) {
         int minutes = Math.max(1, challengeMinutes);
         Instant expires = now.plus(minutes, ChronoUnit.MINUTES);
         String payload = user.getId() + ":" + expires.getEpochSecond();
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         String token = encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + "." + encoder.encodeToString(sign(payload));
 
-        return new Challenge(true, token, expires.truncatedTo(ChronoUnit.SECONDS), minutes * 60);
+        return new TwoFactorChallengeResponse(true, token, expires.truncatedTo(ChronoUnit.SECONDS), minutes * 60);
     }
 
     /**
@@ -218,8 +194,8 @@ public class TwoFactorService {
      * @param user Kullanıcı
      * @return Durum
      */
-    public static Status status(UserAccount user) {
-        return new Status(user.isTwoFactorEnabled(), user.isTwoFactorEnabled() ? countRecoveryCodes(user) : 0);
+    public static TwoFactorStatusResponse status(UserAccount user) {
+        return new TwoFactorStatusResponse(user.isTwoFactorEnabled(), user.isTwoFactorEnabled() ? countRecoveryCodes(user) : 0);
     }
 
     /**
@@ -228,7 +204,7 @@ public class TwoFactorService {
      * @param user Kullanıcı
      * @return QR ve secret
      */
-    public Setup setup(UserAccount user) {
+    public TwoFactorSetupResponse setup(UserAccount user) {
         byte[] secret = Totp.newSecret();
         user.setTwoFactorSecret(crypto().encrypt(Base64.getEncoder().encodeToString(secret)));
         user.setTwoFactorEnabled(false);
@@ -242,7 +218,7 @@ public class TwoFactorService {
             groups.add(base32.substring(i, Math.min(base32.length(), i + 4)));
         }
 
-        return new Setup(String.join(" ", groups), uri, "data:image/png;base64," + Base64.getEncoder().encodeToString(qrPng(uri)));
+        return new TwoFactorSetupResponse(String.join(" ", groups), uri, "data:image/png;base64," + Base64.getEncoder().encodeToString(qrPng(uri)));
     }
 
     /**

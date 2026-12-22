@@ -8,7 +8,9 @@ import java.util.Map;
 
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.messaging.ForecastMessages.InvalidMessageException;
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastPayload;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastViewPayload;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.amqp.AmqpException;
@@ -86,14 +88,14 @@ public class ForecastPersistenceListener {
     String process(Message message) {
         Map<String, Object> headers = message.getMessageProperties().getHeaders();
         String body = new String(message.getBody(), StandardCharsets.UTF_8);
-        RequestInfo request = ForecastMessages.readRequest(headers, OffsetDateTime.now());
+        ForecastRequestInfo request = ForecastMessages.readRequest(headers, OffsetDateTime.now());
         boolean isView = ForecastMessaging.FORECAST_VIEWED.equals(ForecastMessages.header(headers, ForecastMessaging.EVENT_TYPE_HEADER));
 
         Runnable persist;
         int fixtureId;
         try {
             if (isView) {
-                ForecastMessages.ForecastViewPayload view = ForecastMessages.readView(body, json);
+                ForecastViewPayload view = ForecastMessages.readView(body, json);
                 if (request == null) {
                     throw new InvalidMessageException("Forecast view message has no request-id header.");
                 }
@@ -101,7 +103,7 @@ public class ForecastPersistenceListener {
                 fixtureId = view.fixtureId();
                 persist = () -> persistence.saveView(view.fixtureId(), view.kickoff(), request);
             } else {
-                ForecastMessages.ForecastPayload payload = ForecastMessages.readForecast(body, json);
+                ForecastPayload payload = ForecastMessages.readForecast(body, json);
                 String aiProvider = valueOr(ForecastMessages.header(headers, ForecastMessaging.AI_PROVIDER_HEADER), DEFAULT_PROVIDER);
                 String aiModel = valueOr(ForecastMessages.header(headers, ForecastMessaging.AI_MODEL_HEADER), defaultModel);
                 fixtureId = payload.match().id();

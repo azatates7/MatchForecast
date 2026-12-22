@@ -16,8 +16,10 @@ import com.matchforecast.backendv2.admin.AppSettingsAdmin;
 import com.matchforecast.backendv2.admin.CacheAdmin;
 import com.matchforecast.backendv2.admin.MatchInfoAdmin;
 import com.matchforecast.backendv2.config.RateLimitProperties;
+import com.matchforecast.backendv2.models.request.admin.MatchInfoRequest;
+import com.matchforecast.backendv2.models.request.admin.UpdateAppSettingRequest;
+import com.matchforecast.backendv2.models.response.admin.CacheClearResponse;
 import com.matchforecast.backendv2.ratelimit.RedisWindowCounter;
-import com.matchforecast.backendv2.web.MatchInfoController.MatchInfoRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -49,7 +51,7 @@ class AdminToolsControllersTest {
             .thenReturn(new RedisWindowCounter.Count(1, Duration.ofMinutes(60)), new RedisWindowCounter.Count(3, Duration.ofMinutes(40)));
         when(cacheAdmin.clear()).thenReturn(42L);
 
-        assertThat(cache.clear(jwt("cache.clear")).getBody()).isEqualTo(new CacheController.CacheClearResponse(42));
+        assertThat(cache.clear(jwt("cache.clear")).getBody()).isEqualTo(new CacheClearResponse(42));
         assertThat(cache.clear(jwt("cache.clear")).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -65,10 +67,10 @@ class AdminToolsControllersTest {
     void appSettingsNeedPermissionAndValidGuid() {
         assertThat(appSettings.getAll(null, null, jwt("cache.clear")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(appSettings.get("not-a-guid", false, jwt("app-settings.manage")).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(appSettings.update("not-a-guid", new AppSettingsController.UpdateAppSettingRequest("x", false, null), jwt("app-settings.manage"))
+        assertThat(appSettings.update("not-a-guid", new UpdateAppSettingRequest("x", false, null), jwt("app-settings.manage"))
             .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(appSettings.update("6f1c0f5e-2b8a-4a51-9d2c-1f4a8f0e9a11",
-            new AppSettingsController.UpdateAppSettingRequest("x".repeat(4001), false, null), jwt("app-settings.manage")).getStatusCode())
+            new UpdateAppSettingRequest("x".repeat(4001), false, null), jwt("app-settings.manage")).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(AppSettingsController.parse("6F1C0F5E-2B8A-4A51-9D2C-1F4A8F0E9A11")).isPresent();
     }

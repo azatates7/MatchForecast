@@ -3,12 +3,12 @@ package com.matchforecast.backendv2.web;
 import java.util.OptionalLong;
 
 import com.matchforecast.backendv2.ai.AiException;
-import com.matchforecast.backendv2.ask.AskRequest;
 import com.matchforecast.backendv2.ask.AskService;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.models.request.AskRequest;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;

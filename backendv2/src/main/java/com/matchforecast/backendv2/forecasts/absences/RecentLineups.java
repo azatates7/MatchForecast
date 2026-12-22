@@ -6,10 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
 import com.matchforecast.backendv2.forecasts.engine.SquadMatcher;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 
 /**
  * Basında muhtemel 11'i bulunamayan takım için son maçlarının resmi 11'lerinden muhtemel 11; v1'deki RecentLineups ile aynı kurallar.

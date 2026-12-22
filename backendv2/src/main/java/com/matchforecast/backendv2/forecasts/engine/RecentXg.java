@@ -5,8 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntFunction;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 
 /**
  * Takımın son 5 resmi maçının xG ortalaması (kayan pencere); v1'deki RecentXg ile aynı kurallar.

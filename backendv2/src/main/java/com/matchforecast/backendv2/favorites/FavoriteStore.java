@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.account.NotificationSettings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.account.PendingFavoriteResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -26,28 +28,6 @@ public class FavoriteStore {
     public static final String SENT = "sent";
     public static final String PENDING = "pending";
     public static final String OFF = "off";
-
-    /**
-     * Zil panelindeki favori; v1'deki PendingFavorite.
-     *
-     * @param fixtureId Maç numarası
-     * @param homeTeam Ev sahibi
-     * @param awayTeam Deplasman
-     * @param kickoff Başlama zamanı (İstanbul ofsetiyle)
-     * @param lineupsStatus Kadro bildirimi: sent / pending / off
-     * @param kickoffStatus Başlama bildirimi: sent / pending / off
-     */
-    public record PendingFavorite(int fixtureId, String homeTeam, String awayTeam, OffsetDateTime kickoff, String lineupsStatus, String kickoffStatus) {
-    }
-
-    /**
-     * V1'deki NotificationSettings: true = bildirim açık.
-     *
-     * @param lineups Kadrolar açıklanınca
-     * @param kickoff Maç başlayınca
-     */
-    public record NotificationSettings(boolean lineups, boolean kickoff) {
-    }
 
     private record FavoriteRow(int fixtureId, String homeTeam, String awayTeam, OffsetDateTime kickoff, OffsetDateTime lineupsNotifiedAt,
                                OffsetDateTime kickoffNotifiedAt) {
@@ -175,7 +155,7 @@ public class FavoriteStore {
      * @param userId Kullanıcı
      * @return Bekleyen favoriler (başlama saatine göre)
      */
-    public List<PendingFavorite> pending(int userId) {
+    public List<PendingFavoriteResponse> pending(int userId) {
         NotificationSettings settings = notificationSettings(userId).orElse(new NotificationSettings(true, true));
         OffsetDateTime from = OffsetDateTime.now(clock).minusMinutes(kickoffGraceMinutes);
         List<FavoriteRow> rows = jdbc.sql("""
@@ -190,7 +170,7 @@ public class FavoriteStore {
                 rs.getObject("kickoff_notified_at", OffsetDateTime.class)))
             .list();
 
-        return pending(rows.stream().map(row -> new PendingFavorite(row.fixtureId(), row.homeTeam(), row.awayTeam(),
+        return pending(rows.stream().map(row -> new PendingFavoriteResponse(row.fixtureId(), row.homeTeam(), row.awayTeam(),
             row.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
             status(row.lineupsNotifiedAt() != null, !settings.lineups()), status(row.kickoffNotifiedAt() != null, !settings.kickoff()))).toList());
     }
@@ -199,7 +179,7 @@ public class FavoriteStore {
      * @param favorites Satırlar
      * @return Yalnızca en az bir bildirimi bekleyenler
      */
-    static List<PendingFavorite> pending(List<PendingFavorite> favorites) {
+    static List<PendingFavoriteResponse> pending(List<PendingFavoriteResponse> favorites) {
         return favorites.stream().filter(favorite -> PENDING.equals(favorite.lineupsStatus()) || PENDING.equals(favorite.kickoffStatus())).toList();
     }
 

@@ -12,11 +12,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.TeamNames;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyBucket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyDay;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyGroup;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMarket;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyMatch;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyReportResponse;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracySource;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTopPick;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyTotals;
+import com.matchforecast.backendv2.models.response.accuracy.AccuracyVersion;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,23 +46,23 @@ public final class AccuracyReport {
     private static final Set<String> VOID_STATUSES = Set.of("PST", "CANC", "ABD", "AWD", "WO");
     private static final int[][] BUCKETS = {{50, 59}, {60, 69}, {70, 79}, {80, 89}, {90, 100}};
 
-    private static final Map<String, Label> MARKET_LABELS = new LinkedHashMap<>();
-    private static final Map<String, Label> SOURCE_LABELS = new LinkedHashMap<>();
+    private static final Map<String, LocalizedText> MARKET_LABELS = new LinkedHashMap<>();
+    private static final Map<String, LocalizedText> SOURCE_LABELS = new LinkedHashMap<>();
 
     static {
-        MARKET_LABELS.put("Match Winner", new Label("Maç sonucu", "Match result"));
-        MARKET_LABELS.put("Double Chance", new Label("Çifte şans", "Double chance"));
-        MARKET_LABELS.put("Goals Over/Under", new Label("Toplam gol alt/üst", "Total goals over/under"));
-        MARKET_LABELS.put("Both Teams Score", new Label("Karşılıklı gol", "Both teams to score"));
-        MARKET_LABELS.put("First Half Winner", new Label("İlk yarı sonucu", "First-half result"));
-        MARKET_LABELS.put("Goals Over/Under First Half", new Label("İlk yarı gol alt/üst", "First-half goals over/under"));
-        MARKET_LABELS.put("Goals Over/Under Second Half", new Label("İkinci yarı gol alt/üst", "Second-half goals over/under"));
-        MARKET_LABELS.put("Home Team Goals", new Label("Ev sahibi gol", "Home team goals"));
-        MARKET_LABELS.put("Away Team Goals", new Label("Deplasman gol", "Away team goals"));
-        MARKET_LABELS.put("Yellow Cards Over/Under", new Label("Sarı kart alt/üst", "Yellow cards over/under"));
-        SOURCE_LABELS.put("result", new Label("Maç sonucu (1X2)", "Match result (1X2)"));
-        SOURCE_LABELS.put("over25", new Label("2,5 üst", "Over 2.5"));
-        SOURCE_LABELS.put("bttsYes", new Label("Karşılıklı gol var", "Both teams to score"));
+        MARKET_LABELS.put("Match Winner", new LocalizedText("Maç sonucu", "Match result"));
+        MARKET_LABELS.put("Double Chance", new LocalizedText("Çifte şans", "Double chance"));
+        MARKET_LABELS.put("Goals Over/Under", new LocalizedText("Toplam gol alt/üst", "Total goals over/under"));
+        MARKET_LABELS.put("Both Teams Score", new LocalizedText("Karşılıklı gol", "Both teams to score"));
+        MARKET_LABELS.put("First Half Winner", new LocalizedText("İlk yarı sonucu", "First-half result"));
+        MARKET_LABELS.put("Goals Over/Under First Half", new LocalizedText("İlk yarı gol alt/üst", "First-half goals over/under"));
+        MARKET_LABELS.put("Goals Over/Under Second Half", new LocalizedText("İkinci yarı gol alt/üst", "Second-half goals over/under"));
+        MARKET_LABELS.put("Home Team Goals", new LocalizedText("Ev sahibi gol", "Home team goals"));
+        MARKET_LABELS.put("Away Team Goals", new LocalizedText("Deplasman gol", "Away team goals"));
+        MARKET_LABELS.put("Yellow Cards Over/Under", new LocalizedText("Sarı kart alt/üst", "Yellow cards over/under"));
+        SOURCE_LABELS.put("result", new LocalizedText("Maç sonucu (1X2)", "Match result (1X2)"));
+        SOURCE_LABELS.put("over25", new LocalizedText("2,5 üst", "Over 2.5"));
+        SOURCE_LABELS.put("bttsYes", new LocalizedText("Karşılıklı gol var", "Both teams to score"));
     }
 
     private AccuracyReport() {
@@ -86,147 +96,6 @@ public final class AccuracyReport {
 
     // ---------- Çıktı (v1'deki AccuracyReportResponse ile aynı alanlar) ----------
 
-    /**
-     * @param tr Türkçe
-     * @param en İngilizce
-     */
-    public record Label(String tr, String en) {
-    }
-
-    /**
-     * @param from Dönemin ilk günü
-     * @param to Dönemin son günü
-     * @param totals Toplamlar
-     * @param calibration Güven aralıklarına göre isabet
-     * @param markets Tahmin türüne göre (çoktan aza)
-     * @param byAbsences Eksik oyuncu raporlu / raporsuz tahminler
-     * @param recent Son değerlendirilen maçlar (en yeni önce)
-     * @param daily Gün gün seçilmiş tahmin isabeti
-     * @param sources Model / piyasa / harman Brier karşılaştırması
-     * @param versions Tahmin sürümüne göre
-     */
-    public record Report(LocalDate from, LocalDate to, Totals totals, List<Bucket> calibration, List<Market> markets, List<Group> byAbsences,
-                         List<Match> recent, List<Day> daily, List<Source> sources, List<Version> versions) {
-    }
-
-    /**
-     * @param forecasts Dönemdeki tahmin
-     * @param evaluated Değerlendirilen
-     * @param pending Sonucu bekleyen
-     * @param voided Ertelenen / iptal (JSON'da "void")
-     * @param excluded Dışarıda kalan (maç başladıktan sonra üretilmiş ya da okunamayan)
-     * @param resultHits Maç sonucu tutan
-     * @param resultAccuracy Maç sonucu isabeti (%)
-     * @param brierScore Ortalama Brier
-     * @param picks Seçilmiş tahmin
-     * @param pickHits Tutan
-     * @param pickHitRate Seçilmiş tahmin isabeti (%)
-     * @param averageConfidence Ortalama güven
-     * @param unsettledPicks Karar verilemeyen
-     */
-    public record Totals(int forecasts, int evaluated, int pending, @JsonProperty("void") int voided, int excluded,
-                         int resultHits, Double resultAccuracy, Double brierScore, int picks, int pickHits, Double pickHitRate, Double averageConfidence,
-                         int unsettledPicks) {
-    }
-
-    /**
-     * @param from Aralık başı
-     * @param to Aralık sonu
-     * @param picks Tahmin
-     * @param hits Tutan
-     * @param hitRate İsabet (%)
-     * @param averageConfidence Ortalama güven
-     */
-    public record Bucket(int from, int to, int picks, int hits, Double hitRate, Double averageConfidence) {
-    }
-
-    /**
-     * @param market Tür (Match Winner...)
-     * @param label Ekrandaki ad
-     * @param picks Tahmin
-     * @param hits Tutan
-     * @param hitRate İsabet (%)
-     * @param averageConfidence Ortalama güven
-     * @param brier Ortalama Brier
-     */
-    public record Market(String market, Label label, int picks, int hits, Double hitRate, Double averageConfidence, Double brier) {
-    }
-
-    /**
-     * @param key WithAbsences / WithoutAbsences
-     * @param matches Maç
-     * @param resultHits Maç sonucu tutan
-     * @param resultAccuracy Maç sonucu isabeti
-     * @param picks Seçilmiş tahmin
-     * @param pickHits Tutan
-     * @param pickHitRate İsabet
-     */
-    public record Group(String key, int matches, int resultHits, Double resultAccuracy, int picks, int pickHits, Double pickHitRate) {
-    }
-
-    /**
-     * @param fixtureId Maç numarası
-     * @param kickoff Başlama zamanı (İstanbul)
-     * @param league Lig
-     * @param homeTeam Ev sahibi
-     * @param awayTeam Deplasman
-     * @param score Maç skoru ("2-1")
-     * @param halfTimeScore İlk yarı skoru; yoksa null
-     * @param predictedResult En olası sonuç (Home / Draw / Away)
-     * @param predictedProbability Olasılığı
-     * @param resultHit Tuttu mu
-     * @param picks Seçilmiş tahmin
-     * @param pickHits Tutan
-     * @param hadAbsences Eksik oyuncu raporuyla üretilmiş mi
-     * @param topPick Öne çıkan (ilk sıradaki) tahmin ve sonucu; sonucu belirlenemiyorsa null
-     */
-    public record Match(int fixtureId, OffsetDateTime kickoff, String league, String homeTeam, String awayTeam, String score, String halfTimeScore,
-                        String predictedResult, int predictedProbability, boolean resultHit, int picks, int pickHits, boolean hadAbsences,
-                        TopPick topPick) {
-    }
-
-    /**
-     * Maçın öne çıkan tahmini ve sonucu; v1'deki AccuracyTopPick.
-     *
-     * @param label Tahminin adı ("2,5 gol üstü")
-     * @param confidence Güven (%)
-     * @param hit Tuttu mu
-     */
-    public record TopPick(Label label, int confidence, boolean hit) {
-    }
-
-    /**
-     * @param date Gün
-     * @param picks Seçilmiş tahmin
-     * @param hits Tutan
-     * @param hitRate İsabet; az örnekte null olabilir
-     */
-    public record Day(LocalDate date, int picks, int hits, Double hitRate) {
-    }
-
-    /**
-     * @param key result / over25 / bttsYes
-     * @param label Ekrandaki ad
-     * @param matches Maç
-     * @param model Model Brier
-     * @param market Piyasa Brier
-     * @param blended Harman Brier
-     */
-    public record Source(String key, Label label, int matches, double model, double market, double blended) {
-    }
-
-    /**
-     * @param version Tahmin sürümü
-     * @param matches Maç
-     * @param picks Seçilmiş tahmin
-     * @param hits Tutan
-     * @param hitRate İsabet
-     * @param averageConfidence Ortalama güven
-     * @param brier Ortalama Brier
-     */
-    public record Version(String version, int matches, int picks, int hits, Double hitRate, Double averageConfidence, Double brier) {
-    }
-
     // ---------- Hesap ----------
 
     private record Pick(String market, int confidence, boolean hit, int rawConfidence) {
@@ -241,7 +110,7 @@ public final class AccuracyReport {
 
     private record Evaluated(Forecast forecast, ForecastSettlement.Result result, String predicted, int predictedProbability, boolean resultHit,
                              double brier, List<Pick> picks, int unsettled, boolean hadAbsences, String version, Map<String, Briers> sources,
-                             TopPick topPick) {
+                             AccuracyTopPick topPick) {
     }
 
     /**
@@ -290,7 +159,7 @@ public final class AccuracyReport {
      * @param recentCount Recent listesinin uzunluğu (yönetim raporu 30; ana sayfanın sayfalı listesi dönemin bütün maçlarını ister)
      * @return Rapor
      */
-    public static Report build(List<Forecast> forecasts, Map<Integer, MatchResult> results, LocalDate from, LocalDate to, int recentCount) {
+    public static AccuracyReportResponse build(List<Forecast> forecasts, Map<Integer, MatchResult> results, LocalDate from, LocalDate to, int recentCount) {
         int pending = 0;
         int voided = 0;
         int excluded = 0;
@@ -319,32 +188,32 @@ public final class AccuracyReport {
         List<Pick> picks = evaluated.stream().flatMap(e -> e.picks().stream()).toList();
         int resultHits = (int) evaluated.stream().filter(Evaluated::resultHit).count();
         int pickHits = hits(picks);
-        Totals totals = new Totals(forecasts.size(), evaluated.size(), pending, voided, excluded, resultHits, rate(resultHits, evaluated.size()),
+        AccuracyTotals totals = new AccuracyTotals(forecasts.size(), evaluated.size(), pending, voided, excluded, resultHits, rate(resultHits, evaluated.size()),
             evaluated.isEmpty() ? null : round(evaluated.stream().mapToDouble(Evaluated::brier).average().orElse(0), 3),
             picks.size(), pickHits, rate(pickHits, picks.size()), averageConfidence(picks), evaluated.stream().mapToInt(Evaluated::unsettled).sum());
 
-        List<Bucket> calibration = new ArrayList<>();
+        List<AccuracyBucket> calibration = new ArrayList<>();
         for (int[] bucket : BUCKETS) {
             List<Pick> list = picks.stream().filter(p -> p.confidence() >= bucket[0] && p.confidence() <= bucket[1]).toList();
             if (!list.isEmpty()) {
-                calibration.add(new Bucket(bucket[0], bucket[1], list.size(), hits(list), rate(hits(list), list.size()), averageConfidence(list)));
+                calibration.add(new AccuracyBucket(bucket[0], bucket[1], list.size(), hits(list), rate(hits(list), list.size()), averageConfidence(list)));
             }
         }
 
         Map<String, List<Pick>> byMarket = new LinkedHashMap<>();
         picks.forEach(p -> byMarket.computeIfAbsent(p.market(), key -> new ArrayList<>()).add(p));
-        List<Market> markets = byMarket.entrySet().stream()
-            .map(e -> new Market(e.getKey(), MARKET_LABELS.getOrDefault(e.getKey(), new Label(e.getKey(), e.getKey())), e.getValue().size(),
+        List<AccuracyMarket> markets = byMarket.entrySet().stream()
+            .map(e -> new AccuracyMarket(e.getKey(), MARKET_LABELS.getOrDefault(e.getKey(), new LocalizedText(e.getKey(), e.getKey())), e.getValue().size(),
                 hits(e.getValue()), rate(hits(e.getValue()), e.getValue().size()), averageConfidence(e.getValue()), averageBrier(e.getValue())))
-            .sorted(Comparator.comparingInt(Market::picks).reversed())
+            .sorted(Comparator.comparingInt(AccuracyMarket::picks).reversed())
             .toList();
 
         // Model / piyasa / harman: yalnızca üçü de kayıtlı maçlar, aynı maçlarda karşılaştırılır.
-        List<Source> sources = new ArrayList<>();
+        List<AccuracySource> sources = new ArrayList<>();
         SOURCE_LABELS.forEach((key, label) -> {
             List<Briers> list = evaluated.stream().map(e -> e.sources().get(key)).filter(b -> b != null).toList();
             if (!list.isEmpty()) {
-                sources.add(new Source(key, label, list.size(), round(list.stream().mapToDouble(Briers::model).average().orElse(0), 3),
+                sources.add(new AccuracySource(key, label, list.size(), round(list.stream().mapToDouble(Briers::model).average().orElse(0), 3),
                     round(list.stream().mapToDouble(Briers::market).average().orElse(0), 3),
                     round(list.stream().mapToDouble(Briers::blended).average().orElse(0), 3)));
             }
@@ -352,20 +221,20 @@ public final class AccuracyReport {
 
         Map<String, List<Evaluated>> byVersion = new LinkedHashMap<>();
         evaluated.forEach(e -> byVersion.computeIfAbsent(e.version(), key -> new ArrayList<>()).add(e));
-        List<Version> versions = byVersion.entrySet().stream()
+        List<AccuracyVersion> versions = byVersion.entrySet().stream()
             .map(e -> {
                 List<Pick> versionPicks = e.getValue().stream().flatMap(x -> x.picks().stream()).toList();
 
-                return new Version(e.getKey(), e.getValue().size(), versionPicks.size(), hits(versionPicks), rate(hits(versionPicks), versionPicks.size()),
+                return new AccuracyVersion(e.getKey(), e.getValue().size(), versionPicks.size(), hits(versionPicks), rate(hits(versionPicks), versionPicks.size()),
                     averageConfidence(versionPicks), averageBrier(versionPicks));
             })
-            .sorted(Comparator.comparingInt(Version::matches).reversed())
+            .sorted(Comparator.comparingInt(AccuracyVersion::matches).reversed())
             .toList();
 
-        List<Group> byAbsences = List.of(group("WithAbsences", evaluated, true), group("WithoutAbsences", evaluated, false));
+        List<AccuracyGroup> byAbsences = List.of(group("WithAbsences", evaluated, true), group("WithoutAbsences", evaluated, false));
 
         // Sıra: başlama saati, aynı saatte fikstür numarası (azalan); sayfalamanın kararlı olması için ikinci anahtar gerekir.
-        List<Match> recent = evaluated.stream()
+        List<AccuracyMatch> recent = evaluated.stream()
             .sorted(Comparator.comparing((Evaluated e) -> e.forecast().kickoff()).reversed()
                 .thenComparing(Comparator.comparingInt((Evaluated e) -> e.forecast().fixtureId()).reversed()))
             .limit(recentCount)
@@ -374,16 +243,16 @@ public final class AccuracyReport {
 
         Map<LocalDate, List<Evaluated>> byDay = new LinkedHashMap<>();
         evaluated.forEach(e -> byDay.computeIfAbsent(istanbulDate(e.forecast().kickoff()), key -> new ArrayList<>()).add(e));
-        List<Day> daily = byDay.entrySet().stream()
+        List<AccuracyDay> daily = byDay.entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
             .map(e -> {
                 List<Pick> dayPicks = e.getValue().stream().flatMap(x -> x.picks().stream()).toList();
 
-                return new Day(e.getKey(), dayPicks.size(), hits(dayPicks), rate(hits(dayPicks), dayPicks.size()));
+                return new AccuracyDay(e.getKey(), dayPicks.size(), hits(dayPicks), rate(hits(dayPicks), dayPicks.size()));
             })
             .toList();
 
-        return new Report(from, to, totals, calibration, markets, byAbsences, recent, daily, sources, versions);
+        return new AccuracyReportResponse(from, to, totals, calibration, markets, byAbsences, recent, daily, sources, versions);
     }
 
     /**
@@ -455,7 +324,7 @@ public final class AccuracyReport {
     }
 
     // Öne çıkan tahmin: maç sayfasındaki gibi listenin ilki. Sonucu belirlenemiyorsa ya da adı kayıtlı değilse null.
-    private static TopPick topPick(Map<?, ?> stored, ForecastSettlement.Result result) {
+    private static AccuracyTopPick topPick(Map<?, ?> stored, ForecastSettlement.Result result) {
         if (!(stored.get("predictions") instanceof List<?> predictions) || predictions.isEmpty() || !(predictions.get(0) instanceof Map<?, ?> top)
             || !(top.get("label") instanceof Map<?, ?> label) || !(top.get("market") instanceof String market)
             || !(top.get("selection") instanceof String selection)) {
@@ -465,7 +334,7 @@ public final class AccuracyReport {
         Boolean hit = ForecastSettlement.settle(market, selection, result);
 
         return hit == null ? null
-            : new TopPick(new Label(label.get("tr") instanceof String tr ? tr : "", label.get("en") instanceof String en ? en : ""),
+            : new AccuracyTopPick(new LocalizedText(label.get("tr") instanceof String tr ? tr : "", label.get("en") instanceof String en ? en : ""),
                 number(top.get("confidence")), hit);
     }
 
@@ -509,20 +378,20 @@ public final class AccuracyReport {
             square(number(line.get("blended")), happened));
     }
 
-    private static Group group(String key, List<Evaluated> evaluated, boolean hadAbsences) {
+    private static AccuracyGroup group(String key, List<Evaluated> evaluated, boolean hadAbsences) {
         List<Evaluated> list = evaluated.stream().filter(e -> e.hadAbsences() == hadAbsences).toList();
         List<Pick> groupPicks = list.stream().flatMap(e -> e.picks().stream()).toList();
         int resultHits = (int) list.stream().filter(Evaluated::resultHit).count();
 
-        return new Group(key, list.size(), resultHits, rate(resultHits, list.size()), groupPicks.size(), hits(groupPicks),
+        return new AccuracyGroup(key, list.size(), resultHits, rate(resultHits, list.size()), groupPicks.size(), hits(groupPicks),
             rate(hits(groupPicks), groupPicks.size()));
     }
 
-    private static Match match(Evaluated e) {
+    private static AccuracyMatch match(Evaluated e) {
         ForecastSettlement.Result r = e.result();
         String halfTime = r.halfTimeHomeGoals() != null && r.halfTimeAwayGoals() != null ? r.halfTimeHomeGoals() + "-" + r.halfTimeAwayGoals() : null;
 
-        return new Match(e.forecast().fixtureId(), e.forecast().kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
+        return new AccuracyMatch(e.forecast().fixtureId(), e.forecast().kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),
             e.forecast().league(), TeamNames.fix(e.forecast().homeTeam()), TeamNames.fix(e.forecast().awayTeam()), r.homeGoals() + "-" + r.awayGoals(), halfTime, e.predicted(),
             e.predictedProbability(), e.resultHit(), e.picks().size(), hits(e.picks()), e.hadAbsences(), e.topPick());
     }

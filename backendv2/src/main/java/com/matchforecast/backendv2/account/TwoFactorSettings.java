@@ -3,6 +3,7 @@ package com.matchforecast.backendv2.account;
 import java.time.Clock;
 import java.util.List;
 
+import com.matchforecast.backendv2.models.response.account.TwoFactorRecoveryCodesResponse;
 import com.matchforecast.backendv2.web.Lang;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,12 +34,6 @@ public class TwoFactorSettings {
         static Outcome fail(HttpStatus status, String error) {
             return new Outcome(null, status, error);
         }
-    }
-
-    /**
-     * @param recoveryCodes Kurtarma kodları (düz halleri yalnızca bu yanıtta görülür)
-     */
-    public record RecoveryCodes(List<String> recoveryCodes) {
     }
 
     private final UserAccountRepository users;
@@ -106,7 +101,7 @@ public class TwoFactorSettings {
 
         List<String> codes = twoFactor.enable(user, code, clock.instant());
 
-        return codes == null ? invalidCode() : Outcome.ok(new RecoveryCodes(codes));
+        return codes == null ? invalidCode() : Outcome.ok(new TwoFactorRecoveryCodesResponse(codes));
     }
 
     /**
@@ -154,7 +149,7 @@ public class TwoFactorSettings {
             return invalidCode();
         }
 
-        return Outcome.ok(new RecoveryCodes(TwoFactorService.newRecoveryCodes(user)));
+        return Outcome.ok(new TwoFactorRecoveryCodesResponse(TwoFactorService.newRecoveryCodes(user)));
     }
 
     private UserAccount find(int userId) {

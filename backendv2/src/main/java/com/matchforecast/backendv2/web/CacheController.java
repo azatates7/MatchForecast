@@ -7,6 +7,7 @@ import java.time.Duration;
 
 import com.matchforecast.backendv2.admin.CacheAdmin;
 import com.matchforecast.backendv2.config.RateLimitProperties;
+import com.matchforecast.backendv2.models.response.admin.CacheClearResponse;
 import com.matchforecast.backendv2.ratelimit.RedisWindowCounter;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,12 +35,6 @@ public class CacheController {
     private final String counterKey;
     private final int permitLimit;
     private final int windowMinutes;
-
-    /**
-     * @param deletedKeys Silinen anahtar sayısı
-     */
-    public record CacheClearResponse(long deletedKeys) {
-    }
 
     /**
      * @param cache Önbellek temizleme

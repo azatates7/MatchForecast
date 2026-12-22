@@ -2,8 +2,8 @@ package com.matchforecast.backendv2.forecasts.engine;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 
 /**
  * Eksik oyuncunun takımdaki ağırlığı, sezon istatistiğinden; v1'deki AbsenceImpact ile aynı kurallar.

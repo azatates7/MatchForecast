@@ -9,9 +9,9 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatProjection;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
+import com.matchforecast.backendv2.models.common.forecast.StatProjection;
 import org.junit.jupiter.api.Test;
 
 /**

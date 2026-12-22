@@ -6,11 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.VenueRecord;
 import org.junit.jupiter.api.Test;
 
 /**

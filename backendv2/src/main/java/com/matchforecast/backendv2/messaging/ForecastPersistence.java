@@ -2,9 +2,9 @@ package com.matchforecast.backendv2.messaging;
 
 import java.time.OffsetDateTime;
 
-import com.matchforecast.backendv2.messaging.ForecastMessages.ForecastPayload;
-import com.matchforecast.backendv2.messaging.ForecastMessages.MatchInfo;
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastMatchInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastPayload;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,8 +67,8 @@ public class ForecastPersistence {
      * @param request İşlem bilgisi; yoksa null
      */
     @Transactional
-    public void saveForecast(ForecastPayload payload, String resultJson, String aiProvider, String aiModel, RequestInfo request) {
-        MatchInfo match = payload.match();
+    public void saveForecast(ForecastPayload payload, String resultJson, String aiProvider, String aiModel, ForecastRequestInfo request) {
+        ForecastMatchInfo match = payload.match();
         jdbc.sql(UPSERT_FORECAST)
             .param("fixtureId", match.id())
             .param("kickoff", match.kickoff())
@@ -95,7 +95,7 @@ public class ForecastPersistence {
      * @param request İşlem bilgisi
      */
     @Transactional
-    public void saveView(int fixtureId, OffsetDateTime kickoff, RequestInfo request) {
+    public void saveView(int fixtureId, OffsetDateTime kickoff, ForecastRequestInfo request) {
         insertRequest(request, fixtureId, kickoff, "View");
     }
 
@@ -107,7 +107,7 @@ public class ForecastPersistence {
      * @param kickoff Başlama zamanı
      * @param kind Generated / View / SecondHalf
      */
-    private void insertRequest(RequestInfo request, int fixtureId, OffsetDateTime kickoff, String kind) {
+    private void insertRequest(ForecastRequestInfo request, int fixtureId, OffsetDateTime kickoff, String kind) {
         jdbc.sql(INSERT_REQUEST)
             .param("uniqueId", request.uniqueId())
             .param("kind", kind)

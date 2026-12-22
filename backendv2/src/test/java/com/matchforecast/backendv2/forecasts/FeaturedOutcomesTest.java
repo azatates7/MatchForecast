@@ -18,10 +18,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
-import com.matchforecast.backendv2.forecasts.FeaturedOutcomes.FeaturedOutcome;
-import com.matchforecast.backendv2.forecasts.FeaturedOutcomes.FeaturedPick;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -83,7 +83,7 @@ class FeaturedOutcomesTest {
         // 2 popüler takımın maçı: önce; elle girilen kanal araştırmanınkinin yerine geçer. 3'ün tahmini yok: kart yok.
         assertThat(outcomes).containsExactly(
             new FeaturedOutcome(2, 48, 27, 25, "TRT Spor", 185, true, false, null, null),
-            new FeaturedOutcome(1, 50, 30, 20, "beIN SPORTS 2", 120, false, true, new FeaturedPick(new Text("MS 1", "Home win"), 61), "2-1"));
+            new FeaturedOutcome(1, 50, 30, 20, "beIN SPORTS 2", 120, false, true, new FeaturedPick(new LocalizedText("MS 1", "Home win"), 61), "2-1"));
         verify(values).set(eq("MatchForecast:featured:v1:2"), anyString(), eq(Duration.ofHours(12)));
         verify(values, never()).set(eq("MatchForecast:featured:v1:3"), anyString(), eq(Duration.ofHours(12)));
     }
@@ -103,7 +103,7 @@ class FeaturedOutcomesTest {
         FeaturedOutcome outcome = FeaturedOutcomes.fromStored(7, forecast).orElseThrow();
         forecast.put("lineupsAfterForecast", true);
 
-        assertThat(outcome.topPick()).isEqualTo(new FeaturedPick(new Text("2,5 gol üstü", "Over 2.5 goals"), 72));
+        assertThat(outcome.topPick()).isEqualTo(new FeaturedPick(new LocalizedText("2,5 gol üstü", "Over 2.5 goals"), 72));
         assertThat(outcome.likelyScore()).isEqualTo("2-1");
         assertThat(outcome.withLineups()).isTrue();
         // 11'ler tahminden sonra geldiyse tahmin onlarla üretilmemiştir.
@@ -127,7 +127,7 @@ class FeaturedOutcomesTest {
         ArgumentCaptor<String> written = ArgumentCaptor.forClass(String.class);
         verify(values).set(eq("MatchForecast:featured:v1:1"), written.capture(), eq(Duration.ofHours(12)));
         assertThat(refreshed).singleElement().extracting(FeaturedOutcome::home, FeaturedOutcome::topPick)
-            .containsExactly(48, new FeaturedPick(new Text("MS 1", "Home win"), 61));
+            .containsExactly(48, new FeaturedPick(new LocalizedText("MS 1", "Home win"), 61));
         when(values.multiGet(anyList())).thenReturn(List.of(written.getValue()));
         assertThat(featured.forPicked(List.of(1), Set.of(), id -> Optional.empty())).isEqualTo(refreshed);
     }

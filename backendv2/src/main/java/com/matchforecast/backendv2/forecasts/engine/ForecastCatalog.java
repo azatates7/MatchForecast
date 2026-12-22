@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.StatMetric;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
 
 /**
  * Tahmin listesine girebilecek seçenekler; v1'deki ForecastCatalog ile aynı liste, sıra, id ve adlar (sonuçlandırma pazar ve seçim adlarıyla yapılır).
@@ -32,11 +32,11 @@ public final class ForecastCatalog {
      * @param reasonFrom Gerekçesi bu metriklerin gerekçelerinden oluşur
      * @param probability Projeksiyondan olasılık; gerekli metrik yoksa null döner ve seçenek aday olmaz
      */
-    public record CatalogOption(String id, int marketId, String market, String selection, Text label, String group,
+    public record CatalogOption(String id, int marketId, String market, String selection, LocalizedText label, String group,
                                 List<StatMetric> reasonFrom, Function<MatchProjection, Double> probability) {
     }
 
-    private record Choice(String selection, Text label, Function<MatchProjection, Double> probability) {
+    private record Choice(String selection, LocalizedText label, Function<MatchProjection, Double> probability) {
     }
 
     /**
@@ -52,32 +52,32 @@ public final class ForecastCatalog {
         List<StatMetric> goals = List.of(StatMetric.HomeGoals, StatMetric.AwayGoals);
 
         add(list, 1, "Match Winner", "MatchWinner", goals,
-            new Choice("Home", new Text("MS 1", "FT 1"), p -> p.result().home()),
-            new Choice("Draw", new Text("MS X", "FT X"), p -> p.result().draw()),
-            new Choice("Away", new Text("MS 2", "FT 2"), p -> p.result().away()));
+            new Choice("Home", new LocalizedText("MS 1", "FT 1"), p -> p.result().home()),
+            new Choice("Draw", new LocalizedText("MS X", "FT X"), p -> p.result().draw()),
+            new Choice("Away", new LocalizedText("MS 2", "FT 2"), p -> p.result().away()));
 
         add(list, 12, "Double Chance", "DoubleChance", goals,
-            new Choice("Home/Draw", new Text("ÇŞ 1X", "DC 1X"), p -> p.result().home() + p.result().draw()),
-            new Choice("Home/Away", new Text("ÇŞ 12", "DC 12"), p -> p.result().home() + p.result().away()),
-            new Choice("Draw/Away", new Text("ÇŞ X2", "DC X2"), p -> p.result().draw() + p.result().away()));
+            new Choice("Home/Draw", new LocalizedText("ÇŞ 1X", "DC 1X"), p -> p.result().home() + p.result().draw()),
+            new Choice("Home/Away", new LocalizedText("ÇŞ 12", "DC 12"), p -> p.result().home() + p.result().away()),
+            new Choice("Draw/Away", new LocalizedText("ÇŞ X2", "DC X2"), p -> p.result().draw() + p.result().away()));
 
         addLines(list, 5, "Goals Over/Under", StatMetric.TotalGoals, "", "", "1.5", "2.5", "3.5");
 
         add(list, 8, "Both Teams Score", BOTH_TEAMS_SCORE_GROUP, goals,
-            new Choice("Yes", new Text("KG Var", "BTTS Yes"), MatchProjection::bothTeamsScore),
-            new Choice("No", new Text("KG Yok", "BTTS No"), p -> 1 - p.bothTeamsScore()));
+            new Choice("Yes", new LocalizedText("KG Var", "BTTS Yes"), MatchProjection::bothTeamsScore),
+            new Choice("No", new LocalizedText("KG Yok", "BTTS No"), p -> 1 - p.bothTeamsScore()));
 
         List<StatMetric> firstHalfGoals = List.of(StatMetric.FirstHalfGoals);
         add(list, 13, "First Half Winner", "FirstHalfWinner", firstHalfGoals,
-            new Choice("Home", new Text("İY 1", "HT 1"), p -> p.firstHalf() == null ? null : p.firstHalf().home()),
-            new Choice("Draw", new Text("İY X", "HT X"), p -> p.firstHalf() == null ? null : p.firstHalf().draw()),
-            new Choice("Away", new Text("İY 2", "HT 2"), p -> p.firstHalf() == null ? null : p.firstHalf().away()));
+            new Choice("Home", new LocalizedText("İY 1", "HT 1"), p -> p.firstHalf() == null ? null : p.firstHalf().home()),
+            new Choice("Draw", new LocalizedText("İY X", "HT X"), p -> p.firstHalf() == null ? null : p.firstHalf().draw()),
+            new Choice("Away", new LocalizedText("İY 2", "HT 2"), p -> p.firstHalf() == null ? null : p.firstHalf().away()));
 
         // İlk yarıda gol olur / olmaz (İY 0.5 Üst / Alt): ayrı grupta, İY 1.5 ile birlikte seçilebilir; pazar ve seçim adları sonuçlandırma için v1 ile aynı.
         BigDecimal half = new BigDecimal("0.5");
         add(list, 106, "Goals Over/Under First Half", "FirstHalfGoal", firstHalfGoals,
-            new Choice("Over 0.5", new Text("İY gol olur", "HT goal: Yes"), p -> p.over(StatMetric.FirstHalfGoals, half)),
-            new Choice("Under 0.5", new Text("İY gol olmaz", "HT goal: No"), p -> complement(p.over(StatMetric.FirstHalfGoals, half))));
+            new Choice("Over 0.5", new LocalizedText("İY gol olur", "HT goal: Yes"), p -> p.over(StatMetric.FirstHalfGoals, half)),
+            new Choice("Under 0.5", new LocalizedText("İY gol olmaz", "HT goal: No"), p -> complement(p.over(StatMetric.FirstHalfGoals, half))));
         addLines(list, 6, "Goals Over/Under First Half", StatMetric.FirstHalfGoals, "İY ", "HT ", "1.5");
         addLines(list, 105, "Goals Over/Under Second Half", StatMetric.SecondHalfGoals, "2Y ", "2H ", "0.5", "1.5");
         addLines(list, 103, "Home Team Goals", StatMetric.HomeGoals, "Ev ", "Home ", "0.5", "1.5");
@@ -102,8 +102,8 @@ public final class ForecastCatalog {
         List<Choice> choices = new ArrayList<>();
         for (String text : lines) {
             BigDecimal line = new BigDecimal(text);
-            choices.add(new Choice("Over " + text, new Text(trPrefix + text + " Üst", enPrefix + "Over " + text), p -> p.over(metric, line)));
-            choices.add(new Choice("Under " + text, new Text(trPrefix + text + " Alt", enPrefix + "Under " + text),
+            choices.add(new Choice("Over " + text, new LocalizedText(trPrefix + text + " Üst", enPrefix + "Over " + text), p -> p.over(metric, line)));
+            choices.add(new Choice("Under " + text, new LocalizedText(trPrefix + text + " Alt", enPrefix + "Under " + text),
                 p -> complement(p.over(metric, line))));
         }
 

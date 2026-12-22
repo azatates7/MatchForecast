@@ -2,6 +2,9 @@ package com.matchforecast.backendv2.account;
 
 import java.time.Instant;
 
+import com.matchforecast.backendv2.models.response.auth.TokenResponse;
+import com.matchforecast.backendv2.models.response.auth.TwoFactorChallengeResponse;
+
 /**
  * Giriş sonucu; v1'deki LoginOutcome ile aynı durumlar.
  * Token (giriş tamam), Challenge (2FA kodu gerekli), LockedUntil (hesap kilitli), DeletedUserName / DeletedEmail (hesap silinmiş) veya hiçbiri (başarısız; sebep dışarı sızdırılmaz).
@@ -12,7 +15,7 @@ import java.time.Instant;
  * @param deletedEmail Silinmiş hesabın e-postası
  * @param challenge İki adımlı doğrulama gerekli: kod POST /api/v2/auth/2fa ile bu token'la gönderilir
  */
-public record LoginOutcome(TokenResponse token, Instant lockedUntil, String deletedUserName, String deletedEmail, TwoFactorService.Challenge challenge) {
+public record LoginOutcome(TokenResponse token, Instant lockedUntil, String deletedUserName, String deletedEmail, TwoFactorChallengeResponse challenge) {
 
     /**
      * @return Başarısız giriş
@@ -50,7 +53,7 @@ public record LoginOutcome(TokenResponse token, Instant lockedUntil, String dele
      * @param challenge İmzalı challenge
      * @return 2FA kodu gerekli
      */
-    public static LoginOutcome twoFactor(TwoFactorService.Challenge challenge) {
+    public static LoginOutcome twoFactor(TwoFactorChallengeResponse challenge) {
         return new LoginOutcome(null, null, null, null, challenge);
     }
 }

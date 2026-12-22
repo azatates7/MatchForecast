@@ -1,12 +1,17 @@
 package com.matchforecast.backendv2.web;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Objects;
 
 import com.matchforecast.backendv2.admin.AdminResult;
-import com.matchforecast.backendv2.admin.UserAdmin;
 import com.matchforecast.backendv2.admin.UserAdmin.Created;
+import com.matchforecast.backendv2.admin.UserAdmin;
+import com.matchforecast.backendv2.models.request.admin.CreateUserRequest;
+import com.matchforecast.backendv2.models.request.admin.SetPasswordRequest;
+import com.matchforecast.backendv2.models.request.admin.UpdateUserRequest;
+import com.matchforecast.backendv2.models.request.admin.UserGroupsRequest;
+import com.matchforecast.backendv2.models.request.admin.UserRolesRequest;
+import com.matchforecast.backendv2.models.request.auth.RegisterRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -44,43 +49,6 @@ public class UsersController {
     }
 
     /**
-     * Yeni kullanıcı; v1'deki CreateUserRequest.
-     *
-     * @param userName Kullanıcı adı (3-50; harf, rakam, nokta, alt çizgi, tire)
-     * @param email E-posta
-     * @param displayName Görünen ad (en fazla 100)
-     * @param password Şifre (8-128)
-     */
-    public record CreateUserRequest(String userName, String email, String displayName, String password) {
-    }
-
-    /**
-     * @param email E-posta
-     * @param displayName Görünen ad
-     * @param isActive Aktif mi
-     */
-    public record UpdateUserRequest(String email, String displayName, boolean isActive) {
-    }
-
-    /**
-     * @param password Yeni şifre (8-128)
-     */
-    public record SetPasswordRequest(String password) {
-    }
-
-    /**
-     * @param roleIds Rollerin tamamı (listede olmayanlar kaldırılır)
-     */
-    public record UserRolesRequest(List<Integer> roleIds) {
-    }
-
-    /**
-     * @param groupIds Grupların tamamı (listede olmayanlardan çıkarılır)
-     */
-    public record UserGroupsRequest(List<Integer> groupIds) {
-    }
-
-    /**
      * @param jwt Doğrulanmış token
      * @return Tüm kullanıcılar (etkin yetkileriyle)
      */
@@ -114,7 +82,7 @@ public class UsersController {
             return forbidden();
         }
 
-        String error = AuthController.registerError(new AuthController.RegisterRequest(request.userName(), request.email(), request.password(),
+        String error = AuthController.registerError(new RegisterRequest(request.userName(), request.email(), request.password(),
             request.displayName()));
         if (error != null) {
             return problem(HttpStatus.BAD_REQUEST, error);

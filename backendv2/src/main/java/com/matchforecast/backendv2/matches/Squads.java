@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.matchforecast.backendv2.matches.ApiFootballModels.ApiFootballResponse;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
 import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * Takım kadrosu (players/squads) ve maça özel eksikler (injuries); v1'deki ParseSquad ve ParseInjuries ile aynı kurallar.

@@ -16,7 +16,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.junit.jupiter.api.Test;
 import org.quartz.JobDataMap;
 import org.quartz.JobDetail;

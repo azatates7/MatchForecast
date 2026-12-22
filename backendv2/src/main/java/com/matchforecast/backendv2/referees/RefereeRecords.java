@@ -16,17 +16,19 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.matchforecast.backendv2.matches.ApiFootballModels;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixtureItem;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
+import com.matchforecast.backendv2.matches.ApiFootballModels;
 import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.RefereeCategoryStats;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
 import com.matchforecast.backendv2.referees.TeamStrength.Pair;
-import com.matchforecast.backendv2.referees.TeamStrength.Tier;
 import com.matchforecast.backendv2.referees.TeamStrength.TeamTier;
+import com.matchforecast.backendv2.referees.TeamStrength.Tier;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Component;
@@ -120,26 +122,6 @@ public class RefereeRecords {
      * @param awayPenalties Deplasmana verilen penaltı
      */
     public record FixtureDiscipline(int fixtureId, int homeYellow, int awayYellow, int homeRed, int awayRed, int homePenalties, int awayPenalties) {
-    }
-
-    /**
-     * V1'deki RefereeRecord.
-     *
-     * @param referee Hakem
-     * @param league Lig (birden çok ligin maçı kullanıldıysa " · " ile)
-     * @param matchCategory Bu maçın türü; bilinmiyorsa null
-     * @param categories "All" ve maç türüne göre özetler
-     */
-    public record RefereeRecord(String referee, String league, String matchCategory, List<CategoryStats> categories) {
-    }
-
-    /**
-     * V1'deki RefereeCategoryStats (alan adları ve sırası aynı).
-     */
-    public record CategoryStats(String category, int matches, Double goalsPerMatch, Double yellowPerMatch, Double redPerMatch, Double penaltiesPerMatch,
-                                int strongerWins, int strongerDraws, int strongerLosses, Double strongerYellowPerMatch, Double weakerYellowPerMatch,
-                                Integer strongerPenalties, Integer weakerPenalties, int homeWins, int homeDraws, int homeLosses, Double homeYellowPerMatch,
-                                Double awayYellowPerMatch, Integer homePenalties, Integer awayPenalties) {
     }
 
     // ---------- fixtures?ids= cevabı (olaylarla) ----------
@@ -283,7 +265,7 @@ public class RefereeRecords {
             return new Row(fixture, category(pair.home(), pair.away()), strongerHome(pair.home(), pair.away()), cards.get(fixture.fixtureId()));
         }).toList();
 
-        List<CategoryStats> categories = new ArrayList<>();
+        List<RefereeCategoryStats> categories = new ArrayList<>();
         categories.add(stats(ALL, rows));
         for (String category : CATEGORY_ORDER) {
             List<Row> inCategory = rows.stream().filter(row -> category.equals(row.category())).toList();
@@ -348,7 +330,7 @@ public class RefereeRecords {
         return home.order() != away.order() && home.order() != Integer.MAX_VALUE && away.order() != Integer.MAX_VALUE ? home.order() < away.order() : null;
     }
 
-    private static CategoryStats stats(String category, List<Row> rows) {
+    private static RefereeCategoryStats stats(String category, List<Row> rows) {
         List<Row> scored = rows.stream().filter(row -> row.fixture().homeGoals() != null && row.fixture().awayGoals() != null).toList();
         List<Row> withCards = rows.stream().filter(row -> row.discipline() != null).toList();
         List<Row> ranked = scored.stream().filter(row -> row.strongerHome() != null).toList();
@@ -361,7 +343,7 @@ public class RefereeRecords {
         Function<Row, int[]> yellow = row -> side(row, FixtureDiscipline::homeYellow, FixtureDiscipline::awayYellow);
         Function<Row, int[]> penalties = row -> side(row, FixtureDiscipline::homePenalties, FixtureDiscipline::awayPenalties);
 
-        return new CategoryStats(
+        return new RefereeCategoryStats(
             category,
             rows.size(),
             average(scored, row -> row.fixture().homeGoals() + row.fixture().awayGoals()),

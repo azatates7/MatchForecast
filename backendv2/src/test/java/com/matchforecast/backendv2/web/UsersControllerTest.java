@@ -13,8 +13,8 @@ import java.util.List;
 
 import com.matchforecast.backendv2.admin.AdminResult;
 import com.matchforecast.backendv2.admin.UserAdmin;
-import com.matchforecast.backendv2.web.UsersController.UpdateUserRequest;
-import com.matchforecast.backendv2.web.UsersController.UserRolesRequest;
+import com.matchforecast.backendv2.models.request.admin.UpdateUserRequest;
+import com.matchforecast.backendv2.models.request.admin.UserRolesRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;

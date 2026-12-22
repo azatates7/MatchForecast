@@ -9,12 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.matchforecast.backendv2.forecasts.SquadValues;
+import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
+import com.matchforecast.backendv2.models.common.match.MatchCoaches;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.matchforecast.backendv2.forecasts.SquadValues;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Component;
@@ -30,15 +32,6 @@ public class Coaches {
 
     private static final Log LOG = LogFactory.getLog(Coaches.class);
     private static final String RESOURCE = "/manual-names.json";
-
-    /**
-     * V1'deki MatchCoaches.
-     *
-     * @param home Ev sahibinin teknik direktörü
-     * @param away Deplasmanın teknik direktörü
-     */
-    public record MatchCoaches(String home, String away) {
-    }
 
     /**
      * Takımın teknik direktör kaydı; v1'deki TeamCoachRecord.

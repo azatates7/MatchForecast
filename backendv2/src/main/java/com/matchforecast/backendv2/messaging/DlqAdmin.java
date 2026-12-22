@@ -14,6 +14,10 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.DlqMessage;
+import com.matchforecast.backendv2.models.response.admin.DlqReplayResponse;
+import com.matchforecast.backendv2.models.response.admin.DlqReportResponse;
+import com.matchforecast.backendv2.models.response.admin.DlqTestResponse;
 import com.matchforecast.backendv2.web.Lang;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.GetResponse;
@@ -59,52 +63,6 @@ public class DlqAdmin {
     private final String dlqQueue;
 
     /**
-     * DLQ özeti; v1'deki KafkaDlqReportResponse.
-     *
-     * @param enabled RabbitMQ açık mı
-     * @param topic DLQ kuyruğunun adı
-     * @param total DLQ'daki mesaj
-     * @param pending Bekleyen (yeniden işlenen DLQ'dan silindiği için total ile aynı)
-     * @param truncated Listede gösterilenden fazla mesaj var mı
-     * @param messages Kayıtlar (en yeni önce)
-     * @param broker "RabbitMQ"
-     */
-    public record Report(boolean enabled, String topic, int total, int pending, boolean truncated, List<Entry> messages, String broker) {
-    }
-
-    /**
-     * DLQ kaydı; v1'deki KafkaDlqMessageResponse.
-     *
-     * @param partition Her zaman 0
-     * @param offset DLQ kimliği (dlq-id)
-     * @param timestamp DLQ'ya yazıldığı an
-     * @param fixtureId Maç numarası (fixture-id başlığı)
-     * @param match "Ev – Deplasman"; gövde okunamazsa null
-     * @param kickoff Başlama zamanı; gövde okunamazsa null
-     * @param error Hata nedeni (error başlığı)
-     * @param preview Gövde okunamazsa ilk 300 karakteri
-     * @param replayedAt RabbitMQ'da her zaman null (yeniden işlenen kayıt silinir)
-     */
-    public record Entry(int partition, long offset, OffsetDateTime timestamp, int fixtureId, String match, OffsetDateTime kickoff, String error,
-                        String preview, OffsetDateTime replayedAt) {
-    }
-
-    /**
-     * @param replayed Yeniden gönderilen
-     * @param skipped Atlanan (RabbitMQ'da her zaman 0)
-     * @param failed Gönderilemeyen
-     */
-    public record ReplayResult(int replayed, int skipped, int failed) {
-    }
-
-    /**
-     * @param broker "RabbitMQ"
-     * @param destination Test mesajının yazıldığı kuyruk
-     */
-    public record TestResult(String broker, String destination) {
-    }
-
-    /**
      * Kullanıcıya gösterilecek hata (409 kapalı, 404 kayıt yok).
      */
     public static final class DlqException extends RuntimeException {
@@ -147,14 +105,14 @@ public class DlqAdmin {
     /**
      * @return DLQ'daki en eski 200 kayıt (en yeni önce gösterilir); RabbitMQ kapalıysa enabled=false
      */
-    public Report report() {
+    public DlqReportResponse report() {
         if (!enabled) {
-            return new Report(false, dlqQueue, 0, 0, false, List.of(), BROKER);
+            return new DlqReportResponse(false, dlqQueue, 0, 0, false, List.of(), BROKER);
         }
 
         return rabbit.execute(channel -> {
             int total = (int) channel.messageCount(dlqQueue);
-            List<Entry> messages = new ArrayList<>();
+            List<DlqMessage> messages = new ArrayList<>();
             List<Long> unacked = new ArrayList<>();
             try {
                 for (int i = 0; i < Math.min(total, MAX_MESSAGES); i++) {
@@ -171,8 +129,8 @@ public class DlqAdmin {
                 requeue(channel, unacked);
             }
 
-            return new Report(true, dlqQueue, total, total, total > messages.size(),
-                messages.stream().sorted(Comparator.comparing(Entry::timestamp).reversed()).toList(), BROKER);
+            return new DlqReportResponse(true, dlqQueue, total, total, total > messages.size(),
+                messages.stream().sorted(Comparator.comparing(DlqMessage::timestamp).reversed()).toList(), BROKER);
         });
     }
 
@@ -181,7 +139,7 @@ public class DlqAdmin {
      * @return Sonuç (gönderilemezse failed=1, kayıt DLQ'da kalır)
      * @throws DlqException Kayıt bulunamazsa (404) ya da RabbitMQ kapalıysa (409)
      */
-    public ReplayResult replay(long offset) {
+    public DlqReplayResponse replay(long offset) {
         ensureEnabled();
         boolean[] replayed = {false};
         boolean found = withMessage(offset, (body, headers) -> {
@@ -194,7 +152,7 @@ public class DlqAdmin {
                 "Kayıt bulunamadı; silinmiş ya da yeniden işlenmiş olabilir.", "Message not found; it may have been deleted or reprocessed."));
         }
 
-        return replayed[0] ? new ReplayResult(1, 0, 0) : new ReplayResult(0, 0, 1);
+        return replayed[0] ? new DlqReplayResponse(1, 0, 0) : new DlqReplayResponse(0, 0, 1);
     }
 
     /**
@@ -202,7 +160,7 @@ public class DlqAdmin {
      *
      * @return Sonuç
      */
-    public ReplayResult replayAll() {
+    public DlqReplayResponse replayAll() {
         ensureEnabled();
 
         return rabbit.execute(channel -> {
@@ -230,7 +188,7 @@ public class DlqAdmin {
                 requeue(channel, unacked);
             }
 
-            return new ReplayResult(replayed, 0, failed);
+            return new DlqReplayResponse(replayed, 0, failed);
         });
     }
 
@@ -265,7 +223,7 @@ public class DlqAdmin {
      *
      * @return Kuyruk bilgisi
      */
-    public TestResult sendTest() {
+    public DlqTestResponse sendTest() {
         ensureEnabled();
         Map<String, Object> headers = new HashMap<>();
         headers.put(ForecastMessaging.EVENT_TYPE_HEADER, ForecastMessaging.FORECAST_GENERATED);
@@ -274,7 +232,7 @@ public class DlqAdmin {
         publish(TEST_MESSAGE_BODY, headers);
         LOG.warn("DLQ test message sent to " + queue + " from the admin panel.");
 
-        return new TestResult(BROKER, queue);
+        return new DlqTestResponse(BROKER, queue);
     }
 
     /**
@@ -385,7 +343,7 @@ public class DlqAdmin {
      * @param timestamp Mesajın yazılma zamanı; yoksa null
      * @return Panel satırı
      */
-    Entry entry(String body, Map<String, Object> headers, Date timestamp) {
+    DlqMessage entry(String body, Map<String, Object> headers, Date timestamp) {
         String match = null;
         OffsetDateTime kickoff = null;
         String preview = null;
@@ -402,7 +360,7 @@ public class DlqAdmin {
         OffsetDateTime at = timestamp == null || timestamp.getTime() <= 0 ? MIN_TIMESTAMP
             : timestamp.toInstant().atZone(MatchProvider.ISTANBUL).toOffsetDateTime();
 
-        return new Entry(0, dlqId == null ? 0 : dlqId, at, fixtureId == null ? 0 : fixtureId.intValue(), match, kickoff,
+        return new DlqMessage(0, dlqId == null ? 0 : dlqId, at, fixtureId == null ? 0 : fixtureId.intValue(), match, kickoff,
             readHeader(headers, ForecastMessaging.ERROR_HEADER), preview, null);
     }
 

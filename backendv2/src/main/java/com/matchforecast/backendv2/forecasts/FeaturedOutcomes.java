@@ -11,9 +11,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
+import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,33 +42,6 @@ public class FeaturedOutcomes {
     private final JsonMapper json;
     private final MatchOverrideStore overrides;
     private final String keyPrefix;
-
-    /**
-     * Kart: hazır tahminin maç sonucu olasılıkları (%). Maç bilgisi (takımlar, saat, skor, lig) frontend'deki maç listesinden alınır.
-     *
-     * @param fixtureId Maç numarası
-     * @param home Ev sahibi kazanır (%)
-     * @param draw Beraberlik (%)
-     * @param away Deplasman kazanır (%)
-     * @param broadcast Türkiye'deki yayıncı kanal; bulunamadıysa null
-     * @param importance Maç büyüklüğü puanı (FeaturedImportance; büyük olan önce gösterilir)
-     * @param popular Maçta popüler takımlardan biri var; kartlarda büyüklükten önce gelir
-     * @param withLineups Tahmin resmi 11'lerle üretildi
-     * @param topPick Tahmin listesinin ilki; tahmin yoksa null
-     * @param likelyScore En olası maç sonu skoru ("2-1"); eski kayıtta null
-     */
-    public record FeaturedOutcome(int fixtureId, int home, int draw, int away, String broadcast, int importance, boolean popular,
-                                  boolean withLineups, FeaturedPick topPick, String likelyScore) {
-    }
-
-    /**
-     * Maçın en olası tahmini.
-     *
-     * @param label Adı
-     * @param confidence Olasılığı (%)
-     */
-    public record FeaturedPick(Text label, int confidence) {
-    }
 
     /**
      * @param redis Spring'in string Redis istemcisi
@@ -173,7 +148,7 @@ public class FeaturedOutcomes {
     private static FeaturedPick topPick(Map<String, Object> forecast) {
         return forecast.get("predictions") instanceof List<?> predictions && !predictions.isEmpty() && predictions.get(0) instanceof Map<?, ?> top
             && top.get("label") instanceof Map<?, ?> label && top.get("confidence") instanceof Number confidence
-            ? new FeaturedPick(new Text(text(label.get("tr")), text(label.get("en"))), confidence.intValue())
+            ? new FeaturedPick(new LocalizedText(text(label.get("tr")), text(label.get("en"))), confidence.intValue())
             : null;
     }
 
@@ -226,7 +201,7 @@ public class FeaturedOutcomes {
 
     private static FeaturedPick cachedPick(Object value) {
         return value instanceof Map<?, ?> pick && pick.get("Label") instanceof Map<?, ?> label && pick.get("Confidence") instanceof Number confidence
-            ? new FeaturedPick(new Text(text(label.get("Tr")), text(label.get("En"))), confidence.intValue())
+            ? new FeaturedPick(new LocalizedText(text(label.get("Tr")), text(label.get("En"))), confidence.intValue())
             : null;
     }
 
@@ -246,7 +221,7 @@ public class FeaturedOutcomes {
             map.put("WithLineups", outcome.withLineups());
             map.put("LikelyScore", outcome.likelyScore());
             if (outcome.topPick() != null) {
-                Text label = outcome.topPick().label();
+                LocalizedText label = outcome.topPick().label();
                 Map<String, Object> names = new HashMap<>();
                 names.put("Tr", label.tr());
                 names.put("En", label.en());

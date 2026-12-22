@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.AiUsageRun;
 
 /**
  * AI çağrılarını zaman aralığı olan "çalışmalara" toplar (AI kullanımı sekmesindeki liste); v1'deki AiUsageRuns.
@@ -46,33 +47,12 @@ public final class AiUsageRuns {
     }
 
     /**
-     * Art arda yapılan AI çağrılarının tek satırı; v1'deki AiUsageRunResponse.
-     *
-     * @param start İlk çağrının başladığı an (İstanbul ofsetli)
-     * @param end Son çağrının bittiği an
-     * @param purpose Tür
-     * @param provider Sağlayıcı
-     * @param model Model
-     * @param calls Çağrı sayısı (1: tekil)
-     * @param failures Başarısız çağrı
-     * @param fixtures Farklı maç sayısı
-     * @param inputTokens Girdi token
-     * @param outputTokens Çıktı token
-     * @param searchQueries Arama sorgusu
-     * @param estimatedCostUsd Tahmini maliyet
-     * @param elapsedMs End − Start (ms)
-     */
-    public record RunView(OffsetDateTime start, OffsetDateTime end, String purpose, String provider, String model, int calls, int failures, int fixtures,
-                          long inputTokens, long outputTokens, int searchQueries, BigDecimal estimatedCostUsd, int elapsedMs) {
-    }
-
-    /**
      * @param rows Satırlar
      * @param maxGap Aynı çalışmada sayılan en büyük boşluk
      * @param limit En çok çalışma
      * @return Çalışmalar (en yeni önce)
      */
-    public static List<RunView> build(List<Row> rows, Duration maxGap, int limit) {
+    public static List<AiUsageRun> build(List<Row> rows, Duration maxGap, int limit) {
         Map<List<String>, List<Row>> groups = new LinkedHashMap<>();
         rows.forEach(row -> groups.computeIfAbsent(List.of(row.purpose(), row.provider(), row.model()), key -> new ArrayList<>()).add(row));
 
@@ -152,10 +132,10 @@ public final class AiUsageRuns {
             }
         }
 
-        RunView view() {
+        AiUsageRun view() {
             long elapsed = Duration.between(start, end).toMillis();
 
-            return new RunView(istanbul(start), istanbul(end), purpose, provider, model, calls, failures, fixtures.size(), inputTokens, outputTokens,
+            return new AiUsageRun(istanbul(start), istanbul(end), purpose, provider, model, calls, failures, fixtures.size(), inputTokens, outputTokens,
                 searchQueries, cost, (int) Math.min(elapsed, Integer.MAX_VALUE));
         }
     }

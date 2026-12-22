@@ -12,6 +12,7 @@ import java.util.List;
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
 import com.matchforecast.backendv2.jobs.PopularLeagues;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

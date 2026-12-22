@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketLine;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OddsMove;
+import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
+import com.matchforecast.backendv2.models.common.forecast.MarketLine;
+import com.matchforecast.backendv2.models.common.forecast.OddsMove;
 import org.junit.jupiter.api.Test;
 
 /**

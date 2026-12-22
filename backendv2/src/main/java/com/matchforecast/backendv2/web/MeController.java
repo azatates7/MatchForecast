@@ -12,13 +12,16 @@ import com.matchforecast.backendv2.admin.AdminGuard;
 import com.matchforecast.backendv2.config.RateLimitProperties;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.request.account.ChangePasswordRequest;
+import com.matchforecast.backendv2.models.response.account.AccessResponse;
+import com.matchforecast.backendv2.models.response.account.MeResponse;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -192,46 +195,5 @@ public class MeController {
         return ResponseEntity.ok(new AccessResponse(
             user.getId(), user.getUserName(), user.getEmail(), user.isActive(), user.isTwoFactorEnabled(),
             roles, access.permissions(user.getId(), roles)));
-    }
-
-    /**
-     * V1'deki MeResponse.
-     *
-     * @param userName Kullanıcı adı (token)
-     * @param displayName Görünen ad
-     * @param roles Roller (token)
-     * @param permissions Etkin yetkiler (token; yenilenince güncellenir)
-     * @param email E-posta; misafirde ve e-postası olmayan hesapta null
-     * @param twoFactorRequired Admin ama 2FA kapalı: yönetim yetkileri 2FA açılana kadar verilmez
-     * @param guestLeague Misafirin görebileceği lig ("Turkey / Süper Lig"); misafir değilse null
-     * @param createdAt Hesabın açılışı; misafirde null
-     * @param hasPassword Şifresi var mı (yoksa yalnızca Google ile giriş; "Şifreyi değiştir" mevcut şifre sormaz)
-     */
-    public record MeResponse(String userName, String displayName, List<String> roles, List<String> permissions, String email,
-                             boolean twoFactorRequired, String guestLeague, OffsetDateTime createdAt, boolean hasPassword) {
-    }
-
-    /**
-     * DB'den okunan kullanıcı ve etkin yetkileri.
-     *
-     * @param id Kullanıcı id
-     * @param userName Kullanıcı adı
-     * @param email E-posta
-     * @param active Hesap aktif mi
-     * @param twoFactorEnabled İki adımlı doğrulama açık mı
-     * @param roles Etkin roller
-     * @param permissions Etkin yetkiler
-     */
-    public record AccessResponse(int id, String userName, String email, boolean active, boolean twoFactorEnabled,
-                                 List<String> roles, List<String> permissions) {
-    }
-
-    /**
-     * V1'deki ChangePasswordRequest; alan adları aynı.
-     *
-     * @param currentPassword Mevcut şifre (şifresi olmayan hesapta boş)
-     * @param newPassword Yeni şifre
-     */
-    public record ChangePasswordRequest(String currentPassword, String newPassword) {
     }
 }

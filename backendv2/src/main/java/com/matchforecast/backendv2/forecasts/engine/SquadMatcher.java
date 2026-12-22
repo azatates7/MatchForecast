@@ -4,8 +4,8 @@ import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 
 /**
  * Oyuncuyu adıyla maç kadrosundaki oyuncuya bağlar; v1'deki SquadMatcher'ın ada göre eşleştirmesi.

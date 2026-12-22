@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.matches.FixtureStats;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
 
 /**

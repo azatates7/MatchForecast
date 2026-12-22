@@ -6,14 +6,16 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.RefereeInfo;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -129,11 +131,11 @@ class ForecastPromptTest {
 
     @Test
     void absencesRefereeAndProbableLineupsFromReport() {
-        RefereeInfo referee = new RefereeInfo("Halil Umut Meler", 12, 4.8, 0.2, 0.3, null, new Text("Sert müdahaleye hızlı kart gösterir.", "x"),
+        RefereeInfo referee = new RefereeInfo("Halil Umut Meler", 12, 4.8, 0.2, 0.3, null, new LocalizedText("Sert müdahaleye hızlı kart gösterir.", "x"),
             "Balanced", null, null, null, null, null);
         List<TeamAbsence> players = List.of(
-            new TeamAbsence("Fenerbahce", "Edin Dzeko", "Injured", new Text("Diz sakatlığı", "Knee injury"), null, "Attacker", 9, null),
-            new TeamAbsence("Fenerbahce", "Fred", "Doubtful", new Text("", ""), null, null, null, null));
+            new TeamAbsence("Fenerbahce", "Edin Dzeko", "Injured", new LocalizedText("Diz sakatlığı", "Knee injury"), null, "Attacker", 9, null),
+            new TeamAbsence("Fenerbahce", "Fred", "Doubtful", new LocalizedText("", ""), null, null, null, null));
         TeamLineup probable = new TeamLineup("Galatasaray", null, List.of(new LineupPlayer("Muslera", null, null, null, null)), TeamLineup.PROBABLE,
             null);
         AbsenceReport report = new AbsenceReport(AbsenceReport.READY, players, List.of(), null, referee, null, List.of(probable), null, null);

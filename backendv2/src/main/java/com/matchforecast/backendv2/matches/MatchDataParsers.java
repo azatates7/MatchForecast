@@ -15,22 +15,23 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixtureItem;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
 import com.matchforecast.backendv2.matches.ApiFootballModels.Team;
-import com.matchforecast.backendv2.matches.MatchData.CachedStandings;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.MarketPrice;
-import com.matchforecast.backendv2.matches.MatchData.StandingGroup;
-import com.matchforecast.backendv2.matches.MatchData.StandingRow;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
-import com.matchforecast.backendv2.matches.MatchData.VenueRecord;
+import com.matchforecast.backendv2.models.common.match.CachedStandings;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MarketPrice;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.StandingGroup;
+import com.matchforecast.backendv2.models.common.match.StandingRow;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.match.VenueRecord;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * API-Football cevaplarından tahmin girdileri; v1'deki ParseRecentMatches, ParseNextMatches, ParseLineups, ParseStandingGroups / PickGroup ve MarketOddsParser ile aynı kurallar.

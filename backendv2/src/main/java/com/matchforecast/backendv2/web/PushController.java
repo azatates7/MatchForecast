@@ -3,6 +3,9 @@ package com.matchforecast.backendv2.web;
 import java.util.List;
 
 import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.models.request.account.SubscriptionRequest;
+import com.matchforecast.backendv2.models.response.account.PushPublicKeyResponse;
+import com.matchforecast.backendv2.models.response.account.PushTestResponse;
 import com.matchforecast.backendv2.push.PushNotifier;
 import com.matchforecast.backendv2.push.PushSender;
 import org.springframework.http.HttpStatus;
@@ -52,7 +55,7 @@ public class PushController {
             return guest();
         }
 
-        return sender.isEnabled() ? ResponseEntity.ok(new PublicKeyResponse(sender.publicKey())) : ResponseEntity.noContent().build();
+        return sender.isEnabled() ? ResponseEntity.ok(new PushPublicKeyResponse(sender.publicKey())) : ResponseEntity.noContent().build();
     }
 
     /**
@@ -105,7 +108,7 @@ public class PushController {
             ? new PushSender.PushMessage("MatchForecast", "Notifications are on. You'll be notified about your favourite matches.", "/", "test")
             : new PushSender.PushMessage("MatchForecast", "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.", "/", "test"));
 
-        return ResponseEntity.ok(new TestResponse(sent));
+        return ResponseEntity.ok(new PushTestResponse(sent));
     }
 
     private static int userId(Jwt jwt) {
@@ -118,28 +121,5 @@ public class PushController {
 
     private static ResponseEntity<?> problem(HttpStatus status, String detail) {
         return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
-    }
-
-    /**
-     * @param publicKey VAPID açık anahtarı
-     */
-    public record PublicKeyResponse(String publicKey) {
-    }
-
-    /**
-     * V1'deki SubscriptionRequest.
-     *
-     * @param endpoint Push adresi
-     * @param p256dh Tarayıcının açık anahtarı
-     * @param auth Tarayıcının auth değeri
-     * @param language Tarayıcı dili
-     */
-    public record SubscriptionRequest(String endpoint, String p256dh, String auth, String language) {
-    }
-
-    /**
-     * @param sent Gönderilen bildirim sayısı
-     */
-    public record TestResponse(int sent) {
     }
 }

@@ -6,7 +6,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.MatchCoaches;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,8 +44,8 @@ class CoachesTest {
         List<TeamLineup> lineups = List.of(new TeamLineup("galatasaray", null, List.of(), TeamLineup.OFFICIAL, " O. Buruk "),
             new TeamLineup("Fenerbahçe SK", null, List.of(), TeamLineup.OFFICIAL, "D. Tedesco"));
 
-        Coaches.MatchCoaches coaches = Coaches.fromLineups(MATCH, lineups);
-        assertThat(coaches).isEqualTo(new Coaches.MatchCoaches("O. Buruk", "D. Tedesco"));
+        MatchCoaches coaches = Coaches.fromLineups(MATCH, lineups);
+        assertThat(coaches).isEqualTo(new MatchCoaches("O. Buruk", "D. Tedesco"));
         assertThat(Coaches.forTeam(lineups, "Fenerbahçe")).isNull();
 
         assertThat(Coaches.prefer("O. Buruk", "Okan Buruk")).isEqualTo("Okan Buruk");

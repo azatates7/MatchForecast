@@ -10,9 +10,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import com.matchforecast.backendv2.matches.MatchDetails.EventTypes;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 
 /**
  * İkinci yarı analizi prompt'u; v1'deki SecondHalfPrompt ile aynı metin. Model yalnızca ikinci yarının beklenen değerlerini verir (ev / deplasman golü, korner, sarı kart); olasılıklar SecondHalfBuilder'da hesaplanır.

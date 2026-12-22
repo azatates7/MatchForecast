@@ -7,7 +7,8 @@ import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.account.NotificationSettings;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -179,7 +180,7 @@ public class FavoritesController {
      * @return Kaydedilen tercihler
      */
     @PutMapping("/notification-settings")
-    public ResponseEntity<?> saveNotificationSettings(@AuthenticationPrincipal Jwt jwt, @RequestBody FavoriteStore.NotificationSettings request) {
+    public ResponseEntity<?> saveNotificationSettings(@AuthenticationPrincipal Jwt jwt, @RequestBody NotificationSettings request) {
         if (MatchAccess.isGuest(jwt)) {
             return guest();
         }

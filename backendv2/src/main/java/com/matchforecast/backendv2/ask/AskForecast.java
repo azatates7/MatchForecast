@@ -3,10 +3,10 @@ package com.matchforecast.backendv2.ask;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.OutcomeProbabilities;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchSummary;
 
 /**
  * Tahmin JSON'unun (forecasts.result_json) sohbette kullanılan kısmı.
@@ -21,14 +21,14 @@ import com.matchforecast.backendv2.matches.MatchSummary;
  * @param lineupsAfterForecast Resmi 11 tahminden sonra açıklandıysa true
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record AskForecast(MatchSummary match, Text summary, OutcomeProbabilities outcomes, List<Stat> stats, List<Pick> predictions,
+public record AskForecast(MatchSummary match, LocalizedText summary, OutcomeProbabilities outcomes, List<Stat> stats, List<Pick> predictions,
                           Absences absences, List<Lineup> lineups, Boolean lineupsAfterForecast) {
 
     /**
      * Kayıtta olmayan listeler boş sayılır.
      */
     public AskForecast {
-        summary = summary == null ? Text.EMPTY : summary;
+        summary = summary == null ? LocalizedText.EMPTY : summary;
         stats = stats == null ? List.of() : stats;
         predictions = predictions == null ? List.of() : predictions;
         lineups = lineups == null ? List.of() : lineups;
@@ -47,7 +47,7 @@ public record AskForecast(MatchSummary match, Text summary, OutcomeProbabilities
      * @param confidence Olasılığı (%)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Pick(Text label, int confidence) {
+    public record Pick(LocalizedText label, int confidence) {
     }
 
     /**
@@ -73,7 +73,7 @@ public record AskForecast(MatchSummary match, Text summary, OutcomeProbabilities
      * @param reason Neden
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MissingPlayer(String team, String player, Text reason) {
+    public record MissingPlayer(String team, String player, LocalizedText reason) {
     }
 
     /**

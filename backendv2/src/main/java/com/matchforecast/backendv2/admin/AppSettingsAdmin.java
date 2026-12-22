@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.response.admin.AppSettingResponse;
 import com.matchforecast.backendv2.settings.AppSettingsCrypto;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,24 +36,6 @@ public class AppSettingsAdmin {
     private AppSettingsCrypto crypto;
 
     /**
-     * Ayar; v1'deki AppSettingResponse. Zamanlar İstanbul saatiyle.
-     *
-     * @param id Ayar id
-     * @param key Anahtar (ör. "Jwt:SecretKey")
-     * @param value Değer; şifreliyse maske (reveal hariç)
-     * @param isEncrypted Şifreli mi
-     * @param description Açıklama
-     * @param targetProject Hedef proje (ör. MatchForecast.Api)
-     * @param environment Ortam (Production / Development)
-     * @param createdAt Oluşturulma
-     * @param updatedAt Son değişiklik
-     * @param updatedBy Son değiştiren
-     */
-    public record SettingView(UUID id, String key, String value, boolean isEncrypted, String description, String targetProject, String environment,
-                              OffsetDateTime createdAt, OffsetDateTime updatedAt, String updatedBy) {
-    }
-
-    /**
      * @param jdbc JDBC istemcisi
      * @param environment Spring ortamı (ASPNETCORE_ENVIRONMENT ve AppSettings__EncryptionKey)
      * @param clock Saat
@@ -75,7 +58,7 @@ public class AppSettingsAdmin {
      * @param targetProject Hedef proje; boşsa hepsi
      * @return Ayarlar (projeye, sonra anahtara göre); şifreli değerler maskeli
      */
-    public List<SettingView> list(String env, String targetProject) {
+    public List<AppSettingResponse> list(String env, String targetProject) {
         String environmentName = env == null || env.isBlank() ? currentEnvironment() : env;
         boolean byProject = targetProject != null && !targetProject.isBlank();
         JdbcClient.StatementSpec spec = jdbc.sql(SELECT + " where environment = :environment" + (byProject ? " and target_project = :targetProject" : "")
@@ -93,7 +76,7 @@ public class AppSettingsAdmin {
      * @param reveal Şifreli değer çözülmüş haliyle dönsün mü
      * @return Ayar; yoksa boş
      */
-    public Optional<SettingView> get(UUID id, boolean reveal) {
+    public Optional<AppSettingResponse> get(UUID id, boolean reveal) {
         return jdbc.sql(SELECT + " where id = :id").param("id", id).query((rs, row) -> row(rs, reveal)).optional();
     }
 
@@ -145,12 +128,12 @@ public class AppSettingsAdmin {
         return deleted == 0 ? AdminResult.notFound() : AdminResult.ok();
     }
 
-    private SettingView row(ResultSet rs, boolean reveal) throws SQLException {
+    private AppSettingResponse row(ResultSet rs, boolean reveal) throws SQLException {
         boolean encrypted = rs.getBoolean("is_encrypted");
         String value = rs.getString("value");
         String shown = !encrypted ? value : reveal ? crypto().decrypt(value) : MASK;
 
-        return new SettingView(rs.getObject("id", UUID.class), rs.getString("key"), shown, encrypted, rs.getString("description"),
+        return new AppSettingResponse(rs.getObject("id", UUID.class), rs.getString("key"), shown, encrypted, rs.getString("description"),
             rs.getString("target_project"), rs.getString("environment"), istanbul(rs, "created_at"), istanbul(rs, "updated_at"),
             rs.getString("updated_by"));
     }

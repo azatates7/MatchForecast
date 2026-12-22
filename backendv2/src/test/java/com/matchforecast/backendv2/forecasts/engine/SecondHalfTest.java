@@ -10,10 +10,10 @@ import java.util.Map;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder.AiResponse;
-import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder.SecondHalfForecast;
 import com.matchforecast.backendv2.matches.MatchDetails.EventTypes;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.forecast.SecondHalfForecast;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;

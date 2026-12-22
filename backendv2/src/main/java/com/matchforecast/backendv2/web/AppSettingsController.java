@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.matchforecast.backendv2.admin.AppSettingsAdmin;
+import com.matchforecast.backendv2.models.request.admin.UpdateAppSettingRequest;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,14 +42,6 @@ public class AppSettingsController {
      */
     public AppSettingsController(AppSettingsAdmin settings) {
         this.settings = settings;
-    }
-
-    /**
-     * @param value Yeni değer (en fazla 4000); null ise mevcut değer korunur
-     * @param isEncrypted Şifreli saklansın mı
-     * @param description Açıklama (en fazla 500)
-     */
-    public record UpdateAppSettingRequest(String value, boolean isEncrypted, String description) {
     }
 
     /**

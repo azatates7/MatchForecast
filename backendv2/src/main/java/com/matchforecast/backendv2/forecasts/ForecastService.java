@@ -21,14 +21,10 @@ import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
 import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.MarketComparison;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Prediction;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.ForecastPrompt;
 import com.matchforecast.backendv2.forecasts.engine.ForecastVersions;
 import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
@@ -43,28 +39,32 @@ import com.matchforecast.backendv2.forecasts.engine.ProjectionBuilder;
 import com.matchforecast.backendv2.forecasts.engine.RecentXg;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
-import com.matchforecast.backendv2.forecasts.engine.TeamForm;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
-import com.matchforecast.backendv2.matches.MatchData.LeagueStandings;
-import com.matchforecast.backendv2.matches.MatchData.MarketOdds;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
-import com.matchforecast.backendv2.matches.MatchData.TeamNextMatch;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchEvent;
-import com.matchforecast.backendv2.matches.MatchDetails.MatchStatistics;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.matches.RecentForms;
-import com.matchforecast.backendv2.messaging.ForecastMessages.RequestInfo;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
+import com.matchforecast.backendv2.models.common.forecast.Prediction;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
+import com.matchforecast.backendv2.models.common.match.MatchEvent;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchWeather;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import com.matchforecast.backendv2.referees.RefereeRecords;
-import com.matchforecast.backendv2.referees.RefereeRecords.RefereeRecord;
-import com.matchforecast.backendv2.weather.MatchWeather;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
 import com.matchforecast.backendv2.web.Lang;
 import org.apache.commons.logging.Log;
@@ -523,7 +523,7 @@ public class ForecastService {
 
         // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
         MarketComparison market = MarketBlender.compare(modelProjection, odds, options.marketWeight());
-        Map<String, Object> result = result(match, Text.of(response.summary(), response.summaryEn()), projection, predictions,
+        Map<String, Object> result = result(match, LocalizedText.of(response.summary(), response.summaryEn()), projection, predictions,
             absences.withForm(forms), market, lineups);
         result.put("coaches", failOpen(() -> coaches.resolve(match, lineups), "coaches", match.id()));
         result.put("weather", conditions);
@@ -615,7 +615,7 @@ public class ForecastService {
             if (teamId != null && options.recentXg()) {
                 RecentXg.Result xg = failOpen(() -> RecentXg.average(teamId, match.kickoff(), isHome ? homeRecent : awayRecent, data::matchXg),
                     "recent xG", match.id());
-                enriched = xg == null ? enriched : enriched.withRecentXg(xg);
+                enriched = xg == null ? enriched : enriched.withRecentXg(xg.scored(), xg.conceded(), xg.matches());
             }
 
             List<PlayerSeasonStats> stats = teamId == null ? List.of() : isHome ? homePlayers : awayPlayers;
@@ -681,7 +681,7 @@ public class ForecastService {
      * @param lineups Resmi ilk 11'ler
      * @return Tahmin
      */
-    private Map<String, Object> result(MatchSummary match, Text summary, MatchProjection projection, List<Prediction> predictions,
+    private Map<String, Object> result(MatchSummary match, LocalizedText summary, MatchProjection projection, List<Prediction> predictions,
                                        AbsenceReport absences, MarketComparison market, List<TeamLineup> lineups) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("match", match);
@@ -748,10 +748,10 @@ public class ForecastService {
         }
     }
 
-    private RequestInfo request(String initiatedBy, String kind) {
+    private ForecastRequestInfo request(String initiatedBy, String kind) {
         String user = initiatedBy == null || initiatedBy.isBlank() ? "system" : initiatedBy.strip();
 
-        return new RequestInfo(UUID.randomUUID(), user, OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), kind);
+        return new ForecastRequestInfo(UUID.randomUUID(), user, OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), kind);
     }
 
     private <T> List<T> teamData(Integer teamId, IntFunction<List<T>> load, String what, int fixtureId) {

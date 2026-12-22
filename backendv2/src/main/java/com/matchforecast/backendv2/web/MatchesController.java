@@ -31,14 +31,21 @@ import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchAccess;
-import com.matchforecast.backendv2.matches.MatchData;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchDetails;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
-import com.matchforecast.backendv2.matches.PlayerRatings;
 import com.matchforecast.backendv2.matches.RecentForms;
+import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MatchCoaches;
+import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
+import com.matchforecast.backendv2.models.common.match.MatchRecentForm;
+import com.matchforecast.backendv2.models.common.match.MatchStatistics;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.RefereeRecord;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.models.response.match.MatchSettlementResponse;
 import com.matchforecast.backendv2.ratelimit.AiRateLimit;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.security.V1JwtClaims;
@@ -385,7 +392,7 @@ public class MatchesController {
             return notFound();
         }
 
-        MatchDetails.MatchStatistics statistics = matchData.statistics(match);
+        MatchStatistics statistics = matchData.statistics(match);
 
         return statistics == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(statistics);
     }
@@ -406,7 +413,7 @@ public class MatchesController {
             return notFound();
         }
 
-        MatchData.LeagueStandings standings = matchData.standings(match);
+        LeagueStandings standings = matchData.standings(match);
         if (standings == null) {
             return ResponseEntity.noContent().build();
         }
@@ -448,7 +455,7 @@ public class MatchesController {
             return notFound();
         }
 
-        PlayerRatings.MatchPlayerRatings ratings = matchData.playerRatings(match);
+        MatchPlayerRatings ratings = matchData.playerRatings(match);
 
         return ratings == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(ratings);
     }
@@ -470,7 +477,7 @@ public class MatchesController {
         }
 
         // Resmi 11 bu süreden önce açıklanmaz; daha önce sorulmaz (boş cevap da API isteği harcar).
-        List<MatchData.TeamLineup> lineups = null;
+        List<TeamLineup> lineups = null;
         if (!match.kickoff().isAfter(OffsetDateTime.now().plus(LINEUP_COACH_LEAD))) {
             try {
                 lineups = matchData.lineups(id);
@@ -479,7 +486,7 @@ public class MatchesController {
             }
         }
 
-        Coaches.MatchCoaches result = coaches.resolve(match, lineups);
+        MatchCoaches result = coaches.resolve(match, lineups);
 
         return result == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(result);
     }
@@ -502,10 +509,10 @@ public class MatchesController {
             return ResponseEntity.noContent().build();
         }
 
-        List<MatchData.TeamRecentMatch> home = matchData.recentMatches(match.homeTeamId());
-        List<MatchData.TeamRecentMatch> away = matchData.recentMatches(match.awayTeamId());
+        List<TeamRecentMatch> home = matchData.recentMatches(match.homeTeamId());
+        List<TeamRecentMatch> away = matchData.recentMatches(match.awayTeamId());
 
-        return ResponseEntity.ok(new RecentForms.MatchRecentForm(
+        return ResponseEntity.ok(new MatchRecentForm(
             RecentForms.withTravel(RecentForms.before(match.homeTeam(), home, match.kickoff()), home, match.venueCity(), distances::distanceKm),
             RecentForms.withTravel(RecentForms.before(match.awayTeam(), away, match.kickoff()), away, null, distances::distanceKm)));
     }
@@ -527,14 +534,14 @@ public class MatchesController {
         }
 
         // Puan durumu alınamazsa (kota, lig usulü değil) özet yine çıkarılır; takım gücü güçlü takım listesinden.
-        MatchData.LeagueStandings standings = null;
+        LeagueStandings standings = null;
         try {
             standings = matchData.standings(match);
         } catch (RuntimeException ex) {
             LOG.warn("Referee record: standings unavailable for fixture " + id + ": " + ex.getMessage());
         }
 
-        RefereeRecords.RefereeRecord record = referees.load(match, standings);
+        RefereeRecord record = referees.load(match, standings);
 
         return record == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(record);
     }
@@ -617,7 +624,7 @@ public class MatchesController {
         }
 
         ForecastSettlement.Result result = forecasts.matchResult(id).orElseGet(() -> ForecastSettlement.fromMatch(match));
-        ForecastSettlement.Response settlement = result == null ? null : ForecastSettlement.build(forecast, result);
+        MatchSettlementResponse settlement = result == null ? null : ForecastSettlement.build(forecast, result);
 
         return settlement == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(settlement);
     }

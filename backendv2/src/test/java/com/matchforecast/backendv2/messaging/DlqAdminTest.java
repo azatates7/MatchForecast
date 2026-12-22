@@ -18,6 +18,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.matchforecast.backendv2.messaging.DlqAdmin.DlqException;
+import com.matchforecast.backendv2.models.response.admin.DlqMessage;
+import com.matchforecast.backendv2.models.response.admin.DlqReportResponse;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Envelope;
@@ -65,12 +67,12 @@ class DlqAdminTest {
         when(channel.messageCount(DLQ)).thenReturn(2L);
         when(channel.basicGet(DLQ, false)).thenReturn(message(1, 1001, FORECAST), message(2, 1002, "not json"));
 
-        DlqAdmin.Report report = dlq.report();
+        DlqReportResponse report = dlq.report();
 
         assertThat(report.enabled()).isTrue();
         assertThat(report.total()).isEqualTo(2);
         assertThat(report.broker()).isEqualTo("RabbitMQ");
-        assertThat(report.messages()).extracting(DlqAdmin.Entry::offset).containsExactlyInAnyOrder(1001L, 1002L);
+        assertThat(report.messages()).extracting(DlqMessage::offset).containsExactlyInAnyOrder(1001L, 1002L);
         verify(channel).basicNack(1, false, true);
         verify(channel).basicNack(2, false, true);
         verify(channel, never()).basicAck(anyLong(), anyBoolean());
@@ -94,7 +96,7 @@ class DlqAdminTest {
     @Test
     void entryDescribesForecastOrShowsBodyPreview() {
         GetResponse forecast = message(1, 1001, FORECAST);
-        DlqAdmin.Entry entry = dlq.entry(FORECAST, forecast.getProps().getHeaders(), forecast.getProps().getTimestamp());
+        DlqMessage entry = dlq.entry(FORECAST, forecast.getProps().getHeaders(), forecast.getProps().getTimestamp());
 
         assertThat(entry.match()).isEqualTo("Galatasaray – Fenerbahçe");
         assertThat(entry.kickoff()).isEqualTo(OffsetDateTime.parse("2026-12-20T19:00:00+03:00"));
@@ -103,7 +105,7 @@ class DlqAdminTest {
         assertThat(entry.preview()).isNull();
         assertThat(entry.timestamp().getOffset().getTotalSeconds()).isEqualTo(3 * 3600);
 
-        DlqAdmin.Entry broken = dlq.entry("x".repeat(400), Map.of(), null);
+        DlqMessage broken = dlq.entry("x".repeat(400), Map.of(), null);
         assertThat(broken.match()).isNull();
         assertThat(broken.preview()).hasSize(301).endsWith("…");
         assertThat(broken.offset()).isZero();

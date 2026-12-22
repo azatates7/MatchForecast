@@ -15,22 +15,22 @@ import java.util.stream.IntStream;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport;
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
 import com.matchforecast.backendv2.forecasts.engine.EngineSamples;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiMetric;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
 import com.matchforecast.backendv2.forecasts.engine.ForecastPrompt;
 import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
 import com.matchforecast.backendv2.forecasts.engine.MatchNotes;
 import com.matchforecast.backendv2.forecasts.engine.SeasonRatings;
 import com.matchforecast.backendv2.matches.Coaches.CoachRecord;
 import com.matchforecast.backendv2.matches.FixtureStats;
-import com.matchforecast.backendv2.matches.MatchData.TeamRecentMatch;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
 import org.junit.jupiter.api.Test;
 
@@ -163,9 +163,9 @@ class SeasonRatingsTest {
         List<PlayerSeasonStats> stats = List.of(new PlayerSeasonStats(7, "Golcü", 15, 15, 1300, 9, 3, 7.5, 0, 0, 0),
             new PlayerSeasonStats(8, "Bek", 15, 15, 1350, 0, 3, 7.0, 0, 0, 0), new PlayerSeasonStats(9, "Kanat", 15, 10, 900, 3, 2, 7.1, 0, 0, 0));
         List<TeamAbsence> absences = List.of(
-            new TeamAbsence("Ev", "Başka yazım", TeamAbsence.INJURED, new Text("Diz", "Knee"), 7, null, null, null),
-            new TeamAbsence("Ev", "Kanat", TeamAbsence.DOUBTFUL, new Text("Kas", "Muscle"), null, null, null, null),
-            new TeamAbsence("Dep", "Golcü", TeamAbsence.INJURED, new Text("Diz", "Knee"), null, null, null, null));
+            new TeamAbsence("Ev", "Başka yazım", TeamAbsence.INJURED, new LocalizedText("Diz", "Knee"), 7, null, null, null),
+            new TeamAbsence("Ev", "Kanat", TeamAbsence.DOUBTFUL, new LocalizedText("Kas", "Muscle"), null, null, null, null),
+            new TeamAbsence("Dep", "Golcü", TeamAbsence.INJURED, new LocalizedText("Diz", "Knee"), null, null, null, null));
 
         List<TeamAbsence> shared = AbsenceImpact.withShares(absences, "Ev", stats);
 

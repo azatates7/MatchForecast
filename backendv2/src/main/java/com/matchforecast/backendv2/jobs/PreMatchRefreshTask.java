@@ -21,7 +21,8 @@ import com.matchforecast.backendv2.locks.DistributedLock;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -170,7 +171,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
             awaitEnd(pool);
         }
 
-        runs.add(JobAdmin.PRE_MATCH, new JobRunStore.Run(started, now(), true, null, due.size(), generated.get(), 0, List.copyOf(failed), List.of()));
+        runs.add(JobAdmin.PRE_MATCH, new JobRun(started, now(), true, null, due.size(), generated.get(), 0, List.copyOf(failed), List.of()));
         LOG.info("Pre-match refresh: " + due.size() + " matches, " + generated.get() + " regenerated, " + failed.size() + " failed.");
     }
 

@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import com.matchforecast.backendv2.forecasts.engine.AbsenceReport.TeamAbsence;
-import com.matchforecast.backendv2.forecasts.engine.ForecastModels.Text;
-import com.matchforecast.backendv2.matches.MatchData.LineupPlayer;
-import com.matchforecast.backendv2.matches.MatchData.TeamLineup;
+import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.match.LineupPlayer;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -22,7 +23,7 @@ class OfficialSquadTest {
     }
 
     private static TeamAbsence absence(String name, String status, Integer id) {
-        return new TeamAbsence(TEAM, name, status, new Text("Diz", "Knee"), id, null, null, null);
+        return new TeamAbsence(TEAM, name, status, new LocalizedText("Diz", "Knee"), id, null, null, null);
     }
 
     private static List<TeamAbsence> reconcile(List<TeamAbsence> absences, String kind, List<LineupPlayer> starters, List<LineupPlayer> bench) {
@@ -49,7 +50,7 @@ class OfficialSquadTest {
         TeamAbsence leftOut = reconcile(doubtful, TeamLineup.OFFICIAL, starters, List.of(player("G. Güvenç", 2))).get(0);
 
         assertThat(leftOut.status()).isEqualTo(TeamAbsence.NOT_IN_SQUAD);
-        assertThat(leftOut.reason()).isEqualTo(new Text("Maç kadrosuna alınmadı", "Left out of the matchday squad"));
+        assertThat(leftOut.reason()).isEqualTo(new LocalizedText("Maç kadrosuna alınmadı", "Left out of the matchday squad"));
         assertThat(reconcile(doubtful, TeamLineup.OFFICIAL, starters, null)).isEqualTo(doubtful);
     }
 

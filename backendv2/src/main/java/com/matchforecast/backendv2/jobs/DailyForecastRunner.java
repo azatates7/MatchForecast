@@ -13,7 +13,9 @@ import com.matchforecast.backendv2.ai.AiUsageStore;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.matches.MatchProvider;
-import com.matchforecast.backendv2.matches.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.response.admin.JobProgress;
+import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,20 +42,7 @@ public class DailyForecastRunner {
 
         return thread;
     });
-    private volatile Progress progress;
-
-    /**
-     * Süren çalışmanın ilerlemesi; v1'deki DailyForecastProgressResponse (admin paneli birkaç saniyede bir okur).
-     *
-     * @param startedAt Başlangıç
-     * @param force Elle yeniden üretim mi
-     * @param triggeredBy Elle başlatan; zamanlanmış çalışmada null
-     * @param total Hedef maç sayısı
-     * @param done İşlenen maç sayısı
-     * @param current İşlenen maç ("Ev – Deplasman"); henüz yoksa null
-     */
-    public record Progress(OffsetDateTime startedAt, boolean force, String triggeredBy, int total, int done, String current) {
-    }
+    private volatile JobProgress progress;
 
     private final MatchProvider matches;
     private final ForecastService forecasts;
@@ -90,7 +79,7 @@ public class DailyForecastRunner {
     /**
      * @return Süren çalışmanın ilerlemesi; çalışma yoksa null
      */
-    public Progress progress() {
+    public JobProgress progress() {
         return running.isLocked() ? progress : null;
     }
 
@@ -124,7 +113,7 @@ public class DailyForecastRunner {
      * @param triggeredBy Elle başlatanın kullanıcı adı; zamanlanmış çalışmada null
      * @return Özet; başka bir çalışma sürüyorsa null
      */
-    public JobRunStore.Run run(boolean force, String triggeredBy) {
+    public JobRun run(boolean force, String triggeredBy) {
         if (!running.tryLock()) {
             LOG.warn("Daily forecast run skipped: another run is in progress.");
 
@@ -138,7 +127,7 @@ public class DailyForecastRunner {
             List<MatchSummary> targets = DailyForecastTargets.select(matches.getMatches(day), day, popularCount, runs.popularTeams(), started,
                 maxMatches > 0 ? maxMatches : Integer.MAX_VALUE);
             String initiatedBy = triggeredBy == null || triggeredBy.isBlank() ? "scheduler" : "scheduler:" + triggeredBy.strip();
-            progress = new Progress(started, force, triggeredBy, targets.size(), 0, null);
+            progress = new JobProgress(started, force, triggeredBy, targets.size(), 0, null);
 
             int generated = 0;
             int cached = 0;
@@ -146,7 +135,7 @@ public class DailyForecastRunner {
             List<Integer> picked = new ArrayList<>();
             for (MatchSummary match : targets) {
                 String name = match.homeTeam() + " – " + match.awayTeam();
-                progress = new Progress(started, force, triggeredBy, targets.size(), generated + cached + failed.size(), name);
+                progress = new JobProgress(started, force, triggeredBy, targets.size(), generated + cached + failed.size(), name);
                 try {
                     if (!force && forecasts.hasMatchDayForecast(match.id())) {
                         cached++;
@@ -173,7 +162,7 @@ public class DailyForecastRunner {
                 }
             }
 
-            JobRunStore.Run run = new JobRunStore.Run(started, now(), force, triggeredBy, targets.size(), generated, cached, failed, picked);
+            JobRun run = new JobRun(started, now(), force, triggeredBy, targets.size(), generated, cached, failed, picked);
             runs.add(JobRunStore.DAILY_FORECASTS, run);
             LOG.info("Daily forecasts for " + day + " (force: " + force + "): " + targets.size() + " matches, " + generated + " generated, " + cached
                 + " already ready, " + failed.size() + " failed.");

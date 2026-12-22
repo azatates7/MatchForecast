@@ -6,7 +6,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.matchforecast.backendv2.models.common.message.ForecastMatchInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastPayload;
+import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
+import com.matchforecast.backendv2.models.common.message.ForecastViewPayload;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -38,51 +41,6 @@ public final class ForecastMessages {
     }
 
     /**
-     * Tahmin gövdesinden kayıt için gereken alanlar.
-     *
-     * @param match Maç bilgisi
-     * @param generatedAt Tahminin üretildiği an
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ForecastPayload(MatchInfo match, OffsetDateTime generatedAt) {
-    }
-
-    /**
-     * V1'deki MatchSummary'nin kayıtta kullanılan alanları.
-     *
-     * @param id Maç (fixture) numarası
-     * @param kickoff Başlama zamanı
-     * @param league Lig
-     * @param country Ülke
-     * @param homeTeam Ev sahibi
-     * @param awayTeam Deplasman
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MatchInfo(Integer id, OffsetDateTime kickoff, String league, String country, String homeTeam, String awayTeam) {
-    }
-
-    /**
-     * Görüntüleme olayı (v1'deki ForecastView).
-     *
-     * @param fixtureId Maç numarası
-     * @param kickoff Başlama zamanı
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ForecastViewPayload(Integer fixtureId, OffsetDateTime kickoff) {
-    }
-
-    /**
-     * İşlem bilgisi (forecast_requests satırı); başlıklarda taşınır.
-     *
-     * @param uniqueId Üretimde verilen benzersiz kimlik (tekrar gelen mesaj ikinci satır oluşturmaz)
-     * @param initiatedBy Başlatan (kullanıcı adı, "scheduler", "system"...)
-     * @param requestedAt İstek zamanı
-     * @param kind Generated / View / SecondHalf
-     */
-    public record RequestInfo(UUID uniqueId, String initiatedBy, OffsetDateTime requestedAt, String kind) {
-    }
-
-    /**
      * Tahmin gövdesini okur; maç bilgisi eksikse mesaj bozuk sayılır.
      *
      * @param json Mesaj gövdesi
@@ -97,7 +55,7 @@ public final class ForecastMessages {
             throw new InvalidMessageException("Forecast message is not valid JSON: " + ex.getMessage());
         }
 
-        MatchInfo match = payload == null ? null : payload.match();
+        ForecastMatchInfo match = payload == null ? null : payload.match();
         if (match == null || match.id() == null || match.id() <= 0 || match.kickoff() == null || payload.generatedAt() == null
             || match.league() == null || match.country() == null || match.homeTeam() == null || match.awayTeam() == null) {
             throw new InvalidMessageException("Forecast message has no complete match information.");
@@ -136,7 +94,7 @@ public final class ForecastMessages {
      * @param now Şu an
      * @return İşlem bilgisi veya null
      */
-    public static RequestInfo readRequest(Map<String, Object> headers, OffsetDateTime now) {
+    public static ForecastRequestInfo readRequest(Map<String, Object> headers, OffsetDateTime now) {
         UUID id;
         try {
             id = UUID.fromString(header(headers, ForecastMessaging.REQUEST_ID_HEADER));
@@ -159,7 +117,7 @@ public final class ForecastMessages {
             initiatedBy = initiatedBy.substring(0, 100);
         }
 
-        return new RequestInfo(id, initiatedBy, requestedAt, KINDS.contains(kind) ? kind : "Generated");
+        return new ForecastRequestInfo(id, initiatedBy, requestedAt, KINDS.contains(kind) ? kind : "Generated");
     }
 
     /**

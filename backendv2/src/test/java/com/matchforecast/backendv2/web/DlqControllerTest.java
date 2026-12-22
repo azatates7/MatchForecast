@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import com.matchforecast.backendv2.messaging.DlqAdmin;
+import com.matchforecast.backendv2.models.response.admin.DlqPurgeResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.http.HttpStatus;
@@ -33,7 +34,7 @@ class DlqControllerTest {
         verify(dlq, never()).purge();
 
         when(dlq.purge()).thenReturn(3);
-        assertThat(controller.purge(jwt("kafka.manage")).getBody()).isEqualTo(new DlqController.PurgeResponse(3));
+        assertThat(controller.purge(jwt("kafka.manage")).getBody()).isEqualTo(new DlqPurgeResponse(3));
 
         when(dlq.replayAll()).thenThrow(new AmqpConnectException(new RuntimeException("down")));
         assertThat(controller.replayAll(jwt("kafka.manage")).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
