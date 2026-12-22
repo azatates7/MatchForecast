@@ -197,7 +197,8 @@ matchforecast:
     # Google ile giriş için OAuth Client ID (v1'deki Auth:GoogleClientId); boşsa giriş ekranında Google butonu gösterilmez.
     google-client-id: ${Auth__GoogleClientId:}
     # Şifre sıfırlama bağlantısı: e-postadaki adres (frontend) ve geçerlilik süresi (v1'deki Auth:PasswordResetUrl / PasswordResetTokenMinutes).
-    password-reset-url: ${Auth__PasswordResetUrl:http://localhost:4200/}
+    # SITE_URL_V2: React ayrı adresteyse v2'nin e-postaları (sıfırlama, hoş geldin) oraya götürür; yoksa v1 ile ortak adres kullanılır.
+    password-reset-url: ${SITE_URL_V2:${Auth__PasswordResetUrl:http://localhost:4200/}}
     password-reset-token-minutes: ${Auth__PasswordResetTokenMinutes:30}
     # Kayıt doğrulama kodunun geçerlilik süresi (dakika); v1'deki Auth:RegistrationCodeMinutes.
     registration-code-minutes: ${Auth__RegistrationCodeMinutes:3}

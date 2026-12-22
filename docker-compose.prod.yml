@@ -119,7 +119,7 @@ services:
       start_period: 90s
 
   web:
-    # React için: ./frontend (v2'ye bağlanır: önce api-v2'nin sağlıklı olduğuna bakın).
+    # Ana adres: Angular, v1'i (api) kullanır.
     build: ./frontend-angular
     restart: unless-stopped
     environment:
@@ -129,6 +129,13 @@ services:
     depends_on: [api]
     # ports yok: dışarıya yalnızca Cloudflare Tunnel üzerinden açılır (sunucuda açık port gerekmez).
 
+  web-react:
+    # İkinci adres (v2.matchforecast.online): React, v2'yi (api-v2) kullanır. Angular'dan bağımsızdır; durdurulması ana adresi etkilemez.
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [api-v2]
+    # ports yok: Cloudflare Tunnel'da bu adres için ayrı bir public hostname tanımlanana kadar dışarıdan ulaşılamaz.
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     command: tunnel --no-autoupdate run
@@ -136,7 +143,7 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     restart: unless-stopped
     depends_on: [web]
-    # Cloudflare panelinde public hostname: domain.com -> http://web:80
+    # Cloudflare panelinde public hostname: domain.com -> http://web:80 ve v2.domain.com -> http://web-react:80
 
 volumes:
   kafka-data:

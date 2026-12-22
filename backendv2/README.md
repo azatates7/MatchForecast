@@ -61,6 +61,7 @@ cd ../frontend && npm run dev                       # React: /api/v2 istekleri l
 
 - `docker-compose.prod.yml`'deki `api-v2` servisi: `.env`'i v1 ile paylaşır, dışarıya port açmaz. Gereken iki değer `ConnectionStrings__Supabase` ve `AppSettings__EncryptionKey`; gerisi Production `app_settings` satırlarından gelir.
 - nginx `/api/v2/` isteklerini v2'ye gönderir. Kontrol: `https://<site>/healthz/v2`.
+- React sitesi `web-react` servisidir (`v2.matchforecast.online`); e-postalardaki adres `SITE_URL_V2`. Kurulum: `docs/operations.md`, "Docker ve CI/CD".
 - `./storage` salt okunur bağlanır: haftalık fikstür dosyasını v1 yazar (v2 yazacaksa `STORAGE_V2_MODE=rw`).
 - React (`frontend/`) v2'yi, Angular (`frontend-angular/`) v1'i kullanır. React'i yayınlamak için `web` => `build: ./frontend`. React'i v1'e döndürmek için imaj `VITE_API_BASE=/api` build argümanıyla derlenir, `frontend/share-api.conf` da v1'e çevrilir.
 - Yalnızca v2'yi durdurmak v1'i ve Angular'ı etkilemez: `docker compose -f docker-compose.prod.yml stop api-v2`.

@@ -229,7 +229,14 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 - `.env` sunucuda `/opt/matchforecast/.env`; ama ayarlar ilk açılıştan sonra **veritabanından** okunur
   (bkz. "Ayarlar veritabanında"). API anahtarı değişikliği `app_settings` üzerinden yapılmalıdır.
-- `docker-compose.prod.yml`'de `web: build: ./frontend-angular` (React için `./frontend`). Angular v1'i (`api`), React v2'yi (`api-v2`, Java) kullanır.
+- `docker-compose.prod.yml`'de iki site vardır: `web` (Angular, ana adres, v1 `api`) ve `web-react` (React, `v2.` alt adresi, `api-v2`). İkisi aynı veritabanını kullanır, hesaplar ortaktır.
+  React sitesini açmak (bir kez):
+  1. Cloudflare Tunnel => Public hostname: `v2.matchforecast.online` => `http://web-react:80`.
+  2. Google Cloud => OAuth istemcisi => "Authorized JavaScript origins": `https://v2.matchforecast.online` (yoksa Google ile giriş çalışmaz).
+  3. Sunucudaki `.env`: `SITE_URL_V2=https://v2.matchforecast.online/`, ardından `docker compose -f docker-compose.prod.yml up -d api-v2`. V2'nin e-postaları bu adrese götürür.
+
+  Kapatmak: `.env`'den `SITE_URL_V2` silinir, `up -d api-v2` ve `docker compose -f docker-compose.prod.yml stop web-react` (sonraki deploy yeniden başlatır). Oturum ve bildirim izni adrese özeldir: kullanıcı yeni
+  adreste yeniden giriş yapar; iki adreste de bildirime izin verirse aynı bildirimi iki kez alır.
 - `api-v2`: nginx `/api/v2/` isteklerini buraya gönderir; durumu `/healthz/v2`. Ayrıntılar: `backendv2/README.md`.
   Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
 - `./storage` klasörü `api` konteynerine bağlanır; haftalık fikstür dosyası (`fixtures.json`) burada kalır. Klasörü Docker oluşturur, dosyayı
