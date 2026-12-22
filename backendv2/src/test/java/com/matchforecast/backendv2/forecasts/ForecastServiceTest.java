@@ -192,6 +192,35 @@ class ForecastServiceTest {
     }
 
     @Test
+    void reanalyzeClearsInputsAndSkipsTheSavedForecastAndDailyLimit() {
+        MatchSummary cached = match("NS", NOW.plusHours(3), null);
+        MatchSummary current = match("NS", NOW.plusHours(4), null);
+        when(matches.getMatch(77)).thenReturn(Optional.of(current));
+        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        when(reader.saved(77)).thenReturn(Optional.of(new HashMap<>(Map.of("summary", "eski"))));
+        when(absenceReports.get(any())).thenReturn(AbsenceReport.unavailable());
+        when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(true))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
+
+        Map<String, Object> result = service.reanalyze(cached, "admin");
+
+        assertThat(result.get("summary")).isEqualTo(Map.of("tr", "Dengeli maç.", "en", "Balanced match."));
+        verify(matches).evict(77);
+        verify(data).evictInputs(current);
+        verify(weather).evict(current);
+        verify(absenceReports).evict(77);
+        verify(ai, never()).ensureDailyLimit();
+        verify(publisher).publishForecast(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void reanalyzeRejectsAMatchThatHasJustClosed() {
+        when(matches.getMatch(77)).thenReturn(Optional.of(match("FT", NOW.minusHours(2), 90)));
+
+        assertThatThrownBy(() -> service.reanalyze(match("2H", NOW.minusHours(2), 50), "admin")).isInstanceOf(ForecastException.class);
+        verify(ai, never()).complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean());
+    }
+
+    @Test
     void preMatchRefreshUsesAllInputsAndKeepsThePreviousForecast() {
         MatchSummary match = match("NS", NOW.plusMinutes(40), null);
         Map<String, Object> earlier = Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30),

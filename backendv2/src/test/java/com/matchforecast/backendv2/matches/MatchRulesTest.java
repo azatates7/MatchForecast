@@ -11,7 +11,10 @@ import java.util.List;
 
 import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
+import com.matchforecast.backendv2.jobs.PopularLeagues;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
@@ -42,26 +45,41 @@ class MatchRulesTest {
         assertThat(MatchProvider.isCarriedOver(match("NS", night.minusHours(4), "Spain", "La Liga"), night)).isFalse();
     }
 
-    @Test
-    void guestSeesOnlyHomeLeagueAndAbroadSeesPremierLeague() {
-        List<MatchSummary> matches = List.of(match("NS", NOW, "Turkey", "Süper Lig"), match("NS", NOW, "England", "Premier League"));
+    /**
+     * Misafirin ligi ve arayüzün varsayılan dili ülkeye göre seçilir; başlığa yalnızca Cloudflare'e güveniliyorsa bakılır (v1'deki GuestAccessIntegrationTests).
+     */
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "GB,true,en,England / Premier League", "DE,true,de,Germany / Bundesliga", "AT,true,en,England / Premier League",
+        "TR,true,tr,Turkey / Süper Lig", "XX,true,null,Turkey / Süper Lig", "DE,false,null,Turkey / Süper Lig", "null,true,null,Turkey / Süper Lig"})
+    void leagueAndLanguageFollowTheCountry(String country, boolean trusted, String language, String league) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        if (country != null) {
+            request.addHeader("CF-IPCountry", country);
+        }
 
-        assertThat(MatchAccess.filterForGuest(matches, false)).extracting(MatchSummary::league).containsExactly("Süper Lig");
-        assertThat(MatchAccess.filterForGuest(matches, true)).extracting(MatchSummary::league).containsExactly("Premier League");
-        assertThat(MatchAccess.isGuestAllowedToday(match("NS", NOW, "Turkey", "Süper Lig"), false, LocalDate.of(2026, 12, 20))).isFalse();
+        assertThat(MatchAccess.defaultLang(request, trusted)).isEqualTo(language);
+        assertThat(MatchAccess.guestLeague(request, trusted).key()).isEqualTo(league);
     }
 
     @Test
-    void countryHeaderIsIgnoredUnlessCloudflareIsTrusted() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("CF-IPCountry", "DE");
+    void guestSeesOnlyTheirLeagueToday() {
+        GuestLeague bundesliga = GuestLeague.BY_COUNTRY.get("DE");
+        List<MatchSummary> matches = List.of(match("NS", NOW, "Turkey", "Süper Lig"), match("NS", NOW, "Germany", "Bundesliga"),
+            match("NS", NOW, "Austria", "Bundesliga"));
 
-        assertThat(MatchAccess.isAbroad(request, false)).isFalse();
-        assertThat(MatchAccess.isAbroad(request, true)).isTrue();
+        assertThat(MatchAccess.filterForGuest(matches, GuestLeague.HOME)).extracting(MatchSummary::league).containsExactly("Süper Lig");
+        assertThat(MatchAccess.filterForGuest(matches, bundesliga)).extracting(MatchSummary::country).containsExactly("Germany");
+        assertThat(MatchAccess.isGuestAllowedToday(matches.get(0), GuestLeague.HOME, LocalDate.of(2026, 12, 20))).isFalse();
+    }
 
-        MockHttpServletRequest unknown = new MockHttpServletRequest();
-        unknown.addHeader("CF-IPCountry", "XX");
-        assertThat(MatchAccess.isAbroad(unknown, true)).isFalse();
+    /**
+     * Gece analizi yalnızca popüler ligleri hazırlar: misafir ligi listede olmazsa misafir hiç hazır analiz görmez.
+     */
+    @Test
+    void guestLeaguesAreAllPopular() {
+        assertThat(GuestLeague.BY_COUNTRY.values())
+            .allSatisfy(league -> assertThat(PopularLeagues.rank(match("NS", NOW, league.country(), league.league()))).isNotNull());
     }
 
     /**

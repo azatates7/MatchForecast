@@ -8,12 +8,28 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * İstek diline göre metin seçimi; v1'deki Lang.T ile aynı kural.
- * Accept-Language'daki ilk desteklenen dil (tr, en) kullanılır; başlık yoksa veya desteklenen dil yoksa Türkçe.
+ * İstek diline göre metin seçimi; v1'deki Lang ile aynı kural.
+ * Accept-Language'daki ilk desteklenen dil (tr, en, de) kullanılır; başlık yoksa veya desteklenen dil yoksa Türkçe.
+ * Almancası verilmeyen metin İngilizce döner.
  */
 public final class Lang {
 
+    public static final String TURKISH = "tr";
+    public static final String ENGLISH = "en";
+    public static final String GERMAN = "de";
+
     private Lang() {
+    }
+
+    /**
+     * Dile göre metin; Almanca istekte İngilizcesi döner.
+     *
+     * @param tr Türkçe metin
+     * @param en İngilizce metin
+     * @return İstek diline uygun metin
+     */
+    public static String t(String tr, String en) {
+        return pick(code(), tr, en, en);
     }
 
     /**
@@ -21,23 +37,11 @@ public final class Lang {
      *
      * @param tr Türkçe metin
      * @param en İngilizce metin
+     * @param de Almanca metin
      * @return İstek diline uygun metin
      */
-    public static String t(String tr, String en) {
-        return isEnglish() ? en : tr;
-    }
-
-    /**
-     * İsteğin dili İngilizce mi.
-     *
-     * @return İngilizce ise true
-     */
-    public static boolean isEnglish() {
-        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
-            return false;
-        }
-
-        return isEnglish(attributes.getRequest());
+    public static String t(String tr, String en, String de) {
+        return pick(code(), tr, en, de);
     }
 
     /**
@@ -46,32 +50,48 @@ public final class Lang {
      * @param request İstek
      * @param tr Türkçe metin
      * @param en İngilizce metin
+     * @param de Almanca metin
      * @return İstek diline uygun metin
      */
-    public static String t(HttpServletRequest request, String tr, String en) {
-        return isEnglish(request) ? en : tr;
+    public static String t(HttpServletRequest request, String tr, String en, String de) {
+        return pick(code(request), tr, en, de);
     }
 
     /**
-     * Verilen isteğin dili İngilizce mi.
+     * İsteğin dili.
+     *
+     * @return "tr", "en" ya da "de"; istek dışında "tr"
+     */
+    public static String code() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes ? code(attributes.getRequest()) : TURKISH;
+    }
+
+    /**
+     * Verilen isteğin dili.
      *
      * @param request İstek
-     * @return İngilizce ise true
+     * @return "tr", "en" ya da "de"
      */
-    public static boolean isEnglish(HttpServletRequest request) {
+    public static String code(HttpServletRequest request) {
         if (request.getHeader("Accept-Language") == null) {
-            return false;
+            return TURKISH;
         }
 
         for (Locale locale : Collections.list(request.getLocales())) {
             String language = locale.getLanguage();
-            if ("en".equals(language)) {
-                return true;
-            } else if ("tr".equals(language)) {
-                return false;
+            if (TURKISH.equals(language) || ENGLISH.equals(language) || GERMAN.equals(language)) {
+                return language;
             }
         }
 
-        return false;
+        return TURKISH;
+    }
+
+    private static String pick(String code, String tr, String en, String de) {
+        return switch (code) {
+            case GERMAN -> de;
+            case ENGLISH -> en;
+            default -> tr;
+        };
     }
 }

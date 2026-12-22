@@ -211,7 +211,34 @@ public class ForecastService {
                 return generatedMeanwhile.get();
             }
 
-            return generate(match, initiatedBy);
+            return generate(match, initiatedBy, false);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * "Yeniden analiz et": hazır tahmin ve maçın önbellekteki girdileri kullanılmaz, günlük AI sınırına takılmaz; v1'deki GetForecastAsync (refresh + freshInputs).
+     * Eksik oyuncu raporu yalnızca v2 araştırma yapabiliyorsa silinir; yoksa v1'in hazır raporu kullanılmaya devam eder.
+     *
+     * @param match Maç
+     * @param initiatedBy İsteyen kullanıcı adı
+     * @return Yeni tahmin JSON'u (Map); görüntüleyene göre filtrelenmemiş
+     * @throws ForecastException Maç analize kapalıysa ya da tahmin üretilemediyse
+     */
+    public Map<String, Object> reanalyze(MatchSummary match, String initiatedBy) {
+        ReentrantLock lock = LOCKS[Math.floorMod(match.id(), LOCKS.length)];
+        lock.lock();
+        try {
+            // Kilit alındıktan sonra silinir: aynı maçı o anda üreten başka bir istek silinen girdileri geri yazmasın.
+            matches.evict(match.id());
+            MatchSummary current = matches.getMatch(match.id()).orElse(match);
+            ensureOpen(current);
+            data.evictInputs(current);
+            weather.evict(current);
+            absenceReports.evict(current.id());
+
+            return generate(current, initiatedBy, true);
         } finally {
             lock.unlock();
         }
@@ -231,7 +258,7 @@ public class ForecastService {
         ReentrantLock lock = LOCKS[Math.floorMod(match.id(), LOCKS.length)];
         lock.lock();
         try {
-            return generate(match, initiatedBy);
+            return generate(match, initiatedBy, false);
         } finally {
             lock.unlock();
         }
@@ -421,11 +448,14 @@ public class ForecastService {
      *
      * @param match Maç
      * @param initiatedBy İsteyen
+     * @param skipDailyLimit "Yeniden analiz et" günlük AI sınırına takılmaz
      * @return Tahmin JSON'u (Map)
      */
-    private Map<String, Object> generate(MatchSummary match, String initiatedBy) {
+    private Map<String, Object> generate(MatchSummary match, String initiatedBy, boolean skipDailyLimit) {
         // Günlük AI sınırı dolduysa eksik oyuncu araması (ücretli) da yapılmaz.
-        ai.ensureDailyLimit();
+        if (!skipDailyLimit) {
+            ai.ensureDailyLimit();
+        }
 
         // Girdiler fail-open: biri alınamazsa tahmin o bilgi olmadan üretilir (v1'deki FailOpenAsync).
         List<TeamRecentMatch> homeRecent = teamData(match.homeTeamId(), data::recentMatches, "home recent", match.id());
@@ -470,7 +500,7 @@ public class ForecastService {
             absences.players(), awayTripKm(match, homeRecent, awayRecent));
         String userPrompt = ForecastPrompt.buildUser(match, forms, lineups, absences,
             new ForecastPrompt.Context(conditions, refereeRecord, baseline, maxDeviation, options.statsMaxDeviation(), notes));
-        AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, false);
+        AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, skipDailyLimit);
         AiStatsResponse response = AiResponseParser.parse(completion.text());
         if (baseline != null) {
             response = baseline.anchor(response, maxDeviation, options.statsMaxDeviation());

@@ -327,22 +327,26 @@ public class AuthService {
         UserAccount user = found.get();
         String rawToken = createPasswordResetToken(user.getId());
 
-        boolean english = Lang.isEnglish();
         String base = passwordResetUrl.endsWith("/") ? passwordResetUrl.substring(0, passwordResetUrl.length() - 1) : passwordResetUrl;
-        String link = base + "/?resetToken=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8) + "&lang=" + (english ? "en" : "tr");
+        String link = base + "/?resetToken=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8) + "&lang=" + Lang.code();
         String name = HtmlUtils.htmlEscape(user.getDisplayName() != null ? user.getDisplayName() : user.getUserName());
         String href = HtmlUtils.htmlEscape(link);
         int minutes = passwordResetTokenMinutes;
-        String subject = english ? "Match Forecast password reset" : "Maç Analiz şifre sıfırlama";
-        String body = english
-            ? "<p>Hello " + name + ",</p>\n"
-                + "<p>Click the link below to reset your Match Forecast password. The link is valid for " + minutes + " minutes and can be used once.</p>\n"
-                + "<p><a href=\"" + href + "\">Reset my password</a></p>\n"
-                + "<p>If you did not request this, you can ignore this e-mail; your password will not change.</p>"
-            : "<p>Merhaba " + name + ",</p>\n"
+        String subject = Lang.t("Maç Analiz şifre sıfırlama", "Match Forecast password reset", "Spielanalyse Passwort zurücksetzen");
+        String body = Lang.t(
+            "<p>Merhaba " + name + ",</p>\n"
                 + "<p>Maç Analiz şifreni sıfırlamak için aşağıdaki bağlantıya tıkla. Bağlantı " + minutes + " dakika geçerli ve tek kullanımlıktır.</p>\n"
                 + "<p><a href=\"" + href + "\">Şifremi sıfırla</a></p>\n"
-                + "<p>Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</p>";
+                + "<p>Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</p>",
+            "<p>Hello " + name + ",</p>\n"
+                + "<p>Click the link below to reset your Match Forecast password. The link is valid for " + minutes + " minutes and can be used once.</p>\n"
+                + "<p><a href=\"" + href + "\">Reset my password</a></p>\n"
+                + "<p>If you did not request this, you can ignore this e-mail; your password will not change.</p>",
+            "<p>Hallo " + name + ",</p>\n"
+                + "<p>klicke auf den folgenden Link, um dein Spielanalyse-Passwort zurückzusetzen. Der Link ist " + minutes
+                + " Minuten gültig und nur einmal verwendbar.</p>\n"
+                + "<p><a href=\"" + href + "\">Passwort zurücksetzen</a></p>\n"
+                + "<p>Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren; dein Passwort bleibt unverändert.</p>");
 
         mail.sendInBackground(List.of(user.getEmail()), subject, body, "Password reset e-mail for user " + user.getId());
     }
@@ -405,7 +409,7 @@ public class AuthService {
     public PasswordChange changePassword(int userId, String currentPassword, String newPassword) {
         Optional<UserAccount> found = users.findById(userId).filter(user -> user.isActive() && !user.isDeleted());
         if (found.isEmpty()) {
-            return new PasswordChange(null, Lang.t("Hesap bulunamadı.", "Account not found."));
+            return new PasswordChange(null, Lang.t("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden."));
         }
 
         if (access.hasDirectRole(userId, AccessResolver.GUEST_ROLE)) {
@@ -418,14 +422,14 @@ public class AuthService {
             String at = DateTimeFormatter.ofPattern("HH:mm").withZone(TokenResponse.ISTANBUL).format(user.getLockoutEndAt());
 
             return new PasswordChange(null, Lang.t("Çok fazla hatalı deneme yapıldı. " + at + "'e kadar tekrar deneyemezsin.",
-                "Too many failed attempts. Try again after " + at + "."));
+                "Too many failed attempts. Try again after " + at + ".", "Zu viele Fehlversuche. Versuche es nach " + at + " erneut."));
         }
 
         if (user.getPasswordHash() != null
             && hasher.verify(user.getPasswordHash(), currentPassword == null ? "" : currentPassword) == IdentityPasswordHasher.Result.FAILED) {
             registerFailure(user, now);
 
-            return new PasswordChange(null, Lang.t("Mevcut şifre hatalı.", "The current password is incorrect."));
+            return new PasswordChange(null, Lang.t("Mevcut şifre hatalı.", "The current password is incorrect.", "Das aktuelle Passwort ist falsch."));
         }
 
         user.setPasswordHash(hasher.hash(newPassword));

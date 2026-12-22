@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.forecasts.ForecastService;
-import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
 
@@ -83,7 +83,7 @@ public final class DailyForecastTargets {
      * @return Kontenjansızsa true
      */
     public static boolean isDomestic(MatchSummary match, Set<Integer> popularTeams) {
-        return MatchAccess.isGuestLeague(match, false) || PopularLeagues.isTurkishCup(match) || hasPopularTeam(match, popularTeams);
+        return GuestLeague.HOME.contains(match) || PopularLeagues.isTurkishCup(match) || hasPopularTeam(match, popularTeams);
     }
 
     /**

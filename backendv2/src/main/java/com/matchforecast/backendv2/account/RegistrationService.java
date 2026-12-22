@@ -156,7 +156,8 @@ public class RegistrationService {
         String email = emailInput.strip().toLowerCase(Locale.ROOT);
         if (DisposableEmailDomains.isDisposable(email)) {
             return new StartResult(null, Lang.t("Geçici e-posta adresleriyle kayıt olunamaz; kalıcı bir adres kullanın.",
-                "Disposable e-mail addresses cannot be used; please use a permanent address."), false);
+                "Disposable e-mail addresses cannot be used; please use a permanent address.",
+                "Wegwerf-E-Mail-Adressen sind nicht erlaubt; bitte verwende eine dauerhafte Adresse."), false);
         }
 
         String taken = takenError(userName, email);
@@ -182,19 +183,21 @@ public class RegistrationService {
             LOG.warn("Pending registration could not be saved. UserName: " + userName, ex);
 
             return new StartResult(null, Lang.t("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.",
-                "Sign-up is unavailable right now; please try again later."), false);
+                "Sign-up is unavailable right now; please try again later.",
+                "Die Registrierung ist gerade nicht möglich; bitte versuche es später erneut."), false);
         }
 
-        boolean english = Lang.isEnglish();
         String name = HtmlUtils.htmlEscape(displayName != null ? displayName : userName);
-        String subject = english ? "Match Forecast verification code: " + code : "Maç Analiz doğrulama kodu: " + code;
-        String body = english
-            ? "<p>Hello " + name + ",</p>\n<p>Your Match Forecast verification code is:</p>\n"
-                + "<p style=\"font-size:24px;font-weight:700;letter-spacing:4px\">" + code + "</p>\n"
-                + "<p>The code is valid for " + codeMinutes + " minutes. If you did not try to sign up, you can ignore this e-mail; no account will be created.</p>"
-            : "<p>Merhaba " + name + ",</p>\n<p>Maç Analiz doğrulama kodun:</p>\n"
-                + "<p style=\"font-size:24px;font-weight:700;letter-spacing:4px\">" + code + "</p>\n"
-                + "<p>Kod " + codeMinutes + " dakika geçerlidir. Kayıt olmaya çalışan sen değilsen bu e-postayı yok sayabilirsin; hesap açılmaz.</p>";
+        String subject = Lang.t("Maç Analiz doğrulama kodu: " + code, "Match Forecast verification code: " + code, "Spielanalyse Bestätigungscode: " + code);
+        String codeLine = "<p style=\"font-size:24px;font-weight:700;letter-spacing:4px\">" + code + "</p>\n";
+        String body = Lang.t(
+            "<p>Merhaba " + name + ",</p>\n<p>Maç Analiz doğrulama kodun:</p>\n" + codeLine
+                + "<p>Kod " + codeMinutes + " dakika geçerlidir. Kayıt olmaya çalışan sen değilsen bu e-postayı yok sayabilirsin; hesap açılmaz.</p>",
+            "<p>Hello " + name + ",</p>\n<p>Your Match Forecast verification code is:</p>\n" + codeLine
+                + "<p>The code is valid for " + codeMinutes + " minutes. If you did not try to sign up, you can ignore this e-mail; no account will be created.</p>",
+            "<p>Hallo " + name + ",</p>\n<p>dein Spielanalyse-Bestätigungscode lautet:</p>\n" + codeLine
+                + "<p>Der Code ist " + codeMinutes + " Minuten gültig. Wenn du dich nicht registrieren wolltest, kannst du diese E-Mail ignorieren; "
+                + "es wird kein Konto erstellt.</p>");
         try {
             mail.send(List.of(email), subject, body);
         } catch (RuntimeException ex) {
@@ -202,7 +205,8 @@ public class RegistrationService {
             deletePending(email);
 
             return new StartResult(null, Lang.t("Doğrulama e-postası gönderilemedi; e-posta adresini kontrol edip tekrar deneyin.",
-                "The verification e-mail could not be sent; check the address and try again."), false);
+                "The verification e-mail could not be sent; check the address and try again.",
+                "Die Bestätigungs-E-Mail konnte nicht gesendet werden; prüfe die Adresse und versuche es erneut."), false);
         }
 
         return new StartResult(new Pending(email, expiresAt.atZoneSameInstant(TokenResponse.ISTANBUL).toOffsetDateTime(), CODE_LENGTH), null,
@@ -222,7 +226,8 @@ public class RegistrationService {
         PendingRow pending = findPending(email).orElse(null);
         if (pending == null || !pending.expiresAt().isAfter(now)) {
             return new CompleteResult(null, Lang.t("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
-                "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
+                "The code has expired or the sign-up was not found. Please submit the sign-up form again.",
+                "Der Code ist abgelaufen oder die Registrierung wurde nicht gefunden. Bitte sende das Formular erneut ab."));
         }
 
         String code = codeInput.replaceAll("[^0-9]", "");
@@ -233,7 +238,8 @@ public class RegistrationService {
                 deletePending(email);
 
                 return new CompleteResult(null, Lang.t("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
-                    "Too many wrong attempts. Please submit the sign-up form again."));
+                    "Too many wrong attempts. Please submit the sign-up form again.",
+                    "Zu viele Fehlversuche. Bitte sende das Registrierungsformular erneut ab."));
             }
 
             jdbc.sql("UPDATE matchforecast.pending_registrations SET attempts = :attempts WHERE email = :email")
@@ -242,7 +248,8 @@ public class RegistrationService {
                 .update();
             int left = MAX_ATTEMPTS - attempts;
 
-            return new CompleteResult(null, Lang.t("Kod hatalı. Kalan deneme: " + left + ".", "Wrong code. Attempts left: " + left + "."));
+            return new CompleteResult(null, Lang.t("Kod hatalı. Kalan deneme: " + left + ".", "Wrong code. Attempts left: " + left + ".",
+                "Falscher Code. Verbleibende Versuche: " + left + "."));
         }
 
         // Kod bir kez kullanılır; aynı kodla ikinci istek (çift tıklama) kayıt bulunamadı hatası alır.
@@ -264,7 +271,7 @@ public class RegistrationService {
             if (deleted != null) {
                 if (!deleted.active()) {
                     return new CompleteResult(null, Lang.t("Bu hesap yönetici tarafından kapatılmış.",
-                        "This account has been disabled by an administrator."));
+                        "This account has been disabled by an administrator.", "Dieses Konto wurde von einem Administrator deaktiviert."));
                 }
 
                 userId = deleted.id();
@@ -317,32 +324,39 @@ public class RegistrationService {
      * Hoş geldin e-postası; arka planda gönderilir (SMTP yavaşlığı / hatası kaydı ve girişi bekletmez). Dil, isteği yapan sayfanın dilidir.
      */
     void sendWelcomeEmail(String email, String userNameRaw, String displayName, boolean viaGoogle) {
-        boolean english = Lang.isEnglish();
         String name = HtmlUtils.htmlEscape(displayName != null ? displayName : userNameRaw);
         String userName = HtmlUtils.htmlEscape(userNameRaw);
         String baseUrl = siteUrl.endsWith("/") ? siteUrl.substring(0, siteUrl.length() - 1) : siteUrl;
-        String site = HtmlUtils.htmlEscape(baseUrl + "/?lang=" + (english ? "en" : "tr"));
+        String site = HtmlUtils.htmlEscape(baseUrl + "/?lang=" + Lang.code());
         String siteText = HtmlUtils.htmlEscape(baseUrl.replace("https://", "").replace("http://", ""));
         String button = "<p><a href=\"" + site + "\" style=\"display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;"
             + "text-decoration:none;font-weight:700\">";
-        String subject = english ? "Welcome to Match Forecast" : "Maç Analiz'e hoş geldin";
-        String body = english
-            ? "<p>Hello " + name + ",</p>\n<p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>\n"
-                + (viaGoogle ? "<p>You can sign in with your Google account.</p>\n"
-                    : "<p>You can sign in with your user name <b>" + userName + "</b> or your e-mail address.</p>\n")
-                + "<p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>\n"
-                + button + "Go to Match Forecast</a></p>\n"
-                + "<p>Site address: <a href=\"" + site + "\">" + siteText + "</a></p>\n"
-                + "<p style=\"color:#777;font-size:12px\">Forecasts are probability estimates; they do not guarantee results and are not betting advice. "
-                + "If you did not create this account, please reply to this e-mail.</p>"
-            : "<p>Merhaba " + name + ",</p>\n<p>Maç Analiz hesabın başarıyla oluşturuldu. Kayıt olduğun için teşekkürler!</p>\n"
+        String subject = Lang.t("Maç Analiz'e hoş geldin", "Welcome to Match Forecast", "Willkommen bei Spielanalyse");
+        String body = Lang.t(
+            "<p>Merhaba " + name + ",</p>\n<p>Maç Analiz hesabın başarıyla oluşturuldu. Kayıt olduğun için teşekkürler!</p>\n"
                 + (viaGoogle ? "<p>Google hesabınla giriş yapabilirsin.</p>\n"
                     : "<p>Kullanıcı adın <b>" + userName + "</b> ya da e-posta adresinle giriş yapabilirsin.</p>\n")
                 + "<p>Her gün popüler maçlar için istatistiğe dayalı tahminleri, canlı skorları, puan durumunu ve oyuncu puanlarını bulabilirsin.</p>\n"
                 + button + "Maç Analiz'e git</a></p>\n"
                 + "<p>Site adresi: <a href=\"" + site + "\">" + siteText + "</a></p>\n"
                 + "<p style=\"color:#777;font-size:12px\">Tahminler olasılık tahminidir; sonuç garantisi vermez ve bahis tavsiyesi değildir. "
-                + "Bu hesabı sen açmadıysan bu e-postayı yanıtlayarak bize bildir.</p>";
+                + "Bu hesabı sen açmadıysan bu e-postayı yanıtlayarak bize bildir.</p>",
+            "<p>Hello " + name + ",</p>\n<p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>\n"
+                + (viaGoogle ? "<p>You can sign in with your Google account.</p>\n"
+                    : "<p>You can sign in with your user name <b>" + userName + "</b> or your e-mail address.</p>\n")
+                + "<p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>\n"
+                + button + "Go to Match Forecast</a></p>\n"
+                + "<p>Site address: <a href=\"" + site + "\">" + siteText + "</a></p>\n"
+                + "<p style=\"color:#777;font-size:12px\">Forecasts are probability estimates; they do not guarantee results and are not betting advice. "
+                + "If you did not create this account, please reply to this e-mail.</p>",
+            "<p>Hallo " + name + ",</p>\n<p>dein Spielanalyse-Konto wurde erfolgreich erstellt. Danke für deine Registrierung!</p>\n"
+                + (viaGoogle ? "<p>Du kannst dich mit deinem Google-Konto anmelden.</p>\n"
+                    : "<p>Du kannst dich mit deinem Benutzernamen <b>" + userName + "</b> oder deiner E-Mail-Adresse anmelden.</p>\n")
+                + "<p>Jeden Tag findest du hier statistikbasierte Prognosen für die beliebten Spiele, Live-Ergebnisse, Tabellen und Spielerbewertungen.</p>\n"
+                + button + "Zu Spielanalyse</a></p>\n"
+                + "<p>Adresse: <a href=\"" + site + "\">" + siteText + "</a></p>\n"
+                + "<p style=\"color:#777;font-size:12px\">Prognosen sind Wahrscheinlichkeitsschätzungen; sie garantieren keine Ergebnisse und sind keine "
+                + "Wettempfehlung. Wenn du dieses Konto nicht erstellt hast, antworte bitte auf diese E-Mail.</p>");
 
         mail.sendInBackground(List.of(email), subject, body, "Welcome e-mail for " + userNameRaw);
     }
@@ -357,14 +371,15 @@ public class RegistrationService {
 
         if (Boolean.TRUE.equals(jdbc.sql(TAKEN_EMAIL).param("email", email).query(Boolean.class).single())) {
             return Lang.t("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.",
-                "An account with this e-mail already exists. Sign in or reset your password.");
+                "An account with this e-mail already exists. Sign in or reset your password.",
+                "Mit dieser E-Mail-Adresse gibt es bereits ein Konto. Melde dich an oder setze dein Passwort zurück.");
         }
 
         return null;
     }
 
     private static String userNameTaken() {
-        return Lang.t("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
+        return Lang.t("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.", "Dieser Benutzername ist bereits vergeben.");
     }
 
     private Optional<PendingRow> findPending(String email) {

@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 class AiRateLimitTest {
 
     private final RedisWindowCounter counter = mock(RedisWindowCounter.class);
-    private final AiRateLimit limit = new AiRateLimit(counter, new RateLimitProperties(10, 60, true, "MatchForecast:"), 30, 10);
+    private final AiRateLimit limit = new AiRateLimit(counter, new RateLimitProperties(10, 60, true, "MatchForecast:"), 30, 10, 15, 10);
 
     private static Jwt jwt(String role) {
         return Jwt.withTokenValue("t").header("alg", "HS256").subject("42").claim("role", List.of(role)).build();
@@ -31,6 +31,14 @@ class AiRateLimitTest {
             .thenReturn(new RedisWindowCounter.Count(30, Duration.ofMinutes(4)));
 
         assertThat(limit.check(jwt("User"), new MockHttpServletRequest())).isEmpty();
+    }
+
+    @Test
+    void questionsHaveTheirOwnCounter() {
+        when(counter.increment(eq("ratelimit:MatchForecast:ask:user:42"), eq(Duration.ofMinutes(10))))
+            .thenReturn(new RedisWindowCounter.Count(16, Duration.ofSeconds(30)));
+
+        assertThat(limit.checkAsk(jwt("User"), new MockHttpServletRequest())).hasValue(30);
     }
 
     @Test

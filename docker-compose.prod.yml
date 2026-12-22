@@ -90,9 +90,39 @@ services:
       retries: 3
       start_period: 60s
 
-  web:
-    build: ./frontend-angular    # React için: ./frontend
+  # V2 (Java): nginx /api/v2/ isteklerini buraya gönderir; Angular v1'i (api), React v2'yi kullanır.
+  # Zamanlanmış işleri ve kuyruk dinleyicisi varsayılan kapalıdır (.env'de JobsV2__...); v1'deki karşılığı kapatılmadan açılmamalı.
+  api-v2:
+    build: ./backendv2
     restart: unless-stopped
+    env_file: .env
+    environment:
+      # Hangi app_settings satırları okunsun: v1 ile aynı Production satırları. Veritabanındaki değer aşağıdakileri ezer.
+      ASPNETCORE_ENVIRONMENT: Production
+      Redis__ConnectionString: redis:6379
+      RabbitMq__Enabled: "true"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
+      RateLimiting__TrustCloudflareHeader: "true"
+    # Haftalık fikstür dosyasını v1 yazar, v2 yalnızca okur. Dosyayı v2 yazacaksa (JobsV2__FixtureCalendar) ":ro" kaldırılır ve klasör sunucuda imajın kullanıcısına (10001) verilir.
+    volumes: ["./storage:/app/storage:ro"]
+    depends_on:
+      redis: { condition: service_started }
+      rabbitmq: { condition: service_started, required: false }
+    # İmajda curl yok; Alpine'ın wget'i kullanılır.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/liveness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  web:
+    # React için: ./frontend (v2'ye bağlanır: önce api-v2'nin sağlıklı olduğuna bakın).
+    build: ./frontend-angular
+    restart: unless-stopped
+    # Nginx v2 olmadan da açılır (adres istek anında çözülür); v2 kapalıysa yalnızca /api/v2/ hata verir.
     depends_on: [api]
     # ports yok: dışarıya yalnızca Cloudflare Tunnel üzerinden açılır (sunucuda açık port gerekmez).
 

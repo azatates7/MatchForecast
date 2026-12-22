@@ -83,7 +83,8 @@ public class TwoFactorSettings {
             return notFound();
         } else if (user.isTwoFactorEnabled()) {
             return Outcome.fail(HttpStatus.CONFLICT, Lang.t(
-                "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again."));
+                "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again.",
+                "Die Zwei-Faktor-Authentifizierung ist bereits aktiv. Schalte sie zuerst aus, um sie neu einzurichten."));
         }
 
         return Outcome.ok(twoFactor.setup(user));
@@ -123,7 +124,8 @@ public class TwoFactorSettings {
         } else if (access.roles(userId).contains(AccessResolver.ADMIN_ROLE)) {
             return Outcome.fail(HttpStatus.BAD_REQUEST, Lang.t(
                 "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
-                "Two-step verification is mandatory for admin accounts and cannot be turned off."));
+                "Two-step verification is mandatory for admin accounts and cannot be turned off.",
+                "Für Administratorkonten ist die Zwei-Faktor-Authentifizierung Pflicht und kann nicht ausgeschaltet werden."));
         }
 
         if (!twoFactor.verifyCode(user, code, clock.instant(), true)) {
@@ -160,12 +162,13 @@ public class TwoFactorSettings {
     }
 
     private static Outcome notFound() {
-        return Outcome.fail(HttpStatus.NOT_FOUND, Lang.t("Hesap bulunamadı.", "Account not found."));
+        return Outcome.fail(HttpStatus.NOT_FOUND, Lang.t("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden."));
     }
 
     private static Outcome invalidCode() {
         return Outcome.fail(HttpStatus.BAD_REQUEST, Lang.t(
             "Doğrulama kodu hatalı. Authenticator uygulamasındaki güncel 6 haneli kodu girin.",
-            "The verification code is incorrect. Enter the current 6-digit code from your authenticator app."));
+            "The verification code is incorrect. Enter the current 6-digit code from your authenticator app.",
+            "Der Bestätigungscode ist falsch. Gib den aktuellen 6-stelligen Code aus deiner Authenticator-App ein."));
     }
 }

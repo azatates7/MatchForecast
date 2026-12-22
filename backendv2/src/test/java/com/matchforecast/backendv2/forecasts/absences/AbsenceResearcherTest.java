@@ -64,7 +64,7 @@ class AbsenceResearcherTest {
         AiProperties ai = new AiProperties(1000, 0, new AiProperties.Gemini("https://gemini.test/v1beta/", apiKey, "gemini-test", "", null, null));
         AbsencesProperties options = new AbsencesProperties(true, "", "low", 2, 24, 240, BigDecimal.valueOf(14), 5000, 5000);
 
-        return new AbsenceResearcher(gemini, usage, data, links, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled),
+        return new AbsenceResearcher(gemini, usage, data, links, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled, false),
             Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneOffset.UTC));
     }
 

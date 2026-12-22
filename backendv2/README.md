@@ -6,16 +6,20 @@ Spring Boot 4.2, Java 17. Sanal thread'ler Java 21 istediği için kapalı; JDK 
 
 ## Neler var ?
 
-| Uç | Açıklama |
-| --- | --- |
-| `POST /api/v2/auth/token` | Kullanıcı adı + şifre ile giriş (v1 ile aynı istek / yanıt ve HTTP kodları) |
-| `POST /api/v2/auth/refresh` | Refresh token ile yenileme (v1'de alınan token da çalışır) |
-| `POST /api/v2/auth/revoke` | Çıkış |
-| `GET /api/v2/me` | Token'daki kullanıcı, rol ve yetkiler |
-| `GET /api/v2/me/access` | Aynı kullanıcının DB'deki güncel rol ve yetkileri |
-| `GET /actuator/health` | Sağlık ucu (token istemez) |
+V1'in uçları `/api/v2/...` altında aynı istek ve yanıt gövdeleriyle bulunur.
 
-Henüz yok: hız sınırı, 2FA ikinci adımı (2FA'lı hesaplar 403 alır, v1'den giriş yapar), misafir / Google girişi, kayıt, şifre sıfırlama, tahmin üretimi.
+| Uçlar | Açıklama |
+| --- | --- |
+| `/api/v2/auth/...` | Giriş, 2FA, misafir, Google, kayıt, şifre sıfırlama, telefonla kurtarma, refresh, çıkış |
+| `/api/v2/me/...` | Hesap, güncel yetkiler, 2FA, kurtarma telefonu, bildirimler, favoriler |
+| `/api/v2/matches/...` | Maç listesi ve ayrıntıları, tahmin (`?refresh=true`: yeniden analiz), ikinci yarı analizi, öne çıkanlar |
+| `/api/v2/ask` | "Bana Sor" sohbeti |
+| `/api/v2/accuracy/...`, `/api/v2/ai-usage` | Tahmin isabeti ve AI kullanımı |
+| `/api/v2/share/{id}`, `/api/v2/links/...` | Paylaşım önizlemesi, Transfermarkt bağlantıları |
+| `/api/v2/admin/...`, `/api/v2/users`, `/api/v2/roles`... | Yönetim: kullanıcı, rol, grup, yetki, ayarlar, önbellek, işler, DLQ |
+| `/actuator/health/liveness`, `/actuator/health/readiness` | Sağlık uçları (token istemez) |
+
+V1'den kasıtlı farklar: zamanlar +03:00 ile döner, doğrulama hatası tek mesajdır.
 
 ## Ortam değişkenleri (`backendv2/.env`, repoya girmez)
 
@@ -24,6 +28,7 @@ ConnectionStrings__Supabase=Host=...;Port=5432;Database=postgres;Username=...;Pa
 AppSettings__EncryptionKey=<v1 ile aynı 32 byte base64 anahtar>
 ASPNETCORE_ENVIRONMENT=Development   # Hangi app_settings satırları okunsun; varsayılan Development
 RabbitMq__Enabled=false              # true: tahminler kuyruk üzerinden yazılır
+JobsV2__ForecastListener=false       # V1 çalışmıyorsa ve RabbitMQ açıksa true: kuyruğu v2 tüketsin
 ```
 
 Diğer her şey (Jwt, Auth, Redis, Smtp...) v1'in `app_settings` tablosundan okunur ve şifreli olanlar aynı anahtarla çözülür. DB'deki değer ortam değişkenini ezer (v1'deki gibi).
@@ -34,13 +39,22 @@ Diğer her şey (Jwt, Auth, Redis, Smtp...) v1'in `app_settings` tablosundan oku
 cd backendv2
 ./mvnw verify                                       # Testler Supabase / Redis / RabbitMQ istemez
 docker compose -f docker-compose.dev.yml up -d      # İsteğe bağlı: RabbitMQ (panel: localhost:15672)
-./mvnw spring-boot:run                              # Ya da VS Code'da F5 (launch.json => envFile)
+./mvnw spring-boot:run                              # Ya da VS Code'da F5 (launch.json => envFile); port 8080
+cd ../frontend && npm run dev                       # React: /api/v2 istekleri localhost:8080'e gider
 ```
 
 ## Ortak kaynak kuralları
 
-- **Supabase:** tabloların sahibi v1'in EF Core migration'larıdır. V2 şema değiştirmez (`ddl-auto: none`), `hangfire` şemasına dokunmaz. Yazdığı tek yerler: `users` (kilitleme sayacı, son giriş, yeniden hash), `refresh_tokens`, `forecasts`, `forecast_requests`.
+- **Supabase:** tabloların sahibi v1'in EF Core migration'larıdır. V2 şema değiştirmez (`ddl-auto: none`), `hangfire` şemasına dokunmaz. Kullanıcı, tahmin, favori, ayar ve iş kayıtlarını v1 ile aynı tablolara yazar.
 - **Şifreler:** ASP.NET Core Identity V3 biçimi (PBKDF2-HMAC-SHA512, 100.000 iterasyon); v2'nin ürettiği hash v1'de de geçerlidir.
 - **Redis:** v2 önbelleği `MatchForecastV2:` önekiyle yazar; v1'in "Cache Temizle" işlemi bu anahtarlara dokunmaz.
-- **RabbitMQ:** `matchforecast.forecast` exchange => `matchforecast.forecast.generated` kuyruğu => DB. Bozuk mesaj veya 3 başarısız deneme => `matchforecast.forecast.generated.dlq`. Gövde ve başlıklar v1'in Kafka mesajıyla aynı.
-- **Arka plan işleri:** gece analizi, maç öncesi yenileme, sonuç işleme ve push şimdilik yalnızca v1'de çalışır.
+- **RabbitMQ:** varsayılan exchange, kalıcı kuyruk `matchforecast.forecast.generated` => DB. Bozuk mesaj veya 3 başarısız deneme => `matchforecast.forecast.generated.dlq`. Kuyruklar ve mesaj biçimi v1 ile ortaktır. V2 kuyruğu yalnızca `JobsV2__ForecastListener=true` iken tüketir.
+- **Arka plan işleri:** v2'de hepsi yazılıdır ama varsayılan kapalıdır (`JobsV2__...`, liste `application.yml`'de). Bir iş v2'de açılmadan önce v1'deki karşılığı kapatılır.
+
+## Canlı ortam
+
+- `docker-compose.prod.yml`'deki `api-v2` servisi: `.env`'i v1 ile paylaşır, dışarıya port açmaz. Gereken iki değer `ConnectionStrings__Supabase` ve `AppSettings__EncryptionKey`; gerisi Production `app_settings` satırlarından gelir.
+- nginx `/api/v2/` isteklerini v2'ye gönderir. Kontrol: `https://<site>/healthz/v2`.
+- `./storage` salt okunur bağlanır: haftalık fikstür dosyasını v1 yazar.
+- React (`frontend/`) v2'yi, Angular (`frontend-angular/`) v1'i kullanır. React'i yayınlamak için `web` → `build: ./frontend`. React'i v1'e döndürmek için imaj `VITE_API_BASE=/api` build argümanıyla derlenir, `frontend/share-api.conf` da v1'e çevrilir.
+- Yalnızca v2'yi durdurmak v1'i ve Angular'ı etkilemez: `docker compose -f docker-compose.prod.yml stop api-v2`.

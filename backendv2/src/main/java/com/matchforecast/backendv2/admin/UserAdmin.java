@@ -106,7 +106,8 @@ public class UserAdmin {
         String name = normalize(userName);
         String mail = normalize(email);
         if (exists("user_name", name)) {
-            return new Created(null, AdminResult.conflict(Lang.t("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.")));
+            return new Created(null, AdminResult.conflict(Lang.t("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.",
+                "Dieser Benutzername ist bereits vergeben.")));
         }
 
         if (exists("email", mail)) {

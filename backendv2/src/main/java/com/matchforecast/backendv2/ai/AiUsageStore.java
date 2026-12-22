@@ -26,6 +26,7 @@ public class AiUsageStore {
     public static final String PURPOSE_FORECAST = "Forecast";
     public static final String PURPOSE_ABSENCES = "Absences";
     public static final String PURPOSE_SECOND_HALF = "SecondHalf";
+    public static final String PURPOSE_ASK = "Ask";
 
     private static final ZoneId ISTANBUL = ZoneId.of("Europe/Istanbul");
     private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
@@ -54,7 +55,7 @@ public class AiUsageStore {
      * Gemini ile yapılan çağrıyı kaydeder. Kayıt yazılamazsa yalnızca loglanır (fail-open): çağrı akışı etkilenmez.
      *
      * @param fixtureId Maç numarası
-     * @param purpose Forecast / Absences / SecondHalf
+     * @param purpose Forecast / Absences / SecondHalf / Ask
      * @param completion Cevap; çağrı başarısızsa null
      * @param failedStatusCode Başarısız çağrıda sağlayıcının HTTP durumu
      * @param duration Süre
@@ -149,14 +150,27 @@ public class AiUsageStore {
     }
 
     /**
-     * Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil; iki API birlikte. Sohbet (Ask) sayılmaz, onun sınırı v1'de ayrıdır.
+     * Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil; iki API birlikte. Sohbet (Ask) sayılmaz, onun sınırı ayrıdır (askCallsToday).
      *
      * @return Çağrı sayısı
      */
     public int callsToday() {
+        return callsToday("purpose <> 'Ask'");
+    }
+
+    /**
+     * Bugün (İstanbul takvimi) sohbet için yapılan AI çağrısı sayısı, başarısızlar dahil; iki API birlikte.
+     *
+     * @return Çağrı sayısı
+     */
+    public int askCallsToday() {
+        return callsToday("purpose = 'Ask'");
+    }
+
+    private int callsToday(String purposeFilter) {
         OffsetDateTime startOfDay = LocalDate.now(clock.withZone(ISTANBUL)).atStartOfDay(ISTANBUL).toOffsetDateTime();
 
-        return jdbc.sql("select count(*) from matchforecast.ai_usages where created_at >= :startOfDay and purpose <> 'Ask'")
+        return jdbc.sql("select count(*) from matchforecast.ai_usages where created_at >= :startOfDay and " + purposeFilter)
             .param("startOfDay", startOfDay)
             .query(Long.class)
             .single()

@@ -15,8 +15,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param favoriteNotifications Favori maç bildirimleri (JobsV2__FavoriteNotifications)
  * @param transfermarktImport Transfermarkt eşleştirmesini içe aktarma (JobsV2__TransfermarktImport)
  * @param absenceResearch Eksik oyuncu araştırması: Google aramalı Gemini çağrısı (JobsV2__AbsenceResearch); kapalıyken yalnızca v1'in hazır raporu okunur
+ * @param fixtureCalendar Haftalık fikstür dosyasını yenileme (JobsV2__FixtureCalendar)
  */
 @ConfigurationProperties("matchforecast.jobs.tasks")
 public record JobsProperties(boolean resultSettlement, boolean cleanup, boolean healthMonitor, boolean preMatch, boolean halfTime,
-                             boolean favoriteNotifications, boolean transfermarktImport, boolean absenceResearch) {
+                             boolean favoriteNotifications, boolean transfermarktImport, boolean absenceResearch,
+                             boolean fixtureCalendar) {
 }

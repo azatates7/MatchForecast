@@ -51,7 +51,7 @@ public class AccountDeletion {
         boolean exists = jdbc.sql("select count(*) from matchforecast.users where id = :id and not is_deleted").param("id", userId)
             .query(Long.class).single() > 0;
         if (!exists) {
-            return Lang.t("Hesap bulunamadı.", "Account not found.");
+            return Lang.t("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden.");
         }
 
         boolean guest = jdbc.sql("""

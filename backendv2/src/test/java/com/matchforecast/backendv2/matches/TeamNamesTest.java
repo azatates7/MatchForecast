@@ -16,4 +16,10 @@ class TeamNamesTest {
         assertThat(TeamNames.fix("Galatasaray")).isEqualTo("Galatasaray");
         assertThat(TeamNames.fix(null)).isNull();
     }
+
+    @Test
+    void variantsIncludeTheOldSpelling() {
+        assertThat(TeamNames.variants("Muş Spor Kulübü")).containsExactly("Muş Spor Kulübü", "Muş Sport Klübü");
+        assertThat(TeamNames.variants("Galatasaray")).containsExactly("Galatasaray");
+    }
 }

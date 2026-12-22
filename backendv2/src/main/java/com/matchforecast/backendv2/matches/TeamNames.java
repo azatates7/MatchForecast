@@ -3,6 +3,7 @@ package com.matchforecast.backendv2.matches;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * API-Football'un yanlış yazdığı kulüp adları ve doğruları; v1'deki TeamNames ile aynı liste.
@@ -42,6 +43,16 @@ public final class TeamNames {
         }
 
         return result;
+    }
+
+    /**
+     * Kulübün veritabanında geçebilecek adları: doğru ad ve eski kayıtlardaki yanlış yazımı.
+     *
+     * @param name Kulüp adı
+     * @return Aynı kulübün adları
+     */
+    public static List<String> variants(String name) {
+        return Stream.concat(Stream.of(name), CORRECTIONS.stream().filter(correction -> correction.right().equals(name)).map(Correction::wrong)).toList();
     }
 
     // ASCII dışındaki harfler JSON kaçışıyla .

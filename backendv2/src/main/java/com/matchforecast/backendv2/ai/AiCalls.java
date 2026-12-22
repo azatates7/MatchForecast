@@ -39,10 +39,10 @@ public class AiCalls {
      * Günlük sınırı kontrol eder, modeli çağırır ve kullanımı kaydeder.
      *
      * @param fixtureId Maç numarası (kayıt için)
-     * @param purpose Forecast / Absences / SecondHalf
+     * @param purpose Forecast / Absences / SecondHalf / Ask
      * @param systemPrompt Sistem istemi
      * @param userPrompt Kullanıcı istemi
-     * @param skipDailyLimit Admin'in "Yeniden analiz et"i gibi sınırdan etkilenmeyen çağrılar için true
+     * @param skipDailyLimit Admin'in "Yeniden analiz et"i ve kendi sınırı olan sohbet gibi sınırdan etkilenmeyen çağrılar için true
      * @return Cevap
      */
     public AiCompletion complete(int fixtureId, String purpose, String systemPrompt, String userPrompt, boolean skipDailyLimit) {

@@ -244,7 +244,8 @@ public class PhoneVerificationService {
             .query(Long.class)
             .single() > 0;
         if (registered) {
-            return new StartResult(null, Lang.t("Bu numara zaten kayıtlı ve doğrulanmış.", "This number is already registered and verified."),
+            return new StartResult(null, Lang.t("Bu numara zaten kayıtlı ve doğrulanmış.", "This number is already registered and verified.",
+                "Diese Nummer ist bereits registriert und bestätigt."),
                 HttpStatus.CONFLICT);
         }
 
@@ -256,14 +257,15 @@ public class PhoneVerificationService {
         String code = newCode();
         CodeSent sent = save(userId, CHANGE, hash, hint(e164), code);
         try {
-            sms.send(e164, message(code, Lang.isEnglish()));
+            sms.send(e164, message(code));
         } catch (RuntimeException ex) {
             LOG.error("Phone verification SMS could not be sent. UserId: " + userId, ex);
             // Gönderilmeyen kodun satırı kalmasın.
             delete(userId, CHANGE);
 
             return new StartResult(null, Lang.t("SMS gönderilemedi; numarayı kontrol edip biraz sonra tekrar deneyin.",
-                "The SMS could not be sent; check the number and try again later."), HttpStatus.BAD_REQUEST);
+                "The SMS could not be sent; check the number and try again later.",
+                "Die SMS konnte nicht gesendet werden; prüfe die Nummer und versuche es später erneut."), HttpStatus.BAD_REQUEST);
         }
 
         return new StartResult(sent, null, HttpStatus.ACCEPTED);
@@ -333,7 +335,7 @@ public class PhoneVerificationService {
         String code = newCode();
         CodeSent sent = save(userId, RECOVERY, hash, hint, code);
         // Dil isteğin dilidir; arka plan iş parçacığında istek yok, burada hesaplanır.
-        String message = message(code, Lang.isEnglish());
+        String message = message(code);
         CompletableFuture.runAsync(() -> {
             try {
                 sms.send(e164, message);
@@ -448,7 +450,8 @@ public class PhoneVerificationService {
         if (attempts >= MAX_ATTEMPTS) {
             delete(pending.userId(), purpose);
 
-            return Lang.t("Çok fazla hatalı deneme. Yeni kod isteyin.", "Too many wrong attempts. Request a new code.");
+            return Lang.t("Çok fazla hatalı deneme. Yeni kod isteyin.", "Too many wrong attempts. Request a new code.",
+                "Zu viele Fehlversuche. Fordere einen neuen Code an.");
         }
 
         jdbc.sql("update matchforecast.phone_verifications set attempts = :attempts where user_id = :userId and purpose = :purpose")
@@ -457,7 +460,8 @@ public class PhoneVerificationService {
             .param("purpose", purpose)
             .update();
 
-        return Lang.t("Kod hatalı. Kalan deneme: " + (MAX_ATTEMPTS - attempts) + ".", "Wrong code. Attempts left: " + (MAX_ATTEMPTS - attempts) + ".");
+        return Lang.t("Kod hatalı. Kalan deneme: " + (MAX_ATTEMPTS - attempts) + ".", "Wrong code. Attempts left: " + (MAX_ATTEMPTS - attempts) + ".",
+            "Falscher Code. Verbleibende Versuche: " + (MAX_ATTEMPTS - attempts) + ".");
     }
 
     private Optional<Pending> pending(int userId, String purpose) {
@@ -510,10 +514,10 @@ public class PhoneVerificationService {
     /**
      * SMS metni; kod başta (telefonların otomatik kod okuması kolay yakalasın).
      */
-    private String message(String code, boolean english) {
-        return english
-            ? code + " is your Match Forecast verification code. It is valid for " + codeMinutes + " minutes. Do not share it."
-            : code + " Maç Analiz doğrulama kodun. " + codeMinutes + " dakika geçerli. Kimseyle paylaşma.";
+    private String message(String code) {
+        return Lang.t(code + " Maç Analiz doğrulama kodun. " + codeMinutes + " dakika geçerli. Kimseyle paylaşma.",
+            code + " is your Match Forecast verification code. It is valid for " + codeMinutes + " minutes. Do not share it.",
+            code + " ist dein Spielanalyse-Code. Er gilt " + codeMinutes + " Minuten. Teile ihn mit niemandem.");
     }
 
     /**
@@ -521,14 +525,17 @@ public class PhoneVerificationService {
      */
     public static String invalidPhoneMessage() {
         return Lang.t("Geçerli bir cep telefonu girin: ülke kodunu seçip numarayı yazın (ör. +90 532 123 45 67, +44 7700 900123).",
-            "Enter a valid mobile number: choose the country code and type the number (e.g. +90 532 123 45 67, +44 7700 900123).");
+            "Enter a valid mobile number: choose the country code and type the number (e.g. +90 532 123 45 67, +44 7700 900123).",
+            "Gib eine gültige Handynummer ein: Wähle die Landesvorwahl und tippe die Nummer (z. B. +49 1512 3456789).");
     }
 
     private static String expiredMessage() {
-        return Lang.t("Kodun süresi doldu ya da kod istenmedi. Yeni kod isteyin.", "The code has expired or was not requested. Request a new code.");
+        return Lang.t("Kodun süresi doldu ya da kod istenmedi. Yeni kod isteyin.", "The code has expired or was not requested. Request a new code.",
+            "Der Code ist abgelaufen oder wurde nicht angefordert. Fordere einen neuen Code an.");
     }
 
     private static String waitMessage(int seconds) {
-        return Lang.t("Yeni kod için " + seconds + " sn bekleyin.", "Wait " + seconds + " s before requesting a new code.");
+        return Lang.t("Yeni kod için " + seconds + " sn bekleyin.", "Wait " + seconds + " s before requesting a new code.",
+            "Warte " + seconds + " Sek., bevor du einen neuen Code anforderst.");
     }
 }

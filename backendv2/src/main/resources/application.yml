@@ -30,7 +30,7 @@ spring:
     publisher-confirm-type: simple # Gönderim broker onayına kadar bekler (v1 publisher confirm).
     listener:
       simple:
-        auto-startup: ${RabbitMq__Enabled:false} # Kapalıyken tüketici başlamaz, tahminler doğrudan DB'ye yazılır.
+        auto-startup: ${RabbitMq__Enabled:false} # Tüketicinin kendi koşulu ForecastPersistenceListener'da (listener-enabled).
         prefetch: ${RabbitMq__Prefetch:10}
         default-requeue-rejected: false
   jpa:
@@ -60,7 +60,9 @@ management:
 matchforecast:
   rabbitmq:
     enabled: ${RabbitMq__Enabled:false}
-    # V1 ile aynı kuyruklar: iki uygulama aynı kuyruğu birlikte tüketir, DLQ'yu v1'in yönetim paneli gösterir.
+    # Kuyruktaki tahminleri veritabanına v2 de yazsın mı ? Kapalıyken v2 yalnızca kuyruğa yazar, kaydı v1'in tüketicisi yapar.
+    listener-enabled: ${JobsV2__ForecastListener:false}
+    # V1 ile aynı kuyruklar: dinleyici açıkken iki uygulama aynı kuyruğu birlikte tüketir, DLQ'yu v1'in yönetim paneli gösterir.
     queue: ${RabbitMq__Queue:matchforecast.forecast.generated}
     dlq-queue: ${RabbitMq__DlqQueue:matchforecast.forecast.generated.dlq}
   jwt:
@@ -134,6 +136,19 @@ matchforecast:
     # Maç öncesi yenileme (JobsV2__PreMatch ile birlikte açık olmalı) ve aynı anda yenilenen maç sayısı.
     pre-match-refresh: ${Forecast__PreMatchRefresh:true}
     pre-match-parallelism: ${Forecast__PreMatchParallelism:2}
+  ask:
+    # "Bana Sor" sohbeti. Günlük AI çağrı sınırı Ai__DailyCallLimit'ten ayrıdır ve v1 ile birlikte sayılır (0 = sınırsız).
+    enabled: ${Ask__Enabled:true}
+    daily-call-limit: ${Ask__DailyCallLimit:300}
+    cache-minutes: ${Ask__CacheMinutes:30}
+  fixture-calendar:
+    # Haftalık fikstür dosyası; v1 ile aynı dosya gösterilebilir. V2'nin yenilemesi için JobsV2__FixtureCalendar da açılmalı.
+    enabled: ${FixtureCalendar__Enabled:true}
+    path: ${FixtureCalendar__Path:storage/fixtures.json}
+    days-ahead: ${FixtureCalendar__DaysAhead:37}
+    refresh-days: ${FixtureCalendar__RefreshDays:7}
+    min-remaining-quota: ${FixtureCalendar__MinRemainingQuota:100}
+    delay-ms: ${FixtureCalendar__DelayMs:1000}
   absences:
     # V1'deki Absences:* değerleri. Aramayı v2'nin yapması için ayrıca JobsV2__AbsenceResearch açılmalı.
     enabled: ${Absences__Enabled:false}
@@ -170,6 +185,9 @@ matchforecast:
     # AI çağırabilen uçlar (tahmin): kullanıcı başına pencere içindeki en fazla istek (v1 ile ortak sayaç).
     ai-permit-limit: ${RateLimiting__AiPermitLimit:30}
     ai-window-minutes: ${RateLimiting__AiWindowMinutes:10}
+    # "Bana Sor": kullanıcı başına pencere içindeki en fazla soru (v1 ile ortak sayaç).
+    ask-permit-limit: ${RateLimiting__AskPermitLimit:15}
+    ask-window-minutes: ${RateLimiting__AskWindowMinutes:10}
     # V1'in Redis öneki; sayaç anahtarı v1 ile ortak olsun diye aynı olmalı.
     redis-instance-name: ${Redis__InstanceName:MatchForecast:}
   auth:
@@ -206,6 +224,8 @@ matchforecast:
       transfermarkt-import: ${JobsV2__TransfermarktImport:false}
       # Eksik oyuncu araştırması (ücretli Google araması); kapalıyken v1'in Redis'teki hazır raporu okunur.
       absence-research: ${JobsV2__AbsenceResearch:false}
+      # Haftalık fikstür dosyasını yenileme (AI'sız, günde en çok ~36 API-Football isteği).
+      fixture-calendar: ${JobsV2__FixtureCalendar:false}
     daily-forecast:
       # Saatler ve kapsam v1'le aynı ayarlardan (app_settings'teki DailyForecast:*): İstanbul saati.
       times: ${DailyForecast__Times:}

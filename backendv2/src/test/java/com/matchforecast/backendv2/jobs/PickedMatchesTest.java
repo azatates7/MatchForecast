@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 
+import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchSummary;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +33,7 @@ class PickedMatchesTest {
 
     @Test
     void savedPickIsFilteredAndCompleted() {
-        PickedMatches.Picked picked = PickedMatches.pick(List.of(3, 4, 99), MATCHES, DAY, Set.of(645), false, false);
+        PickedMatches.Picked picked = PickedMatches.pick(List.of(3, 4, 99), MATCHES, DAY, Set.of(645), false, GuestLeague.HOME);
 
         // 1: dünden süren popüler lig maçı başa; 4: artık uygun değil; 99: listede yok (bitmiş), kalır; 6 ve 5: kontenjansız, saat sırasıyla sona.
         assertThat(picked.ids()).containsExactly(1, 3, 99, 6, 5);
@@ -43,7 +44,7 @@ class PickedMatchesTest {
     void guestSeesOnlyItsLeague() {
         List<MatchSummary> today = MATCHES.subList(2, 6);
 
-        PickedMatches.Picked picked = PickedMatches.pick(List.of(3, 99), today, DAY, Set.of(645), true, false);
+        PickedMatches.Picked picked = PickedMatches.pick(List.of(3, 99), today, DAY, Set.of(645), true, GuestLeague.HOME);
 
         assertThat(picked.ids()).containsExactly(5);
     }

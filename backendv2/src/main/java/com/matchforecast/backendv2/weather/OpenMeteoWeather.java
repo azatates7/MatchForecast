@@ -98,7 +98,7 @@ public class OpenMeteoWeather {
         }
 
         try {
-            String key = "weather:" + match.id() + ":" + kickoff.format(KEY_HOUR);
+            String key = cacheKey(match);
             Optional<MatchWeather> cached = cache.get(key, MatchWeather.class);
             if (cached.isPresent()) {
                 return cached.get();
@@ -116,6 +116,19 @@ public class OpenMeteoWeather {
 
             return null;
         }
+    }
+
+    /**
+     * Maçın hava durumunu önbellekten siler ("Yeniden analiz et").
+     *
+     * @param match Maç
+     */
+    public void evict(MatchSummary match) {
+        cache.delete(cacheKey(match));
+    }
+
+    private static String cacheKey(MatchSummary match) {
+        return "weather:" + match.id() + ":" + match.kickoff().withOffsetSameInstant(ZoneOffset.UTC).format(KEY_HOUR);
     }
 
     private ForecastResponse request(GeoPoint point, String hour) {

@@ -3,6 +3,7 @@ import type {
   TeamForm, TeamLineup, LineupPlayer, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
 } from './types'
 import type { MessageKey } from './i18n/messages'
+import { apiUrl } from './apiBase'
 
 /*
  * Lig / turnuva adı ekrandaki dilde. Adlar API'den tek dilde gelir; yalnızca Türkiye Kupası çevrilir ("Turkish Cup", "Türkischer Pokal"), diğer adlar olduğu gibi kalır.
@@ -770,7 +771,7 @@ export function periodSummaries(f: ForecastResult): PeriodSummary[] {
 export function transfermarktUrl(kind: 'player' | 'team' | 'coach', apiId: number | null | undefined, name: string, locale: string): string {
   const lang = locale.startsWith('en') ? 'en' : 'tr'
   if (apiId || kind !== 'player')
-    return `/api/links/transfermarkt/${kind}/${apiId ?? 0}?name=${encodeURIComponent(name)}&lang=${lang}`
+    return apiUrl(`/api/links/transfermarkt/${kind}/${apiId ?? 0}?name=${encodeURIComponent(name)}&lang=${lang}`)
 
   const host = lang === 'en' ? 'www.transfermarkt.com' : 'www.transfermarkt.com.tr'
 

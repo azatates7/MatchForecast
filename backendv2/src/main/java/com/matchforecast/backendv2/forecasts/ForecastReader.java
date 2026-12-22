@@ -65,21 +65,31 @@ public class ForecastReader {
      * @return Hazır olanların numaraları
      */
     public List<Integer> analyzedIds(List<MatchSummary> matches) {
-        if (matches.isEmpty()) {
+        return cachedIds(matches.stream().map(MatchSummary::id).toList());
+    }
+
+    /**
+     * Tahmini v1'in önbelleğinde olan maçlar; analyzedIds ile aynı kontrol, maç bilgisi olmadan.
+     *
+     * @param fixtureIds Maç numaraları
+     * @return Önbellekte olanların numaraları
+     */
+    public List<Integer> cachedIds(List<Integer> fixtureIds) {
+        if (fixtureIds.isEmpty()) {
             return List.of();
         }
 
         try {
             List<Object> exists = redis.executePipelined((RedisCallback<Object>) connection -> {
-                existsAll(connection, matches);
+                existsAll(connection, fixtureIds);
 
                 return null;
             });
 
             List<Integer> ids = new ArrayList<>();
-            for (int i = 0; i < matches.size() && i < exists.size(); i++) {
+            for (int i = 0; i < fixtureIds.size() && i < exists.size(); i++) {
                 if (Boolean.TRUE.equals(exists.get(i))) {
-                    ids.add(matches.get(i).id());
+                    ids.add(fixtureIds.get(i));
                 }
             }
 
@@ -277,11 +287,11 @@ public class ForecastReader {
      * Her maç için EXISTS komutunu pipeline'a ekler.
      *
      * @param connection Redis bağlantısı
-     * @param matches Maçlar
+     * @param fixtureIds Maç numaraları
      */
-    private void existsAll(RedisConnection connection, List<MatchSummary> matches) {
-        for (MatchSummary match : matches) {
-            connection.keyCommands().exists((v1ForecastKeyPrefix + match.id()).getBytes(StandardCharsets.UTF_8));
+    private void existsAll(RedisConnection connection, List<Integer> fixtureIds) {
+        for (Integer fixtureId : fixtureIds) {
+            connection.keyCommands().exists((v1ForecastKeyPrefix + fixtureId).getBytes(StandardCharsets.UTF_8));
         }
     }
 }

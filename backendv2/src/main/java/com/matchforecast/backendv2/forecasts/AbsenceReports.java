@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import com.matchforecast.backendv2.config.AbsencesProperties;
 import com.matchforecast.backendv2.forecasts.absences.AbsenceResearcher;
@@ -118,6 +119,24 @@ public class AbsenceReports {
         write(key, report, ttl);
 
         return report;
+    }
+
+    /**
+     * Maçın raporlarını siler ("Yeniden analiz et" eksikleri yeniden arasın).
+     * V2'de araştırma kapalıysa silinmez: yenisi aranamaz, v1'in hazır raporu kaybolurdu.
+     *
+     * @param fixtureId Maç numarası
+     */
+    public void evict(int fixtureId) {
+        if (!options.enabled() || !researcher.isEnabled()) {
+            return;
+        }
+
+        try {
+            redis.delete(List.of(keyPrefix + fixtureId, keyPrefix + "pre:" + fixtureId));
+        } catch (RuntimeException ex) {
+            LOG.warn("Absence reports for fixture " + fixtureId + " could not be deleted: " + ex.getMessage());
+        }
     }
 
     /**

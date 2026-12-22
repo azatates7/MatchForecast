@@ -42,7 +42,7 @@ stages:
       workingDirectory: frontend-angular
       displayName: Angular derleme + birim testleri
 
-  # V2 (Java): derleme ve testler Docker imajı içinde çalışır, bu yüzden ajana JDK kurmak gerekmez. Canlıya alma henüz yok (docker-compose.prod.yml'e ayrı PR'da eklenecek).
+  # V2 (Java): derleme ve testler Docker imajı içinde çalışır, bu yüzden ajana JDK kurmak gerekmez. Canlı imajı Deploy adımı docker-compose.prod.yml'deki api-v2 servisiyle derler; ajan aynı sunucuda olduğu için katmanlar önbellekten gelir.
   - job: BackendV2
     steps:
     - script: docker build --pull -t matchforecast-v2:ci backendv2

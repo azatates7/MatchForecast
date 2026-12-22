@@ -93,6 +93,16 @@ class AbsenceReportsTest {
     }
 
     @Test
+    void evictKeepsV1ReportsWhenResearchIsOff() {
+        reports(true).evict(77);
+        verifyNoInteractions(redis);
+
+        when(researcher.isEnabled()).thenReturn(true);
+        reports(true).evict(77);
+        verify(redis).delete(List.of("MatchForecast:absences:v1:77", "MatchForecast:absences:v1:pre:77"));
+    }
+
+    @Test
     void fallsBackToPreliminaryReport() {
         when(redis.opsForValue()).thenReturn(values);
         when(values.get("MatchForecast:absences:v1:pre:77")).thenReturn(V1_JSON.replace("\"Ready\"", "\"Preliminary\""));

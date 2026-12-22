@@ -73,6 +73,8 @@ public class SecurityConfig {
                     "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify", "/api/v2/auth/2fa",
                     "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google", "/api/v2/auth/phone-recovery",
                     "/api/v2/auth/phone-recovery/verify").permitAll()
+                // Şifre önerisi: kayıt ekranında token yok, hiçbir veriye erişmez (PasswordController).
+                .requestMatchers("/api/v2/password").permitAll()
                 // Paylaşım önizlemesi: bağlantı önizleme botları giriş yapmaz (ShareController).
                 .requestMatchers("/api/v2/share/*").permitAll()
                 // Transfermarkt yönlendirmesi: tarayıcı yeni sekmede açar, token gönderemez (LinksController).

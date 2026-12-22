@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import com.matchforecast.backendv2.matches.MatchAccess;
+import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchSummary;
 
@@ -39,17 +39,18 @@ public final class PickedMatches {
      * @param day Gün (İstanbul)
      * @param popularTeams Popüler takımlar
      * @param guest Misafir mi
-     * @param abroad Misafir Türkiye dışından mı
+     * @param guestLeague Misafirin ligi (üyede kullanılmaz)
      * @return Seçim
      */
-    public static Picked pick(List<Integer> saved, List<MatchSummary> matches, LocalDate day, Set<Integer> popularTeams, boolean guest, boolean abroad) {
+    public static Picked pick(List<Integer> saved, List<MatchSummary> matches, LocalDate day, Set<Integer> popularTeams, boolean guest,
+                              GuestLeague guestLeague) {
         Map<Integer, MatchSummary> byId = matches.stream().collect(Collectors.toMap(MatchSummary::id, Function.identity(), (a, b) -> a));
         LinkedHashSet<Integer> eligible = new LinkedHashSet<>();
         for (Integer id : saved) {
             MatchSummary match = byId.get(id);
             boolean keep = match == null
                 ? !guest
-                : DailyForecastTargets.isEligible(match, popularTeams) && (!guest || MatchAccess.isGuestLeague(match, abroad));
+                : DailyForecastTargets.isEligible(match, popularTeams) && (!guest || guestLeague.contains(match));
             if (keep) {
                 eligible.add(id);
             }
@@ -67,7 +68,7 @@ public final class PickedMatches {
         matches.stream()
             .filter(match -> localDate(match).equals(day) && DailyForecastTargets.isDomestic(match, popularTeams))
             .sorted(Comparator.comparing(MatchSummary::kickoff))
-            .filter(match -> (!guest || MatchAccess.isGuestLeague(match, abroad)) && !ordered.contains(match.id()))
+            .filter(match -> (!guest || guestLeague.contains(match)) && !ordered.contains(match.id()))
             .forEach(match -> ordered.add(match.id()));
 
         Set<Integer> popular = ordered.stream()

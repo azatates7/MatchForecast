@@ -29,6 +29,7 @@ import com.matchforecast.backendv2.jobs.PickedMatches;
 import com.matchforecast.backendv2.jobs.PopularLeagues;
 import com.matchforecast.backendv2.matches.ApiFootballException;
 import com.matchforecast.backendv2.matches.Coaches;
+import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchData;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
@@ -71,6 +72,7 @@ public class MatchesController {
     private static final Duration LINEUP_COACH_LEAD = Duration.ofMinutes(90);
     // Toplu uçlar en fazla bu kadar maç işler: popüler tahminlerde her maç ayrı bir AI çağrısı olabilir.
     private static final int MAX_POPULAR_COUNT = 10;
+    private static final String FORECAST_REFRESH_PERMISSION = "forecast.refresh";
     private static final String FORECAST_UNLIMITED_PERMISSION = "forecast.unlimited";
 
     private final MatchProvider matches;
@@ -221,7 +223,7 @@ public class MatchesController {
         LocalDate today = matches.today();
         if (MatchAccess.isGuest(jwt)) {
             return ResponseEntity.ok(MatchAccess.filterForGuest(popularMatches(today, clampCount(count)),
-                MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader())));
+                MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader())));
         }
 
         LocalDate day = parseDate(date, today);
@@ -255,7 +257,8 @@ public class MatchesController {
                 .header("Retry-After", String.valueOf(retryAfter.getAsLong()))
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
                     "Çok fazla istek gönderildi. " + retryAfter.getAsLong() + " saniye sonra tekrar deneyin.",
-                    "Too many requests. Please try again in " + retryAfter.getAsLong() + " seconds.")));
+                    "Too many requests. Please try again in " + retryAfter.getAsLong() + " seconds.",
+                    "Zu viele Anfragen. Versuche es in " + retryAfter.getAsLong() + " Sekunden erneut.")));
         }
 
         LocalDate today = matches.today();
@@ -324,7 +327,7 @@ public class MatchesController {
             return new PickedMatches.Picked(saved, Set.of());
         }
 
-        return PickedMatches.pick(saved, list, day, runs.popularTeams(), guest, MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader()));
+        return PickedMatches.pick(saved, list, day, runs.popularTeams(), guest, MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader()));
     }
 
     private static int clampCount(Integer count) {
@@ -343,8 +346,8 @@ public class MatchesController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getMatch(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
         MatchSummary match = matches.getMatch(id).orElse(null);
-        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
-        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+        GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, guestLeague, matches.today()))) {
             return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
         }
 
@@ -546,8 +549,8 @@ public class MatchesController {
      */
     private MatchSummary visibleMatch(int id, Jwt jwt, HttpServletRequest request) {
         MatchSummary match = matches.getMatch(id).orElse(null);
-        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
-        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+        GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, guestLeague, matches.today()))) {
             return null;
         }
 
@@ -599,8 +602,8 @@ public class MatchesController {
     @GetMapping("/{id}/settlement")
     public ResponseEntity<?> getSettlement(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
         MatchSummary match = matches.getMatch(id).orElse(null);
-        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
-        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+        GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, guestLeague, matches.today()))) {
             return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
         }
 
@@ -626,15 +629,16 @@ public class MatchesController {
      * - Günlük maç sınırı: bugün açılmış maç tekrar açılabilir; tahmini önbellekte olan (v1'de ya da v2'de yeni üretilmiş) açık maç ve kapalı maç sayılmaz. Hak yalnızca tahmin başarıyla dönünce düşer.
      * - Hazır tahmin varsa o döner (AI çağrılmaz); yoksa üretilir. Yanıt görüntüleyenin yetkisine göre filtrelenir.
      * - Okunurken güncel bilgiler eklenir (ForecastLiveDetails): skor, sonradan açıklanan 11, form, yayıncı, maç öncesi yenileme zamanı.
-     * V1'deki "Yeniden analiz et" (refresh) henüz yok.
+     * - refresh=true ("Yeniden analiz et", forecast.refresh yetkisi): hazır tahmin ve önbellekteki girdiler kullanılmaz, günlük hakka her zaman sayılır. Yetkisi olmayanda yok sayılır.
      *
      * @param id Maç numarası
+     * @param refresh Yeniden analiz et
      * @param jwt Doğrulanmış token
      * @param request İstek
      * @return Tahmin, 404, 409, 429 veya 502 / 503
      */
     @GetMapping("/{id}/forecast")
-    public ResponseEntity<?> getForecast(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+    public ResponseEntity<?> getForecast(@PathVariable int id, @RequestParam(defaultValue = "false") boolean refresh, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
         OptionalLong retryAfter = aiRateLimit.check(jwt, request);
         if (retryAfter.isPresent()) {
             long seconds = retryAfter.getAsLong();
@@ -643,16 +647,18 @@ public class MatchesController {
                 .header("Retry-After", String.valueOf(seconds))
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
                     "Çok fazla istek gönderildi. " + seconds + " saniye sonra tekrar deneyin.",
-                    "Too many requests. Please try again in " + seconds + " seconds.")));
+                    "Too many requests. Please try again in " + seconds + " seconds.",
+                    "Zu viele Anfragen. Versuche es in " + seconds + " Sekunden erneut.")));
         }
 
         MatchSummary match = matches.getMatch(id).orElse(null);
-        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
-        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, abroad, matches.today()))) {
+        GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+        if (match == null || (MatchAccess.isGuest(jwt) && !MatchAccess.isGuestAllowedToday(match, guestLeague, matches.today()))) {
             return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
         }
 
-        boolean counted = countsTowardsDailyLimit(match, jwt);
+        boolean reanalyze = refresh && V1JwtClaims.hasPermission(jwt, FORECAST_REFRESH_PERMISSION);
+        boolean counted = reanalyze ? !dailyLimit.isExempt(jwt) : countsTowardsDailyLimit(match, jwt);
         if (counted && !dailyLimit.canOpen(jwt, id)) {
             int limit = dailyLimit.limit();
 
@@ -661,7 +667,7 @@ public class MatchesController {
                 "You have used all your daily analyses (" + limit + "/" + limit + "). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
         }
 
-        Map<String, Object> result = forecastService.forecast(match, initiator(jwt));
+        Map<String, Object> result = reanalyze ? forecastService.reanalyze(match, initiator(jwt)) : forecastService.forecast(match, initiator(jwt));
         if (counted) {
             dailyLimit.record(jwt, id);
         }
@@ -691,7 +697,8 @@ public class MatchesController {
                 .header("Retry-After", String.valueOf(seconds))
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, Lang.t(request,
                     "Çok fazla istek gönderildi. " + seconds + " saniye sonra tekrar deneyin.",
-                    "Too many requests. Please try again in " + seconds + " seconds.")));
+                    "Too many requests. Please try again in " + seconds + " seconds.",
+                    "Zu viele Anfragen. Versuche es in " + seconds + " Sekunden erneut.")));
         }
 
         if (!viewer.canSeeSecondHalf(jwt)) {
@@ -704,8 +711,8 @@ public class MatchesController {
 
         if (MatchAccess.isGuest(jwt)) {
             MatchSummary match = matches.getMatch(id).orElse(null);
-            boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
-            if (match == null || !MatchAccess.isGuestAllowedToday(match, abroad, matches.today())) {
+            GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+            if (match == null || !MatchAccess.isGuestAllowedToday(match, guestLeague, matches.today())) {
                 return problem(HttpStatus.NOT_FOUND, Lang.t("Maç bulunamadı.", "Match not found."));
             }
         }
@@ -762,7 +769,7 @@ public class MatchesController {
     private List<MatchSummary> visibleMatches(String date, Jwt jwt, HttpServletRequest request) {
         LocalDate today = matches.today();
         if (MatchAccess.isGuest(jwt)) {
-            return MatchAccess.filterForGuest(matches.getMatches(today), MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader()));
+            return MatchAccess.filterForGuest(matches.getMatches(today), MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader()));
         }
 
         LocalDate day = parseDate(date, today);

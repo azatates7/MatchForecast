@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -267,6 +268,30 @@ public class ApiFootballClient {
      */
     public MatchDataParsers.OddsResponse odds(int fixtureId) {
         return get(MatchDataParsers.OddsResponse.class, "/odds?fixture={id}", String.valueOf(fixtureId));
+    }
+
+    /**
+     * Günün kalan istek hakkı (v1 ve v2'nin ortak kaydından); kota UTC gece yarısı yenilendiği için başka günün kaydı sayılmaz.
+     *
+     * @param utcDay UTC'ye göre bugün
+     * @return Kalan istek; bugün kayıt yoksa ya da okunamazsa null
+     */
+    public Integer remainingQuota(LocalDate utcDay) {
+        try {
+            String text = redis.opsForValue().get(quotaKey);
+            if (text == null) {
+                return null;
+            }
+
+            Map<?, ?> quota = json.readValue(text, Map.class);
+            LocalDate updated = OffsetDateTime.parse(String.valueOf(quota.get("UpdatedAt"))).withOffsetSameInstant(ZoneOffset.UTC).toLocalDate();
+
+            return updated.equals(utcDay) ? Integer.valueOf(((Number) quota.get("Remaining")).intValue()) : null;
+        } catch (RuntimeException ex) {
+            LOG.warn("API-Football quota could not be read: " + ex.getMessage());
+
+            return null;
+        }
     }
 
     /**

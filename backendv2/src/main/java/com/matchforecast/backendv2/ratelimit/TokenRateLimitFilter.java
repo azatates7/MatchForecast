@@ -83,7 +83,7 @@ public class TokenRateLimitFilter extends OncePerRequestFilter {
         long seconds = Math.max(1, (count.remaining().toMillis() + 999) / 1000);
         String detail = Lang.t(request,
             "Çok fazla istek gönderildi. " + seconds + " saniye sonra tekrar deneyin.",
-            "Too many requests. Please try again in " + seconds + " seconds.");
+            "Too many requests. Please try again in " + seconds + " seconds.", "Zu viele Anfragen. Versuche es in " + seconds + " Sekunden erneut.");
 
         // V1'deki gibi ProblemDetails biçimi: frontend hata metnini "detail" alanından okur.
         Map<String, Object> problem = new LinkedHashMap<>();

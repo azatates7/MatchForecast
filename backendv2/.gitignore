@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Haftalık fikstür dosyası (çalışınca oluşur) ###
+/storage/

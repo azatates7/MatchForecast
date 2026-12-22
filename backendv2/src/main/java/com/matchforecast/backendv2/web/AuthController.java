@@ -81,22 +81,22 @@ public class AuthController {
         GoogleIdTokenValidator.GoogleUser user = request.idToken() == null || request.idToken().length() > 4096 ? null : googleTokens.validate(request.idToken());
         LoginOutcome outcome = user == null ? LoginOutcome.failed() : googleLogin.login(user);
 
-        return toResult(outcome, Lang.t("Google ile giriş yapılamadı.", "Google sign-in failed."));
+        return toResult(outcome, Lang.t("Google ile giriş yapılamadı.", "Google sign-in failed.", "Die Anmeldung mit Google ist fehlgeschlagen."));
     }
 
     /**
      * Giriş ekranı ayarları; v1'deki GET /api/auth/config ile aynı gövde.
-     * Türkiye dışından gelen istekte abroad true ve misafir ligi Premier League'dir (MatchAccess.isAbroad).
+     * Varsayılan dil ve misafir ligi isteğin geldiği ülkeye göredir (MatchAccess.defaultLang, guestLeague).
      *
      * @param request İstek (ülke başlığı)
-     * @return googleClientId, guestLoginEnabled, abroad, guestLeague
+     * @return googleClientId, guestLoginEnabled, defaultLang, guestLeague
      */
     @GetMapping("/config")
     public AuthConfigResponse config(HttpServletRequest request) {
-        boolean abroad = MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader());
+        boolean trusted = rateLimit.trustCloudflareHeader();
 
         return new AuthConfigResponse(googleClientId == null || googleClientId.isBlank() ? null : googleClientId, auth.isGuestLoginEnabled(),
-            abroad, MatchAccess.leagueKey(abroad));
+            MatchAccess.defaultLang(request, trusted), MatchAccess.guestLeague(request, trusted).key());
     }
 
     /**
@@ -108,7 +108,8 @@ public class AuthController {
     public ResponseEntity<?> guest() {
         return auth.guestLogin()
             .<ResponseEntity<?>>map(ResponseEntity::ok)
-            .orElseGet(() -> problem(HttpStatus.NOT_FOUND, Lang.t("Misafir girişi şu an kapalı.", "Guest sign-in is currently disabled.")));
+            .orElseGet(() -> problem(HttpStatus.NOT_FOUND, Lang.t("Misafir girişi şu an kapalı.", "Guest sign-in is currently disabled.",
+                "Die Gastanmeldung ist derzeit deaktiviert.")));
     }
 
     /**
@@ -163,7 +164,8 @@ public class AuthController {
     static String registerError(RegisterRequest request) {
         if (request.userName() == null || !USER_NAME.matcher(request.userName().strip()).matches()) {
             return Lang.t("Kullanıcı adı 3-50 karakter olmalı; yalnızca harf, rakam, nokta, alt çizgi ve tire içerebilir.",
-                "The user name must be 3-50 characters and may contain only letters, digits, dots, underscores and hyphens.");
+                "The user name must be 3-50 characters and may contain only letters, digits, dots, underscores and hyphens.",
+                "Der Benutzername muss 3-50 Zeichen lang sein und darf nur Buchstaben, Ziffern, '.', '_' und '-' enthalten.");
         }
 
         if (isBlank(request.email()) || request.email().length() > 256 || !EMAIL.matcher(request.email().strip()).matches()) {
@@ -191,7 +193,7 @@ public class AuthController {
         }
 
         return toResult(auth.login(request.username(), request.password()),
-            Lang.t("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password."));
+            Lang.t("Kullanıcı adı veya şifre hatalı.", "Incorrect user name or password.", "Benutzername oder Passwort ist falsch."));
     }
 
     /**
@@ -203,7 +205,8 @@ public class AuthController {
      */
     @PostMapping("/2fa")
     public ResponseEntity<?> twoFactor(@RequestBody TwoFactorLoginRequest request) {
-        String failed = Lang.t("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired.");
+        String failed = Lang.t("Doğrulama kodu hatalı veya giriş adımının süresi doldu.", "The verification code is incorrect or the sign-in step has expired.",
+            "Der Bestätigungscode ist falsch oder der Anmeldeschritt ist abgelaufen.");
         if (isBlank(request.twoFactorToken()) || isBlank(request.code()) || request.code().length() > 32) {
             return problem(HttpStatus.UNAUTHORIZED, failed);
         }
@@ -230,7 +233,8 @@ public class AuthController {
         if (outcome.deletedUserName() != null) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.GONE, Lang.t(
                 "Bu hesap silinmiş. Aynı e-postayla kayıt olarak hesabını yeniden açabilirsin.",
-                "This account has been deleted. Sign up again with the same e-mail to reopen it."));
+                "This account has been deleted. Sign up again with the same e-mail to reopen it.",
+                "Dieses Konto wurde gelöscht. Registriere dich mit derselben E-Mail-Adresse erneut, um es wieder zu öffnen."));
             problem.setProperty("accountDeleted", true);
             problem.setProperty("userName", outcome.deletedUserName());
             problem.setProperty("email", outcome.deletedEmail());
@@ -243,7 +247,8 @@ public class AuthController {
 
             return problem(HttpStatus.LOCKED, Lang.t(
                 "Çok fazla hatalı deneme yapıldı. Hesap " + at + "'e kadar kilitlendi; sonra tekrar deneyin.",
-                "Too many failed attempts. The account is locked until " + at + "; try again later."));
+                "Too many failed attempts. The account is locked until " + at + "; try again later.",
+                "Zu viele Fehlversuche. Das Konto ist bis " + at + " gesperrt; versuche es danach erneut."));
         }
 
         return problem(HttpStatus.UNAUTHORIZED, failedMessage);
@@ -264,7 +269,8 @@ public class AuthController {
         return auth.refresh(request.refreshToken())
             .<ResponseEntity<?>>map(ResponseEntity::ok)
             .orElseGet(() -> problem(HttpStatus.UNAUTHORIZED,
-                Lang.t("Oturumun süresi doldu, tekrar giriş yapın.", "Your session has expired, please sign in again.")));
+                Lang.t("Oturumun süresi doldu, tekrar giriş yapın.", "Your session has expired, please sign in again.",
+                    "Deine Sitzung ist abgelaufen, bitte melde dich erneut an.")));
     }
 
     /**
@@ -406,7 +412,7 @@ public class AuthController {
 
     private static String invalidResetLink() {
         return Lang.t("Bağlantı geçersiz veya süresi dolmuş. Yeni bir sıfırlama bağlantısı isteyin.",
-            "The link is invalid or has expired. Request a new reset link.");
+            "The link is invalid or has expired. Request a new reset link.", "Der Link ist ungültig oder abgelaufen. Fordere einen neuen Link an.");
     }
 
     /**
@@ -450,10 +456,10 @@ public class AuthController {
      *
      * @param googleClientId Google Client ID; kapalıysa null
      * @param guestLoginEnabled Misafir girişi açık mı
-     * @param abroad İstek Türkiye dışından mı
+     * @param defaultLang Dil seçilmemişse açılacak dil ("tr", "de", "en"); ülke bilinmiyorsa null (tarayıcı dili)
      * @param guestLeague Misafirin görebileceği lig ("Ülke / Lig")
      */
-    public record AuthConfigResponse(String googleClientId, boolean guestLoginEnabled, boolean abroad, String guestLeague) {
+    public record AuthConfigResponse(String googleClientId, boolean guestLoginEnabled, String defaultLang, String guestLeague) {
     }
 
     /**

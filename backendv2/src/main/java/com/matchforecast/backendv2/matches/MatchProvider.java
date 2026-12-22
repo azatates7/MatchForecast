@@ -88,6 +88,16 @@ public class MatchProvider {
     }
 
     /**
+     * Günün bütün maçları, önbelleksiz ve elenmeden (haftalık fikstür dosyası); v1'deki GetDayFixturesAsync.
+     *
+     * @param date Gün
+     * @return Maçlar
+     */
+    public List<MatchSummary> dayFixtures(LocalDate date) {
+        return responseOf(client.fixturesByDate(date)).stream().map(ApiFootballModels::toSummary).toList();
+    }
+
+    /**
      * Önbellekteki maç; API-Football'a gidilmez (anonim paylaşım önizlemesi kotayı harcamasın).
      *
      * @param fixtureId Maç numarası
@@ -95,6 +105,15 @@ public class MatchProvider {
      */
     public Optional<MatchSummary> cachedMatch(int fixtureId) {
         return cache.get("fixture:" + fixtureId, MatchSummary.class).map(match -> match.withKickoffIn(ISTANBUL));
+    }
+
+    /**
+     * Maçın önbellekteki durumunu siler ("Yeniden analiz et").
+     *
+     * @param fixtureId Maç numarası
+     */
+    public void evict(int fixtureId) {
+        cache.delete("fixture:" + fixtureId);
     }
 
     /**

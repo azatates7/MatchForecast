@@ -594,6 +594,36 @@ public class MatchDataProvider {
     }
 
     /**
+     * Maçın tahmin girdilerini önbellekten siler; "Yeniden analiz et" verileri API-Football'dan taze alsın diye (v1'deki EvictMatchInputsAsync ve EvictTeamInputsAsync).
+     * Canlı akış anahtarları (istatistik, olaylar, oyuncu puanları) bırakılır.
+     *
+     * @param match Maç
+     */
+    public void evictInputs(MatchSummary match) {
+        evictMarketOdds(match.id());
+        cache.delete("lineups:v2:" + match.id());
+        cache.delete("injuries:" + match.id());
+        for (Integer teamId : new Integer[] {match.homeTeamId(), match.awayTeamId()}) {
+            if (teamId == null) {
+                continue;
+            }
+
+            cache.delete("team-recent:v3:" + teamId);
+            cache.delete("team-next:" + teamId);
+            cache.delete("squad:" + teamId);
+            cache.delete("coach:" + teamId);
+            if (match.season() != null) {
+                cache.delete("player-season:v2:" + teamId + ":" + match.season());
+            }
+        }
+
+        if (match.leagueId() != null && match.season() != null) {
+            cache.delete("standings:" + match.leagueId() + ":" + match.season());
+            cache.delete("season-fixtures:v2:" + match.leagueId() + ":" + match.season());
+        }
+    }
+
+    /**
      * @param fixtureId Maç numarası
      * @param ttl Kadro varsa süre
      * @param emptyTtl Kadro yoksa süre

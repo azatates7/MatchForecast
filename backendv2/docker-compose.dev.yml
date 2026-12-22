@@ -1,6 +1,6 @@
 # V2'yi yerelde RabbitMQ ile denemek için: docker compose -f backendv2/docker-compose.dev.yml up -d
 # Yönetim paneli: http://localhost:15672 (guest / guest). Kuyruklar v2 ilk bağlandığında otomatik oluşur.
-# Sonra v2'yi RabbitMq__Enabled=true ile başlat (backendv2/.env).
+# Sonra v2'yi RabbitMq__Enabled=true ve JobsV2__ForecastListener=true ile başlat (backendv2/.env).
 services:
   rabbitmq:
     image: rabbitmq:4-management-alpine

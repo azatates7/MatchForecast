@@ -32,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * DLQ mesajı: aynı gövde, orijinal başlıklar + "error" ("TürAdı: mesaj") + "dlq-id" (v1'in DLQ sekmesi bu biçimi okur ve yeniden işleyebilir).
  * AI sağlayıcı / model başlıkta yoksa (v1'in yayınladığı mesaj) v1 gibi kendi ayarından alınır.
  * Tek tüketici (concurrency 1): aynı maçın mesajları sırayla işlenir.
+ * Varsayılan kapalıdır (JobsV2__ForecastListener): kapalıyken v2 yalnızca kuyruğa yazar, kaydı v1'in tüketicisi yapar.
  */
 @Component
 public class ForecastPersistenceListener {
@@ -69,7 +70,8 @@ public class ForecastPersistenceListener {
      *
      * @param message Kuyruktaki mesaj
      */
-    @RabbitListener(queues = "${matchforecast.rabbitmq.queue}", concurrency = "1")
+    @RabbitListener(queues = "${matchforecast.rabbitmq.queue}", concurrency = "1",
+        autoStartup = "#{${matchforecast.rabbitmq.enabled} and ${matchforecast.rabbitmq.listener-enabled}}")
     public void onMessage(Message message) {
         String error = process(message);
         if (error != null) {

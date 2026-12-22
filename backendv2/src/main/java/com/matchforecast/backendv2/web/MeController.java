@@ -79,7 +79,7 @@ public class MeController {
     public ResponseEntity<?> changePassword(@AuthenticationPrincipal Jwt jwt, @RequestBody ChangePasswordRequest request) {
         String passwordError = AuthController.passwordError(request.newPassword());
         if (passwordError == null && request.currentPassword() != null && request.currentPassword().length() > 128) {
-            passwordError = Lang.t("Mevcut şifre hatalı.", "The current password is incorrect.");
+            passwordError = Lang.t("Mevcut şifre hatalı.", "The current password is incorrect.", "Das aktuelle Passwort ist falsch.");
         }
 
         if (passwordError != null) {
@@ -122,7 +122,7 @@ public class MeController {
         boolean member = row != null && !guest;
         String email = !member || row.email() == null || row.email().isBlank() ? null : row.email();
         boolean twoFactorRequired = row != null && !row.twoFactorEnabled() && adminGuard.isAdmin(id);
-        String guestLeague = guest ? MatchAccess.leagueKey(MatchAccess.isAbroad(request, rateLimit.trustCloudflareHeader())) : null;
+        String guestLeague = guest ? MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader()).key() : null;
 
         return new MeResponse(valueOr(jwt.getClaimAsString(V1JwtClaims.NAME), ""), row == null ? null : row.displayName(), roles,
             V1JwtClaims.permissions(jwt), email, twoFactorRequired, guestLeague,
@@ -139,7 +139,7 @@ public class MeController {
     @DeleteMapping("/me")
     public ResponseEntity<?> delete(@AuthenticationPrincipal Jwt jwt) {
         Integer id = userId(jwt);
-        String error = id == null ? Lang.t("Hesap bulunamadı.", "Account not found.") : deletion.delete(id);
+        String error = id == null ? Lang.t("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden.") : deletion.delete(id);
         if (error != null) {
             return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error));
         }

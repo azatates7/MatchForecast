@@ -15,13 +15,14 @@ bash scripts/check-shared.sh
 python3 scripts/code-style.py
 
 step "nginx yapılandırması (nginx -t)"
-# Bozuk nginx.conf'ta web konteyneri hiç açılmaz ve site Cloudflare'de 502 verir. "api" adı compose ağında çözülür; burada
+# Bozuk nginx.conf'ta web konteyneri hiç açılmaz ve site Cloudflare'de 502 verir. "api" ve "api-v2" compose ağında çözülür; burada
 # Yerel adrese yönlendirilir. Docker yoksa adım atlanır.
 if command -v docker >/dev/null 2>&1; then
   for app in frontend frontend-angular; do
     docker run --rm --add-host api:127.0.0.1 \
       -v "$PWD/$app/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
       -v "$PWD/$app/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+      -v "$PWD/$app/share-api.conf:/etc/nginx/share-api.conf:ro" \
       nginx:alpine nginx -t -q && echo "$app/nginx.conf: geçerli"
   done
 else

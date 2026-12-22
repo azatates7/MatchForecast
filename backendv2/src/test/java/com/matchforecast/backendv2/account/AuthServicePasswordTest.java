@@ -27,7 +27,10 @@ import com.matchforecast.backendv2.security.AccessTokenIssuer;
 import com.matchforecast.backendv2.security.IdentityPasswordHasher;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Şifre sıfırlama ve değiştirme; depolar, e-posta ve token üretimi taklit edilir.
@@ -85,6 +88,23 @@ class AuthServicePasswordTest {
         Matcher link = Pattern.compile("https://matchforecast\\.example/\\?resetToken=([A-Za-z0-9_-]+)&amp;lang=tr").matcher(body.getValue());
         assertThat(link.find()).isTrue();
         assertThat(AuthService.hash(link.group(1))).isEqualTo(saved.getValue().getTokenHash());
+    }
+
+    @Test
+    void resetEmailIsGermanForGermanPage() {
+        user("old-password");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Accept-Language", "de-DE");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            auth.requestPasswordReset("azat@example.com");
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(mail).sendInBackground(eq(List.of("azat@example.com")), eq("Spielanalyse Passwort zurücksetzen"), body.capture(), anyString());
+        assertThat(body.getValue()).contains("Der Link ist 30 Minuten gültig", "&amp;lang=de");
     }
 
     @Test
