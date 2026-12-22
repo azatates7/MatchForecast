@@ -21,7 +21,7 @@
   @if (best(); as b) {
     <a [href]="matchHash(b.match.id)" class="home-best" (click)="openMatch($event, b.match.id)">
       <span class="home-best-text">
-        <small>{{ i18n.t('home.strongest') }} · {{ b.match.league }} · {{ time(b.match.kickoff) }}</small>
+        <small>{{ i18n.t('home.strongest') }} · {{ i18n.leagueName(b.match.league, b.match.country) }} · {{ time(b.match.kickoff) }}</small>
         <strong class="home-best-teams">{{ b.match.homeTeam }} – {{ b.match.awayTeam }}</strong>
         <span><i aria-hidden="true">★</i>&ngsp;<b>{{ i18n.loc(b.pick.label) }}</b>@if (b.outcome.likelyScore; as score) { · {{ i18n.t('summary.likelyScore', { score }) }}}</span>
       </span>
@@ -63,7 +63,7 @@
           @let countdown = this.countdown(c);
           <a [href]="matchHash(c.match.id)" class="home-card" [class.has-countdown]="!!countdown" (click)="openMatch($event, c.match.id)">
             <span class="home-card-top">
-              <span>{{ c.match.league }}</span>
+              <span>{{ i18n.leagueName(c.match.league, c.match.country) }}</span>
               <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + minute(c.match) : time(c.match.kickoff) }}</span>
             </span>
             @for (side of [{ name: c.match.homeTeam, logo: c.homeLogo, goals: c.score?.[0] ?? null }, { name: c.match.awayTeam, logo: c.awayLogo, goals: c.score?.[1] ?? null }]; track $index) {
@@ -196,7 +196,7 @@
                 }
               </div>
               <div class="recent-card-meta">
-                <time [attr.datetime]="m.kickoff">{{ dayMonth(m.kickoff) }} {{ clock(m.kickoff) }}</time> · {{ m.league }} · {{ i18n.t('accuracy.col.score') }} <b>{{ m.score }}</b>@if (m.halfTimeScore) { ({{ m.halfTimeScore }})}
+                <time [attr.datetime]="m.kickoff">{{ dayMonth(m.kickoff) }} {{ clock(m.kickoff) }}</time> · {{ i18n.leagueName(m.league) }} · {{ i18n.t('accuracy.col.score') }} <b>{{ m.score }}</b>@if (m.halfTimeScore) { ({{ m.halfTimeScore }})}
               </div>
               @if (m.topPick; as top) {
                 <div class="recent-card-top" [class.is-miss]="!top.hit">

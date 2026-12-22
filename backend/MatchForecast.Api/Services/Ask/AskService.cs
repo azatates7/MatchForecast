@@ -27,7 +27,7 @@ namespace MatchForecast.Api.Services.Ask;
  *    Yakın günlerde maçı olmayan takımın ya da "ne zaman / fikstür" sorusunun maçı haftalık fikstür dosyasından gelir (FixtureCalendarStore; bugün ve yarın her zaman güncel listeden okunur).
  * 2. Maçın tahmini önce önbellekten (Redis), yoksa veritabanından okunur.
  * 3. Tahmini olmayan maçta yalnızca tarih ve saat verilir: analiz maç günü hazır olur. Soru geçmişle ilgiliyse aynı takımların son maçları (tahmin + sonuç) eklenir.
- * 4. Hiç kayıt yoksa AI çağrılmaz, hazır cevap döner.
+ * 4. Hiç kayıt yoksa AI çağrılmaz, hazır cevap döner. Selam, hâl hatır ve teşekküre de hazır cevap verilir (SmallTalk).
  *
  * Vektör veritabanı yok: kayıtlar yapılandırılmış (maç, takım, tarih) ve gün içinde değişiyor; ada ve tarihe göre arama kesin sonuç verir.
  * Sohbet yeni tahmin üretmez. Erişim kuralları tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçları (kapanınca tahminsiz), günlük maç hakkı önbellekte olmayan açık maçta düşer.
@@ -56,7 +56,7 @@ public sealed class AskService(
     // Aksansız, küçük harfli sözcük başları (TeamMentions.Tokens).
     private static readonly string[] DayWords = ["bugun", "yarin", "gunun", "today", "tonight", "tomorrow"];
     private static readonly string[] TomorrowWords = ["yarin", "tomorrow"];
-    private static readonly string[] PastWords = ["gecmis", "gecen", "onceki", "son", "daha", "history", "past", "last", "previous", "recent"];
+    private static readonly string[] PastWords = ["gecmis", "gecen", "onceki", "son", "daha", "history", "past", "last", "previous", "recent", "zuletzt", "letzte"];
     // Sıradaki maç soruluyor ("ne zaman", "sonraki maçı"); ProgramWords birden fazla maç ister ("fikstürü").
     private static readonly string[] NextWords = ["zaman", "sonraki", "siradaki", "gelecek", "onumuzdeki", "upcoming", "next", "when", "wann", "nachste"];
     private static readonly string[] ProgramWords = ["fikstur", "takvim", "programi", "maclari", "fixture", "schedule", "matches", "spielplan", "spiele"];
@@ -79,6 +79,9 @@ public sealed class AskService(
     {
         if (!options.Value.Enabled)
             throw new ForecastException(Lang.T("Yapay zeka sohbeti şu an kapalı.", "The AI chat is currently turned off.", "Der KI-Chat ist derzeit ausgeschaltet."), StatusCodes.Status503ServiceUnavailable);
+
+        if (SmallTalk.Reply(request.Question) is { } reply)
+            return new AskResponse(reply, []);
 
         var context = await RetrieveAsync(request, user, guestLeague, cancellationToken);
         if (context is null)
@@ -107,18 +110,29 @@ public sealed class AskService(
 
         // "Bu maç ne olur ?": soruda başka takım adına benzeyen sözcük olsa da açık maç kastedilir.
         if (request.FixtureId is { } open && AsksThisMatch(words) && await OpenMatchAsync(open, user, guestLeague, cancellationToken) is { } thisMatch)
-            return await MatchesContextAsync([thisMatch], words, user, cancellationToken);
+            return await MatchesContextAsync([thisMatch], words, user, cancellationToken, SelectedTeam(request, thisMatch));
 
         var current = await CurrentCandidatesAsync(guest, guestLeague, cancellationToken);
         var upcoming = guest ? [] : Upcoming();
+
+        // Açık maçta takım seçildiyse soru o takım içindir; soruda maçın dışından bir takım adı geçiyorsa seçim yok sayılır.
+        var selected = request is { Team: not null, FixtureId: { } fixtureId } ? await OpenMatchAsync(fixtureId, user, guestLeague, cancellationToken) : null;
+        if (selected is not null && TopScore(words, [.. current.Concat(upcoming).Where(c => !SharesTeam(c, selected))]) >= 1)
+            selected = null;
+
+        var team = selected is null ? null : SelectedTeam(request, selected);
+        var asked = team is null ? words : [.. words, .. TeamMentions.Tokens(team)];
         var program = Has(words, ProgramWords);
         if (!guest && (program || Has(words, NextWords)) && !Has(words, PastWords))
         {
             var now = clock.GetUtcNow();
-            var next = Best(words, [.. current.Where(c => c.Kickoff > now), .. upcoming], program ? MaxFixtures : 1);
+            var next = Best(asked, [.. current.Where(c => c.Kickoff > now), .. upcoming], program ? MaxFixtures : 1);
             if (next.Count > 0)
                 return await MatchesContextAsync(next, words, user, cancellationToken);
         }
+
+        if (selected is not null)
+            return await MatchesContextAsync([selected], words, user, cancellationToken, team);
 
         var mentioned = Best(words, current);
         // İki takımı da yazılan ileri tarihli maç, yakın günlerde yalnızca biri oynayan maçtan önce gelir.
@@ -137,6 +151,16 @@ public sealed class AskService(
 
         return await DayContextAsync(current, Has(words, TomorrowWords) ? 1 : 0, guest, cancellationToken);
     }
+
+    private static string? SelectedTeam(AskRequest request, Candidate match) => request.Team switch
+    {
+        "home" => match.Home,
+        "away" => match.Away,
+        _ => null
+    };
+
+    private static bool SharesTeam(Candidate a, Candidate b) =>
+        a.Home == b.Home || a.Home == b.Away || a.Away == b.Home || a.Away == b.Away;
 
     private static bool AsksThisMatch(IReadOnlyList<string> words)
     {
@@ -243,9 +267,12 @@ public sealed class AskService(
         .ToList();
 
     private async Task<Context> MatchesContextAsync(IReadOnlyList<Candidate> matches, IReadOnlyList<string> words, ClaimsPrincipal user,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? team = null)
     {
         var text = new StringBuilder();
+        if (team is not null)
+            text.AppendLine($"SORULAN TAKIM: {team}");
+
         var sources = new List<AskSource>();
         foreach (var candidate in matches)
         {
@@ -258,7 +285,7 @@ public sealed class AskService(
             if (GuestAccess.IsGuest(user) || !Has(words, PastWords))
                 continue;
 
-            var past = await PastOfTeamsAsync([candidate.Home, candidate.Away], candidate.Id, candidate.Kickoff, cancellationToken);
+            var past = await PastOfTeamsAsync(team is null ? [candidate.Home, candidate.Away] : [team], candidate.Id, candidate.Kickoff, cancellationToken);
             text.Append(past.Text);
             sources.AddRange(past.Sources);
         }

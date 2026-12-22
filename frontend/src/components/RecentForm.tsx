@@ -11,7 +11,7 @@ import { swipeTeam, TEAM_TABS_QUERY, FORM_LABEL, FORM_NAME, TRAVEL_ICONS, TRAVEL
  * Angular karşılığı: recent-form.ts
  */
 export default function RecentForm({ matchId }: { matchId: number }) {
-  const { t, locale } = useI18n()
+  const { t, locale, leagueName } = useI18n()
   const [data, setData] = useState<MatchRecentForm | null>(null)
   // Telefonda tek takımın maçları (sekme, sola / sağa kaydırma); genişte iki takım yan yana.
   const [active, setActive] = useState(0)
@@ -40,10 +40,10 @@ export default function RecentForm({ matchId }: { matchId: number }) {
     : (
       <ol className="recent-form-list">
         {[...matches].reverse().map(m => (
-          <li key={`${m.fixtureId}-${m.kickoff}`} title={m.competition}>
+          <li key={`${m.fixtureId}-${m.kickoff}`} title={leagueName(m.competition)}>
             <span className="recent-form-date">{day(m.kickoff)}</span>
             <TravelIcon m={m} />
-            <span className="recent-form-opp">{m.opponent ?? m.competition}</span>
+            <span className="recent-form-opp">{m.opponent ?? leagueName(m.competition)}</span>
             <span className="recent-form-score">{m.goalsFor !== null && m.goalsAgainst !== null ? `${m.goalsFor}-${m.goalsAgainst}` : ''}</span>
             <span className={`form-result is-${m.result}`} title={t(FORM_NAME[m.result])} aria-label={t(FORM_NAME[m.result])}>{t(FORM_LABEL[m.result])}</span>
           </li>

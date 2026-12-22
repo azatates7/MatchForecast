@@ -1,5 +1,8 @@
 import type { FeaturedOutcome, MatchSummary, Prediction } from './types';
 import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, shownUserName, strongestPick, titleCase } from './home';
+import { leagueText } from './absences';
+import type { Lang } from './i18n/i18n';
+import { messages } from './i18n/messages';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('codeRest', () => {
@@ -171,5 +174,17 @@ describe('strongest pick, pick groups and bottom menu', () => {
     expect(activeTab({ ...base, list: true, favorites: true })).toBe('favorites');
     expect(activeTab({ ...base, match: true })).toBeNull();
     expect(activeTab({ ...base, admin: true })).toBeNull();
+  });
+});
+
+describe('league name', () => {
+  const name = (lang: Lang, league: string, country?: string) => leagueText(league, key => messages[lang][key] ?? messages.tr[key], country);
+
+  it('translates only the Turkish Cup', () => {
+    expect((['tr', 'en', 'de'] as const).map(l => name(l, 'Türkiye Kupası'))).toEqual(['Türkiye Kupası', 'Turkish Cup', 'Türkischer Pokal']);
+    expect(name('en', 'Cup', 'Turkey')).toBe('Turkish Cup');
+    expect(name('en', 'Cup', 'England')).toBe('Cup');
+    expect(name('de', 'Turkey / Cup')).toBe('Turkey / Türkischer Pokal');
+    expect(name('en', 'Süper Lig', 'Turkey')).toBe('Süper Lig');
   });
 });

@@ -10,7 +10,7 @@ import { ActionStatus, useAction } from './AdminUI'
  * Kayıt hemen geçerlidir (tahmin yeniden üretilmez). Boş kaydetmek ya da "Kaldır" düzeltmeyi siler; araştırmanın bulduğu geri gelir. Altta düzeltilen maçların listesi; "Düzenle" maçı forma yükler. Yeni düzeltme alanları formdaki ızgaraya (match-info-fields) satır olarak eklenir. Asıl yetki kontrolü API'dedir. Angular karşılığı: admin-match-info-tab.ts
  */
 export default function MatchInfoTab() {
-  const { t, locale } = useI18n()
+  const { t, locale, leagueName } = useI18n()
   const [list, setList] = useState<MatchInfo[] | null>(null)
   const [loadError, setLoadError] = useState<string>()
   const [query, setQuery] = useState('')
@@ -91,7 +91,7 @@ export default function MatchInfoTab() {
           <form className="match-info-card" onSubmit={save}>
             <div className="match-info-head">
               <h4 className="match-info-title">{current.matchLabel} <span className="team-id">#{current.fixtureId}</span></h4>
-              <span className="match-info-sub">{[current.league, time(current.kickoff)].filter(Boolean).join(' · ')}</span>
+              <span className="match-info-sub">{[current.league && leagueName(current.league), time(current.kickoff)].filter(Boolean).join(' · ')}</span>
             </div>
             <div className="match-info-fields">
               <label htmlFor="match-info-broadcast">{t('matchInfo.broadcast')}</label>
@@ -133,7 +133,7 @@ export default function MatchInfoTab() {
                 <tbody>
                   {list.map(x => (
                     <tr key={x.fixtureId}>
-                      <td>{x.matchLabel} <span className="team-id">#{x.fixtureId}</span>{x.league && <div className="match-info-sub">{x.league}</div>}</td>
+                      <td>{x.matchLabel} <span className="team-id">#{x.fixtureId}</span>{x.league && <div className="match-info-sub">{leagueName(x.league)}</div>}</td>
                       <td>{time(x.kickoff)}</td>
                       <td>{x.broadcast}</td>
                       <td>{x.updatedBy ?? '—'}<div className="match-info-sub">{time(x.updatedAt)}</div></td>

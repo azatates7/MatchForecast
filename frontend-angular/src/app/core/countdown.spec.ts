@@ -9,7 +9,7 @@ const at = (minutes: number, lineups: Parameters<typeof countdownView>[4] = { re
 
 describe('countdownView', () => {
   it('says when the ready analysis will be updated', () => {
-    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', text: 'Analiz hazır · İlk 11\'lerin açıklanmasıyla (22:00 gibi) güncellenecektir' });
+    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', text: 'Analiz hazır · İlk 11\'lerin açıklanmasıyla (22:00) güncellenecektir' });
     expect(at(300)!.left).toBe('5 sa');
     expect(at(46)!.stage).toBe('waiting');
     expect(at(45)).toMatchObject({ stage: 'due', text: 'Analiz hazır · İlk 11\'ler açıklanınca güncellenecektir' });
@@ -21,7 +21,7 @@ describe('countdownView', () => {
   });
 
   it('does not claim a ready analysis when there is none', () => {
-    expect(at(312, { ready: false })!.text).toBe('İlk 11\'ler 22:00 gibi açıklanacak');
+    expect(at(312, { ready: false })!.text).toBe('İlk 11\'ler açıklanacak (22:00)');
     expect(at(30, { ready: false })!.text).toBe('İlk 11\'ler bekleniyor');
   });
 

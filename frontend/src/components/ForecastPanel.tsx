@@ -1035,7 +1035,7 @@ function ForecastLoading() {
 }
 
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
-  const { t, loc, locale } = useI18n()
+  const { t, loc, locale, leagueName } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
@@ -1124,7 +1124,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
     <article className="forecast">
       <header className={`fixture-head${countdown ? ' has-countdown' : ''}`} ref={headRef}>
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
-        <p className="fixture-league">{match.league}</p>
+        <p className="fixture-league">{leagueName(match.league, match.country)}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
           <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
             coach={coaches?.home ?? forecast?.coaches?.home ?? null} showCoach={!!forecast || !!coaches} />

@@ -26,7 +26,7 @@
     @let countdown = this.countdown(m);
     <header class="fixture-head" [class.has-countdown]="!!countdown" #fixtureHead>
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
-      <p class="fixture-league">{{ m.league }}</p>
+      <p class="fixture-league">{{ i18n.leagueName(m.league, m.country) }}</p>
       <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
       @let teams = sides(m, forecast());
       <h2 class="fixture-board" [attr.aria-label]="m.homeTeam + ' – ' + m.awayTeam">

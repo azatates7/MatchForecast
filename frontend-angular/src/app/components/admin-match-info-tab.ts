@@ -35,7 +35,7 @@ export class MatchInfoTab implements OnInit {
   }
 
   protected subtitle(info: MatchInfo) {
-    return [info.league, this.time(info.kickoff)].filter(Boolean).join(' · ');
+    return [info.league && this.i18n.leagueName(info.league), this.time(info.kickoff)].filter(Boolean).join(' · ');
   }
 
   private async reload() {

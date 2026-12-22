@@ -33,7 +33,7 @@
       @for (opt of options(); track opt[0]) {
         <label class="league-multi-option">
           <input type="checkbox" [checked]="isSelected(opt[0])" (change)="toggle.emit(opt[0])" />
-          <span class="league-multi-name">{{ opt[0] }}</span>
+          <span class="league-multi-name">{{ i18n.leagueName(opt[0]) }}</span>
           <span class="league-multi-count">{{ opt[1] }}</span>
           <button
             type="button"

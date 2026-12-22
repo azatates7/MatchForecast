@@ -60,7 +60,7 @@ const splitLeague = (league: string) => {
 }
 
 export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false, favoriteLeagues = [] }: Props) {
-  const { t, loc, locale, pct } = useI18n()
+  const { t, loc, locale, pct, leagueName } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
   // İlk yüklemede yazı yerine listenin iskeleti (lig başlığı + satırlar); ekran okuyucu yine "Maçlar yükleniyor" duyar.
@@ -133,11 +133,11 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
           <h2 className="league-name">
             {onToggleLeague ? (
               <button type="button" className="league-toggle" aria-expanded={open} title={t('matches.leagueToggle')} onClick={() => onToggleLeague(league)}>
-                <span>{splitLeague(league).name}{splitLeague(league).country && <small>{splitLeague(league).country}</small>}</span>
+                <span>{leagueName(splitLeague(league).name, splitLeague(league).country)}{splitLeague(league).country && <small>{splitLeague(league).country}</small>}</span>
                 <span className="league-count">{t('matches.leagueCount', { n: items.length })}</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
               </button>
-            ) : league}
+            ) : leagueName(league)}
           </h2>
           {open && <ul>
             {items.map(m => {

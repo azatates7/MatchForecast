@@ -245,7 +245,7 @@ export class App {
     if (!q)
       return this.matches();
 
-    return this.matches().filter(m => [m.homeTeam, m.awayTeam, m.league, m.country].some(s => s.toLocaleLowerCase('tr').includes(q)));
+    return this.matches().filter(m => [m.homeTeam, m.awayTeam, m.league, this.i18n.leagueName(m.league, m.country), m.country].some(s => s.toLocaleLowerCase('tr').includes(q)));
   });
 
   // Lig seçenekleri: aramaya uyan maçlardan, maç sayısıyla birlikte; önce favoriler, sonra alfabetik.

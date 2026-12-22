@@ -22,7 +22,7 @@
         -->
         <!-- Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. -->
         @if (me() && !me()?.twoFactorRequired && !showAdmin() && !showAccount()) {
-          <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" [(open)]="askOpen" />
+          <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" [match]="selected()" [(open)]="askOpen" />
         }
         <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
         @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && ((routeMatchId() === null && selectedId() === null) || liveFilter()) && liveCount() > 0) {

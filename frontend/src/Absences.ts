@@ -5,6 +5,18 @@ import type {
 import type { MessageKey } from './i18n/messages'
 
 /*
+ * Lig / turnuva adı ekrandaki dilde. Adlar API'den tek dilde gelir; yalnızca Türkiye Kupası çevrilir ("Turkish Cup", "Türkischer Pokal"), diğer adlar olduğu gibi kalır.
+ * Metnin içinde de tutar: "Turkey / Türkiye Kupası", "Ziraat Türkiye Kupası · Süper Lig". Yalın "Cup" ancak ülke Türkiye ise bu kupadır.
+ */
+const TURKISH_CUP = /(?:Ziraat )?(?:Türkiye Kupası|Turkiye Kupasi|Turkish Cup)/gi
+export function leagueText(name: string, t: (key: MessageKey) => string, country?: string | null): string {
+  if (/^cup$/i.test(name) && country === 'Turkey')
+    return t('league.turkishCup')
+
+  return name.replace(/^Turkey \/ Cup$/i, 'Turkey / Turkish Cup').replace(TURKISH_CUP, t('league.turkishCup'))
+}
+
+/*
  * Eksik oyuncuları ev/deplasman takımına göre gruplar ve etiketler. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Absences.ts = frontend-angular/src/app/core/absences.ts).
  * Liste maç günü resmi açıklamalardan backend'de çıkarılır; durumlar: Cezalı, Kadroda yok, Sakat, Şüpheli.
  */
@@ -540,7 +552,7 @@ export interface TeamContext {
 export function previousMatchText(c: TeamContext, t: Translate): string | null {
   const keep = (s: string | null | undefined) => s?.replace(/ /g, '\u00a0')
   const venue = c.previousMatch?.home == null ? null : t(c.previousMatch.home ? 'context.venueHomeShort' : 'context.venueAwayShort')
-  const name = [c.previousCompetition, keep(c.previousMatch?.opponent), keep(venue)].filter(Boolean).join(' · ')
+  const name = [c.previousCompetition && leagueText(c.previousCompetition, t), keep(c.previousMatch?.opponent), keep(venue)].filter(Boolean).join(' · ')
 
   return name ? t('context.previous', { name }) : null
 }
@@ -1169,7 +1181,7 @@ export function reasonText(r: ForecastReason, t: Translate): string {
     case 'rivalRotation':
       return t('reasons.rivalRotation', { rival: r.rival, n: r.count, names: r.players.join(', ') + (r.count > r.players.length ? ` +${r.count - r.players.length}` : '') })
     case 'rivalNextMatch':
-      return t('reasons.rivalNextMatch', { rival: r.rival, n: r.days, competition: r.competition })
+      return t('reasons.rivalNextMatch', { rival: r.rival, n: r.days, competition: leagueText(r.competition, t) })
   }
 }
 
@@ -1290,7 +1302,7 @@ export function formTip(result: FormResult, m: TeamRecentMatch | undefined, t: T
   const venue = m.isHome == null ? null : t(m.isHome ? 'context.venueHomeShort' : 'context.venueAwayShort')
   const day = new Date(m.kickoff).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
 
-  return [`${m.opponent ?? t(FORM_NAME[result])} ${m.opponent ? score : ''}`.trim(), [day, venue, m.competition].filter(Boolean).join(' · ')].join('\n')
+  return [`${m.opponent ?? t(FORM_NAME[result])} ${m.opponent ? score : ''}`.trim(), [day, venue, m.competition && leagueText(m.competition, t)].filter(Boolean).join(' · ')].join('\n')
 }
 
 /*
@@ -1327,7 +1339,7 @@ export function contextRows(home: TeamContext | undefined, away: TeamContext | u
       ? { text: c.rested.length === 0 ? t('context.restedNone') : t('context.restedCount', { n: c.rested.length }), sub: c.rested.slice(0, MAX_ABSENT_NAMES).join(', ') + (c.rested.length > MAX_ABSENT_NAMES ? ` +${c.rested.length - MAX_ABSENT_NAMES}` : '') || undefined }
       : null), c => (c.rested ? c.rested.length : null), false),
     row('context.row.next', c => (c.next
-      ? { text: t('context.nextDays', { n: c.next.days }), sub: [c.next.competition, c.next.opponent].filter(Boolean).join(' · ') }
+      ? { text: t('context.nextDays', { n: c.next.days }), sub: [leagueText(c.next.competition, t), c.next.opponent].filter(Boolean).join(' · ') }
       : null)),
   ].filter((r): r is ContextRow => r !== null)
 }

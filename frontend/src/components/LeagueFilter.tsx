@@ -37,7 +37,7 @@ const StarIcon = ({ filled, className }: { filled: boolean; className?: string }
  * Dışarı tıklayınca veya Escape ile kapanır; lig seçerken açık kalır ki birden fazla lig art arda seçilebilsin.
  */
 export default function LeagueFilter({ options, selected, total, selectedCount, onSelectAll, onToggle, favorites, onSelectFavorites, onToggleFavorite }: Props) {
-  const { t } = useI18n()
+  const { t, leagueName } = useI18n()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -117,7 +117,7 @@ export default function LeagueFilter({ options, selected, total, selectedCount, 
             return (
               <label key={key} className="league-multi-option">
                 <input type="checkbox" checked={selected.includes(key)} onChange={() => onToggle(key)} />
-                <span className="league-multi-name">{key}</span>
+                <span className="league-multi-name">{leagueName(key)}</span>
                 <span className="league-multi-count">{count}</span>
                 {/* Label içindeki buton: tıklama kutucuğu değiştirmesin diye varsayılan davranış engellenir. */}
                 <button

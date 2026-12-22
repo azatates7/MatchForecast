@@ -16,7 +16,7 @@ import { visibleInterval } from '../Visibility'
 const LIVE_STANDINGS_MS = 60_000
 
 export default function LeagueTable({ match, showSource = false }: { match: MatchSummary; showSource?: boolean }) {
-  const { t } = useI18n()
+  const { t, leagueName } = useI18n()
   // undefined: yükleniyor (iskelet); null: puan durumu yok (kupa / veri yok), bölüm gizli
   const [standings, setStandings] = useState<LeagueStandings | null | undefined>(undefined)
   const shownId = useRef<number | null>(null)
@@ -59,7 +59,7 @@ export default function LeagueTable({ match, showSource = false }: { match: Matc
         {t('standings.title')}
         {live && <span className="standings-live-pill"> {t('standings.live')}</span>}
       </h3>
-      <p className="standings-sub">{standings.league}{standings.group && ` · ${standings.group}`}</p>
+      <p className="standings-sub">{leagueName(standings.league)}{standings.group && ` · ${standings.group}`}</p>
       <table className="standings-table">
         <thead>
           <tr>

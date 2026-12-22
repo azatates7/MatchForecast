@@ -17,7 +17,7 @@ const OUTCOME_LABEL: Record<ResultOutcome, MessageKey> = {
  * Özet kartları, kalibrasyon (güven aralığına göre gerçekleşme), tahmin türü kırılımı, eksik oyuncu bilgisinin etkisi ve son değerlendirilen maçlar. Angular karşılığı: frontend-angular/src/app/components/admin-accuracy-tab.ts
  */
 export default function AccuracyTab() {
-  const { t, lang, pct, loc, locale } = useI18n()
+  const { t, lang, pct, loc, locale, leagueName } = useI18n()
   const [days, setDays] = useState<number>(30)
   const [report, setReport] = useState<AccuracyReport | null>(null)
   const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: true })
@@ -300,7 +300,7 @@ export default function AccuracyTab() {
                       <td className="admin-nowrap">{date(m.kickoff)}</td>
                       <td>
                         {m.homeTeam} – {m.awayTeam}
-                        <div className="admin-sub">{m.league}</div>
+                        <div className="admin-sub">{leagueName(m.league)}</div>
                       </td>
                       <td className="admin-nowrap">{m.score}{m.halfTimeScore && <span className="admin-sub"> ({m.halfTimeScore})</span>}</td>
                       <td className="admin-nowrap">

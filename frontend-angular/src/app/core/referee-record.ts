@@ -67,7 +67,7 @@ import type { RefereeRecord as Record } from '../core/types';
         </button>
         <div class="referee-record-body" [class.is-open]="tableOpen()">
           <div class="referee-record-bar">
-            <p class="referee-record-title">{{ i18n.t('refereeRecord.title', { league: record()!.league, n: rows[0].matches }) }}</p>
+            <p class="referee-record-title">{{ i18n.t('refereeRecord.title', { league: i18n.leagueName(record()!.league), n: rows[0].matches }) }}</p>
             @if (homeSplit()) {
               <div class="segmented" role="group" [attr.aria-label]="i18n.t('refereeRecord.splitAria')">
                 <button type="button" [attr.aria-pressed]="view() === 'home'" (click)="split.set('home')">{{ i18n.t('refereeRecord.split.home') }}</button>

@@ -95,9 +95,9 @@ public sealed class AskTests : IClassFixture<WebApplicationFactory<Program>>, ID
         return client;
     }
 
-    private async Task<AskResponse> AskAsync(string question, int? fixtureId = null, string role = RoleNames.Admin)
+    private async Task<AskResponse> AskAsync(string question, int? fixtureId = null, string role = RoleNames.Admin, string? team = null)
     {
-        var response = await Client(role).PostAsJsonAsync("/api/ask", new AskRequest(question, fixtureId));
+        var response = await Client(role).PostAsJsonAsync("/api/ask", new AskRequest(question, fixtureId, team));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         return (await response.Content.ReadFromJsonAsync<AskResponse>())!;
@@ -220,6 +220,69 @@ public sealed class AskTests : IClassFixture<WebApplicationFactory<Program>>, ID
 
         Assert.Empty(answer.Sources);
         Assert.Empty(_prompts);
+    }
+
+    // Selam, hâl hatır ve teşekkür: açık maç olsa da hazır cevap; AI çağrılmaz.
+    [Theory]
+    [InlineData("Merhaba", "Merhaba, nasıl yardımcı olabilirim ?")]
+    [InlineData("selam ", "Merhaba, nasıl yardımcı olabilirim ?")]
+    [InlineData("Nasılsın", "İyiyim, sen nasılsın ?")]
+    [InlineData("Teşekkürler", "Rica ederim, başka sorun varsa alabilirim.")]
+    public async Task Ask_SmallTalk_AnswersWithoutAi(string message, string expected)
+    {
+        await CacheAsync(Forecast(Today, 61));
+
+        var answer = await AskAsync(message, TodayId);
+
+        Assert.Equal(expected, answer.Answer);
+        Assert.Empty(answer.Sources);
+        Assert.Empty(_prompts);
+    }
+
+    [Theory]
+    [InlineData("SELAMMM!", "Merhaba,")]
+    [InlineData("Merhaba, nasılsın ?", "İyiyim,")]
+    [InlineData("İyiyim, teşekkürler", "Sevindim,")]
+    [InlineData("çok teşekkür ederim", "Rica ederim,")]
+    [InlineData("Tamam, sağ ol", "Rica ederim,")]
+    [InlineData("thanks", "Rica ederim,")]
+    [InlineData("Merhaba, Trabzonspor maçı ne olur ?", null)]
+    [InlineData("Trabzonspor nasıl ?", null)]
+    [InlineData("how ?", null)]
+    [InlineData("tamam", null)]
+    [InlineData("?!", null)]
+    public void SmallTalk_RepliesOnlyWhenNothingElseIsAsked(string message, string? start)
+    {
+        var reply = SmallTalk.Reply(message);
+
+        if (start is null)
+            Assert.Null(reply);
+        else
+            Assert.StartsWith(start, reply);
+    }
+
+    // Sohbette açık maçın takımı seçildi: soru o takım için; başka takım yazılırsa seçim yok sayılır.
+    [Fact]
+    public async Task Ask_SelectedTeam_FocusesTheOpenMatch()
+    {
+        await CacheAsync(Forecast(Today, 61));
+        await SaveAsync(Forecast(Today with { Id = 402, Kickoff = Kickoff.AddDays(-9), HomeTeam = "Göztepe", AwayTeam = "Trabzonspor" }, 55));
+        await SaveAsync(Forecast(Today with { Id = 403, Kickoff = Kickoff.AddDays(-9), HomeTeam = "Rizespor", AwayTeam = "Başakşehir" }, 55));
+
+        var answer = await AskAsync("Kimler eksik ?", TodayId, team: "away");
+        Assert.Equal(TodayId, Assert.Single(answer.Sources).FixtureId);
+        Assert.Contains("SORULAN TAKIM: Başakşehir", _prompts[0]);
+
+        answer = await AskAsync("Son maçlarda nasıl ?", TodayId, team: "home");
+        Assert.Equal([TodayId, 402], answer.Sources.Select(s => s.FixtureId));
+
+        answer = await AskAsync("Arsenal maçı ne olur ?", TodayId, team: "home");
+        Assert.Equal(502, Assert.Single(answer.Sources).FixtureId);
+        Assert.DoesNotContain("SORULAN TAKIM", _prompts[^1]);
+
+        SaveCalendar(Today with { Id = 605, Kickoff = Kickoff.AddDays(8), HomeTeam = "Fenerbahçe", AwayTeam = "Başakşehir" });
+        answer = await AskAsync("Fikstürü nasıl ?", TodayId, team: "away");
+        Assert.Equal([TodayId, 605], answer.Sources.Select(s => s.FixtureId));
     }
 
     [Theory]

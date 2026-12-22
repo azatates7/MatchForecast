@@ -1,23 +1,37 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { askAi } from '../api'
 import { matchHash } from '../MatchRoute'
-import type { AskSource } from '../types'
+import type { AskSource, MatchSummary } from '../types'
 import { useI18n } from '../i18n/useI18n'
 
 /*
  * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda alt menüdeki sekme) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
- * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, sayfa yenilenince silinir. Esc ile kapanır.
+ * - match: açık maçın takımları üstte seçilebilir; seçilen takım soruyla birlikte gider. Seçim yalnızca o maç için geçerlidir.
+ * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, "Yeni sohbet" ile ya da sayfa yenilenince silinir. Esc ile kapanır.
  * Angular karşılığı: frontend-angular/src/app/components/ask-panel.ts
  */
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
 
-export default function AskPanel({ matchId, open, onOpenChange }: { matchId: number | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+type Side = 'home' | 'away'
+
+interface Props {
+  matchId: number | null
+  // Açık maçın bilgisi; henüz yüklenmediyse ya da maç açık değilse null.
+  match: MatchSummary | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export default function AskPanel({ matchId, match, open, onOpenChange }: Props) {
   const { t } = useI18n()
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
+  const [picked, setPicked] = useState<{ id: number; side: Side } | null>(null)
+  // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
+  const chat = useRef(0)
   const log = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const chip = useRef<HTMLButtonElement>(null)
@@ -31,22 +45,46 @@ export default function AskPanel({ matchId, open, onOpenChange }: { matchId: num
     requestAnimationFrame(() => (chip.current?.offsetParent ? chip.current : document.getElementById('tab-ask'))?.focus())
   }
 
+  const teams = match && match.id === matchId ? { home: match.homeTeam, away: match.awayTeam } : null
+  const side = teams && picked?.id === matchId ? picked.side : null
+  const team = teams && side ? teams[side] : null
+
+  const startNew = () => {
+    chat.current += 1
+    setMessages([])
+    setQuestion('')
+    setPicked(null)
+    setBusy(false)
+    field.current?.focus()
+  }
+
+  const pick = (next: Side) => {
+    if (matchId !== null)
+      setPicked(side === next ? null : { id: matchId, side: next })
+
+    field.current?.focus()
+  }
+
   const ask = async (text: string) => {
     const trimmed = text.trim()
     if (trimmed.length < 2 || busy)
       return
 
+    const id = chat.current
     const last = [...messages].reverse().find(m => m.sources?.length)?.sources?.[0].fixtureId ?? null
-    setMessages(list => [...list, { from: 'user', text: trimmed }])
+    setMessages(list => [...list, { from: 'user', text: team && !trimmed.includes(team) ? `${team}: ${trimmed}` : trimmed }])
     setQuestion('')
     setBusy(true)
     try {
-      const { answer, sources } = await askAi(trimmed, matchId ?? last)
-      setMessages(list => [...list, { from: 'ai', text: answer, sources }])
+      const { answer, sources } = await askAi(trimmed, matchId ?? last, side)
+      if (id === chat.current)
+        setMessages(list => [...list, { from: 'ai', text: answer, sources }])
     } catch (e) {
-      setMessages(list => [...list, { from: 'ai', text: (e as Error).message || t('ask.failed'), error: true }])
+      if (id === chat.current)
+        setMessages(list => [...list, { from: 'ai', text: (e as Error).message || t('ask.failed'), error: true }])
     } finally {
-      setBusy(false)
+      if (id === chat.current)
+        setBusy(false)
     }
   }
 
@@ -55,7 +93,9 @@ export default function AskPanel({ matchId, open, onOpenChange }: { matchId: num
     void ask(question)
   }
 
-  const suggestions = [t(matchId === null ? 'ask.suggest.today' : 'ask.suggest.match'), t(matchId === null ? 'ask.suggest.best' : 'ask.suggest.missing')]
+  const suggestions = team ? [t('ask.suggest.teamMissing', { team }), t('ask.suggest.teamForm', { team })]
+    : matchId === null ? [t('ask.suggest.today'), t('ask.suggest.best')]
+      : [t('ask.suggest.match'), t('ask.suggest.missing')]
 
   return (
     <>
@@ -70,12 +110,23 @@ export default function AskPanel({ matchId, open, onOpenChange }: { matchId: num
         <section id="ask-panel" className="ask-panel" role="dialog" aria-labelledby="ask-title" onKeyDown={e => { if (e.key === 'Escape') close() }}>
           <header className="ask-head">
             <h2 id="ask-title">{t('ask.title')}</h2>
+            {messages.length > 0 && <button type="button" className="cache-btn ask-new" onClick={startNew}>+ {t('ask.new')}</button>}
             <button type="button" className="cache-btn" onClick={close} aria-label={t('ask.close')}>✕</button>
           </header>
+          {teams && (
+            <div className="ask-match">
+              <p>{t('ask.about')}</p>
+              <div className="ask-teams" role="group" aria-label={t('ask.team')}>
+                {(['home', 'away'] as const).map(s => (
+                  <button type="button" key={s} aria-pressed={side === s} title={teams[s]} onClick={() => pick(s)}>{teams[s]}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="ask-log" ref={log} role="log" aria-live="polite" aria-busy={busy}>
             {messages.length === 0 && (
               <>
-                <p className="ask-intro">{t('ask.intro')}</p>
+                {!teams && <p className="ask-intro">{t('ask.intro')}</p>}
                 <div className="ask-suggest">
                   {suggestions.map(s => <button type="button" key={s} onClick={() => void ask(s)}>{s}</button>)}
                 </div>

@@ -66,7 +66,7 @@ const leagueKey = (m: MatchSummary) => `${m.country} / ${m.league}`
 export default function App() {
   // Kayıtlı refresh token varsa giriş yapılmış sayılır; geçersizse ilk istekte login ekranına dönülür.
   const [loggedIn, setLoggedIn] = useState(hasSession)
-  const { t, lang, locale } = useI18n()
+  const { t, lang, locale, leagueName } = useI18n()
   // Puan durumu genişte maç sayfasının sağ sütununda, dar ekranda maç ayrıntılarının içinde.
   const wideAside = useMediaQuery(WIDE_ASIDE_QUERY, true)
 
@@ -340,8 +340,8 @@ export default function App() {
     if (!q)
       return matches
 
-    return matches.filter(m => [m.homeTeam, m.awayTeam, m.league, m.country].some(s => s.toLocaleLowerCase('tr').includes(q)))
-  }, [matches, query])
+    return matches.filter(m => [m.homeTeam, m.awayTeam, m.league, leagueName(m.league, m.country), m.country].some(s => s.toLocaleLowerCase('tr').includes(q)))
+  }, [matches, query, leagueName])
 
   // Lig seçenekleri: aramaya uyan maçlardan, maç sayısıyla birlikte; önce favoriler, sonra alfabetik.
   // Seçili ligler aramada hiç maç içermese de listede (0) olarak kalır; yoksa seçim görünmez olurdu.
@@ -807,7 +807,7 @@ export default function App() {
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
           {/* Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. */}
-          {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} open={askOpen} onOpenChange={setAskOpen} />}
+          {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} match={selected ?? null} open={askOpen} onOpenChange={setAskOpen} />}
           {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. İki adımlı doğrulama kurulana kadar Canlı / favori / bildirim de gizli (yönetici kısıtlı modda). */}
           {!me?.twoFactorRequired && !showAdmin && !showAccount && ((routeMatchId === null && selectedId === null) || liveFilter) && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}

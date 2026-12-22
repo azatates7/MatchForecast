@@ -25,7 +25,7 @@
       <div class="league">
         <h2 class="league-name">
           <button type="button" class="league-toggle" [attr.aria-expanded]="open" [title]="i18n.t('matches.leagueToggle')" (click)="toggleLeague.emit(g.league)">
-            <span>{{ leagueName(g.league) }}@if (leagueCountry(g.league); as country) {<small>{{ country }}</small>}</span>
+            <span>{{ i18n.leagueName(leagueName(g.league), leagueCountry(g.league)) }}@if (leagueCountry(g.league); as country) {<small>{{ country }}</small>}</span>
             <span class="league-count">{{ i18n.t('matches.leagueCount', { n: g.items.length }) }}</span>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
           </button>

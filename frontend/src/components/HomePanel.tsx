@@ -34,7 +34,7 @@ interface Props {
 }
 
 export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
-  const { t, loc, pct, locale } = useI18n()
+  const { t, loc, pct, locale, leagueName } = useI18n()
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
       {best && (
         <a href={matchHash(best.match.id)} className="home-best" onClick={e => { if (isPlainClick(e)) onSelect(best.match.id) }}>
           <span className="home-best-text">
-            <small>{t('home.strongest')} · {best.match.league} · {time(best.match.kickoff)}</small>
+            <small>{t('home.strongest')} · {leagueName(best.match.league, best.match.country)} · {time(best.match.kickoff)}</small>
             <strong className="home-best-teams">{best.match.homeTeam} – {best.match.awayTeam}</strong>
             <span><i aria-hidden="true">★</i> <b>{loc(best.pick.label)}</b>{best.outcome.likelyScore && <> · {t('summary.likelyScore', { score: best.outcome.likelyScore })}</>}</span>
           </span>
@@ -127,7 +127,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
               return (
               <a href={matchHash(m.id)} className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <span className="home-card-top">
-                  <span>{m.league}</span>
+                  <span>{leagueName(m.league, m.country)}</span>
                   <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>
                 </span>
                 {team(m.homeTeam, homeLogo, score?.[0] ?? null)}
@@ -178,7 +178,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
  * İstek başarısız olursa mevcut sayfa kalır.
  */
 function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; linkRecent: boolean }) {
-  const { t, pct, loc, locale } = useI18n()
+  const { t, pct, loc, locale, leagueName } = useI18n()
   const ref = useRef<HTMLElement>(null)
   const [page, setPage] = useState<{ items: AccuracyMatch[]; next: string | null }>({ items: summary.recent, next: summary.recentNext ?? null })
   // cursors[i]: (i + 1). sayfayı isteyen imleç; ilk sayfanınki null.
@@ -221,7 +221,7 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
                 : <>{m.homeTeam} – {m.awayTeam}</>}
             </div>
             <div className="recent-card-meta">
-              <time dateTime={m.kickoff}>{dayMonth(m.kickoff)} {clock(m.kickoff)}</time> · {m.league} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
+              <time dateTime={m.kickoff}>{dayMonth(m.kickoff)} {clock(m.kickoff)}</time> · {leagueName(m.league)} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
             </div>
             {m.topPick && (
               <div className={`recent-card-top${m.topPick.hit ? '' : ' is-miss'}`}>

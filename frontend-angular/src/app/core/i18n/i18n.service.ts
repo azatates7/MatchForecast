@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { getLang, loc, locale, pct, setLang, subscribeLang, t, type Lang, type LocalizedText, type Params } from './i18n';
 import type { MessageKey } from './messages';
+import { leagueText } from '../absences';
 
 /*
  * i18n.ts'teki dil durumunun Angular sarmalayıcısı. Şablonlarda: {{ i18n.t('key') }}.
@@ -30,6 +31,10 @@ export class I18nService {
 
   loc(text: LocalizedText | null | undefined): string {
     return loc(text, this.current());
+  }
+
+  leagueName(name: string, country?: string | null): string {
+    return leagueText(name, key => this.t(key), country);
   }
 
   locale(): string {

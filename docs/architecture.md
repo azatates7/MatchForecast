@@ -250,9 +250,12 @@ ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
 2. **Tahmini oku:** önce Redis (`forecast:v6:{id}`), yoksa `forecasts` tablosu.
 3. **Tahmin yoksa** maçın tarihi ve saati söylenir, analizin maç günü hazır olacağı belirtilir; sohbet kimse için analiz başlatmaz. Soru
    geçmişle ilgiliyse ya da takımın yakın maçı yoksa son 6 maçı (tahmin + sonuç) eklenir.
-4. **Kayıt yoksa** AI çağrılmaz, hazır cevap döner.
+4. **Kayıt yoksa** AI çağrılmaz, hazır cevap döner. Yalnızca selam, hâl hatır ya da teşekkür olan mesaja da (`SmallTalk`) AI'sız cevap verilir.
 5. **Cevabı yaz** (`AskPrompt`): model yalnızca bulunan kayıtları görür. Cevap `ask:v1:{prompt özeti}` ile
    `Ask:CacheMinutes` (30) saklanır; tahmin, kadro ya da skor değişince anahtar da değişir.
+
+Maç açıkken pencerede iki takım seçilebilir (`team`: `home` / `away`); soru seçilen takım için cevaplanır, soruda başka bir takım adı geçiyorsa
+seçim yok sayılır. "Yeni sohbet" konuşmayı ve seçimi temizler; konuşma sunucuda saklanmaz.
 
 Erişim tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçları; önbellekte olmayan açık maç günlük haktan düşer.
 Piyasa karşılaştırması ve ikinci yarı analizi yetkiye bağlı olduğu için modele verilmez. Çağrılar `ai_usages`'a `Ask` olarak

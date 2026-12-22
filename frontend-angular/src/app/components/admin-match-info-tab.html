@@ -62,7 +62,7 @@
             <tr>
               <td>
                 {{ x.matchLabel }} <span class="team-id">#{{ x.fixtureId }}</span>
-                @if (x.league) {<div class="match-info-sub">{{ x.league }}</div>}
+                @if (x.league) {<div class="match-info-sub">{{ i18n.leagueName(x.league) }}</div>}
               </td>
               <td>{{ time(x.kickoff) }}</td>
               <td>{{ x.broadcast }}</td>

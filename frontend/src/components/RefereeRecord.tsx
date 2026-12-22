@@ -18,7 +18,7 @@ import {
  * Angular karşılığı: frontend-angular/src/app/core/referee-record.ts
  */
 export default function RefereeRecord({ matchId, summary = false }: { matchId: number; summary?: boolean }) {
-  const { t, locale } = useI18n()
+  const { t, locale, leagueName } = useI18n()
   const [record, setRecord] = useState<Record | null>(null)
   const [split, setSplit] = useState<RefereeSplit>('home')
   const [tableOpen, setTableOpen] = useState(false)
@@ -87,7 +87,7 @@ export default function RefereeRecord({ matchId, summary = false }: { matchId: n
       </button>
       <div className={`referee-record-body${tableOpen ? ' is-open' : ''}`}>
         <div className="referee-record-bar">
-          <p className="referee-record-title">{t('refereeRecord.title', { league: record.league, n: rows[0]?.matches ?? 0 })}</p>
+          <p className="referee-record-title">{t('refereeRecord.title', { league: leagueName(record.league), n: rows[0]?.matches ?? 0 })}</p>
           {homeSplit && (
             <div className="segmented" role="group" aria-label={t('refereeRecord.splitAria')}>
               {(['home', 'stronger'] as const).map(s => (

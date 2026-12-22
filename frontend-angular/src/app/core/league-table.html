@@ -10,7 +10,7 @@
       {{ i18n.t('standings.title') }}
       @if (live()) { <span class="standings-live-pill">{{ i18n.t('standings.live') }}</span> }
     </h3>
-    <p class="standings-sub">{{ s.league }}@if (s.group) { · {{ s.group }}}</p>
+    <p class="standings-sub">{{ i18n.leagueName(s.league) }}@if (s.group) { · {{ s.group }}}</p>
     <table class="standings-table">
       <thead>
         <tr>

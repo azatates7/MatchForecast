@@ -224,7 +224,7 @@
   @if (withShowcase()) {
     <section class="login-proof">
       @if (last(); as last) {
-        <p class="login-proof-meta">{{ i18n.t('login.lastMatch') }} · {{ last.league }} · {{ kickoffDate(last.kickoff) }}</p>
+        <p class="login-proof-meta">{{ i18n.t('login.lastMatch') }} · {{ i18n.leagueName(last.league) }} · {{ kickoffDate(last.kickoff) }}</p>
         <app-forecast-settlement [match]="lastMatch()!" [preloaded]="last.settlement" [limit]="showcasePicks" (more)="showMore()" />
       }
       <ul class="login-features">

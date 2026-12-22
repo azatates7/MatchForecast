@@ -52,7 +52,7 @@ const mmss = (ms: number) => {
 // Giriş ve kayıt ekranında solda tanıtım bölümü: başlık, 30 günlük isabet ve son değerlendirilen maçın "Tahmin nasıl sonuçlandı ?" tablosu (getLoginShowcase, token istemez).
 // Telefonda sıra: tanıtım başlığı, form, son maç. Veri gelmezse yalnızca başlık ve özellik listesi görünür.
 export default function AuthPanel({ onAuthenticated, startWithRegister = false }: { onAuthenticated: () => void; startWithRegister?: boolean }) {
-  const { t, lang, pct, locale } = useI18n()
+  const { t, lang, pct, locale, leagueName } = useI18n()
   const [resetToken, setResetToken] = useState(readResetToken)
   const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : startWithRegister ? 'register' : 'login')
   const [userName, setUserName] = useState('')
@@ -511,7 +511,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           {last && (
             <>
               <p className="login-proof-meta">
-                {t('login.lastMatch')} · {last.league} · {new Date(last.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
+                {t('login.lastMatch')} · {leagueName(last.league)} · {new Date(last.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
               </p>
               <ForecastSettlement
                 match={{ id: last.fixtureId, homeTeam: last.homeTeam, awayTeam: last.awayTeam, status: 'FT' }}

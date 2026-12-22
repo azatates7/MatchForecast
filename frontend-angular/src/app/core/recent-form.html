@@ -20,7 +20,7 @@
   } @else {
     <ol class="recent-form-list">
       @for (m of matches; track m.fixtureId + '-' + m.kickoff) {
-        <li [title]="m.competition">
+        <li [title]="i18n.leagueName(m.competition)">
           <span class="recent-form-date">{{ day(m.kickoff) }}</span>
           <!-- Saha simgesi: iç saha ev, yakın deplasman otobüs, uzak deplasman uçak; mesafe bilinmeyen deplasmanda "@". -->
           @if (travel(m); as kind) {
@@ -30,7 +30,7 @@
           } @else {
             <span class="recent-form-side" [attr.title]="m.isHome === false ? i18n.t('recentForm.vsAway') : null">{{ m.isHome === false ? '@' : '' }}</span>
           }
-          <span class="recent-form-opp">{{ m.opponent ?? m.competition }}</span>
+          <span class="recent-form-opp">{{ m.opponent ?? i18n.leagueName(m.competition) }}</span>
           <span class="recent-form-score">{{ m.goalsFor !== null && m.goalsAgainst !== null ? m.goalsFor + '-' + m.goalsAgainst : '' }}</span>
           <span [class]="'form-result is-' + m.result" [title]="resultName(m.result)" [attr.aria-label]="resultName(m.result)">{{ resultLabel(m.result) }}</span>
         </li>
