@@ -3,14 +3,15 @@ import { SectionNav } from './section-nav';
 import { TeamTabs } from './team-tabs';
 import { Swipe } from './swipe';
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild, type WritableSignal } from '@angular/core';
-import { LINEUP_STAGE_HINT, countdownText, lineupStage } from '../core/countdown';
+import { countdownText, countdownView } from '../core/countdown';
+import { CountdownBar } from './countdown-bar';
 import { I18nService } from '../core/i18n/i18n.service';
 import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, OddsMove, Prediction, ScoreChance } from '../core/types';
 import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
-  accuracyBadge, contextRows, formTip, forecastChange, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
+  accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
@@ -39,7 +40,7 @@ interface ResultBar {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -87,17 +88,16 @@ export class ForecastPanel {
 
   // Başlamamış maçta kalan süre ("Başlamasına 38 dk"); canlı / bitmiş / 12 saatten uzakta null.
   protected untilKickoff(m: MatchSummary): string | null {
-    return this.score(m) || this.finalScore(m) ? null : countdownText(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), 'in');
+    return this.score(m) || this.finalScore(m) ? null : countdownText(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p));
   }
 
-  // Resmi 11 aşaması: tahminde resmi 11 varsa "official", maça 45 dk kala ve yoksa "due".
-  protected stage() {
-    const m = this.match();
-    return m ? lineupStage(m.kickoff, this.now() ?? Date.now(), (this.forecast()?.lineups ?? []).some(l => l.kind === 'Official')) : 'waiting';
-  }
-
-  protected stageHint() {
-    return this.forecast()?.lineupsAfterForecast ? 'countdown.stage.published' as const : LINEUP_STAGE_HINT[this.stage()];
+  // Köşe rozeti ve aşama çubuğu (başlamamış maçta, 12 saat kala başlar).
+  protected countdown(m: MatchSummary) {
+    if (!this.untilKickoff(m)) return null;
+    const f = this.forecast();
+    const official = (f?.lineups ?? []).some(l => l.kind === 'Official');
+    return countdownView(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), iso => this.checkedAt(iso),
+      { published: official, updatedAt: official && !f?.lineupsAfterForecast ? f?.generatedAt : null });
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.
@@ -221,6 +221,10 @@ export class ForecastPanel {
   protected readonly forecastChange = forecastChange;
   protected previousText(c: TeamContext): string | null {
     return previousMatchText(c, this.i18n.t.bind(this.i18n));
+  }
+
+  protected changeCard(f: ForecastResult) {
+    return forecastChangeCard(f, this.i18n.t.bind(this.i18n), n => this.i18n.pct(n));
   }
 
   protected changeText(f: ForecastResult): string | null {

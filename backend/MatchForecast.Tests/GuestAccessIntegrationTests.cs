@@ -23,14 +23,17 @@ using MatchForecast.Infrastructure.ApiFootball;
 
 namespace MatchForecast.Tests;
 
-// Misafir kısıtları API tarafında uygulanır: yalnızca bugünün Süper Lig (Türkiye dışından Premier League) maçları, cache temizleme yok.
+// Misafir kısıtları API tarafında uygulanır: yalnızca bugünün, bağlandığı ülkenin ligindeki maçları, cache temizleme yok.
 public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly MatchSummary SuperLig =
-        new(1, DateTimeOffset.Now, GuestAccess.League, GuestAccess.Country, "Galatasaray", "Fenerbahçe", "NS");
+        new(1, DateTimeOffset.Now, GuestLeague.Home.League, GuestLeague.Home.Country, "Galatasaray", "Fenerbahçe", "NS");
 
     private static readonly MatchSummary PremierLeague =
         new(2, DateTimeOffset.Now, "Premier League", "England", "Arsenal", "Chelsea", "NS");
+
+    private static readonly MatchSummary Bundesliga =
+        new(3, DateTimeOffset.Now, "Bundesliga", "Germany", "Bayern München", "Dortmund", "NS");
 
     private HttpClient CreateGuestClient(Mock<IOddsProvider> odds, Mock<IForecastAiClient>? ai = null) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -63,14 +66,16 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
 
     [Theory]
     [InlineData("GB", true, "Arsenal")]
+    [InlineData("DE", true, "Bayern München")]
+    [InlineData("AT", true, "Arsenal")]
     [InlineData("TR", true, "Galatasaray")]
     [InlineData("XX", true, "Galatasaray")]
     [InlineData("GB", false, "Galatasaray")]
-    public async Task GetMatches_Guest_FromAbroad_ReturnsOnlyPremierLeague_WhenCloudflareHeaderIsTrusted(string country, bool trusted, string expected)
+    public async Task GetMatches_Guest_ReturnsOnlyLeagueOfCountry_WhenCloudflareHeaderIsTrusted(string country, bool trusted, string expected)
     {
         var odds = new Mock<IOddsProvider>();
         odds.Setup(o => o.GetMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([SuperLig, PremierLeague]);
+            .ReturnsAsync([SuperLig, PremierLeague, Bundesliga]);
         // Header'a yalnızca API'ye sadece Cloudflare üzerinden erişiliyorsa güvenilir; yoksa istemci ülkesini kendisi seçebilirdi.
         // Ayar yapılandırmadan verilir (prod'daki gibi), IOptions elle değiştirilmez: RateLimitOptions'ın DI kaydı da sınanır.
         var client = factory.WithWebHostBuilder(builder =>
@@ -85,15 +90,18 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
         var me = await client.GetFromJsonAsync<MeResponse>("/api/me");
 
         Assert.Equal(expected, Assert.Single(matches!).HomeTeam);
-        Assert.Equal(expected == "Arsenal" ? "England / Premier League" : "Turkey / Süper Lig", me!.GuestLeague);
+        Assert.Equal(expected switch { "Arsenal" => "England / Premier League", "Bayern München" => "Germany / Bundesliga", _ => "Turkey / Süper Lig" }, me!.GuestLeague);
     }
 
-    // Giriş ekranı (token yok): Türkiye dışından gelen istekte dil varsayılanı İngilizce, misafir notu Premier League olur.
+    // Giriş ekranı (token yok): varsayılan dil ve misafir ligi ülkeye göre seçilir; ülke bilinmiyorsa dil null'dır (tarayıcı dili).
     [Theory]
-    [InlineData("GB", true, true, "England / Premier League")]
-    [InlineData("TR", true, false, "Turkey / Süper Lig")]
-    [InlineData("GB", false, false, "Turkey / Süper Lig")]
-    public async Task GetAuthConfig_ReportsAbroadAndGuestLeague(string country, bool trusted, bool expectedAbroad, string expectedLeague)
+    [InlineData("GB", true, "en", "England / Premier League")]
+    [InlineData("DE", true, "de", "Germany / Bundesliga")]
+    [InlineData("AT", true, "en", "England / Premier League")]
+    [InlineData("TR", true, "tr", "Turkey / Süper Lig")]
+    [InlineData("XX", true, null, "Turkey / Süper Lig")]
+    [InlineData("DE", false, null, "Turkey / Süper Lig")]
+    public async Task GetAuthConfig_ReportsDefaultLangAndGuestLeague(string country, bool trusted, string? expectedLang, string expectedLeague)
     {
         // WithTestJwt: test ortamı (SMTP kapalı, bellek içi DB ve Redis); token gerekmez, uç herkese açık.
         var client = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
@@ -102,7 +110,24 @@ public class GuestAccessIntegrationTests(WebApplicationFactory<Program> factory)
 
         var config = await client.GetFromJsonAsync<AuthConfigResponse>("/api/auth/config");
 
-        Assert.Equal((expectedAbroad, expectedLeague), (config!.Abroad, config.GuestLeague));
+        Assert.Equal((expectedLang, expectedLeague), (config!.DefaultLang, config.GuestLeague));
+    }
+
+    // Gece analizi yalnızca popüler ligleri hazırlar: misafir ligi listede olmazsa misafir hiç hazır analiz görmez.
+    [Fact]
+    public void GuestLeagues_AreAllPopular() =>
+        Assert.All(GuestLeague.ByCountry.Values, l => Assert.NotNull(PopularLeagues.Rank(new MatchSummary(1, DateTimeOffset.Now, l.League, l.Country, "A", "B", "NS"))));
+
+    // Giriş hataları Almanca arayüzde Almanca döner (Accept-Language: de).
+    [Fact]
+    public async Task Login_German_ReturnsGermanError()
+    {
+        var client = factory.WithTestJwt().CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de, en;q=0.8");
+
+        var response = await client.PostAsJsonAsync("/api/auth/token", new { userName = "yok", password = "yanlis-sifre" });
+
+        Assert.Contains("Benutzername oder Passwort ist falsch.", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

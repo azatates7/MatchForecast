@@ -652,6 +652,22 @@ export function forecastChange(f: ForecastResult): { changed: boolean; before: P
   return { changed: before.outcome !== after.outcome || before.score !== after.score, before, after }
 }
 
+export interface ForecastSide { name: string; percent: string; score: string | null }
+export interface ForecastShift { key: 'home' | 'draw' | 'away'; label: string; before: string; after: string; delta: number }
+
+/** Tahmin değişikliği kartı: önceki ve şimdiki favori + muhtemel skor, altında 1 / X / 2 olasılıklarının kayması. Değişmediyse null (tek satırlık not yeter). */
+export function forecastChangeCard(f: ForecastResult, t: Translate, pct: (n: number) => string): { before: ForecastSide; after: ForecastSide; shifts: ForecastShift[] } | null {
+  const c = forecastChange(f)
+  if (!c?.changed) return null
+  const side = (p: PeriodSummary): ForecastSide =>
+    ({ name: p.outcome === 'home' ? f.match.homeTeam : p.outcome === 'away' ? f.match.awayTeam : t('outcome.draw'), percent: pct(p.percent), score: p.score })
+  const shift = (key: ForecastShift['key'], label: string): ForecastShift => {
+    const before = f.previous!.outcomes[key]
+    return { key, label, before: pct(before), after: pct(f.outcomes[key]), delta: f.outcomes[key] - before }
+  }
+  return { before: side(c.before), after: side(c.after), shifts: [shift('home', '1'), shift('draw', 'X'), shift('away', '2')] }
+}
+
 /** Tahmin değişikliği notunun metni (React ve Angular aynı). */
 export function forecastChangeText(f: ForecastResult, t: Translate, pct: (n: number) => string): string | null {
   const c = forecastChange(f)

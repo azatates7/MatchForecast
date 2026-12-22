@@ -5,7 +5,7 @@ import { messages, type MessageKey } from './messages'
  * - İlk dil public/boot.js'te, sayfa boyanmadan önce <html lang>'a yazılır (?lang= > kayıtlı seçim > tarayıcı dili).
  *   Burada oradan okunur; tek kaynak <html lang>'dır.
  * - setLang: <html lang>, sayfa başlığı ve localStorage güncellenir, abonelere haber verilir (React/Angular yeniden çizer).
- * - API isteklerinde Accept-Language olarak gönderilir (backend yalnızca tr / en bilir: Almanca arayüzde en gider); backend hata mesajlarını bu dilde döner.
+ * - API isteklerinde Accept-Language olarak gönderilir backend hata mesajlarını bu dilde döner (Almancası olmayan mesaj İngilizce gelir).
  * - Tahmin metinleri API'den { tr, en } olarak gelir (loc ile seçilir; Almanca için İngilizce gösterilir); dil değişince yeniden istek gerekmez.
  */
 export type Lang = 'tr' | 'en' | 'de'
@@ -41,8 +41,8 @@ export function setLang(lang: Lang): void {
 }
 
 /**
- * Sunucunun bildirdiği varsayılan dil (Türkiye dışından bağlantı → en).
- * Yalnızca kullanıcı dili kendisi seçmediyse (kayıtlı seçim veya ?lang= yoksa) uygulanır ve seçim olarak kaydedilmez: Türkiye'ye dönünce tarayıcı dili yine geçerli olur.
+ * Sunucunun bildirdiği varsayılan dil, bağlanılan ülkeye göre (Türkiye → tr, Almanya → de, diğer → en).
+ * Yalnızca kullanıcı dili kendisi seçmediyse (kayıtlı seçim veya ?lang= yoksa) uygulanır ve seçim olarak kaydedilmez: başka ülkeden girince o ülkenin dili geçerli olur.
  */
 export function applyDefaultLang(lang: Lang): void {
   let saved: string | null = null

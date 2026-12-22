@@ -19,7 +19,8 @@ public class LocalizationTests(WebApplicationFactory<Program> factory) : IClassF
     [InlineData("tr-TR", "Şifre uzunluğu")]
     [InlineData("en", "Password length")]
     [InlineData("en-US,en;q=0.9", "Password length")]
-    [InlineData("de-DE", "Şifre uzunluğu")] // Desteklenmeyen dil -> varsayılan (tr)
+    [InlineData("de-DE", "Die Passwortlänge")]
+    [InlineData("fr-FR", "Şifre uzunluğu")] // Desteklenmeyen dil -> varsayılan (tr)
     public async Task ProblemDetail_FollowsAcceptLanguage(string? acceptLanguage, string expected)
     {
         var client = factory.WithTestJwt().CreateClient();

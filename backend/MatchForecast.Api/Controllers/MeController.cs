@@ -50,7 +50,7 @@ public sealed class MeController(AppDbContext db, AuthService auth) : Controller
                 && await db.Users.Where(x => x.Id == id).AnyAsync(AdminGuard.IsAdmin, cancellationToken);
         }
 
-        var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueKey(GuestAccess.IsAbroad(HttpContext)) : null;
+        var guestLeague = roles.Contains(RoleNames.Guest) ? GuestAccess.LeagueFor(HttpContext).Key : null;
 
         return new MeResponse(userName, displayName, roles, permissions, email, twoFactorRequired, guestLeague, createdAt, hasPassword);
     }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { getAccuracyRecent, getAccuracySummary } from '../api'
-import { countdownText } from '../Countdown'
+import { countdownView } from '../Countdown'
+import CountdownBar from './CountdownBar'
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { matchHash } from '../MatchRoute'
@@ -106,17 +107,17 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
           <div className="home-cards">
             {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => {
               const fav = favouriteOutcome(o)
-              // Başlamamış maçta saatin yanında kalan süre (12 saatten uzakta ya da canlıda yok).
-              const until = live ? null : countdownText(m.kickoff, now, t, 'after')
+              // Başlamamış maçta köşe rozeti ve aşama çubuğu (12 saatten uzakta ya da canlıda yok).
+              const countdown = live ? null : countdownView(m.kickoff, now, t, time, { updatedAt: o.withLineups })
               return (
-              <button type="button" className="home-card" key={m.id} onClick={() => onSelect(m.id)}>
+              <button type="button" className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={() => onSelect(m.id)}>
                 <span className="home-card-top">
                   <span>{m.league}</span>
                   <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>
                 </span>
                 {team(m.homeTeam, homeLogo, score?.[0] ?? null)}
                 {team(m.awayTeam, awayLogo, score?.[1] ?? null)}
-                {until && <span className="home-card-countdown">{until}</span>}
+                {countdown && <CountdownBar view={countdown} />}
                 <span className="home-bar" aria-hidden="true">
                   <span className="home-bar-home" style={{ width: `${o.home}%` }} />
                   <span className="home-bar-draw" style={{ width: `${o.draw}%` }} />

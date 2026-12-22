@@ -36,7 +36,8 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
 
         if (user.TwoFactorEnabled)
             return Problem(statusCode: StatusCodes.Status409Conflict, detail: Lang.T(
-                "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again."));
+                "İki adımlı doğrulama zaten açık. Yeniden kurmak için önce kapatın.", "Two-factor authentication is already on. Turn it off first to set it up again.",
+                "Die Zwei-Faktor-Authentifizierung ist bereits aktiv. Schalte sie zuerst aus, um sie neu einzurichten."));
 
         var setup = twoFactor.Setup(user);
         await db.SaveChangesAsync(cancellationToken);
@@ -71,7 +72,8 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
         if (await db.Users.Where(x => x.Id == user.Id).AnyAsync(AdminGuard.IsAdmin, cancellationToken))
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
                 "Yönetici hesaplarında iki adımlı doğrulama zorunludur; kapatılamaz.",
-                "Two-step verification is mandatory for admin accounts and cannot be turned off."));
+                "Two-step verification is mandatory for admin accounts and cannot be turned off.",
+                "Für Administratorkonten ist die Zwei-Faktor-Authentifizierung Pflicht und kann nicht ausgeschaltet werden."));
 
         if (!twoFactor.VerifyCode(user, request.Code, clock.GetLocalNow()))
             return InvalidCode();
@@ -103,5 +105,6 @@ public sealed class TwoFactorController(AppDbContext db, TwoFactorService twoFac
 
     private ObjectResult InvalidCode() => Problem(statusCode: StatusCodes.Status400BadRequest, detail: Lang.T(
         "Doğrulama kodu hatalı. Authenticator uygulamasındaki güncel 6 haneli kodu girin.",
-        "The verification code is incorrect. Enter the current 6-digit code from your authenticator app."));
+        "The verification code is incorrect. Enter the current 6-digit code from your authenticator app.",
+        "Der Bestätigungscode ist falsch. Gib den aktuellen 6-stelligen Code aus deiner Authenticator-App ein."));
 }

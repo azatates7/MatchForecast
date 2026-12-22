@@ -19,7 +19,7 @@ public static class RateLimitingRegistration
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var rateLimit = configuration.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
-        // IOptions<RateLimitOptions> olarak da kayıtlı: GuestAccess.IsAbroad, CF-IPCountry'ye güvenip güvenmeyeceğini buradan okur. Kayıt olmazsa IOptions varsayılan değerleri (TrustCloudflareHeader = false) döner ve ülke hiç dikkate alınmaz.
+        // IOptions<RateLimitOptions> olarak da kayıtlı: GuestAccess.CountryCode, CF-IPCountry'ye güvenip güvenmeyeceğini buradan okur. Kayıt olmazsa IOptions varsayılan değerleri (TrustCloudflareHeader = false) döner ve ülke hiç dikkate alınmaz.
         services.Configure<RateLimitOptions>(configuration.GetSection(RateLimitOptions.Section));
 
         services.AddRateLimiter(o =>
@@ -58,11 +58,13 @@ public static class RateLimitingRegistration
                 {
                     var seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
                     http.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-                    detail = Lang.T($"Çok fazla istek gönderildi. {seconds} saniye sonra tekrar deneyin.", $"Too many requests. Please try again in {seconds} seconds.");
+                    detail = Lang.T($"Çok fazla istek gönderildi. {seconds} saniye sonra tekrar deneyin.", $"Too many requests. Please try again in {seconds} seconds.",
+                        $"Zu viele Anfragen. Versuche es in {seconds} Sekunden erneut.");
                 }
                 else
                 {
-                    detail = Lang.T("Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.", "Too many requests. Please try again a little later.");
+                    detail = Lang.T("Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.", "Too many requests. Please try again a little later.",
+                        "Zu viele Anfragen. Versuche es etwas später erneut.");
                 }
 
                 return new ValueTask(Results.Problem(detail: detail, statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(http));

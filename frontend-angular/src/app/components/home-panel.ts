@@ -2,7 +2,8 @@ import { Component, HostListener, computed, effect, inject, input, output, signa
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
 import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../core/home';
-import { countdownText } from '../core/countdown';
+import { countdownView, type CountdownView } from '../core/countdown';
+import { CountdownBar } from './countdown-bar';
 import { minuteLabel } from '../core/match-status';
 import { matchHash } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
@@ -14,6 +15,7 @@ import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, Res
  */
 @Component({
   selector: 'app-home-panel',
+  imports: [CountdownBar],
   templateUrl: './home-panel.html',
 })
 export class HomePanel {
@@ -206,9 +208,9 @@ export class HomePanel {
       .finally(() => this.recentLoading.set(false));
   }
 
-  // Başlamamış maçta saatin yanında kalan süre; canlıda ya da 12 saatten uzakta null.
-  protected until(c: { match: MatchSummary; live: boolean }): string | null {
-    return c.live ? null : countdownText(c.match.kickoff, this.now(), (k, p) => this.i18n.t(k, p), 'after');
+  // Başlamamış maçta köşe rozeti ve aşama çubuğu; canlıda ya da 12 saatten uzakta null.
+  protected countdown(c: { match: MatchSummary; outcome: FeaturedOutcome; live: boolean }): CountdownView | null {
+    return c.live ? null : countdownView(c.match.kickoff, this.now(), (k, p) => this.i18n.t(k, p), iso => this.time(iso), { updatedAt: c.outcome.withLineups });
   }
 
   protected minute(m: MatchSummary): string {

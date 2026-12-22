@@ -23,7 +23,8 @@
   </div>
 } @else {
   <article class="forecast">
-    <header class="fixture-head" #fixtureHead>
+    @let countdown = this.countdown(m);
+    <header class="fixture-head" [class.has-countdown]="!!countdown" #fixtureHead>
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ m.league }}</p>
       <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->
@@ -82,19 +83,15 @@
               } @else {
                 <span class="fixture-time">{{ checkedAt(m.kickoff) }}</span>
                 <span class="fixture-day">{{ kickoffDayLabel(m) }}</span>
-                @if (untilKickoff(m); as left) {
-                  <span class="fixture-countdown">{{ left }}</span>
-                  <span class="fixture-stage" [title]="i18n.t(stageHint())">
-                    <span [class.is-done]="!!forecast()">{{ i18n.t('countdown.step.analysis') }}</span>
-                    <span [class.is-done]="stage() === 'official'" [class.is-current]="stage() === 'due'">{{ i18n.t('countdown.step.lineups') }}</span>
-                    <span>{{ i18n.t('countdown.step.kickoff') }}</span>
-                  </span>
-                }
               }
             </span>
           }
         }
       </h2>
+      @if (countdown) {
+        <app-countdown-bar [view]="countdown"
+          [steps]="{ analysis: forecast() ? checkedAt(forecast()!.generatedAt) : null, lineups: checkedAt(countdown.lineupsAt), kickoff: checkedAt(m.kickoff) }" />
+      }
       <!-- Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın) -->
       @if (forecast()?.weather || forecast()?.absences?.broadcast) {
         <p class="fixture-meta">
@@ -214,12 +211,39 @@
     @if (f) {
       @if (!closed() && f.preMatchRefreshAt) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>
-      } @else if (!closed() && updatedBeforeMatch(f)) {
+      } @else if (!closed() && updatedBeforeMatch(f) && countdown?.stage !== 'official') {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchUpdated', { time: checkedAt(f.generatedAt) }) }}</p>
       }
-      <!-- Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse vurgulu, değişmediyse sade not. -->
-      @if (!closed() && forecastChange(f); as change) {
-        <p class="forecast-change" [class.is-changed]="change.changed">{{ changeText(f) }}</p>
+      <!-- Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse önce / şimdi kartı (favori, muhtemel skor, 1-X-2 kayması), değişmediyse tek satırlık sade not. -->
+      @if (!closed() && forecastChange(f)) {
+        @if (changeCard(f); as card) {
+          <section class="forecast-change" [attr.aria-label]="changeText(f)">
+            <h3 class="change-title">{{ i18n.t('forecast.change.title') }}</h3>
+            <div class="change-sides">
+              @for (side of [card.before, card.after]; track $index; let first = $first) {
+                <div class="change-side" [class.is-before]="first" [class.is-after]="!first">
+                  <span class="change-when">{{ i18n.t(first ? 'forecast.change.before' : 'forecast.change.after') }}</span>
+                  @if (side.score) {
+                    <strong class="change-score">{{ side.score }}</strong>
+                  }
+                  <span class="change-name">{{ side.name }} <b>{{ side.percent }}</b></span>
+                </div>
+              }
+            </div>
+            <ul class="change-shifts">
+              @for (s of card.shifts; track s.key) {
+                <li>
+                  <b>{{ s.label }}</b> {{ s.before }} → {{ s.after }}
+                  @if (s.delta !== 0) {
+                    <span [class.is-up]="s.delta > 0" [class.is-down]="s.delta < 0">{{ s.delta > 0 ? '▲' : '▼' }} {{ s.delta > 0 ? s.delta : -s.delta }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        } @else {
+          <p class="forecast-unchanged">{{ changeText(f) }}</p>
+        }
       }
       @if (i18n.loc(f.summary); as summary) {
         <p class="summary">{{ summary }}</p>

@@ -8,8 +8,9 @@ namespace MatchForecast.Models.Response;
 /// <paramref name="Broadcast"/>: Türkiye'deki yayıncı kanal (tahmin araştırmasından; bulunamadıysa null).
 /// <paramref name="Importance"/>: maç büyüklüğü puanı (FeaturedImportance; büyük olan önce gösterilir).
 /// <paramref name="Popular"/>: maçta PopularTeams'ten bir takım var; kartlarda büyüklükten önce gelir (6 kartın içinde olur).
+/// <paramref name="WithLineups"/>: tahmin resmi 11'lerle üretildi (karttaki geri sayımda "Resmi 11 ile güncellendi").
 /// </summary>
-public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null, int Importance = 0, bool Popular = false);
+public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null, int Importance = 0, bool Popular = false, bool WithLineups = false);
 
 /// <summary>
 /// Ana sayfa isabet şeridi: son <paramref name="Days"/> günde sonuçlanan seçilmiş tahminlerin isabeti (%).

@@ -27,7 +27,8 @@ public sealed class PasswordController : ControllerBase
         if (length is < PasswordGenerator.MinLength or > PasswordGenerator.MaxLength)
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                detail: Lang.T($"Şifre uzunluğu {PasswordGenerator.MinLength} ile {PasswordGenerator.MaxLength} arasında olmalı.", $"Password length must be between {PasswordGenerator.MinLength} and {PasswordGenerator.MaxLength}."));
+                detail: Lang.T($"Şifre uzunluğu {PasswordGenerator.MinLength} ile {PasswordGenerator.MaxLength} arasında olmalı.", $"Password length must be between {PasswordGenerator.MinLength} and {PasswordGenerator.MaxLength}.",
+                    $"Die Passwortlänge muss zwischen {PasswordGenerator.MinLength} und {PasswordGenerator.MaxLength} liegen."));
 
         return Ok(new PasswordResponse(PasswordGenerator.Generate(length), length));
     }

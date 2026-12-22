@@ -3,11 +3,12 @@ import type { AbsenceReport, AccuracySummary, ForecastResult, MarketComparison, 
 import { createSecondHalf, getAccuracySummary, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
-import { LINEUP_STAGE_HINT, countdownText, lineupStage } from '../Countdown'
+import { countdownText, countdownView } from '../Countdown'
+import CountdownBar from './CountdownBar'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
-  accuracyBadge, contextRows, forecastChange, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
+  accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
 } from '../Absences'
@@ -764,6 +765,38 @@ function useAccuracySummary(): AccuracySummary | null {
   return summary
 }
 
+/*
+ * Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse önce / şimdi kartı (favori, muhtemel skor, 1-X-2 kayması), değişmediyse tek satırlık sade not.
+ */
+function ForecastChange({ f }: { f: ForecastResult }) {
+  const { t, pct } = useI18n()
+  const card = forecastChangeCard(f, t, pct)
+  if (!card) return <p className="forecast-unchanged">{forecastChangeText(f, t, pct)}</p>
+
+  return (
+    <section className="forecast-change" aria-label={forecastChangeText(f, t, pct) ?? undefined}>
+      <h3 className="change-title">{t('forecast.change.title')}</h3>
+      <div className="change-sides">
+        {([['before', card.before], ['after', card.after]] as const).map(([key, side]) => (
+          <div className={`change-side is-${key}`} key={key}>
+            <span className="change-when">{t(`forecast.change.${key}`)}</span>
+            {side.score && <strong className="change-score">{side.score}</strong>}
+            <span className="change-name">{side.name} <b>{side.percent}</b></span>
+          </div>
+        ))}
+      </div>
+      <ul className="change-shifts">
+        {card.shifts.map(s => (
+          <li key={s.key}>
+            <b>{s.label}</b> {s.before} → {s.after}
+            {s.delta !== 0 && <span className={s.delta > 0 ? 'is-up' : 'is-down'}>{s.delta > 0 ? '▲' : '▼'} {Math.abs(s.delta)}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Highlight({ f }: { f: ForecastResult }) {
   const { t, loc, pct } = useI18n()
   const accuracy = accuracyBadge(useAccuracySummary(), f.predictions[0])
@@ -949,7 +982,7 @@ function ForecastLoading() {
 }
 
 export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
-  const { t, loc, locale, pct } = useI18n()
+  const { t, loc, locale } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
   const goal = useGoalFlash(useMemo(() => (match && live ? [match] : []), [match, live])).size > 0
@@ -1022,12 +1055,15 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   const contexts = forecast?.absences ? teamContexts(forecast.absences, forecast.match) : []
   const day = kickoffDay(match.kickoff, now ?? Date.now(), locale)
   // Başlamamış maçta kalan süre ve resmi 11 aşaması (analiz → resmi 11 → başlangıç); resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
-  const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t, 'in')
-  const stage = lineupStage(match.kickoff, now ?? Date.now(), (forecast?.lineups ?? []).some(l => l.kind === 'Official'))
+  const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t)
+  const official = (forecast?.lineups ?? []).some(l => l.kind === 'Official')
+  const countdown = untilKickoff
+    ? countdownView(match.kickoff, now ?? Date.now(), t, time, { published: official, updatedAt: official && !forecast?.lineupsAfterForecast ? forecast?.generatedAt : null })
+    : null
 
   return (
     <article className="forecast">
-      <header className="fixture-head" ref={headRef}>
+      <header className={`fixture-head${countdown ? ' has-countdown' : ''}`} ref={headRef}>
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
         <p className="fixture-league">{match.league}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
@@ -1054,14 +1090,6 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                     {goal && <span className="goal-badge" role="status">{t('matches.goal')}</span>}
                   </span>
                 : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
-            {untilKickoff && <span className="fixture-countdown">{untilKickoff}</span>}
-            {untilKickoff && (
-              <span className="fixture-stage" title={t(forecast?.lineupsAfterForecast ? 'countdown.stage.published' : LINEUP_STAGE_HINT[stage])}>
-                <span className={forecast ? 'is-done' : undefined}>{t('countdown.step.analysis')}</span>
-                <span className={stage === 'official' ? 'is-done' : stage === 'due' ? 'is-current' : undefined}>{t('countdown.step.lineups')}</span>
-                <span>{t('countdown.step.kickoff')}</span>
-              </span>
-            )}
             {(final || score) && halftimeScore(match) && <span className="fixture-ht">{t('fixture.halftime', { score: halftimeScore(match)! })}</span>}
             {/* Bitmiş maçta başlangıç tarihi ve saati (canlı / başlamamışta gün zaten yazar). */}
             {final && <span className="fixture-start">{new Date(match.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })} · {time(match.kickoff)}</span>}
@@ -1069,6 +1097,9 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
             coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />
         </h2>
+        {countdown && (
+          <CountdownBar view={countdown} steps={{ analysis: forecast ? time(forecast.generatedAt) : null, lineups: time(countdown.lineupsAt), kickoff: time(match.kickoff) }} />
+        )}
         {/* Yayıncı ve başlama saatindeki hava (başlığın dışında: başlık kopyalanınca karışmasın). */}
         {(weather || forecast?.absences?.broadcast) && (
           <p className="fixture-meta">
@@ -1156,11 +1187,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <>
           {!closed && (shown.preMatchRefreshAt
             ? <p className="prematch-note">{t('forecast.preMatchPlanned', { time: time(shown.preMatchRefreshAt) })}</p>
-            : updatedBeforeMatch(shown) && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(shown.generatedAt) })}</p>)}
-          {/* Maç öncesi yenilemede (resmi 11'le) tahmin değişti mi: değiştiyse vurgulu, değişmediyse sade not. */}
-          {!closed && forecastChange(shown) && (
-            <p className={`forecast-change${forecastChange(shown)!.changed ? ' is-changed' : ''}`}>{forecastChangeText(shown, t, pct)}</p>
-          )}
+            : updatedBeforeMatch(shown) && countdown?.stage !== 'official' && <p className="prematch-note">{t('forecast.preMatchUpdated', { time: time(shown.generatedAt) })}</p>)}
+          {!closed && forecastChange(shown) && <ForecastChange f={shown} />}
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
 

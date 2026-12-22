@@ -98,9 +98,9 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Üst barın yüksekliği --topbar-h olarak yazılır: sabit üst barın altındaki sticky liste / yan panel onun altından başlar.
   const topbarRef = useRef<HTMLElement>(null)
-  // Türkiye dışından bağlantıda (VPN dahil) dil seçilmemişse varsayılan İngilizce; giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
+  // Dil seçilmemişse bağlanılan ülkenin dili (VPN dahil; Türkiye → tr, Almanya → de, diğer → en); giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
   useEffect(() => {
-    getAuthConfig().then(c => { if (c.abroad) applyDefaultLang('en') }).catch(() => undefined)
+    getAuthConfig().then(c => { if (c.defaultLang) applyDefaultLang(c.defaultLang) }).catch(() => undefined)
   }, [])
   useEffect(() => {
     const el = topbarRef.current
@@ -347,6 +347,16 @@ export default function App() {
     getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => { if (!cancelled) setFeatured([]) })
     return () => { cancelled = true }
   }, [date, loggedIn, homeRefresh])
+
+  // Liste yenilendikçe kartlar da sessizce yenilenir: tahmin resmi 11'lerle güncellenince açık duran ana sayfada da görünsün. İlk yükleme yukarıda yapılır.
+  const featuredCount = useRef(0)
+  useEffect(() => { featuredCount.current = featured?.length ?? 0 }, [featured])
+  useEffect(() => {
+    if (!loggedIn || featuredCount.current === 0) return
+    let cancelled = false
+    getFeatured(date).then(data => { if (!cancelled) setFeatured(data) }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [fetchedAt, date, loggedIn])
 
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   useEffect(() => {

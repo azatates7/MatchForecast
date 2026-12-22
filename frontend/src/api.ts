@@ -24,7 +24,7 @@ const REFRESH_KEY = 'matchforecast.refreshToken'
 
 // Her istekte seçili dil gönderilir; API hata mesajlarını (ProblemDetails.detail) bu dilde döner.
 const apiFetch = (url: string, init: RequestInit = {}) =>
-  fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() === 'tr' ? 'tr' : 'en' } })
+  fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'Accept-Language': getLang() } })
 
 let accessToken: string | null = null
 // Aynı anda 401 alan istekler TEK bir refresh çağrısını paylaşır. Refresh token tek kullanımlık olduğu için iki kez gönderilirse backend bunu "çalınmış token" sayar ve kullanıcının tüm oturumlarını kapatır.

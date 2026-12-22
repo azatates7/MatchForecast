@@ -65,19 +65,20 @@ public sealed class AskService(
     /// </summary>
     /// <param name="request">Soru ve ekranda açık maç.</param>
     /// <param name="user">Soran kullanıcı (erişim kuralları için).</param>
-    /// <param name="abroad">İstek Türkiye dışından mı (misafirin ligi).</param>
+    /// <param name="guestLeague">Misafirin görebileceği lig (bağlandığı ülkeye göre).</param>
     /// <param name="cancellationToken">İptal belirteci.</param>
     /// <returns>Cevap ve kullanılan kayıtlar.</returns>
-    public async Task<AskResponse> AskAsync(AskRequest request, ClaimsPrincipal user, bool abroad, CancellationToken cancellationToken)
+    public async Task<AskResponse> AskAsync(AskRequest request, ClaimsPrincipal user, GuestLeague guestLeague, CancellationToken cancellationToken)
     {
         if (!options.Value.Enabled)
-            throw new ForecastException(Lang.T("Yapay zeka sohbeti şu an kapalı.", "The AI chat is currently turned off."), StatusCodes.Status503ServiceUnavailable);
+            throw new ForecastException(Lang.T("Yapay zeka sohbeti şu an kapalı.", "The AI chat is currently turned off.", "Der KI-Chat ist derzeit ausgeschaltet."), StatusCodes.Status503ServiceUnavailable);
 
-        var context = await RetrieveAsync(request, user, abroad, cancellationToken);
+        var context = await RetrieveAsync(request, user, guestLeague, cancellationToken);
         if (context is null)
             return new AskResponse(Lang.T(
                 "Bu soruyla ilgili bir maç kaydı bulamadım. Takım adını yazarak (ör. \"Galatasaray maçı ne olur ?\") ya da bir maçı açıp \"Bu maç ne olur ?\" diye sorabilirsin.",
-                "I could not find a match record for this question. Try naming a team (e.g. \"What about the Galatasaray match?\") or open a match and ask \"What will happen in this match?\"."), []);
+                "I could not find a match record for this question. Try naming a team (e.g. \"What about the Galatasaray match?\") or open a match and ask \"What will happen in this match?\".",
+                "Zu dieser Frage habe ich kein Spiel gefunden. Nenne ein Team (z. B. \"Wie geht das Bayern-Spiel aus?\") oder öffne ein Spiel und frage \"Wie geht dieses Spiel aus?\"."), []);
 
         var prompt = AskPrompt.BuildUser(request.Question, context.Text, clock.GetUtcNow());
         // Anahtar prompt'un tamamından: tahmin, kadro ya da skor değişince eski cevap kullanılmaz.
@@ -92,16 +93,16 @@ public sealed class AskService(
         return new AskResponse(answer, context.Sources);
     }
 
-    private async Task<Context?> RetrieveAsync(AskRequest request, ClaimsPrincipal user, bool abroad, CancellationToken cancellationToken)
+    private async Task<Context?> RetrieveAsync(AskRequest request, ClaimsPrincipal user, GuestLeague guestLeague, CancellationToken cancellationToken)
     {
         var words = TeamMentions.Tokens(request.Question);
         var guest = GuestAccess.IsGuest(user);
 
         // "Bu maç ne olur ?": soruda başka takım adına benzeyen sözcük olsa da açık maç kastedilir.
-        if (request.FixtureId is { } open && AsksThisMatch(words) && await OpenMatchAsync(open, user, abroad, cancellationToken) is { } thisMatch)
+        if (request.FixtureId is { } open && AsksThisMatch(words) && await OpenMatchAsync(open, user, guestLeague, cancellationToken) is { } thisMatch)
             return await MatchesContextAsync([thisMatch], words, user, cancellationToken);
 
-        var current = await CurrentCandidatesAsync(guest, abroad, cancellationToken);
+        var current = await CurrentCandidatesAsync(guest, guestLeague, cancellationToken);
         var mentioned = Best(words, current);
         if (mentioned.Count > 0)
             return await MatchesContextAsync(mentioned, words, user, cancellationToken);
@@ -110,7 +111,7 @@ public sealed class AskService(
         if (!guest && await HistoryContextAsync(words, cancellationToken) is { } history)
             return history;
 
-        if (!Has(words, DayWords) && request.FixtureId is { } id && await OpenMatchAsync(id, user, abroad, cancellationToken) is { } opened)
+        if (!Has(words, DayWords) && request.FixtureId is { } id && await OpenMatchAsync(id, user, guestLeague, cancellationToken) is { } opened)
             return await MatchesContextAsync([opened], words, user, cancellationToken);
 
         return await DayContextAsync(current, Has(words, TomorrowWords) ? 1 : 0, guest, cancellationToken);
@@ -150,14 +151,14 @@ public sealed class AskService(
             .ToList();
     }
 
-    private async Task<Candidate?> OpenMatchAsync(int fixtureId, ClaimsPrincipal user, bool abroad, CancellationToken cancellationToken)
+    private async Task<Candidate?> OpenMatchAsync(int fixtureId, ClaimsPrincipal user, GuestLeague guestLeague, CancellationToken cancellationToken)
     {
         var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
         if (match is null)
             return null;
 
         var allowed = GuestAccess.IsGuest(user)
-            ? GuestAccess.IsAllowedToday(match, abroad)
+            ? GuestAccess.IsAllowedToday(match, guestLeague)
             : MatchDateAccess.IsAllowed(user, IstanbulTime.LocalDate(match.Kickoff), clock.GetIstanbulToday());
 
         return allowed ? ToCandidate(match) : null;
@@ -167,14 +168,14 @@ public sealed class AskService(
      * Dünün, bugünün ve yarının maçları (misafirde yalnızca bugünün izinli ligi).
      * Maç listesi bitmiş maçları içermez; onlar kayıtlı tahminlerden eklenir. Liste alınamazsa kayıtlı tahminlerle devam edilir.
      */
-    private async Task<IReadOnlyList<Candidate>> CurrentCandidatesAsync(bool guest, bool abroad, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Candidate>> CurrentCandidatesAsync(bool guest, GuestLeague guestLeague, CancellationToken cancellationToken)
     {
         var today = clock.GetIstanbulToday();
         var list = new List<Candidate>();
         try
         {
             var matches = guest
-                ? GuestAccess.Filter(await odds.GetMatchesAsync(today, cancellationToken), abroad)
+                ? GuestAccess.Filter(await odds.GetMatchesAsync(today, cancellationToken), guestLeague)
                 : [.. await MatchDay.WithCarryOverAsync(odds, today, cancellationToken, clock.GetIstanbulNow()), .. await odds.GetMatchesAsync(today.AddDays(1), cancellationToken)];
             list.AddRange(matches.DistinctBy(m => m.Id).Select(ToCandidate));
         }
@@ -188,7 +189,7 @@ public sealed class AskService(
         var saved = db.Forecasts.AsNoTracking().Where(f => f.Kickoff >= from && f.Kickoff < to);
         if (guest)
         {
-            var (country, league) = abroad ? (GuestAccess.AbroadCountry, GuestAccess.AbroadLeague) : (GuestAccess.Country, GuestAccess.League);
+            var (country, league) = guestLeague;
             saved = saved.Where(f => f.Country == country && f.League == league);
         }
 
@@ -256,7 +257,8 @@ public sealed class AskService(
                 if (!await dailyLimit.CanOpenAsync(user, candidate.Id))
                     throw new ForecastException(Lang.T(
                         $"Günlük analiz hakkın doldu ({dailyLimit.Limit}/{dailyLimit.Limit}). Bugün açtığın maçları sormaya devam edebilirsin.",
-                        $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still ask about the matches you opened today."),
+                        $"You have used all your daily analyses ({dailyLimit.Limit}/{dailyLimit.Limit}). You can still ask about the matches you opened today.",
+                        $"Du hast alle Analysen für heute aufgebraucht ({dailyLimit.Limit}/{dailyLimit.Limit}). Zu den heute geöffneten Spielen kannst du weiter fragen."),
                         StatusCodes.Status429TooManyRequests);
 
                 await dailyLimit.RecordAsync(user, candidate.Id);
@@ -388,7 +390,8 @@ public sealed class AskService(
 
         if (calls >= limit)
             throw new ForecastException(Lang.T("Yapay zeka sohbetinin bugünkü soru sınırı doldu. Yarın tekrar deneyebilirsin.",
-                "The AI chat has reached today's question limit. Please try again tomorrow."), StatusCodes.Status429TooManyRequests);
+                "The AI chat has reached today's question limit. Please try again tomorrow.",
+                "Der KI-Chat hat das heutige Fragenlimit erreicht. Bitte versuche es morgen erneut."), StatusCodes.Status429TooManyRequests);
     }
 
     private async Task<string> CompleteAsync(string prompt, int fixtureId, CancellationToken cancellationToken)
@@ -409,7 +412,8 @@ public sealed class AskService(
         await RecordAsync(fixtureId, completion, null, watch.Elapsed);
 
         return AskPrompt.ParseAnswer(completion.Text)
-            ?? throw new ForecastException(Lang.T("Yapay zeka cevap veremedi. Tekrar dener misin ?", "The AI could not answer. Please try again."));
+            ?? throw new ForecastException(Lang.T("Yapay zeka cevap veremedi. Tekrar dener misin ?", "The AI could not answer. Please try again.",
+                "Die KI konnte nicht antworten. Bitte versuche es erneut."));
     }
 
     // Kullanım kaydı cevabı engellemez (fail-open).

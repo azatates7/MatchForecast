@@ -113,6 +113,9 @@ düz ve kebab-case (`admin-` önekiyle). Kod yorumları **Türkçe**dir; yeniler
 ## Kimlik doğrulama, roller ve yetkiler
 
 - **Giriş:** kullanıcı adı + şifre (PBKDF2), kayıt (`User` rolüyle doğrudan giriş), Google ID token, şifresiz misafir.
+  Misafir yalnızca bugünün, bağlandığı ülkenin ligindeki maçları görür (`GuestLeague`: Almanya → Bundesliga, Türkiye → Süper Lig ...);
+  ülkenin birinci ligi popüler değilse Premier League, ülke bilinmiyorsa Süper Lig. Ülke `CF-IPCountry` başlığından okunur
+  (`RateLimiting:TrustCloudflareHeader` açıkken).
   Şifre sıfırlama bağlantısı e-postayla gelir; başarılı sıfırlama tüm oturumları kapatır.
 - **Token'lar:** HS256 access token (`Jwt:ExpiryMinutes`), 64 byte refresh token (SHA-256 ile saklanır, her yenilemede
   değişir; iptal edilmiş bir token tekrar kullanılırsa kullanıcının tüm token'ları iptal edilir). Frontend'ler access
@@ -236,8 +239,10 @@ Erişim tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçlar�
 Piyasa karşılaştırması ve ikinci yarı analizi yetkiye bağlı olduğu için modele verilmez. Çağrılar `ai_usages`'a `Ask` olarak
 yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapatır (503).
 
-## Çoklu dil (TR / EN)
+## Çoklu dil (TR / EN / DE)
 
-- Site adı: TR **"Maç Analiz"**, EN **"Match Forecast"**. Öncelik `?lang=` > `localStorage` > tarayıcı dili.
+- Site adı: TR **"Maç Analiz"**, EN / DE **"Match Forecast"**. Öncelik `?lang=` > `localStorage` (kullanıcının seçimi) > bağlanılan
+  ülke (Türkiye → Türkçe, Almanya → Almanca, diğer → İngilizce; `GuestAccess.DefaultLang`, `GET /api/auth/config` `defaultLang`)
+  > tarayıcı dili (ülke bilinmiyorsa).
 - Arayüz metinleri `messages.ts`'tedir (iki frontend'de aynı); anahtar önce `tr`'ye eklenir, `en` eksikse derleme hata verir.
-- Backend mesajları `Lang.T("Türkçe", "English")`; tahminler iki dilli üretilir.
+- Backend mesajları `Lang.T("Türkçe", "English", "Deutsch")` (Almancası verilmeyen metin İngilizce döner); tahminler iki dilli üretilir.

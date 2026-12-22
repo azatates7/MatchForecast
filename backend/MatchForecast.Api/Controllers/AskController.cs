@@ -22,5 +22,5 @@ public sealed class AskController(AskService ask) : ControllerBase
     [HttpPost]
     [EnableRateLimiting(RateLimitOptions.AskPolicy)]
     public async Task<ActionResult<AskResponse>> Post([FromBody] AskRequest request, CancellationToken cancellationToken) =>
-        Ok(await ask.AskAsync(request, User, GuestAccess.IsAbroad(HttpContext), cancellationToken));
+        Ok(await ask.AskAsync(request, User, GuestAccess.LeagueFor(HttpContext), cancellationToken));
 }

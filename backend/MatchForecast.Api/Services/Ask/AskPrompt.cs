@@ -30,7 +30,7 @@ public static class AskPrompt
         """;
 
     public static string BuildUser(string question, string context, DateTimeOffset now) => $"""
-        CEVAP DİLİ: {(Lang.IsEnglish ? "English" : "Türkçe")}
+        CEVAP DİLİ: {Lang.T("Türkçe", "English", "Deutsch")}
         BUGÜN: {TimeZoneInfo.ConvertTime(now, IstanbulTime.Zone).ToString("d MMMM yyyy dddd", Tr)}
 
         KAYITLAR:

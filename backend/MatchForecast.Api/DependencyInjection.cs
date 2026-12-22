@@ -134,14 +134,14 @@ public static class DependencyInjection
         services.AddControllers();
 
         /*
-         * i18n: Accept-Language başlığına göre CurrentUICulture ayarlanır (tr veya en; desteklenmeyen/eksikse tr).
+         * i18n: Accept-Language başlığına göre CurrentUICulture ayarlanır (tr, en veya de; desteklenmeyen/eksikse tr).
          * Kullanıcıya dönen mesajlar Lang.T("...", "...") ile seçilir. Yalnızca UI kültürü değişir; sayı/tarih biçimleri (CurrentCulture) etkilenmesin diye Culture sabit kalır. Tahmin metinleri dilden bağımsızdır: { tr, en } olarak döner.
          */
         // İstek dışındaki işler (ön ısıtma, arka plan servisleri) makinenin diline göre değil, varsayılan dilde (tr) çalışsın.
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr");
         services.Configure<RequestLocalizationOptions>(o =>
         {
-            string[] languages = ["tr", "en"];
+            string[] languages = ["tr", "en", "de"];
             o.SetDefaultCulture("tr");
             o.AddSupportedUICultures(languages);
             o.FallBackToParentUICultures = true; // "en-US" -> "en"

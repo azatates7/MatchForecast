@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, swipeDirection, swipeTeam, swipeSection, officialLineupUpdate, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, swipeDirection, swipeTeam, swipeSection, officialLineupUpdate, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeCard, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -429,6 +429,10 @@ describe('forecastChangeText', () => {
     expect(forecastChangeText(base(draw, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişti: Galatasaray %52 · 2-1 → Beraberlik %36 · 1-1');
     expect(forecastChangeText(base(same, before), t, pct)).toBe('Resmi 11\'lerle tahmin değişmedi: Galatasaray %49 · 2-1');
     expect(forecastChangeText(base(same, null), t, pct)).toBeNull();
+    expect(forecastChangeCard(base(same, before), t, pct)).toBeNull();
+    const card = forecastChangeCard(base(draw, before), t, pct)!;
+    expect([card.before, card.after]).toEqual([{ name: 'Galatasaray', percent: '%52', score: '2-1' }, { name: 'Beraberlik', percent: '%36', score: '1-1' }]);
+    expect(card.shifts.map(s => s.delta)).toEqual([-22, 10, 12]);
   });
 });
 

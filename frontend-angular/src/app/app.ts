@@ -321,6 +321,16 @@ export class App {
     onCleanup(() => { cancelled = true; });
   });
 
+  // Liste yenilendikçe kartlar da sessizce yenilenir: tahmin resmi 11'lerle güncellenince açık duran ana sayfada da görünsün. İlk yükleme yukarıda yapılır.
+  private readonly featuredRefresher = effect(onCleanup => {
+    this.fetchedAt();
+    const date = untracked(this.date);
+    if (!untracked(this.loggedIn) || !untracked(this.featured)?.length) return;
+    let cancelled = false;
+    getFeatured(date).then(data => { if (!cancelled && untracked(this.date) === date) this.featured.set(data); }).catch(() => undefined);
+    onCleanup(() => { cancelled = true; });
+  });
+
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   private readonly openedOutcomeTracker = effect(() => {
     const f = this.forecast();
@@ -365,7 +375,7 @@ export class App {
 
   constructor() {
     // Türkiye dışından bağlantıda (VPN dahil) dil seçilmemişse varsayılan İngilizce; giriş yapmış kullanıcıda da aynı kural (i18n.applyDefaultLang).
-    getAuthConfig().then(c => { if (c.abroad) applyDefaultLang('en'); }).catch(() => undefined);
+    getAuthConfig().then(c => { if (c.defaultLang) applyDefaultLang(c.defaultLang); }).catch(() => undefined);
     this.wideQuery?.addEventListener('change', e => this.wideAside.set(e.matches));
     // Refresh token da geçersizse (süresi doldu, iptal edildi) api.ts haber verir: login ekranına dön.
     onSessionExpired(() => this.loggedIn.set(false));

@@ -364,8 +364,8 @@ export interface OddsMove {
 export interface AuthConfigResponse {
   googleClientId: string | null
   guestLoginEnabled: boolean
-  /** İstek Türkiye dışından (CF-IPCountry); dil seçilmemişse varsayılan İngilizce */
-  abroad?: boolean
+  /** Dil seçilmemişse açılacak dil, bağlanılan ülkeye göre (TR → tr, DE → de, diğer → en); ülke bilinmiyorsa null */
+  defaultLang?: 'tr' | 'en' | 'de' | null
   /** Misafirin göreceği lig ("Ülke / Lig"), giriş ekranındaki "Bugünün ... maçları" notu için */
   guestLeague?: string | null
 }
@@ -1032,6 +1032,8 @@ export interface FeaturedOutcome {
   importance: number
   /** Maçta Popüler takımlar listesindeki bir takım var: kartlarda büyüklükten önce seçilir (6 kartın içinde olur). */
   popular: boolean
+  /** Tahmin resmi 11'lerle üretildi */
+  withLineups?: boolean
 }
 
 export interface AccuracySummaryMarket {

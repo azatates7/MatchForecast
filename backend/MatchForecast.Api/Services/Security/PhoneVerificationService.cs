@@ -130,7 +130,8 @@ public sealed class PhoneVerificationService(
 
         var hash = Hash(e164);
         if (user.TelephoneVerified && user.Telephone == hash)
-            return (null, Lang.T("Bu numara zaten kayıtlı ve doğrulanmış.", "This number is already registered and verified."), StatusCodes.Status409Conflict);
+            return (null, Lang.T("Bu numara zaten kayıtlı ve doğrulanmış.", "This number is already registered and verified.",
+                "Diese Nummer ist bereits registriert und bestätigt."), StatusCodes.Status409Conflict);
 
         var (pending, wait) = await PrepareAsync(user.Id, PhoneVerificationPurpose.Change, cancellationToken);
         if (wait is { } seconds)
@@ -152,7 +153,8 @@ public sealed class PhoneVerificationService(
             await db.SaveChangesAsync(CancellationToken.None); // Gönderilmeyen kodun satırı kalmasın; istek iptal edilmiş olsa da silinir.
 
             return (null, Lang.T("SMS gönderilemedi; numarayı kontrol edip biraz sonra tekrar deneyin.",
-                "The SMS could not be sent; check the number and try again later."), StatusCodes.Status400BadRequest);
+                "The SMS could not be sent; check the number and try again later.",
+                "Die SMS konnte nicht gesendet werden; prüfe die Nummer und versuche es später erneut."), StatusCodes.Status400BadRequest);
         }
 
         return (Sent(pending), null, StatusCodes.Status202Accepted);
@@ -310,13 +312,14 @@ public sealed class PhoneVerificationService(
             db.PhoneVerifications.Remove(pending);
             await db.SaveChangesAsync(cancellationToken);
 
-            return Lang.T("Çok fazla hatalı deneme. Yeni kod isteyin.", "Too many wrong attempts. Request a new code.");
+            return Lang.T("Çok fazla hatalı deneme. Yeni kod isteyin.", "Too many wrong attempts. Request a new code.", "Zu viele Fehlversuche. Fordere einen neuen Code an.");
         }
 
         pending.Attempts = attempts;
         await db.SaveChangesAsync(cancellationToken);
 
-        return Lang.T($"Kod hatalı. Kalan deneme: {MaxAttempts - attempts}.", $"Wrong code. Attempts left: {MaxAttempts - attempts}.");
+        return Lang.T($"Kod hatalı. Kalan deneme: {MaxAttempts - attempts}.", $"Wrong code. Attempts left: {MaxAttempts - attempts}.",
+            $"Falscher Code. Verbleibende Versuche: {MaxAttempts - attempts}.");
     }
 
     private static PhoneCodeSentResponse Sent(PhoneVerification pending) => new(pending.PhoneHint, ToOffset(pending.ExpiresAt), CodeLength);
@@ -330,17 +333,20 @@ public sealed class PhoneVerificationService(
     private static string HashCode(string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
 
     // SMS dili isteği yapan sayfanın dilidir (Accept-Language). Kod başta: telefonların otomatik kod okuması kolay yakalasın.
-    private string Message(string code) => Lang.IsEnglish
-        ? $"{code} is your Match Forecast verification code. It is valid for {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} minutes. Do not share it."
-        : $"{code} Maç Analiz doğrulama kodun. {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} dakika geçerli. Kimseyle paylaşma.";
+    private string Message(string code) => Lang.T(
+        $"{code} Maç Analiz doğrulama kodun. {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} dakika geçerli. Kimseyle paylaşma.",
+        $"{code} is your Match Forecast verification code. It is valid for {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} minutes. Do not share it.",
+        $"{code} ist dein Match Forecast Code. Er gilt {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} Minuten. Teile ihn mit niemandem.");
 
     public static string InvalidPhoneMessage =>
         Lang.T("Geçerli bir cep telefonu girin: ülke kodunu seçip numarayı yazın (ör. +90 532 123 45 67, +44 7700 900123).",
-            "Enter a valid mobile number: choose the country code and type the number (e.g. +90 532 123 45 67, +44 7700 900123).");
+            "Enter a valid mobile number: choose the country code and type the number (e.g. +90 532 123 45 67, +44 7700 900123).",
+            "Gib eine gültige Handynummer ein: Wähle die Landesvorwahl und tippe die Nummer (z. B. +49 1512 3456789).");
 
     private static string ExpiredMessage =>
-        Lang.T("Kodun süresi doldu ya da kod istenmedi. Yeni kod isteyin.", "The code has expired or was not requested. Request a new code.");
+        Lang.T("Kodun süresi doldu ya da kod istenmedi. Yeni kod isteyin.", "The code has expired or was not requested. Request a new code.",
+            "Der Code ist abgelaufen oder wurde nicht angefordert. Fordere einen neuen Code an.");
 
     private static string WaitMessage(int seconds) =>
-        Lang.T($"Yeni kod için {seconds} sn bekleyin.", $"Wait {seconds} s before requesting a new code.");
+        Lang.T($"Yeni kod için {seconds} sn bekleyin.", $"Wait {seconds} s before requesting a new code.", $"Warte {seconds} Sek., bevor du einen neuen Code anforderst.");
 }

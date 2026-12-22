@@ -237,7 +237,7 @@ public sealed partial class AuthService(
     {
         var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && !x.IsDeleted, cancellationToken);
         if (user is null)
-            return Lang.T("Hesap bulunamadı.", "Account not found.");
+            return Lang.T("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden.");
 
         if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, cancellationToken))
             return Lang.T("Misafir hesabı silinemez.", "The guest account cannot be deleted.");
@@ -301,7 +301,8 @@ public sealed partial class AuthService(
 
         if (DisposableEmailDomains.IsDisposable(email))
             return (null, Lang.T("Geçici e-posta adresleriyle kayıt olunamaz; kalıcı bir adres kullanın.",
-                "Disposable e-mail addresses cannot be used; please use a permanent address."), false);
+                "Disposable e-mail addresses cannot be used; please use a permanent address.",
+                "Wegwerf-E-Mail-Adressen sind nicht erlaubt; bitte verwende eine dauerhafte Adresse."), false);
 
         if (await TakenErrorAsync(userName, email, cancellationToken) is { } taken)
             return (null, taken, true);
@@ -333,26 +334,32 @@ public sealed partial class AuthService(
             logger.LogWarning(ex, "Bekleyen kayıt yazılamadı. UserName: {UserName}", userName);
             db.ChangeTracker.Clear();
 
-            return (null, Lang.T("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.", "Sign-up is unavailable right now; please try again later."), false);
+            return (null, Lang.T("Kayıt şu an yapılamıyor; biraz sonra tekrar deneyin.", "Sign-up is unavailable right now; please try again later.",
+                "Die Registrierung ist gerade nicht möglich; bitte versuche es später erneut."), false);
         }
 
         // Kod e-postası beklenerek gönderilir: gönderilemezse kullanıcı hemen hata görür (kodsuz bekleyip süresini doldurmaz).
-        var english = Lang.IsEnglish;
         var name = WebUtility.HtmlEncode(displayName ?? userName);
-        var subject = english ? $"Match Forecast verification code: {code}" : $"Maç Analiz doğrulama kodu: {code}";
-        var body = english
-            ? $"""
-                <p>Hello {name},</p>
-                <p>Your Match Forecast verification code is:</p>
-                <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
-                <p>The code is valid for {minutes} minutes. If you did not try to sign up, you can ignore this e-mail; no account will be created.</p>
-                """
-            : $"""
+        var subject = Lang.T($"Maç Analiz doğrulama kodu: {code}", $"Match Forecast verification code: {code}", $"Match Forecast Bestätigungscode: {code}");
+        var body = Lang.T(
+            $"""
                 <p>Merhaba {name},</p>
                 <p>Maç Analiz doğrulama kodun:</p>
                 <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
                 <p>Kod {minutes} dakika geçerlidir. Kayıt olmaya çalışan sen değilsen bu e-postayı yok sayabilirsin; hesap açılmaz.</p>
-                """;
+                """,
+            $"""
+                <p>Hello {name},</p>
+                <p>Your Match Forecast verification code is:</p>
+                <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
+                <p>The code is valid for {minutes} minutes. If you did not try to sign up, you can ignore this e-mail; no account will be created.</p>
+                """,
+            $"""
+                <p>Hallo {name},</p>
+                <p>dein Match Forecast Bestätigungscode lautet:</p>
+                <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
+                <p>Der Code ist {minutes} Minuten gültig. Wenn du dich nicht registrieren wolltest, kannst du diese E-Mail ignorieren; es wird kein Konto erstellt.</p>
+                """);
         try
         {
             await emailSender.SendAsync([email], subject, body, isHtml: true, cancellationToken);
@@ -364,7 +371,8 @@ public sealed partial class AuthService(
             await db.SaveChangesAsync(CancellationToken.None);
 
             return (null, Lang.T("Doğrulama e-postası gönderilemedi; e-posta adresini kontrol edip tekrar deneyin.",
-                "The verification e-mail could not be sent; check the address and try again."), false);
+                "The verification e-mail could not be sent; check the address and try again.",
+                "Die Bestätigungs-E-Mail konnte nicht gesendet werden; prüfe die Adresse und versuche es erneut."), false);
         }
 
         return (new RegistrationPendingResponse(email, expiresAt, CodeLength: 6), null, false);
@@ -376,7 +384,8 @@ public sealed partial class AuthService(
         var pending = await db.PendingRegistrations.FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
         if (pending is null || pending.ExpiresAt <= clock.GetLocalNow().DateTime)
             return (null, Lang.T("Kodun süresi doldu ya da kayıt bulunamadı. Kayıt formunu yeniden gönderin.",
-                "The code has expired or the sign-up was not found. Please submit the sign-up form again."));
+                "The code has expired or the sign-up was not found. Please submit the sign-up form again.",
+                "Der Code ist abgelaufen oder die Registrierung wurde nicht gefunden. Bitte sende das Formular erneut ab."));
 
         var code = new string(request.Code.Where(char.IsDigit).ToArray());
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(code)), Encoding.ASCII.GetBytes(pending.CodeHash)))
@@ -388,14 +397,16 @@ public sealed partial class AuthService(
                 await db.SaveChangesAsync(cancellationToken);
 
                 return (null, Lang.T("Çok fazla hatalı deneme. Kayıt formunu yeniden gönderin.",
-                    "Too many wrong attempts. Please submit the sign-up form again."));
+                    "Too many wrong attempts. Please submit the sign-up form again.",
+                    "Zu viele Fehlversuche. Bitte sende das Registrierungsformular erneut ab."));
             }
 
             pending.Attempts = attempts;
             await db.SaveChangesAsync(cancellationToken);
 
             return (null, Lang.T($"Kod hatalı. Kalan deneme: {RegistrationMaxAttempts - attempts}.",
-                $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}."));
+                $"Wrong code. Attempts left: {RegistrationMaxAttempts - attempts}.",
+                $"Falscher Code. Verbleibende Versuche: {RegistrationMaxAttempts - attempts}."));
         }
 
         // Kod bir kez kullanılır; aynı kodla ikinci istek (çift tıklama) kayıt bulunamadı hatası alır.
@@ -410,7 +421,8 @@ public sealed partial class AuthService(
         if (deleted is not null)
         {
             if (!deleted.IsActive)
-                return (null, Lang.T("Bu hesap yönetici tarafından kapatılmış.", "This account has been disabled by an administrator."));
+                return (null, Lang.T("Bu hesap yönetici tarafından kapatılmış.", "This account has been disabled by an administrator.",
+                    "Dieses Konto wurde von einem Administrator deaktiviert."));
 
             await ReactivateAsync(deleted, pending, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
@@ -458,27 +470,18 @@ public sealed partial class AuthService(
         if (string.IsNullOrWhiteSpace(user.Email))
             return;
 
-        var english = Lang.IsEnglish;
         var name = WebUtility.HtmlEncode(user.DisplayName ?? user.UserName);
         var userName = WebUtility.HtmlEncode(user.UserName);
         var baseUrl = authOptions.Value.PasswordResetUrl.TrimEnd('/');
-        var site = WebUtility.HtmlEncode($"{baseUrl}/?lang={(english ? "en" : "tr")}");
+        var site = WebUtility.HtmlEncode($"{baseUrl}/?lang={Lang.Code}");
         var siteText = WebUtility.HtmlEncode(baseUrl.Replace("https://", "").Replace("http://", ""));
-        var signIn = english
-            ? viaGoogle ? "You can sign in with your Google account." : $"You can sign in with your user name <b>{userName}</b> or your e-mail address."
-            : viaGoogle ? "Google hesabınla giriş yapabilirsin." : $"Kullanıcı adın <b>{userName}</b> ya da e-posta adresinle giriş yapabilirsin.";
-        var subject = english ? "Welcome to Match Forecast" : "Maç Analiz'e hoş geldin";
-        var body = english
-            ? $"""
-                <p>Hello {name},</p>
-                <p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>
-                <p>{signIn}</p>
-                <p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>
-                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Go to Match Forecast</a></p>
-                <p>Site address: <a href="{site}">{siteText}</a></p>
-                <p style="color:#777;font-size:12px">Forecasts are probability estimates; they do not guarantee results and are not betting advice. If you did not create this account, please reply to this e-mail.</p>
-                """
-            : $"""
+        var signIn = viaGoogle
+            ? Lang.T("Google hesabınla giriş yapabilirsin.", "You can sign in with your Google account.", "Du kannst dich mit deinem Google-Konto anmelden.")
+            : Lang.T($"Kullanıcı adın <b>{userName}</b> ya da e-posta adresinle giriş yapabilirsin.", $"You can sign in with your user name <b>{userName}</b> or your e-mail address.",
+                $"Du kannst dich mit deinem Benutzernamen <b>{userName}</b> oder deiner E-Mail-Adresse anmelden.");
+        var subject = Lang.T("Maç Analiz'e hoş geldin", "Welcome to Match Forecast", "Willkommen bei Match Forecast");
+        var body = Lang.T(
+            $"""
                 <p>Merhaba {name},</p>
                 <p>Maç Analiz hesabın başarıyla oluşturuldu. Kayıt olduğun için teşekkürler!</p>
                 <p>{signIn}</p>
@@ -486,7 +489,25 @@ public sealed partial class AuthService(
                 <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Maç Analiz'e git</a></p>
                 <p>Site adresi: <a href="{site}">{siteText}</a></p>
                 <p style="color:#777;font-size:12px">Tahminler olasılık tahminidir; sonuç garantisi vermez ve bahis tavsiyesi değildir. Bu hesabı sen açmadıysan bu e-postayı yanıtlayarak bize bildir.</p>
-                """;
+                """,
+            $"""
+                <p>Hello {name},</p>
+                <p>Your Match Forecast account has been created successfully. Thank you for signing up!</p>
+                <p>{signIn}</p>
+                <p>Every day you will find statistics-based forecasts for the popular matches, live scores, standings and player ratings.</p>
+                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Go to Match Forecast</a></p>
+                <p>Site address: <a href="{site}">{siteText}</a></p>
+                <p style="color:#777;font-size:12px">Forecasts are probability estimates; they do not guarantee results and are not betting advice. If you did not create this account, please reply to this e-mail.</p>
+                """,
+            $"""
+                <p>Hallo {name},</p>
+                <p>dein Match Forecast Konto wurde erfolgreich erstellt. Danke für deine Registrierung!</p>
+                <p>{signIn}</p>
+                <p>Jeden Tag findest du hier statistikbasierte Prognosen für die beliebten Spiele, Live-Ergebnisse, Tabellen und Spielerbewertungen.</p>
+                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Zu Match Forecast</a></p>
+                <p>Adresse: <a href="{site}">{siteText}</a></p>
+                <p style="color:#777;font-size:12px">Prognosen sind Wahrscheinlichkeitsschätzungen; sie garantieren keine Ergebnisse und sind keine Wettempfehlung. Wenn du dieses Konto nicht erstellt hast, antworte bitte auf diese E-Mail.</p>
+                """);
 
         // IEmailSender singleton; istek bittikten sonra DbContext'e dokunmadan çalışır.
         var to = user.Email;
@@ -559,7 +580,7 @@ public sealed partial class AuthService(
     {
         var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId && x.IsActive && !x.IsDeleted, cancellationToken);
         if (user is null)
-            return (null, Lang.T("Hesap bulunamadı.", "Account not found."));
+            return (null, Lang.T("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden."));
 
         if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Name == RoleNames.Guest, cancellationToken))
             return (null, Lang.T("Misafir hesabının şifresi değiştirilemez.", "The guest account's password cannot be changed."));
@@ -568,7 +589,8 @@ public sealed partial class AuthService(
         {
             var at = lockedUntil.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
-            return (null, Lang.T($"Çok fazla hatalı deneme yapıldı. {at}'e kadar tekrar deneyemezsin.", $"Too many failed attempts. Try again after {at}."));
+            return (null, Lang.T($"Çok fazla hatalı deneme yapıldı. {at}'e kadar tekrar deneyemezsin.", $"Too many failed attempts. Try again after {at}.",
+                $"Zu viele Fehlversuche. Versuche es nach {at} erneut."));
         }
 
         if (user.PasswordHash is not null
@@ -576,7 +598,7 @@ public sealed partial class AuthService(
         {
             await RegisterFailureAsync(user, cancellationToken);
 
-            return (null, Lang.T("Mevcut şifre hatalı.", "The current password is incorrect."));
+            return (null, Lang.T("Mevcut şifre hatalı.", "The current password is incorrect.", "Das aktuelle Passwort ist falsch."));
         }
 
         var now = clock.GetLocalNow().DateTime;
@@ -594,7 +616,7 @@ public sealed partial class AuthService(
         return (await IssueTokensAsync(user, cancellationToken), null);
     }
 
-    private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.");
+    private static string UserNameTaken => Lang.T("Bu kullanıcı adı kullanılıyor.", "This user name is already taken.", "Dieser Benutzername ist bereits vergeben.");
 
     /*
      * Ad / e-posta dolu mu. Silinmiş hesabın e-postası boşta sayılır (yeniden kayıt o hesabı geri açar); kullanıcı adı ise yalnızca aynı e-postalı silinmiş hesabın kendisine açıktır, başkası alamaz.
@@ -602,7 +624,8 @@ public sealed partial class AuthService(
     private async Task<string?> TakenErrorAsync(string userName, string email, CancellationToken cancellationToken) =>
         await db.Users.AnyAsync(x => x.UserName == userName && !(x.IsDeleted && x.Email == email), cancellationToken) ? UserNameTaken
         : await db.Users.AnyAsync(x => x.Email == email && !x.IsDeleted, cancellationToken)
-            ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.")
+            ? Lang.T("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya şifrenizi sıfırlayın.", "An account with this e-mail already exists. Sign in or reset your password.",
+                "Mit dieser E-Mail-Adresse gibt es bereits ein Konto. Melde dich an oder setze dein Passwort zurück.")
             : null;
 
     // PostgreSQL unique_violation (23505); Users tablosunda UserName ve Email unique index'li.
@@ -676,24 +699,29 @@ public sealed partial class AuthService(
         var rawToken = await CreatePasswordResetTokenAsync(user.Id, cancellationToken);
 
         // E-posta, isteği yapan sayfanın dilinde (Accept-Language) yazılır; bağlantıdaki lang da sıfırlama ekranını aynı dilde açar.
-        var english = Lang.IsEnglish;
-        var link = $"{o.PasswordResetUrl.TrimEnd('/')}/?resetToken={Uri.EscapeDataString(rawToken)}&lang={(english ? "en" : "tr")}";
+        var link = $"{o.PasswordResetUrl.TrimEnd('/')}/?resetToken={Uri.EscapeDataString(rawToken)}&lang={Lang.Code}";
         var name = WebUtility.HtmlEncode(user.DisplayName ?? user.UserName);
         var href = WebUtility.HtmlEncode(link);
-        var subject = english ? "Match Forecast password reset" : "Maç Analiz şifre sıfırlama";
-        var body = english
-            ? $"""
-                <p>Hello {name},</p>
-                <p>Click the link below to reset your Match Forecast password. The link is valid for {o.PasswordResetTokenMinutes} minutes and can be used once.</p>
-                <p><a href="{href}">Reset my password</a></p>
-                <p>If you did not request this, you can ignore this e-mail; your password will not change.</p>
-                """
-            : $"""
+        var subject = Lang.T("Maç Analiz şifre sıfırlama", "Match Forecast password reset", "Match Forecast Passwort zurücksetzen");
+        var body = Lang.T(
+            $"""
                 <p>Merhaba {name},</p>
                 <p>Maç Analiz şifreni sıfırlamak için aşağıdaki bağlantıya tıkla. Bağlantı {o.PasswordResetTokenMinutes} dakika geçerli ve tek kullanımlıktır.</p>
                 <p><a href="{href}">Şifremi sıfırla</a></p>
                 <p>Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</p>
-                """;
+                """,
+            $"""
+                <p>Hello {name},</p>
+                <p>Click the link below to reset your Match Forecast password. The link is valid for {o.PasswordResetTokenMinutes} minutes and can be used once.</p>
+                <p><a href="{href}">Reset my password</a></p>
+                <p>If you did not request this, you can ignore this e-mail; your password will not change.</p>
+                """,
+            $"""
+                <p>Hallo {name},</p>
+                <p>klicke auf den folgenden Link, um dein Match Forecast Passwort zurückzusetzen. Der Link ist {o.PasswordResetTokenMinutes} Minuten gültig und nur einmal verwendbar.</p>
+                <p><a href="{href}">Passwort zurücksetzen</a></p>
+                <p>Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren; dein Passwort bleibt unverändert.</p>
+                """);
 
         // IEmailSender singleton; istek bittikten sonra DbContext'e dokunmadan çalışır.
         _ = Task.Run(async () =>

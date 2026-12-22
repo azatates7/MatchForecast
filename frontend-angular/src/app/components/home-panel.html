@@ -47,7 +47,8 @@
       </div>
       <div class="home-cards">
         @for (c of cards(); track c.match.id) {
-          <button type="button" class="home-card" (click)="select.emit(c.match.id)">
+          @let countdown = this.countdown(c);
+          <button type="button" class="home-card" [class.has-countdown]="!!countdown" (click)="select.emit(c.match.id)">
             <span class="home-card-top">
               <span>{{ c.match.league }}</span>
               <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + minute(c.match) : time(c.match.kickoff) }}</span>
@@ -66,8 +67,8 @@
                 }
               </span>
             }
-            @if (until(c); as left) {
-              <span class="home-card-countdown">{{ left }}</span>
+            @if (countdown) {
+              <app-countdown-bar [view]="countdown" />
             }
             <span class="home-bar" aria-hidden="true">
               <span class="home-bar-home" [style.width.%]="c.outcome.home"></span>
