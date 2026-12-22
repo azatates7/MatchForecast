@@ -75,6 +75,23 @@ class DailyForecastRunnerTest {
     }
 
     @Test
+    void shutdownLeavesTheRunUnrecorded() {
+        MatchSummary first = superLig(1, "2026-12-20T17:00:00+03:00");
+        when(matches.getMatches(DAY)).thenReturn(List.of(first, superLig(2, "2026-12-20T19:00:00+03:00")));
+        when(runs.popularTeams()).thenReturn(Set.of());
+        DailyForecastRunner runner = runner(0);
+        when(forecasts.regenerate(eq(first), any())).thenAnswer(call -> {
+            runner.stop();
+            throw new IllegalStateException("connection closed");
+        });
+
+        assertThat(runner.run(false, null)).isNull();
+        assertThat(runner.progress()).isNull();
+        verify(forecasts, never()).hasMatchDayForecast(2);
+        verify(runs, never()).add(any(), any());
+    }
+
+    @Test
     void forceRegeneratesAndDailyLimitStopsGeneration() {
         when(matches.getMatches(DAY)).thenReturn(List.of(superLig(1, "2026-12-20T17:00:00+03:00")));
         when(runs.popularTeams()).thenReturn(Set.of());

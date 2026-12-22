@@ -104,6 +104,38 @@ public class ForecastStoreTests
         Assert.Equal(1, await _db.ForecastRequests.CountAsync(x => x.Kind == ForecastRequestKind.Refresh));
     }
 
+    // Maç 19.00'da başlıyor: canlıda üretilen tahmin maç öncesi kaydı ezmez, ikinci yarı analizi kayda eklenir, işlem satırı yine yazılır.
+    [Fact]
+    public async Task SaveAsync_AfterKickoff_KeepsPreMatchForecast()
+    {
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 18, 0, 0, TimeSpan.FromHours(3));
+        var secondHalf = new SecondHalfForecast(at.AddHours(2), 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], 0, 0, 0, 0, 0, 0, 0, 0, 0, new LocalizedText("2Y", "2H"), null);
+        await store.SaveAsync(Forecast(42, "maç öncesi", at), CancellationToken.None);
+
+        await store.SaveAsync(Forecast(42, "canlı", at.AddMinutes(70)), ForecastRequestInfo.New("azat"), CancellationToken.None);
+        await store.SaveAsync(Forecast(42, "canlı", at.AddMinutes(70)) with { SecondHalf = secondHalf }, CancellationToken.None);
+
+        var saved = await store.GetSavedAsync(42, CancellationToken.None);
+        Assert.Equal("maç öncesi", saved!.Summary.Tr);
+        Assert.Equal(1, saved.SecondHalf!.HalftimeHome);
+        Assert.Equal(at.DateTime, (await _db.Forecasts.SingleAsync()).GeneratedAt);
+        Assert.Equal(1, await _db.ForecastRequests.CountAsync());
+    }
+
+    // Maç öncesi kayıt yoksa canlıda üretilen tahmin saklanır ve yenisiyle güncellenir.
+    [Fact]
+    public async Task SaveAsync_AfterKickoff_WithoutPreMatchForecast_SavesTheLatest()
+    {
+        var store = CreateStore();
+        var at = new DateTimeOffset(2026, 11, 4, 19, 10, 0, TimeSpan.FromHours(3));
+
+        await store.SaveAsync(Forecast(42, "ilk", at), CancellationToken.None);
+        await store.SaveAsync(Forecast(42, "ikinci", at.AddMinutes(10)), CancellationToken.None);
+
+        Assert.Equal("ikinci", (await store.GetSavedAsync(42, CancellationToken.None))!.Summary.Tr);
+    }
+
     [Fact]
     public async Task GetSavedAsync_ReturnsStoredForecast_OrNull()
     {

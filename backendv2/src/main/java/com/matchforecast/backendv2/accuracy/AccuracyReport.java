@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Tahmin isabet raporu: forecasts + match_results satırlarından (saf fonksiyon, veritabanına erişmez); v1'deki AccuracyReportBuilder ile aynı kurallar ve gövde.
  * - Tahmin JSON'unun yalnızca gereken alanları okunur; eski kayıtlar ve alan eklemeleri raporu bozmaz.
- * - Maç başladıktan sonra üretilmiş tahminler (canlıyken yenilenmiş) sonucu bilerek üretilmiş sayılabileceği için dışarıda kalır.
+ * - Maç başladıktan sonra üretilmiş tahminler de isabet hesabına ve "Son değerlendirilen maçlar" listesine girer. Yalnızca olasılık düzeltmesi (settledPicks) onları kullanmaz: skoru bilen tahmin maç öncesi olasılıkları kaydırmasın.
  * - Güveni %50'nin altındaki seçenekler isabet hesabına girmez.
  * Yuvarlama v1 ile aynı (yarımda çifte).
  */
@@ -124,7 +124,7 @@ public final class AccuracyReport {
     }
 
     /**
-     * Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; rapordaki kurallarla aynı (ertelenen, maç başladıktan sonra üretilen ve karar verilemeyen dışarıda).
+     * Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; ertelenen, maç başladıktan sonra üretilen (rapordan farklı olarak) ve karar verilemeyen dışarıda.
      *
      * @param forecasts Tahminler
      * @param results Maç sonuçları (fikstür numarasına göre)
@@ -146,7 +146,12 @@ public final class AccuracyReport {
 
     // Maç başlamadan üretilmiş ve okunabilen tahminin JSON'u; değerlendirilemiyorsa null.
     private static Map<?, ?> evaluable(Forecast forecast) {
-        Map<?, ?> stored = forecast.generatedAt().isAfter(forecast.kickoff()) ? null : read(forecast.resultJson());
+        return forecast.generatedAt().isAfter(forecast.kickoff()) ? null : readable(forecast);
+    }
+
+    // Tahminin JSON'u; olasılıkları okunamıyorsa null.
+    private static Map<?, ?> readable(Forecast forecast) {
+        Map<?, ?> stored = read(forecast.resultJson());
 
         return stored != null && stored.get("outcomes") instanceof Map<?, ?> ? stored : null;
     }
@@ -176,7 +181,7 @@ public final class AccuracyReport {
                 continue;
             }
 
-            Map<?, ?> stored = evaluable(f);
+            Map<?, ?> stored = readable(f);
             if (stored == null) {
                 excluded++;
                 continue;

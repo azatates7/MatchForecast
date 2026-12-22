@@ -70,7 +70,7 @@ public static class PredictionSettler
 /*
  * forecasts + match_results satırlarından isabet raporunu hesaplar (saf fonksiyon, veritabanına erişmez).
  * Tahmin JSON'unun yalnızca gereken alanları okunur; eski kayıtlar ve alan eklemeleri raporu bozmaz.
- * Maç başladıktan sonra üretilmiş tahminler (canlıyken yenilenmiş) sonucu bilerek üretilmiş sayılabileceği için dışarıda kalır.
+ * Maç başladıktan sonra üretilmiş tahminler de isabet hesabına ve "Son değerlendirilen maçlar" listesine girer. Yalnızca olasılık düzeltmesi (SettledPicks) onları kullanmaz: skoru bilen tahmin maç öncesi olasılıkları kaydırmasın.
  */
 public static class AccuracyReportBuilder
 {
@@ -132,7 +132,7 @@ public static class AccuracyReportBuilder
     public sealed record SettledPick(string Market, int RawConfidence, bool Hit);
 
     /// <summary>
-    /// Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; rapordaki kurallarla aynı (ertelenen, maç başladıktan sonra üretilen ve karar verilemeyen dışarıda).
+    /// Değerlendirilebilen maçların seçilmiş tahminleri ve sonuçları; ertelenen, maç başladıktan sonra üretilen (rapordan farklı olarak) ve karar verilemeyen dışarıda.
     /// </summary>
     /// <param name="forecasts">Tahmin kayıtları</param>
     /// <param name="results">Maç sonuçları (fikstür numarasına göre)</param>
@@ -196,7 +196,7 @@ public static class AccuracyReportBuilder
                 continue;
             }
 
-            var stored = f.GeneratedAt <= f.Kickoff ? Read(f.ResultJson) : null;
+            var stored = Read(f.ResultJson);
             if (stored?.Outcomes is null)
             {
                 excluded++;

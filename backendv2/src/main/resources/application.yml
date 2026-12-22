@@ -209,7 +209,7 @@ matchforecast:
     # Gönderen adres boşsa Smtp__Username kullanılır.
     from-address: ${Smtp__FromAddress:}
     from-name: ${Smtp__FromName:MatchForecast API}
-    # Yönetici bildirimleri (API-Football kota uyarısı); virgülle ayrılmış adresler. Boşsa ya da Smtp__Enabled=false ise gönderilmez.
+    # Yönetici bildirimleri (API-Football kota uyarısı, sağlık, 5xx hataları); virgülle ayrılmış adresler. Boşsa ya da Smtp__Enabled=false ise gönderilmez.
     admin-emails: ${Smtp__AdminEmails:}
   jobs:
     # V2'nin zamanlanmış işleri. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.

@@ -58,7 +58,7 @@ public sealed record AccuracyDayResponse(DateOnly Date, int Picks, int Hits, dou
 /// <param name="Evaluated">Sonucu alınmış ve değerlendirilen maçlar.</param>
 /// <param name="Pending">Sonucu henüz alınmamış (devam ediyor veya toplanmadı).</param>
 /// <param name="Void">Ertelenen / iptal edilen maçlar.</param>
-/// <param name="Excluded">Değerlendirme dışı: tahmin maç başladıktan sonra üretilmiş (yenilenmiş) veya kayıt okunamadı.</param>
+/// <param name="Excluded">Değerlendirme dışı: kayıt okunamadı.</param>
 /// <param name="ResultHits">Maç sonucu (1X2) tahmini tutan maç sayısı.</param>
 /// <param name="ResultAccuracy">Maç sonucu isabet oranı (%); değerlendirilen maç yoksa null.</param>
 /// <param name="BrierScore">Maç sonucu olasılıklarının Brier skoru (0 = kusursuz, 2 = en kötü); değerlendirilen maç yoksa null.</param>

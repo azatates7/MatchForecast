@@ -83,11 +83,11 @@ class AccuracyReportTest {
         AccuracyReportResponse report = AccuracyReport.build(forecasts, results, FROM, TO, AccuracyReport.RECENT_COUNT);
 
         AccuracyTotals t = report.totals();
-        assertThat(List.of(t.forecasts(), t.evaluated(), t.pending(), t.voided(), t.excluded())).containsExactly(5, 2, 1, 1, 1);
+        assertThat(List.of(t.forecasts(), t.evaluated(), t.pending(), t.voided(), t.excluded())).containsExactly(5, 3, 1, 1, 0);
         assertThat(t.resultHits()).isEqualTo(1);
-        assertThat(t.resultAccuracy()).isEqualTo(50.0);
-        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 => ortalama 0.5125
-        assertThat(t.brierScore()).isBetween(0.512, 0.513);
+        assertThat(t.resultAccuracy()).isEqualTo(33.3);
+        // Brier: (0.4² + 0.25² + 0.15²) = 0.245, (0.2² + 0.7² + 0.5²) = 0.78 ve (0.4² + 0.7² + 0.3²) = 0.74 => ortalama 0.588
+        assertThat(t.brierScore()).isBetween(0.588, 0.589);
         assertThat(List.of(t.picks(), t.pickHits(), t.unsettledPicks())).containsExactly(3, 2, 1);
         assertThat(t.pickHitRate()).isEqualTo(66.7);
 
@@ -103,16 +103,16 @@ class AccuracyReportTest {
         assertThat(List.of(with.matches(), with.resultHits())).containsExactly(1, 1);
         assertThat(report.byAbsences().get(1).resultAccuracy()).isEqualTo(0.0);
 
-        // En yeni önce
-        assertThat(report.recent()).extracting(AccuracyMatch::fixtureId).containsExactly(2, 1);
-        AccuracyMatch first = report.recent().get(1);
+        // En yeni önce; maç başladıktan sonra üretilen (5) de listede ve toplamda.
+        assertThat(report.recent()).extracting(AccuracyMatch::fixtureId).containsExactly(5, 2, 1);
+        AccuracyMatch first = report.recent().get(2);
         assertThat(List.of(first.score(), first.halfTimeScore(), first.predictedResult())).containsExactly("2-1", "1-0", "Home");
         assertThat(first.resultHit()).isTrue();
         assertThat(report.markets().stream().filter(m -> m.market().equals("Match Winner")).findFirst().orElseThrow().label().tr())
             .isEqualTo("Maç sonucu");
 
-        // Değerlendirilen iki maç aynı gün (20 Kasım, İstanbul): günlük satır seçilmiş tahminlerin toplamı.
-        assertThat(report.daily()).hasSize(1);
+        // İlk iki maç aynı gün (20 Kasım, İstanbul): günlük satır seçilmiş tahminlerin toplamı. 5. maç ertesi gün, seçilmiş tahmini yok.
+        assertThat(report.daily()).hasSize(2);
         assertThat(report.daily().get(0).date()).isEqualTo(LocalDate.of(2026, 11, 20));
         assertThat(report.daily().get(0).hitRate()).isEqualTo(66.7);
     }

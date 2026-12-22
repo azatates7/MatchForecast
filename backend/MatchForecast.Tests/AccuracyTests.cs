@@ -92,10 +92,10 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var report = AccuracyReportBuilder.Build(forecasts, results, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
 
         var t = report.Totals;
-        Assert.Equal((5, 2, 1, 1, 1), (t.Forecasts, t.Evaluated, t.Pending, t.Void, t.Excluded));
-        Assert.Equal((1, 50.0), (t.ResultHits, t.ResultAccuracy));
-        // Brier: (0.4² + 0.25² + 0.15²) = 0.245 ve (0.2² + 0.7² + 0.5²) = 0.78 => ortalama 0.5125
-        Assert.InRange(t.BrierScore!.Value, 0.512, 0.513);
+        Assert.Equal((5, 3, 1, 1, 0), (t.Forecasts, t.Evaluated, t.Pending, t.Void, t.Excluded));
+        Assert.Equal((1, 33.3), (t.ResultHits, t.ResultAccuracy));
+        // Brier: (0.4² + 0.25² + 0.15²) = 0.245, (0.2² + 0.7² + 0.5²) = 0.78 ve (0.4² + 0.7² + 0.3²) = 0.74 => ortalama 0.588
+        Assert.InRange(t.BrierScore!.Value, 0.588, 0.589);
         Assert.Equal((3, 2, 66.7, 1), (t.Picks, t.PickHits, t.PickHitRate, t.UnsettledPicks));
 
         // 60 ve 64 aynı aralıkta (biri tuttu), 72 tutmadı (2-1 = 3 gol).
@@ -107,14 +107,15 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var with = Assert.Single(report.ByAbsences, g => g.Key == "WithAbsences");
         Assert.Equal((1, 1, 100.0), (with.Matches, with.ResultHits, with.ResultAccuracy));
         var without = Assert.Single(report.ByAbsences, g => g.Key == "WithoutAbsences");
-        Assert.Equal((1, 0, 0.0), (without.Matches, without.ResultHits, without.ResultAccuracy));
+        Assert.Equal((2, 0, 0.0), (without.Matches, without.ResultHits, without.ResultAccuracy));
 
-        Assert.Equal(new[] { 2, 1 }, report.Recent.Select(r => r.FixtureId)); // En yeni önce
-        Assert.Equal(("2-1", "1-0", "Home", true), (report.Recent[1].Score, report.Recent[1].HalfTimeScore, report.Recent[1].PredictedResult, report.Recent[1].ResultHit));
+        Assert.Equal(new[] { 5, 2, 1 }, report.Recent.Select(r => r.FixtureId)); // En yeni önce; maç başladıktan sonra üretilen (5) de listede ve toplamda
+        Assert.Equal(("2-1", "1-0", "Home", true), (report.Recent[2].Score, report.Recent[2].HalfTimeScore, report.Recent[2].PredictedResult, report.Recent[2].ResultHit));
         Assert.Equal("Maç sonucu", Assert.Single(report.Markets, m => m.Market == "Match Winner").Label.Tr);
 
-        // Değerlendirilen iki maç aynı gün (20 Kasım): günlük satır seçilmiş tahminlerin toplamı.
-        var day = Assert.Single(report.Daily!);
+        // İlk iki maç aynı gün (20 Kasım): günlük satır seçilmiş tahminlerin toplamı. 5. maç ertesi gün, seçilmiş tahmini yok.
+        Assert.Equal(2, report.Daily!.Count);
+        var day = report.Daily[0];
         Assert.Equal((new DateOnly(2026, 11, 20), 3, 2, 66.7), (day.Date, day.Picks, day.Hits, day.HitRate));
     }
 

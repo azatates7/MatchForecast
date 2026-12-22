@@ -6,7 +6,7 @@ namespace MatchForecast.Models.Response;
  * GET /api/matches/{id}/settlement: bitmiş maçta kayıtlı tahminin sonucu ("Tahmin nasıl sonuçlandı ?").
  * - Skorlar normal süre skorudur (isabet raporuyla aynı kural); ilk yarı skoru yoksa null.
  * - Picks: tahmindeki "En olası N tahmin" listesi, sırasıyla. Hit null: karar verilemedi (ör. sarı kart istatistiği henüz toplanmadı ya da ligde yok, ilk yarı skoru yok); Settled bunları saymaz.
- * - BeforeKickoff false: tahmin maç başladıktan sonra yenilenmiş; isabet raporuna girmez, ekranda not düşülür.
+ * - BeforeKickoff false: tahmin maç başladıktan sonra üretilmiş; ekranda not düşülür.
  * - WithLineups: tahmin resmi 11'lerle üretildi (maç öncesi yenileme).
  * - ExpectedHome / ExpectedAway: modelin gol beklentisi (λ), gerçekleşen skorla yan yana gösterilir.
  * - FirstHalf / FullTime: tahminin beklediği ilk yarı ve maç sonucu (1-X-2'nin en olasısı, öne çıkan tahmin kartındakiyle aynı kural) ve tutup tutmadığı. İlk yarı olasılığı olmayan eski kayıtta FirstHalf null; ilk yarı skoru yoksa Hit null.

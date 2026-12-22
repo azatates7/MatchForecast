@@ -19,6 +19,8 @@ import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
  * - force=true: hepsi yeniden üretilir.
  * - Günlük AI çağrı sınırı dolduysa kalan maçlar üretilmez ("günlük AI sınırı" notuyla başarısız).
  * - Kullanıcıların günlük analiz hakkından düşmez. Özet job_run_details'e yazılır (v1'in admin paneli ve "Günün popüler maçları" okur).
+ * - Uygulama kapanırken (deploy) çalışma bırakılır ve özet yazılmaz: DailyForecastCatchUp açılışta kalan maçları tamamlar.
  * - Aynı anda tek çalışma: süren çalışma varken gelen ikinci çağrı atlanır (v1'deki DisableConcurrentExecution sıraya koyar; v2'de iki çalışma arka arkaya AI maliyetini katlayacağı için atlanır).
  */
 @Service
@@ -43,6 +46,7 @@ public class DailyForecastRunner {
         return thread;
     });
     private volatile JobProgress progress;
+    private volatile boolean stopping;
 
     private final MatchProvider matches;
     private final ForecastService forecasts;
@@ -111,7 +115,7 @@ public class DailyForecastRunner {
      *
      * @param force Hazır tahminler de yeniden üretilsin mi
      * @param triggeredBy Elle başlatanın kullanıcı adı; zamanlanmış çalışmada null
-     * @return Özet; başka bir çalışma sürüyorsa null
+     * @return Özet; başka bir çalışma sürüyorsa ya da uygulama kapandığı için yarım kaldıysa null
      */
     public JobRun run(boolean force, String triggeredBy) {
         if (!running.tryLock()) {
@@ -134,6 +138,10 @@ public class DailyForecastRunner {
             List<String> failed = new ArrayList<>();
             List<Integer> picked = new ArrayList<>();
             for (MatchSummary match : targets) {
+                if (stopping) {
+                    return interrupted(started);
+                }
+
                 String name = match.homeTeam() + " – " + match.awayTeam();
                 progress = new JobProgress(started, force, triggeredBy, targets.size(), generated + cached + failed.size(), name);
                 try {
@@ -150,6 +158,11 @@ public class DailyForecastRunner {
 
                     picked.add(match.id());
                 } catch (RuntimeException ex) {
+                    // Kapanırken bağlantılar da kapanır; bu maçın hatası gerçek bir başarısızlık değildir.
+                    if (stopping) {
+                        return interrupted(started);
+                    }
+
                     failed.add(name);
                     LOG.warn("Daily forecast failed for fixture " + match.id() + " (" + name + ").", ex);
                 }
@@ -172,6 +185,20 @@ public class DailyForecastRunner {
             progress = null;
             running.unlock();
         }
+    }
+
+    /**
+     * Uygulama kapanıyor; bağlantılar kapanmadan önce haber verilir.
+     */
+    @EventListener(ContextClosedEvent.class)
+    void stop() {
+        stopping = true;
+    }
+
+    private static JobRun interrupted(OffsetDateTime started) {
+        LOG.warn("Daily forecast run started at " + started + " was interrupted by shutdown.");
+
+        return null;
     }
 
     private boolean dailyCallLimitReached() {

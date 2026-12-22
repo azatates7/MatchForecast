@@ -2,6 +2,7 @@ package com.matchforecast.backendv2.jobs;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.Date;
@@ -24,9 +25,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Kaçan gece analizini açılışta telafi eder; v1'deki DailyForecastCatchUpService ile aynı kural.
+ * Kaçan ya da yarım kalan gece analizini açılışta telafi eder (v1'deki DailyForecastCatchUpService).
  * Quartz bellekte çalıştığı için uygulama planlı saatte kapalıysa o çalışma hiç yapılmaz. Açılıştan 1 dakika sonra bir kez bakılır: bugünün geçmiş son planlı saatinden beri çalışma yoksa iş force=false ile bir kez çalışır (hazır maçlar atlanır).
- * İlk planlı saatten önce telafi yapılmaz: dünün kaçan çalışması bugünün maçlarını kapsamaz.
+ * Yarım kalan çalışma kaydedilmediği için (DailyForecastRunner) kaçmış sayılır.
+ * Günün ilk planlı saatinden önce dünün son planlı saatine bakılır; yalnızca bugünün maçlarını hazırlayan çalışma (23:00 ve sonrası) telafi edilir.
+ * V1'de bu ek kurala gerek yoktur: Hangfire yarım kalan işi veritabanında tutar.
  */
 @Component
 @ConditionalOnProperty(name = "matchforecast.jobs.enabled", havingValue = "true")
@@ -68,11 +71,17 @@ public class DailyForecastCatchUp implements ApplicationRunner {
     static OffsetDateTime missedRun(List<LocalTime> times, OffsetDateTime now, OffsetDateTime latestStart) {
         OffsetDateTime local = now.atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime();
         LocalTime passed = times.stream().filter(time -> !time.isAfter(local.toLocalTime())).max(LocalTime::compareTo).orElse(null);
-        if (passed == null) {
+        LocalTime latest = passed != null ? passed : times.stream().max(LocalTime::compareTo).orElse(null);
+        if (latest == null) {
             return null;
         }
 
-        OffsetDateTime scheduled = local.toLocalDate().atTime(passed).atZone(MatchProvider.ISTANBUL).toOffsetDateTime();
+        LocalDate day = passed != null ? local.toLocalDate() : local.toLocalDate().minusDays(1);
+        OffsetDateTime scheduled = day.atTime(latest).atZone(MatchProvider.ISTANBUL).toOffsetDateTime();
+        // Dünün akşam 23:00'ten önceki çalışması dünün maçları içindi.
+        if (passed == null && !DailyForecastTargets.targetDay(scheduled).equals(local.toLocalDate())) {
+            return null;
+        }
 
         return latestStart != null && !latestStart.isBefore(scheduled.minus(TOLERANCE)) ? null : scheduled;
     }

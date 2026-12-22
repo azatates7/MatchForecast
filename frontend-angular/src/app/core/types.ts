@@ -1126,7 +1126,7 @@ export interface MatchSettlement {
   halfTimeHomeGoals: number | null
   halfTimeAwayGoals: number | null
   generatedAt: string
-  /** false: tahmin maç başladıktan sonra yenilenmiş; isabet raporuna girmez. */
+  /** false: tahmin maç başladıktan sonra üretilmiş. */
   beforeKickoff: boolean
   withLineups: boolean
   expectedHome: number | null

@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param evaluated Değerlendirilen
  * @param pending Sonucu bekleyen
  * @param voided Ertelenen / iptal (JSON'da "void")
- * @param excluded Dışarıda kalan (maç başladıktan sonra üretilmiş ya da okunamayan)
+ * @param excluded Dışarıda kalan (kaydı okunamayan)
  * @param resultHits Maç sonucu tutan
  * @param resultAccuracy Maç sonucu isabeti (%)
  * @param brierScore Ortalama Brier

@@ -87,6 +87,20 @@ class BackgroundTasksTest {
         assertThat(DailyForecastCatchUp.missedRun(times, NOW, null)).isEqualTo(planned);
         assertThat(DailyForecastCatchUp.missedRun(times, NOW, planned.minusHours(9))).isEqualTo(planned);
         assertThat(DailyForecastCatchUp.missedRun(times, NOW, planned.plusSeconds(1))).isNull();
-        assertThat(DailyForecastCatchUp.missedRun(List.of(LocalTime.of(23, 45)), NOW, null)).isNull();
+        assertThat(DailyForecastCatchUp.missedRun(List.of(), NOW, null)).isNull();
+    }
+
+    // 23:45'teki çalışma ertesi günün maçlarını hazırlar: gece yarısından sonra açılan uygulama da onu tamamlar.
+    @Test
+    void findsTheMissedRunOfLastNight() {
+        List<LocalTime> times = List.of(LocalTime.of(23, 45));
+        OffsetDateTime afterMidnight = OffsetDateTime.parse("2026-12-23T00:05:00+03:00");
+        OffsetDateTime planned = OffsetDateTime.parse("2026-12-22T23:45:00+03:00");
+
+        assertThat(DailyForecastCatchUp.missedRun(times, afterMidnight, planned.minusDays(1))).isEqualTo(planned);
+        assertThat(DailyForecastCatchUp.missedRun(times, afterMidnight, null)).isEqualTo(planned);
+        assertThat(DailyForecastCatchUp.missedRun(times, afterMidnight, planned.plusSeconds(2))).isNull();
+        // Akşam 18:00 çalışması dünün maçları içindi.
+        assertThat(DailyForecastCatchUp.missedRun(List.of(LocalTime.of(18, 0)), afterMidnight, null)).isNull();
     }
 }

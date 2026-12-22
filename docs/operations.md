@@ -25,6 +25,7 @@ değer geçerlidir** (`.env`'yi değiştirmek tek başına yetmez).
 | `HealthMonitorService` | `/healthz/ready` kontrollerini `HealthMonitor:IntervalSeconds` (120) aralıkla çalıştırır | Durum `ConsecutiveChecks` (2) kez üst üste değişince e-posta: "[MatchForecast][env] Sorun: ..." / "Düzeldi: ..." |
 | **UptimeRobot** (dış) | `https://matchforecast.online/healthz/ready` adresini 5 dakikada bir kontrol eder | Kesintide "Monitor is DOWN", düzelince süreyle birlikte "Monitor is UP" e-postası (isteğe bağlı mobil uygulama / Telegram) |
 | `EmailErrorNotifier` | İşlenmeyen 5xx hataları | Hata e-postası (4xx gönderilmez) |
+| `ErrorNotifier` (v2, Java) | V2'nin 5xx hataları, aynı kurallarla | Hata e-postası; adres `/api/v2/...` ile başlar |
 
 Dış izleme neden gerekli: sunucu, Docker veya API tamamen durursa uygulamanın kendi `HealthMonitorService`'i de durur
 ve e-posta atamaz. UptimeRobot bu durumu dışarıdan yakalar.

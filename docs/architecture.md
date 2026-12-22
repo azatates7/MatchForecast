@@ -221,6 +221,8 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Popüler takımlar listesindeki bir takımın maçı (`popular`) büyüklükten önce seçilir, 6 kartın içinde olur; kartlar saat sırasıyla.
   Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
+- **Maç öncesi kayıt korunur:** maç başladıktan sonra üretilen tahmin ekranda (önbellekten) gösterilir ama `forecasts` tablosundaki maç öncesi tahminin üzerine yazılmaz; isabet hesabı
+  varsa maç öncesi tahmini sayar. Maç öncesi tahmini olmayan maç, sonradan üretilen tahminiyle hesaba ve "Son değerlendirilen maçlar"a girer; yalnızca olasılık düzeltmesi (kalibrasyon) onu kullanmaz. Kural iki backend'de aynıdır (`ForecastStore.cs`, `ForecastPersistence.java`).
 - **İsabet kartı** ("Son değerlendirilen maçlar"ın altında; geniş ekranda sağ sütun): son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
   5'erli (misafirde 10'arlı) sayfalarla durur.

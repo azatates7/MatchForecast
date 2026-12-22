@@ -27,6 +27,8 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
 
     /*
      * Tahmini (fixture başına tek satır, upsert) ve işlem kaydını (üretim başına bir satır) aynı SaveChanges'te yazar.
+     * Maç başladıktan sonra üretilen tahmin, kayıtlı maç öncesi tahminin üzerine yazılmaz (ekran onu önbellekten gösterir): maç öncesi tahmin varsa isabet hesabı onu sayar.
+     * Bu durumda yalnızca ikinci yarı analizi (varsa ve kayıtta yoksa) kayda eklenir. V2'de aynı kural: ForecastPersistence.java.
      * İşlem satırı UniqueId ile tekildir: Kafka aynı mesajı tekrar verirse ikinci satır eklenmez (idempotent).
      * Maç sonucu zaten biliniyorsa (geç üretilen tahmin) skor hemen yazılır; değilse sonuç toplayıcı doldurur.
      */
@@ -44,15 +46,22 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
             record.UpdatedAt = _clock.GetLocalNow().DateTime;
         }
 
-        // Entity'deki DateTime alanları İstanbul saatidir (AppDbContext UTC'ye çevirerek yazar).
-        record.Kickoff = TimeZoneInfo.ConvertTime(match.Kickoff, Istanbul).DateTime;
-        record.Country = match.Country;
-        record.League = match.League;
-        record.HomeTeam = match.HomeTeam;
-        record.AwayTeam = match.AwayTeam;
-        (record.AiProvider, record.AiModel) = aiOptions.Value.CurrentModel();
-        record.ResultJson = JsonSerializer.Serialize(result, JsonOpts);
-        record.GeneratedAt = TimeZoneInfo.ConvertTime(result.GeneratedAt, Istanbul).DateTime;
+        if (record.ResultJson is { Length: > 0 } && record.GeneratedAt <= record.Kickoff && result.GeneratedAt > match.Kickoff)
+        {
+            AddSecondHalf(record, result);
+        }
+        else
+        {
+            // Entity'deki DateTime alanları İstanbul saatidir (AppDbContext UTC'ye çevirerek yazar).
+            record.Kickoff = TimeZoneInfo.ConvertTime(match.Kickoff, Istanbul).DateTime;
+            record.Country = match.Country;
+            record.League = match.League;
+            record.HomeTeam = match.HomeTeam;
+            record.AwayTeam = match.AwayTeam;
+            (record.AiProvider, record.AiModel) = aiOptions.Value.CurrentModel();
+            record.ResultJson = JsonSerializer.Serialize(result, JsonOpts);
+            record.GeneratedAt = TimeZoneInfo.ConvertTime(result.GeneratedAt, Istanbul).DateTime;
+        }
 
         if (request is not null)
             await AddRequestAsync(request, match.Id, match.Kickoff, request.Kind, cancellationToken);
@@ -67,6 +76,15 @@ public sealed class ForecastStore(AppDbContext db, IOptions<AiOptions> aiOptions
             db.ChangeTracker.Clear();
             throw;
         }
+    }
+
+    // Maç öncesi kayıt korunurken ikinci yarı analizi kaybolmasın; kayıtta zaten varsa değişmez.
+    private static void AddSecondHalf(ForecastRecord record, ForecastResult result)
+    {
+        if (result.SecondHalf is null || JsonSerializer.Deserialize<ForecastResult>(record.ResultJson, JsonOpts) is not { SecondHalf: null } saved)
+            return;
+
+        record.ResultJson = JsonSerializer.Serialize(saved with { SecondHalf = result.SecondHalf }, JsonOpts);
     }
 
     public async Task<ForecastResult?> GetSavedAsync(int fixtureId, CancellationToken cancellationToken)
