@@ -5,6 +5,8 @@ namespace MatchForecast.Infrastructure.ApiFootball;
 public interface IOddsProvider
 {
     Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken cancellationToken);
+    // Günün bütün maçları, önbelleğe alınmadan (haftalık fikstür dosyası için).
+    Task<IReadOnlyList<MatchSummary>> GetDayFixturesAsync(DateOnly date, CancellationToken cancellationToken);
     Task<IReadOnlyList<MatchSummary>> GetPopularMatchesAsync(DateOnly date, int count, CancellationToken cancellationToken);
     Task<MatchSummary?> GetMatchAsync(int fixtureId, CancellationToken cancellationToken);
 
@@ -57,6 +59,10 @@ public interface IOddsProvider
 
     // Ligin bu sezon bitmiş maçları (hakem adı, takımlar, skor), hakem istatistiği için. Desteklenmiyorsa ya da veri yoksa boş liste.
     Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken cancellationToken);
+
+    // Ligin verilen bitmiş maçlarının xG, korner ve sarı kart sayıları (sezon ortalamaları için). Her maç bir kez istenir, sonuç saklanır; desteklenmiyorsa boş liste.
+    Task<IReadOnlyList<FixtureStats>> GetSeasonStatsAsync(int leagueId, int season, IReadOnlyList<RefereeFixture> fixtures, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FixtureStats>>([]);
 
     // Bitmiş maçların kart ve penaltı sayıları (maç olaylarından). Olayı alınamayan maç listede olmaz; desteklenmiyorsa boş liste.
     Task<IReadOnlyList<FixtureDiscipline>> GetFixtureDisciplineAsync(IReadOnlyList<int> fixtureIds, CancellationToken cancellationToken);

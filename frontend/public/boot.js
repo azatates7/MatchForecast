@@ -37,7 +37,7 @@
     lang = nav.indexOf('tr') === 0 ? 'tr' : nav.indexOf('de') === 0 ? 'de' : 'en';
   }
   document.documentElement.lang = lang;
-  document.title = lang === 'tr' ? 'Maç Analiz' : 'Match Forecast';
+  document.title = lang === 'tr' ? 'Maç Analiz' : lang === 'de' ? 'Spielanalyse' : 'Match Forecast';
 })();
 
 // Uzun aradan dönüş: sekme / ana ekran uygulaması en az 10 dakika arka planda kaldıysa öne gelince sayfa yeniden yüklenir

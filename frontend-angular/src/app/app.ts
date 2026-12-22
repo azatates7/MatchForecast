@@ -3,13 +3,14 @@ import { Component, computed, effect, inject, signal, untracked, viewChild, Host
 import { ApiError, addFavoriteLeague, addFavoriteMatch, getAuthConfig, getAnalyzed, getFavoriteLeagues, getFavoriteMatches, getFeatured, getForecast, getMatch, getMatches, getMe, getPicked, hasSession, logout, onSessionExpired, removeFavoriteLeague, removeFavoriteMatch, renewSession } from './core/api';
 import { PERMISSION_REFUSED, PUSH_NOTES, enablePush, loadPushKey, resetPush, type PushSetup } from './core/push';
 import { PushNote } from './components/push-note';
-import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './core/home';
+import { QUICK_FILTERS, activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, quickMatches, shownUserName, userInitials, type QuickFilter, type Tab } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
 import { AskPanel } from './components/ask-panel';
-import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
+import { hasPermission, type FeaturedOutcome, type ForecastResult, type ListOutcome, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
+import { TabBar } from './components/tab-bar';
 import { ForecastPanel } from './components/forecast-panel';
 import { HomePanel } from './components/home-panel';
 import { LeagueTable } from './core/league-table';
@@ -61,7 +62,7 @@ interface LoadState { loading: boolean; error?: string }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, AskPanel, Swipe],
+  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, AskPanel, TabBar, Swipe],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
@@ -157,11 +158,11 @@ export class App {
   // Hazır tahminlerin 1/X/2 olasılıkları (popüler maçlar, GET /api/matches/featured): ana sayfa kartları ve listedeki şerit.
   // null: yükleniyor. Açılan maçın olasılıkları da eklenir (openedOutcomes).
   protected readonly featured = signal<FeaturedOutcome[] | null>(null);
-  private readonly openedOutcomes = signal<ReadonlyMap<number, ForecastResult['outcomes']>>(new Map());
+  private readonly openedOutcomes = signal<ReadonlyMap<number, ForecastResult>>(new Map());
   protected readonly outcomeMap = computed(() => {
-    const map = new Map<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>();
+    const map = new Map<number, ListOutcome>();
     for (const o of this.featured() ?? []) map.set(o.fixtureId, o);
-    for (const [id, o] of this.openedOutcomes()) map.set(id, o);
+    for (const [id, f] of this.openedOutcomes()) map.set(id, listOutcome(f));
     return map;
   });
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
@@ -265,12 +266,75 @@ export class App {
   protected readonly shown = computed(() =>
     this.favoritesFilter() ? this.filtered().filter(m => this.favoriteMatches().has(m.id))
       : this.pickedFilter() ? this.filtered().filter(m => this.picked().has(m.id) || this.favoriteMatches().has(m.id)) : this.filtered());
-  // Üst bardaki "Canlı" kısayolu: listede görünen (filtrelere uyan) canlı maçlar; seçilince liste yalnızca onları gösterir.
-  // Canlı maç kalmayınca süzgeç kendiliğinden kalkar.
-  protected readonly liveOnly = signal(false);
-  protected readonly liveCount = computed(() => this.shown().filter(isLive).length);
-  protected readonly liveFilter = computed(() => this.liveOnly() && this.liveCount() > 0);
-  protected readonly listedMatches = computed(() => (this.liveFilter() ? this.shown().filter(isLive) : this.shown()));
+  // Maç listesinin hızlı süzgeci (canlı / 2 saat içinde / güçlü tahmin); null = tümü.
+  // Listede görünen (filtrelere uyan) maçlardan sayılır; maçı olmayan süzgeç gösterilmez, seçiliyse kendiliğinden kalkar.
+  protected readonly quick = signal<QuickFilter | null>(null);
+  protected readonly quickCounts = computed(() =>
+    QUICK_FILTERS.map(key => ({ key, items: quickMatches(key, this.shown(), this.outcomeMap(), this.now()) })).filter(q => q.items.length > 0));
+  private readonly activeQuick = computed(() => this.quickCounts().find(q => q.key === this.quick()));
+  protected readonly quickFilter = computed(() => this.activeQuick()?.key ?? null);
+  protected readonly listedMatches = computed(() => this.activeQuick()?.items ?? this.shown());
+  // Üst bardaki "Canlı" kısayolu aynı süzgeci açar.
+  protected readonly liveCount = computed(() => this.quickCounts().find(q => q.key === 'live')?.items.length ?? 0);
+  protected readonly liveFilter = computed(() => this.quickFilter() === 'live');
+
+  // Telefondaki alt menü. Yönetim / hesap ekranında liste olmadığı için önce maç ekranına dönülür.
+  protected readonly askOpen = signal(false);
+  private readonly matchOpen = computed(() => this.selectedId() !== null || this.routeMatchId() !== null);
+  protected readonly tab = computed(() => activeTab({
+    ask: this.askOpen(), list: this.listOpen(), favorites: this.favoritesFilter(), account: this.showAccount(), admin: this.showAdmin(), match: this.matchOpen(),
+  }));
+
+  protected openTab(next: Tab) {
+    const wasOpen = this.tab() === next;
+    const covered = this.listOpen() || this.askOpen();
+    const otherScreen = this.showAdmin() || this.showAccount();
+    this.menuOpen.set(false);
+    this.askOpen.set(false);
+    this.listOpen.set(false);
+    if (next === 'home') {
+      // Ana sayfanın üstünde yalnızca liste ya da sohbet açıksa onları kapatmak yeter; sayfa yenilenmez.
+      if (covered && !otherScreen && !this.matchOpen())
+        return;
+
+      this.quick.set(null);
+      this.showToday();
+
+      return;
+    }
+
+    if (next === 'account') {
+      if (this.isGuest()) this.menuOpen.set(true);
+      else this.openAccount();
+
+      return;
+    }
+
+    if (otherScreen) this.backToMatches();
+
+    if (next === 'ask') {
+      this.askOpen.set(true);
+
+      return;
+    }
+
+    // Aynı sekmeye tekrar dokunmak listeyi kapatır.
+    if (wasOpen)
+      return;
+
+    if (next === 'favorites' && this.isGuest()) this.guestFavNote.set(true);
+    else if (next === 'favorites') {
+      this.onlyFavorites.set(true);
+      this.onlyPicked.set(false);
+      this.quick.set(null);
+    } else if (this.favoritesFilter()) {
+      this.onlyFavorites.set(false);
+      this.onlyPicked.set(true);
+    }
+
+    // Misafirde o gün maç yoksa liste çekmece değil, sayfanın kendisidir.
+    if (!this.guestEmpty()) this.listOpen.set(true);
+  }
 
   protected togglePicked() {
     if (!this.isAdmin() && this.pickedFilter()) return; // Üyede popüler filtresi kapatılamaz (yalnızca Favorilerim'e geçilir)
@@ -287,7 +351,7 @@ export class App {
   // Üst bar kısayolları: süzgeci açınca telefonda maç listesi çekmecesi de açılır; tekrar tıklamak süzgeci kaldırır.
   protected toggleLiveShortcut() {
     const on = !this.liveFilter();
-    this.liveOnly.set(on);
+    this.quick.set(on ? 'live' : null);
     if (on) this.listOpen.set(true);
   }
 
@@ -336,8 +400,8 @@ export class App {
     const f = this.forecast();
     if (!f) return;
     untracked(() => {
-      if (this.openedOutcomes().get(f.match.id) !== f.outcomes)
-        this.openedOutcomes.set(new Map(this.openedOutcomes()).set(f.match.id, f.outcomes));
+      if (this.openedOutcomes().get(f.match.id) !== f)
+        this.openedOutcomes.set(new Map(this.openedOutcomes()).set(f.match.id, f));
     });
   });
 
@@ -577,6 +641,10 @@ export class App {
   // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
   protected goHome(e: Event) {
     e.preventDefault();
+    this.showToday();
+  }
+
+  private showToday() {
     if (!this.showAdmin() && this.selectedId() === null && this.routeMatchId() === null && this.date() === todayInIstanbul()) {
       this.loadMatches(this.date(), false);
       this.homeRefresh.update(n => n + 1);

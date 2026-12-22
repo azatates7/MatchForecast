@@ -8,6 +8,7 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Api.Services.Ask;
+using MatchForecast.Api.Services.Fixtures;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Health;
@@ -185,6 +186,11 @@ public static class DependencyInjection
             .Validate(o => o.CornersDispersion >= 0 && o.YellowCardsDispersion >= 0, "Forecast:CornersDispersion ve YellowCardsDispersion negatif olamaz.")
             .Validate(o => o.DailyMatchLimit >= 0, "Forecast:DailyMatchLimit negatif olamaz (0 = sınır yok).")
             .Validate(o => o.MarketWeight is >= 0 and <= 1, "Forecast:MarketWeight 0 ile 1 arasında olmalı.")
+            .Validate(o => new[] { o.ResultMarketWeight, o.GoalBaselineXgWeight, o.GoalBaselineEloWeight, o.GoalBaselineCupMaxDeviation, o.StatsMaxDeviation, o.AbsenceWeight }
+                    .All(v => v is >= 0 and <= 1),
+                "Forecast:ResultMarketWeight, GoalBaselineXgWeight, GoalBaselineEloWeight, GoalBaselineCupMaxDeviation, StatsMaxDeviation ve AbsenceWeight 0 ile 1 arasında olmalı.")
+            .Validate(o => o.GoalBaselineHalfLifeDays > 0 && o.StatsShrinkMatches >= 0,
+                "Forecast:GoalBaselineHalfLifeDays 0'dan büyük, StatsShrinkMatches 0 ya da büyük olmalı.")
             .ValidateOnStart();
 
         /*
@@ -322,6 +328,20 @@ public static class DependencyInjection
             services.AddHostedService<DailyForecastCatchUpService>();
     }
 
+    // Fikstür dosyası ve güncelleyicisi; --update-fixtures komutu da bunu kullanır.
+    public static IServiceCollection AddFixtureCalendar(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<FixtureCalendarOptions>()
+            .Bind(configuration.GetSection(FixtureCalendarOptions.Section))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "FixtureCalendar:Path boş olamaz.")
+            .Validate(o => o.DaysAhead is >= 2 and <= 120, "FixtureCalendar:DaysAhead 2-120 arasında olmalı.")
+            .Validate(o => o.DelayMs >= 0, "FixtureCalendar:DelayMs negatif olamaz.");
+        services.AddSingleton<FixtureCalendarStore>();
+        services.AddScoped<FixtureCalendarUpdater>();
+
+        return services;
+    }
+
     private static void AddBackgroundWorkers(IServiceCollection services, IConfiguration configuration)
     {
         // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
@@ -336,6 +356,10 @@ public static class DependencyInjection
             .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
             .AddHttpMessageHandler<ApiFootballQuotaHandler>();
         services.AddHostedService<ResultSettlementWorker>();
+
+        // Popüler liglerin önümüzdeki fikstürü: haftada bir dosyaya yazılır (FixtureCalendar:*), "Bana Sor" buradan okur.
+        services.AddFixtureCalendar(configuration);
+        services.AddHostedService<FixtureCalendarWorker>();
 
         // Favori maç push bildirimleri (Push:*). VAPID anahtarı yoksa kapalıdır: abonelik ucu 204 döner, tarama başlamaz.
         // Dayanıklılık hattı eklenmez: bildirim POST'tur, tekrar aynı bildirimi iki kez gösterebilir.

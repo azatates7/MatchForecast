@@ -7,8 +7,9 @@ import GuestFavoriteNote from './components/GuestFavoriteNote'
 import NotifySettings from './components/NotifySettings'
 import AskPanel from './components/AskPanel'
 import { hasPermission, type MeResponse } from './types'
-import type { FeaturedOutcome, ForecastResult, MatchSummary } from './types'
+import type { FeaturedOutcome, ForecastResult, ListOutcome, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
+import TabBar from './components/TabBar'
 import MatchList from './components/MatchList'
 import HomePanel from './components/HomePanel'
 import AuthPanel from './components/AuthPanel'
@@ -27,7 +28,7 @@ import OfflineBanner from './components/OfflineBanner'
 import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
-import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './Home'
+import { QUICK_FILTERS, activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, quickMatches, shownUserName, userInitials, type QuickFilter, type Tab } from './Home'
 import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { applyDefaultLang } from './i18n/i18n'
@@ -122,7 +123,9 @@ export default function App() {
   const [matchesState, setMatchesState] = useState<{ loading: boolean; error?: string }>({ loading: true })
 
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [liveOnly, setLiveOnly] = useState(false)
+  // Maç listesinin hızlı süzgeci (canlı / 2 saat içinde / güçlü tahmin); null = tümü.
+  const [quick, setQuick] = useState<QuickFilter | null>(null)
+  const [askOpen, setAskOpen] = useState(false)
   const [forecast, setForecast] = useState<ForecastResult | null>(null)
   const [forecastState, setForecastState] = useState<{ loading: boolean; error?: string }>({ loading: false })
   const [me, setMe] = useState<MeResponse | null>(null)
@@ -153,7 +156,7 @@ export default function App() {
   const [featured, setFeatured] = useState<FeaturedOutcome[] | null>(null)
   // Ana sayfadayken logoya / site adına basınca artar: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır.
   const [homeRefresh, setHomeRefresh] = useState(0)
-  const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<number, ForecastResult['outcomes']>>(() => new Map())
+  const [openedOutcomes, setOpenedOutcomes] = useState<ReadonlyMap<number, ForecastResult>>(() => new Map())
   // "Günün popüler maçları": son gece analizi çalışmasının maçları. ✓ (analyzed) ise önbellekte hazır olan tüm maçlar.
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set())
   // Yetki bilgisi gelince (veya değişince) seçili tarih izin verilen aralığa çekilir.
@@ -324,12 +327,6 @@ export default function App() {
     () => (favoritesFilter ? filtered.filter(m => favoriteMatches.has(m.id))
       : pickedFilter ? filtered.filter(m => picked.has(m.id) || favoriteMatches.has(m.id)) : filtered),
     [filtered, picked, pickedFilter, favoritesFilter, favoriteMatches])
-  // Üst bardaki "Canlı" kısayolu: listede görünen (filtrelere uyan) canlı maçlar; seçilince liste yalnızca onları gösterir.
-  // Canlı maç kalmayınca süzgeç kendiliğinden kalkar.
-  const liveCount = useMemo(() => shown.filter(isLive).length, [shown])
-  const liveFilter = liveOnly && liveCount > 0
-  const listedMatches = useMemo(() => (liveFilter ? shown.filter(isLive) : shown), [shown, liveFilter])
-
   const toggleLeagueOpen = (league: string) => setCollapsedLeagues(prev => {
     const next = new Set(prev)
     if (!next.delete(league)) next.add(league)
@@ -360,15 +357,26 @@ export default function App() {
 
   // Açılan maçın olasılıkları listeye de yansır (popüler olmasa da, yeni analiz edilse de).
   useEffect(() => {
-    if (forecast) setOpenedOutcomes(prev => (prev.get(forecast.match.id) === forecast.outcomes ? prev : new Map(prev).set(forecast.match.id, forecast.outcomes)))
+    if (forecast) setOpenedOutcomes(prev => (prev.get(forecast.match.id) === forecast ? prev : new Map(prev).set(forecast.match.id, forecast)))
   }, [forecast])
 
   const outcomeMap = useMemo(() => {
-    const map = new Map<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>()
+    const map = new Map<number, ListOutcome>()
     for (const o of featured ?? []) map.set(o.fixtureId, o)
-    for (const [id, o] of openedOutcomes) map.set(id, o)
+    for (const [id, f] of openedOutcomes) map.set(id, listOutcome(f))
     return map
   }, [featured, openedOutcomes])
+
+  // Hızlı süzgeçler: listede görünen (filtrelere uyan) maçlardan sayılır; maçı olmayan süzgeç gösterilmez, seçiliyse kendiliğinden kalkar.
+  const quickCounts = useMemo(
+    () => QUICK_FILTERS.map(key => ({ key, items: quickMatches(key, shown, outcomeMap, now) })).filter(q => q.items.length > 0),
+    [shown, outcomeMap, now])
+  const activeQuick = quickCounts.find(q => q.key === quick)
+  const quickFilter = activeQuick?.key ?? null
+  const listedMatches = activeQuick?.items ?? shown
+  // Üst bardaki "Canlı" kısayolu aynı süzgeci açar.
+  const liveCount = quickCounts.find(q => q.key === 'live')?.items.length ?? 0
+  const liveFilter = quickFilter === 'live'
 
   // Bir lig seçilince/kaldırılınca. Hiç lig kalmazsa veya listedeki tüm ligler seçilirse "Tümü"ye dönülür (filtre kalkar).
   const toggleLeague = (key: string) =>
@@ -429,6 +437,10 @@ export default function App() {
   // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
   const goHome = (e: MouseEvent) => {
     e.preventDefault()
+    showToday()
+  }
+
+  const showToday = () => {
     if (!showAdmin && selectedId === null && routeMatchId === null && date === todayInIstanbul()) {
       loadMatches(false)
       setHomeRefresh(n => n + 1)
@@ -634,6 +646,58 @@ export default function App() {
   // Misafir ve o gün maç yok: arama gizlenir, telefonda liste paneli "Bir maç seçin" yerine doğrudan görünür (CSS .guest-empty).
   const guestEmpty = isGuest && !matchesState.loading && !matchesState.error && matches.length === 0
 
+  // Telefondaki alt menü. Yönetim / hesap ekranında liste olmadığı için önce maç ekranına dönülür.
+  const tab = activeTab({ ask: askOpen, list: listOpen, favorites: favoritesFilter, account: showAccount, admin: showAdmin, match: selectedId !== null || routeMatchId !== null })
+  const openTab = (next: Tab) => {
+    const wasOpen = tab === next
+    const covered = listOpen || askOpen
+    setMenuOpen(false)
+    setAskOpen(false)
+    setListOpen(false)
+    if (next === 'home') {
+      // Ana sayfanın üstünde yalnızca liste ya da sohbet açıksa onları kapatmak yeter; sayfa yenilenmez.
+      if (covered && !showAdmin && !showAccount && selectedId === null && routeMatchId === null)
+        return
+
+      setQuick(null)
+      showToday()
+
+      return
+    }
+
+    if (next === 'account') {
+      if (isGuest) setMenuOpen(true)
+      else openAccount()
+
+      return
+    }
+
+    if (showAdmin || showAccount) backToMatches()
+
+    if (next === 'ask') {
+      setAskOpen(true)
+
+      return
+    }
+
+    // Aynı sekmeye tekrar dokunmak listeyi kapatır.
+    if (wasOpen)
+      return
+
+    if (next === 'favorites' && isGuest) setGuestFavNote(true)
+    else if (next === 'favorites') {
+      setOnlyFavorites(true)
+      setOnlyPicked(false)
+      setQuick(null)
+    } else if (favoritesFilter) {
+      setOnlyFavorites(false)
+      setOnlyPicked(true)
+    }
+
+    // Misafirde o gün maç yoksa liste çekmece değil, sayfanın kendisidir.
+    if (!guestEmpty) setListOpen(true)
+  }
+
   return (
     <div className="app">
       <OfflineBanner />
@@ -652,11 +716,11 @@ export default function App() {
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
           {/* Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. */}
-          {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} />}
+          {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} open={askOpen} onOpenChange={setAskOpen} />}
           {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. İki adımlı doğrulama kurulana kadar Canlı / favori / bildirim de gizli (yönetici kısıtlı modda). */}
           {!me?.twoFactorRequired && !showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}
-              title={t('top.liveHint')} onClick={() => { setLiveOnly(!liveFilter); if (!liveFilter) setListOpen(true) }}>
+              title={t('top.liveHint')} onClick={() => { setQuick(liveFilter ? null : 'live'); if (!liveFilter) setListOpen(true) }}>
               <i aria-hidden="true" />{t('top.live', { n: liveCount })}
             </button>
           )}
@@ -802,6 +866,14 @@ export default function App() {
               </div>
             )}
             {guestFavNote && <GuestFavoriteNote onClose={() => setGuestFavNote(false)} onSignUp={() => { setSignUpNext(true); void handleLogout() }} />}
+            {quickCounts.length > 0 && (
+              <div className="quick-filters" role="group" aria-label={t('quick.aria')}>
+                <button type="button" aria-pressed={quickFilter === null} onClick={() => setQuick(null)}>{t('quick.all')} <span>{shown.length}</span></button>
+                {quickCounts.map(({ key, items }) => (
+                  <button key={key} type="button" aria-pressed={quickFilter === key} onClick={() => setQuick(quickFilter === key ? null : key)}>{t(`quick.${key}`)} <span>{items.length}</span></button>
+                ))}
+              </div>
+            )}
             <MatchList
               day={date}
               matches={listedMatches}
@@ -822,15 +894,10 @@ export default function App() {
               collapsedLeagues={collapsedLeagues}
               favoriteLeagues={isGuest ? [] : favorites}
               onToggleLeague={toggleLeagueOpen}
-              expandAll={query.trim() !== ''}
+              expandAll={query.trim() !== '' || quickFilter !== null}
             />
           </section>
           {listOpen && <button type="button" ref={backdropSwipe} className="fixtures-backdrop" aria-label={t('matches.closeList')} onClick={() => setListOpen(false)} />}
-          <button type="button" className="list-toggle" aria-controls="match-list" aria-expanded={listOpen} onClick={() => setListOpen(true)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            {t('matches.openList')}
-            {!matchesState.loading && <span className="picked-count">{shown.length}</span>}
-          </button>
   
           <section className="analysis" aria-live="polite">
             {/* Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. */}
@@ -864,6 +931,7 @@ export default function App() {
           </section>
         </main>
       )}
+      {me && !me.twoFactorRequired && <TabBar active={tab} favorites={restricted ? 0 : favoritesCount} onSelect={openTab} />}
       {loggedIn && <InstallPrompt />}
       <SiteFooter />
     </div>

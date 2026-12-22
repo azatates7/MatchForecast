@@ -1,6 +1,6 @@
 import { teamLogo } from './Absences'
 import { analysisClosed, isLive, liveScore, type AnalysisClosed } from './components/MatchStatus'
-import type { AccuracyDay, AccuracySummary, FeaturedOutcome, MatchSettlement, MatchSummary, SettledOutcome, SettledPick } from './types'
+import type { AccuracyDay, AccuracySummary, FeaturedOutcome, ForecastResult, ListOutcome, MatchSettlement, MatchSummary, Prediction, SettledOutcome, SettledPick } from './types'
 
 /*
  * Ana sayfa sağ paneli (maç seçilmemişken): öne çıkan maç kartlarının seçimi ve isabet şeridi. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Home.ts = frontend-angular/src/app/core/home.ts, ilk 2 satır import).
@@ -39,6 +39,92 @@ export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome
       homeLogo: teamLogo(m.homeTeamId),
       awayLogo: teamLogo(m.awayTeamId),
     }))
+}
+
+/*
+ * "Günün en güçlü tahmini": henüz başlamamış maçlar içinde güveni en yüksek öne çıkan tahmin; eşitse popüler takımın maçı, sonra büyük maç, sonra erken başlayan. Uygun maç yoksa null.
+ */
+export function strongestPick(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): { match: MatchSummary; outcome: FeaturedOutcome; pick: NonNullable<FeaturedOutcome['topPick']> } | null {
+  const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
+  const candidates = matches.flatMap(match => {
+    const outcome = byId.get(match.id)
+
+    return outcome?.topPick && match.status === 'NS' && Date.parse(match.kickoff) > nowMs ? [{ match, outcome, pick: outcome.topPick }] : []
+  })
+  candidates.sort((a, b) => b.pick.confidence - a.pick.confidence || Number(b.outcome.popular) - Number(a.outcome.popular)
+    || b.outcome.importance - a.outcome.importance || Date.parse(a.match.kickoff) - Date.parse(b.match.kickoff))
+
+  return candidates[0] ?? null
+}
+
+// Açılan maçın tahmininden liste satırı özeti (öne çıkanlar listesinde olmayan maçta da görünsün).
+export const listOutcome = (f: ForecastResult): ListOutcome =>
+  ({ home: f.outcomes.home, draw: f.outcomes.draw, away: f.outcomes.away, topPick: f.predictions[0] ?? null })
+
+/*
+ * Maç listesinin hızlı süzgeçleri: canlı, 2 saat içinde başlayan, en güçlü tahmini en az STRONG_PICK olan (bitmemiş) maçlar. Aynı anda tek süzgeç seçilir; hiç maçı olmayan süzgeç gösterilmez.
+ */
+export const STRONG_PICK = 65
+export const SOON_MS = 2 * 60 * 60_000
+export const QUICK_FILTERS = ['live', 'soon', 'strong'] as const
+export type QuickFilter = (typeof QUICK_FILTERS)[number]
+
+export function quickMatches(filter: QuickFilter, matches: MatchSummary[], outcomes: ReadonlyMap<number, ListOutcome>, nowMs: number): MatchSummary[] {
+  return matches.filter(m => {
+    if (filter === 'live')
+      return isLive(m)
+
+    if (filter === 'soon') {
+      const left = Date.parse(m.kickoff) - nowMs
+
+      return m.status === 'NS' && left > 0 && left <= SOON_MS
+    }
+
+    return (outcomes.get(m.id)?.topPick?.confidence ?? 0) >= STRONG_PICK && !REMOVED_FROM_CARDS.has(analysisClosed(m, nowMs))
+  })
+}
+
+/*
+ * Tahmin kartlarının grupları: gol tahminleri ve diğerleri (sonuç, yarılar, kart). Tahminler olasılığa göre sıralı geldiği için en güçlü tahminin grubu önce gelir; boş grup dönmez.
+ */
+const GOAL_MARKETS = new Set(['Goals Over/Under', 'Both Teams Score', 'Home Team Goals', 'Away Team Goals'])
+export type PickGroup = 'goals' | 'other'
+
+export function pickGroups(predictions: Prediction[]): { key: PickGroup; items: Prediction[] }[] {
+  const groups = new Map<PickGroup, Prediction[]>()
+  for (const p of predictions) {
+    const key = GOAL_MARKETS.has(p.market) ? 'goals' : 'other'
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
+
+  return [...groups].map(([key, items]) => ({ key, items }))
+}
+
+// Telefondaki alt menünün sekmeleri ve o an seçili görüneni (yönetimde ve maç sayfasında hiçbiri).
+export const TABS = ['home', 'matches', 'ask', 'favorites', 'account'] as const
+export type Tab = (typeof TABS)[number]
+export const TAB_ICONS: Record<Tab, string> = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  matches: 'M4 6h16M4 12h16M4 18h16',
+  ask: 'M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z',
+  favorites: 'm12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17l-5.38 2.85 1.03-6L3.3 9.6l6-.9z',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5',
+}
+
+export function activeTab(s: { ask: boolean; list: boolean; favorites: boolean; account: boolean; admin: boolean; match: boolean }): Tab | null {
+  if (s.ask)
+    return 'ask'
+
+  if (s.account)
+    return 'account'
+
+  if (s.admin)
+    return null
+
+  if (s.list)
+    return s.favorites ? 'favorites' : 'matches'
+
+  return s.match ? null : 'home'
 }
 
 // Kartta vurgulanan en olası sonuç; en yüksek olasılık birden fazla sonuçta eşitse vurgu yok (null).
@@ -292,9 +378,46 @@ export const isLongCode = (formatted: string) => /[A-Z]/i.test(formatted) || cod
 export function codeRest(formatted: string): string {
   const slots = isLongCode(formatted) ? 8 : 6
   const typed = codeValue(formatted).length
+  const separated = formatted.endsWith(CODE_SEPARATOR)
 
-  return Array.from({ length: slots - typed }, (_, i) => (typed + i > 0 ? CODE_SEPARATOR : '') + '\u00a0').join('')
+  return Array.from({ length: slots - typed }, (_, i) => (typed + i > 0 && !(i === 0 && separated) ? CODE_SEPARATOR : '') + '\u00a0').join('')
 }
+
+/**
+ * Kod alanındaki bir yazma / silme / yapıştırma işleminin sonucu: yeni metin ve imlecin yeri.
+ * - Kod tamamlanmadıysa metin ayraçla biter ("3–7–"); imleç böylece sıradaki boş haneye geçer. Ayraç silinirse yanındaki karakter silinmiş sayılır.
+ * - Dolu kodda araya yazılan karakter sağındakinin yerine geçer.
+ * @param raw Alanın işlemden sonraki ham metni.
+ * @param caret Alandaki imleç yeri.
+ * @param previous İşlemden önceki biçimli metin.
+ * @param digitsOnly Yalnızca 6 haneli kod.
+ * @param forward Delete tuşuyla (imlecin sağından) silindi.
+ */
+export function editCode(raw: string, caret: number, previous: string, digitsOnly = false, forward = false): { code: string; caret: number } {
+  const clean = (text: string) => text.replace(digitsOnly ? /\D/g : /[^0-9A-Z]/gi, '')
+  let chars = clean(raw)
+  let before = clean(raw.slice(0, caret)).length
+  const dropAt = (i: number) => { chars = chars.slice(0, i) + chars.slice(i + 1) }
+
+  if (raw.length === previous.length - 1 && chars === codeValue(previous)) {
+    if (forward) dropAt(before)
+    else if (before > 0) dropAt(--before)
+  } else if (before < chars.length && chars.length > (/^\d*$/.test(chars) ? 6 : 8)) dropAt(before)
+
+  const code = formatCode(chars, digitsOnly)
+  const typed = codeValue(code).length
+  const partial = typed > 0 && typed < (isLongCode(code) ? 8 : 6)
+  const text = partial ? code + CODE_SEPARATOR : code
+
+  return { code: text, caret: Math.min(before * 2, text.length) }
+}
+
+/** Kod dolu mu (6 hane ya da 8 karakterlik kurtarma kodu); doluyken alanın sonundaki imleç gizlenir. */
+export const codeComplete = (formatted: string) => codeValue(formatted).length === (isLongCode(formatted) ? 8 : 6)
+
+/** Sol / sağ ok tuşu: imleç ayraçta durmadan bir hane ilerler. */
+export const codeCaretStep = (caret: number, length: number, direction: -1 | 1): number =>
+  direction < 0 ? Math.max(0, caret - (caret % 2 === 1 ? 1 : 2)) : Math.min(length, caret - (caret % 2) + 2)
 
 /*
  * Kurtarma telefonu için ülke kodları (ISO bölge kodu → arama kodu). Ülke adı dile göre Intl.DisplayNames ile yazılır; Türkiye varsayılandır.

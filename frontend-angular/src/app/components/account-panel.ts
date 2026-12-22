@@ -8,7 +8,8 @@ import type { MeResponse } from '../core/types';
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda deleted olayı oturumu kapatır.
  * Üstte profil kartı: avatar, ad, e-posta ve giriş yöntemi etiketleri (şifresi yoksa "Google ile giriş" + "Şifre belirlenmedi").
- * Başlığın solundaki ok maç listesine döner (back olayı). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
+ * Başlığın solundaki ok maç listesine döner (back olayı). Şifre alanlarında Göster / Gizle bağlantısı vardır.
+ * Web'de bilgi ve silme kartı solda alt alta, şifre kartı sağda durur. Mobilde şifre ve silme kartları kapalı gelir; başlık satırına basınca açılır (account-fold).
  * React karşılığı: frontend/src/components/AccountPanel.tsx
  */
 @Component({
@@ -51,8 +52,13 @@ import type { MeResponse } from '../core/types';
         <dd>{{ date(me().createdAt) }}</dd>
       </dl>
 
-      <form class="account-password" aria-labelledby="account-password-title" (submit)="savePassword($event)">
-        <h3 id="account-password-title">{{ i18n.t(hasPassword() ? 'account.password.title' : 'account.password.set') }}</h3>
+      <form class="account-password account-fold" [class.is-open]="passwordOpen()" aria-labelledby="account-password-title" (submit)="savePassword($event)">
+        <div class="account-fold-head">
+          <h3 id="account-password-title">{{ i18n.t(hasPassword() ? 'account.password.title' : 'account.password.set') }}</h3>
+          <button type="button" class="account-fold-btn" aria-describedby="account-password-title" [attr.aria-expanded]="passwordOpen()" (click)="passwordOpen.set(!passwordOpen())">
+            {{ i18n.t(passwordOpen() ? 'account.fold.close' : 'account.fold.open') }}
+          </button>
+        </div>
         @if (!hasPassword()) {
           <p class="admin-hint">{{ i18n.t('account.password.setHint') }}</p>
         }
@@ -94,10 +100,14 @@ import type { MeResponse } from '../core/types';
           {{ i18n.t(pwBusy() ? 'account.password.busy' : 'account.password.save') }}
         </button>
       </form>
-      </div>
 
-      <section class="account-danger" aria-labelledby="account-delete-title">
-        <h3 id="account-delete-title">{{ i18n.t('account.delete.title') }}</h3>
+      <section class="account-danger account-fold" [class.is-open]="deleteOpen()" aria-labelledby="account-delete-title">
+        <div class="account-fold-head">
+          <h3 id="account-delete-title">{{ i18n.t('account.delete.title') }}</h3>
+          <button type="button" class="account-fold-btn" aria-describedby="account-delete-title" [attr.aria-expanded]="deleteOpen()" (click)="deleteOpen.set(!deleteOpen())">
+            {{ i18n.t(deleteOpen() ? 'account.fold.close' : 'account.fold.open') }}
+          </button>
+        </div>
         <p class="admin-hint">{{ i18n.t('account.delete.text') }}</p>
         @if (!confirming()) {
           <button type="button" class="cache-btn danger-btn" (click)="confirming.set(true); error.set(null)">
@@ -120,6 +130,7 @@ import type { MeResponse } from '../core/types';
           <p class="note-error" role="alert">{{ message }}</p>
         }
       </section>
+      </div>
     </main>
   `,
 })
@@ -132,6 +143,9 @@ export class AccountPanel {
   protected readonly showPw = signal(false);
   // Avatar: görünen adın (yoksa kullanıcı adının) ilk iki sözcüğünün baş harfleri
   protected readonly initials = computed(() => (this.me().displayName || this.me().userName).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+  // Mobilde kapalı gelen kartlar (web'de hep açık, düğme görünmez)
+  protected readonly passwordOpen = signal(false);
+  protected readonly deleteOpen = signal(false);
   protected readonly confirming = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

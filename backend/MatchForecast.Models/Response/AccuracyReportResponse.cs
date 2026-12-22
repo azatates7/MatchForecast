@@ -127,6 +127,7 @@ public sealed record AccuracyGroupResponse(string Key, int Matches, int ResultHi
 /// <param name="Picks">Değerlendirilen seçilmiş tahmin sayısı.</param>
 /// <param name="PickHits">Tutan seçilmiş tahmin sayısı.</param>
 /// <param name="HadAbsences">Tahmin eksik oyuncu listesiyle üretildi mi.</param>
+/// <param name="TopPick">Öne çıkan (ilk sıradaki) tahmin ve sonucu; sonucu belirlenemiyorsa null.</param>
 public sealed record AccuracyMatchResponse(
     int FixtureId,
     DateTime Kickoff,
@@ -140,4 +141,13 @@ public sealed record AccuracyMatchResponse(
     bool ResultHit,
     int Picks,
     int PickHits,
-    bool HadAbsences);
+    bool HadAbsences,
+    AccuracyTopPick? TopPick = null);
+
+/// <summary>
+/// Maçın öne çıkan tahmini ve sonucu.
+/// </summary>
+/// <param name="Label">Tahminin adı ("2,5 gol üstü").</param>
+/// <param name="Confidence">Güven (%).</param>
+/// <param name="Hit">Tuttu mu.</param>
+public sealed record AccuracyTopPick(LocalizedText Label, int Confidence, bool Hit);

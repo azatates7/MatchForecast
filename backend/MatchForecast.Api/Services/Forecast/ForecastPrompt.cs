@@ -29,9 +29,18 @@ public static class ForecastPrompt
           ilk yarı gol ~1.2, korner ~10, sarı kart ~4.5, kırmızı kart ~0.2, penaltı ~0.3) ve bunu takımların gücü,
           oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
         - Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
-          odur (bu sezonun iç saha / deplasman ortalamalarından hesaplandı; form satırındaki gol ortalamalarını zaten içerir,
-          onları ikinci kez sayma). Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+          odur (satırda yazan verilerden hesaplandı; form satırındaki gol ve xG ortalamalarını ve rakiplerin gücünü zaten
+          içerir, onları ikinci kez sayma). Satırda "eksiklerin payı düşüldü" yazıyorsa eksik hücumcular için gol beklentisini
+          ayrıca düşürme; yalnızca kaleci ve savunma eksiklerini rakibin gol beklentisine yansıt. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
           bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
+        - Kullanıcı mesajında "Veriye dayalı diğer beklentiler" satırı varsa firstHalfGoals, corners ve yellowCards için başlangıç
+          noktası odur (genel lig ortalamaları yerine); en fazla satırda yazan oranda sap. Sarı kartta sapmanın başlıca nedeni
+          hakemdir.
+        - Eksik oyuncunun yanında "gol ve asist payı" ya da "süre payı" yazıyorsa oyuncunun önemini bu sayılardan anla: payı
+          yüksek oyuncunun yokluğu belirgin, payı küçük oyuncununki önemsizdir.
+        - Kullanıcı mesajında "Ek bilgiler" satırları varsa hafif etki olarak say: yeni teknik direktör belirsizliği artırır;
+          sık maç oynayan ya da uzun yol gelen takımda yorgunluk olabilir (dinlenme satırıyla birlikte bir kez say); penaltıcısı
+          eksik takımın penaltıdan gol beklentisi hafifçe düşer. Hiçbiri gol beklentisini tek başına %5'ten fazla değiştirmesin.
         - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
           oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
           savunma oyuncusu eksikse rakibin gol beklentisini buna göre ayarla. Belirgin etkisi olan bir eksik varsa
@@ -109,11 +118,14 @@ public static class ForecastPrompt
     /// <param name="officialLineups">Resmi ilk 11'ler (API-Football); yoksa raporun muhtemel 11'leri kullanılır.</param>
     /// <param name="weather">Başlama saatindeki hava; null ise hava satırı yazılmaz.</param>
     /// <param name="refereeRecord">Hakemin bu sezonki maç türüne göre özeti (API-Football); null ise yazılmaz.</param>
-    /// <param name="goalBaseline">Puan durumundan hesaplanan gol beklentisi (GoalBaseline); null ise yazılmaz.</param>
+    /// <param name="goalBaseline">Veriden hesaplanan beklenti (GoalBaseline); null ise yazılmaz.</param>
     /// <param name="maxDeviation">Modelin gol beklentisinin bu değerden en fazla sapma oranı (0,2 = %20).</param>
+    /// <param name="statsDeviation">İlk yarı golü, korner ve sarı kart için en fazla sapma oranı.</param>
+    /// <param name="notes">Küçük etkiler (MatchNotes); boşsa yazılmaz.</param>
     /// <returns>Tahmin isteğinin kullanıcı mesajı</returns>
     public static string BuildUser(MatchSummary match, AbsenceReport? absences = null, IReadOnlyList<TeamLineup>? officialLineups = null,
-        MatchWeather? weather = null, RefereeRecord? refereeRecord = null, GoalBaseline? goalBaseline = null, double maxDeviation = 0.2)
+        MatchWeather? weather = null, RefereeRecord? refereeRecord = null, GoalBaseline? goalBaseline = null, double maxDeviation = 0.2,
+        double statsDeviation = 0.25, IReadOnlyList<string>? notes = null)
     {
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         var sb = new StringBuilder();
@@ -123,7 +135,7 @@ public static class ForecastPrompt
         AppendVenueAndWeather(sb, match, weather);
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
-        AppendGoalBaseline(sb, match, goalBaseline, maxDeviation);
+        AppendGoalBaseline(sb, match, goalBaseline, maxDeviation, statsDeviation);
         AppendRest(sb, match, absences?.Form);
         AppendPriority(sb, match, absences?.Form);
         AppendStage(sb, match, absences?.Form);
@@ -131,6 +143,13 @@ public static class ForecastPrompt
         AppendRefereeRecord(sb, refereeRecord);
         AppendAbsences(sb, match, absences);
         AppendLineups(sb, match, officialLineups is { Count: > 0 } ? officialLineups : absences?.Lineups);
+        if (notes is { Count: > 0 })
+        {
+            sb.AppendLine("Ek bilgiler:");
+            foreach (var note in notes)
+                sb.AppendLine($"- {note}");
+        }
+
         sb.AppendLine();
         sb.AppendLine("Bu maç için metriklerin beklenen değerlerini JSON olarak döndür.");
 
@@ -165,18 +184,41 @@ public static class ForecastPrompt
     }
 
     /*
-     * Ör: "Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev 1,52, deplasman 1,18 gol, 118 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     * Ör: "Veriye dayalı gol beklentisi (iki sezonun maçları, son maçlar ağır, xG, rakip gücü; lig ortalaması ev 1,52, deplasman 1,18 gol, 424 maç): Galatasaray 1,85, Kasımpaşa 0,92. En fazla %20 sapabilir."
+     * "Veriye dayalı diğer beklentiler (iki takımın toplamı): ilk yarı golü 1,25, korner 9,8, sarı kart 4,6. En fazla %25 sapabilir."
      */
-    private static void AppendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline? baseline, double maxDeviation)
+    private static void AppendGoalBaseline(StringBuilder sb, MatchSummary match, GoalBaseline? baseline, double maxDeviation, double statsDeviation)
     {
         if (baseline is null)
             return;
 
         var tr = CultureInfo.GetCultureInfo("tr-TR");
         string N(double v) => v.ToString("0.00", tr);
-        sb.AppendLine($"Veriye dayalı gol beklentisi (bu sezonun iç saha / deplasman ortalamaları; lig ortalaması ev {N(baseline.LeagueHome)}, " +
-                      $"deplasman {N(baseline.LeagueAway)} gol, {baseline.LeagueMatches} maç): {match.HomeTeam} {N(baseline.Home)}, " +
-                      $"{match.AwayTeam} {N(baseline.Away)}. En fazla %{Math.Round(Math.Clamp(maxDeviation, 0, 1) * 100):0} sapabilir.");
+        string Percent(double v) => Math.Round(Math.Clamp(v, 0, 1) * 100).ToString("0", tr);
+        var source = baseline.Source switch
+        {
+            GoalBaselineSource.Season => $"son iki sezonun maçları, son maçlar ağır{(baseline.UsesXg ? ", xG dahil" : "")}, rakip gücü dahil",
+            GoalBaselineSource.Cup => "takımların kendi ligindeki gücü (Elo) ve lig farkı",
+            _ => "bu sezonun iç saha / deplasman ortalamaları"
+        };
+        var league = baseline.Source == GoalBaselineSource.Cup ? ""
+            : $"; lig ortalaması ev {N(baseline.LeagueHome)}, deplasman {N(baseline.LeagueAway)} gol, {baseline.LeagueMatches} maç";
+        var elo = baseline is { HomeElo: { } home, AwayElo: { } away } ? $" Güç puanı (Elo): {match.HomeTeam} {home}, {match.AwayTeam} {away}." : "";
+        sb.AppendLine($"Veriye dayalı gol beklentisi ({source}{league}): {match.HomeTeam} {N(baseline.Home)}, {match.AwayTeam} {N(baseline.Away)}" +
+                      $"{(baseline.AbsencesApplied ? " (eksiklerin payı düşüldü)" : "")}. En fazla %{Percent(maxDeviation)} sapabilir.{elo}");
+
+        var others = new List<string>();
+        if (baseline.FirstHalf is { } firstHalf)
+            others.Add($"ilk yarı golü {N(firstHalf)}");
+
+        if (baseline.Corners is { } corners)
+            others.Add($"korner {corners.ToString("0.0", tr)}");
+
+        if (baseline.YellowCards is { } yellow)
+            others.Add($"sarı kart {yellow.ToString("0.0", tr)}");
+
+        if (others.Count > 0)
+            sb.AppendLine($"Veriye dayalı diğer beklentiler (iki takımın toplamı): {string.Join(", ", others)}. En fazla %{Percent(statsDeviation)} sapabilir.");
     }
 
     /*
@@ -214,6 +256,9 @@ public static class ForecastPrompt
 
                 parts.Add($"{venue} maç başına {string.Join(", ", goals)}{(f.VenueMatches is { } m ? $" ({m} maç)" : "")}");
             }
+
+            if (f is { XgFor: { } xgFor, XgAgainst: { } xgAgainst, XgMatches: { } xgMatches })
+                parts.Add($"son {xgMatches} maçta maç başına xG {N(xgFor)} üretti, {N(xgAgainst)} verdi");
 
             // Kadro değeri yalnızca UEFA maçında: lig içinde sıra ve form daha belirleyici, değer yanıltıcı olabilir.
             if (f.SquadValueEur is { } value && SquadValues.IsUefaCompetition(match))
@@ -507,7 +552,7 @@ public static class ForecastPrompt
         lines.ForEach(l => sb.AppendLine(l));
     }
 
-    // "M. Icardi (forvet, sakat, Diz sakatlığı)"; mevki kadrodan eşleştiyse yazılır.
+    // "M. Icardi (forvet, sakat, Diz sakatlığı; gol ve asist payı %24, süre payı %81)"; mevki kadrodan, paylar sezon istatistiğinden (AbsenceImpact) eşleştiyse yazılır.
     private static string Describe(TeamAbsence p)
     {
         var status = p.Status switch
@@ -526,6 +571,15 @@ public static class ForecastPrompt
             _ => ""
         };
 
-        return string.IsNullOrWhiteSpace(p.Reason.Tr) ? $"{p.Player} ({position}{status})" : $"{p.Player} ({position}{status}, {p.Reason.Tr})";
+        var shares = new List<string>();
+        if (p.ContributionShare is { } contribution)
+            shares.Add($"gol ve asist payı %{Math.Round(contribution * 100):0}");
+
+        if (p.MinutesShare is { } minutes)
+            shares.Add($"süre payı %{Math.Round(minutes * 100):0}");
+
+        var reason = string.IsNullOrWhiteSpace(p.Reason.Tr) ? "" : $", {p.Reason.Tr}";
+
+        return $"{p.Player} ({position}{status}{reason}{(shares.Count > 0 ? $"; {string.Join(", ", shares)}" : "")})";
     }
 }

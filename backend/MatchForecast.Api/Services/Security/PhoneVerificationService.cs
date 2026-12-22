@@ -336,7 +336,7 @@ public sealed class PhoneVerificationService(
     private string Message(string code) => Lang.T(
         $"{code} Maç Analiz doğrulama kodun. {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} dakika geçerli. Kimseyle paylaşma.",
         $"{code} is your Match Forecast verification code. It is valid for {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} minutes. Do not share it.",
-        $"{code} ist dein Match Forecast Code. Er gilt {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} Minuten. Teile ihn mit niemandem.");
+        $"{code} ist dein Spielanalyse-Code. Er gilt {Math.Max(1, authOptions.Value.PhoneCodeMinutes)} Minuten. Teile ihn mit niemandem.");
 
     public static string InvalidPhoneMessage =>
         Lang.T("Geçerli bir cep telefonu girin: ülke kodunu seçip numarayı yazın (ör. +90 532 123 45 67, +44 7700 900123).",

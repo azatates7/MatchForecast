@@ -5,6 +5,9 @@ obj/
 node_modules/
 dist/
 **/logs/
+# Haftalık fikstür dosyası (sunucuda oluşur)
+/storage/
+backend/MatchForecast.Api/storage/
 *.log
 
 .env

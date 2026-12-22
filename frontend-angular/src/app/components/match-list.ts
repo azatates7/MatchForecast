@@ -2,11 +2,11 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { isPlainClick, matchHash } from '../core/match-route';
-import type { FeaturedOutcome, MatchSummary } from '../core/types';
+import type { ListOutcome, MatchSummary } from '../core/types';
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
-import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
+import { favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
@@ -37,8 +37,8 @@ export class MatchList {
   readonly favoriteGuest = input(false);
   /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
   readonly day = input<string>();
-  /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
-  readonly outcomes = input<ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>>(new Map());
+  /** Hazır tahmini olan maçların 1/X/2 olasılıkları ve en güçlü tahmini (fixtureId => özet): takımların altında. */
+  readonly outcomes = input<ReadonlyMap<number, ListOutcome>>(new Map());
   /** Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; core/home leagueOpen); tıklanınca toggleLeague yayılır (App kaydeder). */
   readonly collapsedLeagues = input<ReadonlySet<string>>(new Set());
   /** Kullanıcının favori ligleri ("Ülke / Lig"): listede önce gelir ve açık başlar; favori varsa diğer ligler katlı başlar. */
@@ -90,8 +90,9 @@ export class MatchList {
   // Yalnızca listede maçı olan favori ligler varsayılanı belirler (yoksa hepsi açık).
   private readonly shownFavorites = computed(() => listedFavorites(this.favoriteLeagues(), this.groups().map(g => g.league)));
 
-  // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
-  protected odds(m: MatchSummary): Pick<FeaturedOutcome, 'home' | 'draw' | 'away'> | null {
+  // 1 / X / 2 yüzdeleri (en olası vurgulu) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  protected readonly favourite = favouriteOutcome;
+  protected odds(m: MatchSummary): ListOutcome | null {
     const o = this.outcomes().get(m.id);
     return o && !isFinished(m) ? o : null;
   }

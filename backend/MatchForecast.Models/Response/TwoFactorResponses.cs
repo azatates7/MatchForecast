@@ -2,8 +2,10 @@ namespace MatchForecast.Models.Response;
 
 /// <summary>
 /// Şifre (veya Google) doğru ama hesapta iki adımlı doğrulama açık: token yerine bu döner. Kod POST /api/auth/2fa ile TwoFactorToken'la birlikte gönderilir. TwoFactorToken kısa ömürlüdür (Auth:TwoFactorChallengeMinutes).
+/// ExpiresInSeconds aynı süredir: ekran geri sayımı bununla kurar, cihazın saati yanlış olsa da süre doğru işler.
 /// </summary>
-public sealed record TwoFactorChallengeResponse(bool TwoFactorRequired, string TwoFactorToken, DateTimeOffset ExpiresAt);
+public sealed record TwoFactorChallengeResponse(bool TwoFactorRequired, string TwoFactorToken, DateTimeOffset ExpiresAt,
+    int ExpiresInSeconds);
 
 /// <summary>
 /// GET /api/me/2fa: açık mı ve kalan kurtarma kodu sayısı.

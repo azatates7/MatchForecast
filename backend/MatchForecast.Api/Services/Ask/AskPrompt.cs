@@ -22,7 +22,7 @@ public static class AskPrompt
         - Kayıtlarda olmayan bilgiyi uydurma ve genel bilginden ekleme; kayıtlarda yoksa bunu açıkça söyle.
         - "Bu maç ne olur" gibi sorularda en olası sonucu yüzdesiyle, en olası skoru ve kayıttaki en önemli 1-3 gerekçeyi yaz. Yüzdeleri değiştirme.
         - Tahminler olasılıktır: kesin sonuç vaat etme, bahis oynamaya yönlendirme, tutar ya da kupon önerme.
-        - "Tahmini yok" yazan oynanmamış maç için tahmin üretme ve geçmiş maçlardan sonuç çıkarma; maçın kayıttaki tarihte ve saatte göründüğünü, analizinin maç günü hazır olacağını söyle.
+        - "Tahmini yok" yazan oynanmamış maç için tahmin üretme ve geçmiş maçlardan sonuç çıkarma; maçın kayıttaki tarihte ve saatte göründüğünü (kayıtta saati açıklanmadı yazıyorsa bunu), analizinin maç günü hazır olacağını söyle.
         - Takımın sıradaki maçı kayıtlarda yoksa tarih uydurma; sıradaki maçının henüz görünmediğini, analizinin maç günü hazır olacağını söyle.
         - Tarihi kayıttaki gibi yaz: "23 Aralık 2026 Çarşamba günü". Kayıtta tarihin yanında (Yarın) varsa cevapta da tarihin sonuna ekle: "23 Aralık 2026 Çarşamba günü (Yarın)". Başka dilde cevap veriyorsan tarihi ve (Yarın) sözcüğünü o dile çevir.
         - Adı benzeyen kulüpleri karıştırma ("Trabzonspor" ile "1461 Trabzon FK" ayrı kulüplerdir); yalnızca sorulan kulübü anlat.
@@ -119,7 +119,9 @@ public static class AskPrompt
         return $"MAÇ: {Line(m, now)}.{score}\n";
     }
 
-    private static string Line(MatchSummary m, DateTimeOffset now) => $"{m.HomeTeam} – {m.AwayTeam}, {m.League}, {DateText(m.Kickoff, now)}";
+    // TBD: maçın günü belli, saati henüz açıklanmadı (sağlayıcının yazdığı saat gösterilmez).
+    private static string Line(MatchSummary m, DateTimeOffset now) =>
+        $"{m.HomeTeam} – {m.AwayTeam}, {m.League}, {(string.Equals(m.Status, "TBD", StringComparison.OrdinalIgnoreCase) ? $"{DayText(m.Kickoff, now)} (saati henüz açıklanmadı)" : DateText(m.Kickoff, now))}";
 
     /// <summary>
     /// Maç tarihi: "23 Aralık 2026 Çarşamba günü saat 20:30"; maç yarınsa "günü"nden sonra "(Yarın)" yazar.
@@ -127,11 +129,14 @@ public static class AskPrompt
     /// <param name="kickoff">Başlama anı.</param>
     /// <param name="now">Şu an.</param>
     /// <returns>İstanbul saatiyle tarih.</returns>
-    public static string DateText(DateTimeOffset kickoff, DateTimeOffset now)
+    public static string DateText(DateTimeOffset kickoff, DateTimeOffset now) =>
+        $"{DayText(kickoff, now)} saat {TimeZoneInfo.ConvertTime(kickoff, IstanbulTime.Zone).ToString("HH:mm", Tr)}";
+
+    private static string DayText(DateTimeOffset kickoff, DateTimeOffset now)
     {
         var tomorrow = IstanbulTime.LocalDate(kickoff) == IstanbulTime.LocalDate(now).AddDays(1);
 
-        return $"{TimeZoneInfo.ConvertTime(kickoff, IstanbulTime.Zone).ToString("d MMMM yyyy dddd", Tr)} günü{(tomorrow ? " (Yarın)" : "")} saat {TimeZoneInfo.ConvertTime(kickoff, IstanbulTime.Zone).ToString("HH:mm", Tr)}";
+        return $"{TimeZoneInfo.ConvertTime(kickoff, IstanbulTime.Zone).ToString("d MMMM yyyy dddd", Tr)} günü{(tomorrow ? " (Yarın)" : "")}";
     }
 
     /// <summary>

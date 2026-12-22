@@ -20,6 +20,8 @@ type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFact
 const COPIED_MSG_MS = 2_000
 // Giriş ekranındaki son maç tablosunda gösterilen seçenek sayısı; fazlası için "Daha fazlası için giriş yap".
 const SHOWCASE_PICKS = 4
+// İki adımlı doğrulamada kodu girme süresi (sn); sunucu bildirmezse bu kullanılır.
+const TWO_FACTOR_SECONDS = 60
 interface FormState { loading: boolean; error?: string; info?: string }
 
 // E-postadaki bağlantı ?resetToken=... ile açılır. Okuma saf tutulur (StrictMode useState başlatıcısını iki kez çağırır); token adres çubuğundan bir effect'te silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
@@ -83,7 +85,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const [showcase, setShowcase] = useState<LoginShowcase | null>(null)
 
   useEffect(() => {
-    if (mode !== 'verifyEmail' && mode !== 'phoneCode') return
+    if (mode !== 'verifyEmail' && mode !== 'phoneCode' && mode !== 'twoFactor') return
     const id = setInterval(() => setClock(Date.now()), 1000)
     return () => clearInterval(id)
   }, [mode])
@@ -156,6 +158,8 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
   const askCode = (challenge: TwoFactorChallenge | null): void | false => {
     if (!challenge) return
     setTwoFactorToken(challenge.twoFactorToken)
+    setCodeExpiresAt(Date.now() + (challenge.expiresInSeconds ?? TWO_FACTOR_SECONDS) * 1000)
+    setClock(Date.now())
     setCode('')
     setPassword('')
     setMode('twoFactor')
@@ -193,6 +197,15 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
     setShowPassword(false)
     setState({ loading: false, info })
   }
+
+  // Süre dolduysa giriş ekranına dönülür; gönderilmiş kodun cevabı beklenir.
+  const twoFactorTimedOut = mode === 'twoFactor' && !state.loading && clock >= codeExpiresAt
+  useEffect(() => {
+    if (!twoFactorTimedOut) return
+    setTwoFactorToken('')
+    setCode('')
+    switchTo('login', t('auth.twoFactorTimeout'))
+  }, [twoFactorTimedOut, t])
 
   const handleGeneratePassword = async () => {
     setGenerating(true)
@@ -340,10 +353,13 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           )}
 
           {mode === 'twoFactor' && (
-            <label className="login-field">
-              <span>{t('auth.code')}</span>
-              <CodeInput login value={code} onChange={setCode} />
-            </label>
+            <>
+              <label className="login-field">
+                <span>{t('auth.code')}</span>
+                <CodeInput login value={code} onChange={setCode} />
+              </label>
+              <p className="auth-countdown" role="timer" aria-live="off">{t('auth.twoFactorTimeLeft', { time: mmss(codeExpiresAt - clock) })}</p>
+            </>
           )}
 
           {(mode === 'login' || mode === 'register') && (

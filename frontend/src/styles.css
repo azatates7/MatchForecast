@@ -138,7 +138,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
     position: static; transform: none; visibility: visible; width: auto; height: auto; max-height: none;
     border-right: 0; box-shadow: none; background: none;
   }
-  .layout.guest-empty .analysis, .layout.guest-empty .list-toggle, .layout.guest-empty .list-close { display: none; }
+  .layout.guest-empty .analysis, .layout.guest-empty .list-close { display: none; }
 }
 
 /* Cache temizleme */
@@ -217,7 +217,22 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 /* "Hesabım" (#account): bilgiler iki sütunlu liste, altında onaylı hesap silme. */
 .account { max-width: 64rem; }
 .account-grid { display: grid; gap: 1rem; margin-bottom: 1rem; align-items: start; }
-@media (min-width: 900px) { .account-grid { grid-template-columns: 1fr 1fr; } }
+/* Web: solda bilgi ve altında hesap silme, sağda şifre (iki satır boyunca). */
+@media (min-width: 900px) {
+  .account-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
+  .account-grid > .account-password { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Mobilde kapalı gelen kart: yalnızca başlık satırı görünür, satırın tamamı düğmedir. Web'de düğme yoktur, kart hep açıktır. */
+.account-fold-btn { display: none; }
+@media (max-width: 700px) {
+  .account-fold { position: relative; }
+  .account-fold-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .account-fold-btn { display: block; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.88rem; cursor: pointer; }
+  .account-fold-btn::after { content: ''; position: absolute; inset: -0.9rem -1rem; border-radius: 8px; }
+  .account-fold-btn:focus-visible { outline: none; }
+  .account-fold-btn:focus-visible::after { outline: 2px solid var(--pitch); }
+  .account-fold:not(.is-open) > :not(.account-fold-head) { display: none; }
+}
 .account .account-grid > * { margin: 0; max-width: none; }
 .account-info {
   display: grid; grid-template-columns: max-content 1fr; gap: 0.55rem 1.5rem; margin: 0 0 1.5rem;
@@ -306,6 +321,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 .code-box > .code-mask { position: absolute; inset: 0; overflow: hidden; border-color: transparent; color: var(--muted); pointer-events: none; user-select: none; }
 .code-mask > span { visibility: hidden; }
+/* Kod dolu ve imleç sondaysa imleç gizlenir; sola çekilince yine görünür (CodeInput). */
+.code-box.is-complete > .code-input { caret-color: transparent; }
 .admin-toolbar .code-box { width: 13rem; font-size: 1.1rem; }
 .auth-countdown { margin: -0.35rem 0 0.75rem; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .auth-countdown.is-expired { color: var(--danger); }
@@ -830,50 +847,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   font-size: 1.05rem;
 }
 
-.picks { list-style: none; margin: 0; padding: 0; }
-
-.pick {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  gap: 0.75rem;
-  padding: 1.1rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.pick:last-child { border-bottom: 1px solid var(--line); }
-
-/* Geniş ekranda seçenekler iki sütun: satırlar üst çizgiyle ayrılır, listenin altı tek çizgiyle kapanır. */
-@media (min-width: 1200px) {
-  .picks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; border-bottom: 1px solid var(--line); }
-  .pick:last-child { border-bottom: 0; }
-}
-
-.pick-rank {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 2rem;
-  line-height: 1;
-  color: var(--pitch);
-}
-
-.pick-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-
-.pick-label {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.45rem;
-  line-height: 1.15;
-}
-
-/* Pazar kodu satırı ("1X2: 1") kaldırıldı; boşluğu etiket verir. */
-.pick-line + .meter { margin-top: 0.7rem; }
-
 /* Güven çubuğu: dolgu = yapay zeka, dikey çizgi = oranın ima ettiği olasılık */
 .meter {
   position: relative;
@@ -889,17 +862,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   border-radius: 5px;
   transition: width 0.6s ease-out;
 }
-
-.meter-legend {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0.35rem 0 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-
-.meter-legend span:first-child { color: var(--pitch); font-weight: 600; }
 
 .pick-reason { margin: 0.6rem 0 0; max-width: 90ch; }
 
@@ -1108,8 +1070,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   color: var(--ink);
 }
 
-/* Mobil maç listesi: dar ekranda soldan açılan çekmece (Maçlar düğmesi, arka plan veya Esc ile kapanır). */
-.list-toggle, .list-close, .fixtures-backdrop { display: none; }
+/* Mobil maç listesi: dar ekranda soldan açılan çekmece (alt menüdeki Maçlar / Favoriler, arka plan veya Esc ile kapanır). */
+.list-close, .fixtures-backdrop { display: none; }
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
@@ -1128,29 +1090,10 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .fixtures.is-open { transform: none; visibility: visible; box-shadow: 0 0 2rem rgb(0 0 0 / 0.35); }
   .fixtures-backdrop { display: block; position: fixed; inset: 0; z-index: 39; border: 0; background: rgb(0 0 0 / 0.45); }
   .list-close { display: flex; margin: 0 0 0.6rem auto; }
-  .list-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    position: fixed;
-    left: 1rem;
-    bottom: 1rem;
-    z-index: 30;
-    padding: 0.6rem 1rem;
-    border: 0;
-    border-radius: 99px;
-    background: var(--pitch);
-    color: #fff;
-    font: inherit;
-    font-weight: 600;
-    box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3);
-    cursor: pointer;
-  }
-  .list-toggle .picked-count { margin-left: 0.1rem; padding: 0 0.45rem; border-radius: 99px; background: rgb(255 255 255 / 0.2); color: inherit; }
   .empty { padding-top: 1rem; }
-  /* Sabit "Maçlar" düğmesi son içeriğin ve alt bilginin (18+ uyarısı) üstüne binmesin. */
-  .analysis { padding-bottom: 5rem; }
-  body:has(.list-toggle) .site-foot { padding-bottom: 4.5rem; }
+  /* Alt menü son içeriğin ve alt bilginin (18+ uyarısı) üstüne binmesin. */
+  .analysis { padding-bottom: 2rem; }
+  body:has(.tab-bar) .site-foot { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .fixtures { transition: none; } }
 
@@ -1374,6 +1317,15 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .recent-card-title { font-weight: 600; font-size: 0.95rem; overflow-wrap: anywhere; }
 .recent-card-meta { margin: 0.15rem 0 0.5rem; color: var(--muted); font-size: 0.78rem; }
 .recent-card-meta b { color: var(--ink); font-size: 1rem; }
+/* Öne çıkan tahmin satırı: sol çizgi ve sonuç yazısı tuttuysa yeşil, tutmadıysa kırmızı. */
+.recent-card-top {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; margin-bottom: 0.55rem;
+  padding: 0.4rem 0.6rem; border-left: 3px solid var(--pitch); border-radius: 8px; background: var(--paper); font-size: 0.9rem;
+}
+.recent-card-top.is-miss { border-left-color: var(--danger); }
+.recent-card-star { color: var(--card); }
+.recent-card-top small { display: block; color: var(--muted); font-size: 0.74rem; }
+.recent-card-top .acc-hit, .recent-card-top .acc-miss { font-size: 0.82rem; white-space: nowrap; }
 .recent-card-foot { display: flex; align-items: center; gap: 0.6rem; }
 .recent-card-pick { padding: 0.1rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; white-space: nowrap; }
 .recent-card-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
@@ -1457,9 +1409,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   color: #fff; font-size: 0.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
 }
 
-/* Hazır tahmini olan maçta takımların altında 1-X-2 olasılık şeridi (ana sayfa kartlarındaki renkler). */
-.match-odds { display: flex; gap: 2px; height: 4px; max-width: 14rem; margin-top: 0.35rem; border-radius: 2px; overflow: hidden; }
-.match-odds > i { display: block; min-width: 3px; }
 /* Saat, skor ve sayılar sabit genişlikli rakamla: alt alta hizalı, canlı skor değişince satır kaymaz. */
 .match-time, .match-score, .match-teams, .league-count { font-variant-numeric: tabular-nums; }
 
@@ -1923,7 +1872,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .highlight-accuracy { display: inline-block; margin: 0.45rem 0 0; padding: 0.15rem 0.6rem; border-radius: 0.75rem; background: var(--pitch-soft); color: var(--pitch); font-size: 0.78rem; font-weight: 600; }
 .highlight-accuracy span { color: var(--muted); font-weight: 400; }
 /* Tahmin listesi: ilk 3'ten sonrası "Tümünü göster" ile açılır; her tahminin altında piyasa satırı (yetkisi olana). */
-.picks-toggle { margin: -0.25rem 0 1.25rem 2.4rem; font-weight: 600; }
 .pick-market { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .pick-market strong { color: var(--ink); }
 .pick-market-tag { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--line); color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
@@ -2187,7 +2135,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .change-shifts span { margin-left: 0.25rem; font-weight: 700; }
 .change-shifts .is-up { color: var(--pitch); }
 .change-shifts .is-down { color: var(--danger); }
-/* "Ana ekrana ekle" önerisi: altta yüzen kart (telefonda maç listesi düğmesinin üstünde). */
+/* "Ana ekrana ekle" önerisi: altta yüzen kart (telefonda alt menünün üstünde). */
 .install-prompt {
   position: fixed; left: 50%; bottom: 1rem; z-index: 45; transform: translateX(-50%); width: min(30rem, calc(100% - 2rem));
   display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.75rem; align-items: center; padding: 0.75rem 0.9rem;
@@ -2198,7 +2146,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .install-text { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.85rem; }
 .install-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.75rem; align-items: center; }
 .install-add { padding: 0.4rem 1rem; border: 0; border-radius: 999px; background: var(--pitch); color: #06130d; font-weight: 700; cursor: pointer; }
-@media (max-width: 760px) { .install-prompt { bottom: 4.25rem; } }
+@media (max-width: 760px) { .install-prompt { bottom: calc(4.75rem + env(safe-area-inset-bottom)); } }
 
 /* Aşağı çekerek yenileme göstergesi (public/boot.js; yalnızca ana ekrana eklenmiş uygulamada). */
 .ptr {
@@ -2337,15 +2285,14 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
  * Daha sakin ve kararlı görünüm (Aralık 2026):
  * - "Bir maç seçin" başlığı içerik alanını büyük harflerle doldurmaz; telefonda tek satır.
  * - Öne çıkan kartlar geniş ekranda 4'lü sırada (tek kart alt satırda yalnız kalmaz); telefonda iki sütun, daha sıkı.
- * - Telefonda sabit "Maçlar" düğmesi son kartın üstüne binmez.
  * - Kaydırma çubuğu her zaman yer ayırır: liste yüklenip sayfa uzayınca içerik yana kaymaz.
  */
 html { scrollbar-gutter: stable; }
 .empty { padding-top: 1.5rem; }
 .empty-title { font-size: clamp(1.4rem, 1rem + 1.2vw, 1.85rem); }
-.home-cards { grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); }
+.home-cards { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); }
 @media (max-width: 760px) {
-  .home { gap: 1.1rem; padding-bottom: 5.5rem; }
+  .home { gap: 1.1rem; }
   .empty { padding-top: 0.25rem; }
   .empty-title { margin: 0; font-size: 1.3rem; }
   .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
@@ -2364,15 +2311,10 @@ html { scrollbar-gutter: stable; }
 .lineup-bench-list li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Ana sayfa kartı: içerik üstten dizilir (kanalı olmayan kartta takım satırları aralanmaz); kanal adı en fazla 2 satır (birden fazla kanal virgülle, sığmazsa "…", tam adı üzerine gelince). */
-/* Mobilde "Bir maç seçin" başlığı yer kaplamasın, öne çıkan maçlar hemen görünsün. */
 .home-card { align-content: start; }
 .home-card-broadcast { min-width: 0; align-items: flex-start; }
 .home-card-broadcast .tv-icon { flex: none; }
 .home-card-channel { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-@media (max-width: 760px) {
-  .home:has(.home-cards) > .empty { display: none; }
-}
-
 /* Kulüp adı kartta tek satır: sığmazsa sonu "…" (tam ad üzerine gelince). Skor sağda sabit kalır. */
 .home-team { min-width: 0; }
 .home-team-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2441,7 +2383,7 @@ html { scrollbar-gutter: stable; }
 .odds-move.is-up { color: #e5645b; }
 
 /*
- * "Bana Sor" (AskPanel): düğme masaüstünde üst barda "Canlı"nın solunda, telefonda sağ altta sabit ("Maçlar" düğmesinin karşısında). Sohbet penceresi sağ altta açılır.
+ * "Bana Sor" (AskPanel): düğme masaüstünde üst barda "Canlı"nın solunda, telefonda alt menüde. Sohbet penceresi sağ altta açılır.
  */
 .ask-chip { border-color: color-mix(in srgb, var(--pitch) 55%, transparent); color: var(--pitch); }
 .ask-chip svg { width: 1rem; height: 1rem; }
@@ -2470,8 +2412,85 @@ html { scrollbar-gutter: stable; }
 .ask-send:disabled { opacity: 0.5; cursor: default; }
 .ask-note { margin: 0; padding: 0 0.9rem 0.6rem; color: var(--muted); font-size: 0.72rem; }
 @media (max-width: 760px) {
-  .topbar .ask-chip { position: fixed; right: 1rem; bottom: 1rem; z-index: 30; height: auto; padding: 0.6rem 1rem; border: 0; background: var(--ink); color: var(--paper); font-size: 1rem; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3); }
+  .topbar .ask-chip, .topbar .fav-chip { display: none; }
   .ask-panel { right: 0; bottom: 0; left: 0; width: 100%; height: min(36rem, 85dvh); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  /* Maç listesi çekmecesi açıkken ya da sohbet açıkken düğme üstte kalmasın. */
-  body:has(.fixtures.is-open) .ask-chip, body:has(.ask-panel) .ask-chip { display: none; }
+}
+
+/* Maç listesi: hızlı süzgeçler, 1 / X / 2 yüzdeleri ve en güçlü tahmin. */
+.quick-filters { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.quick-filters button { padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font-size: 0.8rem; cursor: pointer; }
+.quick-filters button:hover { border-color: var(--pitch); }
+.quick-filters button[aria-pressed="true"] { border-color: var(--pitch); background: var(--pitch-soft); color: var(--pitch); font-weight: 600; }
+.quick-filters span { font-variant-numeric: tabular-nums; }
+.match-forecast { grid-column: 2 / -1; display: grid; gap: 0.3rem; min-width: 0; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
+.match-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+.match-odds > span { padding: 0.12rem 0; border-radius: 6px; background: var(--paper); color: var(--muted); font-size: 0.76rem; text-align: center; white-space: nowrap; }
+.match-odds > .is-fav { background: var(--pitch-soft); color: var(--pitch); font-weight: 700; }
+.match-pick { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+.match-pick b { color: var(--ink); font-weight: 600; }
+.match-pick i, .home-best i { color: var(--card); font-style: normal; }
+.fixtures .match.is-selected .match-odds > .is-fav { background: var(--pitch); color: var(--surface); }
+/* Yıldız satırın sağ üstünde durur: yüzdeler kartın tüm genişliğini kullanır. */
+.fixtures .match-row { position: relative; }
+.fixtures .match-fav { position: absolute; top: 0.45rem; right: 0.25rem; height: 2.4rem; margin: 0; }
+.fixtures .match-row:has(.match-fav) .match-team { padding-right: 1.6rem; }
+.fixtures .match-row:has(.match-fav) .match:has(.match-score, .match-analyzed) .match-team { padding-right: 0; }
+.fixtures .match-row:has(.match-fav) :is(.match-score:not(:has(+ .match-analyzed)), .match-analyzed) { margin-right: 1.7rem; }
+
+/* Olasılıklar: devre kartları (1 / X / 2 kutuları, muhtemel skorlar) ve gruplanmış tahmin kartları. */
+.outcomes .section-title { margin-bottom: 0; }
+.result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0.7rem; }
+.result-card, .pick-card { min-width: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.result-card-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.1rem 0.75rem; }
+.result-card-head h4 { margin: 0; font-size: 1rem; font-weight: 600; }
+.result-card-head > span, .result-scores { color: var(--muted); font-size: 0.82rem; }
+.result-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0.6rem 0 0; }
+.result-boxes > div { display: flex; flex-direction: column-reverse; padding: 0.45rem 0.35rem; border-radius: 8px; background: var(--paper); text-align: center; }
+.result-boxes dt { overflow: hidden; color: var(--muted); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
+.result-boxes dd { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.result-boxes .is-fav { background: var(--pitch-soft); }
+.result-boxes .is-fav dd { color: var(--pitch); }
+.result-scores { display: flex; flex-wrap: wrap; gap: 0.1rem 0.7rem; margin: 0.55rem 0 0; }
+.outcome-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; }
+.pick-group + .pick-group { margin-top: 1.1rem; }
+.pick-group h4 { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.pick-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.pick-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.pick-card-head h5 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.25; }
+.pick-card-head strong { color: var(--pitch); font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; }
+.pick-card .meter { height: 6px; margin-top: 0.4rem; }
+.pick-card .pick-reason { margin-top: 0.5rem; color: var(--muted); font-size: 0.86rem; line-height: 1.4; }
+.pick-card .pick-market { font-size: 0.78rem; }
+.pick-card .pick-market-tag { margin-left: 0.3rem; }
+
+/* Ana sayfa: günün en güçlü tahmini (tıklanınca maç açılır). */
+.home-best {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--pitch); border-radius: 14px;
+  background: linear-gradient(100deg, var(--pitch-soft), var(--surface)); color: inherit; text-decoration: none;
+}
+.home-best:not(.skeleton):hover { box-shadow: 0 0 0 1px var(--pitch); }
+.home-best.skeleton { min-height: 7.4rem; border-color: var(--line); background: var(--surface); }
+.home-best-text { display: grid; gap: 0.2rem; min-width: 0; }
+.home-best small { color: var(--muted); font-size: 0.82rem; }
+.home-best-teams { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.2; }
+.home-best-rate { display: grid; color: var(--pitch); font-family: var(--font-display); font-size: 2.6rem; font-weight: 700; line-height: 1; text-align: center; }
+.home-best-rate small { margin-top: 0.25rem; font-family: var(--font-body); font-weight: 400; }
+
+/* Telefonda ekranın altındaki sabit menü (TabBar). */
+.tab-bar { display: none; }
+@media (max-width: 760px) {
+  .home-best { padding: 0.9rem 1rem; }
+  .home-best-teams { font-size: 1.3rem; }
+  .home-best-rate { font-size: 2.1rem; }
+  .tab-bar {
+    position: fixed; right: 0; bottom: 0; left: 0; z-index: 41; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.15rem 0 env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--surface);
+  }
+  .tab-bar button { position: relative; display: grid; justify-items: center; gap: 0.1rem; min-height: 3.4rem; align-content: center; padding: 0.2rem 0.1rem; border: 0; background: none; color: var(--muted); font-size: 0.72rem; cursor: pointer; }
+  .tab-bar button:focus-visible { outline-offset: -3px; }
+  .tab-bar button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-bar svg { width: 1.4rem; height: 1.4rem; }
+  .tab-bar [aria-current] { color: var(--pitch); font-weight: 700; }
+  .tab-bar b { position: absolute; top: 0.2rem; left: calc(50% + 0.5rem); min-width: 1.05rem; padding: 0 0.25rem; border-radius: 999px; background: var(--card); color: #1b1500; font-size: 0.68rem; line-height: 1.05rem; text-align: center; }
+  .fixtures { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }

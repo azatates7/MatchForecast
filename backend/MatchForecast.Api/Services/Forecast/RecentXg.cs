@@ -8,7 +8,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Her maçın xG'si fixtures/statistics'ten (bir istekte iki takım; MatchXg, kalıcı önbellek): takımın ürettiği (XgFor) ve rakibe verdiği (XgAgainst).
  * - xG vermeyen maç (sağlayıcı o ligde sunmuyor) ortalamaya girmez; en az MinMatches maçın verisi yoksa hiçbir şey yazılmaz (null), değer uydurulmaz.
  * - Hiç maç yoksa (yeni takım, sezon başı, veri yok) null: form satırı hiç çıkmaz.
- * Hesap tahmin modeline / baseline'a girmez; yalnızca gösterilir.
+ * Ekranda gösterilir ve prompt'taki form satırına yazılır. Gol beklentisi (SeasonRatings) sezonun bütün maçlarının xG'sini ayrıca kullanır.
  */
 public static class RecentXg
 {

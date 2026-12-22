@@ -27,7 +27,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * 2. Model, metriklerin beklenen değerlerini JSON olarak verir.
  * 3. ProjectionBuilder değerleri doğrular, Poisson ile aralık ve olasılıkları hesaplar.
  * 4. PredictionSelector katalogdan tahmin listesini seçer.
- * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Yalnızca gösterilir (misafir hariç herkese; MatchesController.ForViewer); tahmin seçimini değiştirmez. Oran alınamazsa tahmin yine üretilir.
+ * 5. Piyasa karşılaştırması (MarketBlender): maç öncesi oranlar alınır, model ile karşılaştırılır. Karşılaştırma misafir hariç herkese gösterilir (MatchesController.ForViewer); piyasa maç sonu gol beklentisine küçük ağırlıkla, ilk yarı sonucuna MarketWeight ile katılır. Oran alınamazsa tahmin yine üretilir.
  * 6. Sonuç Redis'e (okuma için) ve veritabanına (kalıcı kayıt, IForecastStore) yazılır.
  * Ek bilgiler (hepsi fail-open, alınamazsa tahmin yine üretilir): teknik direktörler (API-Football /coachs, takım başına 1 günlük önbellek) ve maça PreMatchMinutes kala açıklandıysa resmi ilk 11'ler (prompt'a da girer).
  * Okunurken WithLiveDetailsAsync resmi 11'i (sonradan açıklandıysa) ve planlanan maç öncesi yenileme zamanını ekler.
@@ -445,6 +445,10 @@ public sealed class ForecastService(
         return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, cancellationToken), "player stats", match.Id) ?? [];
     }
 
+    // Teknik direktör kaydı (yeni hoca notu için, önbellek 1 gün); takım bilinmiyorsa ya da istek başarısızsa null (fail-open).
+    private async Task<TeamCoachRecord?> CoachRecordAsync(int? teamId, int fixtureId, CancellationToken cancellationToken) =>
+        teamId is { } id ? await FailOpenAsync(() => odds.GetCoachRecordAsync(id, cancellationToken), "coach record", fixtureId) : null;
+
     // Öne çıkan oyuncular form satırına eklenir (yalnızca formu olan takıma; form satırı yoksa eklenmez).
     private static AbsenceReport? WithKeyPlayers(MatchSummary match, AbsenceReport? report,
         IReadOnlyList<PlayerSeasonStats> home, IReadOnlyList<PlayerSeasonStats> away)
@@ -723,6 +727,22 @@ public sealed class ForecastService(
             await cache.RemoveAsync(CacheKeys.Odds(fixtureId));
 
         var marketTask = GetMarketOddsAsync(fixtureId, cancellationToken);
+        var opt = forecastOptions.Value;
+        // Sezon verisinden beklenti (son maç ağırlığı, xG, Elo, korner / kart); alınamazsa puan durumundan hesaplanır.
+        var ratingsTask = SeasonBaselineAsync();
+        async Task<GoalBaseline?> SeasonBaselineAsync() =>
+            opt is { GoalBaseline: true, SeasonRatings: true }
+                ? await FailOpenAsync(async () => await SeasonRatingsLoader.LoadAsync(odds, match, await homeRecentTask, await awayRecentTask, opt, cancellationToken),
+                    "season ratings", match.Id)
+                : null;
+        var homeCoachTask = CoachRecordAsync(match.HomeTeamId, match.Id, cancellationToken);
+        var awayCoachTask = CoachRecordAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var tripTask = AwayTripKmAsync();
+        async Task<double?> AwayTripKmAsync() =>
+            weather is not null && (match.VenueCity ?? RecentForm.HomeCity(await homeRecentTask)) is { } venue
+            && RecentForm.HomeCity(await awayRecentTask) is { } from && !string.Equals(from, venue, StringComparison.OrdinalIgnoreCase)
+                ? await FailOpenAsync(() => weather.DistanceKmAsync(from, venue, cancellationToken), "away trip", match.Id)
+                : null;
 
         /*
          * Form (son 5 maç, son maç tarihi, sıra, iç saha / deplasman ortalamaları, sonraki maç) API-Football'dan; prompt'a da bu girer.
@@ -735,20 +755,34 @@ public sealed class ForecastService(
         withForm = await WithRecentXgAsync(match, withForm, await homeRecentTask, await awayRecentTask, cancellationToken);
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
                        ?? AbsenceReport.UnavailableReport();
+        // Eksik oyuncuların gol ve süre payı: prompt'a yazılır, kesin eksiklerinki takımın gol beklentisinden düşülür.
+        absences = absences with
+        {
+            Players = AbsenceImpact.WithShares(AbsenceImpact.WithShares(absences.Players, match.HomeTeam, await homePlayersTask), match.AwayTeam, await awayPlayersTask)
+        };
         var conditions = await weatherTask;
-        var opt = forecastOptions.Value;
-        // Veriye dayalı gol beklentisi (puan durumu): prompt'a başlangıç noktası olarak girer, modelin değeri ondan en fazla GoalBaselineMaxDeviation sapar.
-        var baseline = opt.GoalBaseline ? GoalBaseline.From(await standingsTask, match, opt) : null;
+        // Veriye dayalı beklenti: prompt'a başlangıç noktası olarak girer, modelin değeri ondan en fazla maxDeviation sapar (kupa hesabı daha kaba, payı daha geniş).
+        var baseline = opt.GoalBaseline ? await ratingsTask ?? GoalBaseline.From(await standingsTask, match, opt) : null;
+        baseline = baseline?.WithAbsences(AbsenceImpact.GoalFactor(absences.Players, match.HomeTeam, opt.AbsenceWeight),
+            AbsenceImpact.GoalFactor(absences.Players, match.AwayTeam, opt.AbsenceWeight));
+        var maxDeviation = baseline?.Source == GoalBaselineSource.Cup ? opt.GoalBaselineCupMaxDeviation : opt.GoalBaselineMaxDeviation;
+        var notes = MatchNotes.Build(match,
+            new MatchNotes.Side(match.HomeTeam, await homeRecentTask, await homePlayersTask, await homeCoachTask),
+            new MatchNotes.Side(match.AwayTeam, await awayRecentTask, await awayPlayersTask, await awayCoachTask),
+            absences.Players, await tripTask);
         var raw = (await CallAiAsync(fixtureId,
-            ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask, baseline, opt.GoalBaselineMaxDeviation), cancellationToken)).Text;
+            ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask, baseline, maxDeviation, opt.StatsMaxDeviation, notes),
+            cancellationToken)).Text;
         var response = Parse(raw);
         if (baseline is not null)
-            response = baseline.Anchor(response, opt.GoalBaselineMaxDeviation);
+            response = baseline.Anchor(response, maxDeviation, opt.StatsMaxDeviation);
 
         var modelProjection = ProjectionBuilder.Build(response, opt, logger);
-        // İlk yarı 1/X/2 piyasayla harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
+        // Gol beklentisi piyasayla küçük ağırlıkla karıştırılır, ilk yarı 1/X/2 harmanlanır (tahmin seçiminden önce); oran yoksa model olduğu gibi kalır.
         var marketOdds = await marketTask;
-        var projection = MarketBlender.BlendFirstHalf(modelProjection, marketOdds, opt.MarketWeight);
+        var blended = MarketBlender.BlendGoals(response, marketOdds, opt.ResultMarketWeight, opt.DixonColesRho);
+        var projection = MarketBlender.BlendFirstHalf(ReferenceEquals(blended, response) ? modelProjection : ProjectionBuilder.Build(blended, opt, logger),
+            marketOdds, opt.MarketWeight);
         // Geçmiş isabete göre olasılık düzeltmesi (ForecastCalibration); kapalıysa ya da kurulamazsa düzeltme yok.
         var calibration = calibrationStore is null ? ForecastCalibration.Empty : await calibrationStore.GetAsync(cancellationToken);
         var predictions = PredictionSelector.Select(projection, opt, calibration.Count > 0 ? calibration : null);
@@ -768,6 +802,11 @@ public sealed class ForecastService(
         var earlier = await cache.GetAsync<ForecastResult>(key);
         if (earlier is { SecondHalf: { } secondHalf })
             result = result with { SecondHalf = secondHalf };
+
+        // Araştırma yeniden yapılınca (ön bilgi => maç günü, yeniden analiz) kanal bu kez bulunamadıysa önceki tahmindeki kanal korunur; boş değer bulunmuş kanalı silmesin.
+        if (result.Absences is { Broadcast: null } report
+            && (earlier ?? await LoadSavedAsync(fixtureId, cancellationToken))?.Absences?.Broadcast is { } channel)
+            result = result with { Absences = report with { Broadcast = channel } };
 
         // Maç öncesi yenilemede önceki tahmin saklanır (ekranda "tahmin değişti" notu, favorilere bildirim: ForecastChange).
         if (initiatedBy == ForecastInitiators.PreMatch && (earlier ?? await LoadSavedAsync(fixtureId, cancellationToken)) is { } previous)

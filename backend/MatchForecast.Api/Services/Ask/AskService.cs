@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Fixtures;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Common.Extensions;
@@ -23,6 +24,7 @@ namespace MatchForecast.Api.Services.Ask;
 /*
  * "Bana Sor": soruyu projenin kendi kayıtlarıyla cevaplar (RAG: önce kayıt bulunur, sonra model yalnızca o kayıtla cevap yazar).
  * 1. Sorulan maç bulunur (AI'sız): "bu maç" → ekranda açık maç; takım adı → dünün, bugünün ve yarının maçları, orada yoksa geçmiş tahminler; "bugün" gibi genel soru → günün maçları.
+ *    Yakın günlerde maçı olmayan takımın ya da "ne zaman / fikstür" sorusunun maçı haftalık fikstür dosyasından gelir (FixtureCalendarStore; bugün ve yarın her zaman güncel listeden okunur).
  * 2. Maçın tahmini önce önbellekten (Redis), yoksa veritabanından okunur.
  * 3. Tahmini olmayan maçta yalnızca tarih ve saat verilir: analiz maç günü hazır olur. Soru geçmişle ilgiliyse aynı takımların son maçları (tahmin + sonuç) eklenir.
  * 4. Hiç kayıt yoksa AI çağrılmaz, hazır cevap döner.
@@ -34,6 +36,7 @@ public sealed class AskService(
     AppDbContext db,
     IRedisCacheService cache,
     IOddsProvider odds,
+    FixtureCalendarStore calendar,
     ForecastService forecasts,
     ForecastDailyLimit dailyLimit,
     IForecastAiClient ai,
@@ -44,6 +47,7 @@ public sealed class AskService(
 {
     private const int MaxMatches = 3;
     private const int MaxDayMatches = 15;
+    private const int MaxFixtures = 5;
     private const int MaxSimilar = 6;
     private const int MaxSources = 5;
     private const int HistoryDays = 120;
@@ -53,6 +57,9 @@ public sealed class AskService(
     private static readonly string[] DayWords = ["bugun", "yarin", "gunun", "today", "tonight", "tomorrow"];
     private static readonly string[] TomorrowWords = ["yarin", "tomorrow"];
     private static readonly string[] PastWords = ["gecmis", "gecen", "onceki", "son", "daha", "history", "past", "last", "previous", "recent"];
+    // Sıradaki maç soruluyor ("ne zaman", "sonraki maçı"); ProgramWords birden fazla maç ister ("fikstürü").
+    private static readonly string[] NextWords = ["zaman", "sonraki", "siradaki", "gelecek", "onumuzdeki", "upcoming", "next", "when", "wann", "nachste"];
+    private static readonly string[] ProgramWords = ["fikstur", "takvim", "programi", "maclari", "fixture", "schedule", "matches", "spielplan", "spiele"];
 
     // Sorunun eşleştirildiği maç; Match yalnızca güncel listeden geldiyse dolu (kayıtlı tahminden gelen bitmiş / geçmiş maçta null).
     private sealed record Candidate(int Id, string Home, string Away, DateTimeOffset Kickoff, MatchSummary? Match);
@@ -103,7 +110,21 @@ public sealed class AskService(
             return await MatchesContextAsync([thisMatch], words, user, cancellationToken);
 
         var current = await CurrentCandidatesAsync(guest, guestLeague, cancellationToken);
+        var upcoming = guest ? [] : Upcoming();
+        var program = Has(words, ProgramWords);
+        if (!guest && (program || Has(words, NextWords)) && !Has(words, PastWords))
+        {
+            var now = clock.GetUtcNow();
+            var next = Best(words, [.. current.Where(c => c.Kickoff > now), .. upcoming], program ? MaxFixtures : 1);
+            if (next.Count > 0)
+                return await MatchesContextAsync(next, words, user, cancellationToken);
+        }
+
         var mentioned = Best(words, current);
+        // İki takımı da yazılan ileri tarihli maç, yakın günlerde yalnızca biri oynayan maçtan önce gelir.
+        if (!Has(words, PastWords) && TopScore(words, upcoming) > TopScore(words, current))
+            mentioned = Best(words, upcoming, 1);
+
         if (mentioned.Count > 0)
             return await MatchesContextAsync(mentioned, words, user, cancellationToken);
 
@@ -132,7 +153,7 @@ public sealed class AskService(
         words.Any(w => starts.Any(s => s.Length <= 4 ? w == s : w.StartsWith(s, StringComparison.Ordinal)));
 
     // Soruda en çok geçen maçlar: iki takımı da yazılan maç, tek takımı yazılana göre önce gelir.
-    private List<Candidate> Best(IReadOnlyList<string> words, IReadOnlyList<Candidate> candidates)
+    private List<Candidate> Best(IReadOnlyList<string> words, IReadOnlyList<Candidate> candidates, int count = MaxMatches)
     {
         var now = clock.GetUtcNow();
         var scored = candidates
@@ -147,8 +168,20 @@ public sealed class AskService(
         return scored.Where(x => x.Score == top)
             .Select(x => x.Candidate)
             .OrderBy(c => (c.Kickoff - now).Duration())
-            .Take(MaxMatches)
+            .Take(count)
             .ToList();
+    }
+
+    // Takım adı geçmeyen (1'in altındaki) eşleşme sayılmaz.
+    private static double TopScore(IReadOnlyList<string> words, IReadOnlyList<Candidate> candidates) =>
+        candidates.Select(c => TeamMentions.Score(words, c.Home, c.Away)).Where(s => s >= 1).DefaultIfEmpty().Max();
+
+    // Fikstür dosyasındaki yarından sonraki maçlar. Dosyada bugüne ya da yarına kalmış maç alınmaz: güncel listede yoksa ertelenmiştir.
+    private List<Candidate> Upcoming()
+    {
+        var tomorrow = clock.GetIstanbulToday().AddDays(1);
+
+        return (calendar.Read()?.Matches ?? []).Where(m => IstanbulTime.LocalDate(m.Kickoff) > tomorrow).Select(ToCandidate).ToList();
     }
 
     private async Task<Candidate?> OpenMatchAsync(int fixtureId, ClaimsPrincipal user, GuestLeague guestLeague, CancellationToken cancellationToken)
@@ -291,7 +324,7 @@ public sealed class AskService(
         if (past.Sources.Count == 0)
             return null;
 
-        return new Context($"Bu takımların bugün ve yarın maçı görünmüyor.\n{past.Text}", past.Sources.Take(MaxSources).ToList(), 0);
+        return new Context($"Bu takımların bugün ve yarın{(calendar.Read() is null ? "" : " ya da önümüzdeki haftaların fikstüründe")} maçı görünmüyor.\n{past.Text}", past.Sources.Take(MaxSources).ToList(), 0);
     }
 
     // Takımların verilen andan önceki son maçları: tahmin ve kesin sonuç, en yeni önce.

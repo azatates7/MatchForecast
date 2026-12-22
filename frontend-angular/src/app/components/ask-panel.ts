@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, viewChild, type ElementRef } from '@angular/core';
+import { Component, computed, effect, inject, input, model, signal, viewChild, type ElementRef } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { askAi } from '../core/api';
 import { matchHash } from '../core/match-route';
@@ -7,7 +7,7 @@ import type { AskSource } from '../core/types';
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
 
 /*
- * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda sağ altta) ve sağ altta açılan sohbet penceresi.
+ * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda alt menüdeki sekme) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
  * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, sayfa yenilenince silinir. Esc ile kapanır.
@@ -69,7 +69,8 @@ export class AskPanel {
   protected readonly i18n = inject(I18nService);
   readonly matchId = input<number | null>(null);
 
-  protected readonly open = signal(false);
+  /** App ile ortak: telefonda alt menüdeki sekme de açar */
+  readonly open = model(false);
   protected readonly question = signal('');
   protected readonly messages = signal<Message[]>([]);
   protected readonly busy = signal(false);
@@ -103,8 +104,11 @@ export class AskPanel {
 
   protected close() {
     this.open.set(false);
-    // Düğme sohbet açıkken telefonda gizlidir; odak, pencere kapandıktan sonra verilir.
-    requestAnimationFrame(() => this.chip().nativeElement.focus());
+    // Üst bardaki düğme telefonda gizlidir; odak alt menüdeki sekmeye döner.
+    requestAnimationFrame(() => {
+      const chip = this.chip().nativeElement;
+      (chip.offsetParent ? chip : document.getElementById('tab-ask'))?.focus();
+    });
   }
 
   protected submit(event: Event) {

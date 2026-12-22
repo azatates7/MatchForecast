@@ -53,6 +53,7 @@
           <span>{{ i18n.t('auth.code') }}</span>
           <app-code-input [login]="true" [(value)]="code" />
         </label>
+        <p class="auth-countdown" role="timer" aria-live="off">{{ i18n.t('auth.twoFactorTimeLeft', { time: countdown() }) }}</p>
       }
 
       @if (mode() === 'login' || mode() === 'register') {

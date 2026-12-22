@@ -1,7 +1,7 @@
 import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
-import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../core/home';
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPick, teamInitials, trendPath, trendPoints } from '../core/home';
 import { countdownView, type CountdownView } from '../core/countdown';
 import { CountdownBar } from './countdown-bar';
 import { minuteLabel } from '../core/match-status';
@@ -10,7 +10,7 @@ import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
 /*
- * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: günün en güçlü tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır) ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * React karşılığı: frontend/src/components/HomePanel.tsx (seçim mantığı ortak: core/home.ts).
  */
 @Component({
@@ -53,6 +53,7 @@ export class HomePanel {
   }
 
   protected readonly cards = computed(() => featuredCards(this.matches(), this.outcomes() ?? [], this.now()));
+  protected readonly best = computed(() => strongestPick(this.matches(), this.outcomes() ?? [], this.now()));
   protected readonly rate = computed(() => accuracyRate(this.summary()));
   // İsabet kartı (React: HomePanel içindeki AccuracyCard): 14 günlük çizgi, tür etiketleri, kalibrasyon cümlesi.
   protected readonly trendW = 160;

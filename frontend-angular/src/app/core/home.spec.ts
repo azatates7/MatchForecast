@@ -1,5 +1,5 @@
-import type { FeaturedOutcome, MatchSummary } from './types';
-import { codeRest, codeValue, confidenceGap, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
+import type { FeaturedOutcome, MatchSummary, Prediction } from './types';
+import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, quickMatches, shownUserName, strongestPick, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
 describe('codeRest', () => {
@@ -10,6 +10,33 @@ describe('codeRest', () => {
     expect(rest('2')).toBe('–_–_–_–_–_');
     expect(rest('1–2–3–4–5–6')).toBe('');
     expect(rest('A–B')).toBe('–_–_–_–_–_–_'); // 8 karakterlik kurtarma kodu
+  });
+});
+
+describe('editCode', () => {
+  it('moves the caret to the next empty box', () => {
+    expect(editCode('3', 1, '')).toEqual({ code: '3–', caret: 2 });
+    expect(editCode('3–7', 3, '3–')).toEqual({ code: '3–7–', caret: 4 });
+    expect(editCode('1–2–3–4–5–6', 11, '1–2–3–4–5–')).toEqual({ code: '1–2–3–4–5–6', caret: 11 });
+    expect(codeRest('3–7–').replaceAll('\u00a0', '_')).toBe('_–_–_–_');
+  });
+
+  it('deletes the digit when its separator is deleted', () => {
+    expect(editCode('3–7', 3, '3–7–')).toEqual({ code: '3–', caret: 2 });
+    expect(editCode('3', 1, '3–')).toEqual({ code: '', caret: 0 });
+    expect(editCode('1–2–3–4–5–', 10, '1–2–3–4–5–6')).toEqual({ code: '1–2–3–4–5–', caret: 10 });
+    expect(editCode('12–3–', 1, '1–2–3–', false, true)).toEqual({ code: '1–3–', caret: 2 });
+  });
+
+  it('replaces the next digit when the code is full, accepts paste and recovery codes', () => {
+    expect(editCode('1–2–93–4–5–6', 5, '1–2–3–4–5–6')).toEqual({ code: '1–2–9–4–5–6', caret: 6 });
+    expect(editCode('123 456', 7, '')).toEqual({ code: '1–2–3–4–5–6', caret: 11 });
+    expect(editCode('abcd-efgh', 9, '').code).toBe('A–B–C–D–E–F–G–H');
+  });
+
+  it('hides the caret only for a complete code and steps over separators', () => {
+    expect([codeComplete('1–2–3–4–5–6'), codeComplete('1–2–3–4–5–'), codeComplete('A–B–C–D–E–F–')]).toEqual([true, false, false]);
+    expect([codeCaretStep(11, 11, -1), codeCaretStep(10, 11, -1), codeCaretStep(10, 11, 1), codeCaretStep(0, 11, -1)]).toEqual([10, 8, 11, 0]);
   });
 });
 
@@ -110,5 +137,48 @@ describe('featuredCards', () => {
 
     expect(cards.map(c => c.match.id)).toEqual([1, 2, 3]);
     expect(cards[0].score).toEqual([1, 0]);
+  });
+});
+
+describe('strongest pick and quick filters', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z');
+  const match = (id: number, minutes: number, status = 'NS'): MatchSummary =>
+    ({ id, kickoff: new Date(now + minutes * 60_000).toISOString(), league: 'Serie A', country: 'Italy', homeTeam: `H${id}`, awayTeam: `A${id}`, status, elapsed: null });
+  const outcome = (fixtureId: number, confidence: number | null, popular = false): FeaturedOutcome =>
+    ({ fixtureId, home: 50, draw: 25, away: 25, broadcast: null, importance: 50, popular, topPick: confidence === null ? null : { label: { tr: 'KG Var', en: 'BTTS' }, confidence } });
+  const matches = [match(1, 30), match(2, 300), match(3, -30, '1H'), match(4, -200, 'FT'), match(5, 60)];
+  const outcomes = [outcome(1, 70), outcome(2, 78), outcome(3, 90), outcome(4, 95), outcome(5, null)];
+
+  it('picks the highest confidence among matches that have not started', () => {
+    expect(strongestPick(matches, outcomes, now)?.match.id).toBe(2);
+    expect(strongestPick(matches, [outcome(1, 70), outcome(2, 70, true)], now)?.match.id).toBe(2);
+    expect(strongestPick(matches, [outcome(3, 90), outcome(5, null)], now)).toBeNull();
+  });
+
+  it('filters live, soon and strong matches without finished ones', () => {
+    const map = new Map(outcomes.map(o => [o.fixtureId, o]));
+    const ids = (filter: 'live' | 'soon' | 'strong') => quickMatches(filter, matches, map, now).map(m => m.id);
+
+    expect(ids('live')).toEqual([3]);
+    expect(ids('soon')).toEqual([1, 5]);
+    expect(ids('strong')).toEqual([1, 2, 3]);
+  });
+
+  it('groups predictions with the strongest group first', () => {
+    const p = (rank: number, market: string): Prediction => ({ rank, market, selection: 'x', confidence: 80 - rank, label: { tr: '', en: '' }, reasoning: { tr: '', en: '' } });
+
+    expect(pickGroups([p(1, 'Double Chance'), p(2, 'Goals Over/Under'), p(3, 'Yellow Cards Over/Under')]).map(g => [g.key, g.items.map(i => i.rank)]))
+      .toEqual([['other', [1, 3]], ['goals', [2]]]);
+    expect(pickGroups([])).toEqual([]);
+  });
+
+  it('marks the visible tab of the bottom menu', () => {
+    const base = { ask: false, list: false, favorites: false, account: false, admin: false, match: false };
+
+    expect(activeTab(base)).toBe('home');
+    expect(activeTab({ ...base, list: true, match: true })).toBe('matches');
+    expect(activeTab({ ...base, list: true, favorites: true })).toBe('favorites');
+    expect(activeTab({ ...base, match: true })).toBeNull();
+    expect(activeTab({ ...base, admin: true })).toBeNull();
   });
 });

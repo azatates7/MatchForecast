@@ -190,6 +190,7 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
 
 ## Maç bilgilerini elle düzeltme (yayıncı kanalı)
 
+Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kanalı bulamazsa önceki tahmindeki kanal korunur.
 Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
 **Yönetim → Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
 araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
@@ -230,6 +231,8 @@ docker compose -f docker-compose.prod.yml up -d --build
   (bkz. "Ayarlar veritabanında"). API anahtarı değişikliği `app_settings` üzerinden yapılmalıdır.
 - `docker-compose.prod.yml`'de `web: build: ./frontend-angular` (React için `./frontend`).
   Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
+- `./storage` klasörü `api` konteynerine bağlanır; haftalık fikstür dosyası (`fixtures.json`) burada kalır. Klasörü Docker oluşturur, dosyayı
+  uygulama ilk açılışta yazar. Ayarları `appsettings.json` içindeki `FixtureCalendar` bölümündedir (yönetim panelinde değil).
 - `backend/Dockerfile`: `sdk:10.0` → `aspnet:10.0` (+ curl), port `8080`, `TZ=Europe/Istanbul`.
 - Frontend Dockerfile'ları: `node:22-alpine` ile build → `nginx:alpine`. `nginx.conf` SPA'yı sunar, `/api/` ve
   `/healthz`'yi `http://api:8080`'e yönlendirir.

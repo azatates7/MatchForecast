@@ -9,8 +9,16 @@ namespace MatchForecast.Models.Response;
 /// <paramref name="Importance"/>: maç büyüklüğü puanı (FeaturedImportance; büyük olan önce gösterilir).
 /// <paramref name="Popular"/>: maçta PopularTeams'ten bir takım var; kartlarda büyüklükten önce gelir (6 kartın içinde olur).
 /// <paramref name="WithLineups"/>: tahmin resmi 11'lerle üretildi (karttaki geri sayımda "Resmi 11 ile güncellendi").
+/// <paramref name="TopPick"/>: tahmin listesinin ilki (maç sayfasındaki "Öne çıkan tahmin"); maç listesinde ve ana sayfadaki "Günün en güçlü tahmini"nde gösterilir.
+/// <paramref name="LikelyScore"/>: en olası maç sonu skoru ("2-1"); eski kayıtta null.
 /// </summary>
-public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null, int Importance = 0, bool Popular = false, bool WithLineups = false);
+public sealed record FeaturedOutcome(int FixtureId, int Home, int Draw, int Away, string? Broadcast = null, int Importance = 0, bool Popular = false, bool WithLineups = false,
+    FeaturedPick? TopPick = null, string? LikelyScore = null);
+
+/// <summary>
+/// Maçın en olası tahmini: adı ve olasılığı (%).
+/// </summary>
+public sealed record FeaturedPick(LocalizedText Label, int Confidence);
 
 /// <summary>
 /// Ana sayfa isabet şeridi: son <paramref name="Days"/> günde sonuçlanan seçilmiş tahminlerin isabeti (%).

@@ -171,9 +171,7 @@ public static class RecentForm
     public static async Task<TeamRecentForm> WithTravelAsync(TeamRecentForm form, IReadOnlyList<TeamRecentMatch> all, string? fallbackCity,
         Func<string, string, Task<double?>> distanceKm)
     {
-        var homeCity = all.Where(m => m.IsHome == true && !string.IsNullOrWhiteSpace(m.VenueCity))
-            .GroupBy(m => m.VenueCity!, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? fallbackCity;
+        var homeCity = HomeCity(all) ?? fallbackCity;
 
         var matches = new List<TeamRecentMatch>();
         foreach (var m in form.Last)
@@ -191,6 +189,16 @@ public static class RecentForm
 
         return form with { Last = matches };
     }
+
+    /// <summary>
+    /// Takımın şehri: iç saha maçlarında en sık görülen stat şehri.
+    /// </summary>
+    /// <param name="matches">Takımın oynanmış maçları.</param>
+    /// <returns>Şehir; bilinmiyorsa null.</returns>
+    public static string? HomeCity(IReadOnlyList<TeamRecentMatch> matches) =>
+        matches.Where(m => m.IsHome == true && !string.IsNullOrWhiteSpace(m.VenueCity))
+            .GroupBy(m => m.VenueCity!, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
 
     // İki ayaklı eşleşmede ilk maç en fazla bu kadar önce oynanmış sayılır (eleme turları genelde 1-3 hafta arayla).
     private static readonly TimeSpan FirstLegWindow = TimeSpan.FromDays(60);

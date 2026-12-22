@@ -17,4 +17,23 @@ public static class FeaturedImportance
         globalInterest is { } interest
             ? ResearchedBase + Math.Clamp(interest, 0, 100)
             : PopularLeagues.Rank(match) is { } rank ? Math.Max(0, 30 - 2 * rank) : 0;
+
+    /// <summary>
+    /// Kayıtlı tahminden ana sayfa / maç listesi özeti.
+    /// </summary>
+    /// <param name="fixtureId">Maç numarası</param>
+    /// <param name="forecast">Kayıtlı tahmin</param>
+    /// <returns>Özet; Popular okunurken işaretlendiği için burada false</returns>
+    public static FeaturedOutcome Outcome(int fixtureId, ForecastResult forecast)
+    {
+        var o = forecast.Outcomes;
+        var top = forecast.Predictions?.FirstOrDefault();
+        var score = o.LikelyScores?.FirstOrDefault();
+
+        return new FeaturedOutcome(fixtureId, o.Home, o.Draw, o.Away, forecast.Absences?.Broadcast,
+            Score(forecast.Match, forecast.Absences?.GlobalInterest),
+            WithLineups: !forecast.LineupsAfterForecast && forecast.Lineups?.Any(l => l.Kind == TeamLineup.Official) == true,
+            TopPick: top is null ? null : new FeaturedPick(top.Label, top.Confidence),
+            LikelyScore: score is null ? null : $"{score.Home}-{score.Away}");
+    }
 }

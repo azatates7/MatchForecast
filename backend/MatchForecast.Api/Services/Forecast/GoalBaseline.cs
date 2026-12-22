@@ -5,7 +5,11 @@ using MatchForecast.Models.Response;
 namespace MatchForecast.Api.Services.Forecast;
 
 /*
- * Veriye dayalı gol beklentisi: puan durumundaki iç saha / deplasman gol ortalamalarından (API-Football standings "home" / "away"), modelden bağımsız.
+ * Veriye dayalı beklenti, modelden bağımsız. Kaynaklar, sırayla:
+ * 1. SeasonRatings.ForLeague: ligin bu ve önceki sezon maçları (son maçlar ağır, xG ve Elo dahil); korner, sarı kart ve ilk yarı golü de verir.
+ * 2. SeasonRatings.ForCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı.
+ * 3. From: puan durumundaki iç saha / deplasman gol ortalamaları (API-Football standings "home" / "away"); ilk ikisi alınamazsa kullanılır.
+ * Puan durumundan hesap (From):
  * - Lig ortalaması: tüm takımların iç saha maçlarında atılan gol / iç saha maçı (LH) ve deplasman maçlarında atılan gol / deplasman maçı (LA).
  * - Ev λ = LH × (ev sahibinin iç sahada attığı gol oranı / LH) × (deplasman takımının deplasmanda yediği gol oranı / LH); deplasman λ aynı şekilde LA ile.
  * - Az maçlı takımın oranı lig ortalamasına (1) doğru çekilir: ağırlık = maç / (maç + GoalBaselineShrinkMatches). Sezon başında 2 maçla 3 gol atan takım "1,5 gol" sayılmaz.
@@ -14,6 +18,46 @@ namespace MatchForecast.Api.Services.Forecast;
  */
 public sealed record GoalBaseline(double Home, double Away, double LeagueHome, double LeagueAway, int LeagueMatches)
 {
+    // Hesabın kaynağı (GoalBaselineSource); prompt metni ve kupa sapma payı buna göre seçilir.
+    public string Source { get; init; } = GoalBaselineSource.Standings;
+
+    // Takımların Elo puanı; puan durumundan hesapta null.
+    public int? HomeElo { get; init; }
+    public int? AwayElo { get; init; }
+
+    // Hesapta en az bir maçın xG'si kullanıldıysa true.
+    public bool UsesXg { get; init; }
+
+    // Maçtaki toplam ilk yarı golü, korner ve sarı kart beklentisi (iki takım); hesaplanamadıysa null.
+    public double? FirstHalf { get; init; }
+    public double? Corners { get; init; }
+    public double? YellowCards { get; init; }
+
+    // Kesin eksiklerin gol payı düşüldüyse true (WithAbsences).
+    public bool AbsencesApplied { get; init; }
+
+    /// <summary>
+    /// Kesin eksik oyuncuların payını gol beklentisinden düşer (AbsenceImpact.GoalFactor); ilk yarı beklentisi aynı oranda azalır.
+    /// </summary>
+    /// <param name="homeFactor">Ev sahibinin çarpanı.</param>
+    /// <param name="awayFactor">Deplasman takımının çarpanı.</param>
+    /// <returns>Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne.</returns>
+    public GoalBaseline WithAbsences(double homeFactor, double awayFactor)
+    {
+        if (homeFactor >= 1 && awayFactor >= 1)
+            return this;
+
+        var (home, away) = (Home * homeFactor, Away * awayFactor);
+
+        return this with
+        {
+            Home = Math.Round(home, 2),
+            Away = Math.Round(away, 2),
+            FirstHalf = FirstHalf is { } fh && Home + Away > 0 ? Math.Round(fh * (home + away) / (Home + Away), 2) : FirstHalf,
+            AbsencesApplied = true
+        };
+    }
+
     /// <summary>
     /// Puan durumundan gol beklentisini hesaplar.
     /// </summary>
@@ -56,18 +100,20 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
     /// <summary>
     /// Modelin ev / deplasman gol beklentisini bu değerin ±maxDeviation aralığına çeker.
     /// İlk yarı beklentisi aynı oranda ölçeklenir; model değer vermediyse bu değer kullanılır.
+    /// İlk yarı golü, korner ve sarı kart beklentisi varsa modelin değeri onların ±statsDeviation aralığına çekilir.
     /// </summary>
     /// <param name="ai">Modelin cevabı</param>
     /// <param name="maxDeviation">En fazla sapma oranı (0,2 = %20)</param>
+    /// <param name="statsDeviation">İlk yarı golü, korner ve sarı kart için en fazla sapma oranı</param>
     /// <returns>Düzeltilmiş cevap</returns>
-    public AiStatsResponse Anchor(AiStatsResponse ai, double maxDeviation)
+    public AiStatsResponse Anchor(AiStatsResponse ai, double maxDeviation, double statsDeviation = 1)
     {
         var d = Math.Clamp(maxDeviation, 0, 1);
         double Clamp(double? value, double baseline) => Math.Round(Math.Clamp(value ?? baseline, baseline * (1 - d), baseline * (1 + d)), 2);
 
         var home = Clamp(ai.HomeGoals?.Expected, Home);
         var away = Clamp(ai.AwayGoals?.Expected, Away);
-        var reason = LocalizedText.Of("Puan durumundaki iç saha / deplasman gol ortalamalarından.", "From home / away goal averages in the standings.");
+        var reason = LocalizedText.Of("Takımların sezon verisinden hesaplandı.", "Calculated from the teams' season data.");
         AiMetric Metric(AiMetric? original, double value) =>
             original is null ? new AiMetric(value, reason.Tr, reason.En) : original with { Expected = value };
 
@@ -75,10 +121,34 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
         if (firstHalf?.Expected is { } fh && ai.HomeGoals?.Expected is { } aiHome && ai.AwayGoals?.Expected is { } aiAway && aiHome + aiAway > 0)
             firstHalf = firstHalf with { Expected = Math.Round(fh * (home + away) / (aiHome + aiAway), 2) };
 
-        return ai with { HomeGoals = Metric(ai.HomeGoals, home), AwayGoals = Metric(ai.AwayGoals, away), FirstHalfGoals = firstHalf };
+        var s = Math.Clamp(statsDeviation, 0, 1);
+        // Modelin vermediği metrik eklenmez; yalnızca verdiği değer sınırlanır.
+        AiMetric? Limit(AiMetric? original, double? baseline) =>
+            original?.Expected is { } value && baseline is { } b
+                ? original with { Expected = Math.Round(Math.Clamp(value, b * (1 - s), b * (1 + s)), 2) }
+                : original;
+
+        return ai with
+        {
+            HomeGoals = Metric(ai.HomeGoals, home),
+            AwayGoals = Metric(ai.AwayGoals, away),
+            FirstHalfGoals = Limit(firstHalf, Home + Away > 0 ? FirstHalf * (home + away) / (Home + Away) : FirstHalf),
+            Corners = Limit(ai.Corners, Corners),
+            YellowCards = Limit(ai.YellowCards, YellowCards)
+        };
     }
 
     private static StandingRow? Find(LeagueStandings standings, int? teamId, string team) =>
         standings.Rows.FirstOrDefault(r => teamId is not null && r.TeamId == teamId)
         ?? standings.Rows.FirstOrDefault(r => string.Equals(r.Team, team, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>
+/// GoalBaseline.Source değerleri.
+/// </summary>
+public static class GoalBaselineSource
+{
+    public const string Season = "season";
+    public const string Cup = "cup";
+    public const string Standings = "standings";
 }

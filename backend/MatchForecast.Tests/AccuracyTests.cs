@@ -400,6 +400,25 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal(["legacy", "v2+cal"], report.Versions!.Select(v => v.Version).Order());
     }
 
+    // Öne çıkan tahmin listenin ilkidir; sonucu belirlenemiyorsa ya da adı kayıtlı değilse boş kalır.
+    [Theory]
+    [InlineData("""[{"label":{"tr":"2,5 gol üstü","en":"Over 2.5"},"market":"Goals Over/Under","selection":"Over 2.5","confidence":68},{"label":{"tr":"x","en":"x"},"market":"Match Winner","selection":"Away","confidence":60}]""", true)]
+    [InlineData("""[{"label":{"tr":"3,5 gol üstü","en":"Over 3.5"},"market":"Goals Over/Under","selection":"Over 3.5","confidence":68}]""", false)]
+    [InlineData("""[{"label":{"tr":"?","en":"?"},"market":"Unknown","selection":"Over 3.5","confidence":68}]""", null)]
+    [InlineData("""[{"market":"Goals Over/Under","selection":"Over 2.5","confidence":68}]""", null)]
+    [InlineData("[]", null)]
+    public void Recent_TopPick_IsFirstPredictionWithItsResult(string predictions, bool? hit)
+    {
+        var json = $$"""{"outcomes":{"home":50,"draw":25,"away":25},"predictions":{{predictions}}}""";
+        var forecast = new AccuracyForecast(1, Kickoff, "Süper Lig", "A", "B", Kickoff.AddHours(-2), json);
+
+        var report = AccuracyReportBuilder.Build([forecast], new Dictionary<int, MatchResult> { [1] = Result(1, 2, 1) }, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+
+        var top = Assert.Single(report.Recent).TopPick;
+        Assert.Equal(hit, top?.Hit);
+        Assert.Equal(hit is null ? null : 68, top?.Confidence);
+    }
+
     private static MatchResult Result(int id, int home, int away, int? htHome = null, int? htAway = null) => new()
     {
         FixtureId = id, Status = "FT", HomeGoals = home, AwayGoals = away, HalfTimeHomeGoals = htHome, HalfTimeAwayGoals = htAway

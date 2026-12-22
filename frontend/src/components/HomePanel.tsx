@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { getAccuracyRecent, getAccuracySummary } from '../api'
 import { countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
-import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, teamInitials, trendPath, trendPoints } from '../Home'
+import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPick, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
@@ -10,7 +10,7 @@ import type { MessageKey } from '../i18n/messages'
 import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
- * Maç seçilmemişken sağ panel: nasıl çalışır adımları, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: günün en güçlü tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve son 30 günün isabet şeridi. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * Angular karşılığı: frontend-angular/src/app/components/home-panel.ts/.html (seçim mantığı ortak: Home.ts).
  */
 const STEPS: [MessageKey, MessageKey][] = [
@@ -34,7 +34,7 @@ interface Props {
 }
 
 export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatured, linkRecent, onSelect }: Props) {
-  const { t, pct, locale } = useI18n()
+  const { t, loc, pct, locale } = useI18n()
   const [summary, setSummary] = useState<AccuracySummary | null>(null)
 
   useEffect(() => {
@@ -44,6 +44,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   }, [])
 
   const cards = useMemo(() => featuredCards(matches, outcomes ?? [], now), [matches, outcomes, now])
+  const best = useMemo(() => strongestPick(matches, outcomes ?? [], now), [matches, outcomes, now])
   const featuredLoading = showFeatured && outcomes === null
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -59,8 +60,8 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   return (
     <div className="match-view">
     <div className="home">
-      {/* Soldaki listede gösterilecek maç yoksa "Bir maç seçin" ve adımlar gizlenir (seçilecek maç yok). */}
-      {matches.length > 0 && (
+      {/* "Bir maç seçin" ve adımlar yalnızca öne çıkan maç yokken; listede maç da yoksa hiç gösterilmez (seçilecek maç yok). */}
+      {matches.length > 0 && !featuredLoading && cards.length === 0 && (
         <>
           <div className="empty">
             <p className="empty-title">{t('forecast.emptyTitle')}</p>
@@ -78,6 +79,18 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
         </>
       )}
 
+      {best && (
+        <a href={matchHash(best.match.id)} className="home-best" onClick={e => { if (isPlainClick(e)) onSelect(best.match.id) }}>
+          <span className="home-best-text">
+            <small>{t('home.strongest')} · {best.match.league} · {time(best.match.kickoff)}</small>
+            <strong className="home-best-teams">{best.match.homeTeam} – {best.match.awayTeam}</strong>
+            <span><i aria-hidden="true">★</i> <b>{loc(best.pick.label)}</b>{best.outcome.likelyScore && <> · {t('summary.likelyScore', { score: best.outcome.likelyScore })}</>}</span>
+          </span>
+          <span className="home-best-rate">{pct(best.pick.confidence)}<small>{t('home.confidence')}</small></span>
+        </a>
+      )}
+
+      {featuredLoading && <div className="home-best skeleton" aria-hidden="true" />}
       {featuredLoading && (
         <section aria-busy="true">
           <div className="home-head">
@@ -164,7 +177,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
  * İstek başarısız olursa mevcut sayfa kalır.
  */
 function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; linkRecent: boolean }) {
-  const { t, pct, locale } = useI18n()
+  const { t, pct, loc, locale } = useI18n()
   const ref = useRef<HTMLElement>(null)
   const [page, setPage] = useState<{ items: AccuracyMatch[]; next: string | null }>({ items: summary.recent, next: summary.recentNext ?? null })
   // cursors[i]: (i + 1). sayfayı isteyen imleç; ilk sayfanınki null.
@@ -209,6 +222,13 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
             <div className="recent-card-meta">
               <time dateTime={m.kickoff}>{dayMonth(m.kickoff)} {clock(m.kickoff)}</time> · {m.league} · {t('accuracy.col.score')} <b>{m.score}</b>{m.halfTimeScore && <> ({m.halfTimeScore})</>}
             </div>
+            {m.topPick && (
+              <div className={`recent-card-top${m.topPick.hit ? '' : ' is-miss'}`}>
+                <span className="recent-card-star" aria-hidden="true">★</span>
+                <span><small>{t('highlight.title')}</small><b>{loc(m.topPick.label)}</b> · {pct(m.topPick.confidence)}</span>
+                <span className={m.topPick.hit ? 'acc-hit' : 'acc-miss'}><span aria-hidden="true">{m.topPick.hit ? '✓' : '✗'}</span> {t(m.topPick.hit ? 'accuracy.topHit' : 'accuracy.topMiss')}</span>
+              </div>
+            )}
             <div className="recent-card-foot">
               <span className="recent-card-pick">
                 <span className={m.resultHit ? 'acc-hit' : 'acc-miss'} aria-hidden="true">{m.resultHit ? '✓' : '✗'}</span>{' '}

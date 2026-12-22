@@ -20,6 +20,8 @@ type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFact
 const COPIED_MSG_MS = 2_000;
 // Giriş ekranındaki son maç tablosunda gösterilen seçenek sayısı; fazlası için "Daha fazlası için giriş yap".
 const SHOWCASE_PICKS = 4;
+// İki adımlı doğrulamada kodu girme süresi (sn); sunucu bildirmezse bu kullanılır.
+const TWO_FACTOR_SECONDS = 60;
 interface FormState { loading: boolean; error?: string; info?: string }
 
 // E-postadaki bağlantı ?resetToken=... ile açılır. Token okunur ve adres çubuğundan hemen silinir (tarayıcı geçmişinde, ekran paylaşımında görünmesin).
@@ -119,8 +121,16 @@ export class AuthPanel implements OnInit {
   protected readonly showcasePicks = SHOWCASE_PICKS;
 
   constructor() {
-    const timer = setInterval(() => { if (this.codeMode()) this.clock.set(Date.now()); }, 1000);
+    const timer = setInterval(() => { if (this.codeMode() || this.mode() === 'twoFactor') this.clock.set(Date.now()); }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
+    // İki adımlı doğrulamada süre dolduysa giriş ekranına dönülür; gönderilmiş kodun cevabı beklenir.
+    effect(() => {
+      if (this.mode() !== 'twoFactor' || this.state().loading || !this.codeExpired()) return;
+      this.twoFactorToken.set('');
+      this.code.set('');
+      this.switchTo('login', this.i18n.t('auth.twoFactorTimeout'));
+    });
 
     // Buton alanı ekrana geldiğinde (giriş ekranına her dönüşte) ve dil değişince Google butonu yeniden çizilir.
     effect(() => {
@@ -153,6 +163,8 @@ export class AuthPanel implements OnInit {
   private askCode(challenge: TwoFactorChallenge | null): void | false {
     if (!challenge) return;
     this.twoFactorToken.set(challenge.twoFactorToken);
+    this.codeExpiresAt.set(Date.now() + (challenge.expiresInSeconds ?? TWO_FACTOR_SECONDS) * 1000);
+    this.clock.set(Date.now());
     this.code.set('');
     this.password.set('');
     this.mode.set('twoFactor');

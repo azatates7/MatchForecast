@@ -693,59 +693,48 @@
       </div>
 
       <section class="outcomes" data-section="outcomes">
-        @for (b of resultBars(f); track b.title) {
-          <div class="result">
-            <p class="result-title">{{ b.title }}</p>
-            <div class="result-bar" role="img" [attr.aria-label]="b.label">
-              @for (p of b.parts; track p.key) {
-                <span class="result-seg" [class]="p.className" [style.flex-grow]="p.value">
-                  @if (p.value >= 12) {
-                    {{ b.prefix }} {{ p.key }} {{ i18n.pct(p.value) }}
+        <h3 class="section-title">{{ i18n.t('nav.outcomes') }}</h3>
+        <!-- Zaman sırasıyla: önce ilk yarı, sonra maç sonucu. Kart: 1 / X / 2 kutuları, sağ üstte en olası skor, altta diğer olası skorlar. -->
+        <div class="result-cards">
+          @for (c of resultCards(f); track c.title) {
+            <div class="result-card">
+              <div class="result-card-head">
+                <h4>{{ c.title }}</h4>
+                @if (c.scores[0]; as s) {
+                  <span [title]="i18n.t('outcome.likelyHint')">{{ i18n.t('summary.likely', { score: s.home + '-' + s.away }) }} · {{ i18n.pct(s.percent) }}</span>
+                }
+              </div>
+              <dl class="result-boxes">
+                @for (b of c.boxes; track b.key) {
+                  <div [class.is-fav]="c.favourite === b.key"><dt [title]="b.name">{{ b.name }}</dt><dd>{{ i18n.pct(b.value) }}</dd></div>
+                }
+              </dl>
+              @if (c.scores.length > 1) {
+                <p class="result-scores" [title]="i18n.t('outcome.likelyHint')">
+                  {{ i18n.t('outcome.otherScores') }}:
+                  @for (s of c.scores.slice(1); track s.home + '-' + s.away) {
+                    <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
                   }
-                </span>
+                </p>
               }
             </div>
-            <p class="result-legend" aria-hidden="true">
-              @for (p of b.parts; track p.key) {
-                <span class="legend-item">
-                  <i class="legend-dot" [class]="p.className"></i>
-                  {{ p.name }} <strong>{{ i18n.pct(p.value) }}</strong>
-                </span>
-              }
-            </p>
-          </div>
-        }
-        <!-- Muhtemel skor: zaman sırasıyla önce ilk yarı, sonra maç sonu; altında maçın xG'si -->
-        @let xg = expectedGoals(f.stats);
-        @if (f.outcomes.likelyScores?.length || xg) {
-          <div class="likely-block">
-            <p class="result-title">{{ i18n.t('outcome.likely') }}</p>
-            @for (row of likelyRows(f); track row.title) {
-              <p class="likely" [title]="i18n.t('outcome.likelyHint')">
-                <span class="likely-key">{{ row.title }}</span>
-                @for (s of row.scores; track s.home + '-' + s.away) {
-                  <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
-                }
-              </p>
-            }
-            @if (xg) {
-              <p class="likely" [title]="i18n.t('outcome.xgHint')">
-                <span class="likely-key">{{ i18n.t('outcome.xg') }}</span>
-                <span>{{ f.match.homeTeam }} <strong>{{ xgNum(xg.home) }}</strong> – <strong>{{ xgNum(xg.away) }}</strong> {{ f.match.awayTeam }}</span>
-              </p>
-            }
-          </div>
-        }
-        <p class="btts">
-          {{ i18n.t('outcome.btts') }}
-          <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.bttsYes, yesLabel: i18n.t('outcome.yes'), noLabel: i18n.t('outcome.no') }" />
-        </p>
-        @if (f.outcomes.penaltyYes != null) {
+          }
+        </div>
+        <div class="outcome-facts">
+          @if (expectedGoals(f.stats); as xg) {
+            <p class="btts" [title]="i18n.t('outcome.xgHint')">{{ i18n.t('outcome.xg') }}: {{ f.match.homeTeam }} <strong>{{ xgNum(xg.home) }}</strong> – <strong>{{ xgNum(xg.away) }}</strong> {{ f.match.awayTeam }}</p>
+          }
           <p class="btts">
-            {{ i18n.t('outcome.penalty') }}
-            <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.penaltyYes, yesLabel: i18n.t('outcome.penaltyYes'), noLabel: i18n.t('outcome.penaltyNo') }" />
+            {{ i18n.t('outcome.btts') }}
+            <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.bttsYes, yesLabel: i18n.t('outcome.yes'), noLabel: i18n.t('outcome.no') }" />
           </p>
-        }
+          @if (f.outcomes.penaltyYes != null) {
+            <p class="btts">
+              {{ i18n.t('outcome.penalty') }}
+              <ng-container *ngTemplateOutlet="yesNo; context: { yes: f.outcomes.penaltyYes, yesLabel: i18n.t('outcome.penaltyYes'), noLabel: i18n.t('outcome.penaltyNo') }" />
+            </p>
+          }
+        </div>
       </section>
 
       <!-- Piyasa karşılaştırması: API misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle). -->
@@ -800,47 +789,40 @@
         </section>
       }
 
-      <!-- En olası tahminler: uzun listede ilk 3, kalanı "Tümünü göster" ile; piyasa verisi varsa her tahminin altında piyasa satırı. React: Picks. -->
-      @let collapsible = picksCollapsible(f.predictions.length);
+      <!-- En olası tahminler: gol ve diğerleri olarak gruplanmış kartlar (core/home pickGroups); piyasa verisi varsa her kartın altında piyasa satırı. React: Picks. -->
       <h3 class="section-title" data-section="picks">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
-      <ol class="picks">
-        @for (p of (collapsible && !picksOpen() ? f.predictions.slice(0, picksCollapsed) : f.predictions); track p.market + '-' + p.selection) {
-          <li class="pick">
-            <span class="pick-rank">{{ p.rank }}</span>
-            <div class="pick-body">
-              <div class="pick-line">
-                <h3 class="pick-label">{{ i18n.loc(p.label) }}</h3>
-              </div>
-              <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
-                <span class="meter-fill" [style.width.%]="p.confidence"></span>
-              </div>
-              <p class="meter-legend">
-                <span>{{ i18n.t('forecast.probability', { p: i18n.pct(p.confidence) }) }}</span>
-              </p>
-              @if (pickMarket(p, f.market); as pm) {
-                <p class="pick-market">
-                  @if (pm.odd != null) {
-                    {{ i18n.t('market.pickOddLabel') }} <strong>{{ oddText(pm.odd) }}</strong> · {{ i18n.t('market.pickProb', { p: i18n.pct(pm.market) }) }}
-                  } @else {
-                    {{ i18n.t('market.pickProbOnly', { p: i18n.pct(pm.market) }) }}
-                  }
-                  <span class="pick-market-tag" [class.is-up]="pm.diff >= marketAgreement" [class.is-down]="pm.diff <= -marketAgreement">
-                    {{ marketTag(pm.diff) }}
-                  </span>
-                </p>
-              }
-
-              @if (i18n.loc(p.reasoning); as reason) {
-                <p class="pick-reason">{{ reason }}</p>
-              }
-            </div>
-          </li>
-        }
-      </ol>
-      @if (collapsible) {
-        <button type="button" class="link-btn picks-toggle" [attr.aria-expanded]="picksOpen()" (click)="picksOpen.set(!picksOpen())">
-          {{ picksOpen() ? i18n.t('forecast.showLess') : i18n.t('forecast.showAll', { n: f.predictions.length }) }}
-        </button>
+      @for (g of pickGroups(f.predictions); track g.key) {
+        <section class="pick-group">
+          <h4>{{ i18n.t(g.key === 'goals' ? 'picks.goals' : 'picks.other') }}</h4>
+          <ul class="pick-cards">
+            @for (p of g.items; track p.market + '-' + p.selection) {
+              <li class="pick-card">
+                <div class="pick-card-head">
+                  <h5>{{ i18n.loc(p.label) }}</h5>
+                  <strong>{{ i18n.pct(p.confidence) }}</strong>
+                </div>
+                <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
+                  <span class="meter-fill" [style.width.%]="p.confidence"></span>
+                </div>
+                @if (i18n.loc(p.reasoning); as reason) {
+                  <p class="pick-reason">{{ reason }}</p>
+                }
+                @if (pickMarket(p, f.market); as pm) {
+                  <p class="pick-market">
+                    @if (pm.odd != null) {
+                      {{ i18n.t('market.pickOddLabel') }} <strong>{{ oddText(pm.odd) }}</strong> · {{ i18n.t('market.pickProb', { p: i18n.pct(pm.market) }) }}
+                    } @else {
+                      {{ i18n.t('market.pickProbOnly', { p: i18n.pct(pm.market) }) }}
+                    }
+                    <span class="pick-market-tag" [class.is-up]="pm.diff >= marketAgreement" [class.is-down]="pm.diff <= -marketAgreement">
+                      {{ marketTag(pm.diff) }}
+                    </span>
+                  </p>
+                }
+              </li>
+            }
+          </ul>
+        </section>
       }
       @if (f.market && hasPickMarket(f)) {
         <p class="stats-note">{{ i18n.t('market.pickNote', { n: f.market.bookmakers }) }}</p>

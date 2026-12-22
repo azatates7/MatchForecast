@@ -210,7 +210,9 @@ Aşılırsa `429`):
 ## Ana sayfa paneli (maç seçilmemişken)
 
 Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ortak `Home.ts` / `core/home.ts`):
-- **Nasıl çalışır:** 3 adım (mobilde gizli; panel listenin altına iner).
+- **Günün en güçlü tahmini:** başlamamış maçlar içinde olasılığı en yüksek öne çıkan tahmin (`Home.ts strongestPick`); özet kaydındaki `TopPick` ve
+  `LikelyScore` alanlarından gelir, uygun maç yoksa gösterilmez.
+- **Nasıl çalışır:** 3 adım; yalnızca öne çıkan maç yokken gösterilir (mobilde gizli).
 - **Günün öne çıkan maçları:** popüler maçlardan tahmini hazır ve analizi açık olan en fazla 6 maç; sıra maçın **küresel
   ilgisine** göre (`FeaturedImportance`): tahmin araştırması (aynı Gemini çağrısı, ek maliyet yok) maça 0-100
   `globalInterest` verir (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi; büyük kulübün zayıf rakiple
@@ -223,12 +225,28 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
   5'erli (misafirde 10'arlı) sayfalarla durur.
 
+## Maç listesi ve telefon alt menüsü
+
+- Hazır tahmini olan satırda 1/X/2 yüzdeleri ve en güçlü tahmin; üstte hızlı süzgeçler (canlı, 2 saat içinde, %65 ve üzeri güven). Maçı olmayan süzgeç gizlenir.
+- Telefonda (≤ 760 px) altta sabit menü (`TabBar.tsx` / `tab-bar.ts`): Ana sayfa, Maçlar, Bana Sor, Favoriler, Hesabım (misafirde hesap menüsü açılır).
+
+## Haftalık fikstür (`FixtureCalendarWorker`)
+
+Popüler liglerin (`PopularLeagues`) ve popüler takımların önümüzdeki maçları bir JSON dosyasında tutulur (`FixtureCalendar:Path`);
+"Bana Sor" buradan okur.
+- Haftada bir gece (03:00-06:00) yenilenir; dosya yoksa uygulama açıldıktan 2 dakika sonra oluşturulur. AI kullanılmaz.
+- Gün başına bir API-Football isteği: 37 gün için haftada 36 istek. Günlük kotada `MinRemainingQuota` (100) istek kalınca durur.
+- Alınamayan günün maçları önceki dosyadan korunur, güncelleme ertesi gece yeniden denenir. Hiç gün alınamazsa dosya değişmez.
+- Bugün ve yarın her zaman güncel maç listesinden okunur; ertelenen maç eski saatiyle görünmez.
+- Elle yenilemek: `dotnet run --project backend/MatchForecast.Api -- --update-fixtures` (uygulama başlamaz, veritabanına yazılmaz).
+
 ## Bana Sor (`AskService`)
 
 Soruyu projenin kendi kayıtlarıyla cevaplar (RAG). Vektör veritabanı yoktur: kayıtlar yapılandırılmıştır (maç, takım, tarih)
 ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
 1. **Maçı bul** (AI'sız, `TeamMentions`): "bu maç" ekrandaki maçtır; takım adı dünün, bugünün ve yarının maçlarında, orada
-   yoksa son 120 günün kayıtlarında aranır; "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
+   yoksa haftalık fikstür dosyasında (yarından sonraki maçlar), orada da yoksa son 120 günün kayıtlarında aranır. "Ne zaman",
+   "sonraki maçı" sorusuna sıradaki maç, "fikstürü" sorusuna sıradaki en çok 5 maç verilir. "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
 2. **Tahmini oku:** önce Redis (`forecast:v6:{id}`), yoksa `forecasts` tablosu.
 3. **Tahmin yoksa** maçın tarihi ve saati söylenir, analizin maç günü hazır olacağı belirtilir; sohbet kimse için analiz başlatmaz. Soru
    geçmişle ilgiliyse ya da takımın yakın maçı yoksa son 6 maçı (tahmin + sonuç) eklenir.
@@ -242,7 +260,7 @@ yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapat�
 
 ## Çoklu dil (TR / EN / DE)
 
-- Site adı: TR **"Maç Analiz"**, EN / DE **"Match Forecast"**. Öncelik `?lang=` > `localStorage` (kullanıcının seçimi) > bağlanılan
+- Site adı: TR **"Maç Analiz"**, EN **"Match Forecast"**, DE **"Spielanalyse"**. Öncelik `?lang=` > `localStorage` (kullanıcının seçimi) > bağlanılan
   ülke (Türkiye → Türkçe, Almanya → Almanca, diğer → İngilizce; `GuestAccess.DefaultLang`, `GET /api/auth/config` `defaultLang`)
   > tarayıcı dili (ülke bilinmiyorsa).
 - Arayüz metinleri `messages.ts`'tedir (iki frontend'de aynı); anahtar önce `tr`'ye eklenir, `en` eksikse derleme hata verir.

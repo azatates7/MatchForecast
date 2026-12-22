@@ -22,7 +22,7 @@
         -->
         <!-- Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. -->
         @if (me() && !me()?.twoFactorRequired && !showAdmin() && !showAccount()) {
-          <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" />
+          <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" [(open)]="askOpen" />
         }
         <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
         @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
@@ -201,6 +201,14 @@
           @if (guestFavNote()) {
             <app-guest-favorite-note (closed)="guestFavNote.set(false)" (signUp)="signUp()" />
           }
+          @if (quickCounts().length > 0) {
+            <div class="quick-filters" role="group" [attr.aria-label]="i18n.t('quick.aria')">
+              <button type="button" [attr.aria-pressed]="quickFilter() === null" (click)="quick.set(null)">{{ i18n.t('quick.all') }} <span>{{ shown().length }}</span></button>
+              @for (q of quickCounts(); track q.key) {
+                <button type="button" [attr.aria-pressed]="quickFilter() === q.key" (click)="quick.set(quickFilter() === q.key ? null : q.key)">{{ i18n.t(`quick.${q.key}`) }} <span>{{ q.items.length }}</span></button>
+              }
+            </div>
+          }
           <app-match-list
             [matches]="listedMatches()"
             [day]="date()"
@@ -218,7 +226,7 @@
             [outcomes]="outcomeMap()"
             [collapsedLeagues]="collapsedLeagues()"
             [favoriteLeagues]="isGuest() ? [] : favorites()"
-            [expandAll]="query().trim() !== ''"
+            [expandAll]="query().trim() !== '' || quickFilter() !== null"
             (toggleLeague)="toggleLeagueOpen($event)"
             (select)="selectMatch($event)"
             (toggleFavorite)="isGuest() ? guestFavNote.set(true) : toggleFavoriteMatch($event)"
@@ -227,14 +235,6 @@
         @if (listOpen()) {
           <button type="button" class="fixtures-backdrop" [attr.aria-label]="i18n.t('matches.closeList')" (click)="listOpen.set(false)" [appSwipe]="closeListOnSwipe"></button>
         }
-        <button type="button" class="list-toggle" aria-controls="match-list" [attr.aria-expanded]="listOpen()" (click)="listOpen.set(true)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-          {{ i18n.t('matches.openList') }}
-          @if (!matchesState().loading) {
-            <span class="picked-count">{{ shown().length }}</span>
-          }
-        </button>
-
         <section class="analysis" aria-live="polite">
           <!-- Maç seçilmemişken (ve açılmakta olan bir maç yokken) ana sayfa paneli; seçilince maç analizi. -->
           @if (!selected() && routeMatchId() === null && !forecastState().loading && !forecastState().error) {
@@ -281,6 +281,9 @@
           }
         </section>
       </main>
+    }
+    @if (me() && !me()?.twoFactorRequired) {
+      <app-tab-bar [active]="tab()" [favorites]="restricted() ? 0 : favoritesCount()" (select)="openTab($event)" />
     }
     <app-install-prompt />
     <app-site-footer />

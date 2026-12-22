@@ -8,12 +8,12 @@ import CountdownBar from './CountdownBar'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
-  accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare, type ContextCell,
+  accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
-import { ringDash, titleCase } from '../Home'
+import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../Home'
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
@@ -222,40 +222,65 @@ function YesNo({ yes, yesLabel, noLabel }: { yes: number; yesLabel: string; noLa
     : <>{yesText} · <strong>{noText}</strong></>
 }
 
+/*
+ * Bir devrenin sonucu: 1 / X / 2 kutuları (en olası vurgulu), sağ üstte en olası skor, altta diğer olası skorlar.
+ */
+function ResultCard({ title, f, values, scores }: { title: string; f: ForecastResult; values: { home: number; draw: number; away: number }; scores?: ScoreChance[] | null }) {
+  const { t, pct } = useI18n()
+  const fav = favouriteOutcome(values)
+  const rest = scores?.slice(1) ?? []
+
+  return (
+    <div className="result-card">
+      <div className="result-card-head">
+        <h4>{title}</h4>
+        {!!scores?.length && <span title={t('outcome.likelyHint')}>{t('summary.likely', { score: `${scores[0].home}-${scores[0].away}` })} · {pct(scores[0].percent)}</span>}
+      </div>
+      <dl className="result-boxes">
+        {([['home', f.match.homeTeam], ['draw', t('outcome.draw')], ['away', f.match.awayTeam]] as const).map(([key, name]) => (
+          <div key={key} className={fav === key ? 'is-fav' : undefined}><dt title={name}>{name}</dt><dd>{pct(values[key])}</dd></div>
+        ))}
+      </dl>
+      {rest.length > 0 && (
+        <p className="result-scores" title={t('outcome.likelyHint')}>
+          {t('outcome.otherScores')}: {rest.map(s => <span key={`${s.home}-${s.away}`} className="likely-score"><strong>{s.home}-{s.away}</strong>{pct(s.percent)}</span>)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Outcomes({ f }: { f: ForecastResult }) {
   const { t, locale } = useI18n()
   const o: OutcomeProbabilities = f.outcomes
   const xg = expectedGoals(f.stats)
   const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
   return (
     <section className="outcomes" data-section="outcomes">
+      <h3 className="section-title">{t('nav.outcomes')}</h3>
       {/* Zaman sırasıyla: önce ilk yarı, sonra maç sonucu */}
-      {o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null && (
-        <ResultBar title={t('outcome.firstHalf')} prefix={t('outcome.firstHalfShort')} home={o.firstHalfHome} draw={o.firstHalfDraw} away={o.firstHalfAway} />
-      )}
-      <ResultBar title={t('outcome.fullTime')} prefix={t('outcome.fullTimeShort')} home={o.home} draw={o.draw} away={o.away} />
-      {/* Muhtemel skor: zaman sırasıyla önce ilk yarı, sonra maç sonu */}
-      {(o.likelyScores?.length || xg) && (
-        <div className="likely-block">
-          <p className="result-title">{t('outcome.likely')}</p>
-          {!!o.likelyFirstHalfScores?.length && <LikelyScores title={t('outcome.firstHalf')} scores={o.likelyFirstHalfScores} />}
-          {!!o.likelyScores?.length && <LikelyScores title={t('outcome.fullTime')} scores={o.likelyScores} />}
-          {xg && (
-            <p className="likely" title={t('outcome.xgHint')}>
-              <span className="likely-key">{t('outcome.xg')}</span>
-              <span>{f.match.homeTeam} <strong>{num(xg.home)}</strong> – <strong>{num(xg.away)}</strong> {f.match.awayTeam}</span>
-            </p>
-          )}
-        </div>
-      )}
-      <p className="btts">
-        {t('outcome.btts')} <YesNo yes={o.bttsYes} yesLabel={t('outcome.yes')} noLabel={t('outcome.no')} />
-      </p>
-      {o.penaltyYes != null && (
+      <div className="result-cards">
+        {o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null && (
+          <ResultCard title={t('outcome.firstHalf')} f={f} values={{ home: o.firstHalfHome, draw: o.firstHalfDraw, away: o.firstHalfAway }} scores={o.likelyFirstHalfScores} />
+        )}
+        <ResultCard title={t('outcome.fullTime')} f={f} values={o} scores={o.likelyScores} />
+      </div>
+      <div className="outcome-facts">
+        {xg && (
+          <p className="btts" title={t('outcome.xgHint')}>
+            {t('outcome.xg')}: {f.match.homeTeam} <strong>{num(xg.home)}</strong> – <strong>{num(xg.away)}</strong> {f.match.awayTeam}
+          </p>
+        )}
         <p className="btts">
-          {t('outcome.penalty')} <YesNo yes={o.penaltyYes} yesLabel={t('outcome.penaltyYes')} noLabel={t('outcome.penaltyNo')} />
+          {t('outcome.btts')} <YesNo yes={o.bttsYes} yesLabel={t('outcome.yes')} noLabel={t('outcome.no')} />
         </p>
-      )}
+        {o.penaltyYes != null && (
+          <p className="btts">
+            {t('outcome.penalty')} <YesNo yes={o.penaltyYes} yesLabel={t('outcome.penaltyYes')} noLabel={t('outcome.penaltyNo')} />
+          </p>
+        )}
+      </div>
     </section>
   )
 }
@@ -867,57 +892,50 @@ function Highlight({ f }: { f: ForecastResult }) {
 }
 
 /*
- * En olası tahminler: uzun listede ilk 3 görünür, kalanı "Tümünü göster" ile açılır (maç değişince yeniden kapanır).
+ * En olası tahminler: gol ve diğerleri olarak gruplanmış kartlar (Home.pickGroups).
  * Piyasa verisi varsa (misafir dışında herkes) her tahminin altında piyasa oranı / olasılığı ve modelle farkı (pickMarket).
  */
 function Picks({ f }: { f: ForecastResult }) {
   const { t, loc, pct, locale } = useI18n()
-  const [all, setAll] = useState(false)
-  const collapsible = picksCollapsible(f.predictions.length)
-  const shown = collapsible && !all ? f.predictions.slice(0, PICKS_COLLAPSED) : f.predictions
   const odd = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const anyMarket = f.predictions.some(p => pickMarket(p, f.market))
+
   return (
     <>
       <h3 className="section-title" data-section="picks">{t('forecast.top', { n: f.predictions.length })}</h3>
-      <ol className="picks">
-        {shown.map(p => {
-          const m = pickMarket(p, f.market)
-          return (
-            <li key={`${p.market}-${p.selection}`} className="pick">
-              <span className="pick-rank">{p.rank}</span>
-              <div className="pick-body">
-                <div className="pick-line">
-                  <h3 className="pick-label">{loc(p.label)}</h3>
-                </div>
-                <div className="meter" role="img" aria-label={t('forecast.probabilityAria', { p: pct(p.confidence) })}>
-                  <span className="meter-fill" style={{ width: `${p.confidence}%` }} />
-                </div>
-                <p className="meter-legend">
-                  <span>{t('forecast.probability', { p: pct(p.confidence) })}</span>
-                </p>
-                {m && (
-                  <p className="pick-market">
-                    {m.odd != null
-                      ? <>{t('market.pickOddLabel')} <strong>{odd(m.odd)}</strong> · {t('market.pickProb', { p: pct(m.market) })}</>
-                      : t('market.pickProbOnly', { p: pct(m.market) })}
-                    <span className={`pick-market-tag${Math.abs(m.diff) < MARKET_AGREEMENT ? '' : m.diff > 0 ? ' is-up' : ' is-down'}`}>
-                      {Math.abs(m.diff) < MARKET_AGREEMENT ? t('market.pickAgree') : t('market.pickDiff', { n: `${m.diff > 0 ? '+' : '−'}${Math.abs(m.diff)}` })}
-                    </span>
-                  </p>
-                )}
+      {pickGroups(f.predictions).map(g => (
+        <section key={g.key} className="pick-group">
+          <h4>{t(`picks.${g.key}`)}</h4>
+          <ul className="pick-cards">
+            {g.items.map(p => {
+              const m = pickMarket(p, f.market)
 
-                {loc(p.reasoning) && <p className="pick-reason">{loc(p.reasoning)}</p>}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-      {collapsible && (
-        <button type="button" className="link-btn picks-toggle" aria-expanded={all} onClick={() => setAll(v => !v)}>
-          {all ? t('forecast.showLess') : t('forecast.showAll', { n: f.predictions.length })}
-        </button>
-      )}
+              return (
+                <li key={`${p.market}-${p.selection}`} className="pick-card">
+                  <div className="pick-card-head">
+                    <h5>{loc(p.label)}</h5>
+                    <strong>{pct(p.confidence)}</strong>
+                  </div>
+                  <div className="meter" role="img" aria-label={t('forecast.probabilityAria', { p: pct(p.confidence) })}>
+                    <span className="meter-fill" style={{ width: `${p.confidence}%` }} />
+                  </div>
+                  {loc(p.reasoning) && <p className="pick-reason">{loc(p.reasoning)}</p>}
+                  {m && (
+                    <p className="pick-market">
+                      {m.odd != null
+                        ? <>{t('market.pickOddLabel')} <strong>{odd(m.odd)}</strong> · {t('market.pickProb', { p: pct(m.market) })}</>
+                        : t('market.pickProbOnly', { p: pct(m.market) })}
+                      <span className={`pick-market-tag${Math.abs(m.diff) < MARKET_AGREEMENT ? '' : m.diff > 0 ? ' is-up' : ' is-down'}`}>
+                        {Math.abs(m.diff) < MARKET_AGREEMENT ? t('market.pickAgree') : t('market.pickDiff', { n: `${m.diff > 0 ? '+' : '−'}${Math.abs(m.diff)}` })}
+                      </span>
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
       {anyMarket && f.market && <p className="stats-note">{t('market.pickNote', { n: f.market.bookmakers })}</p>}
     </>
   )

@@ -3,11 +3,34 @@
 Yeni yazılan ve değiştirilen koda uygulanır. Dokunulmayan eski kod yalnızca bu kurallar için yeniden biçimlendirilmez.
 Biçim kuralları kökteki `.editorconfig` dosyasındadır; IDE'ler (Visual Studio, Rider, VS Code + EditorConfig eklentisi) okur.
 
+## Denetim betiği
+
+Yazım kurallarının hepsi tek betiktedir: `scripts/code-style.py` (Java, .NET, React, Angular, Python; belgeler ve yapılandırma da taranır).
+`check.sh` her çalıştığında çağırır.
+
+| Kural (`--rule`) | Zorunlu | Yalnızca uyarı |
+|---|---|---|
+| `questions` | hepsi | |
+| `layout` | Java, .NET, Python | React, Angular |
+| `comments` | .NET, React, Angular, Python | Java |
+| `arrow` | | hepsi |
+| `naming` | | hepsi |
+
+- Uyarı olan kurallarda eski kod henüz çevrilmemiştir; betik sayısını yazar ama hata vermez.
+- `--apply` tek başına yalnızca zorunlu kuralları düzeltir. Uyarı olan bir kuralı uygulamak için adı yazılmalıdır: `--rule arrow --apply`.
+- `--lang java|net|react|angular|python|other` ve yol vererek daraltılır; `--diff` dosyaya dokunmadan gösterir, `--list` uyarı olan dosyaları listeler.
+- Bir dilin eski kodu çevrilince betikteki `ENFORCED` tablosuna eklenir.
+
 ## Yorumlar ve dokümantasyon
 
 **Soru işareti:** arayüz metinlerinde ve yorumlarda soru işaretinden önce boşluk bırakılır ("Juventus neden favori ?",
 "Devam edilsin mi ?"); TR ve EN metinlerde, kodda, .md / .json / .properties dosyalarında aynı. Kodun kendisi (`?.`, `??`,
-`a ? b : c`, `string?`) bu kurala girmez. Denetim: `python3 scripts/question-spacing.py` (check.sh içinde), düzeltme: `--apply`.
+`a ? b : c`, `string?`) bu kurala girmez. Denetim: `code-style.py --rule questions`.
+
+**Ok işareti:** ok karakteri (U+2192) kullanılmaz, `=>` yazılır ("tabii spor" => "Tabii Spor"); yorum, belge, log ve arayüz
+metinlerinde aynı. C# XML yorumunda (`///`) ve HTML metninde `=&gt;`, React JSX metninde `{'=>'}` yazılır. Kural yeni ve değiştirilen
+satırlara uygulanır; eski satırlar topluca çevrilmedi. Denetim: `code-style.py --rule arrow` (yalnızca uyarır), önizleme: `--diff`,
+düzeltme: `--rule arrow --apply` (istenirse yalnızca verilen yollar).
 
 **`<summary>`**
 - Bir cümle hiçbir zaman iki satıra bölünmez; her tamamlanmış cümle kendi `///` satırındadır.
@@ -50,8 +73,8 @@ alt satıra geçmez. Satır uzunluğu için cümle bölünmez; madde (`- `) ve y
  */
 ```
 
-Denetim: `python3 scripts/comment-layout.py` (check.sh içinde), düzeltme: `--apply`. `<summary>` / `<remarks>` etiketlerini
-kendi satırına ayırır, devam satırlarını üst satıra ekler; yalnızca yorum satırlarına dokunur. Kapsam: backend `.cs`,
+Denetim: `code-style.py --rule comments`. `<summary>` / `<remarks>` etiketlerini
+kendi satırına ayırır, devam satırlarını üst satıra ekler; yalnızca yorum satırlarına dokunur. Kapsam: backend `.cs`, backendv2 `.java`,
 frontend ve frontend-angular `src` altındaki `.ts`, `.tsx`, `.css`. Üst satır nokta, soru, ünlem ya da iki noktayla bitiyorsa
 ya da alt satır madde, etiket, kod (`x = 1;`, `foo(bar)`, `return x;`) veya hizalanmış tablo satırıysa birleştirmez. Üst satır
 virgül ya da noktalı virgülle bitip alt satır küçük harfle başlıyorsa aynı cümledir, birleştirilir:
@@ -68,7 +91,7 @@ satır, üst satır cümlenin ortasında bittiyse devam sayılır ("... yalnızc
 **İlk harf büyük:** yorumun ilk karakteri harfse büyük harftir (Türkçe kuralıyla `i` → `İ`, `ı` → `I`); tam satır yorumlarda,
 `/* */` bloklarında, madde başından (`- `) sonra ve satır sonundaki yorumlarda (`return null; // Bilinmeyen harf`) aynı.
 Backend, frontend ve `scripts` / `.githooks` (`#` yorumları) için geçerlidir. Yorum bir kod adıyla başlıyorsa olduğu gibi kalır
-(`// cancellationToken iletilir`, `// onSwipe true dönerse`, `// null: bilinmiyor`); `comment-layout.py` ilk kelime aynı dosyanın
+(`// cancellationToken iletilir`, `// onSwipe true dönerse`, `// null: bilinmiyor`); `code-style.py` ilk kelime aynı dosyanın
 kodunda geçiyorsa, büyük harf / rakam / işaret içeriyorsa ya da sık kod kelimesiyse (`npm`, `dotnet`, `img`…) dokunmaz.
 
 ```csharp
@@ -99,7 +122,7 @@ public sealed class GeminiAbsenceResearcher(...)
 - Dosya kapsamlı namespace: `namespace MatchForecast.Api.Services.Forecast;`
 - `using`: `System` önce, alfabetik; gereksiz `using` bırakılmaz.
 - Süslü parantez yeni satırda (Allman); tek satırlık `if` gövdesinde süslü parantez zorunlu değil.
-- **if / else / return yazımı** (`scripts/csharp-layout.py` denetler, `--apply` mevcut kodu düzeltir; `check.sh` çalıştırır):
+- **if / else / return yazımı** (`code-style.py --rule layout`; .NET, Java ve Python'da zorunlu, TypeScript'te uyarı):
   - `if`, `else if` ve `else` gövdesi kendi satırındadır: `if (x) return;` yazılmaz.
   - `if` / `else` zinciri bittikten sonra aynı girintide başka bir deyim geliyorsa araya bir boş satır konur.
   - `return`'den önce aynı girintide başka bir deyim varsa araya bir boş satır konur (bloğun ilk satırıysa, öncesinde yorum
@@ -126,8 +149,8 @@ public sealed class GeminiAbsenceResearcher(...)
   (`ct`, `token`, `cancel` değil; yalnızca `BackgroundService.ExecuteAsync`'in `stoppingToken`'ı ve kullanılmayan `_`
   kalır), `CancellationTokenSource` `cancellationTokenSource` (`cts` değil), saat dilimi `timeZone` (`tz` değil). XML
   belgesindeki `<param name="...">` / `<paramref name="..." />` de aynı adla yazılır. Denetim:
-  `python3 scripts/csharp-naming.py` (check.sh içinde), mevcut kodu düzeltmek: `--apply`; yorum içinde kalan kısaltmalar
-  ("tz'ye göre") elle düzeltilsin diye listelenir.
+  `code-style.py --rule naming` (yalnızca uyarır), .NET kodunu düzeltmek: `--rule naming --apply`; diğer dillerdeki tanımlar ve yorum içinde kalan
+  kısaltmalar ("tz'ye göre") elle düzeltilsin diye listelenir.
 
   ```csharp
   // Yanlış

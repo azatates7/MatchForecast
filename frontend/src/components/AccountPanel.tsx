@@ -8,7 +8,8 @@ import { useI18n } from '../i18n/useI18n'
  * Şifre: şifresi olan hesapta mevcut şifre sorulur; yalnızca Google ile giren hesap "Şifre belirle" görür. Başarıda diğer oturumlar kapanır, bu oturum yeni token ile sürer.
  * Silme iki adımlı: "Hesabımı sil" onay kutusunu açar, "Evet, hesabımı sil" API'yi çağırır (yumuşak silme; favoriler ve tercihler silinir, aynı e-postayla kayıt yepyeni hesap açar). Başarıda onDeleted oturumu kapatır.
  * Üstte profil kartı: avatar, ad, e-posta ve giriş yöntemi etiketleri (şifresi yoksa "Google ile giriş" + "Şifre belirlenmedi").
- * Başlığın solundaki ok maç listesine döner (onBack). Web'de bilgi kartı ile şifre kartı yan yana durur; şifre alanlarında Göster / Gizle bağlantısı vardır.
+ * Başlığın solundaki ok maç listesine döner (onBack). Şifre alanlarında Göster / Gizle bağlantısı vardır.
+ * Web'de bilgi ve silme kartı solda alt alta, şifre kartı sağda durur. Mobilde şifre ve silme kartları kapalı gelir; başlık satırına basınca açılır (account-fold).
  * Angular karşılığı: frontend-angular/src/app/components/account-panel.ts
  */
 export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse; onDeleted: () => void; onBack: () => void }) {
@@ -19,6 +20,9 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
   const [showPw, setShowPw] = useState(false)
   // Avatar: görünen adın (yoksa kullanıcı adının) ilk iki sözcüğünün baş harfleri
   const initials = (me.displayName || me.userName).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
+  // Mobilde kapalı gelen kartlar (web'de hep açık, düğme görünmez)
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false })
   const date = (value: string | null | undefined) =>
@@ -81,8 +85,13 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
         <dd>{date(me.createdAt)}</dd>
       </dl>
 
-      <form className="account-password" aria-labelledby="account-password-title" onSubmit={e => void savePassword(e)}>
-        <h3 id="account-password-title">{t(hasPassword ? 'account.password.title' : 'account.password.set')}</h3>
+      <form className={`account-password account-fold${passwordOpen ? ' is-open' : ''}`} aria-labelledby="account-password-title" onSubmit={e => void savePassword(e)}>
+        <div className="account-fold-head">
+          <h3 id="account-password-title">{t(hasPassword ? 'account.password.title' : 'account.password.set')}</h3>
+          <button type="button" className="account-fold-btn" aria-describedby="account-password-title" aria-expanded={passwordOpen} onClick={() => setPasswordOpen(v => !v)}>
+            {t(passwordOpen ? 'account.fold.close' : 'account.fold.open')}
+          </button>
+        </div>
         {!hasPassword && <p className="admin-hint">{t('account.password.setHint')}</p>}
         {/* Parola yöneticileri hangi hesabın şifresi olduğunu bilsin (görünmez kullanıcı adı alanı). */}
         <input type="text" autoComplete="username" value={me.userName} readOnly hidden />
@@ -118,10 +127,14 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
           {t(pwState.busy ? 'account.password.busy' : 'account.password.save')}
         </button>
       </form>
-      </div>
 
-      <section className="account-danger" aria-labelledby="account-delete-title">
-        <h3 id="account-delete-title">{t('account.delete.title')}</h3>
+      <section className={`account-danger account-fold${deleteOpen ? ' is-open' : ''}`} aria-labelledby="account-delete-title">
+        <div className="account-fold-head">
+          <h3 id="account-delete-title">{t('account.delete.title')}</h3>
+          <button type="button" className="account-fold-btn" aria-describedby="account-delete-title" aria-expanded={deleteOpen} onClick={() => setDeleteOpen(v => !v)}>
+            {t(deleteOpen ? 'account.fold.close' : 'account.fold.open')}
+          </button>
+        </div>
         <p className="admin-hint">{t('account.delete.text')}</p>
         {!confirming ? (
           <button type="button" className="cache-btn danger-btn" onClick={() => { setConfirming(true); setState({ busy: false }) }}>
@@ -142,6 +155,7 @@ export default function AccountPanel({ me, onDeleted, onBack }: { me: MeResponse
         )}
         {state.error && <p className="note-error" role="alert">{state.error}</p>}
       </section>
+      </div>
     </main>
   )
 }

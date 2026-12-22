@@ -7,6 +7,7 @@ using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Seed;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,24 @@ public class FeaturedImportanceTests
 {
     private static MatchSummary Match(string league, string country) =>
         new(1, DateTimeOffset.Now, league, country, "Home", "Away", "NS");
+
+    // Özet: listenin ilk tahmini ve en olası skor; tahmin ya da skor yoksa null (eski kayıt).
+    [Fact]
+    public void Outcome_CarriesTopPickAndLikelyScore()
+    {
+        var label = new LocalizedText("2,5 gol üstü", "Over 2.5 goals");
+        var forecast = new ForecastResult(Match("Serie A", "Italy"), LocalizedText.Empty,
+            new OutcomeProbabilities(50, 28, 22, 55, null, null, null) { LikelyScores = [new ScoreChance(2, 1, 11), new ScoreChance(1, 1, 10)] },
+            [], [new Prediction(1, label, "Goals Over/Under", "Over 2.5", 72, LocalizedText.Empty)], DateTimeOffset.Now);
+
+        var outcome = FeaturedImportance.Outcome(7, forecast);
+        var empty = FeaturedImportance.Outcome(7, forecast with { Predictions = [], Outcomes = forecast.Outcomes with { LikelyScores = null } });
+
+        Assert.Equal(new FeaturedPick(label, 72), outcome.TopPick);
+        Assert.Equal("2-1", outcome.LikelyScore);
+        Assert.Null(empty.TopPick);
+        Assert.Null(empty.LikelyScore);
+    }
 
     [Fact]
     public void GlobalInterest_DecidesOrder_RegardlessOfLeague()

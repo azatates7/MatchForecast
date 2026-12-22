@@ -340,7 +340,7 @@ public sealed partial class AuthService(
 
         // Kod e-postası beklenerek gönderilir: gönderilemezse kullanıcı hemen hata görür (kodsuz bekleyip süresini doldurmaz).
         var name = WebUtility.HtmlEncode(displayName ?? userName);
-        var subject = Lang.T($"Maç Analiz doğrulama kodu: {code}", $"Match Forecast verification code: {code}", $"Match Forecast Bestätigungscode: {code}");
+        var subject = Lang.T($"Maç Analiz doğrulama kodu: {code}", $"Match Forecast verification code: {code}", $"Spielanalyse Bestätigungscode: {code}");
         var body = Lang.T(
             $"""
                 <p>Merhaba {name},</p>
@@ -356,7 +356,7 @@ public sealed partial class AuthService(
                 """,
             $"""
                 <p>Hallo {name},</p>
-                <p>dein Match Forecast Bestätigungscode lautet:</p>
+                <p>dein Spielanalyse-Bestätigungscode lautet:</p>
                 <p style="font-size:24px;font-weight:700;letter-spacing:4px">{code}</p>
                 <p>Der Code ist {minutes} Minuten gültig. Wenn du dich nicht registrieren wolltest, kannst du diese E-Mail ignorieren; es wird kein Konto erstellt.</p>
                 """);
@@ -479,7 +479,7 @@ public sealed partial class AuthService(
             ? Lang.T("Google hesabınla giriş yapabilirsin.", "You can sign in with your Google account.", "Du kannst dich mit deinem Google-Konto anmelden.")
             : Lang.T($"Kullanıcı adın <b>{userName}</b> ya da e-posta adresinle giriş yapabilirsin.", $"You can sign in with your user name <b>{userName}</b> or your e-mail address.",
                 $"Du kannst dich mit deinem Benutzernamen <b>{userName}</b> oder deiner E-Mail-Adresse anmelden.");
-        var subject = Lang.T("Maç Analiz'e hoş geldin", "Welcome to Match Forecast", "Willkommen bei Match Forecast");
+        var subject = Lang.T("Maç Analiz'e hoş geldin", "Welcome to Match Forecast", "Willkommen bei Spielanalyse");
         var body = Lang.T(
             $"""
                 <p>Merhaba {name},</p>
@@ -501,10 +501,10 @@ public sealed partial class AuthService(
                 """,
             $"""
                 <p>Hallo {name},</p>
-                <p>dein Match Forecast Konto wurde erfolgreich erstellt. Danke für deine Registrierung!</p>
+                <p>dein Spielanalyse-Konto wurde erfolgreich erstellt. Danke für deine Registrierung!</p>
                 <p>{signIn}</p>
                 <p>Jeden Tag findest du hier statistikbasierte Prognosen für die beliebten Spiele, Live-Ergebnisse, Tabellen und Spielerbewertungen.</p>
-                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Zu Match Forecast</a></p>
+                <p><a href="{site}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1e8a55;color:#fff;text-decoration:none;font-weight:700">Zu Spielanalyse</a></p>
                 <p>Adresse: <a href="{site}">{siteText}</a></p>
                 <p style="color:#777;font-size:12px">Prognosen sind Wahrscheinlichkeitsschätzungen; sie garantieren keine Ergebnisse und sind keine Wettempfehlung. Wenn du dieses Konto nicht erstellt hast, antworte bitte auf diese E-Mail.</p>
                 """);
@@ -702,7 +702,7 @@ public sealed partial class AuthService(
         var link = $"{o.PasswordResetUrl.TrimEnd('/')}/?resetToken={Uri.EscapeDataString(rawToken)}&lang={Lang.Code}";
         var name = WebUtility.HtmlEncode(user.DisplayName ?? user.UserName);
         var href = WebUtility.HtmlEncode(link);
-        var subject = Lang.T("Maç Analiz şifre sıfırlama", "Match Forecast password reset", "Match Forecast Passwort zurücksetzen");
+        var subject = Lang.T("Maç Analiz şifre sıfırlama", "Match Forecast password reset", "Spielanalyse Passwort zurücksetzen");
         var body = Lang.T(
             $"""
                 <p>Merhaba {name},</p>
@@ -718,7 +718,7 @@ public sealed partial class AuthService(
                 """,
             $"""
                 <p>Hallo {name},</p>
-                <p>klicke auf den folgenden Link, um dein Match Forecast Passwort zurückzusetzen. Der Link ist {o.PasswordResetTokenMinutes} Minuten gültig und nur einmal verwendbar.</p>
+                <p>klicke auf den folgenden Link, um dein Spielanalyse-Passwort zurückzusetzen. Der Link ist {o.PasswordResetTokenMinutes} Minuten gültig und nur einmal verwendbar.</p>
                 <p><a href="{href}">Passwort zurücksetzen</a></p>
                 <p>Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren; dein Passwort bleibt unverändert.</p>
                 """);

@@ -1242,10 +1242,6 @@ export function squadShare(home: TeamContext | undefined, away: TeamContext | un
   return { homeShare: (h / (h + a)) * 100, richer, diff: Math.round((big / small - 1) * 100) }
 }
 
-/** Tahmin listesi kısaltılınca görünen tahmin sayısı; liste en az bundan 2 fazlaysa kısaltılır (tek tahmin gizlenmesin). */
-export const PICKS_COLLAPSED = 3
-export const picksCollapsible = (count: number) => count >= PICKS_COLLAPSED + 2
-
 /*
  * Öne çıkan tahminin isabet rozeti (ana sayfa isabet özetinden, son 30 gün): tahminin pazarı özetteki pazarlardaysa o pazarın isabeti ("Benzer tahminlerde"), değilse genel isabet. Özet yoksa ya da örnek azsa (oran null) rozet yok.
  */

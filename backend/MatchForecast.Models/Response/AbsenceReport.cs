@@ -50,8 +50,11 @@ public sealed record AbsenceReport(
 /// <param name="Position">Kadrodaki mevki: "Goalkeeper" | "Defender" | "Midfielder" | "Attacker"; bilinmiyorsa null.</param>
 /// <param name="Number">Forma numarası; bilinmiyorsa null.</param>
 /// <param name="Photo">Oyuncu fotoğrafının adresi (API-Football media); eşleşmediyse null, ekranda baş harfler gösterilir.</param>
+/// <param name="ContributionShare">Takımın bu sezonki gol + asistlerindeki payı (0-1); bilinmiyorsa null.</param>
+/// <param name="MinutesShare">Takımda en çok oynayan oyuncuya göre süre payı (0-1); bilinmiyorsa null.</param>
 public sealed record TeamAbsence(string Team, string Player, string Status, LocalizedText Reason,
-    int? PlayerId = null, string? Position = null, int? Number = null, string? Photo = null)
+    int? PlayerId = null, string? Position = null, int? Number = null, string? Photo = null,
+    double? ContributionShare = null, double? MinutesShare = null)
 {
     public const string Suspended = "Suspended";
     public const string NotInSquad = "NotInSquad";

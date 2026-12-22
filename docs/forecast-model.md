@@ -10,7 +10,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
    (maç başı kart/penaltı, VAR/AVAR; orta hakemin adı API-Football biliyorsa ondan) ve yedek olarak son 5 maçı ve son resmi
    maç tarihini (dinlenme günü) bulur. Sıra ve iç saha / deplasman gol ortalamaları aramadan istenmez (puan durumundan
-   gelir); xG ve PPDA kaldırıldı. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
+   gelir); Gemini'den xG ve PPDA istenmez. VAR/AVAR bu aramada bulunamazsa ayrıca aranmaz; maç öncesi yenileme aramayı
    tekrarlamaz. Maç günü değilse liste "ön bilgi" olarak gösterilir ve maç günü yenilenir
    (`PreliminaryDaysAhead`, `PreliminaryCacheHours`). Ekranda "Maç bağlamı" kartı ve hakem kartı olarak görünür.
    Aramadan önce iki takımın kadrosu API-Football `/players/squads` ile alınır (Redis `squad:v1:{teamId}`, 7 gün; boş kadro
@@ -30,14 +30,13 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
    1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
    `GET /api/matches/{id}/coaches` ile de okur (bitmiş / tahmini olmayan maçlar; maça 90 dk kala resmi 11'e bakılır).
-3. **Veriye dayalı gol beklentisi (`GoalBaseline`, `Forecast:GoalBaseline`):** puan durumundaki iç saha / deplasman
-   gol ortalamalarından ev ve deplasman λ'sı hesaplanır (lig ortalaması × hücum oranı × rakibin savunma oranı; az maçlı
-   takımın oranı `GoalBaselineShrinkMatches` ile lig ortalamasına çekilir). Değer prompt'a başlangıç noktası olarak girer;
-   modelin gol beklentisi bundan en fazla `GoalBaselineMaxDeviation` (%20) sapabilir, ilk yarı aynı oranda ölçeklenir.
-   Puan durumu yoksa (kupa) ya da ligde `GoalBaselineMinLeagueMatches` (20) iç saha maçı yoksa yalnızca model çalışır.
+3. **Veriye dayalı beklenti (`GoalBaseline`, `Forecast:GoalBaseline`):** ayrıntılar ve ölçümler "Sezon verisinden beklenti"
+   bölümünde. Değer prompt'a başlangıç noktası olarak girer; modelin gol beklentisi bundan en fazla `GoalBaselineMaxDeviation`
+   (%20; kupada `GoalBaselineCupMaxDeviation`, %30), korner / sarı kart / ilk yarı golü en fazla `StatsMaxDeviation` (%25) sapabilir.
+   Sezon verisi alınamazsa puan durumundaki iç saha / deplasman ortalamaları kullanılır; o da yoksa yalnızca model çalışır.
 4. **Prompt:** `ForecastPrompt` modelden yalnızca beklenen değerleri (λ) JSON olarak ister: `homeGoals`, `awayGoals`,
    `firstHalfGoals`, `corners`, `yellowCards`, `redCards`, `penalties` (Türkçe ve İngilizce gerekçeler aynı çağrıda).
-   Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi) prompt'a eklenir.
+   Araştırma sonuçları ve kurallar (hakem, form, dinlenme, ön bilgi, eksiklerin gol ve süre payı, ek bilgiler) prompt'a eklenir.
 5. **Olasılıklar:** `ProjectionBuilder` değerleri doğrular/sınırlar (`Forecast:Max*`) ve dağılımları kurar:
    - toplam, ilk yarı ve ikinci yarı gol → Dixon-Coles skor tablosu (`Forecast:DixonColesRho`, varsayılan −0,10);
      **ikinci yarı = toplam − ilk yarı** (modelden ayrıca istenmez)
@@ -51,9 +50,11 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    saklanır, kalibrasyon bununla öğrenir. Grup bazında ayrı alt sınır: `GroupMinProbability` (ör. `{ "MatchWinner": 60 }`).
    Korner, kırmızı kart ve penaltı listeye girmez ("Yok/Olmaz" çoğu maçta %70+ çıkar); tabloda ve sonuç bölümünde
    ("Maçta penaltı: Olur / Olmaz") gösterilir.
-7. **Piyasa karşılaştırması** (deneme, yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
+7. **Piyasa** (tablo yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
    şirketlerinin oranları alınır, marj çıkarılıp ortalanır; 1X2, 2,5 üst ve KG için model / piyasa / harman
-   (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tahmin listesini değiştirmez; sonuç `result_json`'a kaydedilir.
+   (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tablo harmanlanmamış modeli gösterir; sonuç `result_json`'a kaydedilir.
+   Maç sonu tahminine piyasa `Forecast:ResultMarketWeight` (0,2) ağırlıkla katılır (`MarketBlender.BlendGoals`): oranları en iyi
+   açıklayan gol beklentisi bulunur ve modelinkiyle karıştırılır; 1/X/2, alt / üst, KG ve muhtemel skorlar aynı beklentiden çıkar.
    Oran 1 saat önbellekte tutulur.
 
 **Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `forecast:v6:{id}`, `odds:v1:{id}`,
@@ -177,7 +178,7 @@ kendi sonucu da girer, ileri tarihli maçta öncesindeki 5 maç; sonradan oynana
 bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumada yeniden hesaplanır (önbellekteki form ezilir).
 Gemini'nin formu yalnızca API verisi yoksa kalır. **Lig sırası ve iç saha / deplasman ortalamaları** API-Football puan
 durumundan (`StandingsForm`; satırlardaki `home` / `away` bölümü, `standings:v2`, 15 dk): ev sahibi için iç saha, deplasman
-takımı için deplasman maçları; tablo yoksa (kupa) boş. xG ve PPDA kaldırıldı. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
+takımı için deplasman maçları; tablo yoksa (kupa) boş. PPDA kaldırıldı; son 5 maçın xG'si API-Football'dan (`RecentXg`). Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
 
 **Saha formu (`VenueForm`):** iç sahada / deplasmanda son 5 **lig** maçı; kupa, Avrupa ve milli maçlar sayılmaz
 (`ApiFootballOddsProvider.IsLeagueRound`, `league.round`). Ekranda "İç sahada son 4 lig maçında ..." yazar. Seriler tüm resmi
@@ -262,6 +263,32 @@ topic'ine taşınır; DLQ yönetim panelindeki "Kafka DLQ" sekmesinden görülü
 
 **API-Football kotası:** her yanıttaki `x-ratelimit-requests-*` başlıkları okunur, kalan kota "AI kullanımı" sekmesinde
 gösterilir; kalan kota `OddsProvider:QuotaWarnPercent` (%20) altına inince ve kota bitince günde bir e-posta gider.
+
+## Sezon verisinden beklenti (`SeasonRatings`)
+
+Ligin bu ve önceki sezon bitmiş maçlarından hesaplanır (`Forecast:SeasonRatings`; false ise yalnızca puan durumu):
+
+- **Son maç ağırlığı:** maçın ağırlığı `GoalBaselineHalfLifeDays` (240) günde yarıya iner.
+- **xG:** her maçta golün yerine %40 gol + %60 xG (`GoalBaselineXgWeight`).
+- **Rakip gücü:** aynı maçlardan Elo; beklentinin %30'u Elo'dan (`GoalBaselineEloWeight`).
+- **Kupa ve Avrupa:** takımların kendi ligindeki Elo'su + lig farkı (`LeagueStrength`: 9 üst lig, 7 ikinci lig). Lig listede yoksa hesaplanmaz.
+- **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir.
+- **Eksik oyuncu (`AbsenceImpact`):** kesin eksiklerin gol + asist payının `AbsenceWeight` (0,2) kadarı takımın beklentisinden düşer.
+- **Ek bilgiler (`MatchNotes`):** yeni teknik direktör (45 gün), 14 günde 4+ maç, 300 km üstü yol, penaltıcı. Yalnızca prompt'a girer; etkileri geçmiş maçlarda güvenle ölçülemedi.
+
+API-Football isteği: maç istatistikleri 20'şerli alınıp `season-stats:v1` kaydında saklanır; lig başına ilk seferde en çok ~40 istek, sonra yalnızca yeni maçlar.
+
+**Ölçüm (22 Aralık 2026).** Ayarlar 2025-26 ile seçildi, 2026-27 ile doğrulandı. AI katkısı olmadan yalnızca başlangıç değeri ölçüldü
+(Premier League, Süper Lig, La Liga, Serie A, Bundesliga; sapma = 1/X/2 log-loss, düşük iyidir; xG yalnızca ilk iki ligde vardı):
+
+| Sezon | Maç | Sapma, eski => yeni | Favorinin kazanma oranı, eski => yeni |
+|---|---|---|---|
+| 2025-26 | 1.649 | 1,036 => 1,000 | %49,0 => %51,7 |
+| 2026-27 | 658 | 1,007 => 0,974 | %50,8 => %53,6 |
+
+- Sarı kart hatası küçük ölçüde azaldı, kornerde anlamlı kazanç yok (takım farkı zayıf).
+- Lig farkları 308 UEFA maçından çıkarıldı ve aynı maçlarda ölçüldü (1,030 => 0,946); ayrı bir sezonla doğrulanmadı.
+- Piyasa ağırlığı (0,2) ölçülmedi: API-Football eski oranları vermiyor. Admin isabet raporundaki sürüm ayrımından (`v3`) izlenir.
 
 ## Canlı puan durumu ve İY piyasa harmanı
 

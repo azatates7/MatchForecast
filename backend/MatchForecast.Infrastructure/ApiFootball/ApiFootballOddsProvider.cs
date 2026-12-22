@@ -64,6 +64,10 @@ public sealed class ApiFootballOddsProvider(
     // fixtures?ids= tek istekte en çok bu kadar maç alır.
     private const int MaxFixtureIds = 20;
 
+    // Maç istatistikleri bu süreden sonra hâlâ yoksa sağlayıcı o maçta vermiyor sayılır.
+    private static readonly TimeSpan StatsSettleTime = TimeSpan.FromDays(3);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> SeasonStatsLocks = new();
+
     public async Task<IReadOnlyList<MatchSummary>> GetMatchesAsync(DateOnly date, CancellationToken cancellationToken)
     {
         var key = CacheKeys.Fixtures(date);
@@ -71,11 +75,7 @@ public sealed class ApiFootballOddsProvider(
         if (cached is not null)
             return cached;
 
-        var timeZone = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?date={date:yyyy-MM-dd}&timezone={timeZone}", cancellationToken);
-        var list = doc.RootElement.GetProperty("response")
-            .EnumerateArray()
-            .Select(ParseFixture)
+        var list = (await GetDayFixturesAsync(date, cancellationToken))
             .Where(m => !MatchStatus.IsFinished(m.Status))
             .Where(m => !MatchStatus.IsStaleNotStarted(m.Status, m.Kickoff, _clock.GetLocalNow()))
             .OrderBy(m => m.Kickoff)
@@ -86,6 +86,14 @@ public sealed class ApiFootballOddsProvider(
         await cache.SetAsync(key, list, list.Count == 0 ? CacheTtl : list.Min(m => MatchCacheTtl(m, now)));
 
         return list;
+    }
+
+    public async Task<IReadOnlyList<MatchSummary>> GetDayFixturesAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures?date={date:yyyy-MM-dd}&timezone={timeZone}", cancellationToken);
+
+        return doc.RootElement.GetProperty("response").EnumerateArray().Select(ParseFixture).ToList();
     }
 
     public async Task<IReadOnlyList<MatchSummary>> GetPopularMatchesAsync(DateOnly date, int count, CancellationToken cancellationToken)
@@ -445,10 +453,91 @@ public sealed class ApiFootballOddsProvider(
                 continue;
 
             result.Add(new RefereeFixture(id, kickoff, ParseReferee(fixture), OptionalInt(home, "id"), OptionalString(home, "name") ?? "",
-                OptionalInt(away, "id"), OptionalString(away, "name") ?? "", OptionalInt(goals, "home"), OptionalInt(goals, "away")));
+                OptionalInt(away, "id"), OptionalString(away, "name") ?? "", OptionalInt(goals, "home"), OptionalInt(goals, "away"),
+                HalfTime(item, "home"), HalfTime(item, "away")));
         }
 
         return result.OrderByDescending(f => f.Kickoff).ToList();
+    }
+
+    private static int? HalfTime(JsonElement item, string side) =>
+        item.TryGetProperty("score", out var score) && score.ValueKind == JsonValueKind.Object
+        && score.TryGetProperty("halftime", out var half) && half.ValueKind == JsonValueKind.Object ? OptionalInt(half, side) : null;
+
+    /*
+     * Ligin bitmiş maçlarının istatistikleri: sezon tek kayıtta saklanır, yalnızca kayıtta olmayan maçlar fixtures?ids= ile 20'şerli istenir.
+     * İstatistiği gelmeyen maç boş değerle saklanır (her seferinde yeniden istenmesin); yeni bitmiş maçta (StatsSettleTime) saklanmaz, sonra yeniden denenir.
+     * İstek yarıda kesilirse o ana kadar alınanlar saklanır ve döner. Aynı lig için aynı anda tek yükleme yapılır.
+     */
+    public async Task<IReadOnlyList<FixtureStats>> GetSeasonStatsAsync(int leagueId, int season, IReadOnlyList<RefereeFixture> fixtures,
+        CancellationToken cancellationToken)
+    {
+        var key = CacheKeys.SeasonStats(leagueId, season);
+        var gate = SeasonStatsLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            var stats = (await cache.GetAsync<List<FixtureStats>>(key) ?? []).ToDictionary(s => s.FixtureId);
+            var missing = fixtures.Where(f => !stats.ContainsKey(f.FixtureId)).DistinctBy(f => f.FixtureId).ToList();
+            if (missing.Count == 0)
+                return stats.Values.ToList();
+
+            var settled = _clock.GetUtcNow() - StatsSettleTime;
+            try
+            {
+                foreach (var chunk in missing.Chunk(MaxFixtureIds))
+                {
+                    using var doc = await GetAsync($"fixtures?ids={string.Join('-', chunk.Select(f => f.FixtureId))}", cancellationToken);
+                    var parsed = ParseFixtureStats(doc.RootElement).ToDictionary(s => s.FixtureId);
+                    foreach (var f in chunk)
+                    {
+                        if (parsed.TryGetValue(f.FixtureId, out var found))
+                            stats[f.FixtureId] = found;
+                        else if (f.Kickoff < settled)
+                            stats[f.FixtureId] = new FixtureStats(f.FixtureId);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Season statistics of league {LeagueId} ({Season}) are incomplete; continuing with {Count} matches.", leagueId, season, stats.Count);
+            }
+
+            await cache.SetAsync(key, stats.Values.ToList(), MatchXgCacheTtl);
+
+            return stats.Values.ToList();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// fixtures?ids= cevabındaki maçların xG, korner ve sarı kart sayıları.
+    /// </summary>
+    /// <param name="root">API cevabının kökü.</param>
+    /// <returns>İki takımının da istatistiği olan maçlar.</returns>
+    public static List<FixtureStats> ParseFixtureStats(JsonElement root)
+    {
+        var result = new List<FixtureStats>();
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return result;
+
+        foreach (var item in response.EnumerateArray())
+        {
+            if (!item.TryGetProperty("fixture", out var fixture) || OptionalInt(fixture, "id") is not { } id
+                || !item.TryGetProperty("statistics", out var statistics) || statistics.ValueKind != JsonValueKind.Array || statistics.GetArrayLength() < 2)
+                continue;
+
+            var (home, away) = (TeamStats(statistics[0]), TeamStats(statistics[1]));
+            // Kart görülmeyen takımda API 0 yerine null verir; korner varsa istatistik gelmiş demektir.
+            var hasStats = home.Corners is not null || away.Corners is not null;
+            result.Add(new FixtureStats(id, home.ExpectedGoals, away.ExpectedGoals, hasStats ? (home.Corners ?? 0) + (away.Corners ?? 0) : null,
+                hasStats ? (home.YellowCards ?? 0) + (away.YellowCards ?? 0) : null));
+        }
+
+        return result;
     }
 
     /*
@@ -654,7 +743,8 @@ public sealed class ApiFootballOddsProvider(
             var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
             if (res is not null)
                 result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp,
-                    VenueText(fixture, "city"), IsLeague: IsLeagueRound(OptionalString(l, "round"))));
+                    VenueText(fixture, "city"), IsLeague: IsLeagueRound(OptionalString(l, "round")), LeagueId: OptionalInt(l, "id"),
+                    Season: OptionalInt(l, "season")));
         }
 
         return result.OrderByDescending(m => m.Kickoff).ToList();
@@ -951,7 +1041,7 @@ public sealed class ApiFootballOddsProvider(
                 || !item.TryGetProperty("statistics", out var statistics) || statistics.ValueKind != JsonValueKind.Array)
                 continue;
 
-            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0;
+            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0, penalties = 0;
             double ratingSum = 0;
             var rated = 0;
             foreach (var s in statistics.EnumerateArray())
@@ -990,10 +1080,13 @@ public sealed class ApiFootballOddsProvider(
 
                 if (s.TryGetProperty("dribbles", out var dr) && dr.ValueKind == JsonValueKind.Object)
                     dribbles += OptionalInt(dr, "success") ?? 0;
+
+                if (s.TryGetProperty("penalty", out var pn) && pn.ValueKind == JsonValueKind.Object)
+                    penalties += OptionalInt(pn, "scored") ?? 0;
             }
             if (apps > 0)
                 yield return new PlayerSeasonStats(id, CoachName(name, OptionalString(p, "firstname")) ?? name.Trim(), apps, starts, minutes, goals, assists,
-                    rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles);
+                    rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles, penalties);
         }
     }
 

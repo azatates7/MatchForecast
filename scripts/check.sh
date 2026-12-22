@@ -11,10 +11,8 @@ step() { printf '\n\033[1;34m== %s\033[0m\n' "$1"; }
 
 step "Paylaşılan dosyalar (React <-> Angular)"
 bash scripts/check-shared.sh
-python3 scripts/question-spacing.py   # Soru işaretinden önce boşluk (yorumlar ve arayüz metinleri)
-python3 scripts/csharp-layout.py      # C# if / else / return satır düzeni (düzeltmek için --apply)
-python3 scripts/comment-layout.py     # Yorumlarda cümlenin devamı aynı satırda, <summary> kendi satırında, ilk harf büyük (--apply)
-#python3 scripts/csharp-naming.py      # Kısaltılmış ad yok: ct -> cancellationToken, tz -> timeZone (--apply)
+# Yazım kuralları (Java, .NET, React, Angular, Python): zorunlu olanlarda durur, eski kodu çevrilmemiş olanları yalnızca sayar (düzeltmek için --apply)
+python3 scripts/code-style.py
 
 step "nginx yapılandırması (nginx -t)"
 # Bozuk nginx.conf'ta web konteyneri hiç açılmaz ve site Cloudflare'de 502 verir. "api" adı compose ağında çözülür; burada

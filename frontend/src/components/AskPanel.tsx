@@ -5,7 +5,7 @@ import type { AskSource } from '../types'
 import { useI18n } from '../i18n/useI18n'
 
 /*
- * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda sağ altta) ve sağ altta açılan sohbet penceresi.
+ * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda alt menüdeki sekme) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
  * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, sayfa yenilenince silinir. Esc ile kapanır.
@@ -13,9 +13,8 @@ import { useI18n } from '../i18n/useI18n'
  */
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
 
-export default function AskPanel({ matchId }: { matchId: number | null }) {
+export default function AskPanel({ matchId, open, onOpenChange }: { matchId: number | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
@@ -27,9 +26,9 @@ export default function AskPanel({ matchId }: { matchId: number | null }) {
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [messages, busy, open])
 
   const close = () => {
-    setOpen(false)
-    // Düğme sohbet açıkken telefonda gizlidir; odak, pencere kapandıktan sonra verilir.
-    requestAnimationFrame(() => chip.current?.focus())
+    onOpenChange(false)
+    // Üst bardaki düğme telefonda gizlidir; odak alt menüdeki sekmeye döner.
+    requestAnimationFrame(() => (chip.current?.offsetParent ? chip.current : document.getElementById('tab-ask'))?.focus())
   }
 
   const ask = async (text: string) => {
@@ -60,7 +59,7 @@ export default function AskPanel({ matchId }: { matchId: number | null }) {
   return (
     <>
       <button type="button" ref={chip} className={`top-chip ask-chip${open ? ' is-active' : ''}`} aria-expanded={open} aria-controls="ask-panel"
-        onClick={() => (open ? close() : setOpen(true))}>
+        onClick={() => (open ? close() : onOpenChange(true))}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z" />
         </svg>

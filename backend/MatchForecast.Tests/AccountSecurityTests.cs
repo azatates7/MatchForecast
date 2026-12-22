@@ -75,8 +75,10 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
         var challenge = service.CreateChallenge(new User { Id = 42 }, now);
 
         Assert.True(challenge.TwoFactorRequired);
+        Assert.Equal(60, challenge.ExpiresInSeconds);
+        Assert.Equal(42, service.ReadChallenge(challenge.TwoFactorToken, now.AddSeconds(59)));
         Assert.Equal(42, service.ReadChallenge(challenge.TwoFactorToken, now));
-        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken, now.AddMinutes(6)));                // Süresi doldu
+        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken, now.AddSeconds(62)));               // Süresi doldu
         Assert.Null(Service("another-secret-key-another-secret-key!!").ReadChallenge(challenge.TwoFactorToken, now)); // Başka anahtar
         Assert.Null(service.ReadChallenge(challenge.TwoFactorToken[..^2] + "AA", now));                  // İmza bozuk
         Assert.Null(service.ReadChallenge("bozuk", now));

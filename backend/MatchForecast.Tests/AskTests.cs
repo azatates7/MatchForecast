@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Ask;
+using MatchForecast.Api.Services.Fixtures;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
@@ -21,12 +23,13 @@ using Moq;
 namespace MatchForecast.Tests;
 
 // "Bana Sor": önce önbellek, yoksa veritabanı, o da yoksa takımların geçmiş maçları; kayıt yoksa AI çağrılmaz.
-public class AskTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class AskTests : IClassFixture<WebApplicationFactory<Program>>, IDisposable
 {
     private const int TodayId = 501;
     private readonly WebApplicationFactory<Program> _factory;
     private readonly Mock<IForecastAiClient> _ai = new();
     private readonly List<string> _prompts = [];
+    private readonly string _calendarPath = Path.Combine(Path.GetTempPath(), $"mf-fixtures-{Guid.NewGuid():N}.json");
 
     // Gün sınırında kaymasın diye bugünün İstanbul gününün son dakikası.
     private static DateTimeOffset Kickoff =>
@@ -51,6 +54,8 @@ public class AskTests : IClassFixture<WebApplicationFactory<Program>>
         {
             services.AddSingleton(odds.Object);
             services.AddSingleton(_ai.Object);
+            // Geliştiricinin kendi fikstür dosyası testlere karışmasın.
+            services.Configure<FixtureCalendarOptions>(o => o.Path = _calendarPath);
         })).WithTestJwt();
     }
 
@@ -150,6 +155,50 @@ public class AskTests : IClassFixture<WebApplicationFactory<Program>>
         var answer = await AskAsync("Göztepe ne yapar ?", TodayId);
 
         Assert.Equal((AskSource.Similar, 401), (Assert.Single(answer.Sources).Kind, answer.Sources[0].FixtureId));
+    }
+
+    public void Dispose() => File.Delete(_calendarPath);
+
+    private void SaveCalendar(params MatchSummary[] matches) =>
+        _factory.Services.GetRequiredService<FixtureCalendarStore>().Write(
+            new FixtureCalendar(DateTimeOffset.UtcNow, IstanbulTime.Today.AddDays(2), IstanbulTime.Today.AddDays(37), [], matches));
+
+    // Yakın günlerde maçı olmayan takım: geçmiş maçı değil, fikstür dosyasındaki en yakın maçı söylenir.
+    [Fact]
+    public async Task Ask_TeamPlayingLater_UsesFixtureCalendar()
+    {
+        await SaveAsync(Forecast(Today with { Id = 401, Kickoff = Kickoff.AddDays(-20), HomeTeam = "Göztepe", AwayTeam = "Rizespor" }, 55));
+        SaveCalendar(
+            Today with { Id = 601, Kickoff = Kickoff.AddDays(5), HomeTeam = "Samsunspor", AwayTeam = "Göztepe", Status = "TBD" },
+            Today with { Id = 602, Kickoff = Kickoff.AddDays(12), HomeTeam = "Göztepe", AwayTeam = "Rizespor" });
+
+        var answer = await AskAsync("Göztepe maçı ne olur ?");
+
+        Assert.Equal(new AskSource(AskSource.Fixture, 601, "Samsunspor – Göztepe"), Assert.Single(answer.Sources));
+        Assert.Contains("(saati henüz açıklanmadı).", _prompts[0]);
+        Assert.Contains("Tahmini yok", _prompts[0]);
+
+        answer = await AskAsync("Göztepe fikstürü nasıl ?");
+        Assert.Equal([601, 602], answer.Sources.Select(s => s.FixtureId));
+
+        // Geçmiş sorusu geçmişten cevaplanır.
+        answer = await AskAsync("Göztepe'nin geçen maçı nasıl bitti ?");
+        Assert.Equal(401, Assert.Single(answer.Sources).FixtureId);
+    }
+
+    [Fact]
+    public async Task Ask_TodaysMatchComesFirst_AndPostponedCalendarEntryIsIgnored()
+    {
+        SaveCalendar(
+            Today with { Id = 603, Kickoff = Kickoff.AddDays(1), HomeTeam = "Göztepe", AwayTeam = "Rizespor" },
+            Today with { Id = 604, Kickoff = Kickoff.AddDays(8), HomeTeam = "Fenerbahçe", AwayTeam = "Trabzonspor" });
+
+        Assert.Equal(TodayId, Assert.Single((await AskAsync("Trabzonspor maçı ne olur ?")).Sources).FixtureId);
+        Assert.Equal(TodayId, Assert.Single((await AskAsync("Trabzonspor'un sonraki maçı ne zaman ?")).Sources).FixtureId);
+        Assert.Equal(604, Assert.Single((await AskAsync("Fenerbahçe Trabzonspor maçı ne olur ?")).Sources).FixtureId);
+
+        // Yarına yazılmış ama güncel listede olmayan maç ertelenmiştir.
+        Assert.DoesNotContain((await AskAsync("Göztepe maçı ne zaman ?")).Sources, s => s.FixtureId == 603);
     }
 
     [Fact]

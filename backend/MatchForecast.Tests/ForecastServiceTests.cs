@@ -162,6 +162,51 @@ public class ForecastServiceTests
         Assert.False(await _cache.ExistsAsync(ForecastService.FixtureLockKey(id)));
     }
 
+    // Lig maçları varsa beklenti sezon verisinden gelir: prompt'a yazılır, modelin değeri ona bağlanır, sürüm "+base" olur.
+    [Fact]
+    public async Task GetForecastAsync_UsesSeasonRatings_InPromptAndResult()
+    {
+        const int id = 9301;
+        var kickoff = DateTimeOffset.Now.AddDays(1);
+        _mockOdds.Setup(o => o.GetMatchAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(id, kickoff, "Serie A", "Italy", "Inter", "Milan", "NS", LeagueId: 135, Season: 2026, HomeTeamId: 1, AwayTeamId: 2,
+                Round: "Regular Season - 17"));
+        // Inter (1) her maçını 3-0 kazanır, Milan (2) her maçını 1-3 kaybeder.
+        var fixtures = Enumerable.Range(1, 24).Select(i => i % 2 == 0
+            ? new RefereeFixture(i, kickoff.AddDays(-i * 4), null, 1, "Inter", 3, "Roma", 3, 0)
+            : new RefereeFixture(i, kickoff.AddDays(-i * 4), null, 4, "Lazio", 2, "Milan", 3, 1)).ToList();
+        _mockOdds.Setup(o => o.GetSeasonFixturesAsync(135, 2026, It.IsAny<CancellationToken>())).ReturnsAsync(fixtures);
+        SetupAi(ValidAiJson);
+        var prompts = new List<string>();
+        _mockAi.Setup(a => a.CompleteAsync(It.IsAny<string>(), Capture.In(prompts), It.IsAny<CancellationToken>())).ReturnsAsync(new AiCompletion(ValidAiJson));
+
+        var result = await CreateService().GetForecastAsync(id, false, CancellationToken.None);
+
+        Assert.Contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", Assert.Single(prompts));
+        Assert.True(result.Stats.Single(s => s.Metric == StatMetric.HomeGoals).Expected > 1.6m);
+        Assert.Equal("v3+base", result.Version);
+    }
+
+    // Yeniden araştırmada kanal bulunamazsa önceki tahmindeki kanal korunur; bulunursa yenisi yazılır.
+    [Theory]
+    [InlineData(null, "TRT Spor")]
+    [InlineData("S Sport", "S Sport")]
+    public async Task GetForecastAsync_KeepsKnownBroadcaster_WhenNewResearchMissesIt(string? found, string expected)
+    {
+        SetupMatch();
+        SetupAi(ValidAiJson);
+        var report = new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, Broadcast: "TRT Spor");
+        _mockAbsences.SetupSequence(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(report)
+            .ReturnsAsync(report with { Broadcast = found });
+        var service = CreateService();
+
+        await service.GetForecastAsync(1, false, CancellationToken.None);
+        var second = await service.GetForecastAsync(1, true, CancellationToken.None);
+
+        Assert.Equal(expected, second.Absences?.Broadcast);
+    }
+
     [Fact]
     public async Task GetForecastAsync_ReturnsStatsOutcomesAndPredictions()
     {

@@ -25,8 +25,9 @@ public static class CacheKeys
     // v2: maç kadrosunun yedekleri (substitutes); v1 kayıtlarında yedek yok.
     public static string Lineups(int fixtureId) => $"lineups:v2:{fixtureId}";
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
+    // v5: turnuva numarası ve sezonu (LeagueId, Season; takımın kendi ligi için).
     // v4: lig maçı işareti (IsLeague) ve son 20 maç; v3 kayıtlarında işaret yok.
-    public static string TeamRecent(int teamId) => $"team-recent:v4:{teamId}";
+    public static string TeamRecent(int teamId) => $"team-recent:v5:{teamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     // Biten maçın iki takımının xG'si (RecentXg); maç sonuçlanınca değişmediği için uzun süreli.
     public static string MatchXg(int fixtureId) => $"match-xg:v1:{fixtureId}";
@@ -35,11 +36,15 @@ public static class CacheKeys
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma
     public static string PlayerRatings(int fixtureId) => $"player-ratings:v4:{fixtureId}";
     public static string PlayerNames(int teamId, int season) => $"player-names:v1:{teamId}:{season}";
-    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v2:{teamId}:{season}";
+    // v3: penaltı golleri (PenaltiesScored).
+    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v3:{teamId}:{season}";
     // v2: satırlara iç saha / deplasman bölümü (Home / Away) eklendi.
     public static string Standings(int leagueId, int season) => $"standings:v2:{leagueId}:{season}";
     // Ligin bu sezon bitmiş maçları (hakem istatistiği) ve bitmiş maçın kart / penaltı sayıları.
-    public static string SeasonFixtures(int leagueId, int season) => $"season-fixtures:v1:{leagueId}:{season}";
+    // v2: ilk yarı skoru eklendi.
+    public static string SeasonFixtures(int leagueId, int season) => $"season-fixtures:v2:{leagueId}:{season}";
+    // Ligin sezonundaki bitmiş maçların xG, korner ve sarı kart sayıları (tek kayıt; yeni maçlar eklenir).
+    public static string SeasonStats(int leagueId, int season) => $"season-stats:v1:{leagueId}:{season}";
     public static string Discipline(int fixtureId) => $"discipline:v1:{fixtureId}";
 
     // ---- Diğer dış kaynaklar ----
@@ -59,10 +64,10 @@ public static class CacheKeys
     // Gemini eksik oyuncu / hakem / form / ilgi araştırması: ön araştırma (günler önce) ve maç günü
     public static string AbsencesPreliminary(int fixtureId) => $"absences:v1:pre:{fixtureId}";
     public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";
-    // v2: son değerlendirilen maçlar (recent) eklendi; v3: sonraki sayfanın imleci (RecentNext); v4: ilk sayfa 5 maç
-    public const string HomeAccuracy = "home:accuracy:v4";
-    // Ana sayfa "Son değerlendirilen maçlar" listesinin tamamı (son 30 gün, en yeni önce); sayfalar bundan kesilir. HomeAccuracy ile aynı anda yazılır ve silinir.
-    public const string HomeAccuracyRecent = "home:accuracy:recent:v1";
+    // v2: son değerlendirilen maçlar (recent) eklendi; v3: sonraki sayfanın imleci (RecentNext); v4: ilk sayfa 5 maç; v5: öne çıkan tahmin (TopPick)
+    public const string HomeAccuracy = "home:accuracy:v5";
+    // Ana sayfa "Son değerlendirilen maçlar" listesinin tamamı (son 30 gün, en yeni önce); sayfalar bundan kesilir. HomeAccuracy ile aynı anda yazılır ve silinir. v2: öne çıkan tahmin.
+    public const string HomeAccuracyRecent = "home:accuracy:recent:v2";
     // Giriş ekranı: 30 günlük isabet ve son değerlendirilen maçın sonucu. HomeAccuracy ile aynı anda silinir.
     public const string LoginShowcase = "login:showcase:v1";
     // Yapay zeka sohbetinin cevabı; anahtar prompt'un tamamının özeti (soru + kullanılan kayıtlar + dil).

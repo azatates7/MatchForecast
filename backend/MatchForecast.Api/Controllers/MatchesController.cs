@@ -192,11 +192,10 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         for (var i = 0; i < top.Count; i++)
         {
             var outcome = cached[i];
-            if (outcome is null && await forecastService.GetStoredForecastAsync(top[i], cancellationToken) is { Outcomes: var o } f)
+            // Tahminsiz özet: bu alan eklenmeden önce ya da v2 (Java, aynı anahtar) tarafından yazılmış; kayıttan bir kez yenilenir.
+            if (outcome?.TopPick is null && await forecastService.GetStoredForecastAsync(top[i], cancellationToken) is { } stored)
             {
-                outcome = new FeaturedOutcome(top[i], o.Home, o.Draw, o.Away, f.Absences?.Broadcast,
-                    FeaturedImportance.Score(f.Match, f.Absences?.GlobalInterest),
-                    WithLineups: !f.LineupsAfterForecast && f.Lineups?.Any(l => l.Kind == TeamLineup.Official) == true);
+                outcome = FeaturedImportance.Outcome(top[i], stored);
                 await cache.SetAsync(CacheKeys.FeaturedOutcome(top[i]), outcome, FeaturedCacheTtl);
             }
 

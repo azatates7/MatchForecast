@@ -2,6 +2,7 @@ using Hangfire;
 using MatchForecast.Api;
 using MatchForecast.Api.Observability;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Fixtures;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Health;
@@ -32,6 +33,14 @@ try
     // Setup NLog as logging provider
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
+
+    // Yalnızca fikstür dosyasını yenileyip çıkar; uygulama başlamaz.
+    if (args.Contains(FixtureCalendarCommand.Argument))
+    {
+        Environment.ExitCode = await FixtureCalendarCommand.RunAsync(builder, logger);
+
+        return;
+    }
 
     // OpenTelemetry (izler, metrikler, uyarı / hata logları → Grafana Cloud). OTEL_EXPORTER_OTLP_ENDPOINT yoksa hiçbir şey eklenmez.
     builder.AddTelemetry();

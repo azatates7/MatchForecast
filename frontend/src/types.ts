@@ -943,6 +943,8 @@ export interface AccuracyMatch {
   picks: number
   pickHits: number
   hadAbsences: boolean
+  /** Öne çıkan (ilk sıradaki) tahmin ve sonucu; sonucu belirlenemiyorsa ya da API vermiyorsa yok */
+  topPick?: { label: LocalizedText; confidence: number; hit: boolean } | null
 }
 
 export interface AccuracyReport {
@@ -971,6 +973,8 @@ export interface TwoFactorChallenge {
   twoFactorRequired: true
   twoFactorToken: string
   expiresAt: string
+  /** Kodu girme süresi (sn). */
+  expiresInSeconds?: number
 }
 
 export interface TwoFactorStatus {
@@ -1034,7 +1038,14 @@ export interface FeaturedOutcome {
   popular: boolean
   /** Tahmin resmi 11'lerle üretildi */
   withLineups?: boolean
+  /** Tahmin listesinin ilki (maç sayfasındaki "Öne çıkan tahmin") */
+  topPick?: { label: LocalizedText; confidence: number } | null
+  /** En olası maç sonu skoru ("2-1") */
+  likelyScore?: string | null
 }
+
+/** Maç listesi satırındaki 1/X/2 yüzdeleri ve en güçlü tahmin */
+export type ListOutcome = Pick<FeaturedOutcome, 'home' | 'draw' | 'away' | 'topPick'>
 
 export interface AccuracySummaryMarket {
   market: string

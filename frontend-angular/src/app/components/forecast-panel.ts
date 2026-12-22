@@ -11,13 +11,13 @@ import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/a
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
-  accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, picksCollapsible, PICKS_COLLAPSED, squadShare,
+  accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, squadShare,
   expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
-import { ringDash, titleCase } from '../core/home';
+import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../core/home';
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
@@ -31,11 +31,11 @@ import { StatsTable } from './stats-table';
 import { goalFlash } from '../core/goal-flash';
 import { ForecastLoading } from './forecast-loading';
 
-interface ResultBar {
+interface ResultCard {
   title: string;
-  prefix: string;
-  label: string;
-  parts: { key: string; name: string; value: number; className: string }[];
+  boxes: { key: 'home' | 'draw' | 'away'; name: string; value: number }[];
+  favourite: 'home' | 'draw' | 'away' | null;
+  scores: ScoreChance[];
 }
 
 @Component({
@@ -111,14 +111,6 @@ export class ForecastPanel {
 
   protected noLineups(lineups: LineupView[]): boolean {
     return lineups.every(l => l.kind === null);
-  }
-
-  // Muhtemel skor satırları: önce ilk yarı (varsa), sonra maç sonu.
-  protected likelyRows(f: ForecastResult): { title: string; scores: ScoreChance[] }[] {
-    const rows: { title: string; scores: ScoreChance[] }[] = [];
-    if (f.outcomes.likelyFirstHalfScores?.length) rows.push({ title: this.i18n.t('outcome.firstHalf'), scores: f.outcomes.likelyFirstHalfScores });
-    if (f.outcomes.likelyScores?.length) rows.push({ title: this.i18n.t('outcome.fullTime'), scores: f.outcomes.likelyScores });
-    return rows;
   }
 
   protected xgNum(n: number): string {
@@ -243,10 +235,8 @@ export class ForecastPanel {
     return squadValueText(eur, this.i18n.locale());
   }
 
-  // En olası tahminler: uzun listede ilk 3 (maç değişince yeniden kapanır, matchReset); piyasa satırı (misafir dışında herkes).
-  protected readonly picksCollapsible = picksCollapsible;
-  protected readonly picksCollapsed = PICKS_COLLAPSED;
-  protected readonly picksOpen = signal(false);
+  // En olası tahminler: gruplanmış kartlar ve piyasa satırı (misafir dışında herkes).
+  protected readonly pickGroups = pickGroups;
   protected readonly pickMarket = pickMarket;
   protected readonly marketAgreement = MARKET_AGREEMENT;
   protected hasPickMarket(f: ForecastResult): boolean {
@@ -273,10 +263,9 @@ export class ForecastPanel {
     ForecastPanel.accuracyRequest.then(s => this.accuracySummary.set(s));
   }
 
-  // Maç değişince tahmin listesi yeniden kısalır, takım sekmeleri ilk takıma döner.
-  private readonly picksReset = effect(() => {
+  // Maç değişince takım sekmeleri ilk takıma döner.
+  private readonly teamReset = effect(() => {
     this.match()?.id;
-    this.picksOpen.set(false);
     this.absenceTeam.set(0);
     this.lineupTeam.set(0);
   });
@@ -312,7 +301,7 @@ export class ForecastPanel {
     return f.absences ? groupAbsences(f.match, f.absences.players, f.absences.form) : [];
   }
 
-  // Telefonda gösterilen takım (eksik oyuncular ve ilk 11 sekmeleri); genişte iki takım birlikte görünür. Maç değişince ilk takıma döner (picksReset).
+  // Telefonda gösterilen takım (eksik oyuncular ve ilk 11 sekmeleri); genişte iki takım birlikte görünür. Maç değişince ilk takıma döner (teamReset).
   protected readonly absenceTeam = signal(0);
   protected readonly lineupTeam = signal(0);
 
@@ -521,29 +510,25 @@ export class ForecastPanel {
 
   protected readonly i18n = inject(I18nService);
 
-  /*
-   * 1 / X / 2 olasılıkları tek çubukta; parçalar toplamı 100 olduğu için yan yana dizilir.
-   * Dar parçaya yazı sığmadığı için (%12 altı) çubuğun altında üç değeri de gösteren bir satır her zaman bulunur.
-   */
-  protected resultBars(f: ForecastResult): ResultBar[] {
+  // Olasılık kartları (React: ResultCard): 1 / X / 2 kutuları ve olası skorlar; zaman sırasıyla önce ilk yarı, sonra maç sonucu.
+  protected resultCards(f: ForecastResult): ResultCard[] {
     const o = f.outcomes;
-    const i18n = this.i18n;
-    const bar = (title: string, prefix: string, home: number, draw: number, away: number): ResultBar => ({
+    const card = (title: string, home: number, draw: number, away: number, scores?: ScoreChance[] | null): ResultCard => ({
       title,
-      prefix,
-      label: `${title}: ${prefix} 1 ${i18n.pct(home)}, ${prefix} X ${i18n.pct(draw)}, ${prefix} 2 ${i18n.pct(away)}`,
-      parts: [
-        { key: '1', name: i18n.t('outcome.home'), value: home, className: 'seg-home' },
-        { key: 'X', name: i18n.t('outcome.draw'), value: draw, className: 'seg-draw' },
-        { key: '2', name: i18n.t('outcome.away'), value: away, className: 'seg-away' },
+      boxes: [
+        { key: 'home', name: f.match.homeTeam, value: home },
+        { key: 'draw', name: this.i18n.t('outcome.draw'), value: draw },
+        { key: 'away', name: f.match.awayTeam, value: away },
       ],
+      favourite: favouriteOutcome({ home, draw, away }),
+      scores: scores ?? [],
     });
 
-    // Zaman sırasıyla: önce ilk yarı, sonra maç sonucu.
-    const bars: ResultBar[] = [];
+    const cards: ResultCard[] = [];
     if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
-      bars.push(bar(i18n.t('outcome.firstHalf'), i18n.t('outcome.firstHalfShort'), o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway));
-    bars.push(bar(i18n.t('outcome.fullTime'), i18n.t('outcome.fullTimeShort'), o.home, o.draw, o.away));
-    return bars;
+      cards.push(card(this.i18n.t('outcome.firstHalf'), o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway, o.likelyFirstHalfScores));
+    cards.push(card(this.i18n.t('outcome.fullTime'), o.home, o.draw, o.away, o.likelyScores));
+
+    return cards;
   }
 }

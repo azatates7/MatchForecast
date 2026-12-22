@@ -29,11 +29,12 @@ public sealed class TwoFactorService(IServiceProvider services, IOptions<JwtOpti
 
     public TwoFactorChallengeResponse CreateChallenge(User user, DateTimeOffset now)
     {
-        var expires = now.AddMinutes(Math.Max(1, authOptions.Value.TwoFactorChallengeMinutes));
+        var lifetime = TimeSpan.FromMinutes(Math.Max(1, authOptions.Value.TwoFactorChallengeMinutes));
+        var expires = now + lifetime;
         var payload = $"{user.Id.ToString(CultureInfo.InvariantCulture)}:{expires.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}";
         var token = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload)) + "." + Base64Url.EncodeToString(Sign(payload));
 
-        return new TwoFactorChallengeResponse(true, token, expires);
+        return new TwoFactorChallengeResponse(true, token, expires, (int)lifetime.TotalSeconds);
     }
 
     // İmza ve süre geçerliyse kullanıcı id'si, değilse null.

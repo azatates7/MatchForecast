@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { FeaturedOutcome, MatchSummary } from '../types'
+import type { ListOutcome, MatchSummary } from '../types'
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
-import { favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
+import { favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -30,8 +30,8 @@ interface Props {
   onToggleFavorite?: (id: number) => void
   /** Listenin günü (yyyy-mm-dd). Gece yarısını geçen, dünden devam eden maçların ligi en üstte gösterilir. */
   day?: string
-  /** Hazır tahmini olan maçların 1/X/2 olasılıkları (fixtureId → olasılık): takımların altında ince şerit. */
-  outcomes?: ReadonlyMap<number, Pick<FeaturedOutcome, 'home' | 'draw' | 'away'>>
+  /** Hazır tahmini olan maçların 1/X/2 olasılıkları ve en güçlü tahmini (fixtureId => özet): takımların altında. */
+  outcomes?: ReadonlyMap<number, ListOutcome>
   /**
    * Başlığına tıklanıp varsayılanın tersine çevrilmiş ligler (başlık metni; Home.leagueOpen). onToggleLeague yoksa başlık düz metindir, ligler hep açıktır.
    */
@@ -59,7 +59,7 @@ const splitLeague = (league: string) => {
 }
 
 export default function MatchList({ matches, loading, error, selectedId, onSelect, fetchedAt, now, emptyText, analyzedIds, showTeamIds, favoriteIds, onToggleFavorite, favoriteGuest = false, day, outcomes, collapsedLeagues, onToggleLeague, expandAll = false, favoriteLeagues = [] }: Props) {
-  const { t, locale, pct } = useI18n()
+  const { t, loc, locale, pct } = useI18n()
   // Skoru değişen canlı maç satırı birkaç saniye parlar (hook erken dönüşlerden önce çağrılmalı).
   const goals = useGoalFlash(matches)
   // İlk yüklemede yazı yerine listenin iskeleti (lig başlığı + satırlar); ekran okuyucu yine "Maçlar yükleniyor" duyar.
@@ -89,16 +89,25 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
   // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yerine renkli baş harf rozeti (Home.initialsHue).
   const logo = (id: number | null | undefined, name: string) => <TeamLogo src={teamLogo(id)} name={name} />
-  // 1-X-2 şeridi: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  // 1 / X / 2 yüzdeleri (en olası vurgulu) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
   const odds = (m: MatchSummary) => {
     const o = outcomes?.get(m.id)
     if (!o || isFinished(m)) return null
-    const label = t('matches.oddsAria', { home: pct(o.home), draw: pct(o.draw), away: pct(o.away) })
+    const fav = favouriteOutcome(o)
+    const pick = o.topPick && { label: loc(o.topPick.label), p: pct(o.topPick.confidence) }
+
     return (
-      <span className="match-odds" role="img" aria-label={label} title={`1 ${pct(o.home)} · X ${pct(o.draw)} · 2 ${pct(o.away)}`}>
-        <i className="seg-home" style={{ flexGrow: o.home }} />
-        <i className="seg-draw" style={{ flexGrow: o.draw }} />
-        <i className="seg-away" style={{ flexGrow: o.away }} />
+      <span className="match-forecast">
+        <span className="match-odds" role="img" aria-label={t('matches.oddsAria', { home: pct(o.home), draw: pct(o.draw), away: pct(o.away) })}>
+          <span className={fav === 'home' ? 'is-fav' : undefined}>1 {pct(o.home)}</span>
+          <span className={fav === 'draw' ? 'is-fav' : undefined}>X {pct(o.draw)}</span>
+          <span className={fav === 'away' ? 'is-fav' : undefined}>2 {pct(o.away)}</span>
+        </span>
+        {pick && (
+          <span className="match-pick" role="img" aria-label={t('matches.pickAria', { pick: pick.label, p: pick.p })}>
+            <i>★</i> <b>{pick.label}</b> {pick.p}
+          </span>
+        )}
       </span>
     )
   }
@@ -149,7 +158,6 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                     <span className="match-teams">
                       <span className="match-team">{logo(m.homeTeamId, m.homeTeam)}<span>{m.homeTeam}{teamId(m.homeTeamId)}</span></span>
                       <span className="match-team">{logo(m.awayTeamId, m.awayTeam)}<span>{m.awayTeam}{teamId(m.awayTeamId)}</span></span>
-                      {odds(m)}
                     </span>
                     {score && (
                       <span className={`match-score${final ? ' is-final' : ''}`} aria-label={t('matches.score', { home: score[0], away: score[1] })}>
@@ -160,6 +168,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                     {analyzedIds?.has(m.id) && (
                       <span className="match-analyzed" title={t('matches.analyzed')} aria-label={t('matches.analyzed')}>✓</span>
                     )}
+                    {odds(m)}
                   </a>
                   {/* Favori: satır bağlantısının kardeşi (bağlantı içinde düğme olmaz). Bitmiş maçta yalnızca favoriyse (çıkarmak için). */}
                   {onToggleFavorite && (!isFinished(m) || favoriteIds?.has(m.id)) && (

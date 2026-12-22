@@ -106,7 +106,7 @@ public static class AccuracyReportBuilder
     private sealed record StoredForecast(
         StoredOutcomes? Outcomes, List<StoredPrediction>? Predictions, StoredAbsences? Absences, StoredMarket? Market = null, string? Version = null);
     private sealed record StoredOutcomes(int Home, int Draw, int Away);
-    private sealed record StoredPrediction(string? Market, string? Selection, int Confidence, int? RawConfidence = null);
+    private sealed record StoredPrediction(string? Market, string? Selection, int Confidence, int? RawConfidence = null, LocalizedText? Label = null);
     private sealed record StoredAbsences(string? State);
     private sealed record StoredMarket(List<StoredLine>? Lines);
     private sealed record StoredLine(string? Key, int Model, int Market, int Blended);
@@ -121,7 +121,7 @@ public static class AccuracyReportBuilder
     private sealed record Evaluated(
         AccuracyForecast Forecast, MatchResult Result, string Predicted, int PredictedProbability, bool ResultHit,
         double Brier, IReadOnlyList<Pick> Picks, int Unsettled, bool HadAbsences, string Version,
-        IReadOnlyDictionary<string, (double Model, double Market, double Blended)> Sources);
+        IReadOnlyDictionary<string, (double Model, double Market, double Blended)> Sources, AccuracyTopPick? TopPick);
 
     /// <summary>
     /// Sonucu belli, seçilmiş bir tahmin (kalibrasyon girdisi).
@@ -280,7 +280,7 @@ public static class AccuracyReportBuilder
                 e.Forecast.FixtureId, e.Forecast.Kickoff, e.Forecast.League, TeamNames.Fix(e.Forecast.HomeTeam), TeamNames.Fix(e.Forecast.AwayTeam),
                 $"{e.Result.HomeGoals}-{e.Result.AwayGoals}",
                 e.Result.HalfTimeHomeGoals is { } hh && e.Result.HalfTimeAwayGoals is { } ha ? $"{hh}-{ha}" : null,
-                e.Predicted, e.PredictedProbability, e.ResultHit, e.Picks.Count, e.Picks.Count(p => p.Hit), e.HadAbsences))
+                e.Predicted, e.PredictedProbability, e.ResultHit, e.Picks.Count, e.Picks.Count(p => p.Hit), e.HadAbsences, e.TopPick))
             .ToList();
 
         // Ana sayfadaki isabet şeridi için gün gün seçilmiş tahmin isabeti (yalnızca tahmini değerlendirilen günler).
@@ -325,13 +325,19 @@ public static class AccuracyReportBuilder
                 picks.Add(new Pick(p.Market!, p.Confidence, hit.Value, p.RawConfidence ?? p.Confidence));
         }
 
+        // Öne çıkan tahmin: maç sayfasındaki gibi listenin ilki. Sonucu belirlenemiyorsa (ör. veri yok) gösterilmez.
+        var topPick = stored.Predictions is [{ Label: { } label, Market: { } topMarket, Selection: { } topSelection } top, ..]
+                      && PredictionSettler.Settle(topMarket, topSelection, r) is { } topHit
+            ? new AccuracyTopPick(label, top.Confidence, topHit)
+            : null;
+
         // Ön bilgiyle (maç gününden önce) üretilen tahmin de eksik listesini kullanmıştır.
         var hadAbsences = stored.Absences?.State is { } state
                           && (state.Equals(AbsenceReport.Ready, StringComparison.OrdinalIgnoreCase)
                               || state.Equals(AbsenceReport.Preliminary, StringComparison.OrdinalIgnoreCase));
 
         return new Evaluated(f, r, predicted, probability, predicted == actual, brier, picks, unsettled, hadAbsences,
-            stored.Version ?? LegacyVersion, Sources(stored.Market, actual, h, a));
+            stored.Version ?? LegacyVersion, Sources(stored.Market, actual, h, a), topPick);
     }
 
     public const string LegacyVersion = "legacy";

@@ -1,7 +1,7 @@
 namespace MatchForecast.Models.Response;
 
 /// <summary>
-/// Ligin bu sezon bitmiş bir maçı (API-Football fixtures?league=&amp;season=), hakem istatistiği için.
+/// Ligin bu sezon bitmiş bir maçı (API-Football fixtures?league=&amp;season=), hakem istatistiği ve sezon ortalamaları (SeasonRatings) için.
 /// </summary>
 /// <param name="FixtureId">API-Football maç numarası.</param>
 /// <param name="Kickoff">Başlama zamanı.</param>
@@ -12,6 +12,8 @@ namespace MatchForecast.Models.Response;
 /// <param name="AwayTeam">Deplasman takımı.</param>
 /// <param name="HomeGoals">Ev sahibinin golü (normal süre ve uzatma).</param>
 /// <param name="AwayGoals">Deplasman takımının golü (normal süre ve uzatma).</param>
+/// <param name="FirstHalfHome">Ev sahibinin ilk yarı golü; bilinmiyorsa null.</param>
+/// <param name="FirstHalfAway">Deplasman takımının ilk yarı golü; bilinmiyorsa null.</param>
 public sealed record RefereeFixture(
     int FixtureId,
     DateTimeOffset Kickoff,
@@ -21,7 +23,9 @@ public sealed record RefereeFixture(
     int? AwayTeamId,
     string AwayTeam,
     int? HomeGoals,
-    int? AwayGoals);
+    int? AwayGoals,
+    int? FirstHalfHome = null,
+    int? FirstHalfAway = null);
 
 /// <summary>
 /// Bitmiş maçın kart ve penaltı sayıları, takım tarafına göre (maç olaylarından; penaltı atışları sayılmaz).

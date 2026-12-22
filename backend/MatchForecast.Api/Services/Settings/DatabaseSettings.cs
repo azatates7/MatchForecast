@@ -44,7 +44,11 @@ public static class DatabaseSettings
     /// <summary>
     /// Ayarları DB'den configuration'a ekler. Atlandıysa (bağlantı yok, testler, dotnet ef) null döner.
     /// </summary>
-    public static async Task<IAppSettingsCrypto?> LoadAsync(WebApplicationBuilder builder, NLog.Logger logger)
+    /// <param name="builder">Uygulama kurucusu.</param>
+    /// <param name="logger">Açılış logger'ı.</param>
+    /// <param name="readOnly">true ise veritabanına yazılmaz: migration, seed ve eksik ayar ekleme atlanır (komut satırı komutları).</param>
+    /// <returns>Ayar şifreleyicisi ya da null.</returns>
+    public static async Task<IAppSettingsCrypto?> LoadAsync(WebApplicationBuilder builder, NLog.Logger logger, bool readOnly = false)
     {
         // dotnet ef (migrations add vb.) Program.cs'i çalıştırır; o sırada DB'ye bağlanılmamalı ve migration uygulanmamalı.
         if (EF.IsDesignTime)
@@ -72,13 +76,16 @@ public static class DatabaseSettings
         await using var db = new AppDbContext(options.Options);
 
         // app_settings tablosu okunmadan önce var olmalı. Rol / örnek veri seed'i (UseAsyncSeeding) da burada çalışır.
-        await db.Database.MigrateAsync();
+        if (!readOnly)
+        {
+            await db.Database.MigrateAsync();
 
-        // DB'de olmayan anahtarlar şu anki değerlerinden (dosya + user-secrets + env) kopyalanır. İlk çalıştırmada hepsi.
-        var currentValues = Sections.SelectMany(section => builder.Configuration.GetSection(section).AsEnumerable());
-        var added = await AppSettingSeeder.SeedAsync(db, crypto, environment, TargetProject, currentValues, SecretKeys);
-        if (added.Count > 0)
-            logger.Info("{Count} ayar veritabanına eklendi ({Environment}): {Keys}", added.Count, environment, string.Join(", ", added));
+            // DB'de olmayan anahtarlar şu anki değerlerinden (dosya + user-secrets + env) kopyalanır. İlk çalıştırmada hepsi.
+            var currentValues = Sections.SelectMany(section => builder.Configuration.GetSection(section).AsEnumerable());
+            var added = await AppSettingSeeder.SeedAsync(db, crypto, environment, TargetProject, currentValues, SecretKeys);
+            if (added.Count > 0)
+                logger.Info("{Count} ayar veritabanına eklendi ({Environment}): {Keys}", added.Count, environment, string.Join(", ", added));
+        }
 
         var settings = await db.AppSettings.AsNoTracking()
             .Where(x => x.Environment == environment && x.TargetProject == TargetProject && !x.IsDeleted)

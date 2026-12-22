@@ -21,7 +21,7 @@ public sealed class AuthOptions
 
     // İki adımlı doğrulama: authenticator uygulamasında görünen ad ve şifre adımından sonra kod girmek için süre. Ad dile göre değişmez (uygulama kurulumdaki adı saklar); değişiklik yalnızca yeni kurulumlara yansır.
     public string TwoFactorIssuer { get; set; } = "MatchForecast";
-    public int TwoFactorChallengeMinutes { get; set; } = 5;
+    public int TwoFactorChallengeMinutes { get; set; } = 1;
 
     // SMS doğrulama kodu (yöneticinin telefonunu ekleme / değiştirme ve SMS ile şifre kurtarma): geçerlilik süresi ve aynı amaçla yeni kod istemeden önce beklenecek süre (SMS bombalamasına ve maliyete karşı).
     public int PhoneCodeMinutes { get; set; } = 5;

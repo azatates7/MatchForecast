@@ -74,7 +74,8 @@ services:
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true" # API'ye yalnızca tunnel üzerinden ulaşılıyor; CF-Connecting-IP güvenilir.
       Ai__Provider: Gemini                           # Tahmin Gemini; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.
-    volumes: ["./logs:/app/logs"]
+    # Storage: haftalık fikstür dosyası (FixtureCalendar:Path); konteyner yenilenince kaybolmasın.
+    volumes: ["./logs:/app/logs", "./storage:/app/storage"]
     depends_on:
       redis: { condition: service_started }
       # Profili açık olmayan kuyruk başlatılmaz; API onsuz da açılır.

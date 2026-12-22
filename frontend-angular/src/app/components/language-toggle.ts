@@ -5,7 +5,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 /*
  * Dil seçici (giriş ekranı ve hesap menüsü): tek düğme, üzerinde seçili dilin kodu (TR / EN) yazar. Tıklayınca dil listesi açılır, seçili dilde ✓ görünür.
  * Liste dışına tıklamak ya da Esc listeyi kapatır; seçim localStorage'da saklanır. Dil eklemek için LANGS ve LANG_NAMES'e satır eklemek yeter.
- * Site adı da dile göre değişir: TR -> "Maç Analiz", EN -> "Match Forecast".
+ * Site adı da dile göre değişir: TR -> "Maç Analiz", EN -> "Match Forecast", DE -> "Spielanalyse".
  * React karşılığı: frontend/src/components/LanguageToggle.tsx
  */
 const LANG_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English', de: 'Deutsch' };
