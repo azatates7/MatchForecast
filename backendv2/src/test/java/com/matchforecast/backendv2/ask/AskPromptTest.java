@@ -130,6 +130,23 @@ class AskPromptTest {
         assertThat(score("1461 Trabzon maçı", "1461 Trabzon FK")).isGreaterThan(score("1461 Trabzon maçı", "Trabzonspor"));
     }
 
+    // Altyapı, ikinci takım ve kadın takımı yalnızca soruda yazılırsa.
+    @ParameterizedTest
+    @CsvSource({
+        "Fenerbahçe nin bir sonraki maçı ne zaman, Fenerbahce U19, 0",
+        "Fenerbahçe U19 maçı ne zaman ?, Fenerbahce U19, 1.25",
+        "Fenerbahçe U-19 maçı, Fenerbahce U19, 1.25",
+        "Fenerbahçe 19 yaş altı maçı, Fenerbahce U19, 1.25",
+        "Fenerbahçe U19 maçı, Fenerbahce U21, 0",
+        "Arsenal maçı, Arsenal W, 0",
+        "Arsenal kadın takımı, Arsenal W, 1.25",
+        "Barcelona maçı, Barcelona B, 0",
+        "Fenerbahçe maçı, Fenerbahçe, 1"
+    })
+    void otherSquadsMatchOnlyWhenAsked(String question, String team, double expected) {
+        assertThat(score(question, team)).isEqualTo(expected);
+    }
+
     private static double score(String question, String team) {
         return TeamMentions.score(TeamMentions.tokens(question), team, "Alanyaspor");
     }

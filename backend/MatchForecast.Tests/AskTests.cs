@@ -303,6 +303,32 @@ public sealed class AskTests : IClassFixture<WebApplicationFactory<Program>>, ID
     public void Score_CountsMentionedTeams(string question, double expected) =>
         Assert.Equal(expected, TeamMentions.Score(TeamMentions.Tokens(question), "Trabzonspor", "Başakşehir"));
 
+    // Altyapı, ikinci takım ve kadın takımı yalnızca soruda yazılırsa.
+    [Theory]
+    [InlineData("Fenerbahçe nin bir sonraki maçı ne zaman", "Fenerbahce U19", 0)]
+    [InlineData("Fenerbahçe U19 maçı ne zaman ?", "Fenerbahce U19", 1.25)]
+    [InlineData("Fenerbahçe U-19 maçı", "Fenerbahce U19", 1.25)]
+    [InlineData("Fenerbahçe 19 yaş altı maçı", "Fenerbahce U19", 1.25)]
+    [InlineData("Fenerbahçe U19 maçı", "Fenerbahce U21", 0)]
+    [InlineData("Arsenal maçı", "Arsenal W", 0)]
+    [InlineData("Arsenal kadın takımı", "Arsenal W", 1.25)]
+    [InlineData("Barcelona maçı", "Barcelona B", 0)]
+    [InlineData("Fenerbahçe maçı", "Fenerbahçe", 1)]
+    public void Score_SkipsOtherSquads_UnlessAsked(string question, string team, double expected) =>
+        Assert.Equal(expected, TeamMentions.Score(TeamMentions.Tokens(question), team, "Göztepe U19"));
+
+    // U19 takımının maçı daha yakın olsa da A takımının sıradaki maçı söylenir.
+    [Fact]
+    public async Task Ask_NextMatch_SkipsYouthTeams()
+    {
+        SaveCalendar(
+            Today with { Id = 606, Kickoff = Kickoff.AddDays(3), HomeTeam = "Fenerbahce U19", AwayTeam = "Goztepe U19" },
+            Today with { Id = 607, Kickoff = Kickoff.AddDays(6), HomeTeam = "Samsunspor", AwayTeam = "Fenerbahçe" });
+
+        Assert.Equal(607, Assert.Single((await AskAsync("Fenerbahçe nin bir sonraki maçı ne zaman")).Sources).FixtureId);
+        Assert.Equal(606, Assert.Single((await AskAsync("Fenerbahçe U19 bir sonraki maçı ne zaman")).Sources).FixtureId);
+    }
+
     [Fact]
     public void Score_PrefersExactClub_AndIgnoresEverydayWords()
     {

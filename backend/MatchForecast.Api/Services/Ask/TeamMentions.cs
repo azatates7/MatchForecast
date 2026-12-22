@@ -9,6 +9,7 @@ namespace MatchForecast.Api.Services.Ask;
  * - Kısaltılmış ad da tutar ("Trabzon" => Trabzonspor); en az 5 harf aranır.
  * - Sorudaki "Trabzonspor" adı "1461 Trabzon FK" sayılmaz: "spor" ek değil, başka kulübün adıdır. Yalnızca "Trabzon" yazılırsa Trabzonspor önce gelir (SporBonus).
  * - Birçok takımda geçen sözcükler (City, United, Real ...) tek başına eşleşme sayılmaz, yalnızca adayları ayırır ("Manchester City" / "Manchester United").
+ * - Altyapı, ikinci takım ve kadın takımları ("Fenerbahçe U19", "Barcelona B", "Arsenal W") yalnızca soruda yazılırsa eşleşir: "Fenerbahçe" A takımıdır.
  */
 public static class TeamMentions
 {
@@ -24,6 +25,11 @@ public static class TeamMentions
         // Takım adı olduğu kadar günlük sözcük de olanlar ("kazanır mı", "nice match", "derby").
         "kazan", "nice", "derby", "reading"
     ];
+
+    // A takımı olmadığını gösteren sözcükler. Kısa olanlar yalnızca adın sonunda sayılır ("B 93" bir kulüp adıdır).
+    private static readonly HashSet<string> WomenWords = ["women", "woman", "ladies", "w", "wfc", "kadin", "kadinlar", "frauen", "femenino", "feminine", "femminile"];
+    private static readonly HashSet<string> SecondTeamWords = ["ii", "iii", "b", "reserves", "reserve", "youth", "primavera"];
+    private static readonly HashSet<string> OnlyAtTheEnd = ["w", "b", "ii", "iii"];
 
     /// <summary>
     /// Maçın takımlarının soruda ne kadar geçtiği; 1 ve üzeri maçın sorulduğu anlamına gelir.
@@ -58,7 +64,16 @@ public static class TeamMentions
     private static double TeamScore(IReadOnlyList<string> question, string team)
     {
         double distinctive = 0, generic = 0;
-        foreach (var part in Tokens(team).Distinct())
+        var parts = Tokens(team);
+        var squad = SquadWord(parts);
+        if (squad is not null && !AsksSquad(question, squad))
+            return 0;
+
+        // Sorulan altyapı / kadın takımı, aynı kulübün A takımından önce gelir.
+        if (squad is not null)
+            generic += GenericWeight;
+
+        foreach (var part in parts.Where(p => p != squad).Distinct())
         {
             if (!question.Any(q => Same(q, part)))
                 continue;
@@ -71,6 +86,28 @@ public static class TeamMentions
 
         return distinctive > 0 ? distinctive + generic : 0;
     }
+
+    // Takım adındaki "u19", "b", "w" gibi sözcük; A takımında null.
+    private static string? SquadWord(IReadOnlyList<string> parts) =>
+        parts.Where((part, i) => i > 0 && (IsAgeGroup(part) || ((WomenWords.Contains(part) || SecondTeamWords.Contains(part)) && (i == parts.Count - 1 || !OnlyAtTheEnd.Contains(part)))))
+            .FirstOrDefault();
+
+    // "U19", "U-19", "U 19" ve "19 yaş altı" aynı sayılır.
+    private static bool AsksSquad(IReadOnlyList<string> question, string squad)
+    {
+        if (WomenWords.Contains(squad))
+            return question.Any(WomenWords.Contains);
+
+        if (!IsAgeGroup(squad))
+            return question.Contains(squad);
+
+        var age = squad[1..];
+
+        return question.Contains(squad)
+            || question.Where((word, i) => word == age && ((i > 0 && question[i - 1] == "u") || (i + 1 < question.Count && question[i + 1] == "yas"))).Any();
+    }
+
+    private static bool IsAgeGroup(string word) => word.Length == 3 && word[0] == 'u' && word[1] is ('1' or '2') && char.IsAsciiDigit(word[2]);
 
     private static bool Same(string asked, string part) =>
         asked == part

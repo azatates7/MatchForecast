@@ -256,6 +256,15 @@ class AskServiceTest {
         assertThat(ids(ask("Göztepe'nin geçen maçı nasıl bitti ?"))).containsExactly(401);
     }
 
+    // U19 takımının maçı daha yakın olsa da A takımının sıradaki maçı söylenir.
+    @Test
+    void nextMatchSkipsYouthTeams() {
+        saveCalendar(match(606, KICKOFF.plusDays(3), "Fenerbahce U19", "Goztepe U19"), match(607, KICKOFF.plusDays(6), "Samsunspor", "Fenerbahçe"));
+
+        assertThat(ids(ask("Fenerbahçe nin bir sonraki maçı ne zaman"))).containsExactly(607);
+        assertThat(ids(ask("Fenerbahçe U19 bir sonraki maçı ne zaman"))).containsExactly(606);
+    }
+
     @Test
     void todaysMatchComesFirstAndPostponedCalendarEntryIsIgnored() {
         saveCalendar(match(603, KICKOFF.plusDays(1), "Göztepe", "Rizespor"), match(604, KICKOFF.plusDays(8), "Fenerbahçe", "Trabzonspor"));

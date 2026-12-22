@@ -246,7 +246,8 @@ Soruyu projenin kendi kayıtlarıyla cevaplar (RAG). Vektör veritabanı yoktur:
 ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
 1. **Maçı bul** (AI'sız, `TeamMentions`): "bu maç" ekrandaki maçtır; takım adı dünün, bugünün ve yarının maçlarında, orada
    yoksa haftalık fikstür dosyasında (yarından sonraki maçlar), orada da yoksa son 120 günün kayıtlarında aranır. "Ne zaman",
-   "sonraki maçı" sorusuna sıradaki maç, "fikstürü" sorusuna sıradaki en çok 5 maç verilir. "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
+   "sonraki maçı" sorusuna sıradaki maç, "fikstürü" sorusuna sıradaki en çok 5 maç verilir.
+   Altyapı, ikinci takım ve kadın takımları ("Fenerbahçe U19", "Barcelona B", "Arsenal W") yalnızca soruda yazılırsa aranır. "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
 2. **Tahmini oku:** önce Redis (`forecast:v6:{id}`), yoksa `forecasts` tablosu.
 3. **Tahmin yoksa** maçın tarihi ve saati söylenir, analizin maç günü hazır olacağı belirtilir; sohbet kimse için analiz başlatmaz. Soru
    geçmişle ilgiliyse ya da takımın yakın maçı yoksa son 6 maçı (tahmin + sonuç) eklenir.
