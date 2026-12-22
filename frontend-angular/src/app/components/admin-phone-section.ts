@@ -1,8 +1,9 @@
 import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { ApiError, getPhone, startPhoneChange, verifyPhoneChange } from '../core/api';
-import { codeValue, DEFAULT_PHONE_REGION, formatCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
+import { codeValue, DEFAULT_PHONE_REGION, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
 import type { PhoneCodeSent, PhoneStatus } from '../core/types';
+import { CodeInput } from './code-input';
 import { idle, runAction, type ActionState } from './admin-action';
 
 /*
@@ -12,6 +13,7 @@ import { idle, runAction, type ActionState } from './admin-action';
  */
 @Component({
   selector: 'app-phone-section',
+  imports: [CodeInput],
   templateUrl: './admin-phone-section.html',
 })
 export class PhoneSection implements OnInit {
@@ -38,13 +40,6 @@ export class PhoneSection implements OnInit {
       // Yönetici değil (ya da 2FA tamamlanmadı): bölüm görünmez. Diğer hatalarda da sekmenin geri kalanı çalışsın diye gizlenir.
       if (!(e instanceof ApiError) || e.status === 403) this.hidden.set(true);
     }
-  }
-
-  // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6"); alan da doğrudan yazılır (biçimli değer aynıysa sinyal değişmez).
-  protected setCode(input: HTMLInputElement) {
-    const value = formatCode(input.value, true);
-    input.value = value;
-    this.code.set(value);
   }
 
   protected send() {

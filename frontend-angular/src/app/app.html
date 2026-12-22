@@ -20,6 +20,10 @@
           Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
           Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
         -->
+        <!-- Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. -->
+        @if (me() && !me()?.twoFactorRequired && !showAdmin() && !showAccount()) {
+          <app-ask-panel [matchId]="routeMatchId() ?? selectedId()" />
+        }
         <!-- Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. -->
         @if (!me()?.twoFactorRequired && !showAdmin() && !showAccount() && routeMatchId() === null && selectedId() === null && liveCount() > 0) {
           <button type="button" class="top-chip live-chip" [class.is-active]="liveFilter()" [attr.aria-pressed]="liveFilter()"

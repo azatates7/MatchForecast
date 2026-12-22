@@ -730,13 +730,14 @@ export const PRE_MATCH_UPDATED_MINUTES = 75
 
 /**
  * Maç öncesi yenilemede tahmin resmi 11'le yeniden üretildiyse o an (ISO); yoksa null.
+ * Resmi 11 tahminden sonra açıklandıysa (lineupsAfterForecast) tahmin henüz yenilenmemiştir: null. Yoksa gece üretilen tahmin "resmi 11 ile güncellendi 23:45" görünürdü.
  * Yenileme eksik oyuncu aramasını tekrarlamaz (maliyet; kadroda olmayan oyuncu zaten oynamaz), bu yüzden eksikler bölümündeki tarama saati gece aramasının saatinde kalır. Bu saat ayrıca gösterilir ki "güncellendi ama saat eski" gibi görünmesin.
  */
 export function officialLineupUpdate(f: ForecastResult): string | null {
   const checked = f.absences?.checkedAt ? Date.parse(f.absences.checkedAt) : NaN
   const generated = Date.parse(f.generatedAt)
 
-  return (f.lineups ?? []).some(l => l.kind === 'Official') && !Number.isNaN(checked) && generated > checked ? f.generatedAt : null
+  return !f.lineupsAfterForecast && (f.lineups ?? []).some(l => l.kind === 'Official') && !Number.isNaN(checked) && generated > checked ? f.generatedAt : null
 }
 
 /** Saat damgası; bugünden eskiyse gün-ay ile ("19.12 23:47"): önceki geceki tarama saati bugünün saati sanılmasın. */

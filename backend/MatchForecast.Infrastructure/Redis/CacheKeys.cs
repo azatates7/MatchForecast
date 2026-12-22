@@ -25,7 +25,8 @@ public static class CacheKeys
     // v2: maç kadrosunun yedekleri (substitutes); v1 kayıtlarında yedek yok.
     public static string Lineups(int fixtureId) => $"lineups:v2:{fixtureId}";
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
-    public static string TeamRecent(int teamId) => $"team-recent:v3:{teamId}";
+    // v4: lig maçı işareti (IsLeague) ve son 20 maç; v3 kayıtlarında işaret yok.
+    public static string TeamRecent(int teamId) => $"team-recent:v4:{teamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     // Biten maçın iki takımının xG'si (RecentXg); maç sonuçlanınca değişmediği için uzun süreli.
     public static string MatchXg(int fixtureId) => $"match-xg:v1:{fixtureId}";
@@ -58,12 +59,14 @@ public static class CacheKeys
     // Gemini eksik oyuncu / hakem / form / ilgi araştırması: ön araştırma (günler önce) ve maç günü
     public static string AbsencesPreliminary(int fixtureId) => $"absences:v1:pre:{fixtureId}";
     public static string AbsencesMatchDay(int fixtureId) => $"absences:v1:{fixtureId}";
-    // v2: son değerlendirilen maçlar (recent) eklendi; v3: sonraki sayfanın imleci (RecentNext)
-    public const string HomeAccuracy = "home:accuracy:v3";
+    // v2: son değerlendirilen maçlar (recent) eklendi; v3: sonraki sayfanın imleci (RecentNext); v4: ilk sayfa 5 maç
+    public const string HomeAccuracy = "home:accuracy:v4";
     // Ana sayfa "Son değerlendirilen maçlar" listesinin tamamı (son 30 gün, en yeni önce); sayfalar bundan kesilir. HomeAccuracy ile aynı anda yazılır ve silinir.
     public const string HomeAccuracyRecent = "home:accuracy:recent:v1";
     // Giriş ekranı: 30 günlük isabet ve son değerlendirilen maçın sonucu. HomeAccuracy ile aynı anda silinir.
     public const string LoginShowcase = "login:showcase:v1";
+    // Yapay zeka sohbetinin cevabı; anahtar prompt'un tamamının özeti (soru + kullanılan kayıtlar + dil).
+    public static string AskAnswer(string promptHash) => $"ask:v1:{promptHash}";
     // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür → yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
     public const string MatchOverrides = "match-overrides:v1";
 
@@ -75,7 +78,6 @@ public static class CacheKeys
     public const string DailyForecastRunning = "jobs:daily-forecasts:running";
     public const string PreMatchRunning = "jobs:pre-match:running";
     public static string PreMatchDone(int fixtureId) => $"jobs:pre-match:done:{fixtureId}";
-    public static string PreMatchFirstCheck(int fixtureId) => $"jobs:pre-match:first-check:{fixtureId}";
     public const string FavoriteNotifyRunning = "jobs:favorite-notify:running";
     public const string HalfTimeRunning = "jobs:half-time:running";
     public static string HalfTimeDone(int fixtureId) => $"jobs:half-time:done:{fixtureId}";

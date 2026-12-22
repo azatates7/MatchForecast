@@ -1,0 +1,205 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using MatchForecast.Api.Services.Ask;
+using MatchForecast.Api.Services.Security;
+using MatchForecast.Common.Extensions;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
+using MatchForecast.Data.Seed;
+using MatchForecast.Infrastructure.AI;
+using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Models.Request;
+using MatchForecast.Models.Response;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+
+namespace MatchForecast.Tests;
+
+// "Yapay Zekaya Sor": önce önbellek, yoksa veritabanı, o da yoksa takımların geçmiş maçları; kayıt yoksa AI çağrılmaz.
+public class AskTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private const int TodayId = 501;
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly Mock<IForecastAiClient> _ai = new();
+    private readonly List<string> _prompts = [];
+
+    // Gün sınırında kaymasın diye bugünün İstanbul gününün son dakikası.
+    private static DateTimeOffset Kickoff =>
+        IstanbulTime.FromLocal(IstanbulTime.Today.ToDateTime(new TimeOnly(23, 59)));
+
+    private static readonly MatchSummary Today =
+        new(TodayId, Kickoff, "Süper Lig", "Turkey", "Trabzonspor", "Başakşehir", "NS");
+
+    public AskTests(WebApplicationFactory<Program> factory)
+    {
+        var odds = new Mock<IOddsProvider>();
+        odds.Setup(o => o.GetMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        odds.Setup(o => o.GetMatchesAsync(IstanbulTime.Today, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Today, Today with { Id = 502, League = "Premier League", Country = "England", HomeTeam = "Arsenal", AwayTeam = "Chelsea" }]);
+        odds.Setup(o => o.GetMatchAsync(TodayId, It.IsAny<CancellationToken>())).ReturnsAsync(Today);
+        odds.Setup(o => o.GetLineupsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _ai.Setup(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, CancellationToken>((_, prompt, _) => _prompts.Add(prompt))
+            .ReturnsAsync(new AiCompletion("""{"answer":"Trabzonspor önde."}"""));
+
+        _factory = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.AddSingleton(odds.Object);
+            services.AddSingleton(_ai.Object);
+        })).WithTestJwt();
+    }
+
+    private static ForecastResult Forecast(MatchSummary match, int home) =>
+        new(match, new("Özet", "Summary"), new OutcomeProbabilities(home, 25, 75 - home, 50, null, null, null), [], [], DateTimeOffset.Now);
+
+    private async Task CacheAsync(ForecastResult forecast) =>
+        await _factory.Services.GetRequiredService<IRedisCacheService>().SetAsync(CacheKeys.Forecast(forecast.Match.Id), forecast);
+
+    private async Task SaveAsync(ForecastResult forecast, MatchResult? result = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Forecasts.Add(new ForecastRecord
+        {
+            FixtureId = forecast.Match.Id,
+            Kickoff = TimeZoneInfo.ConvertTime(forecast.Match.Kickoff, IstanbulTime.Zone).DateTime,
+            Country = forecast.Match.Country,
+            League = forecast.Match.League,
+            HomeTeam = forecast.Match.HomeTeam,
+            AwayTeam = forecast.Match.AwayTeam,
+            ResultJson = JsonSerializer.Serialize(forecast, JsonSerializerOptions.Web)
+        });
+        if (result is not null)
+            db.MatchResults.Add(result);
+
+        await db.SaveChangesAsync();
+    }
+
+    // CreateAuthorizedClient yeni bir sunucu (boş veritabanı) açardı; kayıtların yazıldığı sunucu kullanılmalı.
+    private HttpClient Client(string role)
+    {
+        var client = _factory.CreateClient();
+        var token = _factory.Services.GetRequiredService<JwtTokenService>().CreateAccessToken(1, "test", [role]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+
+        return client;
+    }
+
+    private async Task<AskResponse> AskAsync(string question, int? fixtureId = null, string role = RoleNames.Admin)
+    {
+        var response = await Client(role).PostAsJsonAsync("/api/ask", new AskRequest(question, fixtureId));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        return (await response.Content.ReadFromJsonAsync<AskResponse>())!;
+    }
+
+    [Fact]
+    public async Task Ask_ThisMatch_UsesCachedForecast_BeforeDatabase()
+    {
+        await CacheAsync(Forecast(Today, 61));
+        await SaveAsync(Forecast(Today, 40));
+
+        var answer = await AskAsync("Bu maç ne olur ?", TodayId);
+
+        Assert.Equal("Trabzonspor önde.", answer.Answer);
+        Assert.Equal(new AskSource(AskSource.Cache, TodayId, "Trabzonspor – Başakşehir"), Assert.Single(answer.Sources));
+        Assert.Contains("Trabzonspor %61", Assert.Single(_prompts));
+    }
+
+    [Fact]
+    public async Task Ask_ByTeamName_FallsBackToDatabase_AndSameQuestionIsNotAskedTwice()
+    {
+        await SaveAsync(Forecast(Today, 40));
+
+        var first = await AskAsync("Trabzon'un maçı nasıl biter ?");
+        var second = await AskAsync("Trabzon'un maçı nasıl biter ?");
+
+        Assert.Equal(AskSource.Database, Assert.Single(first.Sources).Kind);
+        Assert.Equal(first.Answer, second.Answer);
+        Assert.Single(_prompts); // İkinci cevap önbellekten
+    }
+
+    [Fact]
+    public async Task Ask_WithoutForecast_AddsPastMatchesOfTheTeams()
+    {
+        var past = Today with { Id = 400, Kickoff = Kickoff.AddDays(-9), AwayTeam = "Göztepe", Status = "NS" };
+        await SaveAsync(Forecast(past, 55), new MatchResult { FixtureId = 400, Status = "FT", HomeGoals = 2, AwayGoals = 1 });
+
+        var answer = await AskAsync("Trabzonspor Başakşehir maçı ne olur ?");
+
+        Assert.Equal([AskSource.Fixture, AskSource.Similar], answer.Sources.Select(s => s.Kind));
+        Assert.Contains("Tahmini yok", _prompts[0]);
+        Assert.Contains("sonuç 2-1", _prompts[0]);
+    }
+
+    [Fact]
+    public async Task Ask_TeamWithoutUpcomingMatch_UsesNearestSavedMatches()
+    {
+        await SaveAsync(Forecast(Today with { Id = 401, Kickoff = Kickoff.AddDays(-20), HomeTeam = "Göztepe", AwayTeam = "Rizespor" }, 55));
+
+        var answer = await AskAsync("Göztepe ne yapar ?", TodayId);
+
+        Assert.Equal((AskSource.Similar, 401), (Assert.Single(answer.Sources).Kind, answer.Sources[0].FixtureId));
+    }
+
+    [Fact]
+    public async Task Ask_WithoutAnyRecord_DoesNotCallAi()
+    {
+        var answer = await AskAsync("Hava nasıl ?");
+
+        Assert.Empty(answer.Sources);
+        Assert.Empty(_prompts);
+    }
+
+    // Misafir yalnızca bugünün Süper Lig maçlarını sorabilir; diğer maçın tahmini prompt'a girmez.
+    [Fact]
+    public async Task Ask_Guest_CannotReachOtherLeagues()
+    {
+        await CacheAsync(Forecast(Today with { Id = 502, League = "Premier League", Country = "England", HomeTeam = "Arsenal", AwayTeam = "Chelsea" }, 70));
+
+        var answer = await AskAsync("Arsenal maçı ne olur ?", role: RoleNames.Guest);
+
+        Assert.Empty(answer.Sources);
+        Assert.Empty(_prompts);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("a")]
+    public async Task Ask_TooShortQuestion_Returns400(string question)
+    {
+        var response = await Client(RoleNames.Admin).PostAsJsonAsync("/api/ask", new { question });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Trabzonspor'un maçı", 1)]
+    [InlineData("trabzon basaksehir", 2)]
+    [InlineData("TRABZONSPOR BAŞAKŞEHİR ne olur", 2)]
+    [InlineData("Kim kazanır ?", 0)]
+    public void Score_CountsMentionedTeams(string question, double expected) =>
+        Assert.Equal(expected, TeamMentions.Score(TeamMentions.Tokens(question), "Trabzonspor", "Başakşehir"));
+
+    [Fact]
+    public void Score_PrefersExactClub_AndIgnoresEverydayWords()
+    {
+        var question = TeamMentions.Tokens("Manchester City maçını kim kazanır ?");
+
+        Assert.True(TeamMentions.Score(question, "Manchester City", "Fulham") > TeamMentions.Score(question, "Manchester United", "Everton"));
+        Assert.Equal(0, TeamMentions.Score(question, "Rubin Kazan", "Leicester City"));
+    }
+
+    [Theory]
+    [InlineData("""{"answer":" Evet. "}""", "Evet.")]
+    [InlineData("```json\n{\"answer\":\"Evet.\"}\n```", "Evet.")]
+    [InlineData("Evet.", "Evet.")]
+    [InlineData("{\"answer\": \"yarım", null)]
+    [InlineData("{\"answer\":\"\"}", null)]
+    public void ParseAnswer_AcceptsJsonOrPlainText(string raw, string? expected) => Assert.Equal(expected, AskPrompt.ParseAnswer(raw));
+}

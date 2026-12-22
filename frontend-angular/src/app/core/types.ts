@@ -149,6 +149,8 @@ export interface ForecastResult {
   coaches?: MatchCoaches | null
   /** Resmi ilk 11'ler (maça yakın açıklandıysa); muhtemel 11'ler absences.lineups'ta */
   lineups?: TeamLineup[] | null
+  /** true: resmi 11 tahminden sonra açıklandı, tahmin henüz onunla yenilenmedi */
+  lineupsAfterForecast?: boolean
   /** Maç öncesi otomatik yeniden analizin planlandığı zaman; yoksa planlı yenileme yok veya zamanı geçti */
   preMatchRefreshAt?: string | null
   // Başlama saatindeki hava (tahmin üretilirken alınır ve prompt'a girer); alınamadıysa null.
@@ -547,7 +549,7 @@ export interface AiUsageDaily {
   estimatedCostUsd: number
 }
 
-export type AiUsagePurpose = 'Forecast' | 'Absences' | 'SecondHalf'
+export type AiUsagePurpose = 'Forecast' | 'Absences' | 'SecondHalf' | 'Ask'
 
 /**
  * Art arda yapılan AI çağrılarının tek satırı (aynı tür + sağlayıcı + model; çağrılar arası en çok 10 dk). calls 1 ise tekil, birden çoksa toplu çalışma.
@@ -759,7 +761,7 @@ export interface TeamForm {
   lastMatchCompetition?: string | null
   /** Kadronun toplam piyasa değeri (euro, backend'deki statik liste); takım listede yoksa null. */
   squadValueEur?: number | null
-  /** Bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman) maç öncesi son en çok 5 sonuç, en yeni önce. */
+  /** Bu maçtaki sahaya göre (ev sahibi iç saha, deplasman takımı deplasman) maç öncesi son en çok 5 LİG maçının sonucu, en yeni önce; kupa ve Avrupa maçları sayılmaz. */
   venueForm?: string | null
   /** Maç öncesi seriler (üst üste); son 10 maçla sınırlı. */
   streaks?: FormStreaks | null
@@ -1045,7 +1047,7 @@ export interface AccuracySummary {
   picks: number
   pickHitRate: number | null
   markets: AccuracySummaryMarket[]
-  /** Son değerlendirilen maçlar (en yeni önce, en fazla 10). */
+  /** Son değerlendirilen maçlar (en yeni önce, en fazla 5). */
   recent: AccuracyMatch[]
   /** Son 14 günün günlük isabeti (eskiden yeniye); az tahminli günde hitRate null (çizgide boşluk). */
   daily?: AccuracyDay[] | null
@@ -1153,4 +1155,18 @@ export interface PendingFavorite {
   kickoff: string
   lineupsStatus: NotifyStatus
   kickoffStatus: NotifyStatus
+}
+
+/** Yapay zeka sohbetinde cevabın dayandığı kayıt (backend: AskSource). */
+export interface AskSource {
+  /** 'cache' hazır tahmin, 'database' kayıtlı tahmin, 'similar' takımların geçmiş maçı, 'fixture' tahmini olmayan maç */
+  kind: 'cache' | 'database' | 'similar' | 'fixture'
+  fixtureId: number
+  match: string
+}
+
+/** POST /api/ask */
+export interface AskResponse {
+  answer: string
+  sources: AskSource[]
 }

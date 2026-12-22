@@ -15,6 +15,7 @@ public sealed class RateLimitOptions
     public const string TokenPolicy = "token";
     public const string CacheClearPolicy = "cache-clear";
     public const string AiPolicy = "ai";
+    public const string AskPolicy = "ask";
 
     public int TokenPermitLimit { get; set; } = 10;
     public int TokenWindowSeconds { get; set; } = 60;
@@ -27,6 +28,10 @@ public sealed class RateLimitOptions
     // Kayıt herkese açık olduğu için bir hesabın AI faturasını şişirmesini engeller.
     public int AiPermitLimit { get; set; } = 30;
     public int AiWindowMinutes { get; set; } = 10;
+
+    // Yapay zeka sohbeti (POST /api/ask): AiPolicy gibi kullanıcı, misafirde IP başına; ayrı sayaç, sohbet maç açmayı engellemesin.
+    public int AskPermitLimit { get; set; } = 15;
+    public int AskWindowMinutes { get; set; } = 10;
 
     // Cloudflare arkasında gerçek istemci IP'si CF-Connecting-IP header'ındadır. YALNIZCA API'ye sadece Cloudflare üzerinden erişilebiliyorsa (ör. Cloudflare Tunnel) true yapılmalı; aksi halde istemci bu header'ı kendisi gönderip limiti atlatabilir.
     public bool TrustCloudflareHeader { get; set; }

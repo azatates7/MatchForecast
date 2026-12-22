@@ -278,7 +278,7 @@ public sealed class ApiFootballOddsProvider(
 
         using var doc = await GetAsync($"fixtures/lineups?fixture={fixtureId}", cancellationToken);
         var lineups = ParseLineups(doc.RootElement);
-        await cache.SetAsync(key, lineups, lineups.Count == 0 ? emptyTtl : ttl);
+        await cache.SetAsync(key, lineups, lineups.Count < 2 ? emptyTtl : ttl);
 
         return lineups;
     }
@@ -382,7 +382,7 @@ public sealed class ApiFootballOddsProvider(
     };
 
     /*
-     * Takımın son 10 oynanmış maçı (fixtures?team=&last=10): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
+     * Takımın son 20 oynanmış maçı (fixtures?team=&last=20; iç sahadaki son 5 lig maçı kupa ve Avrupa maçları arasında da bulunsun): yalnızca bitmiş (FT / AET / PEN) resmi maçlar, en yeni önce.
      * Form maç anına göre bunlardan hesaplanır (ForecastService). Önbellek 24 saat: takım başına günde tek istek; maç bitince form en geç bu süre sonra güncellenir.
      */
     public async Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken cancellationToken)
@@ -393,7 +393,7 @@ public sealed class ApiFootballOddsProvider(
             return cached;
 
         var timeZone = Uri.EscapeDataString(_opt.Timezone);
-        using var doc = await GetAsync($"fixtures?team={teamId}&last=10&timezone={timeZone}", cancellationToken);
+        using var doc = await GetAsync($"fixtures?team={teamId}&last=20&timezone={timeZone}", cancellationToken);
         var matches = ParseRecentMatches(doc.RootElement, teamId);
         await cache.SetAsync(key, matches, RecentMatchesCacheTtl);
 
@@ -654,10 +654,29 @@ public sealed class ApiFootballOddsProvider(
             var opponent = teams.TryGetProperty(other, out var o) && o.ValueKind == JsonValueKind.Object ? OptionalString(o, "name") : null;
             if (res is not null)
                 result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp,
-                    VenueText(fixture, "city")));
+                    VenueText(fixture, "city"), IsLeague: IsLeagueRound(OptionalString(l, "round"))));
         }
 
         return result.OrderByDescending(m => m.Kickoff).ToList();
+    }
+
+    /// <summary>
+    /// Tur adı ulusal lig haftası mı ("Regular Season - 15", "Apertura - 5", "Championship Round - 3") ?
+    /// Kupa turları, grup maçları, Avrupa lig aşaması ("League Stage - 6") ve Uluslar Ligi ("League A - 3") lig sayılmaz.
+    /// </summary>
+    /// <param name="round">API-Football league.round.</param>
+    /// <returns>Lig haftasıysa true, değilse false; tur bilinmiyorsa null.</returns>
+    public static bool? IsLeagueRound(string? round)
+    {
+        if (string.IsNullOrWhiteSpace(round))
+            return null;
+
+        var dash = round.LastIndexOf(" - ", StringComparison.Ordinal);
+
+        return dash > 0 && int.TryParse(round[(dash + 3)..], out _)
+            && !round.StartsWith("League ", StringComparison.OrdinalIgnoreCase)
+            && !round.Contains("Group", StringComparison.OrdinalIgnoreCase)
+            && !round.Contains("Qualif", StringComparison.OrdinalIgnoreCase);
     }
 
     /*

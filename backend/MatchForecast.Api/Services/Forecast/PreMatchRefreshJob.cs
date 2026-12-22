@@ -21,7 +21,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Zaman: maça Forecast:PreMatchMinutes (45) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 45-40 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
  * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Başarısız maç tekrar denenmez (aramaya ve AI'a tekrar ödeme yapılmasın). İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
  * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
- * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Resmi 11'e maç başına en fazla İKİ kez bakılır: pencereye girince (≈45 dk kala; FirstCheckKey ile bir kez) ve LastLineupCheckLead (30 dk) kala (DoneKey ile bir kez). İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmeden işaretlenir; mevcut tahmin kalır. Arada geçen taramalar maçı API'ye sormadan atlar.
+ * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Pencerede (45 dk kala - MinLead) her taramada resmi 11'e bakılır ve iki takımınki de açıklanınca maç bir kez yenilenir; 11 geç açıklanırsa da tahmin güncellenir. Boş cevap sağlayıcıda 5 dk önbellekli olduğundan maç başına en fazla 8-9 API isteği yapılır. 11 hiç açıklanmazsa (kadro vermeyen lig) mevcut tahmin kalır.
  * - Yenileme: eksik oyuncu önbelleği silinmez, Google araması tekrarlanmaz (kadroda olmayan oyuncu zaten oynamaz).
  *   Tahmin refresh=true ile resmi 11'le üretilir; sonuç önbelleğe ve veritabanına yazılır (✓ geri gelir).
  *   Not: eksik oyuncu önbelleği (Absences:CacheMinutes) o sırada dolmuşsa tahmin üretimi aramayı yine yapar.
@@ -45,11 +45,8 @@ public sealed class PreMatchRefreshJob(
     private static readonly TimeSpan DoneTtl = TimeSpan.FromHours(6);
     public const string RunningKey = CacheKeys.PreMatchRunning;
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(30);
-    // Resmi 11'e ikinci ve son kez bu kadar süre kala bakılır; yoksa maç yenilenmeden bırakılır.
-    public static readonly TimeSpan LastLineupCheckLead = TimeSpan.FromMinutes(30);
 
     public static string DoneKey(int fixtureId) => CacheKeys.PreMatchDone(fixtureId);
-    public static string FirstCheckKey(int fixtureId) => CacheKeys.PreMatchFirstCheck(fixtureId);
 
     public static void Register(IRecurringJobManager jobs, ForecastOptions options)
     {
@@ -70,10 +67,6 @@ public sealed class PreMatchRefreshJob(
 
         return left >= MinLead && left <= TimeSpan.FromMinutes(Math.Max(1, preMatchMinutes));
     }
-
-    // Son bakış zamanı geldi mi (≤ 30 dk kala). Öncesinde resmi 11'e yalnızca bir kez (ilk bakış) sorulur.
-    public static bool IsLastLineupCheck(MatchSummary match, DateTimeOffset now) =>
-        match.Kickoff - now <= LastLineupCheckLead;
 
     [AutomaticRetry(Attempts = 0)]
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -149,9 +142,7 @@ public sealed class PreMatchRefreshJob(
     /*
      * Aday: forecasts tablosunda başlama saati yakın olan kayıtlar (geniş pencere; kayıttaki saat eskimiş olabilir).
      * Kesin karar maçın güncel bilgisine (API-Football, önbellekli) göre IsDue ile verilir.
-     * - İlk bakış (30 dk'dan fazla kala): FirstCheckKey alınabildiyse (SET NX, maç başına bir kez) resmi 11'e bakılır; alınamadıysa (zaten bakıldı) API'ye sorulmadan atlanır.
-     * - Son bakış (≤ 30 dk): önce DoneKey alınır (işlenmiş maç API'ye sorulmaz), sonra resmi 11'e bakılır.
-     * Resmi 11 varsa DoneKey ile işaretlenip listeye alınır; son bakışta da yoksa işaretlenir ama listeye alınmaz.
+     * Resmi 11 açıklandıysa DoneKey ile işaretlenip listeye alınır (yenilenmiş maçın kilidi alınamaz, atlanır); açıklanmadıysa işaretlenmez, sonraki taramada yeniden bakılır.
      */
     private async Task<IReadOnlyList<MatchSummary>> DueMatchesAsync(DateTimeOffset now, int preMatchMinutes, CancellationToken cancellationToken)
     {
@@ -171,24 +162,8 @@ public sealed class PreMatchRefreshJob(
                 if (await odds.GetMatchAsync(id, cancellationToken) is not { } match || !IsDue(match, now, preMatchMinutes))
                     continue;
 
-                if (!IsLastLineupCheck(match, now))
-                {
-                    if (!(await locks.AcquireAsync(FirstCheckKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
-                        continue;
-
-                    if (await LineupsReadyAsync(id, cancellationToken) && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
-                        due.Add(match);
-
-                    continue;
-                }
-
-                if (!(await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
-                    continue;
-
-                if (await LineupsReadyAsync(id, cancellationToken))
+                if (await LineupsReadyAsync(id, cancellationToken) && (await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken)).Acquired)
                     due.Add(match);
-                else
-                    logger.LogInformation("Pre-match refresh: no official lineups for fixture {Id} at the last check; skipped (no search).", id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -199,7 +174,7 @@ public sealed class PreMatchRefreshJob(
         return due;
     }
 
-    // İki takımın resmi 11'i açıklandı mı. Hata false sayılır (ilk bakışta son bakışa kalır, son bakışta yenileme yapılmaz).
+    // İki takımın resmi 11'i açıklandı mı. Hata false sayılır; sonraki taramada yeniden bakılır.
     private async Task<bool> LineupsReadyAsync(int fixtureId, CancellationToken cancellationToken)
     {
         try

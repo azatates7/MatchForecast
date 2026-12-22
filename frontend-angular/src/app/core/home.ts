@@ -282,7 +282,19 @@ export function formatCode(raw: string, digitsOnly = false): string {
 
 export const codeValue = (formatted: string) => formatted.replace(/[^0-9A-Z]/gi, '')
 
-export const isLongCode = (formatted: string) => codeValue(formatted).length > 6
+/** 8 karakterlik kurtarma kodu mu: harf içeriyor ya da 6 karakterden uzun. */
+export const isLongCode = (formatted: string) => /[A-Z]/i.test(formatted) || codeValue(formatted).length > 6
+
+/**
+ * Kod alanında henüz yazılmamış kısım: boş haneler ve aralarındaki tireler. Boş alanda " – – – – – " görünür, "2" yazılınca 2'den sonrası kalır.
+ * Boş hane bölünmez boşluktur; alan eş genişlikli yazı tipi kullandığı için yazılan karakter tam yerine oturur (.code-box).
+ */
+export function codeRest(formatted: string): string {
+  const slots = isLongCode(formatted) ? 8 : 6
+  const typed = codeValue(formatted).length
+
+  return Array.from({ length: slots - typed }, (_, i) => (typed + i > 0 ? CODE_SEPARATOR : '') + '\u00a0').join('')
+}
 
 /*
  * Kurtarma telefonu için ülke kodları (ISO bölge kodu → arama kodu). Ülke adı dile göre Intl.DisplayNames ile yazılır; Türkiye varsayılandır.

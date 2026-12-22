@@ -1,7 +1,18 @@
 import type { FeaturedOutcome, MatchSummary } from './types';
-import { codeValue, confidenceGap, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
+import { codeRest, codeValue, confidenceGap, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, shownUserName, titleCase } from './home';
 
 // Doğrulama kodu alanı: ayraç kendiliğinden eklenir, API'ye yalnızca harf ve rakam gider.
+describe('codeRest', () => {
+  const rest = (code: string) => codeRest(code).replaceAll('\u00a0', '_');
+
+  it('keeps the dashes visible while empty and fills the slots as characters arrive', () => {
+    expect(rest('')).toBe('_–_–_–_–_–_');
+    expect(rest('2')).toBe('–_–_–_–_–_');
+    expect(rest('1–2–3–4–5–6')).toBe('');
+    expect(rest('A–B')).toBe('–_–_–_–_–_–_'); // 8 karakterlik kurtarma kodu
+  });
+});
+
 describe('formatCode', () => {
   it('puts a separator between every character of a 6-digit or recovery code', () => {
     expect(formatCode('1')).toBe('1');

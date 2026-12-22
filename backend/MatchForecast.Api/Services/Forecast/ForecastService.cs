@@ -729,7 +729,8 @@ public sealed class ForecastService(
          * Resmi 11 açıklandıysa düzenli oyunculardan 11'de olmayanlar (rotasyon) da form satırına yazılır.
          */
         var lineups = await lineupsTask;
-        var withForm = ApplyRecentForm(match, await absencesTask, await homeRecentTask, await awayRecentTask, await standingsTask,
+        // Eksik listesi araştırma anındandır: resmi kadroda olan oyuncu prompt'a eksik olarak girmez.
+        var withForm = ApplyRecentForm(match, OfficialSquad.Reconcile(await absencesTask, lineups), await homeRecentTask, await awayRecentTask, await standingsTask,
             await homeNextTask, await awayNextTask);
         withForm = await WithRecentXgAsync(match, withForm, await homeRecentTask, await awayRecentTask, cancellationToken);
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
@@ -813,7 +814,7 @@ public sealed class ForecastService(
         {
             var lineups = await GetOfficialLineupsAsync(result.Match, now, cancellationToken);
             if (lineups.Count > 0)
-                result = result with { Lineups = lineups };
+                result = result with { Lineups = lineups, LineupsAfterForecast = result.Lineups is not { Count: > 0 } };
         }
 
         var opt = forecastOptions.Value;
@@ -823,7 +824,7 @@ public sealed class ForecastService(
             result = result with { PreMatchRefreshAt = refreshAt };
 
         if (result.Absences is not null)
-            result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, result.Absences, cancellationToken), result.Lineups) };
+            result = result with { Absences = WithRotation(result.Match, await WithRecentFormAsync(result.Match, OfficialSquad.Reconcile(result.Absences, result.Lineups), cancellationToken), result.Lineups) };
 
         // Yayıncı kanalı: panelden elle girilen (Maç bilgileri) araştırmanın bulduğunun yerine geçer; ad tek biçimde yazılır ("tabii spor" → "Tabii Spor"; eski kayıtlar da okunurken düzelir). Testlerde store yoksa yalnızca araştırma.
         // Birden fazla kanal virgülle yazılır ("TRT Spor, beIN SPORTS MAX 1"); numaralı kanalın yanındaki numarasız marka ("beIN SPORTS") atılır, tek başına ise kalır.

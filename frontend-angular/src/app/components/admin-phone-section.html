@@ -7,8 +7,7 @@
     @if (sent(); as st) {
       <p>{{ i18n.t('phone.sent', { hint: st.hint }) }}</p>
       <div class="admin-toolbar">
-        <input type="text" inputmode="numeric" autocomplete="one-time-code" class="search security-code" [placeholder]="i18n.t('auth.code')"
-          [attr.aria-label]="i18n.t('auth.code')" [value]="code()" (input)="setCode($any($event.target))" />
+        <app-code-input [digitsOnly]="true" [(value)]="code" />
         <button type="button" class="cache-btn" (click)="verify()" [disabled]="action().busy">{{ i18n.t('phone.verify') }}</button>
         <button type="button" class="cache-btn" (click)="send()" [disabled]="action().busy">{{ i18n.t('phone.resend') }}</button>
         <button type="button" class="cache-btn" (click)="cancel()" [disabled]="action().busy">{{ i18n.t('security.cancel') }}</button>

@@ -97,7 +97,7 @@ export class ForecastPanel {
   }
 
   protected stageHint() {
-    return LINEUP_STAGE_HINT[this.stage()];
+    return this.forecast()?.lineupsAfterForecast ? 'countdown.stage.published' as const : LINEUP_STAGE_HINT[this.stage()];
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.

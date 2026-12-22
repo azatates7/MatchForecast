@@ -1,0 +1,132 @@
+import { Component, computed, effect, inject, input, signal, viewChild, type ElementRef } from '@angular/core';
+import { I18nService } from '../core/i18n/i18n.service';
+import { askAi } from '../core/api';
+import { matchHash } from '../core/match-route';
+import type { AskSource } from '../core/types';
+
+interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
+
+/*
+ * "Yapay Zekaya Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda sağ altta) ve sağ altta açılan sohbet penceresi.
+ * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
+ * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
+ * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, sayfa yenilenince silinir. Esc ile kapanır.
+ * React karşılığı: frontend/src/components/AskPanel.tsx
+ */
+@Component({
+  selector: 'app-ask-panel',
+  host: { style: 'display: contents' },
+  template: `
+    <button type="button" #chip class="top-chip ask-chip" [class.is-active]="open()" [attr.aria-expanded]="open()" aria-controls="ask-panel"
+      (click)="open() ? close() : open.set(true)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5Z" />
+      </svg>
+      {{ i18n.t('ask.open') }}
+    </button>
+    @if (open()) {
+      <section id="ask-panel" class="ask-panel" role="dialog" aria-labelledby="ask-title" (keydown.escape)="close()">
+        <header class="ask-head">
+          <h2 id="ask-title">{{ i18n.t('ask.title') }}</h2>
+          <button type="button" class="cache-btn" (click)="close()" [attr.aria-label]="i18n.t('ask.close')">✕</button>
+        </header>
+        <div class="ask-log" #log role="log" aria-live="polite" [attr.aria-busy]="busy()">
+          @if (messages().length === 0) {
+            <p class="ask-intro">{{ i18n.t('ask.intro') }}</p>
+            <div class="ask-suggest">
+              @for (s of suggestions(); track s) {
+                <button type="button" (click)="ask(s)">{{ s }}</button>
+              }
+            </div>
+          }
+          @for (m of messages(); track $index) {
+            <div class="ask-msg" [class.is-user]="m.from === 'user'" [class.is-ai]="m.from === 'ai'" [class.is-error]="m.error">
+              <p>{{ m.text }}</p>
+              @if (m.sources?.length) {
+                <ul class="ask-sources" [attr.aria-label]="i18n.t('ask.sources')">
+                  @for (s of m.sources; track s.fixtureId) {
+                    <li><a [href]="matchHash(s.fixtureId)">{{ s.match }}</a> · {{ sourceLabel(s) }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+          @if (busy()) {
+            <p class="ask-intro pulse">{{ i18n.t('ask.thinking') }}</p>
+          }
+        </div>
+        <form class="ask-form" (submit)="submit($event)">
+          <input #field type="text" maxlength="300" autocomplete="off" [placeholder]="i18n.t('ask.placeholder')" [attr.aria-label]="i18n.t('ask.placeholder')"
+            [value]="question()" (input)="question.set($any($event.target).value)" />
+          <button type="submit" class="ask-send" [disabled]="busy() || question().trim().length < 2">{{ i18n.t('ask.send') }}</button>
+        </form>
+        <p class="ask-note">{{ i18n.t('ask.note') }}</p>
+      </section>
+    }
+  `,
+})
+export class AskPanel {
+  protected readonly i18n = inject(I18nService);
+  readonly matchId = input<number | null>(null);
+
+  protected readonly open = signal(false);
+  protected readonly question = signal('');
+  protected readonly messages = signal<Message[]>([]);
+  protected readonly busy = signal(false);
+  protected readonly matchHash = matchHash;
+
+  private readonly chip = viewChild.required<ElementRef<HTMLButtonElement>>('chip');
+  private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+
+  protected readonly suggestions = computed(() =>
+    this.matchId() === null
+      ? [this.i18n.t('ask.suggest.today'), this.i18n.t('ask.suggest.best')]
+      : [this.i18n.t('ask.suggest.match'), this.i18n.t('ask.suggest.missing')],
+  );
+
+  constructor() {
+    // Pencere açılınca yazı alanına odaklanılır.
+    effect(() => this.field()?.nativeElement.focus());
+    // Yeni mesajda en alta kaydırılır (mesaj çizildikten sonra).
+    effect(() => {
+      this.messages();
+      this.busy();
+      const element = this.log()?.nativeElement;
+      if (element) requestAnimationFrame(() => element.scrollTo({ top: element.scrollHeight }));
+    });
+  }
+
+  protected sourceLabel(source: AskSource): string {
+    return this.i18n.t(`ask.source.${source.kind}`);
+  }
+
+  protected close() {
+    this.open.set(false);
+    // Düğme sohbet açıkken telefonda gizlidir; odak, pencere kapandıktan sonra verilir.
+    requestAnimationFrame(() => this.chip().nativeElement.focus());
+  }
+
+  protected submit(event: Event) {
+    event.preventDefault();
+    void this.ask(this.question());
+  }
+
+  protected async ask(text: string) {
+    const trimmed = text.trim();
+    if (trimmed.length < 2 || this.busy()) return;
+
+    const last = [...this.messages()].reverse().find((m) => m.sources?.length)?.sources?.[0].fixtureId ?? null;
+    this.messages.update((list) => [...list, { from: 'user', text: trimmed }]);
+    this.question.set('');
+    this.busy.set(true);
+    try {
+      const { answer, sources } = await askAi(trimmed, this.matchId() ?? last);
+      this.messages.update((list) => [...list, { from: 'ai', text: answer, sources }]);
+    } catch (e) {
+      this.messages.update((list) => [...list, { from: 'ai', text: (e as Error).message || this.i18n.t('ask.failed'), error: true }]);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

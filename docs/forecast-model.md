@@ -171,13 +171,17 @@ havasız üretilir. Open-Meteo'nun anahtarsız uç noktaları ticari olmayan kul
 **Bitmiş maç başlığı:** Saat yerine skor, altında `MS` (uzatmada `UZ`, penaltıda `PEN`) ve `(İY x-x)`. Bağlantıyla açılan,
 listede olmayan maçta tahmin kaydı maç öncesinden kalmışsa durum okunurken fikstürden (önbellekli) güncellenir.
 
-**Form (son 5 maç):** API-Football'dan (`fixtures?team={id}&last=10`; yalnızca bitmiş resmi maçlar, hazırlık maçları hariç,
+**Form (son 5 maç):** API-Football'dan (`fixtures?team={id}&last=20`; yalnızca bitmiş resmi maçlar, hazırlık maçları hariç,
 uzatma / penaltıda kazanan sayılır), gösterilen maçın başlama saatine göre hesaplanır (`RecentForm`): bitmiş maç açılınca maçın
 kendi sonucu da girer, ileri tarihli maçta öncesindeki 5 maç; sonradan oynanan maçlar sayılmaz. Son maç tarihi (dinlenme süresi)
 bu maçtan önceki maçtır. Analiz üretilirken prompt'a bu girer ve her okumada yeniden hesaplanır (önbellekteki form ezilir).
 Gemini'nin formu yalnızca API verisi yoksa kalır. **Lig sırası ve iç saha / deplasman ortalamaları** API-Football puan
 durumundan (`StandingsForm`; satırlardaki `home` / `away` bölümü, `standings:v2`, 15 dk): ev sahibi için iç saha, deplasman
 takımı için deplasman maçları; tablo yoksa (kupa) boş. xG ve PPDA kaldırıldı. Takım başına `OddsProvider:CacheMinutes` sürede bir istek.
+
+**Saha formu (`VenueForm`):** iç sahada / deplasmanda son 5 **lig** maçı; kupa, Avrupa ve milli maçlar sayılmaz
+(`ApiFootballOddsProvider.IsLeagueRound`, `league.round`). Ekranda "İç sahada son 4 lig maçında ..." yazar. Seriler tüm resmi
+maçlardan sayılır (son 10).
 
 **Analiz süresi:**
 - Düşünme seviyesi: Gemini 3 modelleri varsayılan olarak düşünür (`gemini-3.6-flash`: medium). Tahmin çağrısı
@@ -233,14 +237,17 @@ başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya b
 `Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç
 günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (45) ile 5 dk arası kala bir kez yenilenir.
 - Yalnızca resmi 11 ile: iki takımın resmi 11'i açıklanınca tahmin `refresh=true` ile resmi 11'le üretilir; eksik oyuncu
-  önbelleği silinmez, Google araması tekrarlanmaz. Resmi 11'e maç başına en fazla iki kez bakılır: ≈45 dk kala
-  ve 30 dk kala (`PreMatchRefreshJob.LastLineupCheckLead`; `jobs:pre-match:first-check:{id}` ve `done:{id}` kilitleri).
-  İkincisinde de yoksa (kadro vermeyen lig, hazırlık maçı) maç yenilenmez, mevcut tahmin kalır.
+  önbelleği silinmez, Google araması tekrarlanmaz. Pencerede her taramada (5 dk) resmi 11'e bakılır;
+  iki takımınki de açıklanınca maç yenilenir, 11 geç açıklansa da tahmin güncellenir. 11'i hiç açıklanmayan maçta
+  (kadro vermeyen lig) mevcut tahmin kalır; bunun bedeli maç başına en fazla 8-9 API-Football isteğidir.
+- Resmi kadro ve eksikler (`OfficialSquad`): kadroda (ilk 11 + yedekler) olan oyuncu eksik listesinden çıkar, kadroda
+  olmayan şüpheli "kadroda yok" olur. Hem prompt'ta hem okunurken uygulanır.
 - Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.
 - Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat); başarısız maç tekrar denenmez. Taramalar üst üste binmez
   (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
 - Ekranda: yenileme zamanı gelmediyse "Maç öncesi otomatik güncelleme: HH:mm" (`ForecastResult.PreMatchRefreshAt`, okunurken
   eklenir); tahmin maçtan en fazla 75 dk önce üretildiyse "Maç öncesi son durumla güncellendi".
+  11 açıklanmış ama tahmin henüz onunla üretilmemişse (`LineupsAfterForecast`) "Resmi 11 ile güncellendi" yazılmaz.
 - Maliyet: resmi 11'i açıklanan her maç için 1 tahmin çağrısı (eksik oyuncu önbelleği dolmuşsa +1 arama); resmi 11
   olmayan maç için hiçbir çağrı.
 

@@ -225,19 +225,6 @@ public class MatchDetailsTests
         Assert.Equal(expected, PreMatchRefreshJob.IsDue(match, now, 45));
     }
 
-    [Theory]
-    [InlineData(60, false)] // İlk bakış
-    [InlineData(31, false)]
-    [InlineData(30, true)]  // Son bakış: yoksa yenileme yok
-    [InlineData(10, true)]  // Kesinti sonrası geç kalınmış: tek (son) bakış
-    public void PreMatch_LastLineupCheck_At30Minutes(int minutesLeft, bool expected)
-    {
-        var now = DateTimeOffset.Now;
-        var match = Match with { Kickoff = now.AddMinutes(minutesLeft) };
-
-        Assert.Equal(expected, PreMatchRefreshJob.IsLastLineupCheck(match, now));
-    }
-
     // ---- İş geçmişi (job_runs) ----
 
     [Fact]

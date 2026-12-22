@@ -6,6 +6,7 @@ import { PushNote } from './components/push-note';
 import { dayLabel, forgetCollapsedLeagues, guestLeagueName, shownUserName, userInitials } from './core/home';
 import { GuestFavoriteNote } from './components/guest-favorite-note';
 import { NotifySettings } from './components/notify-settings';
+import { AskPanel } from './components/ask-panel';
 import { hasPermission, type FeaturedOutcome, type ForecastResult, type MatchSummary, type MeResponse } from './core/types';
 import { analysisClosed, isLive } from './core/match-status';
 import { MatchList } from './components/match-list';
@@ -60,7 +61,7 @@ interface LoadState { loading: boolean; error?: string }
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, Swipe],
+  imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, AskPanel, Swipe],
   templateUrl: './app.html',
   host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })

@@ -133,7 +133,7 @@ public class RecentFormTests
     [Fact]
     public void ApplyStreaks_CountsBackFromLatestMatch_AndFiltersVenue()
     {
-        TeamRecentMatch G(int day, string result, bool home, int gf, int ga) => M(day, result) with { IsHome = home, GoalsFor = gf, GoalsAgainst = ga };
+        TeamRecentMatch G(int day, string result, bool home, int gf, int ga) => M(day, result) with { IsHome = home, GoalsFor = gf, GoalsAgainst = ga, IsLeague = true };
         var recent = new[] { G(30, "L", true, 0, 1), G(26, "W", true, 3, 0), G(22, "W", false, 1, 0), G(18, "D", true, 2, 2), G(14, "L", false, 0, 1) };
 
         var form = RecentForm.ApplyStreaks(null, "Trabzonspor", true, recent, Day(30))!; // 30'undaki maç bu maç: sayılmaz
@@ -141,6 +141,32 @@ public class RecentFormTests
         Assert.Equal(new FormStreaks(Wins: 2, Unbeaten: 3, Scoring: 3, CleanSheets: 2, Winless: 0, Conceding: 0), form.Streaks);
         Assert.Equal("WD", form.VenueForm); // İç saha: 26 G, 18 B
     }
+
+    // Saha formuna kupa ve Avrupa maçları karışmaz; seriler tüm resmi maçlardan sayılmaya devam eder.
+    [Fact]
+    public void ApplyStreaks_VenueForm_CountsOnlyLeagueMatches()
+    {
+        TeamRecentMatch G(int day, string result, bool? league) => M(day, result) with { IsHome = true, GoalsFor = 1, GoalsAgainst = 0, IsLeague = league };
+
+        var form = RecentForm.ApplyStreaks(null, "Trabzonspor", true, [G(28, "W", false), G(24, "D", true), G(20, "W", null), G(16, "L", true)], Day(30))!;
+
+        Assert.Equal("DL", form.VenueForm);
+        Assert.Equal(3, form.Streaks!.Unbeaten);
+    }
+
+    [Theory]
+    [InlineData("Regular Season - 15", true)]
+    [InlineData("Apertura - 5", true)]
+    [InlineData("Championship Round - 3", true)]
+    [InlineData("League Stage - 6", false)]  // Avrupa lig aşaması
+    [InlineData("League A - 3", false)]      // Uluslar Ligi
+    [InlineData("Group Stage - 2", false)]
+    [InlineData("Group A - 2", false)]
+    [InlineData("Round of 16", false)]
+    [InlineData("Final", false)]
+    [InlineData(null, null)]
+    public void IsLeagueRound_SeparatesLeagueWeeks_FromCupAndEurope(string? round, bool? expected) =>
+        Assert.Equal(expected, ApiFootballOddsProvider.IsLeagueRound(round));
 
     // Öne çıkan oyuncular: ilk 11'de en çok başlayanlar ve golcüler, tekrarsız; payda takımın en yüksek maç sayısı.
     [Fact]

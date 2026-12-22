@@ -11,7 +11,8 @@ import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './language-toggle';
 import { ThemeToggle } from './theme-toggle';
 import { ForecastSettlement } from '../core/forecast-settlement';
-import { codeValue, DEFAULT_PHONE_REGION, formatCode, isLongCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
+import { codeValue, DEFAULT_PHONE_REGION, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../core/home';
+import { CodeInput } from './code-input';
 
 type Mode = 'login' | 'register' | 'verifyEmail' | 'forgot' | 'reset' | 'twoFactor' | 'phoneRecovery' | 'phoneCode';
 
@@ -57,7 +58,7 @@ const mmss = (ms: number) => {
 // React karşılığı: frontend/src/components/AuthPanel.tsx
 @Component({
   selector: 'app-auth-panel',
-  imports: [LanguageToggle, ThemeToggle, BrandLogo, ForecastSettlement],
+  imports: [CodeInput, LanguageToggle, ThemeToggle, BrandLogo, ForecastSettlement],
   templateUrl: './auth-panel.html',
 })
 export class AuthPanel implements OnInit {
@@ -195,7 +196,6 @@ export class AuthPanel implements OnInit {
     this.state.set({ loading: false });
   }
 
-  protected readonly isLongCode = isLongCode;
 
   // "Daha fazlası için giriş yap": giriş formuna geçer ve kullanıcı adı alanına odaklanır (telefonda form görünür olur).
   protected showMore() {
@@ -219,13 +219,6 @@ export class AuthPanel implements OnInit {
 
   protected picksText(s: LoginShowcase): string {
     return this.i18n.t('login.hitRatePicks', { n: s.picks.toLocaleString(this.i18n.locale()) });
-  }
-
-  // Ayraç kendiliğinden eklenir ("1–2–3–4–5–6" / "A–B–C–D–E–F–G–H"). Biçimli değer önceki değerle aynıysa (ör. ayraç silindi) sinyal değişmez ve [value] alanı güncellemez; bu yüzden alan da doğrudan yazılır.
-  protected setCode(input: HTMLInputElement, digitsOnly = false) {
-    const value = formatCode(input.value, digitsOnly);
-    input.value = value;
-    this.code.set(value);
   }
 
   protected switchTo(mode: Mode, info?: string) {

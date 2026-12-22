@@ -1,4 +1,5 @@
 import type {
+  AskResponse,
   AccuracyReport,
   AccuracyRecentPage,
   AccuracySummary,
@@ -219,6 +220,9 @@ export const getPicked = (date: string) =>
 // Ana sayfa (maç seçilmemişken): popüler maçların hazır 1/X/2 olasılıkları (AI çağrılmaz) ve son 30 günün isabet özeti.
 export const getFeatured = (date: string) =>
   request<FeaturedOutcome[]>(`/api/matches/featured?date=${date}`)
+// Yapay zekaya soru: kayıtlı analizlerden cevap. fixtureId: açık (ya da sohbette son konuşulan) maç.
+export const askAi = (question: string, fixtureId: number | null) =>
+  request<AskResponse>('/api/ask', 'POST', { question, fixtureId })
 export const getAccuracySummary = () => request<AccuracySummary>('/api/accuracy/summary')
 // "Son değerlendirilen maçlar": imleçten (önceki sayfanın son satırı) sonraki sayfa; imleç yoksa ilk sayfa.
 export const getAccuracyRecent = (before: string | null) =>

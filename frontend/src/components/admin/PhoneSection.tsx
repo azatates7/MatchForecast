@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { ApiError, getPhone, startPhoneChange, verifyPhoneChange } from '../../api'
-import { codeValue, DEFAULT_PHONE_REGION, formatCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../../Home'
+import { codeValue, DEFAULT_PHONE_REGION, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../../Home'
+import CodeInput from '../CodeInput'
 import type { PhoneCodeSent, PhoneStatus } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 
@@ -57,8 +58,7 @@ export default function PhoneSection() {
         <>
           <p>{t('phone.sent', { hint: sent.hint })}</p>
           <div className="admin-toolbar">
-            <input type="text" inputMode="numeric" autoComplete="one-time-code" className="search security-code" placeholder={t('auth.code')}
-              aria-label={t('auth.code')} value={code} onChange={e => setCode(formatCode(e.target.value, true))} />
+            <CodeInput digitsOnly value={code} onChange={setCode} />
             <button type="button" className="cache-btn" onClick={verify} disabled={action.busy}>{t('phone.verify')}</button>
             <button type="button" className="cache-btn" onClick={send} disabled={action.busy}>{t('phone.resend')}</button>
             <button type="button" className="cache-btn" onClick={() => { setSent(null); setCode('') }} disabled={action.busy}>{t('security.cancel')}</button>

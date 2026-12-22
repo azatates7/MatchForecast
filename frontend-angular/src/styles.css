@@ -293,9 +293,20 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .auth-info { margin: 0; color: var(--pitch); font-size: 0.9rem; }
 /* Kayıt doğrulama kodu: 6 hane, geniş aralıklı; altında geri sayım (süre dolunca hata rengi). */
-.code-input { width: 100%; min-width: 0; box-sizing: border-box; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
-.code-input.is-long { font-size: 1.2rem; letter-spacing: 0.15em; }
-.code-input::placeholder { font-weight: 400; }
+/*
+ * Kod alanı (CodeInput): boş haneler ve tireler baştan görünür, yazılan karakter yerine oturur. Maske alanın üstünde aynı yazı tipi, boy ve boşlukla durur; yazılan kısmı görünmez, yalnızca kalan tireler görünür.
+ * Eş genişlikli yazı tipi şarttır (1ch = bir karakter): 6 hane + 5 tire = 11, kurtarma kodunda 8 hane + 7 tire = 15 karakter; soldaki boşluk bu genişliği ortalar.
+ */
+.code-box { --slots: 11; --gap: 0.12em; position: relative; display: block; width: 100%; font-size: 1.5rem; }
+.code-box.is-long { --slots: 15; --gap: 0.02em; font-size: 1.2rem; }
+.code-box > .code-input, .code-box > .code-mask {
+  width: 100%; min-width: 0; margin: 0; padding: 0.5rem 0 0.5rem calc((100% - var(--slots) * (1ch + var(--gap))) / 2);
+  border: 1px solid var(--line); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 1em; font-weight: 700;
+  line-height: 1.4; letter-spacing: var(--gap); text-align: left; white-space: nowrap;
+}
+.code-box > .code-mask { position: absolute; inset: 0; overflow: hidden; border-color: transparent; color: var(--muted); pointer-events: none; user-select: none; }
+.code-mask > span { visibility: hidden; }
+.admin-toolbar .code-box { width: 13rem; font-size: 1.1rem; }
 .auth-countdown { margin: -0.35rem 0 0.75rem; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .auth-countdown.is-expired { color: var(--danger); }
 
@@ -753,12 +764,29 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .fixture-logo-initials { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 700; font-size: 1.05rem; }
 .fixture-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .fixture-rank { position: absolute; bottom: -0.55rem; left: 50%; transform: translateX(-50%); padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
-.fixture-team-name { font-family: var(--font-display); font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.fixture-coach { font-size: 0.85rem; color: var(--muted); user-select: none; overflow-wrap: anywhere; }
-.fixture-coach a { color: inherit; text-decoration: none; }
+/* Standart boy: takım adı her zaman 2 satırlık, hoca 1 satırlık yer kaplar; kısa adda satır boş kalır, uzun ad "…" ile biter. İki sütun hizalı, başlık her maçta aynı yükseklikte. */
+.fixture-team-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; height: 2.3em;
+  font-family: var(--font-display); font-size: clamp(1.15rem, 2.6vw, 1.5rem); font-weight: 700; line-height: 1.15; overflow-wrap: break-word;
+}
+.fixture-coach { max-width: 100%; height: 1.4em; overflow: hidden; font-size: 0.85rem; line-height: 1.4; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; user-select: none; }
+.fixture-coach a { display: block; overflow: hidden; text-overflow: ellipsis; border-radius: 0; color: inherit; text-decoration: none; }
+.fixture-coach a:hover { transform: none; }
 .fixture-coach a:hover, .fixture-coach a:focus-visible { color: var(--pitch); text-decoration: underline; }
 .fixture-coach-unknown { font-style: italic; opacity: 0.75; }
-.fixture-side .form-results { user-select: none; }
+.fixture-side .form-results { max-width: 100%; user-select: none; }
+/* Telefonda yan sütunlar ~100px: son 5 maç rozetleri sütuna sığacak kadar küçülür, orta sütun yanları sıkıştırmaz. */
+@media (max-width: 560px) {
+  .fixture-board { grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem) minmax(0, 1fr); gap: 0 0.5rem; }
+  .fixture-logo { width: 3.4rem; height: 3.4rem; }
+  .fixture-logo-initials { width: 3rem; height: 3rem; }
+  .fixture-team-name { font-size: 1rem; }
+  .fixture-coach { font-size: 0.78rem; }
+  .fixture-side .form-results { gap: 2px; width: 100%; justify-content: center; }
+  .fixture-side .form-result { flex: 0 1 1.15rem; min-width: 0; }
+  .fixture-center { text-align: center; }
+  .fixture-center .fixture-stage { flex-wrap: wrap; justify-content: center; }
+}
 .fixture-center { display: flex; flex-direction: column; align-items: center; padding-top: 1.1rem; }
 .fixture-time { font-family: var(--font-display); font-size: clamp(1.8rem, 4.5vw, 2.6rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .fixture-day { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); user-select: none; }
@@ -1188,7 +1216,6 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .tfa-required > p { margin: 0 0 1rem; }
 .tfa-required .jobs-section { margin-bottom: 0; }
 @media (max-width: 640px) { .tfa-required { margin: 0.75rem; padding: 0.9rem; } }
-.security-code { width: auto; min-width: 10rem; margin: 0; letter-spacing: 0.08em; }
 .security-phone { width: auto; min-width: 12rem; margin: 0; font-variant-numeric: tabular-nums; }
 /* Kurtarma telefonu: ülke kodu seçimi numaranın solunda; durum satırı ile giriş alanı arasında boşluk. */
 .security-country { width: auto; max-width: 14rem; margin: 0; }
@@ -2363,3 +2390,39 @@ html { scrollbar-gutter: stable; }
 .odds-move { white-space: nowrap; }
 .odds-move.is-down { color: #1fbf75; }
 .odds-move.is-up { color: #e5645b; }
+
+/*
+ * "Yapay Zekaya Sor" (AskPanel): düğme masaüstünde üst barda "Canlı"nın solunda, telefonda sağ altta sabit ("Maçlar" düğmesinin karşısında). Sohbet penceresi sağ altta açılır.
+ */
+.ask-chip { border-color: color-mix(in srgb, var(--pitch) 55%, transparent); color: var(--pitch); }
+.ask-chip svg { width: 1rem; height: 1rem; }
+.ask-panel {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 48; display: flex; flex-direction: column; width: min(24rem, calc(100vw - 2rem)); height: min(34rem, calc(100dvh - 6rem));
+  overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+.ask-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.6rem 0.6rem 1rem; border-bottom: 1px solid var(--line); }
+.ask-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; }
+.ask-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem 1rem; }
+.ask-intro { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.ask-suggest { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ask-suggest button { padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: none; font-size: 0.84rem; cursor: pointer; }
+.ask-suggest button:hover, .ask-suggest button:focus-visible { border-color: var(--pitch); color: var(--pitch); }
+.ask-msg { max-width: 88%; padding: 0.55rem 0.8rem; border-radius: 12px; font-size: 0.92rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.ask-msg p { margin: 0; }
+.ask-msg.is-user { align-self: flex-end; background: var(--pitch-soft); }
+.ask-msg.is-ai { align-self: flex-start; background: var(--paper); }
+.ask-msg.is-error { color: var(--danger); }
+.ask-sources { list-style: none; margin: 0.5rem 0 0; padding: 0.45rem 0 0; border-top: 1px solid var(--line); font-size: 0.78rem; white-space: normal; color: var(--muted); }
+.ask-sources a { color: var(--pitch); font-weight: 600; text-decoration: none; }
+.ask-sources a:hover, .ask-sources a:focus-visible { text-decoration: underline; }
+.ask-form { display: flex; gap: 0.5rem; padding: 0.6rem 0.75rem 0.3rem; border-top: 1px solid var(--line); }
+.ask-form input { flex: 1; min-width: 0; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 1rem; }
+.ask-send { padding: 0 1rem; border: 0; border-radius: 10px; background: var(--pitch); color: var(--surface); font-weight: 700; cursor: pointer; }
+.ask-send:disabled { opacity: 0.5; cursor: default; }
+.ask-note { margin: 0; padding: 0 0.9rem 0.6rem; color: var(--muted); font-size: 0.72rem; }
+@media (max-width: 760px) {
+  .topbar .ask-chip { position: fixed; right: 1rem; bottom: 1rem; z-index: 30; height: auto; padding: 0.6rem 1rem; border: 0; background: var(--ink); color: var(--paper); font-size: 1rem; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.3); }
+  .ask-panel { right: 0; bottom: 0; left: 0; width: 100%; height: min(36rem, 85dvh); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  /* Maç listesi çekmecesi açıkken ya da sohbet açıkken düğme üstte kalmasın. */
+  body:has(.fixtures.is-open) .ask-chip, body:has(.ask-panel) .ask-chip { display: none; }
+}

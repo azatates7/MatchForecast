@@ -2,8 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, output, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { disableTwoFactor, enableTwoFactor, getTwoFactor, regenerateRecoveryCodes, setupTwoFactor } from '../core/api';
+import { codeValue } from '../core/home';
 import type { TwoFactorSetup, TwoFactorStatus } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
+import { CodeInput } from './code-input';
 import { PhoneSection } from './admin-phone-section';
 
 /*
@@ -14,7 +16,7 @@ import { PhoneSection } from './admin-phone-section';
  */
 @Component({
   selector: 'app-security-tab',
-  imports: [NgTemplateOutlet, PhoneSection],
+  imports: [CodeInput, NgTemplateOutlet, PhoneSection],
   templateUrl: './admin-security-tab.html',
 })
 export class SecurityTab implements OnInit {
@@ -44,7 +46,7 @@ export class SecurityTab implements OnInit {
   }
 
   private requireCode(): string {
-    const code = this.code().trim();
+    const code = codeValue(this.code());
     if (!code) throw new Error(this.i18n.t('security.codeRequired'));
     return code;
   }

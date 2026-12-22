@@ -56,7 +56,7 @@ public class FeaturedImportanceTests
 public class AccuracySummaryRecentTests
 {
     [Fact]
-    public void Summarize_ReturnsLastTenEvaluatedMatches_EvenWithFewPicks()
+    public void Summarize_ReturnsFirstPageOfEvaluatedMatches_EvenWithFewPicks()
     {
         var recent = Enumerable.Range(1, 15).Select(i => new AccuracyMatchResponse(i, DateTime.Now.AddHours(-i), "Süper Lig",
             "A", "B", "1-0", "0-0", "Home", 55, true, 5, 4, false)).ToList();
@@ -67,7 +67,7 @@ public class AccuracySummaryRecentTests
 
         Assert.Null(summary.PickHitRate); // 10 < MinPicks
         Assert.Equal(Enumerable.Range(1, AccuracySummaryController.RecentCount), summary.Recent.Select(m => m.FixtureId));
-        Assert.Equal(AccuracySummaryController.Cursor(recent[9]), summary.RecentNext);
+        Assert.Equal(AccuracySummaryController.Cursor(recent[AccuracySummaryController.RecentCount - 1]), summary.RecentNext);
     }
 
     // 25 maç: her saatte iki maç (aynı başlama saati), en yeni önce; fikstür numarası azalan.
@@ -107,13 +107,13 @@ public class AccuracySummaryRecentTests
         // Kullanıcı 1. sayfadayken en üste 3 yeni maç geldi, 1. sayfadan bir satır ve imlecin satırı silindi.
         var changed = Enumerable.Range(1, 3)
             .Select(i => all[0] with { FixtureId = 2000 + i, Kickoff = all[0].Kickoff.AddHours(i) })
-            .Concat(all.Where(m => m.FixtureId != all[3].FixtureId && m.FixtureId != all[9].FixtureId))
+            .Concat(all.Where(m => m.FixtureId != all[3].FixtureId && m.FixtureId != all[AccuracySummaryController.RecentCount - 1].FixtureId))
             .OrderByDescending(m => m.Kickoff).ThenByDescending(m => m.FixtureId)
             .ToList();
         var second = AccuracySummaryController.Page(changed, cursor);
 
-        // 2. Sayfa, değişiklik olmasaydı nasıl olacaksa öyle: 11. maçtan başlar, tekrar ve atlama yok.
-        Assert.Equal(all.Skip(10).Take(10).Select(m => m.FixtureId), second.Items.Select(m => m.FixtureId));
+        // 2. Sayfa, değişiklik olmasaydı nasıl olacaksa öyle: 6. maçtan başlar, tekrar ve atlama yok.
+        Assert.Equal(all.Skip(AccuracySummaryController.RecentCount).Take(AccuracySummaryController.RecentCount).Select(m => m.FixtureId), second.Items.Select(m => m.FixtureId));
     }
 
     [Theory]

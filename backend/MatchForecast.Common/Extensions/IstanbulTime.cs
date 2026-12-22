@@ -20,4 +20,8 @@ public static class IstanbulTime
     // Bir anın İstanbul saatine göre tarihi (ör. 23:30 TSİ başlayan maç o günündür, ertesi günün değil).
     public static DateOnly LocalDate(DateTimeOffset moment) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, Zone).DateTime);
+
+    // Veritabanındaki İstanbul saati (ör. forecasts.kickoff) → an.
+    public static DateTimeOffset FromLocal(DateTime local) =>
+        new(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone.GetUtcOffset(DateTime.SpecifyKind(local, DateTimeKind.Unspecified)));
 }

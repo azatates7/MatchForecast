@@ -182,7 +182,7 @@ export class HomePanel {
   });
 
   /*
-   * Son değerlendirilen maçlar: 10'arlı sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
+   * Son değerlendirilen maçlar: 5'erli sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
    * Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
    * Açılan sayfaların imleçleri saklanır; "Önceki" bu imleçle sayfayı yeniden ister. Bu arada yeni maç değerlendirildiyse yalnızca ilk sayfaya eklenir, diğer sayfalar kaymaz; silinen satır yalnızca kendi sayfasından düşer.
    * İstek başarısız olursa mevcut sayfa kalır. React karşılığı: HomePanel içindeki RecentMatches.

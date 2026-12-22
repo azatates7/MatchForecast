@@ -13,6 +13,9 @@ public static class RecentForm
     // Saat farkı / yuvarlama payı: başlama saati aynı maç "bu maç" sayılır.
     private static readonly TimeSpan SameMatch = TimeSpan.FromMinutes(30);
 
+    // Seriler en fazla bu kadar maç geriye sayılır.
+    private const int StreakMatches = 10;
+
     public static TeamForm? Apply(TeamForm? current, string team, IReadOnlyList<TeamRecentMatch> recent, DateTimeOffset kickoff)
     {
         var upToMatch = recent.Where(m => m.Kickoff <= kickoff + SameMatch).OrderByDescending(m => m.Kickoff).ToList();
@@ -35,11 +38,12 @@ public static class RecentForm
     /// <summary>
     /// Maç öncesi saha formu ve seriler; gerekçe kartı ("neden favori ?") için.
     /// Bitmiş maç açılsa da maçın kendisi sayılmaz.
+    /// Saha formu yalnızca lig maçlarından hesaplanır (kupa ve Avrupa maçları karışmaz; ekranda "lig maçı" yazar), seriler tüm resmi maçlardan.
     /// </summary>
     /// <param name="current">Takımın mevcut form satırı; null ise yalnızca adla oluşturulur.</param>
     /// <param name="team">Takımın fikstürdeki adı.</param>
     /// <param name="isHome">Takım bu maçta ev sahibiyse true (saha formu iç saha maçlarından).</param>
-    /// <param name="recent">Takımın oynanmış maçları (API-Football, son 10).</param>
+    /// <param name="recent">Takımın oynanmış maçları (API-Football, son 20; seriler için son 10).</param>
     /// <param name="kickoff">Bu maçın başlama zamanı.</param>
     /// <returns>VenueForm ve Streaks doldurulmuş form; bu maçtan önce maç yoksa current.</returns>
     public static TeamForm? ApplyStreaks(TeamForm? current, string team, bool isHome, IReadOnlyList<TeamRecentMatch> recent, DateTimeOffset kickoff)
@@ -48,8 +52,8 @@ public static class RecentForm
         if (before.Count == 0)
             return current;
 
-        var venue = string.Concat(before.Where(m => m.IsHome == isHome).Take(5).Select(m => m.Result));
-        int Streak(Func<TeamRecentMatch, bool> holds) => before.TakeWhile(holds).Count();
+        var venue = string.Concat(before.Where(m => m.IsHome == isHome && m.IsLeague == true).Take(5).Select(m => m.Result));
+        int Streak(Func<TeamRecentMatch, bool> holds) => before.Take(StreakMatches).TakeWhile(holds).Count();
         var streaks = new FormStreaks(
             Wins: Streak(m => m.Result == "W"),
             Unbeaten: Streak(m => m.Result != "L"),

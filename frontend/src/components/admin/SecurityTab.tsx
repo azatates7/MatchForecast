@@ -4,6 +4,8 @@ import { disableTwoFactor, enableTwoFactor, getTwoFactor, regenerateRecoveryCode
 import type { TwoFactorSetup, TwoFactorStatus } from '../../types'
 import { ActionStatus, useAction } from './AdminUI'
 import PhoneSection from './PhoneSection'
+import CodeInput from '../CodeInput'
+import { codeValue } from '../../Home'
 
 /*
  * Güvenlik sekmesi: oturum açmış kullanıcının kendi iki adımlı doğrulaması (TOTP). Yetki istemez; yönetim panelini açabilen herkese görünür (AdminView: permission null).
@@ -33,8 +35,8 @@ export default function SecurityTab({ onDone }: { onDone?: () => void } = {}) {
   useEffect(() => { reload() }, [reload])
 
   const requireCode = () => {
-    if (!code.trim()) throw new Error(t('security.codeRequired'))
-    return code.trim()
+    if (!codeValue(code)) throw new Error(t('security.codeRequired'))
+    return codeValue(code)
   }
 
   const start = () => action.run(async () => {
@@ -75,10 +77,7 @@ export default function SecurityTab({ onDone }: { onDone?: () => void } = {}) {
     } catch { /* HTTPS dışında pano yok; kodlar ekranda görünüyor */ }
   }
 
-  const codeInput = (
-    <input type="text" className="search security-code" autoComplete="one-time-code" placeholder={t('auth.code')}
-      aria-label={t('auth.code')} value={code} onChange={e => setCode(e.target.value)} />
-  )
+  const codeInput = <CodeInput value={code} onChange={setCode} />
 
   return (
     <>

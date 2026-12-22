@@ -10,7 +10,7 @@ public sealed class AiUsage
     public long Id { get; set; }
     public int FixtureId { get; set; }
 
-    // Çağrının amacı: AiUsagePurpose.Forecast (tahmin üretimi), Absences (eksik oyuncu araması), SecondHalf (ikinci yarı analizi).
+    // Çağrının amacı: AiUsagePurpose.Forecast (tahmin üretimi), Absences (eksik oyuncu araması), SecondHalf (ikinci yarı analizi), Ask (yapay zeka sohbeti; maça bağlı değilse FixtureId 0).
     public string Purpose { get; set; } = AiUsagePurpose.Forecast;
     public string Provider { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
@@ -35,4 +35,5 @@ public static class AiUsagePurpose
     public const string Forecast = "Forecast";
     public const string Absences = "Absences";
     public const string SecondHalf = "SecondHalf";
+    public const string Ask = "Ask";
 }

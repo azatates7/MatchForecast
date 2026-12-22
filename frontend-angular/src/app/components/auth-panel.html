@@ -41,8 +41,7 @@
       @if (codeMode()) {
         <label class="login-field">
           <span>{{ i18n.t('auth.code') }}</span>
-          <input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d(–\d){5}" maxlength="11" required autofocus
-            class="code-input" [value]="code()" (input)="setCode($any($event.target), true)" />
+          <app-code-input [login]="true" [digitsOnly]="true" [(value)]="code" />
         </label>
         <p class="auth-countdown" [class.is-expired]="codeExpired()" role="timer" aria-live="off">
           {{ codeExpired() ? i18n.t('auth.codeExpired') : i18n.t('auth.codeExpiresIn', { time: countdown() }) }}
@@ -52,8 +51,7 @@
       @if (mode() === 'twoFactor') {
         <label class="login-field">
           <span>{{ i18n.t('auth.code') }}</span>
-          <input type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="15" required autofocus
-            class="code-input" [class.is-long]="isLongCode(code())" [value]="code()" (input)="setCode($any($event.target))" />
+          <app-code-input [login]="true" [(value)]="code" />
         </label>
       }
 

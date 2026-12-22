@@ -43,6 +43,10 @@ namespace MatchForecast.Models.Response;
 /// Tahmin sürümü (ForecastVersions): isabet raporunda değişikliklerin etkisini eski kayıtlarla karşılaştırmak için.
 /// Ör. "v2+cal+base": kalibrasyon ve veriye dayalı gol beklentisi uygulandı; eski kayıtlarda null.
 /// </param>
+/// <param name="LineupsAfterForecast">
+/// true: resmi 11 tahminden sonra açıklandı, okunurken eklendi; tahmin henüz bu 11'le yenilenmedi.
+/// Yalnızca okunurken doldurulur; önbelleğe yazılmaz.
+/// </param>
 public sealed record ForecastResult(
     MatchSummary Match,
     LocalizedText Summary,
@@ -58,4 +62,5 @@ public sealed record ForecastResult(
     MatchWeather? Weather = null,
     SecondHalfForecast? SecondHalf = null,
     PreviousForecast? Previous = null,
-    string? Version = null);
+    string? Version = null,
+    bool LineupsAfterForecast = false);

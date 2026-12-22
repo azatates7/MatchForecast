@@ -30,8 +30,14 @@ public interface IAiUsageStore
 
     /// <summary>
     /// Bugün (İstanbul takvimi) yapılan AI çağrısı sayısı: araştırma, tahmin ve ikinci yarı, başarısızlar dahil (Ai:DailyCallLimit için).
+    /// Sohbet (Ask) sayılmaz; onun sınırı ayrıdır.
     /// </summary>
     Task<int> CallsTodayAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bugün (İstanbul takvimi) sohbet için yapılan AI çağrısı sayısı (Ask:DailyCallLimit için).
+    /// </summary>
+    Task<int> AskCallsTodayAsync(CancellationToken cancellationToken);
 }
 
 public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions, IOptions<AbsencesOptions> absenceOptions,
@@ -123,7 +129,14 @@ public sealed class AiUsageStore(AppDbContext db, IOptions<AiOptions> aiOptions,
     {
         var today = _clock.GetLocalNow().DateTime.Date;
 
-        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today, cancellationToken);
+        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today && x.Purpose != AiUsagePurpose.Ask, cancellationToken);
+    }
+
+    public Task<int> AskCallsTodayAsync(CancellationToken cancellationToken)
+    {
+        var today = _clock.GetLocalNow().DateTime.Date;
+
+        return db.AiUsages.AsNoTracking().CountAsync(x => x.CreatedAt >= today && x.Purpose == AiUsagePurpose.Ask, cancellationToken);
     }
 
     private Task<int> SearchQueriesSinceAsync(DateTime from, CancellationToken cancellationToken) =>

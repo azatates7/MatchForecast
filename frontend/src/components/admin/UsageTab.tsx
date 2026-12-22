@@ -11,7 +11,8 @@ const RUNS_PAGE_SIZE = 10
 const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
   Forecast: 'admin.usage.purpose.Forecast',
   Absences: 'admin.usage.purpose.Absences',
-  SecondHalf: 'admin.usage.purpose.SecondHalf'
+  SecondHalf: 'admin.usage.purpose.SecondHalf',
+  Ask: 'admin.usage.purpose.Ask'
 }
 
 /*

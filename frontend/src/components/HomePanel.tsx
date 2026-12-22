@@ -141,15 +141,15 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
         </section>
       )}
 
+      {summary && rate !== null && <AccuracyCard summary={summary} rate={rate} />}
+
       {/* Öne çıkan maçların altında isabet tabloları (Ortalamalar, Tahmin türüne göre); seçilmiş tahmin azsa gizli. */}
       {summary && rate !== null && <AccuracyTables summary={summary} />}
     </div>
 
-    {summary && (summary.recent.length > 0 || rate !== null) && (
+    {summary && summary.recent.length > 0 && (
       <aside className="match-aside home-aside">
-      {summary.recent.length > 0 && <RecentMatches summary={summary} linkRecent={linkRecent} />}
-
-      {rate !== null && <AccuracyCard summary={summary} rate={rate} />}
+        <RecentMatches summary={summary} linkRecent={linkRecent} />
       </aside>
     )}
     </div>
@@ -157,7 +157,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
 }
 
 /*
- * Son değerlendirilen maçlar: 10'arlı sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
+ * Son değerlendirilen maçlar: 5'erli sayfalar; altta "Önceki" (ilk sayfada yok), sayfa numarası ve "Sonraki" (son sayfada yok).
  * İlk sayfa özetle gelir. Sayfalama imleçlidir: her sayfa bir önceki sayfanın son satırından sonrasını ister (backend AccuracySummaryController.Page).
  * Açılan sayfaların imleçleri saklanır; "Önceki" bu imleçle sayfayı yeniden ister. Bu arada yeni maç değerlendirildiyse yalnızca ilk sayfaya eklenir, diğer sayfalar kaymaz; silinen satır yalnızca kendi sayfasından düşer.
  * İstek başarısız olursa mevcut sayfa kalır.

@@ -46,7 +46,7 @@ describe('forecastReasons', () => {
       // Alan lideri (az oynasa da) rolüyle ve önce yazılır; rolü olmayan oyuncunun neden kilit olduğu (ilk 11 sayısı) yanında yazılır.
       'FK Jablonec kilit oyuncularından yoksun: T. Sobotka (en çok top kesen), J. Hübschman (16 maçta 14 kez ilk 11)',
       'Son 5 maçını kazandı',
-      'İç sahada son 4 maçta 3 galibiyet, 1 beraberlik', // Sıfır olan sonuç yazılmaz
+      'İç sahada son 4 lig maçında 3 galibiyet, 1 beraberlik', // Sıfır olan sonuç yazılmaz
     ]);
     // Eksik Şimşir formdaki oyuncu sayılmaz; sıradaki Onuachu seçilir.
     expect(forecastReasons(forecast({ home: 57, draw: 25, away: 18 }, {
@@ -309,6 +309,8 @@ describe('officialLineupUpdate', () => {
 
     expect(officialLineupUpdate(official)).toBe('2026-12-14T22:05:00+03:00');
     expect(officialLineupUpdate({ ...official, lineups: [] })).toBeNull();
+    // 11 tahminden sonra açıklandı: gece tahmini "resmi 11 ile güncellendi" sayılmaz.
+    expect(officialLineupUpdate({ ...official, lineupsAfterForecast: true })).toBeNull();
     expect(officialLineupUpdate({ ...official, generatedAt: '2026-12-14T01:00:00+03:00' })).toBeNull();
   });
 });

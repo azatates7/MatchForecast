@@ -4,7 +4,8 @@ import {
   resetPassword, startPhoneRecovery, verifyPhoneRecovery, verifyRegistration
 } from '../api'
 import type { LoginShowcase, TwoFactorChallenge } from '../types'
-import { codeValue, DEFAULT_PHONE_REGION, formatCode, isLongCode, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../Home'
+import { codeValue, DEFAULT_PHONE_REGION, PHONE_COUNTRIES, phoneCountryLabel, phoneWithCountry } from '../Home'
+import CodeInput from './CodeInput'
 import { renderGoogleButton } from './Google'
 import BrandLogo from './BrandLogo'
 import LanguageToggle from './LanguageToggle'
@@ -330,8 +331,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
             <>
               <label className="login-field">
                 <span>{t('auth.code')}</span>
-                <input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d(–\d){5}" maxLength={11} required autoFocus
-                  className="code-input" value={code} onChange={e => setCode(formatCode(e.target.value, true))} />
+                <CodeInput login digitsOnly value={code} onChange={setCode} />
               </label>
               <p className={`auth-countdown${clock >= codeExpiresAt ? ' is-expired' : ''}`} role="timer" aria-live="off">
                 {clock >= codeExpiresAt ? t('auth.codeExpired') : t('auth.codeExpiresIn', { time: mmss(codeExpiresAt - clock) })}
@@ -342,8 +342,7 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
           {mode === 'twoFactor' && (
             <label className="login-field">
               <span>{t('auth.code')}</span>
-              <input type="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={15} required autoFocus
-                className={`code-input${isLongCode(code) ? ' is-long' : ''}`} value={code} onChange={e => setCode(formatCode(e.target.value))} />
+              <CodeInput login value={code} onChange={setCode} />
             </label>
           )}
 

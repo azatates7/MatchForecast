@@ -651,6 +651,7 @@ public class ForecastServiceTests
         var result = await CreateService().WithLiveDetailsAsync(Result(match, DateTimeOffset.Now.AddHours(-2)), true, CancellationToken.None);
 
         Assert.Same(lineup, Assert.Single(result.Lineups!));
+        Assert.True(result.LineupsAfterForecast); // Tahmin bu 11'le üretilmedi: "resmi 11 ile güncellendi" yazılmaz
     }
 
     [Fact]

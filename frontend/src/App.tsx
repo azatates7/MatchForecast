@@ -5,6 +5,7 @@ import PushNote from './components/PushNote'
 import InstallPrompt from './components/InstallPrompt'
 import GuestFavoriteNote from './components/GuestFavoriteNote'
 import NotifySettings from './components/NotifySettings'
+import AskPanel from './components/AskPanel'
 import { hasPermission, type MeResponse } from './types'
 import type { FeaturedOutcome, ForecastResult, MatchSummary } from './types'
 import { analysisClosed, isLive } from './components/MatchStatus'
@@ -640,6 +641,8 @@ export default function App() {
             Kısayollar: canlı maç varsa "Canlı n" (listeyi canlı maçlara süzer), favori maç varsa "★ n favori" (Favorilerim).
             Telefonda dokununca maç listesi çekmecesi de açılır; tekrar dokunmak süzgeci kaldırır.
           */}
+          {/* Yapay zeka sohbeti: açık maç varsa sorular o maç içindir. Yönetim ve hesap ekranında gizli. */}
+          {me && !me.twoFactorRequired && !showAdmin && !showAccount && <AskPanel matchId={routeMatchId ?? selectedId} />}
           {/* Açık maçta gizli: üstteki "Canlı" o maça aitmiş gibi yanıltıcı olur. İki adımlı doğrulama kurulana kadar Canlı / favori / bildirim de gizli (yönetici kısıtlı modda). */}
           {!me?.twoFactorRequired && !showAdmin && !showAccount && routeMatchId === null && selectedId === null && liveCount > 0 && (
             <button type="button" className={`top-chip live-chip${liveFilter ? ' is-active' : ''}`} aria-pressed={liveFilter}

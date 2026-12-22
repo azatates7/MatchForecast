@@ -4,7 +4,7 @@ namespace MatchForecast.Api.Services.Forecast;
 
 /*
  * Takımın son 5 resmi maçının xG ortalaması (sezon geneli değil, kayan pencere).
- * - Pencere: form tablosundakiyle aynı maçlar (API-Football "fixtures?team=&last=10", hazırlık hariç); bu maçtan önce oynanmış en yeni 5'i. Lig, kupa ve Avrupa maçları karışık: sezonun tamamı ya da yalnızca bu turnuva değil.
+ * - Pencere: form tablosundakiyle aynı maçlar (API-Football "fixtures?team=&last=20", hazırlık hariç); bu maçtan önce oynanmış en yeni 5'i. Lig, kupa ve Avrupa maçları karışık: sezonun tamamı ya da yalnızca bu turnuva değil.
  * - Her maçın xG'si fixtures/statistics'ten (bir istekte iki takım; MatchXg, kalıcı önbellek): takımın ürettiği (XgFor) ve rakibe verdiği (XgAgainst).
  * - xG vermeyen maç (sağlayıcı o ligde sunmuyor) ortalamaya girmez; en az MinMatches maçın verisi yoksa hiçbir şey yazılmaz (null), değer uydurulmaz.
  * - Hiç maç yoksa (yeni takım, sezon başı, veri yok) null: form satırı hiç çıkmaz.

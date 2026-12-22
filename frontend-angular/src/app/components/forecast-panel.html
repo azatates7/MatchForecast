@@ -42,7 +42,7 @@
                 <span class="fixture-rank" aria-hidden="true">{{ t.rank }}</span>
               }
             </a>
-            <span class="fixture-team-name">{{ t.name }}</span>
+            <span class="fixture-team-name" [title]="t.name">{{ t.name }}</span>
             @if (forecast() || coaches()) {
               <span class="fixture-coach" [title]="i18n.t('fixture.coachTitle')">
                 <!-- Hoca adı Transfermarkt'a gider: elle girilmiş profil varsa o, yoksa ada göre arama (yeni sekme). -->

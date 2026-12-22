@@ -347,7 +347,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /*
-     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=10, takım başına önbellekli); ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
+     * İki takımın maç öncesi son 5 maçı (tarih, saha, rakip, skor, sonuç). Herkese açık (misafir yalnızca bugünün izinli maçlarında; istatistiklerle aynı kural). Her maçta yolculuk türü (iç saha / otobüs / uçak) şehirler arası mesafeden (Open-Meteo geocoding, 30 gün önbellek) hesaplanır; mesafe bulunamazsa boş kalır. Veri formla aynı istekten gelir (fixtures?team=&last=20, takım başına önbellekli); ek API isteği ve AI çağrısı yoktur. Takım numarası bilinmeyen maçta 204.
      */
     [HttpGet("{id:int}/recent-form")]
     public async Task<ActionResult<MatchRecentForm>> GetRecentForm(int id, [FromServices] IWeatherProvider geo, CancellationToken cancellationToken)

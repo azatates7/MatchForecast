@@ -178,6 +178,7 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | GET | `/api/matches/popular/forecasts?date=&count=` | Toplu tahmin — `forecast.unlimited` |
 | GET | `/api/matches/{id}` | Tek maçın güncel durumu (skor, dakika, İY, stat); canlıda 1 dk önbellek |
 | POST | `/api/matches/{id}/second-half` | İkinci yarı analizi (yalnızca devre arasında, maç başına bir kez; üretilmişse aynısı) |
+| POST | `/api/ask` | Yapay zekaya soru: kayıtlı analizlerden cevap, yeni tahmin üretmez (`{ question, fixtureId? }`) |
 | GET | `/api/matches/{id}/forecast` | Maçın tahmini (günlük limit; `refresh=true` yalnızca `forecast.refresh`) |
 | DELETE | `/api/cache` | Redis önbelleğini temizler — `cache.clear` |
 | GET | `/api/ai-usage` | AI kullanım raporu + API-Football kotası — `ai-usage.view` |
@@ -200,6 +201,7 @@ Redis'e ulaşılamazsa kesinti boyunca örnek başına bellek içi sayaç kullan
 Aşılırsa `429`):
 - Giriş/kayıt/şifre uçları: **IP başına** dakikada 10.
 - AI tahmin uçları: **kullanıcı başına** 10 dakikada 30 (ayrıca günlük maç limiti).
+- Yapay zeka sohbeti: **kullanıcı başına** (misafirde IP) 10 dakikada 15; tüm site için günde `Ask:DailyCallLimit` (300) AI çağrısı.
 - Önbellek temizleme: **tüm istemciler için** 60 dakikada 2.
 
 ## Ana sayfa paneli (maç seçilmemişken)
@@ -214,8 +216,25 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Popüler takımlar listesindeki bir takımın maçı (`popular`) büyüklükten önce seçilir, 6 kartın içinde olur; kartlar saat sırasıyla.
   Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
-- **İsabet şeridi:** son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
-  (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa şerit gösterilmez.
+- **İsabet kartı** (öne çıkan maçların hemen altında): son 30 günün seçilmiş tahmin isabeti ve en çok tahmin yapılan 4 market. `GET /api/accuracy/summary`
+  (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
+  5'erli sayfalarla durur.
+
+## Yapay Zekaya Sor (`AskService`)
+
+Soruyu projenin kendi kayıtlarıyla cevaplar (RAG). Vektör veritabanı yoktur: kayıtlar yapılandırılmıştır (maç, takım, tarih)
+ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
+1. **Maçı bul** (AI'sız, `TeamMentions`): "bu maç" ekrandaki maçtır; takım adı dünün, bugünün ve yarının maçlarında, orada
+   yoksa son 120 günün kayıtlarında aranır; "bugün" gibi genel soruda günün analizi hazır maçları (en çok 15) alınır.
+2. **Tahmini oku:** önce Redis (`forecast:v6:{id}`), yoksa `forecasts` tablosu.
+3. **En yakın kayıtlar:** tahmin yoksa ya da soru geçmişle ilgiliyse aynı takımların son 6 maçı (tahmin + sonuç) eklenir.
+4. **Kayıt yoksa** AI çağrılmaz, hazır cevap döner.
+5. **Cevabı yaz** (`AskPrompt`): model yalnızca bulunan kayıtları görür. Cevap `ask:v1:{prompt özeti}` ile
+   `Ask:CacheMinutes` (30) saklanır; tahmin, kadro ya da skor değişince anahtar da değişir.
+
+Erişim tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçları; önbellekte olmayan açık maç günlük haktan düşer.
+Piyasa karşılaştırması ve ikinci yarı analizi yetkiye bağlı olduğu için modele verilmez. Çağrılar `ai_usages`'a `Ask` olarak
+yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapatır (503).
 
 ## Çoklu dil (TR / EN)
 

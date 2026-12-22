@@ -19,9 +19,10 @@ namespace MatchForecast.Models.Response;
 /// Yalnızca "Son 5 maç" tablosunda (recent-form) doldurulur: "home" iç saha, "bus" aynı ya da yakın şehirde deplasman, "plane" uzak deplasman.
 /// Mesafe bilinmiyorsa null.
 /// </param>
+/// <param name="IsLeague">Ulusal lig maçıysa true, kupa / Avrupa / milli maçsa false; tur bilinmiyorsa null.</param>
 public sealed record TeamRecentMatch(DateTimeOffset Kickoff, string Competition, string Result, int FixtureId = 0,
     string? Opponent = null, bool? IsHome = null, int? GoalsFor = null, int? GoalsAgainst = null, string? VenueCity = null,
-    string? Travel = null)
+    string? Travel = null, bool? IsLeague = null)
 {
     public const string Home = "home";
     public const string Bus = "bus";

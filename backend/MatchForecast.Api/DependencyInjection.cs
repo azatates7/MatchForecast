@@ -7,6 +7,7 @@ using MatchForecast.Api.Observability;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Absences;
 using MatchForecast.Api.Services.Accuracy;
+using MatchForecast.Api.Services.Ask;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Guest;
 using MatchForecast.Api.Services.Health;
@@ -232,6 +233,14 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IAiUsageStore, AiUsageStore>();
+
+        // Yapay zeka sohbeti: kayıtlı analizlerden cevap (yeni tahmin üretmez).
+        services.AddOptions<AskOptions>()
+            .Bind(configuration.GetSection(AskOptions.Section))
+            .Validate(o => o.DailyCallLimit >= 0, "Ask:DailyCallLimit negatif olamaz (0 = sınır yok).")
+            .Validate(o => o.CacheMinutes >= 1, "Ask:CacheMinutes en az 1 olmalı.")
+            .ValidateOnStart();
+        services.AddScoped<AskService>();
 
         // Eksik oyuncu araştırması her zaman Gemini (Google araması) ile yapılır; tahmin sağlayıcısı başka olsa da Ai:Gemini anahtarı kullanılır.
         // Retry yok (AI istemcileriyle aynı gerekçe: hata maille bildirilir, tekrar maliyet doğurur).

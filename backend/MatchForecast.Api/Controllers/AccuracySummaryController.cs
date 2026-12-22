@@ -27,7 +27,7 @@ public sealed class AccuracySummaryController(AppDbContext db, IRedisCacheServic
     public const int MinPicks = 30;
     public const int MinResultMatches = 20;
     private const int MarketCount = 5;
-    public const int RecentCount = 10;
+    public const int RecentCount = 5;
     public const int TrendDays = 14;
     // Günlük oran bu kadar tahminden azsa çizgide boşluk bırakılır (2-3 tahminlik gün %0 / %100 diye zıplamasın).
     public const int MinDayPicks = 5;

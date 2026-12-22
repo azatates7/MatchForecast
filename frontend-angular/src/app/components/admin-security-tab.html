@@ -1,8 +1,7 @@
 <p class="admin-hint admin-note admin-intro">{{ i18n.t('security.intro') }}</p>
 
 <ng-template #codeInput>
-  <input type="text" class="search security-code" autocomplete="one-time-code" [placeholder]="i18n.t('auth.code')"
-    [attr.aria-label]="i18n.t('auth.code')" [value]="code()" (input)="code.set($any($event.target).value)" />
+  <app-code-input [(value)]="code" />
 </ng-template>
 
 @if (state().loading) {

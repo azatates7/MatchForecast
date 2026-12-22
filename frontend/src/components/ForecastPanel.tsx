@@ -692,6 +692,7 @@ function StickyLogo({ name, teamId }: { name: string; teamId?: number | null }) 
 
 /*
  * Başlıktaki takım sütunu: logo (yoksa baş harfler) + lig sırası rozeti, takım adı, teknik direktör ve son 5 maç.
+ * Standart boy (CSS .fixture-team-name / .fixture-coach): takım adına her zaman iki satır, hocaya tek satır ayrılır; uzun ad "…" ile kısalır, tamamı ipucunda. İki sütunun satırları böylece hizalı kalır.
  * Sıra ve form eksik oyuncu aramasından gelir; tahmin yüklenmeden önce yalnızca logo ve ad görünür.
  */
 function TeamSide({ name, teamId, context, coach, showCoach }: {
@@ -708,7 +709,7 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
         {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
         {context?.position != null && <span className="fixture-rank" aria-hidden="true">{rankLabel(context.position, locale)}</span>}
       </a>
-      <span className="fixture-team-name">{name}</span>
+      <span className="fixture-team-name" title={name}>{name}</span>
       {showCoach && (
         <span className="fixture-coach" title={t('fixture.coachTitle')}>
           {/* Hoca adı Transfermarkt'a gider: elle girilmiş profil varsa o, yoksa ada göre arama (yeni sekme). */}
@@ -1055,7 +1056,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
                 : <span className="fixture-day">{'key' in day ? t(day.key) : day.text}</span>}
             {untilKickoff && <span className="fixture-countdown">{untilKickoff}</span>}
             {untilKickoff && (
-              <span className="fixture-stage" title={t(LINEUP_STAGE_HINT[stage])}>
+              <span className="fixture-stage" title={t(forecast?.lineupsAfterForecast ? 'countdown.stage.published' : LINEUP_STAGE_HINT[stage])}>
                 <span className={forecast ? 'is-done' : undefined}>{t('countdown.step.analysis')}</span>
                 <span className={stage === 'official' ? 'is-done' : stage === 'due' ? 'is-current' : undefined}>{t('countdown.step.lineups')}</span>
                 <span>{t('countdown.step.kickoff')}</span>

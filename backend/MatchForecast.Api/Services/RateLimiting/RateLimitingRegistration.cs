@@ -31,9 +31,10 @@ public static class RateLimitingRegistration
 
             // Giriş yapmış kullanıcı başına; token'sız istek zaten 401 alır (limiter yetkilendirmeden sonra çalışır).
             o.AddPolicy(RateLimitOptions.AiPolicy, http => RedisWindow(http, RateLimitOptions.AiPolicy,
-                // Misafirlerin hepsi aynı hesabı (aynı sub) kullanır; tek sayacı paylaşmasınlar diye misafir IP'ye göre sayılır.
-                http.User.FindFirst("sub")?.Value is { } userId && !GuestAccess.IsGuest(http.User) ? $"user:{userId}" : $"ip:{ClientIp(http, rateLimit)}",
-                rateLimit.AiPermitLimit, TimeSpan.FromMinutes(rateLimit.AiWindowMinutes)));
+                UserOrIp(http, rateLimit), rateLimit.AiPermitLimit, TimeSpan.FromMinutes(rateLimit.AiWindowMinutes)));
+
+            o.AddPolicy(RateLimitOptions.AskPolicy, http => RedisWindow(http, RateLimitOptions.AskPolicy,
+                UserOrIp(http, rateLimit), rateLimit.AskPermitLimit, TimeSpan.FromMinutes(rateLimit.AskWindowMinutes)));
 
             // Tek (global) sayaç: pencere (60 dk) ilk temizlemeyle başlar, dolunca hak yenilenir.
             o.AddPolicy(RateLimitOptions.CacheClearPolicy, http => RedisWindow(http, RateLimitOptions.CacheClearPolicy,
@@ -80,6 +81,10 @@ public static class RateLimitingRegistration
         && !string.IsNullOrWhiteSpace(cfIp)
             ? cfIp.ToString()
             : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    // Misafirlerin hepsi aynı hesabı (aynı sub) kullanır; tek sayacı paylaşmasınlar diye misafir IP'ye göre sayılır.
+    private static string UserOrIp(HttpContext http, RateLimitOptions rateLimit) =>
+        http.User.FindFirst("sub")?.Value is { } userId && !GuestAccess.IsGuest(http.User) ? $"user:{userId}" : $"ip:{ClientIp(http, rateLimit)}";
 
     private static RateLimitPartition<string> RedisWindow(HttpContext http, string policy, string partition, int permitLimit, TimeSpan window) =>
         RateLimitPartition.Get($"{policy}:{partition}", key => new RedisFixedWindowRateLimiter(
