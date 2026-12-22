@@ -21,4 +21,14 @@ import com.matchforecast.backendv2.models.common.LocalizedText;
  */
 public record RefereeInfo(String name, Integer matches, Double yellowPerMatch, Double redPerMatch, Double penaltiesPerMatch, Double foulsPerMatch,
                           LocalizedText style, String strictness, String var, String avar, String photo, String photoSource, String country) {
+
+    /**
+     * @param url Fotoğraf
+     * @param source Fotoğraf atıf sayfası
+     * @return Değiştirilmiş kopya
+     */
+    public RefereeInfo withPhoto(String url, String source) {
+        return new RefereeInfo(name, matches, yellowPerMatch, redPerMatch, penaltiesPerMatch, foulsPerMatch, style, strictness, var, avar, url, source,
+            country);
+    }
 }

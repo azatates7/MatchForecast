@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -36,6 +35,7 @@ import com.matchforecast.backendv2.matches.MatchDetails;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.RecentForms;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.MatchCoaches;
 import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
@@ -274,12 +274,10 @@ public class MatchesController {
             return dateNotAllowed();
         }
 
-        List<Map<String, Object>> results = new ArrayList<>();
+        List<ForecastResult> results = new ArrayList<>();
         for (MatchSummary match : popularMatches(day, clampCount(count))) {
             try {
-                Map<String, Object> result = forecastService.forecast(match, initiator(jwt));
-                viewer.filter(result, jwt);
-                results.add(result);
+                results.add(viewer.filter(forecastService.forecast(match, initiator(jwt)), jwt));
             } catch (RuntimeException ex) {
                 LOG.warn("Could not generate forecast for popular match " + match.id() + " (" + match.homeTeam() + " vs " + match.awayTeam() + "): "
                     + ex.getMessage());
@@ -583,18 +581,16 @@ public class MatchesController {
             return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
         }
 
-        Map<String, Object> saved = forecasts.saved(id).orElse(null);
+        ForecastResult saved = forecasts.saved(id).orElse(null);
         if (saved == null) {
             return ResponseEntity.noContent().build();
         }
 
-        if (saved.get("match") instanceof Map<?, ?> match) {
-            squadValues.apply(saved, String.valueOf(match.get("homeTeam")), String.valueOf(match.get("awayTeam")));
+        if (saved.match() != null) {
+            saved = squadValues.apply(saved, saved.match().homeTeam(), saved.match().awayTeam());
         }
 
-        viewer.filter(saved, jwt);
-
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(viewer.filter(saved, jwt));
     }
 
     /**
@@ -674,15 +670,12 @@ public class MatchesController {
                 "You have used all your daily analyses (" + limit + "/" + limit + "). You can still view the matches you opened today; new matches unlock at midnight (Istanbul time)."));
         }
 
-        Map<String, Object> result = reanalyze ? forecastService.reanalyze(match, initiator(jwt)) : forecastService.forecast(match, initiator(jwt));
+        ForecastResult result = reanalyze ? forecastService.reanalyze(match, initiator(jwt)) : forecastService.forecast(match, initiator(jwt));
         if (counted) {
             dailyLimit.record(jwt, id);
         }
 
-        liveDetails.apply(result);
-        viewer.filter(result, jwt);
-
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(viewer.filter(liveDetails.apply(result), jwt));
     }
 
     /**
@@ -724,11 +717,9 @@ public class MatchesController {
             }
         }
 
-        Map<String, Object> result = forecastService.secondHalf(id, initiator(jwt));
-        liveDetails.apply(result);
-        viewer.filter(result, jwt);
+        ForecastResult result = forecastService.secondHalf(id, initiator(jwt));
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(viewer.filter(liveDetails.apply(result), jwt));
     }
 
     /**
@@ -795,7 +786,7 @@ public class MatchesController {
     /**
      * Günlük hakka sayılır mı (v1'deki CountsTowardsDailyLimitAsync):
      * - Muaf kullanıcıda (Admin, misafir, forecast.unlimited) sayılmaz.
-     * - Tahmin v1'in önbelleğinde ya da v2'de yeni üretilmişse sayılmaz; yoksa her yeni maç sayılır (kayıttan gösterilse de).
+     * - Tahmin (v1 ile ortak) önbellekteyse sayılmaz; yoksa her yeni maç sayılır (kayıttan gösterilse de).
      * - Kapalı maç sayılmaz: analiz üretilmez, kapalı mesajı döner.
      *
      * @param match Maç
@@ -807,7 +798,7 @@ public class MatchesController {
             return false;
         }
 
-        if (forecasts.analyzedIds(List.of(match)).contains(match.id()) || forecastService.recentlyGenerated(match.id())) {
+        if (forecasts.analyzedIds(List.of(match)).contains(match.id())) {
             return false;
         }
 

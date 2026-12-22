@@ -2,10 +2,12 @@ package com.matchforecast.backendv2.forecasts;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.AbsencesProperties;
 import com.matchforecast.backendv2.forecasts.absences.AbsenceResearcher;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -66,7 +68,7 @@ public class AbsenceReports {
                           AbsencesProperties options, AbsenceResearcher researcher) {
         this.redis = redis;
         this.clock = clock;
-        this.keyPrefix = redisInstanceName + "absences:v1:";
+        this.keyPrefix = redisInstanceName;
         this.options = options;
         this.researcher = researcher;
     }
@@ -90,8 +92,8 @@ public class AbsenceReports {
         }
 
         boolean preliminary = daysAhead > 0;
-        String matchDayKey = keyPrefix + match.id();
-        String preliminaryKey = keyPrefix + "pre:" + match.id();
+        String matchDayKey = keyPrefix + V1Keys.ABSENCES_MATCH_DAY + match.id();
+        String preliminaryKey = keyPrefix + V1Keys.ABSENCES_PRELIMINARY + match.id();
         if (!researcher.isEnabled()) {
             AbsenceReport ready = read(matchDayKey);
             AbsenceReport report = ready != null ? ready : read(preliminaryKey);
@@ -110,7 +112,7 @@ public class AbsenceReports {
         if (!researcher.monthlyLimitReached()) {
             try {
                 report = researcher.search(match, (int) Math.max(0, daysAhead));
-                ttl = preliminary ? preliminaryTtl(matchDay) : Duration.ofMinutes(Math.max(1, options.cacheMinutes()));
+                ttl = preliminary ? preliminaryTtl(matchDay, options, clock.instant()) : Duration.ofMinutes(Math.max(1, options.cacheMinutes()));
             } catch (RuntimeException ex) {
                 LOG.warn("Absences for fixture " + match.id() + " could not be researched; forecasting without them.", ex);
             }
@@ -133,7 +135,7 @@ public class AbsenceReports {
         }
 
         try {
-            redis.delete(List.of(keyPrefix + fixtureId, keyPrefix + "pre:" + fixtureId));
+            redis.delete(List.of(keyPrefix + V1Keys.ABSENCES_MATCH_DAY + fixtureId, keyPrefix + V1Keys.ABSENCES_PRELIMINARY + fixtureId));
         } catch (RuntimeException ex) {
             LOG.warn("Absence reports for fixture " + fixtureId + " could not be deleted: " + ex.getMessage());
         }
@@ -141,11 +143,13 @@ public class AbsenceReports {
 
     /**
      * @param matchDay Maç günü
+     * @param options Araştırma ayarları
+     * @param now Şimdi
      * @return Ön bilginin önbellek süresi: PreliminaryCacheHours, en geç maç gününün başına (00:00) kadar; en az 1 dk
      */
-    private Duration preliminaryTtl(LocalDate matchDay) {
+    static Duration preliminaryTtl(LocalDate matchDay, AbsencesProperties options, Instant now) {
         Duration ttl = Duration.ofHours(Math.max(1, options.preliminaryCacheHours()));
-        Duration untilMatchDay = Duration.between(clock.instant(), matchDay.atStartOfDay(MatchProvider.ISTANBUL).toInstant());
+        Duration untilMatchDay = Duration.between(now, matchDay.atStartOfDay(MatchProvider.ISTANBUL).toInstant());
         ttl = untilMatchDay.compareTo(ttl) < 0 ? untilMatchDay : ttl;
 
         return ttl.compareTo(Duration.ofMinutes(1)) < 0 ? Duration.ofMinutes(1) : ttl;

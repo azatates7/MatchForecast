@@ -111,6 +111,16 @@ public record TeamForm(String team, String last5, Integer leaguePosition, Intege
             restedRegulars == null ? stored.restedRegulars : restedRegulars, xg.xgFor, xg.xgAgainst, xg.xgMatches);
     }
 
+    /**
+     * @param eur Kadro değeri (euro)
+     * @return Değiştirilmiş kopya
+     */
+    public TeamForm withSquadValue(Long eur) {
+        return new TeamForm(team, last5, leaguePosition, venueMatches, venueGoalsFor, venueGoalsAgainst, lastMatchDate, lastMatchCompetition,
+            eur, recent, previousMeeting, points, played, pointsToLeader, relegationMargin, zone, venueForm, streaks, keyPlayers, nextMatch,
+            restedRegulars, xgFor, xgAgainst, xgMatches);
+    }
+
     private TeamForm copy(String form, FormStreaks newStreaks, List<KeyPlayer> players, List<String> rested, Double scored, Double conceded,
                           Integer matches) {
         return new TeamForm(team, last5, leaguePosition, venueMatches, venueGoalsFor, venueGoalsAgainst, lastMatchDate, lastMatchCompetition,

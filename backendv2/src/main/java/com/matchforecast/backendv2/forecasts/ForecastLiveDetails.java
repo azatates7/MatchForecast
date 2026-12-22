@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
@@ -18,6 +17,8 @@ import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
@@ -29,7 +30,6 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tahmine okunurken eklenen güncel bilgiler (önbelleğe ve veritabanına yazılmaz); v1'deki WithLiveDetailsAsync ve WithRefereePhotoAsync.
@@ -52,7 +52,6 @@ public class ForecastLiveDetails {
     private final MatchOverrideStore overrides;
     private final RefereePhotos photos;
     private final PreMatchRefreshTask preMatchRefresh;
-    private final JsonMapper json;
     private final Clock clock;
     private final int preMatchMinutes;
 
@@ -63,12 +62,11 @@ public class ForecastLiveDetails {
      * @param overrides Elle girilen maç bilgileri
      * @param photos Hakem fotoğrafları
      * @param preMatchRefresh Maç öncesi yenileme işi (açık mı)
-     * @param json JSON eşleyici
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 ve yenileme maça bu kadar dakika kala
      */
     public ForecastLiveDetails(MatchProvider matches, MatchDataProvider data, SquadValues squadValues, MatchOverrideStore overrides,
-                               RefereePhotos photos, PreMatchRefreshTask preMatchRefresh, JsonMapper json, Clock clock,
+                               RefereePhotos photos, PreMatchRefreshTask preMatchRefresh, Clock clock,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
@@ -76,68 +74,53 @@ public class ForecastLiveDetails {
         this.overrides = overrides;
         this.photos = photos;
         this.preMatchRefresh = preMatchRefresh;
-        this.json = json;
         this.clock = clock;
         this.preMatchMinutes = Math.max(1, preMatchMinutes);
     }
 
     /**
-     * @param forecast Tahmin JSON'u (Map); yerinde değiştirilir
+     * @param forecast Tahmin
+     * @return Güncel bilgileri eklenmiş tahmin
      */
-    public void apply(Map<String, Object> forecast) {
-        MatchSummary match = read(forecast.get("match"), MatchSummary.class, "match");
-        if (match == null) {
-            return;
+    public ForecastResult apply(ForecastResult forecast) {
+        MatchSummary match = forecast.match();
+        if (match == null || match.kickoff() == null) {
+            return forecast;
         }
 
+        ForecastResult result = forecast;
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (now.isAfter(match.kickoff()) && !MatchStatus.isFinished(match.status())) {
             int id = match.id();
             MatchSummary current = failOpen(() -> matches.getMatch(id).orElse(null), "current status", id);
             if (current != null) {
                 match = current;
-                forecast.put("match", json.convertValue(current, Map.class));
+                result = result.withMatch(current);
             }
         }
 
-        List<TeamLineup> lineups = lineups(forecast, match, now);
-        preMatchRefreshAt(forecast, match, now);
-        if (forecast.get("absences") instanceof Map<?, ?> map) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> absences = (Map<String, Object>) map;
-            absences(forecast, absences, match, lineups);
-            broadcast(absences, match.id());
-            refereePhoto(absences);
+        result = withRefreshTime(withLineups(result, match, now), match, now);
+        if (result.absences() == null) {
+            return result;
         }
+
+        result = withForm(result, match);
+
+        return result.withAbsences(withRefereePhoto(withBroadcast(result.absences(), match.id())));
     }
 
     // Kayıtta resmi 11 yoksa ya da başlamış maçta yedekleri eksikse güncel resmi kadro alınır.
-    private List<TeamLineup> lineups(Map<String, Object> forecast, MatchSummary match, OffsetDateTime now) {
-        List<TeamLineup> stored = new ArrayList<>();
-        if (forecast.get("lineups") instanceof List<?> list) {
-            for (Object item : list) {
-                TeamLineup lineup = read(item, TeamLineup.class, "lineups");
-                if (lineup != null) {
-                    stored.add(lineup);
-                }
-            }
-        }
-
+    private ForecastResult withLineups(ForecastResult forecast, MatchSummary match, OffsetDateTime now) {
+        List<TeamLineup> stored = orEmpty(forecast.lineups());
         boolean started = MatchStatus.isLive(match.status()) || MatchStatus.isFinished(match.status());
         boolean benchMissing = stored.stream().anyMatch(l -> TeamLineup.OFFICIAL.equals(l.kind()) && l.substitutes() == null);
         if (!stored.isEmpty() && !(started && benchMissing)) {
-            return stored;
+            return forecast;
         }
 
         List<TeamLineup> official = officialLineups(match, now);
-        if (official.isEmpty()) {
-            return stored;
-        }
 
-        forecast.put("lineups", json.convertValue(official, List.class));
-        forecast.put("lineupsAfterForecast", stored.isEmpty());
-
-        return official;
+        return official.isEmpty() ? forecast : forecast.withLineups(official, stored.isEmpty());
     }
 
     // Bitmiş maçta her zaman (uzun önbellekten); bitmemişte maça preMatchMinutes kala başlar, başlama saatinden 3 saat sonra sorulmaz.
@@ -153,33 +136,23 @@ public class ForecastLiveDetails {
         return official == null ? List.of() : official;
     }
 
-    private void preMatchRefreshAt(Map<String, Object> forecast, MatchSummary match, OffsetDateTime now) {
+    private ForecastResult withRefreshTime(ForecastResult forecast, MatchSummary match, OffsetDateTime now) {
         OffsetDateTime refreshAt = match.kickoff().minusMinutes(preMatchMinutes);
         if (!preMatchRefresh.enabled() || !now.isBefore(refreshAt) || MatchStatus.isFinished(match.status()) || MatchStatus.isLive(match.status())) {
-            return;
+            return forecast;
         }
 
-        OffsetDateTime generatedAt = read(forecast.get("generatedAt"), OffsetDateTime.class, "generatedAt");
-        if (generatedAt != null && generatedAt.isBefore(refreshAt)) {
-            forecast.put("preMatchRefreshAt", refreshAt.atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime().toString());
-        }
+        return forecast.generatedAt() != null && forecast.generatedAt().isBefore(refreshAt)
+            ? forecast.withPreMatchRefreshAt(refreshAt.atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime())
+            : forecast;
     }
 
-    private void absences(Map<String, Object> forecast, Map<String, Object> absences, MatchSummary match, List<TeamLineup> lineups) {
-        AbsenceReport stored = read(absences, AbsenceReport.class, "absences");
-        if (stored == null) {
-            return;
-        }
-
-        AbsenceReport report = OfficialSquad.reconcile(stored, lineups);
-        if (report != stored) {
-            absences.put("players", json.convertValue(report.players(), List.class));
-        }
-
+    private ForecastResult withForm(ForecastResult forecast, MatchSummary match) {
+        List<TeamLineup> lineups = orEmpty(forecast.lineups());
+        AbsenceReport report = OfficialSquad.reconcile(forecast.absences(), lineups);
+        ForecastResult reconciled = forecast.withAbsences(report);
         if (match.homeTeamId() == null || match.awayTeamId() == null) {
-            squadValues.apply(forecast, match.homeTeam(), match.awayTeam());
-
-            return;
+            return squadValues.apply(reconciled, match.homeTeam(), match.awayTeam());
         }
 
         int id = match.id();
@@ -205,42 +178,24 @@ public class ForecastLiveDetails {
             forms.add(rested == null ? withPlayers : withPlayers.withRestedRegulars(rested));
         }
 
-        if (!forms.isEmpty()) {
-            absences.put("form", json.convertValue(forms, List.class));
-        }
+        return forms.isEmpty() ? reconciled : reconciled.withAbsences(report.withForm(forms));
     }
 
-    private void broadcast(Map<String, Object> absences, int fixtureId) {
+    private AbsenceReport withBroadcast(AbsenceReport report, int fixtureId) {
         String manual = overrides.broadcasts().get(fixtureId);
-        absences.put("broadcast", manual != null ? Broadcasters.name(manual)
-            : absences.get("broadcast") instanceof String found ? Broadcasters.precise(found) : null);
+
+        return report.withBroadcast(manual != null ? Broadcasters.name(manual) : report.broadcast() == null ? null : Broadcasters.precise(report.broadcast()));
     }
 
-    @SuppressWarnings("unchecked")
-    private void refereePhoto(Map<String, Object> absences) {
-        if (!(absences.get("referee") instanceof Map<?, ?> referee) || referee.get("photo") != null || !(referee.get("name") instanceof String name)) {
-            return;
+    private AbsenceReport withRefereePhoto(AbsenceReport report) {
+        RefereeInfo referee = report.referee();
+        if (referee == null || referee.photo() != null || referee.name() == null) {
+            return report;
         }
 
-        RefereePhotos.Photo photo = photos.find(name);
-        if (photo != null) {
-            ((Map<String, Object>) referee).put("photo", photo.url());
-            ((Map<String, Object>) referee).put("photoSource", photo.sourcePage());
-        }
-    }
+        RefereePhotos.Photo photo = photos.find(referee.name());
 
-    private <T> T read(Object value, Class<T> type, String what) {
-        if (value == null) {
-            return null;
-        }
-
-        try {
-            return json.convertValue(value, type);
-        } catch (RuntimeException ex) {
-            LOG.warn("Stored forecast field " + what + " could not be read: " + ex.getMessage());
-
-            return null;
-        }
+        return photo == null ? report : report.withReferee(referee.withPhoto(photo.url(), photo.sourcePage()));
     }
 
     private static <T> List<T> orEmpty(List<T> list) {

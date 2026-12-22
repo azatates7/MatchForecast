@@ -37,6 +37,7 @@ import com.matchforecast.backendv2.fixtures.FixtureCalendarStore;
 import com.matchforecast.backendv2.forecasts.DailyMatchLimit;
 import com.matchforecast.backendv2.forecasts.ForecastLiveDetails;
 import com.matchforecast.backendv2.forecasts.ForecastReader;
+import com.matchforecast.backendv2.forecasts.ForecastSamples;
 import com.matchforecast.backendv2.forecasts.ForecastService;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.ApiFootballException;
@@ -151,7 +152,7 @@ class AskServiceTest {
         when(calendar.read()).thenReturn(Optional.empty());
         when(reader.cachedIds(any())).thenAnswer(call -> call.<List<Integer>>getArgument(0).stream().filter(cachedIds::contains).toList());
         when(forecasts.stored(anyInt())).thenAnswer(call -> Optional.ofNullable(store.forecasts.get(call.<Integer>getArgument(0)))
-            .map(forecast -> json.convertValue(forecast, Map.class)));
+            .map(forecast -> ForecastSamples.read(json.writeValueAsString(forecast))));
         when(dailyLimit.isExempt(any())).thenReturn(true);
         when(dailyLimit.limit()).thenReturn(5);
         when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean())).thenAnswer(call -> {

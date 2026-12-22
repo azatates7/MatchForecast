@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.matchforecast.backendv2.accuracy.FixtureResults.FixtureResult;
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.ApiFootballProperties;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.jobs.BackgroundTask;
@@ -39,7 +40,7 @@ public class ResultSettlementTask implements BackgroundTask {
     private static final String POSTPONED = "PST";
     private static final Set<String> FINAL = Set.of("FT", "AET", "PEN");
     private static final Set<String> VOID = Set.of(POSTPONED, "CANC", "ABD", "AWD", "WO");
-    private static final List<String> V1_CACHE_KEYS = List.of("home:accuracy:v4", "home:accuracy:recent:v1", "login:showcase:v1");
+    private static final List<String> V1_CACHE_KEYS = List.of(V1Keys.HOME_ACCURACY, V1Keys.HOME_ACCURACY_RECENT, V1Keys.LOGIN_SHOWCASE);
     private static final Log LOG = LogFactory.getLog(ResultSettlementTask.class);
 
     private static final String PENDING = """

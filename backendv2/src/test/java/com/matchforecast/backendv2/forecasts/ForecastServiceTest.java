@@ -18,15 +18,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
 import com.matchforecast.backendv2.ai.AiCalls;
 import com.matchforecast.backendv2.ai.AiCompletion;
-import com.matchforecast.backendv2.cache.V2Cache;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.EngineSamples;
@@ -40,6 +37,9 @@ import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.messaging.ForecastPublisher;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.OddsMove;
+import com.matchforecast.backendv2.models.common.forecast.PreviousForecast;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
@@ -88,7 +88,8 @@ class ForecastServiceTest {
     private final ForecastPublisher publisher = mock(ForecastPublisher.class);
     private final AiCalls ai = mock(AiCalls.class);
     private final SquadValues squadValues = mock(SquadValues.class);
-    private final V2Cache cache = mock(V2Cache.class);
+    private final ForecastCache cache = mock(ForecastCache.class);
+    private final ForecastLock locks = mock(ForecastLock.class);
     private final AbsenceReports absenceReports = mock(AbsenceReports.class);
     private final Coaches coaches = mock(Coaches.class);
     private final RefereeRecords refereeRecords = mock(RefereeRecords.class);
@@ -99,7 +100,7 @@ class ForecastServiceTest {
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
     private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, distances, calibrations, JsonMapper.builder().build(),
+        locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, distances, calibrations, JsonMapper.builder().build(),
         Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
 
     @BeforeEach
@@ -139,21 +140,22 @@ class ForecastServiceTest {
 
     @Test
     void savedForecastIsReturnedAndRecordedAsView() {
-        Map<String, Object> saved = new HashMap<>(Map.of("match", Map.of("homeTeam", "Galatasaray", "awayTeam", "Fenerbahce")));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        ForecastResult saved = ForecastSamples.read("""
+            {"match":{"id":77,"homeTeam":"Galatasaray","awayTeam":"Fenerbahce"}}
+            """);
+        ForecastResult withValues = saved.withLineups(List.of(), false);
+        when(squadValues.apply(saved, "Galatasaray", "Fenerbahce")).thenReturn(withValues);
         when(reader.saved(77)).thenReturn(Optional.of(saved));
 
-        Map<String, Object> result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
+        ForecastResult result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
 
-        assertThat(result).isSameAs(saved);
-        verify(squadValues).apply(saved, "Galatasaray", "Fenerbahce");
+        assertThat(result).isSameAs(withValues);
         verify(publisher).publishView(eq(77), any(), any());
         verify(ai, never()).complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean());
     }
 
     @Test
     void newForecastIsGeneratedSavedAndCached() {
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
         when(reader.saved(77)).thenReturn(Optional.empty());
         when(data.recentMatches(645)).thenReturn(List.of(
             new TeamRecentMatch(NOW.minusDays(4), "Süper Lig", "W", 1, "Samsunspor", true, 3, 1, null, null)));
@@ -167,17 +169,19 @@ class ForecastServiceTest {
             List.of(new TeamAbsence("Fenerbahce", "Dzeko", "Injured", new LocalizedText("Diz sakatlığı", "Knee injury"), null, null, null, null)),
             List.of(), NOW, null, List.of(researchedAway), null, null, null));
 
-        Map<String, Object> result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
+        ForecastResult result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
 
-        assertThat(result).containsKeys("match", "summary", "outcomes", "stats", "predictions", "generatedAt", "absences", "market", "lineups");
-        assertThat((List<?>) result.get("predictions")).isNotEmpty();
-        assertThat(result.get("summary")).isEqualTo(Map.of("tr", "Dengeli maç.", "en", "Balanced match."));
-        assertThat(result.get("market")).isNull();
-        @SuppressWarnings("unchecked")
-        Map<String, Object> absences = (Map<String, Object>) result.get("absences");
-        assertThat(absences.get("state")).isEqualTo("Ready");
-        assertThat((List<?>) absences.get("form")).hasSize(2);
-        assertThat((List<?>) absences.get("players")).hasSize(1);
+        assertThat(result.match().homeTeam()).isEqualTo("Galatasaray");
+        assertThat(result.outcomes()).isNotNull();
+        assertThat(result.stats()).isNotEmpty();
+        assertThat(result.predictions()).isNotEmpty();
+        assertThat(result.generatedAt()).isEqualTo(NOW);
+        assertThat(result.lineups()).isNull();
+        assertThat(result.summary()).isEqualTo(new LocalizedText("Dengeli maç.", "Balanced match."));
+        assertThat(result.market()).isNull();
+        assertThat(result.absences().state()).isEqualTo("Ready");
+        assertThat(result.absences().form()).hasSize(2);
+        assertThat(result.absences().players()).hasSize(1);
 
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
@@ -187,9 +191,24 @@ class ForecastServiceTest {
         ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
         verify(publisher).publishForecast(json.capture(), eq("Gemini"), eq("gemini-3.1-flash-lite"), any());
         assertThat(json.getValue()).contains("\"metric\":\"TotalGoals\"").contains("\"homeTeam\":\"Galatasaray\"");
-        verify(cache).set(eq("forecast:77"), eq(result), any());
+        verify(cache).put(result);
         // Resmi 11 maça 45 dakikadan fazla varken sorulmaz.
         verify(data, never()).lineups(anyInt());
+    }
+
+    /**
+     * V1 aynı maçı üretirken gelen istek kilidi bekler; sonra v1'in yazdığı tahmin döner, AI ikinci kez çağrılmaz.
+     */
+    @Test
+    void forecastProducedByV1WhileWaitingIsReturned() {
+        ForecastResult fromV1 = ForecastSamples.read("{\"summary\":{\"tr\":\"v1\",\"en\":\"v1\"}}");
+        when(cache.get(77)).thenReturn(Optional.empty(), Optional.of(fromV1));
+        when(reader.saved(77)).thenReturn(Optional.empty());
+
+        assertThat(service.forecast(match("NS", NOW.plusHours(3), null), "azat")).isSameAs(fromV1);
+        verify(locks).lock(77);
+        verify(publisher).publishView(eq(77), any(), any());
+        verify(ai, never()).complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean());
     }
 
     @Test
@@ -197,14 +216,13 @@ class ForecastServiceTest {
         MatchSummary cached = match("NS", NOW.plusHours(3), null);
         MatchSummary current = match("NS", NOW.plusHours(4), null);
         when(matches.getMatch(77)).thenReturn(Optional.of(current));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
-        when(reader.saved(77)).thenReturn(Optional.of(new HashMap<>(Map.of("summary", "eski"))));
+        when(reader.saved(77)).thenReturn(Optional.of(ForecastSamples.read("{\"summary\":{\"tr\":\"eski\",\"en\":\"old\"}}")));
         when(absenceReports.get(any())).thenReturn(AbsenceReport.unavailable());
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(true))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
 
-        Map<String, Object> result = service.reanalyze(cached, "admin");
+        ForecastResult result = service.reanalyze(cached, "admin");
 
-        assertThat(result.get("summary")).isEqualTo(Map.of("tr", "Dengeli maç.", "en", "Balanced match."));
+        assertThat(result.summary()).isEqualTo(new LocalizedText("Dengeli maç.", "Balanced match."));
         verify(matches).evict(77);
         verify(data).evictInputs(current);
         verify(weather).evict(current);
@@ -224,10 +242,10 @@ class ForecastServiceTest {
     @Test
     void preMatchRefreshUsesAllInputsAndKeepsThePreviousForecast() {
         MatchSummary match = match("NS", NOW.plusMinutes(40), null);
-        Map<String, Object> earlier = Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30),
-            "secondHalf", Map.of("goalYes", 70), "market", Map.of("bookmakers", 8, "marketWeightPercent", 50, "lines",
-                List.of(Map.of("key", "home", "model", 40, "market", 45, "blended", 43, "averageOdd", 2.10))));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        ForecastResult earlier = ForecastSamples.read("""
+            {"generatedAt":"2026-12-20T00:10:00+03:00","outcomes":{"home":40,"draw":30,"away":30},"secondHalf":{"goalYes":70},
+             "market":{"bookmakers":8,"marketWeightPercent":50,"lines":[{"key":"home","model":40,"market":45,"blended":43,"averageOdd":2.10}]}}
+            """);
         when(reader.saved(77)).thenReturn(Optional.of(earlier));
         when(data.standings(any())).thenReturn(standings());
         when(data.lineups(77)).thenReturn(List.of(new TeamLineup("Galatasaray", null, List.of(new LineupPlayer("M. Icardi", null, null, 9, null)),
@@ -244,21 +262,21 @@ class ForecastServiceTest {
             List.of(), NOW, null, null, null, null, null));
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
 
-        Map<String, Object> result = service.regenerate(match, ForecastService.PRE_MATCH);
+        ForecastResult result = service.regenerate(match, ForecastService.PRE_MATCH);
 
         verify(data).evictMarketOdds(77);
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur.",
             "Veriye dayalı gol beklentisi", "En fazla %20 sapabilir.", "- Galatasaray: açıklanan eksik yok", "  Yedekler: F. Muslera");
-        assertThat(result).containsEntry("version", "v3+base").containsEntry("secondHalf", Map.of("goalYes", 70))
-            .containsEntry("lineupsAfterForecast", false)
-            .containsEntry("previous", Map.of("generatedAt", "2026-12-20T00:10:00+03:00", "outcomes", Map.of("home", 40, "draw", 30, "away", 30)));
-        assertThat((Map<?, ?>) result.get("coaches")).extracting("home").isEqualTo("Okan Buruk");
-        assertThat((Map<?, ?>) result.get("weather")).extracting("severe").isEqualTo(true);
-        assertThat((List<?>) ((Map<?, ?>) result.get("market")).get("movement")).singleElement().extracting("key", "from", "to")
-            .containsExactly("home", 2.1, 1.95);
-        assertThat(((Map<?, ?>) result.get("absences")).get("form").toString()).contains("topScorer");
+        assertThat(result.version()).isEqualTo("v3+base");
+        assertThat(result.secondHalf()).isEqualTo(earlier.secondHalf());
+        assertThat(result.lineupsAfterForecast()).isFalse();
+        assertThat(result.previous()).isEqualTo(new PreviousForecast(earlier.generatedAt(), earlier.outcomes()));
+        assertThat(result.coaches().home()).isEqualTo("Okan Buruk");
+        assertThat(result.weather().severe()).isTrue();
+        assertThat(result.market().movement()).containsExactly(new OddsMove("home", 2.1, 1.95, earlier.generatedAt()));
+        assertThat(result.absences().form().toString()).contains("topScorer");
 
         ArgumentCaptor<ForecastRequestInfo> request = ArgumentCaptor.forClass(ForecastRequestInfo.class);
         verify(publisher).publishForecast(anyString(), anyString(), anyString(), request.capture());
@@ -275,9 +293,10 @@ class ForecastServiceTest {
 
     @Test
     void existingSecondHalfIsReturnedWithoutAi() {
-        Map<String, Object> saved = new HashMap<>(Map.of("match", Map.of("homeTeam", "Galatasaray", "awayTeam", "Fenerbahce"),
-            "secondHalf", Map.of("goalYes", 70)));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        ForecastResult saved = ForecastSamples.read("""
+            {"match":{"id":77,"homeTeam":"Galatasaray","awayTeam":"Fenerbahce"},"secondHalf":{"goalYes":70}}
+            """);
+        when(squadValues.apply(saved, "Galatasaray", "Fenerbahce")).thenReturn(saved);
         when(reader.saved(77)).thenReturn(Optional.of(saved));
 
         assertThat(service.secondHalf(77, "azat")).isSameAs(saved);
@@ -287,7 +306,6 @@ class ForecastServiceTest {
 
     @Test
     void secondHalfOpensOnlyAtHalfTimeAndNeedsPreMatchForecast() {
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
         when(reader.saved(77)).thenReturn(Optional.empty());
         when(matches.getMatch(77)).thenReturn(Optional.of(match("1H", NOW.minusMinutes(30), 30)));
 
@@ -306,21 +324,22 @@ class ForecastServiceTest {
 
     @Test
     void secondHalfIsGeneratedAtHalfTimeSavedAndCached() {
-        Map<String, Object> saved = new HashMap<>(Map.of("match", Map.of("id", 77, "kickoff", "2026-12-21T19:00:00+03:00",
-            "homeTeam", "Galatasaray", "awayTeam", "Fenerbahce"), "outcomes", Map.of("home", 50, "draw", 25, "away", 25)));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
+        ForecastResult saved = ForecastSamples.read("""
+            {"match":{"id":77,"kickoff":"2026-12-21T19:00:00+03:00","homeTeam":"Galatasaray","awayTeam":"Fenerbahce"},
+             "outcomes":{"home":50,"draw":25,"away":25}}
+            """);
+        when(squadValues.apply(saved, "Galatasaray", "Fenerbahce")).thenReturn(saved);
         when(reader.saved(77)).thenReturn(Optional.of(saved));
         when(matches.getMatch(77)).thenReturn(Optional.of(match("HT", NOW.minusMinutes(50), 45)));
         when(data.events(any())).thenThrow(new IllegalStateException("quota"));
         when(ai.complete(eq(77), eq("SecondHalf"), anyString(), anyString(), eq(true))).thenReturn(new AiCompletion(
             "{\"homeGoals\": 0.8, \"awayGoals\": 0.6, \"corners\": 4.6, \"yellowCards\": 2.2, \"summary\": \"a\", \"summaryEn\": \"b\"}", 10, 10));
 
-        Map<String, Object> result = service.secondHalf(77, "azat");
+        ForecastResult result = service.secondHalf(77, "azat");
 
-        assertThat(result.get("secondHalf")).isInstanceOf(Map.class);
-        assertThat(((Map<?, ?>) result.get("secondHalf")).get("cornersLine")).isEqualTo(4.5);
-        assertThat(result.get("outcomes")).isEqualTo(Map.of("home", 50, "draw", 25, "away", 25));
-        verify(cache).set(eq("forecast:77"), eq(result), any());
+        assertThat(result.secondHalf().cornersLine()).isEqualByComparingTo("4.5");
+        assertThat(result.outcomes()).isEqualTo(saved.outcomes());
+        verify(cache).putSecondHalf(result);
         verify(publisher).publishForecast(anyString(), eq("Gemini"), anyString(), any());
     }
 
@@ -338,19 +357,18 @@ class ForecastServiceTest {
             new TeamRecentMatch(NOW.minusDays(i * 5L), "Süper Lig", "L", i, "X", true, 0, 1, "Trabzon", null)).toList());
         when(distances.distanceKm("Trabzon", "Istanbul")).thenReturn(910.0);
         when(data.coachRecord(645)).thenReturn(new Coaches.CoachRecord("Yeni Hoca", LocalDate.of(2026, 12, 10), List.of()));
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
         when(reader.saved(77)).thenReturn(Optional.empty());
         when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, null, null));
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
 
-        Map<String, Object> result = service.forecast(match, "azat");
+        ForecastResult result = service.forecast(match, "azat");
 
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", "Ek bilgiler:",
             "- Yeni teknik direktör: Galatasaray Yeni Hoca (10 gündür görevde).", "- Seyahat: Fenerbahce yaklaşık 900 km yol geliyor.");
-        assertThat(result).containsEntry("version", "v3+base");
-        assertThat(((Number) ((Map<?, ?>) ((List<?>) result.get("stats")).get(0)).get("expected")).doubleValue()).isGreaterThan(1.6);
+        assertThat(result.version()).isEqualTo("v3+base");
+        assertThat(result.stats().get(0).expected().doubleValue()).isGreaterThan(1.6);
     }
 
     /**
@@ -359,13 +377,12 @@ class ForecastServiceTest {
     @ParameterizedTest
     @CsvSource(nullValues = "null", value = {"null,TRT Spor", "S Sport,S Sport"})
     void knownBroadcasterIsKeptWhenNewResearchMissesIt(String found, String expected) {
-        when(cache.get(anyString(), eq(Map.class))).thenReturn(Optional.empty());
-        when(reader.saved(77)).thenReturn(Optional.of(Map.of("absences", Map.of("state", "Ready", "broadcast", "TRT Spor"))));
+        when(reader.saved(77)).thenReturn(Optional.of(ForecastSamples.read("{\"absences\":{\"state\":\"Ready\",\"broadcast\":\"TRT Spor\"}}")));
         when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, found, null));
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));
 
-        Map<String, Object> result = service.regenerate(match("NS", NOW.plusMinutes(40), null), ForecastService.PRE_MATCH);
+        ForecastResult result = service.regenerate(match("NS", NOW.plusMinutes(40), null), ForecastService.PRE_MATCH);
 
-        assertThat((Map<?, ?>) result.get("absences")).extracting("broadcast").isEqualTo(expected);
+        assertThat(result.absences().broadcast()).isEqualTo(expected);
     }
 }

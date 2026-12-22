@@ -105,8 +105,8 @@ services:
       RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true"
-    # Haftalık fikstür dosyasını v1 yazar, v2 yalnızca okur. Dosyayı v2 yazacaksa (JobsV2__FixtureCalendar) ":ro" kaldırılır ve klasör sunucuda imajın kullanıcısına (10001) verilir.
-    volumes: ["./storage:/app/storage:ro"]
+    # Haftalık fikstür dosyasını v1 yazar, v2 yalnızca okur. Dosyayı v2 yazacaksa (JobsV2__FixtureCalendar) .env'e STORAGE_V2_MODE=rw eklenir ve klasör sunucuda imajın kullanıcısına (10001) verilir.
+    volumes: ["./storage:/app/storage:${STORAGE_V2_MODE:-ro}"]
     depends_on:
       redis: { condition: service_started }
       rabbitmq: { condition: service_started, required: false }
@@ -122,6 +122,9 @@ services:
     # React için: ./frontend (v2'ye bağlanır: önce api-v2'nin sağlıklı olduğuna bakın).
     build: ./frontend-angular
     restart: unless-stopped
+    environment:
+      # Angular'ın iş paneli: işler v2'ye geçince .env'de JOBS_PANEL_API=v2.
+      JOBS_PANEL_API: ${JOBS_PANEL_API:-v1}
     # Nginx v2 olmadan da açılır (adres istek anında çözülür); v2 kapalıysa yalnızca /api/v2/ hata verir.
     depends_on: [api]
     # ports yok: dışarıya yalnızca Cloudflare Tunnel üzerinden açılır (sunucuda açık port gerekmez).

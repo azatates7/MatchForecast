@@ -1,0 +1,4 @@
+# Angular'ın iş paneli (/api/admin/jobs/, /api/admin/links/transfermarkt) hangi sürüme gider; işleri hangisi çalıştırıyorsa o olmalı.
+# JOBS_PANEL_API (sunucudaki .env): v2 => Java; boş ya da başka bir değer => v1. Konteyner açılırken nginx imajı bu dosyayı conf.d/jobs-api.conf'a çevirir.
+map "${JOBS_PANEL_API}" $jobs_upstream { default http://api:8080; v2 http://api-v2:8080; }
+map "${JOBS_PANEL_API}" $jobs_path { default /api/admin; v2 /api/v2/admin; }

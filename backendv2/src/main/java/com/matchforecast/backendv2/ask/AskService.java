@@ -12,7 +12,6 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -33,6 +32,7 @@ import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.matches.GuestLeague;
 import com.matchforecast.backendv2.matches.MatchAccess;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.request.AskRequest;
 import com.matchforecast.backendv2.models.response.ask.AskResponse;
@@ -479,7 +479,7 @@ public class AskService {
         }
 
         boolean cached = isCached(candidate.id());
-        Map<String, Object> stored = forecasts.stored(candidate.id()).orElse(null);
+        ForecastResult stored = forecasts.stored(candidate.id()).orElse(null);
         AskForecast forecast = read(stored, candidate.id());
         if (forecast == null) {
             return new Found(null, AskSource.FIXTURE);
@@ -500,8 +500,7 @@ public class AskService {
 
         try {
             // Resmi 11, güncel skor ve kadroyla uzlaştırılmış eksikler; alınamazsa kayıttaki hali kullanılır.
-            liveDetails.apply(stored);
-            AskForecast current = read(stored, candidate.id());
+            AskForecast current = read(liveDetails.apply(stored), candidate.id());
             forecast = current == null ? forecast : current;
         } catch (RuntimeException ex) {
             LOG.warn("Live details of fixture " + candidate.id() + " could not be added for the AI chat.", ex);
@@ -511,15 +510,15 @@ public class AskService {
     }
 
     private boolean isCached(int fixtureId) {
-        return forecasts.recentlyGenerated(fixtureId) || reader.cachedIds(List.of(fixtureId)).contains(fixtureId);
+        return reader.cachedIds(List.of(fixtureId)).contains(fixtureId);
     }
 
     /**
-     * @param forecast Tahmin JSON'u (Map); null olabilir
+     * @param forecast Tahmin; null olabilir
      * @param fixtureId Maç numarası (log için)
      * @return Sohbette kullanılan kısmı; yoksa ya da okunamıyorsa null
      */
-    private AskForecast read(Map<String, Object> forecast, int fixtureId) {
+    private AskForecast read(ForecastResult forecast, int fixtureId) {
         if (forecast == null) {
             return null;
         }

@@ -10,10 +10,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement.Result;
 import com.matchforecast.backendv2.forecasts.ForecastSettlement.StoredForecast;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.TeamNames;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -41,6 +43,7 @@ public class ForecastReader {
     private final StringRedisTemplate redis;
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    private final ForecastJson forecastJson;
     private final String v1ForecastKeyPrefix;
 
     /**
@@ -54,7 +57,8 @@ public class ForecastReader {
         this.redis = redis;
         this.jdbc = jdbc;
         this.json = json;
-        this.v1ForecastKeyPrefix = redisInstanceName + "forecast:v6:";
+        this.forecastJson = new ForecastJson(json);
+        this.v1ForecastKeyPrefix = redisInstanceName + V1Keys.FORECAST;
     }
 
     /**
@@ -102,22 +106,13 @@ public class ForecastReader {
     }
 
     /**
-     * Kayıtlı tahmin JSON'u (Map olarak; görüntüleyene göre alan çıkarmak ve kadro değeri eklemek için).
+     * Kayıtlı tahmin.
      *
      * @param fixtureId Maç numarası
      * @return Tahmin; kayıt yoksa ya da okunamıyorsa boş
      */
-    @SuppressWarnings("unchecked")
-    public Optional<Map<String, Object>> saved(int fixtureId) {
-        return resultJson(fixtureId).flatMap(text -> {
-            try {
-                return Optional.of((Map<String, Object>) json.readValue(text, Map.class));
-            } catch (JacksonException ex) {
-                LOG.warn("Saved forecast of fixture " + fixtureId + " could not be read: " + ex.getMessage());
-
-                return Optional.empty();
-            }
-        });
+    public Optional<ForecastResult> saved(int fixtureId) {
+        return resultJson(fixtureId).flatMap(text -> forecastJson.read(text, fixtureId));
     }
 
     /**

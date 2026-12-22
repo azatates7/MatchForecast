@@ -6,11 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
+import com.matchforecast.backendv2.forecasts.ForecastSamples;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder.AiResponse;
 import com.matchforecast.backendv2.matches.MatchDetails.EventTypes;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.forecast.SecondHalfForecast;
 import com.matchforecast.backendv2.models.common.match.MatchEvent;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
@@ -88,11 +89,12 @@ class SecondHalfTest {
     void promptListsFirstHalfSubstitutionsWithKeyPlayerNote() {
         MatchSummary match = new MatchSummary(1, NOW, "Süper Lig", "Turkey", "Çorum FK", "Amed SK", "HT", null, null, null, null, null, 1, 2,
             null, null, null, null, null, null, null, null);
-        Map<String, Object> baseline = Map.of(
-            "outcomes", Map.of("home", 40, "draw", 30, "away", 30),
-            "stats", List.of(Map.of("metric", "HomeGoals", "expected", 1.456), Map.of("metric", "Penalties", "expected", 0.2)),
-            "absences", Map.of("form", List.of(Map.of("team", "Amed SK",
-                "keyPlayers", List.of(Map.of("playerId", 10, "name", "D. Saba", "starts", 14, "teamMatches", 16, "goals", 6, "assists", 2))))));
+        ForecastResult baseline = ForecastSamples.read("""
+            {"outcomes":{"home":40,"draw":30,"away":30},
+             "stats":[{"metric":"HomeGoals","expected":1.456},{"metric":"Penalties","expected":0.2}],
+             "absences":{"form":[{"team":"Amed SK",
+              "keyPlayers":[{"playerId":10,"name":"D. Saba","starts":14,"teamMatches":16,"goals":6,"assists":2}]}]}}
+            """);
         List<MatchEvent> events = List.of(
             new MatchEvent(30, null, "away", EventTypes.SUBSTITUTION, "Furkan Soyalp", 11, "D. Saba", 10, null, null),
             new MatchEvent(40, null, "home", EventTypes.YELLOW_CARD, "Umut", 20, null, null, null, null),

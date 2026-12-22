@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.matchforecast.backendv2.admin.AiUsageRuns.Row;
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.response.admin.AiUsageDaily;
 import com.matchforecast.backendv2.models.response.admin.AiUsageReportResponse;
@@ -71,7 +72,7 @@ public class AiUsageReport {
         this.redis = redis;
         this.json = json;
         this.clock = clock;
-        this.quotaKey = redisInstanceName + "apifootball:quota";
+        this.quotaKey = redisInstanceName + V1Keys.API_FOOTBALL_QUOTA;
         this.monthlySearchLimit = monthlySearchLimit;
         this.freeSearchesPerMonth = freeSearchesPerMonth;
     }

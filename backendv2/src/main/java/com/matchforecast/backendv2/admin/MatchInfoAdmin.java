@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.forecasts.Broadcasters;
@@ -72,7 +71,7 @@ public class MatchInfoAdmin {
         }
 
         String detected = normalize(forecasts.stored(fixtureId)
-            .map(forecast -> forecast.get("absences") instanceof Map<?, ?> absences && absences.get("broadcast") instanceof String b ? b : null)
+            .map(forecast -> forecast.absences() == null ? null : forecast.absences().broadcast())
             .orElse(null));
         Optional<MatchInfoResponse> saved = jdbc.sql(SELECT + " where fixture_id = :id").param("id", fixtureId).query((rs, row) -> row(rs, detected)).optional();
 

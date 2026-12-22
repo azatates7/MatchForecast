@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -131,12 +132,12 @@ public class JobAdmin {
         OffsetDateTime now = OffsetDateTime.now(clock);
         // Silinmiş satır varsa yeniden kullanılır (benzersiz indeks: ortam + proje + anahtar).
         jdbc.sql("""
-                INSERT INTO matchforecast.app_settings (key, value, description, target_project, environment, is_encrypted, is_deleted, status, created_at, created_by)
-                VALUES (:key, :value, :description, :targetProject, :environment, FALSE, FALSE, 0, :now, :by)
+                INSERT INTO matchforecast.app_settings (id, key, value, description, target_project, environment, is_encrypted, is_deleted, status, created_at, created_by)
+                VALUES (:id, :key, :value, :description, :targetProject, :environment, FALSE, FALSE, 0, :now, :by)
                 ON CONFLICT (environment, target_project, key) DO UPDATE SET value = EXCLUDED.value, is_encrypted = FALSE, is_deleted = FALSE,
                     updated_at = :now, updated_by = :by
                 """)
-            .param("key", TIMES_SETTING_KEY).param("value", format(newTimes))
+            .param("id", UUID.randomUUID()).param("key", TIMES_SETTING_KEY).param("value", format(newTimes))
             .param("description", "Gece maç analizinin her gün çalışma saatleri (admin paneli => Zamanlanmış işler).")
             .param("targetProject", TARGET_PROJECT).param("environment", environmentName)
             .param("now", now).param("by", updatedBy == null || updatedBy.isBlank() ? "System" : updatedBy)

@@ -11,10 +11,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.models.common.LocalizedText;
+import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
+import com.matchforecast.backendv2.models.common.forecast.Prediction;
+import com.matchforecast.backendv2.models.common.forecast.ScoreChance;
+import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -54,7 +61,7 @@ public class FeaturedOutcomes {
         this.redis = redis;
         this.json = json;
         this.overrides = overrides;
-        this.keyPrefix = redisInstanceName + "featured:v1:";
+        this.keyPrefix = redisInstanceName + V1Keys.FEATURED_OUTCOME;
     }
 
     /**
@@ -65,7 +72,7 @@ public class FeaturedOutcomes {
      * @param stored Kayıtlı tahmin (önbellek, yoksa DB)
      * @return Tahmini hazır olan maçların kartları
      */
-    public List<FeaturedOutcome> forPicked(List<Integer> ids, Set<Integer> popularTeamFixtures, IntFunction<Optional<Map<String, Object>>> stored) {
+    public List<FeaturedOutcome> forPicked(List<Integer> ids, Set<Integer> popularTeamFixtures, IntFunction<Optional<ForecastResult>> stored) {
         List<Integer> top = top(ids, popularTeamFixtures);
         List<String> cached = cached(top);
         Map<Integer, String> broadcasts = overrides.broadcasts();
@@ -122,41 +129,37 @@ public class FeaturedOutcomes {
      * @param forecast Kayıtlı tahmin
      * @return Kart; olasılık yoksa boş
      */
-    static Optional<FeaturedOutcome> fromStored(int fixtureId, Map<String, Object> forecast) {
-        if (!(forecast.get("outcomes") instanceof Map<?, ?> outcomes)
-            || !(outcomes.get("home") instanceof Number home)
-            || !(outcomes.get("draw") instanceof Number draw)
-            || !(outcomes.get("away") instanceof Number away)) {
+    static Optional<FeaturedOutcome> fromStored(int fixtureId, ForecastResult forecast) {
+        OutcomeProbabilities outcomes = forecast.outcomes();
+        if (outcomes == null) {
             return Optional.empty();
         }
 
-        Map<?, ?> match = forecast.get("match") instanceof Map<?, ?> m ? m : Map.of();
-        Map<?, ?> absences = forecast.get("absences") instanceof Map<?, ?> a ? a : Map.of();
-        String broadcast = absences.get("broadcast") instanceof String b ? b : null;
-        Integer interest = absences.get("globalInterest") instanceof Number n ? n.intValue() : null;
-        int importance = FeaturedImportance.score(text(match.get("country")), text(match.get("league")), interest);
+        MatchSummary match = forecast.match();
+        AbsenceReport absences = forecast.absences();
+        int importance = FeaturedImportance.score(match == null ? null : match.country(), match == null ? null : match.league(),
+            absences == null ? null : absences.globalInterest());
 
-        return Optional.of(new FeaturedOutcome(fixtureId, home.intValue(), draw.intValue(), away.intValue(), broadcast, importance, false,
-            withLineups(forecast), topPick(forecast), likelyScore(outcomes)));
+        return Optional.of(new FeaturedOutcome(fixtureId, outcomes.home(), outcomes.draw(), outcomes.away(), absences == null ? null : absences.broadcast(),
+            importance, false, withLineups(forecast), topPick(forecast), likelyScore(outcomes)));
     }
 
-    private static boolean withLineups(Map<String, Object> forecast) {
-        return !Boolean.TRUE.equals(forecast.get("lineupsAfterForecast")) && forecast.get("lineups") instanceof List<?> lineups
-            && lineups.stream().anyMatch(item -> item instanceof Map<?, ?> lineup && TeamLineup.OFFICIAL.equals(lineup.get("kind")));
+    private static boolean withLineups(ForecastResult forecast) {
+        return !forecast.lineupsAfterForecast() && forecast.lineups() != null
+            && forecast.lineups().stream().anyMatch(lineup -> TeamLineup.OFFICIAL.equals(lineup.kind()));
     }
 
-    private static FeaturedPick topPick(Map<String, Object> forecast) {
-        return forecast.get("predictions") instanceof List<?> predictions && !predictions.isEmpty() && predictions.get(0) instanceof Map<?, ?> top
-            && top.get("label") instanceof Map<?, ?> label && top.get("confidence") instanceof Number confidence
-            ? new FeaturedPick(new LocalizedText(text(label.get("tr")), text(label.get("en"))), confidence.intValue())
-            : null;
+    private static FeaturedPick topPick(ForecastResult forecast) {
+        List<Prediction> predictions = forecast.predictions();
+
+        return predictions == null || predictions.isEmpty() || predictions.get(0).label() == null ? null
+            : new FeaturedPick(predictions.get(0).label(), predictions.get(0).confidence());
     }
 
-    private static String likelyScore(Map<?, ?> outcomes) {
-        return outcomes.get("likelyScores") instanceof List<?> scores && !scores.isEmpty() && scores.get(0) instanceof Map<?, ?> score
-            && score.get("home") instanceof Number home && score.get("away") instanceof Number away
-            ? home.intValue() + "-" + away.intValue()
-            : null;
+    private static String likelyScore(OutcomeProbabilities outcomes) {
+        List<ScoreChance> scores = outcomes.likelyScores();
+
+        return scores == null || scores.isEmpty() ? null : scores.get(0).home() + "-" + scores.get(0).away();
     }
 
     /**

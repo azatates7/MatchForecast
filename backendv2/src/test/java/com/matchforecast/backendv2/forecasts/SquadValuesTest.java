@@ -1,12 +1,10 @@
 package com.matchforecast.backendv2.forecasts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,31 +32,19 @@ class SquadValuesTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void applyWritesExistingRowAndAddsMissingAwayRow() {
-        Map<String, Object> homeRow = new LinkedHashMap<>();
-        homeRow.put("team", "Galatasaray");
-        homeRow.put("last5", "WWDWL");
-        Map<String, Object> absences = new LinkedHashMap<>();
-        absences.put("state", "Ready");
-        absences.put("form", new ArrayList<>(List.of(homeRow)));
-        Map<String, Object> forecast = new LinkedHashMap<>();
-        forecast.put("absences", absences);
+        ForecastResult forecast = squadValues.apply(ForecastSamples.read("""
+            {"absences":{"state":"Ready","form":[{"team":"Galatasaray","last5":"WWDWL"}]}}
+            """), "Galatasaray", "Fenerbahçe");
 
-        squadValues.apply(forecast, "Galatasaray", "Fenerbahçe");
-
-        List<Map<String, Object>> form = (List<Map<String, Object>>) ((Map<String, Object>) forecast.get("absences")).get("form");
-        assertThat(form).hasSize(2);
-        assertThat(form.get(0)).containsEntry("team", "Galatasaray").containsEntry("last5", "WWDWL").containsEntry("squadValueEur", 381_500_000L);
-        assertThat(form.get(1)).containsEntry("team", "Fenerbahçe").containsEntry("squadValueEur", 261_000_000L).containsKey("last5");
+        assertThat(forecast.absences().form()).extracting(TeamForm::team, TeamForm::last5, TeamForm::squadValueEur)
+            .containsExactly(tuple("Galatasaray", "WWDWL", 381_500_000L), tuple("Fenerbahçe", null, 261_000_000L));
     }
 
     @Test
     void forecastWithoutAbsencesGetsUnavailableReport() {
-        Map<String, Object> forecast = new LinkedHashMap<>();
+        ForecastResult forecast = squadValues.apply(ForecastSamples.read("{}"), "Galatasaray", "Unknown United");
 
-        squadValues.apply(forecast, "Galatasaray", "Unknown United");
-
-        assertThat(forecast.get("absences")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsEntry("state", "Unavailable");
+        assertThat(forecast.absences().state()).isEqualTo("Unavailable");
     }
 }

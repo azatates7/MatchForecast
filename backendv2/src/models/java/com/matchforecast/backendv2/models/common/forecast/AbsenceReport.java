@@ -75,4 +75,12 @@ public record AbsenceReport(String state, List<TeamAbsence> players, List<Absenc
     public AbsenceReport withBroadcast(String channel) {
         return new AbsenceReport(state, players, sources, checkedAt, referee, form, lineups, channel, globalInterest);
     }
+
+    /**
+     * @param newReferee Hakem
+     * @return Değiştirilmiş kopya
+     */
+    public AbsenceReport withReferee(RefereeInfo newReferee) {
+        return new AbsenceReport(state, players, sources, checkedAt, newReferee, form, lineups, broadcast, globalInterest);
+    }
 }

@@ -6,13 +6,13 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.matchforecast.backendv2.ai.AiCalls;
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.favorites.FavoriteNotifications;
 import com.matchforecast.backendv2.forecasts.ForecastChange;
@@ -21,6 +21,7 @@ import com.matchforecast.backendv2.locks.DistributedLock;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
+import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.response.admin.JobRun;
 import org.apache.commons.logging.Log;
@@ -43,8 +44,6 @@ public class PreMatchRefreshTask implements BackgroundTask {
 
     static final Duration MIN_LEAD = Duration.ofMinutes(5);
 
-    private static final String RUNNING_KEY = "jobs:pre-match:running";
-    private static final String DONE_KEY = "jobs:pre-match:done:";
     private static final Duration RUNNING_TTL = Duration.ofMinutes(30);
     private static final Duration DONE_TTL = Duration.ofHours(6);
     private static final Log LOG = LogFactory.getLog(PreMatchRefreshTask.class);
@@ -118,7 +117,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
 
     @Override
     public void runOnce() {
-        DistributedLock.Lease lease = locks.acquire(RUNNING_KEY, RUNNING_TTL, false);
+        DistributedLock.Lease lease = locks.acquire(V1Keys.PRE_MATCH_RUNNING, RUNNING_TTL, false);
         if (!lease.acquired()) {
             return;
         }
@@ -126,7 +125,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
         try {
             refreshDue();
         } finally {
-            locks.release(RUNNING_KEY, lease);
+            locks.release(V1Keys.PRE_MATCH_RUNNING, lease);
         }
     }
 
@@ -176,7 +175,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
     }
 
     private void refresh(MatchSummary match, AtomicInteger generated, List<String> failed) {
-        Map<String, Object> forecast;
+        ForecastResult forecast;
         try {
             forecast = forecasts.regenerate(match, ForecastService.PRE_MATCH);
             generated.incrementAndGet();
@@ -208,7 +207,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
                 MatchSummary match = matches.getMatch(id).orElse(null);
                 // Resmi 11 yoksa maç işaretlenmez, sonraki taramada yeniden bakılır.
                 if (match != null && isDue(match, now, preMatchMinutes) && data.lineups(id).size() >= 2
-                    && locks.acquire(DONE_KEY + id, DONE_TTL, false).acquired()) {
+                    && locks.acquire(V1Keys.PRE_MATCH_DONE + id, DONE_TTL, false).acquired()) {
                     due.add(match);
                 }
             } catch (RuntimeException ex) {

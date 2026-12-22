@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
+import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.jobs.BackgroundTask;
 import com.matchforecast.backendv2.locks.DistributedLock;
@@ -41,7 +42,6 @@ public class FavoriteNotifications implements BackgroundTask {
 
     static final int RETENTION_DAYS = 2;
 
-    private static final String RUNNING_KEY = "jobs:favorite-notify:running";
     private static final Duration RUNNING_TTL = Duration.ofMinutes(2);
     private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm");
     private static final Log LOG = LogFactory.getLog(FavoriteNotifications.class);
@@ -112,7 +112,7 @@ public class FavoriteNotifications implements BackgroundTask {
 
     @Override
     public void runOnce() {
-        DistributedLock.Lease lease = locks.acquire(RUNNING_KEY, RUNNING_TTL, true);
+        DistributedLock.Lease lease = locks.acquire(V1Keys.FAVORITE_NOTIFY_RUNNING, RUNNING_TTL, true);
         if (!lease.acquired()) {
             return;
         }
@@ -123,7 +123,7 @@ public class FavoriteNotifications implements BackgroundTask {
                 LOG.info("Favorite match notifications: " + sent + " sent.");
             }
         } finally {
-            locks.release(RUNNING_KEY, lease);
+            locks.release(V1Keys.FAVORITE_NOTIFY_RUNNING, lease);
         }
     }
 

@@ -53,14 +53,14 @@ cd ../frontend && npm run dev                       # React: /api/v2 istekleri l
 
 - **Supabase:** tabloların sahibi v1'in EF Core migration'larıdır. V2 şema değiştirmez (`ddl-auto: none`), `hangfire` şemasına dokunmaz. Kullanıcı, tahmin, favori, ayar ve iş kayıtlarını v1 ile aynı tablolara yazar.
 - **Şifreler:** ASP.NET Core Identity V3 biçimi (PBKDF2-HMAC-SHA512, 100.000 iterasyon); v2'nin ürettiği hash v1'de de geçerlidir.
-- **Redis:** v2 önbelleği `MatchForecastV2:` önekiyle yazar; v1'in "Cache Temizle" işlemi bu anahtarlara dokunmaz.
+- **Redis:** v2 önbelleği `MatchForecastV2:` önekiyle yazar; v1'in "Cache Temizle" işlemi bu anahtarlara dokunmaz. Üretilen tahmin ve maç üretim kilidi v1 ile ortaktır (`V1Keys`): birinin ürettiği tahmini diğeri hemen gösterir.
 - **RabbitMQ:** varsayılan exchange, kalıcı kuyruk `matchforecast.forecast.generated` => DB. Bozuk mesaj veya 3 başarısız deneme => `matchforecast.forecast.generated.dlq`. Kuyruklar ve mesaj biçimi v1 ile ortaktır. V2 kuyruğu yalnızca `JobsV2__ForecastListener=true` iken tüketir.
-- **Arka plan işleri:** v2'de hepsi yazılıdır ama varsayılan kapalıdır (`JobsV2__...`, liste `application.yml`'de). Bir iş v2'de açılmadan önce v1'deki karşılığı kapatılır.
+- **Arka plan işleri:** v2'de hepsi yazılıdır ama varsayılan kapalıdır (`JobsV2__...`, liste `application.yml`'de). Bir iş v2'de açılmadan önce v1'deki karşılığı kapatılır (v1'de `JobsV1__ResultSettlement`, `JobsV1__FixtureCalendar`, `JobsV1__FavoriteNotifications`, `JobsV1__Cleanup` = `false`; Angular'ın iş paneli için `JOBS_PANEL_API=v2`).
 
 ## Canlı ortam
 
 - `docker-compose.prod.yml`'deki `api-v2` servisi: `.env`'i v1 ile paylaşır, dışarıya port açmaz. Gereken iki değer `ConnectionStrings__Supabase` ve `AppSettings__EncryptionKey`; gerisi Production `app_settings` satırlarından gelir.
 - nginx `/api/v2/` isteklerini v2'ye gönderir. Kontrol: `https://<site>/healthz/v2`.
-- `./storage` salt okunur bağlanır: haftalık fikstür dosyasını v1 yazar.
+- `./storage` salt okunur bağlanır: haftalık fikstür dosyasını v1 yazar (v2 yazacaksa `STORAGE_V2_MODE=rw`).
 - React (`frontend/`) v2'yi, Angular (`frontend-angular/`) v1'i kullanır. React'i yayınlamak için `web` => `build: ./frontend`. React'i v1'e döndürmek için imaj `VITE_API_BASE=/api` build argümanıyla derlenir, `frontend/share-api.conf` da v1'e çevrilir.
 - Yalnızca v2'yi durdurmak v1'i ve Angular'ı etkilemez: `docker compose -f docker-compose.prod.yml stop api-v2`.

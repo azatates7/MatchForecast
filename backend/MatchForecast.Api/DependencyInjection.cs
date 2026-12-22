@@ -342,8 +342,13 @@ public static class DependencyInjection
         return services;
     }
 
+    /*
+     * V2 (Java) aynı işi devraldığında v1'dekini kapatan anahtarlar (JobsV1:*; varsayılan açık). Yalnızca ortamdan okunur (.env: JobsV1__ResultSettlement=false); app_settings'e eklenmez, iki sürüm o tabloyu ortak kullanır.
+     */
     private static void AddBackgroundWorkers(IServiceCollection services, IConfiguration configuration)
     {
+        var jobs = configuration.GetSection("JobsV1");
+
         // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
         services.Configure<AccuracyOptions>(configuration.GetSection(AccuracyOptions.Section));
         services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>
@@ -355,18 +360,24 @@ public static class DependencyInjection
             // Fikstür istemcisiyle aynı kural: tekrar günlük kotadan yer, kota handler'ı içte kalır (her deneme kayda girer).
             .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
             .AddHttpMessageHandler<ApiFootballQuotaHandler>();
-        services.AddHostedService<ResultSettlementWorker>();
+        if (jobs.GetValue("ResultSettlement", true))
+            services.AddHostedService<ResultSettlementWorker>();
 
         // Popüler liglerin önümüzdeki fikstürü: haftada bir dosyaya yazılır (FixtureCalendar:*), "Bana Sor" buradan okur.
         services.AddFixtureCalendar(configuration);
-        services.AddHostedService<FixtureCalendarWorker>();
+        if (jobs.GetValue("FixtureCalendar", true))
+            services.AddHostedService<FixtureCalendarWorker>();
 
         // Favori maç push bildirimleri (Push:*). VAPID anahtarı yoksa kapalıdır: abonelik ucu 204 döner, tarama başlamaz.
         // Dayanıklılık hattı eklenmez: bildirim POST'tur, tekrar aynı bildirimi iki kez gösterebilir.
         services.Configure<PushOptions>(configuration.GetSection(PushOptions.Section));
         services.AddHttpClient<IPushSender, WebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<PushNotifier>();
-        services.AddHostedService<FavoriteNotificationWorker>();
+        if (jobs.GetValue("FavoriteNotifications", true))
+            services.AddHostedService<FavoriteNotificationWorker>();
+
+        if (!jobs.GetValue("Cleanup", true))
+            return;
 
         // Süresi dolmuş refresh token'ları ve kullanılmış/süresi dolmuş şifre sıfırlama kayıtlarını günde bir siler.
         services.AddHostedService<TokenCleanUpWorker>();
