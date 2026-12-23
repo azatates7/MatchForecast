@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { getAiUsage } from '../../api'
-import type { AiUsagePurpose, AiUsageReport, AiUsageRun, AiUsageSearchMonth, ApiFootballQuota, ApiFootballRequests } from '../../types'
+import { costByPurpose } from '../../AiUsage'
+import type { AiUsageDaily, AiUsagePurpose, AiUsageReport, AiUsageRun, AiUsageSearchMonth, ApiFootballQuota, ApiFootballRequests } from '../../types'
 import type { MessageKey } from '../../i18n/messages'
 
 const RANGES = [7, 30, 90] as const
@@ -156,6 +157,59 @@ function ApiFootballRequestsSection({ data }: { data: ApiFootballRequests }) {
 }
 
 /*
+ * Türe göre maliyet: tahmin, eksik oyuncu araması, ikinci yarı ve "Bana Sor" (AiUsage.ts costByPurpose).
+ */
+function PurposeCosts({ daily }: { daily: AiUsageDaily[] }) {
+  const { t, locale } = useI18n()
+  const num = (n: number) => n.toLocaleString(locale)
+  const percent = (n: number) => (n / 100).toLocaleString(locale, { style: 'percent' })
+  const usd = (n: number) => {
+    const digits = n === 0 ? 2 : 4
+
+    return n.toLocaleString(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits })
+  }
+
+  return (
+    <section className="usage-purposes">
+      <h3 className="section-title">{t('admin.usage.purposes.title')}</h3>
+      <p className="admin-hint">{t('admin.usage.purposes.note')}</p>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>{t('admin.usage.col.purpose')}</th>
+              <th className="usage-num">{t('admin.usage.cost')}</th>
+              <th className="usage-num">{t('admin.usage.purposes.share')}</th>
+              <th className="usage-num">{t('admin.usage.perCall')}</th>
+              <th className="usage-num">{t('admin.usage.calls')}</th>
+              <th className="usage-num">{t('admin.usage.failures')}</th>
+              <th className="usage-num">{t('admin.usage.inputTokens')}</th>
+              <th className="usage-num">{t('admin.usage.outputTokens')}</th>
+              <th className="usage-num">{t('admin.usage.searches')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {costByPurpose(daily).map(c => (
+              <tr key={c.purpose}>
+                <td className="admin-nowrap">{PURPOSE_LABEL[c.purpose] ? t(PURPOSE_LABEL[c.purpose]) : c.purpose}</td>
+                <td className="usage-num">{usd(c.estimatedCostUsd)}</td>
+                <td className="usage-num">{percent(c.share)}</td>
+                <td className="usage-num">{usd(c.perCall)}</td>
+                <td className="usage-num">{num(c.calls)}</td>
+                <td className="usage-num">{num(c.failures)}</td>
+                <td className="usage-num">{num(c.inputTokens)}</td>
+                <td className="usage-num">{num(c.outputTokens)}</td>
+                <td className="usage-num">{num(c.searchQueries)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/*
  * Çalışmalar: art arda AI çağrıları zaman aralığıyla tek satırda (backend AiUsageRuns). Birden çok çağrı "Toplu" (başlangıç – bitiş ve toplam süre), tek çağrı "Tekil" (istek zamanı ve çağrı süresi) görünür. Aynı iş araya giren uzun bir beklemeyle birkaç satıra bölünebilir.
  */
 function RunsTable({ runs }: { runs: AiUsageRun[] }) {
@@ -303,7 +357,7 @@ export default function UsageTab() {
             <ApiFootballQuotaLine quota={report.apiFootball ?? null} />
           </div>
           <dl className="usage-stats is-grid4">
-            <div><dt>{t('admin.usage.calls')}</dt><dd>{num(report.totals.calls)}</dd></div>
+            <div><dt>{t('admin.usage.calls')}</dt><dd>{num(report.totals.calls)}<div className="admin-sub">{t('admin.usage.forecastFixtures', { n: num(report.totals.forecastFixtures) })}</div></dd></div>
             <div><dt>{t('admin.usage.failures')}</dt><dd className={report.totals.failures > 0 ? 'usage-danger' : undefined}>{num(report.totals.failures)}</dd></div>
             <div><dt>{t('admin.usage.cost')}</dt><dd>{usd(report.totals.estimatedCostUsd)}</dd></div>
             <div><dt>{t('admin.usage.perCall')}</dt><dd>{usd(report.totals.calls > 0 ? report.totals.estimatedCostUsd / report.totals.calls : 0)}</dd></div>
@@ -315,6 +369,7 @@ export default function UsageTab() {
 
           {report.daily.length === 0 ? <p className="admin-placeholder">{t('admin.usage.empty')}</p> : (
             <>
+              <PurposeCosts daily={report.daily} />
               <RunsTable runs={report.runs ?? []} />
               <details className="usage-daily">
                 <summary>{t('admin.usage.daily.title')}</summary>
@@ -326,6 +381,7 @@ export default function UsageTab() {
                         <th>{t('admin.usage.col.purpose')}</th>
                         <th>{t('admin.usage.col.provider')}</th>
                         <th>{t('admin.usage.col.model')}</th>
+                        <th className="usage-num">{t('admin.usage.col.fixtures')}</th>
                         <th className="usage-num">{t('admin.usage.calls')}</th>
                         <th className="usage-num">{t('admin.usage.failures')}</th>
                         <th className="usage-num">{t('admin.usage.inputTokens')}</th>
@@ -341,6 +397,7 @@ export default function UsageTab() {
                           <td>{PURPOSE_LABEL[d.purpose] ? t(PURPOSE_LABEL[d.purpose]) : d.purpose}</td>
                           <td>{d.provider}</td>
                           <td className="admin-nowrap">{d.model}</td>
+                          <td className="usage-num">{num(d.fixtures)}</td>
                           <td className="usage-num">{num(d.calls)}</td>
                           <td className="usage-num">{num(d.failures)}</td>
                           <td className="usage-num">{num(d.inputTokens)}</td>

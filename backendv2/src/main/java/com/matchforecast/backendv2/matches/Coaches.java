@@ -1,7 +1,5 @@
 package com.matchforecast.backendv2.matches;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -9,29 +7,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.matchforecast.backendv2.forecasts.SquadValues;
+import com.matchforecast.backendv2.ask.TeamMentions;
 import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
 import com.matchforecast.backendv2.models.common.match.MatchCoaches;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Maçın iki teknik direktörü; v1'deki ForecastService.GetCoachesAsync, CoachLineups ve ManualNames.CoachName ile aynı kurallar.
- * Sıra: maçın resmi 11'indeki ad (maça özel) => takımın son maçının resmi 11'indeki ad (teknik direktör kaydı sonradan bir değişiklik göstermiyorsa) => elle düzeltilen tam ad (manual-names.json) => API-Football'un teknik direktör kaydı (kısaltmayı açmak için).
+ * Maçın iki teknik direktörü; v1'deki ForecastService.GetCoachesAsync, CoachLineups ile aynı kurallar.
+ * Sıra: maçın resmi 11'indeki ad (maça özel) => Türkiye liglerinde lig sayfası (CoachPages; görev boşsa ad da boş) => takımın son maçının resmi 11'indeki ad (teknik direktör kaydı sonradan bir değişiklik göstermiyorsa) => API-Football'un teknik direktör kaydı (kısaltmayı açmak için).
  * Hiçbir adım hata fırlatmaz: alınamayan kaynak atlanır.
  */
 @Component
 public class Coaches {
 
     private static final Log LOG = LogFactory.getLog(Coaches.class);
-    private static final String RESOURCE = "/manual-names.json";
 
     /**
      * Takımın teknik direktör kaydı; v1'deki TeamCoachRecord.
@@ -72,34 +67,16 @@ public class Coaches {
     public record CareerStint(NamedRef team, String start, String end) {
     }
 
-    // ---------- manual-names.json ----------
-
-    /**
-     * @param team Takım
-     * @param shortName Kısaltma ("B. Yılmaz")
-     * @param name Tam ad
-     */
-    record ManualCoach(String team, String shortName, String name) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record FileRoot(List<FileCoach> coaches) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record FileCoach(String team, @JsonProperty("short") String shortName, String name) {
-    }
-
     private final MatchDataProvider data;
-    private final List<ManualCoach> manual;
+    private final CoachPages pages;
 
     /**
      * @param data Maç verileri (kadrolar, son maçlar, teknik direktör kaydı)
-     * @param json JSON eşleyici (manual-names.json)
+     * @param pages Türkiye liglerinin lig sayfalarındaki hocalar
      */
-    public Coaches(MatchDataProvider data, JsonMapper json) {
+    public Coaches(MatchDataProvider data, CoachPages pages) {
         this.data = data;
-        this.manual = loadManual(json);
+        this.pages = pages;
     }
 
     /**
@@ -116,13 +93,36 @@ public class Coaches {
     }
 
     private String resolve(String lineupCoach, Integer teamId, String team, MatchSummary match) {
-        String coach = lineupCoach != null ? lineupCoach : lastMatchCoach(teamId, team, match);
-        String manualName = manualName(team, coach);
-        if (manualName != null) {
-            return manualName;
+        CoachPages.Entry page = pages.find(match, team);
+        if (page != null && (lineupCoach == null || (isAbbreviated(lineupCoach) && sameSurname(lineupCoach, page.coach())))) {
+            return page.coach();
         }
 
+        String coach = lineupCoach != null ? lineupCoach : lastMatchCoach(teamId, team, match);
+
         return coach != null && !isAbbreviated(coach) ? coach : prefer(coach, registered(teamId));
+    }
+
+    /**
+     * Teknik direktör kaydı (yeni hoca notu için): önce lig sayfası, yoksa API-Football.
+     *
+     * @param match Maç
+     * @param team Takım
+     * @param teamId API-Football takım numarası; bilinmiyorsa null
+     * @return Kayıt; yoksa null
+     */
+    public CoachRecord record(MatchSummary match, String team, Integer teamId) {
+        CoachPages.Entry page = pages.find(match, team);
+        if (page != null) {
+            return new CoachRecord(page.coach(), page.since(), List.of());
+        }
+
+        return teamId == null ? null : data.coachRecord(teamId);
+    }
+
+    // Soyadlar aksan ve büyük / küçük harf dışında aynı mı ("E. Belozoglu" / "Emre Belözoğlu").
+    private static boolean sameSurname(String a, String b) {
+        return b != null && surname(String.join(" ", TeamMentions.tokens(a))).equals(surname(String.join(" ", TeamMentions.tokens(b))));
     }
 
     private String registered(Integer teamId) {
@@ -333,40 +333,6 @@ public class Coaches {
         }
 
         return new CoachRecord(bestName, since, List.copyOf(former));
-    }
-
-    /**
-     * Elle girilmiş tam ad: takım ve kısaltma birlikte eşleşirse.
-     */
-    String manualName(String team, String coach) {
-        if (coach == null || coach.isBlank()) {
-            return null;
-        }
-
-        String key = SquadValues.normalize(team);
-
-        return manual.stream()
-            .filter(entry -> SquadValues.normalize(entry.team()).equals(key) && entry.shortName().trim().equalsIgnoreCase(coach.trim()))
-            .map(ManualCoach::name)
-            .findFirst()
-            .orElse(null);
-    }
-
-    private static List<ManualCoach> loadManual(JsonMapper json) {
-        try (InputStream stream = Coaches.class.getResourceAsStream(RESOURCE)) {
-            if (stream == null) {
-                throw new IllegalStateException("Resource " + RESOURCE + " not found.");
-            }
-
-            FileRoot root = json.readValue(stream, FileRoot.class);
-
-            return root.coaches() == null ? List.of() : root.coaches().stream()
-                .filter(coach -> coach.team() != null && coach.shortName() != null && coach.name() != null)
-                .map(coach -> new ManualCoach(coach.team(), coach.shortName(), coach.name()))
-                .toList();
-        } catch (IOException ex) {
-            throw new IllegalStateException("manual-names.json could not be read.", ex);
-        }
     }
 
     private static TeamLineup find(List<TeamLineup> lineups, String team) {

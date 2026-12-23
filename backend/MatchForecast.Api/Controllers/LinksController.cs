@@ -1,6 +1,7 @@
 using Hangfire;
 using MatchForecast.Infrastructure.Links;
 using MatchForecast.Api.Services;
+using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Data.Entity;
@@ -13,12 +14,12 @@ namespace MatchForecast.Api.Controllers;
 
 /*
  * Dış bağlantılar.
- * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam); o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json, ManualNames) denenir. Teknik direktör (coach, id 0): elle girilmiş numara varsa profil, yoksa ada göre arama.
+ * - GET api/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla Transfermarkt profiline yönlendirir (302). Kulüpte numara eşleşmesi yoksa ada göre bulunur (TransfermarktLinks.PickTeam); o da yoksa Transfermarkt aramasına (name ile) yönlendirir. Kulüpte önce elle girilmiş karşılık (Data/manual-names.json, ManualNames) denenir. Teknik direktör (coach, id 0): lig sayfalarında (CoachPages) bulunduysa profil, yoksa ada göre arama.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok), tek indeksli okuma yapar.
  * - GET/POST api/admin/links/transfermarkt: eşleştirme sayıları ve içe aktarmayı başlatma (jobs.manage).
  */
 [ApiController]
-public sealed class LinksController(AppDbContext db, IServiceProvider services) : ControllerBase
+public sealed class LinksController(AppDbContext db, IServiceProvider services, CoachPages coaches) : ControllerBase
 {
     private const int MaxNameLength = 100;
 
@@ -32,7 +33,7 @@ public sealed class LinksController(AppDbContext db, IServiceProvider services) 
         name = name?.Trim() is { Length: > 0 } n ? (n.Length > MaxNameLength ? n[..MaxNameLength] : n) : null;
 
         if (kind == TransfermarktLinkKinds.Coach)
-            return Redirect(ManualNames.CoachTransfermarktId(name) is { } coachId
+            return Redirect(await coaches.TransfermarktIdAsync(name) is { } coachId
                 ? TransfermarktLinks.ProfileUrl(kind, coachId, name, lang)
                 : TransfermarktLinks.SearchUrl(name, lang));
 

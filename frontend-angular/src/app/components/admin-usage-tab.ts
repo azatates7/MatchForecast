@@ -1,6 +1,7 @@
 import { Component, inject, signal, type OnInit } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAiUsage } from '../core/api';
+import { costByPurpose } from '../core/ai-usage';
 import type { AiUsagePurpose, AiUsageReport, AiUsageRun, AiUsageSearchMonth, ApiFootballQuota } from '../core/types';
 import type { MessageKey } from '../core/i18n/messages';
 
@@ -22,6 +23,7 @@ const PURPOSE_LABEL: Record<AiUsagePurpose, MessageKey> = {
 export class UsageTab implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly ranges = [7, 30, 90] as const;
+  protected readonly costByPurpose = costByPurpose;
 
   // Çalışmalar tablosu 10'ar satır sayfalanır (React: RunsTable); dönem değişince / yenilenince ilk sayfaya dönülür.
   protected readonly runsPageSize = 10;
@@ -98,6 +100,11 @@ export class UsageTab implements OnInit {
 
   protected purpose(p: AiUsagePurpose): string {
     return PURPOSE_LABEL[p] ? this.i18n.t(PURPOSE_LABEL[p]) : p;
+  }
+
+  // Toplam maliyetteki pay (0-100), dile göre yazılır (%40 / 40%).
+  protected share(n: number): string {
+    return (n / 100).toLocaleString(this.i18n.locale(), { style: 'percent' });
   }
 
   protected ms(n: number): string {

@@ -148,6 +148,8 @@ public class AiUsageTests(WebApplicationFactory<Program> factory) : IClassFixtur
         Assert.Equal(2, report.Daily.Count);
         Assert.Equal(DateOnly.FromDateTime(DateTime.Now), report.Daily[0].Date); // En yeni gün önce
         Assert.Equal(2, report.Daily[0].Calls);
+        // Aynı maçın iki günde iki tahmini: tek maç, son tahminin gününde.
+        Assert.Equal((1, 1, 0), (report.Totals.ForecastFixtures, report.Daily[0].Fixtures, report.Daily[1].Fixtures));
     }
 
     [Theory]

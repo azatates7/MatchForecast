@@ -73,7 +73,7 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 | Roller (`roles`) | rol oluşturma, alana göre gruplanmış yetki listesi |
 | Gruplar (`groups`) | roller ve aranabilir üye listesi |
 | Yetkiler (`permissions`) | sistem ve özel yetkiler, hangi rollerde olduğu |
-| AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet; API-Football kotası |
+| AI kullanımı (`usage`) | günlük AI çağrısı, token, arama, tahmini maliyet (hepsi gerçek harcama); türe göre maliyet (tahmin, eksik oyuncu araması, ikinci yarı, Bana Sor); tahmini üretilen maç sayısı (bir maçın birkaç tahmini tek sayılır, son başarılı tahminin satırında görünür); API-Football kotası |
 | Tahmin isabeti (`accuracy`) | market bazında isabet, olasılık aralıkları, son maçlar |
 | DLQ (`kafka`) | açık mesaj kuyruğunun (Kafka ya da RabbitMQ) kaydedilemeyen tahmin mesajları; yeniden işle / sil / tümünü sil / **test hatası gönder** |
 | Zamanlanmış işler (`jobs`) | gece analizi: çalışma saatleri (saat/dakika seçilir, birden fazla), sonraki çalışma, ilerleme ve başlatan, son 3 çalışma (kalıcı, `job_runs`), **Eksikleri tamamla**, **Şimdi çalıştır**; maç öncesi güncellemenin durumu ve son 5 çalışması |
@@ -212,6 +212,28 @@ araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
 - Kayıtlar `match_overrides` tablosunda; yetki `matches.manage` (Admin örtük olarak sahip). İleride başka maç bilgileri
   (ör. stadyum) aynı sekmeye ve tabloya kolon olarak eklenir.
 - Eski yöntemin (`app_settings` => `Forecast:BroadcastOverrides:<id>`) kayıtları artık okunmaz; varsa silinebilir.
+
+## Teknik direktörler (Türkiye ligleri)
+
+API-Football'un teknik direktör kaydı aylarca eski kalabildiği için Süper Lig, 1. Lig ve 2. Lig hocaları Transfermarkt'ın lig sayfalarından okunur
+(`CoachPages`, v1 ve v2'de ortak Redis kaydı). Elle işlem gerekmez.
+
+- `Coaches:PageUrls`: sayfalar, virgülle ayrılır: TR1 (Süper Lig), TR2 (1. Lig), TR3A (2. Lig Beyaz Grup), TR3B (2. Lig Kırmızı Grup). Boş bırakılırsa okunmaz ve API-Football'a dönülür.
+- Sayfalar en sık 12 saatte bir okunur; okunamayan ya da biçimi değişen sayfa 1 saat sonra yeniden denenir ve uyarı loglanır ("Coach page ...").
+- Hoca değişince yenisi başladığı günden itibaren geçerlidir; eski maçlar eski hocayı gösterir.
+- 2. Lig sayfaları görevinden alınanları da listeler: yerine gelen yoksa ad boş kalır. Süper Lig ve 1. Lig sayfalarında bu liste yoktur;
+  14 gün sayfada görünmeyen kulüpte öteki kaynaklara dönülür.
+- Transfermarkt otomatik okumayı kısıtlayabilir (robots.txt, kullanım koşulları); istek sayısı bu yüzden düşük tutulur.
+
+## Hakem atamaları (Türkiye lig ve kupa maçları)
+
+Süper Lig, 1. Lig, 2. Lig, 3. Lig, Türkiye Kupası ve Süper Kupa maçlarının hakemi, VAR'ı ve AVAR'ı TFF'nin "Haftanın Hakemleri" sayfasından okunur
+(`RefereePages`, v1 ve v2'de ortak Redis kaydı). Elle işlem gerekmez.
+
+- `Referees:PageUrl`: sayfanın adresi. Boş bırakılırsa okunmaz.
+- Öncelik: TFF, API-Football, araştırma (Gemini). Kart ortalamaları ve tarz araştırmadan gelir; araştırma başka bir hakem bulduysa onunkiler gösterilmez.
+- Sayfa en sık 3 saatte bir okunur, bugün ile sonraki iki günün maçlarıyla eşleştirilir. Hakem tahminden sonra atanır ya da değişirse hazır tahminde de görünür.
+- Sayfa okunamazsa son bilinen atamalar kullanılır, 15 dakika sonra yeniden denenir ve uyarı loglanır ("Referee page ...").
 
 ## Kadro değerleri (UEFA maçları)
 

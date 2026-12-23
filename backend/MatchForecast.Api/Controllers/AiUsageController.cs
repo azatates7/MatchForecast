@@ -44,6 +44,8 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
             .Select(x => new AiUsageRunRow(x.CreatedAt, x.FixtureId, x.Purpose, x.Provider, x.Model, x.Success, x.InputTokens, x.OutputTokens, x.SearchQueries, x.DurationMs, x.EstimatedCostUsd))
             .ToListAsync(cancellationToken);
 
+        // Maç başına yalnızca son tahmin sayılır; çağrı ve maliyet toplamları bütün çağrıları kapsar.
+        var lastForecasts = AiUsageRuns.LastForecasts(rows);
         var daily = rows
             .GroupBy(x => (Date: DateOnly.FromDateTime(x.CreatedAt), x.Purpose, x.Provider, x.Model))
             .Select(g => new AiUsageDailyResponse(
@@ -56,7 +58,8 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
                 g.Sum(x => (long)(x.InputTokens ?? 0)),
                 g.Sum(x => (long)(x.OutputTokens ?? 0)),
                 g.Sum(x => x.SearchQueries),
-                g.Sum(x => x.EstimatedCostUsd)))
+                g.Sum(x => x.EstimatedCostUsd),
+                AiUsageRuns.Fixtures(g, lastForecasts)))
             .OrderByDescending(x => x.Date).ThenBy(x => x.Purpose).ThenBy(x => x.Provider).ThenBy(x => x.Model)
             .ToList();
 
@@ -67,7 +70,8 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
             rows.Sum(x => (long)(x.OutputTokens ?? 0)),
             rows.Sum(x => x.EstimatedCostUsd),
             rows.Count == 0 ? 0 : (int)rows.Average(x => x.DurationMs),
-            rows.Sum(x => x.SearchQueries));
+            rows.Sum(x => x.SearchQueries),
+            lastForecasts.Count);
 
         // Aylık arama sayacı seçilen dönemden bağımsızdır (ör. 7 gün seçiliyken de ayın tamamı).
         var monthStart = new DateTime(to.Year, to.Month, 1);

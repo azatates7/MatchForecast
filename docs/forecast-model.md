@@ -277,6 +277,8 @@ Ligin bu ve önceki sezon bitmiş maçlarından hesaplanır (`Forecast:SeasonRat
 - **Takımların ligi:** kupa ve Avrupa maçında prompt'a her takımın bu sezonki ligi yazılır ("Aynı ligdeler" notuyla); model eski bilgisiyle yeni çıkan takımı alt ligde sanmasın.
 - **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir.
 - **Eksik oyuncu (`AbsenceImpact`):** kesin eksiklerin gol + asist payının `AbsenceWeight` (0,2) kadarı takımın beklentisinden düşer.
+- **Hakem, VAR, AVAR:** Türkiye lig ve kupa maçlarında TFF'nin sayfası (`RefereePages`) => API-Football => araştırma.
+- **Teknik direktör:** maçın resmi 11'i => Türkiye liglerinde Transfermarkt lig sayfası (`CoachPages`) => takımın son maçının 11'i => API-Football kaydı. Hoca yalnızca göreve başladığı günden sonraki maçlarda kullanılır; elle liste yoktur (operations.md).
 - **Ek bilgiler (`MatchNotes`):** yeni teknik direktör (45 gün), 14 günde 4+ maç, 300 km üstü yol, penaltıcı. Yalnızca prompt'a girer; etkileri geçmiş maçlarda güvenle ölçülemedi.
 
 API-Football isteği: maç istatistikleri 20'şerli alınıp `season-stats:v1` kaydında saklanır; lig başına ilk seferde en çok ~40 istek, sonra yalnızca yeni maçlar.

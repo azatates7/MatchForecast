@@ -15,6 +15,7 @@ import com.matchforecast.backendv2.links.ManualLinks;
 import com.matchforecast.backendv2.links.TransfermarktImport;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore.Link;
+import com.matchforecast.backendv2.matches.CoachPages;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -25,9 +26,9 @@ class LinksControllerTest {
 
     private final TransfermarktLinkStore store = mock(TransfermarktLinkStore.class);
     private final ManualLinks manual = new ManualLinks(
-        List.of(new ManualLinks.Coach("Çorum FK", "B. Yılmaz", "Burak Yılmaz", 12345)),
         List.of(new ManualLinks.Team(List.of("Amed", "Amedspor", "Amed SK"), null, 12382, "Amed SK")));
-    private final LinksController controller = new LinksController(store, manual, mock(TransfermarktImport.class));
+    private final CoachPages coaches = mock(CoachPages.class);
+    private final LinksController controller = new LinksController(store, manual, mock(TransfermarktImport.class), coaches);
 
     @Test
     void manualTeamComesBeforeTheDatabase() {
@@ -50,8 +51,11 @@ class LinksControllerTest {
     }
 
     @Test
-    void coachUsesManualIdOtherwiseSearchAndUnknownKindIsNotFound() {
-        assertThat(controller.target("coach", 0, "B. Yılmaz", null)).contains("https://www.transfermarkt.com.tr/b-yilmaz/profil/trainer/12345");
+    void coachUsesLeaguePageIdOtherwiseSearchAndUnknownKindIsNotFound() {
+        when(coaches.transfermarktId("Ümit Özat")).thenReturn(12345);
+        when(coaches.transfermarktId("Okan Buruk")).thenReturn(null);
+
+        assertThat(controller.target("coach", 0, "Ümit Özat", null)).contains("https://www.transfermarkt.com.tr/umit-ozat/profil/trainer/12345");
         assertThat(controller.target("coach", 0, "Okan Buruk", null))
             .contains("https://www.transfermarkt.com.tr/schnellsuche/ergebnis/schnellsuche?query=Okan%20Buruk");
         assertThat(controller.target("referee", 1, "x", null)).isEmpty();

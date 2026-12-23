@@ -43,6 +43,7 @@ public sealed record ApiFootballRequestResponse(
 /// </summary>
 public sealed record AiUsageSearchMonthResponse(int Used, int Limit, int FreeQuota);
 
+// ForecastFixtures: tahmini üretilen maç; aynı maçın birkaç tahmini tek sayılır.
 public sealed record AiUsageTotalsResponse(
     int Calls,
     int Failures,
@@ -50,8 +51,10 @@ public sealed record AiUsageTotalsResponse(
     long OutputTokens,
     decimal EstimatedCostUsd,
     int AverageDurationMs,
-    int SearchQueries);
+    int SearchQueries,
+    int ForecastFixtures = 0);
 
+// Fixtures: maç sayısı; tahminde maç yalnızca son tahmininin satırında sayılır (AiUsageRuns.Fixtures).
 public sealed record AiUsageDailyResponse(
     DateOnly Date,
     string Purpose,
@@ -62,11 +65,12 @@ public sealed record AiUsageDailyResponse(
     long InputTokens,
     long OutputTokens,
     int SearchQueries,
-    decimal EstimatedCostUsd);
+    decimal EstimatedCostUsd,
+    int Fixtures = 0);
 
 /// <summary>
 /// Art arda yapılan AI çağrılarının tek satırı (aynı tür + sağlayıcı + model; çağrılar arası en çok 10 dk). Calls = 1 ise tekil, &gt; 1 ise toplu çalışmadır.
-/// Start: ilk çağrının başladığı, End: son çağrının bittiği an (İstanbul ofsetli); ElapsedMs = End − Start. Fixtures: çağrılan farklı maç sayısı.
+/// Start: ilk çağrının başladığı, End: son çağrının bittiği an (İstanbul ofsetli); ElapsedMs = End − Start. Fixtures: maç sayısı; tahminde maç yalnızca son tahmininin satırında sayılır.
 /// </summary>
 public sealed record AiUsageRunResponse(
     DateTimeOffset Start,

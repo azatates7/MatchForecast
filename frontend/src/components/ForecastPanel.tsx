@@ -1172,7 +1172,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
         <p className="fixture-league">{leagueName(match.league, match.country)}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>
           <TeamSide name={match.homeTeam} teamId={match.homeTeamId} context={contexts.find(c => c.home)}
-            coach={coaches?.home ?? forecast?.coaches?.home ?? null} showCoach={!!forecast || !!coaches} />
+            coach={(coaches ?? forecast?.coaches)?.home ?? null} showCoach={!!forecast || !!coaches} />
           <span className="fixture-center">
             {/* Stat saatin / skorun üstünde; başlık kopyalanınca karışmasın diye seçilemez (aria-hidden: başlık adı takımlar). */}
             {match.venueName && (
@@ -1199,7 +1199,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             {final && <span className="fixture-start">{new Date(match.kickoff).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })} · {time(match.kickoff)}</span>}
           </span>
           <TeamSide name={match.awayTeam} teamId={match.awayTeamId} context={contexts.find(c => !c.home)}
-            coach={coaches?.away ?? forecast?.coaches?.away ?? null} showCoach={!!forecast || !!coaches} />
+            coach={(coaches ?? forecast?.coaches)?.away ?? null} showCoach={!!forecast || !!coaches} />
         </h2>
         {countdown && <CountdownBar view={countdown} />}
         {shown && !final && <HeadOutcomes f={shown} />}

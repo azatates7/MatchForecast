@@ -13,7 +13,7 @@ import java.time.OffsetDateTime;
  * @param model Model
  * @param calls Çağrı sayısı (1: tekil)
  * @param failures Başarısız çağrı
- * @param fixtures Farklı maç sayısı
+ * @param fixtures Maç sayısı; tahminde maç yalnızca son tahmininin satırında sayılır
  * @param inputTokens Girdi token
  * @param outputTokens Çıktı token
  * @param searchQueries Arama sorgusu

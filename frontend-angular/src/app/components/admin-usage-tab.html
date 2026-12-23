@@ -44,7 +44,7 @@
     }
   </div>
   <dl class="usage-stats is-grid4">
-    <div><dt>{{ i18n.t('admin.usage.calls') }}</dt><dd>{{ num(r.totals.calls) }}</dd></div>
+    <div><dt>{{ i18n.t('admin.usage.calls') }}</dt><dd>{{ num(r.totals.calls) }}<div class="admin-sub">{{ i18n.t('admin.usage.forecastFixtures', { n: num(r.totals.forecastFixtures) }) }}</div></dd></div>
     <div><dt>{{ i18n.t('admin.usage.failures') }}</dt><dd [class.usage-danger]="r.totals.failures > 0">{{ num(r.totals.failures) }}</dd></div>
     <div><dt>{{ i18n.t('admin.usage.cost') }}</dt><dd>{{ usd(r.totals.estimatedCostUsd) }}</dd></div>
     <div><dt>{{ i18n.t('admin.usage.perCall') }}</dt><dd>{{ usd(r.totals.calls > 0 ? r.totals.estimatedCostUsd / r.totals.calls : 0) }}</dd></div>
@@ -57,6 +57,43 @@
   @if (r.daily.length === 0) {
     <p class="admin-placeholder">{{ i18n.t('admin.usage.empty') }}</p>
   } @else {
+    <!-- Türe göre maliyet ("Bana Sor" dahil). React: UsageTab.tsx PurposeCosts -->
+    <section class="usage-purposes">
+      <h3 class="section-title">{{ i18n.t('admin.usage.purposes.title') }}</h3>
+      <p class="admin-hint">{{ i18n.t('admin.usage.purposes.note') }}</p>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>{{ i18n.t('admin.usage.col.purpose') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.cost') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.purposes.share') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.perCall') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.calls') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.failures') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.inputTokens') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.outputTokens') }}</th>
+              <th class="usage-num">{{ i18n.t('admin.usage.searches') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of costByPurpose(r.daily); track c.purpose) {
+              <tr>
+                <td class="admin-nowrap">{{ purpose(c.purpose) }}</td>
+                <td class="usage-num">{{ usd(c.estimatedCostUsd) }}</td>
+                <td class="usage-num">{{ share(c.share) }}</td>
+                <td class="usage-num">{{ usd(c.perCall) }}</td>
+                <td class="usage-num">{{ num(c.calls) }}</td>
+                <td class="usage-num">{{ num(c.failures) }}</td>
+                <td class="usage-num">{{ num(c.inputTokens) }}</td>
+                <td class="usage-num">{{ num(c.outputTokens) }}</td>
+                <td class="usage-num">{{ num(c.searchQueries) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
     <!-- Çalışmalar: art arda AI çağrıları zaman aralığıyla (toplu / tekil). React: UsageTab.tsx RunsTable -->
     <section class="usage-runs">
       <h3 class="section-title">{{ i18n.t('admin.usage.runs.title') }}</h3>
@@ -127,6 +164,7 @@
                 <th>{{ i18n.t('admin.usage.col.purpose') }}</th>
                 <th>{{ i18n.t('admin.usage.col.provider') }}</th>
                 <th>{{ i18n.t('admin.usage.col.model') }}</th>
+                <th class="usage-num">{{ i18n.t('admin.usage.col.fixtures') }}</th>
                 <th class="usage-num">{{ i18n.t('admin.usage.calls') }}</th>
                 <th class="usage-num">{{ i18n.t('admin.usage.failures') }}</th>
                 <th class="usage-num">{{ i18n.t('admin.usage.inputTokens') }}</th>
@@ -142,6 +180,7 @@
                   <td>{{ purpose(d.purpose) }}</td>
                   <td>{{ d.provider }}</td>
                   <td class="admin-nowrap">{{ d.model }}</td>
+                  <td class="usage-num">{{ num(d.fixtures) }}</td>
                   <td class="usage-num">{{ num(d.calls) }}</td>
                   <td class="usage-num">{{ num(d.failures) }}</td>
                   <td class="usage-num">{{ num(d.inputTokens) }}</td>

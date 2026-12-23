@@ -19,6 +19,7 @@ using MatchForecast.Api.Services.Locks;
 using MatchForecast.Api.Services.Matches;
 using MatchForecast.Api.Services.Push;
 using MatchForecast.Api.Services.RateLimiting;
+using MatchForecast.Api.Services.Referees;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Entity;
 using MatchForecast.Infrastructure.ApiFootball;
@@ -285,6 +286,20 @@ public static class DependencyInjection
             c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
         });
         services.AddSingleton<BroadcastPages>();
+        // Türkiye liglerinin teknik direktörleri (Transfermarkt lig sayfaları); maç açılırken okunabildiği için bekleme kısa.
+        services.AddHttpClient(nameof(CoachPages), c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(5);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
+        });
+        services.AddSingleton<CoachPages>();
+        // Türkiye lig ve kupa maçlarının hakem atamaları (TFF); maç açılırken okunabildiği için bekleme kısa.
+        services.AddHttpClient(nameof(RefereePages), c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(5);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
+        });
+        services.AddSingleton<RefereePages>();
         services.AddScoped<ForecastService>();
         services.AddSingleton<ForecastCalibrationStore>();
         services.AddScoped<JobRunStore>();

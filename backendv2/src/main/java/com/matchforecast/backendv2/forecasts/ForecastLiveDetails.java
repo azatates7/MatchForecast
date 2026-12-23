@@ -26,6 +26,7 @@ import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereePhotos;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -39,7 +40,7 @@ import org.springframework.stereotype.Component;
  * - Maç öncesi yenilemenin planlanan zamanı (v2'nin işi açıksa).
  * - Resmi kadroyla uzlaştırılmış eksikler, güncel form, öne çıkan oyuncular ve rotasyon.
  * - Yayıncı: panelden elle girilen kanal araştırmanınkinin yerine geçer; ad tek biçimde yazılır.
- * - Hakem fotoğrafı.
+ * - Hakem, VAR ve AVAR: Türkiye lig ve kupa maçlarında TFF'nin ataması (RefereePages); hakem fotoğrafı.
  * Alınamayan bilgi atlanır, kayıttaki değer kalır (fail-open).
  */
 @Component
@@ -52,6 +53,7 @@ public class ForecastLiveDetails {
     private final SquadValues squadValues;
     private final MatchOverrideStore overrides;
     private final BroadcastPages broadcastPages;
+    private final RefereePages refereePages;
     private final RefereePhotos photos;
     private final PreMatchRefreshTask preMatchRefresh;
     private final Clock clock;
@@ -63,19 +65,22 @@ public class ForecastLiveDetails {
      * @param squadValues Kadro değerleri
      * @param overrides Elle girilen maç bilgileri
      * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
+     * @param refereePages TFF'nin hakem atamaları
      * @param photos Hakem fotoğrafları
      * @param preMatchRefresh Maç öncesi yenileme işi (açık mı)
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 ve yenileme maça bu kadar dakika kala
      */
     public ForecastLiveDetails(MatchProvider matches, MatchDataProvider data, SquadValues squadValues, MatchOverrideStore overrides,
-                               BroadcastPages broadcastPages, RefereePhotos photos, PreMatchRefreshTask preMatchRefresh, Clock clock,
+                               BroadcastPages broadcastPages, RefereePages refereePages, RefereePhotos photos,
+                               PreMatchRefreshTask preMatchRefresh, Clock clock,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
         this.squadValues = squadValues;
         this.overrides = overrides;
         this.broadcastPages = broadcastPages;
+        this.refereePages = refereePages;
         this.photos = photos;
         this.preMatchRefresh = preMatchRefresh;
         this.clock = clock;
@@ -110,7 +115,10 @@ public class ForecastLiveDetails {
 
         result = withForm(result, match);
 
-        return result.withAbsences(withRefereePhoto(withBroadcast(result.absences(), match.id())));
+        // Hakem tahminden sonra atandıysa ya da değiştiyse TFF'nin sayfasındaki geçerlidir.
+        AbsenceReport report = RefereePages.withOfficials(withBroadcast(result.absences(), match.id()), refereePages.find(match));
+
+        return result.withAbsences(withRefereePhoto(report));
     }
 
     // Kayıtta resmi 11 yoksa ya da başlamış maçta yedekleri eksikse güncel resmi kadro alınır.

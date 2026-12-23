@@ -31,4 +31,16 @@ public record RefereeInfo(String name, Integer matches, Double yellowPerMatch, D
         return new RefereeInfo(name, matches, yellowPerMatch, redPerMatch, penaltiesPerMatch, foulsPerMatch, style, strictness, var, avar, url, source,
             country);
     }
+
+    /**
+     * @param newName Hakem
+     * @param newVar VAR hakemi
+     * @param newAvar AVAR
+     * @param newCountry Ülke
+     * @return Değiştirilmiş kopya
+     */
+    public RefereeInfo withOfficials(String newName, String newVar, String newAvar, String newCountry) {
+        return new RefereeInfo(newName, matches, yellowPerMatch, redPerMatch, penaltiesPerMatch, foulsPerMatch, style, strictness, newVar, newAvar, photo,
+            photoSource, newCountry);
+    }
 }

@@ -68,6 +68,7 @@ import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
+import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
 import com.matchforecast.backendv2.web.Lang;
@@ -119,6 +120,7 @@ public class ForecastService {
     private final FeaturedOutcomes featured;
     private final Coaches coaches;
     private final RefereeRecords refereeRecords;
+    private final RefereePages refereePages;
     private final OpenMeteoWeather weather;
     private final CityDistances distances;
     private final ForecastCalibrationStore calibrations;
@@ -141,6 +143,7 @@ public class ForecastService {
      * @param featured Ana sayfa kart özetleri (tahmin yeniden üretilince silinir)
      * @param coaches Teknik direktörler
      * @param refereeRecords Hakemin bu sezonki maçları
+     * @param refereePages TFF'nin hakem atamaları
      * @param weather Başlama saatindeki hava
      * @param distances Şehirler arası mesafe (deplasman takımının yolu)
      * @param calibrations Geçmiş isabete göre olasılık düzeltmesi
@@ -151,6 +154,7 @@ public class ForecastService {
     public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
                            AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, ForecastCache cache,
                            ForecastLock locks, AbsenceReports absenceReports, FeaturedOutcomes featured, Coaches coaches, RefereeRecords refereeRecords,
+                           RefereePages refereePages,
                            OpenMeteoWeather weather, CityDistances distances, ForecastCalibrationStore calibrations, JsonMapper json, Clock clock,
                            @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
@@ -167,6 +171,7 @@ public class ForecastService {
         this.featured = featured;
         this.coaches = coaches;
         this.refereeRecords = refereeRecords;
+        this.refereePages = refereePages;
         this.weather = weather;
         this.distances = distances;
         this.calibrations = calibrations;
@@ -400,16 +405,20 @@ public class ForecastService {
     /**
      * Yeni tahmin üretir; v1'deki GenerateAsync ile aynı adımlar ve sıra.
      *
-     * @param match Maç
+     * @param fixture Maç
      * @param initiatedBy İsteyen
      * @param skipDailyLimit "Yeniden analiz et" günlük AI sınırına takılmaz
      * @return Tahmin
      */
-    private ForecastResult generate(MatchSummary match, String initiatedBy, boolean skipDailyLimit) {
+    private ForecastResult generate(MatchSummary fixture, String initiatedBy, boolean skipDailyLimit) {
         // Günlük AI sınırı dolduysa eksik oyuncu araması (ücretli) da yapılmaz.
         if (!skipDailyLimit) {
             ai.ensureDailyLimit();
         }
+
+        // Türkiye lig ve kupa maçlarında hakem TFF'nin atamasıdır: araştırma, hakem özeti ve prompt bu adı kullanır.
+        RefereePages.Officials officials = refereePages.find(fixture);
+        MatchSummary match = officials == null ? fixture : fixture.withReferee(officials.referee(), RefereePages.COUNTRY);
 
         // Girdiler fail-open: biri alınamazsa tahmin o bilgi olmadan üretilir (v1'deki FailOpenAsync).
         List<TeamRecentMatch> homeRecent = teamData(match.homeTeamId(), data::recentMatches, "home recent", match.id());
@@ -430,7 +439,7 @@ public class ForecastService {
 
         MarketOdds odds = options.marketComparison() ? failOpen(() -> data.marketOdds(match.id()), "odds", match.id()) : null;
         // Eksik listesi araştırma anındandır: resmi kadroda olan oyuncu isteme eksik olarak girmez.
-        AbsenceReport absences = OfficialSquad.reconcile(absenceReports.get(match), lineups);
+        AbsenceReport absences = OfficialSquad.reconcile(RefereePages.withOfficials(absenceReports.get(match), officials), lineups);
 
         // Araştırmanın formu API-Football verisiyle birleştirilir (API verisi öncelikli).
         List<TeamForm> forms = TeamForms.build(match, homeRecent, awayRecent, standings, homeNext, awayNext,
@@ -456,8 +465,8 @@ public class ForecastService {
         double maxDeviation = baseline != null && GoalBaseline.CUP.equals(baseline.source()) ? options.goalBaselineCupMaxDeviation()
             : options.goalBaselineMaxDeviation();
         List<String> notes = MatchNotes.build(match,
-            new MatchNotes.Side(match.homeTeam(), homeRecent, homePlayers, coachRecord(match, match.homeTeamId())),
-            new MatchNotes.Side(match.awayTeam(), awayRecent, awayPlayers, coachRecord(match, match.awayTeamId())),
+            new MatchNotes.Side(match.homeTeam(), homeRecent, homePlayers, coachRecord(match, match.homeTeam(), match.homeTeamId())),
+            new MatchNotes.Side(match.awayTeam(), awayRecent, awayPlayers, coachRecord(match, match.awayTeam(), match.awayTeamId())),
             absences.players(), awayTripKm(match, homeRecent, awayRecent), setting);
         String userPrompt = ForecastPrompt.buildUser(match, forms, lineups, absences,
             new ForecastPrompt.Context(conditions, refereeRecord, baseline, maxDeviation, options.statsMaxDeviation(), notes));
@@ -579,8 +588,8 @@ public class ForecastService {
         return teamData(teamId, id -> data.playerSeasonStats(id, match.season()), "player stats", match.id());
     }
 
-    private Coaches.CoachRecord coachRecord(MatchSummary match, Integer teamId) {
-        return teamId == null ? null : failOpen(() -> data.coachRecord(teamId), "coach record", match.id());
+    private Coaches.CoachRecord coachRecord(MatchSummary match, String team, Integer teamId) {
+        return failOpen(() -> coaches.record(match, team, teamId), "coach record", match.id());
     }
 
     // Deplasman takımının şehrinden maçın şehrine kuş uçuşu mesafe; şehirlerden biri bilinmiyorsa ya da aynıysa null.

@@ -45,13 +45,24 @@ class AiUsageRunsTest {
         AiUsageRun run = runs.get(0);
         assertThat(run.calls()).isEqualTo(3);
         assertThat(run.failures()).isEqualTo(1);
-        assertThat(run.fixtures()).isEqualTo(3);
+        assertThat(run.fixtures()).isEqualTo(2); // Tahmini üretilemeyen maç sayılmaz
         assertThat(run.inputTokens()).isEqualTo(300);
         assertThat(run.estimatedCostUsd()).isEqualByComparingTo("0.03");
         assertThat(run.start().toLocalDateTime()).isEqualTo(DAY);
         assertThat(run.end().toLocalDateTime()).isEqualTo(DAY.plusSeconds(40));
         assertThat(run.elapsedMs()).isEqualTo(40_000);
         assertThat(run.start().getOffset()).isEqualTo(ZoneOffset.ofHours(3));
+    }
+
+    @Test
+    void countsEachForecastMatchOnceInTheRunOfItsLastForecast() {
+        // Gece iki maç; 1 numaralı maç maçtan birkaç saat önce yeniden üretilir, son deneme ise başarısızdır.
+        List<Row> rows = List.of(row(DAY, 1), row(DAY.plusSeconds(20), 2), row(DAY.plusHours(15), 1), row(DAY.plusHours(16), 1, "Forecast", "m", false, 10));
+
+        assertThat(AiUsageRuns.build(rows, GAP, 100)).extracting(AiUsageRun::calls, AiUsageRun::fixtures)
+            .containsExactly(Tuple.tuple(1, 0), Tuple.tuple(1, 1), Tuple.tuple(2, 1));
+        assertThat(AiUsageReport.totals(rows).forecastFixtures()).isEqualTo(2);
+        assertThat(AiUsageReport.daily(rows)).extracting(AiUsageDaily::calls, AiUsageDaily::fixtures).containsExactly(Tuple.tuple(4, 2));
     }
 
     @Test
@@ -106,5 +117,16 @@ class AiUsageRunsTest {
         // (10 + 20 + 10 + 10) / 4 = 12,5 sn => tam sayıya kesilir
         assertThat(totals.averageDurationMs()).isEqualTo(12_500);
         assertThat(totals.searchQueries()).isEqualTo(1);
+    }
+
+    // "Bana Sor": genel sorunun maçı yoktur (0), maç sayısına girmez.
+    @Test
+    void doesNotCountQuestionsWithoutAMatch() {
+        List<Row> rows = List.of(row(DAY, 0, "Ask", "m", true, 10), row(DAY.plusSeconds(20), 7, "Ask", "m", true, 10));
+
+        assertThat(AiUsageRuns.build(rows, GAP, 100)).singleElement().satisfies(run -> {
+            assertThat(run.calls()).isEqualTo(2);
+            assertThat(run.fixtures()).isEqualTo(1);
+        });
     }
 }

@@ -81,6 +81,12 @@ public static class CacheKeys
     // Yayıncıların kendi sayfalarındaki kanallar (fikstür => kanal; BroadcastPages) ve sayfaların yakında okunduğu işareti.
     public const string BroadcastPages = "broadcast-pages:v1";
     public const string BroadcastPagesChecked = "broadcast-pages:checked";
+    // Türkiye liglerinin teknik direktörleri (CoachPages; eski hocalar da saklanır) ve sayfaların yakında okunduğu işareti.
+    public const string CoachPages = "coach-pages:v1";
+    public const string CoachPagesChecked = "coach-pages:checked";
+    // TFF'nin sayfasındaki hakem atamaları (fikstür => hakem, VAR, AVAR; RefereePages) ve sayfanın yakında okunduğu işareti.
+    public const string RefereePages = "referee-pages:v1";
+    public const string RefereePagesChecked = "referee-pages:checked";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
 

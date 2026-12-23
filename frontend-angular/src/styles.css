@@ -1180,6 +1180,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .usage-kind { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
 .usage-kind.is-batch { color: var(--pitch); border-color: var(--pitch); }
 .usage-daily { margin: 1rem 0; }
+.usage-purposes { margin-bottom: 1.5rem; }
 .usage-daily > summary { cursor: pointer; margin-bottom: 0.5rem; font-weight: 600; }
 .usage-range select {
   padding: 0.35rem 0.6rem;

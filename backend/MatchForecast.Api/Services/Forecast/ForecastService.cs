@@ -49,7 +49,9 @@ public sealed class ForecastService(
     TimeProvider? clock = null,
     MatchOverrideStore? overrides = null,
     ForecastCalibrationStore? calibrationStore = null,
-    BroadcastPages? broadcastPages = null)
+    BroadcastPages? broadcastPages = null,
+    CoachPages? coachPages = null,
+    RefereePages? refereePages = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -449,9 +451,18 @@ public sealed class ForecastService(
         return await FailOpenAsync(() => odds.GetPlayerSeasonStatsAsync(id, season, cancellationToken), "player stats", match.Id) ?? [];
     }
 
-    // Teknik direktör kaydı (yeni hoca notu için, önbellek 1 gün); takım bilinmiyorsa ya da istek başarısızsa null (fail-open).
-    private async Task<TeamCoachRecord?> CoachRecordAsync(int? teamId, int fixtureId, CancellationToken cancellationToken) =>
-        teamId is { } id ? await FailOpenAsync(() => odds.GetCoachRecordAsync(id, cancellationToken), "coach record", fixtureId) : null;
+    // Teknik direktör kaydı (yeni hoca notu için): önce lig sayfaları, yoksa API-Football (önbellek 1 gün); takım bilinmiyorsa ya da istek başarısızsa null (fail-open).
+    private async Task<TeamCoachRecord?> CoachRecordAsync(MatchSummary match, string team, int? teamId, CancellationToken cancellationToken)
+    {
+        if (await PageCoachAsync(match, team, cancellationToken) is { } page)
+            return new TeamCoachRecord(page.Coach, page.Since, []);
+
+        return teamId is { } id ? await FailOpenAsync(() => odds.GetCoachRecordAsync(id, cancellationToken), "coach record", match.Id) : null;
+    }
+
+    // Türkiye liglerinde takımın maç günündeki hocası lig sayfalarından (CoachPages); takım orada yoksa null.
+    private async Task<CoachPages.Entry?> PageCoachAsync(MatchSummary match, string team, CancellationToken cancellationToken) =>
+        coachPages is null ? null : await coachPages.FindAsync(match, team, cancellationToken);
 
     // Öne çıkan oyuncular form satırına eklenir (yalnızca formu olan takıma; form satırı yoksa eklenmez).
     private static AbsenceReport? WithKeyPlayers(MatchSummary match, AbsenceReport? report,
@@ -724,6 +735,11 @@ public sealed class ForecastService(
                     "Today's AI analysis capacity has been reached. Ready forecasts remain available; new analyses open tomorrow."),
                 StatusCodes.Status429TooManyRequests);
 
+        // Türkiye lig ve kupa maçlarında hakem TFF'nin atamasıdır: araştırma, hakem özeti ve prompt bu adı kullanır.
+        var officials = await OfficialsAsync(match, cancellationToken);
+        if (officials is not null)
+            match = match with { Referee = officials.Referee, RefereeCountry = RefereePages.Country };
+
         // "Yeniden analiz et": takım ve lig düzeyindeki girdiler de (form, sıradaki maçlar, kadro, puan durumu, hava) yeniden toplanır.
         if (evictInputs)
             await EvictTeamInputsAsync(match);
@@ -768,8 +784,8 @@ public sealed class ForecastService(
                 ? await FailOpenAsync(async () => await SeasonRatingsLoader.LoadAsync(odds, match, await homeRecentTask, await awayRecentTask, opt, cancellationToken),
                     "season ratings", match.Id)
                 : null;
-        var homeCoachTask = CoachRecordAsync(match.HomeTeamId, match.Id, cancellationToken);
-        var awayCoachTask = CoachRecordAsync(match.AwayTeamId, match.Id, cancellationToken);
+        var homeCoachTask = CoachRecordAsync(match, match.HomeTeam, match.HomeTeamId, cancellationToken);
+        var awayCoachTask = CoachRecordAsync(match, match.AwayTeam, match.AwayTeamId, cancellationToken);
         var tripTask = AwayTripKmAsync();
         async Task<double?> AwayTripKmAsync() =>
             weather is not null && (match.VenueCity ?? RecentForm.HomeCity(await homeRecentTask)) is { } venue
@@ -783,7 +799,7 @@ public sealed class ForecastService(
          */
         var lineups = await lineupsTask;
         // Eksik listesi araştırma anındandır: resmi kadroda olan oyuncu prompt'a eksik olarak girmez.
-        var withForm = ApplyRecentForm(match, OfficialSquad.Reconcile(await absencesTask, lineups), await homeRecentTask, await awayRecentTask, await standingsTask,
+        var withForm = ApplyRecentForm(match, OfficialSquad.Reconcile(RefereePages.WithOfficials(await absencesTask, officials), lineups), await homeRecentTask, await awayRecentTask, await standingsTask,
             await homeNextTask, await awayNextTask);
         withForm = await WithRecentXgAsync(match, withForm, await homeRecentTask, await awayRecentTask, cancellationToken);
         var absences = WithRotation(match, WithKeyPlayers(match, withForm, await homePlayersTask, await awayPlayersTask), lineups)
@@ -929,8 +945,15 @@ public sealed class ForecastService(
                 }
             };
 
-        return result;
+        // Hakem tahminden sonra atandıysa ya da değiştiyse TFF'nin sayfasındaki geçerlidir.
+        if (result.Absences is not null)
+            result = result with { Absences = RefereePages.WithOfficials(result.Absences, await OfficialsAsync(result.Match, cancellationToken)) };
+
+        return await WithRefereePhotoAsync(result, cancellationToken);
     }
+
+    private async Task<RefereePages.Officials?> OfficialsAsync(MatchSummary match, CancellationToken cancellationToken) =>
+        refereePages is null ? null : await FailOpenAsync(() => refereePages.FindAsync(match, cancellationToken), "referee page", match.Id);
 
     // Resmi 11 maça PreMatchMinutes kala sorulur (öncesinde açıklanmaz); bitmiş maçta her zaman (uzun önbellekli kayıttan, ilk 11 ve yedeklerle). Bitmemiş maçta başlama saatinden 3 saat sonrası sorulmaz.
     private async Task<IReadOnlyList<TeamLineup>> GetOfficialLineupsAsync(MatchSummary match, DateTimeOffset now, CancellationToken cancellationToken)
@@ -979,10 +1002,10 @@ public sealed class ForecastService(
     /*
      * İki takımın teknik direktörü, sırayla:
      * 1. Bu maçın resmi 11'i (fixtures/lineups: maça özel).
-     * 2. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. Kayıt son maçtan sonra bir değişiklik gösteriyorsa (hoca ayrıldı / yeni hoca başladı) kayıttaki geçerlidir (UnlessReplacedAsync). API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
-     * 3. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
-     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
-     * Kısaltma Data/manual-names.json'da elle açılmışsa ("B. Yılmaz" => "Burak Yılmaz", ManualNames) o ad kullanılır.
+     * 2. Türkiye liglerinde lig sayfası (CoachPages): güncel hoca; görev boşsa ad da boş kalır.
+     * 3. Takımın son oynadığı maçın resmi 11'i: hoca değişikliğini ilk maçta yansıtır. Kayıt son maçtan sonra bir değişiklik gösteriyorsa (hoca ayrıldı / yeni hoca başladı) kayıttaki geçerlidir (UnlessReplacedAsync). API-Football'un teknik direktör kaydı haftalarca eski kalabiliyor (ör. Fenerbahçe'de ayrılan geçici hoca hâlâ "şu anki" görünüyordu). Son maç listesi ve bitmiş maçın kadrosu zaten önbellekte (form için de kullanılıyor); ek istek takım başına en fazla bir kez.
+     * 4. API-Football'un teknik direktör kaydı (coachs, önbellek 1 gün).
+     * Resmi 11'deki ad kısaltmaysa ("A. Schreuder") ve lig sayfasındaki ya da kayıttaki tam ad aynı soyadla bitiyorsa tam ad kullanılır; bitmiyorsa (kayıt eski hocayı gösteriyor) kısaltma kalır. Takım id'si yoksa ya da hiçbiri bulunamazsa null.
      * MatchesController.GetCoaches da kullanır.
      */
     public async Task<MatchCoaches?> GetCoachesAsync(MatchSummary match, IReadOnlyList<TeamLineup>? lineups, CancellationToken cancellationToken)
@@ -1032,9 +1055,11 @@ public sealed class ForecastService(
 
         async Task<string?> Resolve(string? lineupCoach, int? teamId, string team)
         {
+            var page = await PageCoachAsync(match, team, cancellationToken);
+            if (page is not null && (lineupCoach is null || (IsAbbreviated(lineupCoach) && CoachPages.SameSurname(lineupCoach, page.Coach))))
+                return page.Coach;
+
             var coach = lineupCoach ?? await LastMatchCoach(teamId, team);
-            if (ManualNames.CoachName(team, coach) is { } manual)
-                return manual;
 
             return coach is not null && !IsAbbreviated(coach) ? coach : CoachLineups.Prefer(coach, await Coach(teamId));
         }

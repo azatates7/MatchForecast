@@ -23,6 +23,6 @@ public static class TransfermarktLinkKinds
     public const string Team = "team";
     public const string Player = "player";
 
-    // Teknik direktör: veritabanında eşleştirmesi yok; elle girilmiş numara (ManualNames) ya da Transfermarkt araması.
+    // Teknik direktör: veritabanında eşleştirmesi yok; lig sayfasından okunan numara (CoachPages) ya da Transfermarkt araması.
     public const string Coach = "coach";
 }

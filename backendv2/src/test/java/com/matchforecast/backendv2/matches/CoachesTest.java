@@ -1,6 +1,8 @@
 package com.matchforecast.backendv2.matches;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -54,5 +56,23 @@ class CoachesTest {
         assertThat(Coaches.samePerson("G. van Bronckhorst", "Giovanni van Bronckhorst")).isTrue();
         assertThat(Coaches.isAbbreviated("O. Buruk")).isTrue();
         assertThat(Coaches.isAbbreviated("Okan Buruk")).isFalse();
+    }
+
+    @Test
+    void leaguePageComesBeforeTheOutdatedRecordButNotBeforeTheMatchLineup() {
+        MatchDataProvider data = mock(MatchDataProvider.class);
+        CoachPages pages = mock(CoachPages.class);
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        when(data.coachRecord(645)).thenReturn(new Coaches.CoachRecord("Fatih Terim", day, List.of()));
+        when(pages.find(MATCH, "Galatasaray")).thenReturn(new CoachPages.Entry("Galatasaray SK", "Okan Buruk", day, 1, day));
+        when(pages.find(MATCH, "Fenerbahçe")).thenReturn(new CoachPages.Entry("Fenerbahçe SK", null, day, null, day));
+        Coaches coaches = new Coaches(data, pages);
+
+        // Görevi boşalan takımda eski hoca gösterilmez.
+        assertThat(coaches.resolve(MATCH, List.of())).isEqualTo(new MatchCoaches("Okan Buruk", null));
+        assertThat(coaches.record(MATCH, "Galatasaray", 645).current()).isEqualTo("Okan Buruk");
+        // Maçın resmi 11'i önce gelir; kısaltması lig sayfasındaki adla açılır.
+        assertThat(coaches.resolve(MATCH, List.of(new TeamLineup("Galatasaray", null, List.of(), TeamLineup.OFFICIAL, "O. Buruk"),
+            new TeamLineup("Fenerbahçe", null, List.of(), TeamLineup.OFFICIAL, "Vekil Hoca")))).isEqualTo(new MatchCoaches("Okan Buruk", "Vekil Hoca"));
     }
 }

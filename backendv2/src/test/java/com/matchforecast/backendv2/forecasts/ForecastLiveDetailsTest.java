@@ -22,11 +22,13 @@ import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereePhotos;
 import org.junit.jupiter.api.Test;
 
@@ -39,11 +41,12 @@ class ForecastLiveDetailsTest {
     private final MatchDataProvider data = mock(MatchDataProvider.class);
     private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
     private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
+    private final RefereePages refereePages = mock(RefereePages.class);
     private final RefereePhotos photos = mock(RefereePhotos.class);
     private final PreMatchRefreshTask preMatch = mock(PreMatchRefreshTask.class);
 
     private ForecastLiveDetails details(String now) {
-        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, photos, preMatch,
+        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, refereePages, photos, preMatch,
             Clock.fixed(Instant.parse(now), ZoneOffset.UTC), 45);
     }
 
@@ -106,6 +109,17 @@ class ForecastLiveDetailsTest {
         });
         assertThat(absences.broadcast()).isEqualTo("TRT Spor");
         assertThat(absences.referee().photo()).isEqualTo("p.jpg");
+    }
+
+    // Tahminden sonra değişen hakem: TFF'nin ataması gösterilir, fotoğraf da onundur.
+    @Test
+    void refereeComesFromTheFederationPage() {
+        when(refereePages.find(any())).thenReturn(new RefereePages.Officials("Yasin Kol", "Sarper Barış Saka", null));
+        when(photos.find("Yasin Kol")).thenReturn(new RefereePhotos.Photo("k.jpg", "page"));
+
+        RefereeInfo referee = details("2026-12-22T12:00:00Z").apply(forecast(null)).absences().referee();
+
+        assertThat(List.of(referee.name(), referee.var(), referee.photo(), referee.country())).containsExactly("Yasin Kol", "Sarper Barış Saka", "k.jpg", "tr");
     }
 
     @Test

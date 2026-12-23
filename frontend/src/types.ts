@@ -537,6 +537,8 @@ export interface AiUsageTotals {
   averageDurationMs: number
   /** Google araması (eksik oyuncu araştırması) sorgu sayısı */
   searchQueries: number
+  /** Tahmini üretilen maç; aynı maçın birkaç tahmini tek sayılır */
+  forecastFixtures: number
 }
 
 export interface AiUsageDaily {
@@ -552,13 +554,15 @@ export interface AiUsageDaily {
   outputTokens: number
   searchQueries: number
   estimatedCostUsd: number
+  /** Maç sayısı; tahminde maç yalnızca son tahmininin satırında sayılır */
+  fixtures: number
 }
 
 export type AiUsagePurpose = 'Forecast' | 'Absences' | 'SecondHalf' | 'Ask'
 
 /**
  * Art arda yapılan AI çağrılarının tek satırı (aynı tür + sağlayıcı + model; çağrılar arası en çok 10 dk). calls 1 ise tekil, birden çoksa toplu çalışma.
- * start: ilk çağrının başladığı, end: son çağrının bittiği an (ISO, İstanbul ofsetli); elapsedMs = end − start; fixtures: çağrılan farklı maç sayısı.
+ * start: ilk çağrının başladığı, end: son çağrının bittiği an (ISO, İstanbul ofsetli); elapsedMs = end − start; fixtures: maç sayısı; tahminde maç yalnızca son tahmininin satırında sayılır.
  */
 export interface AiUsageRun {
   start: string

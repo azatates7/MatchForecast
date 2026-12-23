@@ -10,7 +10,8 @@ import java.math.BigDecimal;
  * @param estimatedCostUsd Tahmini maliyet
  * @param averageDurationMs Ortalama süre
  * @param searchQueries Arama sorgusu
+ * @param forecastFixtures Tahmini üretilen maç; aynı maçın birkaç tahmini tek sayılır
  */
 public record AiUsageTotals(int calls, int failures, long inputTokens, long outputTokens, BigDecimal estimatedCostUsd, int averageDurationMs,
-                            int searchQueries) {
+                            int searchQueries, int forecastFixtures) {
 }

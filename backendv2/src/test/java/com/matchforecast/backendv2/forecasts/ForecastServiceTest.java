@@ -55,6 +55,7 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.match.VenueRecord;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
+import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
 import org.junit.jupiter.api.BeforeEach;
@@ -93,6 +94,7 @@ class ForecastServiceTest {
     private final AbsenceReports absenceReports = mock(AbsenceReports.class);
     private final Coaches coaches = mock(Coaches.class);
     private final RefereeRecords refereeRecords = mock(RefereeRecords.class);
+    private final RefereePages refereePages = mock(RefereePages.class);
     private final OpenMeteoWeather weather = mock(OpenMeteoWeather.class);
     private final CityDistances distances = mock(CityDistances.class);
     private final ForecastCalibrationStore calibrations = mock(ForecastCalibrationStore.class);
@@ -100,7 +102,7 @@ class ForecastServiceTest {
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
     private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, weather, distances, calibrations, JsonMapper.builder().build(),
+        locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, refereePages, weather, distances, calibrations, JsonMapper.builder().build(),
         Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
 
     @BeforeEach
@@ -356,7 +358,7 @@ class ForecastServiceTest {
         when(data.recentMatches(611)).thenReturn(IntStream.rangeClosed(1, 3).mapToObj(i ->
             new TeamRecentMatch(NOW.minusDays(i * 5L), "Süper Lig", "L", i, "X", true, 0, 1, "Trabzon", null)).toList());
         when(distances.distanceKm("Trabzon", "Istanbul")).thenReturn(910.0);
-        when(data.coachRecord(645)).thenReturn(new Coaches.CoachRecord("Yeni Hoca", LocalDate.of(2026, 12, 10), List.of()));
+        when(coaches.record(match, "Galatasaray", 645)).thenReturn(new Coaches.CoachRecord("Yeni Hoca", LocalDate.of(2026, 12, 10), List.of()));
         when(reader.saved(77)).thenReturn(Optional.empty());
         when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, null, null));
         when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false))).thenReturn(new AiCompletion(AI_JSON, 1000, 300));

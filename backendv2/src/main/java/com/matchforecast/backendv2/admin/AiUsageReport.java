@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import com.matchforecast.backendv2.admin.AiUsageRuns.Row;
 import com.matchforecast.backendv2.cache.V1Keys;
@@ -118,7 +119,7 @@ public class AiUsageReport {
     static AiUsageTotals totals(List<Row> rows) {
         return new AiUsageTotals(rows.size(), (int) rows.stream().filter(r -> !r.success()).count(), sumTokens(rows, true), sumTokens(rows, false),
             cost(rows), rows.isEmpty() ? 0 : (int) rows.stream().mapToInt(Row::durationMs).average().orElse(0),
-            rows.stream().mapToInt(Row::searchQueries).sum());
+            rows.stream().mapToInt(Row::searchQueries).sum(), AiUsageRuns.lastForecasts(rows).size());
     }
 
     /**
@@ -130,13 +131,16 @@ public class AiUsageReport {
         rows.forEach(row -> groups.computeIfAbsent(List.of(row.createdAt().toLocalDate(), row.purpose(), row.provider(), row.model()),
             key -> new ArrayList<>()).add(row));
 
+        // Maç başına yalnızca son tahmin sayılır; çağrı ve maliyet bütün çağrıları kapsar.
+        Set<Row> lastForecasts = AiUsageRuns.lastForecasts(rows);
+
         return groups.values().stream()
             .map(group -> {
                 Row first = group.get(0);
 
                 return new AiUsageDaily(first.createdAt().toLocalDate(), first.purpose(), first.provider(), first.model(), group.size(),
                     (int) group.stream().filter(r -> !r.success()).count(), sumTokens(group, true), sumTokens(group, false),
-                    group.stream().mapToInt(Row::searchQueries).sum(), cost(group));
+                    group.stream().mapToInt(Row::searchQueries).sum(), cost(group), AiUsageRuns.fixtures(group, lastForecasts));
             })
             .sorted(Comparator.comparing(AiUsageDaily::date).reversed().thenComparing(AiUsageDaily::purpose).thenComparing(AiUsageDaily::provider)
                 .thenComparing(AiUsageDaily::model))

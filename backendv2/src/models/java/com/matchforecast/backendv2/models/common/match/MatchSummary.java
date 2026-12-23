@@ -65,4 +65,14 @@ public record MatchSummary(
             elapsed, elapsedExtra, referee, homeGoals, awayGoals, homeTeamId, awayTeamId, halftimeHome, halftimeAway,
             venueName, venueCity, refereeCountry, leagueId, season, round);
     }
+
+    /**
+     * @param newReferee Hakem
+     * @param newCountry Hakemin ülkesinin bayrak kodu
+     * @return Değiştirilmiş kopya
+     */
+    public MatchSummary withReferee(String newReferee, String newCountry) {
+        return new MatchSummary(id, kickoff, league, country, homeTeam, awayTeam, status, elapsed, elapsedExtra, newReferee, homeGoals, awayGoals,
+            homeTeamId, awayTeamId, halftimeHome, halftimeAway, venueName, venueCity, newCountry, leagueId, season, round);
+    }
 }

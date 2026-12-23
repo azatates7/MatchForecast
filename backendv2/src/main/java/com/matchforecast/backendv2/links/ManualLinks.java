@@ -6,33 +6,20 @@ import java.io.UncheckedIOException;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.forecasts.SquadValues;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Elle girilen Transfermarkt karşılıkları (manual-names.json; v1'deki ManualNames.CoachTransfermarktId ve FindTeam).
- * - coaches[].transfermarktId: hoca adı Transfermarkt profiline gider.
+ * Elle girilen Transfermarkt karşılıkları (manual-names.json; v1'deki ManualNames.FindTeam).
  * - teams: Transfermarkt'ta adı farklı ya da eşleştirmede olmayan kulüp ("Amed" => "Amed SK", 12382); veritabanındaki eşleştirmeden önce bakılır.
  * Adlar SquadValues.normalize ile karşılaştırılır. Dosya v1'deki Data/manual-names.json'un kopyasıdır; birlikte güncellenir.
  */
 @Component
 public class ManualLinks {
 
-    private final List<Coach> coaches;
     private final List<Team> teams;
-
-    /**
-     * @param team Takım
-     * @param shortName Kısaltılmış ad
-     * @param name Tam ad
-     * @param transfermarktId Transfermarkt numarası; yoksa null
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Coach(String team, @JsonProperty("short") String shortName, String name, Integer transfermarktId) {
-    }
 
     /**
      * @param names Kulübün bilinen adları
@@ -45,7 +32,7 @@ public class ManualLinks {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record FileRoot(List<Coach> coaches, List<Team> teams) {
+    private record FileRoot(List<Team> teams) {
     }
 
     /**
@@ -59,7 +46,6 @@ public class ManualLinks {
             }
 
             FileRoot root = json.readValue(stream, FileRoot.class);
-            this.coaches = root.coaches() == null ? List.of() : root.coaches();
             this.teams = root.teams() == null ? List.of() : root.teams();
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
@@ -69,30 +55,10 @@ public class ManualLinks {
     /**
      * Dosya yerine verilen kayıtlarla (testler).
      *
-     * @param coaches Hocalar
      * @param teams Kulüpler
      */
-    public ManualLinks(List<Coach> coaches, List<Team> teams) {
-        this.coaches = coaches;
+    public ManualLinks(List<Team> teams) {
         this.teams = teams;
-    }
-
-    /**
-     * @param name Ekrandaki hoca adı (tam ad ya da kısaltma)
-     * @return Elle girilmiş Transfermarkt numarası; yoksa null
-     */
-    public Integer coachTransfermarktId(String name) {
-        if (name == null || name.isBlank()) {
-            return null;
-        }
-
-        String trimmed = name.strip();
-
-        return coaches.stream()
-            .filter(c -> c.transfermarktId() != null && (trimmed.equalsIgnoreCase(c.name()) || trimmed.equalsIgnoreCase(c.shortName())))
-            .map(Coach::transfermarktId)
-            .findFirst()
-            .orElse(null);
     }
 
     /**

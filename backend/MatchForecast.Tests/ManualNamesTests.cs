@@ -5,20 +5,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MatchForecast.Tests;
 
-// Elle düzeltilen adlar (Data/manual-names.json): kısaltılmış hoca adı ve Transfermarkt'ta farklı adlı kulüp.
+// Elle düzeltilen adlar (Data/manual-names.json): Transfermarkt'ta farklı adlı kulüp.
 public class ManualNamesTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    [Theory]
-    [InlineData("Çorum FK", "B. Yılmaz", "Burak Yılmaz")]
-    [InlineData("Corum", "b. yılmaz", "Burak Yılmaz")]
-    [InlineData("Çorum FK", "U. Uçar", null)]
-    [InlineData("Kasımpaşa", "B. Yılmaz", null)]
-    [InlineData("Çorum FK", null, null)]
-    public void CoachName_AppliesOnlyWhenTeamAndShortNameMatch(string team, string? coach, string? expected)
-    {
-        Assert.Equal(expected, ManualNames.CoachName(team, coach));
-    }
-
     [Theory]
     [InlineData(0, "Amed", 12382)]
     [InlineData(0, "Amedspor", 12382)]

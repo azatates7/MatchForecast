@@ -78,8 +78,8 @@ export class ForecastPanel {
     };
 
     return [
-      side(m.homeTeam, m.homeTeamId, true, this.coaches()?.home ?? f?.coaches?.home ?? null),
-      side(m.awayTeam, m.awayTeamId, false, this.coaches()?.away ?? f?.coaches?.away ?? null),
+      side(m.homeTeam, m.homeTeamId, true, (this.coaches() ?? f?.coaches)?.home ?? null),
+      side(m.awayTeam, m.awayTeamId, false, (this.coaches() ?? f?.coaches)?.away ?? null),
     ];
   }
 

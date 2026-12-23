@@ -11,6 +11,7 @@ import com.matchforecast.backendv2.links.TransfermarktImport;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore;
 import com.matchforecast.backendv2.links.TransfermarktLinkStore.Link;
 import com.matchforecast.backendv2.links.TransfermarktLinks;
+import com.matchforecast.backendv2.matches.CoachPages;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Dış bağlantılar; v1'deki LinksController ile aynı kurallar.
  * - GET /api/v2/links/transfermarkt/{kind}/{id}?name=&lang=: oyuncu (player) veya kulüp (team) için API-Football numarasıyla Transfermarkt profiline yönlendirir (302).
- *   Kulüpte önce elle girilmiş karşılık (manual-names.json), sonra numara eşleşmesi, o da yoksa ada göre bulma; hiçbiri yoksa Transfermarkt araması (name ile). Teknik direktör (coach): elle girilmiş numara varsa profil, yoksa ada göre arama.
+ *   Kulüpte önce elle girilmiş karşılık (manual-names.json), sonra numara eşleşmesi, o da yoksa ada göre bulma; hiçbiri yoksa Transfermarkt araması (name ile). Teknik direktör (coach): lig sayfalarında (CoachPages) bulunduysa profil, yoksa ada göre arama.
  *   Tarayıcı yeni sekmede açtığı için token gönderemez: anonimdir. Yalnızca transfermarkt alan adına yönlendirir (açık yönlendirme yok).
  * - GET /api/v2/admin/links/transfermarkt: eşleştirme sayıları (jobs.manage).
  * - POST /api/v2/admin/links/transfermarkt/import: içe aktarmayı arka planda başlatır (202); v2'de kapalıysa 409.
@@ -38,16 +39,19 @@ public class LinksController {
     private final TransfermarktLinkStore links;
     private final ManualLinks manual;
     private final TransfermarktImport importer;
+    private final CoachPages coaches;
 
     /**
      * @param links Eşleştirmeler (veritabanı)
      * @param manual Elle girilen karşılıklar
      * @param importer İçe aktarma
+     * @param coaches Lig sayfalarındaki hocalar
      */
-    public LinksController(TransfermarktLinkStore links, ManualLinks manual, TransfermarktImport importer) {
+    public LinksController(TransfermarktLinkStore links, ManualLinks manual, TransfermarktImport importer, CoachPages coaches) {
         this.links = links;
         this.manual = manual;
         this.importer = importer;
+        this.coaches = coaches;
     }
 
     /**
@@ -83,7 +87,7 @@ public class LinksController {
         }
 
         if (TransfermarktLinks.COACH.equals(kind)) {
-            Integer coachId = manual.coachTransfermarktId(name);
+            Integer coachId = coaches.transfermarktId(name);
 
             return Optional.of(coachId != null ? TransfermarktLinks.profileUrl(kind, coachId, name, lang) : TransfermarktLinks.searchUrl(name, lang));
         }

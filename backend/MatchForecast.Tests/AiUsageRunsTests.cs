@@ -24,7 +24,7 @@ public class AiUsageRunsTests
 
         Assert.Equal(3, run.Calls);
         Assert.Equal(1, run.Failures);
-        Assert.Equal(3, run.Fixtures);
+        Assert.Equal(2, run.Fixtures); // Tahmini üretilemeyen maç sayılmaz
         Assert.Equal(300, run.InputTokens);
         Assert.Equal(0.03m, run.EstimatedCostUsd);
         // Başlangıç: ilk çağrının bitişi − süresi (02:00:00); bitiş: son çağrının bitişi.
@@ -32,6 +32,24 @@ public class AiUsageRunsTests
         Assert.Equal(Day.AddSeconds(40), run.End.DateTime);
         Assert.Equal(40_000, run.ElapsedMs);
         Assert.Equal(TimeSpan.FromHours(3), run.Start.Offset);
+    }
+
+    [Fact]
+    public void Build_CountsEachForecastMatchOnce_InTheRunOfItsLastForecast()
+    {
+        // Gece iki maç; 1 numaralı maç maçtan birkaç saat önce yeniden üretilir, son deneme ise başarısızdır.
+        AiUsageRunRow[] rows =
+        [
+            Row(Day, 1), Row(Day.AddSeconds(20), 2), Row(Day.AddHours(15), 1), Row(Day.AddHours(16), 1, success: false),
+            Row(Day, 1, purpose: "Absences"), Row(Day.AddHours(15), 1, purpose: "Absences")
+        ];
+
+        var runs = AiUsageRuns.Build(rows, Gap, 100);
+
+        Assert.Equal([(1, 0), (1, 1), (2, 1)], runs.Where(x => x.Purpose == "Forecast").Select(x => (x.Calls, x.Fixtures)));
+        Assert.Equal(2, AiUsageRuns.LastForecasts(rows).Count);
+        // Diğer türlerde satırdaki maçlar sayılır.
+        Assert.All(runs.Where(x => x.Purpose == "Absences"), x => Assert.Equal(1, x.Fixtures));
     }
 
     [Fact]
@@ -77,5 +95,14 @@ public class AiUsageRunsTests
         Assert.Equal(2, runs.Count);
         Assert.True(runs[0].End > runs[1].End);
         Assert.Equal(Day.AddHours(8), runs[0].End.DateTime);
+    }
+
+    // "Bana Sor": genel sorunun maçı yoktur (0), maç sayısına girmez.
+    [Fact]
+    public void Build_DoesNotCountQuestionsWithoutAMatch()
+    {
+        var run = Assert.Single(AiUsageRuns.Build([Row(Day, 0, purpose: "Ask"), Row(Day.AddSeconds(20), 7, purpose: "Ask")], Gap, 100));
+
+        Assert.Equal((2, 1), (run.Calls, run.Fixtures));
     }
 }
