@@ -37,8 +37,9 @@ import org.springframework.web.bind.annotation.RestController;
  * - DELETE /me: kendi hesabını siler (AccountDeletion); misafir ve son aktif Admin silinemez.
  * - GET /me/access: v2'ye özel tanı ucu; aynı kullanıcının DB'deki güncel rol ve yetkileri.
  */
+
+@RequestMapping("/api/v2/me")
 @RestController
-@RequestMapping("/api/v2")
 public class MeController {
 
     private final UserAccountRepository users;
@@ -78,7 +79,7 @@ public class MeController {
      * @param request Mevcut ve yeni şifre
      * @return Yeni token çifti ya da 400 ve hata metni
      */
-    @PostMapping("/me/password")
+    @PostMapping("/password")
     public ResponseEntity<?> changePassword(@AuthenticationPrincipal Jwt jwt, @RequestBody ChangePasswordRequest request) {
         String passwordError = AuthController.passwordError(request.newPassword());
         if (passwordError == null && request.currentPassword() != null && request.currentPassword().length() > 128) {
@@ -107,7 +108,7 @@ public class MeController {
      * @param request İstek (misafirin ülkesi)
      * @return Kullanıcı bilgileri
      */
-    @GetMapping("/me")
+    @GetMapping
     public MeResponse me(@AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
         List<String> roles = V1JwtClaims.roles(jwt);
         boolean guest = roles.contains(AccessResolver.GUEST_ROLE);
@@ -139,7 +140,7 @@ public class MeController {
      * @param jwt Doğrulanmış token
      * @return 204 ya da 400 ve hata metni (misafir, son aktif Admin)
      */
-    @DeleteMapping("/me")
+    @DeleteMapping
     public ResponseEntity<?> delete(@AuthenticationPrincipal Jwt jwt) {
         Integer id = userId(jwt);
         String error = id == null ? Lang.t("Hesap bulunamadı.", "Account not found.", "Konto nicht gefunden.") : deletion.delete(id);
@@ -183,7 +184,7 @@ public class MeController {
      * @param jwt Doğrulanmış token
      * @return DB'deki kullanıcı ve etkin yetkileri
      */
-    @GetMapping("/me/access")
+    @GetMapping("/access")
     public ResponseEntity<AccessResponse> myAccess(@AuthenticationPrincipal Jwt jwt) {
         UserAccount user = users.findById(Integer.valueOf(jwt.getSubject())).orElse(null);
         if (user == null || user.isDeleted()) {

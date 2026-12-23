@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  * - POST /api/v2/admin/links/transfermarkt/import: içe aktarmayı arka planda başlatır (202); v2'de kapalıysa 409.
  */
 @RestController
+@RequestMapping("/api/v2")
 public class LinksController {
 
     private static final int MAX_NAME_LENGTH = 100;
@@ -61,7 +63,7 @@ public class LinksController {
      * @param lang Arayüz dili ("en" => transfermarkt.com)
      * @return 302 Transfermarkt profiline ya da aramasına; bilinmeyen tür 404
      */
-    @GetMapping("/api/v2/links/transfermarkt/{kind}/{id}")
+    @GetMapping("/links/transfermarkt/{kind}/{id}")
     public ResponseEntity<Void> transfermarkt(@PathVariable String kind, @PathVariable int id, @RequestParam(required = false) String name,
                                               @RequestParam(required = false) String lang) {
         return target(kind, id, name, lang)
@@ -121,7 +123,7 @@ public class LinksController {
      * @param jwt Doğrulanmış token
      * @return Eşleştirme sayıları ve son içe aktarma
      */
-    @GetMapping("/api/v2/admin/links/transfermarkt")
+    @GetMapping("/admin/links/transfermarkt")
     public ResponseEntity<?> status(@AuthenticationPrincipal Jwt jwt) {
         return V1JwtClaims.hasPermission(jwt, AdminJobsController.JOBS_MANAGE) ? ResponseEntity.ok(links.status()) : forbidden();
     }
@@ -132,7 +134,7 @@ public class LinksController {
      * @param jwt Doğrulanmış token
      * @return 202; v2'de kapalıysa 409
      */
-    @PostMapping("/api/v2/admin/links/transfermarkt/import")
+    @PostMapping("/admin/links/transfermarkt/import")
     public ResponseEntity<?> importLinks(@AuthenticationPrincipal Jwt jwt) {
         if (!V1JwtClaims.hasPermission(jwt, AdminJobsController.JOBS_MANAGE)) {
             return forbidden();
