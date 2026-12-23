@@ -2402,11 +2402,8 @@ html { scrollbar-gutter: stable; }
 .ask-head h2 { margin-right: auto; }
 .ask-new { white-space: nowrap; }
 .ask-match { padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); }
-.ask-match p { margin: 0 0 0.5rem; font-size: 0.92rem; font-weight: 600; }
-.ask-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
-.ask-teams button { padding: 0.45rem 0.6rem; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: 0.86rem; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.ask-teams button:hover, .ask-teams button:focus-visible { border-color: var(--pitch); }
-.ask-teams button[aria-pressed="true"] { border-color: var(--pitch); background: var(--pitch-soft); color: var(--pitch); font-weight: 700; }
+.ask-match p { margin: 0.55rem 0 0; font-size: 0.92rem; font-weight: 600; }
+.ask-match strong { display: block; padding: 0.45rem 0.6rem; border-radius: 10px; background: var(--pitch-soft); font-size: 0.9rem; text-align: center; overflow-wrap: anywhere; }
 .ask-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem 1rem; }
 .ask-intro { margin: 0; color: var(--muted); font-size: 0.88rem; }
 .ask-suggest { display: flex; flex-wrap: wrap; gap: 0.4rem; }

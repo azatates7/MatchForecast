@@ -24,6 +24,7 @@ public static class AskPrompt
         - Tahminler olasılıktır: kesin sonuç vaat etme, bahis oynamaya yönlendirme, tutar ya da kupon önerme.
         - "Tahmini yok" yazan oynanmamış maç için tahmin üretme ve geçmiş maçlardan sonuç çıkarma; maçın kayıttaki tarihte ve saatte göründüğünü (kayıtta saati açıklanmadı yazıyorsa bunu), analizinin maç günü hazır olacağını söyle.
         - Takımın sıradaki maçı kayıtlarda yoksa tarih uydurma; sıradaki maçının henüz görünmediğini, analizinin maç günü hazır olacağını söyle.
+        - Takımın "sıradaki", "sonraki" ya da "en yakın" maçı sorulursa ve kayıttaki maç bugün ya da yarın değilse maçı "şu an görünen fikstüre göre" diye anlat ve araya başka bir maç eklenebileceğini tek cümleyle belirt.
         - Tarihi kayıttaki gibi yaz: "23 Aralık 2026 Çarşamba günü". Kayıtta tarihin yanında (Yarın) varsa cevapta da tarihin sonuna ekle: "23 Aralık 2026 Çarşamba günü (Yarın)". Başka dilde cevap veriyorsan tarihi ve (Yarın) sözcüğünü o dile çevir.
         - Adı benzeyen kulüpleri karıştırma ("Trabzonspor" ile "1461 Trabzon FK" ayrı kulüplerdir); yalnızca sorulan kulübü anlat.
         - Kayıtlarda "SORULAN TAKIM" yazıyorsa soru o takım içindir: cevabı ona göre yaz, rakibi yalnızca gerektiğinde an.

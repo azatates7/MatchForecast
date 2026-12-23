@@ -49,9 +49,11 @@ public final class PopularLeagues {
         new Entry("England", "FA Cup", 15),
         new Entry("Spain", "Copa del Rey", 15),
         new Entry("Italy", "Coppa Italia", 15),
+        new Entry("Italy", "Super Cup", 15),
         new Entry("Germany", "DFB Pokal", 15),
         new Entry("France", "Coupe de France", 16),
         new Entry("England", "League Cup", 16),
+        new Entry("England", "EFL Trophy", 17),
         new Entry("Portugal", "Taça de Portugal", 17),
         // Avrupa dışı büyük ligler ve kupalar. Suudi Arabistan Pro League listede yok: yalnızca Al-Nassr'ın maçları istenir, o da Popüler takımlar (popular_teams, Yönetim › Zamanlanmış işler) ile alınır.
         new Entry("Brazil", "Serie A", 18),

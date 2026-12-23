@@ -31,6 +31,13 @@ class DailyForecastTargetsTest {
     }
 
     @Test
+    void popularLeaguesUseCountryAndLeague() {
+        assertThat(PopularLeagues.rank("Italy", "Super Cup")).isEqualTo(15);
+        assertThat(PopularLeagues.rank("England", "EFL Trophy")).isEqualTo(17);
+        assertThat(PopularLeagues.rank("Egypt", "Super Cup")).isNull();
+    }
+
+    @Test
     void domesticFirstThenPopularLeaguesByRankAndLimits() {
         List<MatchSummary> all = List.of(
             match(1, "England", "Premier League", "2026-12-20T18:00:00+03:00", "NS", null),

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
+import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -37,11 +38,12 @@ class ForecastLiveDetailsTest {
     private final MatchProvider matches = mock(MatchProvider.class);
     private final MatchDataProvider data = mock(MatchDataProvider.class);
     private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
+    private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
     private final RefereePhotos photos = mock(RefereePhotos.class);
     private final PreMatchRefreshTask preMatch = mock(PreMatchRefreshTask.class);
 
     private ForecastLiveDetails details(String now) {
-        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, photos, preMatch,
+        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, photos, preMatch,
             Clock.fixed(Instant.parse(now), ZoneOffset.UTC), 45);
     }
 

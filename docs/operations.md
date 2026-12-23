@@ -192,6 +192,15 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
 ## Maç bilgilerini elle düzeltme (yayıncı kanalı)
 
 Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kanalı bulamazsa önceki tahmindeki kanal korunur.
+Önce yayıncıların kendi sayfaları kullanılır (`BroadcastPages`):
+
+- `Broadcasts:CupPageUrl` (A Spor): Türkiye Kupası.
+- `Broadcasts:LeaguePageUrl` (beIN SPORTS "Bu hafta hangi maç, hangi kanalda"): Süper Lig, 1. Lig, Premier League, Championship, Primeira Liga,
+  Ligue 1, Ligue 2. Adresin sonundaki numara haftalık artmaz; aynı sayfa güncellenir. Adres değişirse yalnızca bu ayar değiştirilir.
+
+Sayfalar en sık 3 saatte bir okunur, bugünün ve yarının maçlarıyla eşleştirilir; okunamazsa son bilinen kanallar, o da yoksa araştırmanın bulduğu
+kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: elle girilen, yayıncının sayfası, araştırma.
+
 Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
 **Yönetim => Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
 araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.

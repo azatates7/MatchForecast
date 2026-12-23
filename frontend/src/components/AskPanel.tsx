@@ -8,13 +8,11 @@ import { useI18n } from '../i18n/useI18n'
  * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda alt menüdeki sekme) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
- * - match: açık maçın takımları üstte seçilebilir; seçilen takım soruyla birlikte gider. Seçim yalnızca o maç için geçerlidir.
+ * - match: açık maçın adı üstte yalnızca okunur ("Sporting CP – Estoril"). Soruda başka bir takım yazılırsa backend o takımın maçına bakar.
  * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, "Yeni sohbet" ile ya da sayfa yenilenince silinir. Esc ile kapanır.
  * Angular karşılığı: frontend-angular/src/app/components/ask-panel.ts
  */
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
-
-type Side = 'home' | 'away'
 
 interface Props {
   matchId: number | null
@@ -29,7 +27,6 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
-  const [picked, setPicked] = useState<{ id: number; side: Side } | null>(null)
   // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
   const chat = useRef(0)
   const log = useRef<HTMLDivElement>(null)
@@ -45,23 +42,13 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
     requestAnimationFrame(() => (chip.current?.offsetParent ? chip.current : document.getElementById('tab-ask'))?.focus())
   }
 
-  const teams = match && match.id === matchId ? { home: match.homeTeam, away: match.awayTeam } : null
-  const side = teams && picked?.id === matchId ? picked.side : null
-  const team = teams && side ? teams[side] : null
+  const matchName = match && match.id === matchId ? `${match.homeTeam} – ${match.awayTeam}` : null
 
   const startNew = () => {
     chat.current += 1
     setMessages([])
     setQuestion('')
-    setPicked(null)
     setBusy(false)
-    field.current?.focus()
-  }
-
-  const pick = (next: Side) => {
-    if (matchId !== null)
-      setPicked(side === next ? null : { id: matchId, side: next })
-
     field.current?.focus()
   }
 
@@ -72,11 +59,11 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
 
     const id = chat.current
     const last = [...messages].reverse().find(m => m.sources?.length)?.sources?.[0].fixtureId ?? null
-    setMessages(list => [...list, { from: 'user', text: team && !trimmed.includes(team) ? `${team}: ${trimmed}` : trimmed }])
+    setMessages(list => [...list, { from: 'user', text: trimmed }])
     setQuestion('')
     setBusy(true)
     try {
-      const { answer, sources } = await askAi(trimmed, matchId ?? last, side)
+      const { answer, sources } = await askAi(trimmed, matchId ?? last)
       if (id === chat.current)
         setMessages(list => [...list, { from: 'ai', text: answer, sources }])
     } catch (e) {
@@ -93,9 +80,7 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
     void ask(question)
   }
 
-  const suggestions = team ? [t('ask.suggest.teamMissing', { team }), t('ask.suggest.teamForm', { team })]
-    : matchId === null ? [t('ask.suggest.today'), t('ask.suggest.best')]
-      : [t('ask.suggest.match'), t('ask.suggest.missing')]
+  const suggestions = matchId === null ? [t('ask.suggest.today'), t('ask.suggest.best')] : [t('ask.suggest.match'), t('ask.suggest.missing')]
 
   return (
     <>
@@ -113,20 +98,16 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
             {messages.length > 0 && <button type="button" className="cache-btn ask-new" onClick={startNew}>+ {t('ask.new')}</button>}
             <button type="button" className="cache-btn" onClick={close} aria-label={t('ask.close')}>✕</button>
           </header>
-          {teams && (
+          {matchName && (
             <div className="ask-match">
+              <strong>{matchName}</strong>
               <p>{t('ask.about')}</p>
-              <div className="ask-teams" role="group" aria-label={t('ask.team')}>
-                {(['home', 'away'] as const).map(s => (
-                  <button type="button" key={s} aria-pressed={side === s} title={teams[s]} onClick={() => pick(s)}>{teams[s]}</button>
-                ))}
-              </div>
             </div>
           )}
           <div className="ask-log" ref={log} role="log" aria-live="polite" aria-busy={busy}>
             {messages.length === 0 && (
               <>
-                {!teams && <p className="ask-intro">{t('ask.intro')}</p>}
+                {!matchName && <p className="ask-intro">{t('ask.intro')}</p>}
                 <div className="ask-suggest">
                   {suggestions.map(s => <button type="button" key={s} onClick={() => void ask(s)}>{s}</button>)}
                 </div>

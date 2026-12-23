@@ -11,6 +11,7 @@ import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
+import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -50,6 +51,7 @@ public class ForecastLiveDetails {
     private final MatchDataProvider data;
     private final SquadValues squadValues;
     private final MatchOverrideStore overrides;
+    private final BroadcastPages broadcastPages;
     private final RefereePhotos photos;
     private final PreMatchRefreshTask preMatchRefresh;
     private final Clock clock;
@@ -60,18 +62,20 @@ public class ForecastLiveDetails {
      * @param data Form, puan durumu, ilk 11 ve oyuncular
      * @param squadValues Kadro değerleri
      * @param overrides Elle girilen maç bilgileri
+     * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
      * @param photos Hakem fotoğrafları
      * @param preMatchRefresh Maç öncesi yenileme işi (açık mı)
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 ve yenileme maça bu kadar dakika kala
      */
     public ForecastLiveDetails(MatchProvider matches, MatchDataProvider data, SquadValues squadValues, MatchOverrideStore overrides,
-                               RefereePhotos photos, PreMatchRefreshTask preMatchRefresh, Clock clock,
+                               BroadcastPages broadcastPages, RefereePhotos photos, PreMatchRefreshTask preMatchRefresh, Clock clock,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
         this.squadValues = squadValues;
         this.overrides = overrides;
+        this.broadcastPages = broadcastPages;
         this.photos = photos;
         this.preMatchRefresh = preMatchRefresh;
         this.clock = clock;
@@ -183,6 +187,10 @@ public class ForecastLiveDetails {
 
     private AbsenceReport withBroadcast(AbsenceReport report, int fixtureId) {
         String manual = overrides.broadcasts().get(fixtureId);
+        // Elle girilen yoksa yayıncının kendi sayfası (Türkiye Kupası, beIN SPORTS ligleri) araştırmadan önce gelir.
+        if (manual == null) {
+            manual = broadcastPages.broadcasts().get(fixtureId);
+        }
 
         return report.withBroadcast(manual != null ? Broadcasters.name(manual) : report.broadcast() == null ? null : Broadcasters.precise(report.broadcast()));
     }

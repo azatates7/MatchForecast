@@ -76,6 +76,9 @@ public static class CacheKeys
     public static string AskAnswer(string promptHash) => $"ask:v1:{promptHash}";
     // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür => yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
     public const string MatchOverrides = "match-overrides:v1";
+    // Yayıncıların kendi sayfalarındaki kanallar (fikstür => kanal; BroadcastPages) ve sayfaların yakında okunduğu işareti.
+    public const string BroadcastPages = "broadcast-pages:v1";
+    public const string BroadcastPagesChecked = "broadcast-pages:checked";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
 

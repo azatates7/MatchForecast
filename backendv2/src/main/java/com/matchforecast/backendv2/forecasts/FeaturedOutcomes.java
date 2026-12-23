@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.IntFunction;
 
 import com.matchforecast.backendv2.cache.V1Keys;
+import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
@@ -48,19 +49,22 @@ public class FeaturedOutcomes {
     private final StringRedisTemplate redis;
     private final JsonMapper json;
     private final MatchOverrideStore overrides;
+    private final BroadcastPages broadcastPages;
     private final String keyPrefix;
 
     /**
      * @param redis Spring'in string Redis istemcisi
      * @param json JSON eşleyici
      * @param overrides Elle girilen yayıncı kanalları
+     * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
      * @param redisInstanceName V1'in Redis öneki
      */
-    public FeaturedOutcomes(StringRedisTemplate redis, JsonMapper json, MatchOverrideStore overrides,
+    public FeaturedOutcomes(StringRedisTemplate redis, JsonMapper json, MatchOverrideStore overrides, BroadcastPages broadcastPages,
                             @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
         this.redis = redis;
         this.json = json;
         this.overrides = overrides;
+        this.broadcastPages = broadcastPages;
         this.keyPrefix = redisInstanceName + V1Keys.FEATURED_OUTCOME;
     }
 
@@ -75,7 +79,9 @@ public class FeaturedOutcomes {
     public List<FeaturedOutcome> forPicked(List<Integer> ids, Set<Integer> popularTeamFixtures, IntFunction<Optional<ForecastResult>> stored) {
         List<Integer> top = top(ids, popularTeamFixtures);
         List<String> cached = cached(top);
-        Map<Integer, String> broadcasts = overrides.broadcasts();
+        // Elle girilen kanal, yayıncının sayfasındakinin yerine geçer.
+        Map<Integer, String> broadcasts = new HashMap<>(broadcastPages.broadcasts());
+        broadcasts.putAll(overrides.broadcasts());
         List<FeaturedOutcome> outcomes = new ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
             int id = top.get(i);
@@ -163,11 +169,11 @@ public class FeaturedOutcomes {
     }
 
     /**
-     * Okunurken eklenenler: popüler işareti ve kanal. Panelden elle girilen kanal önce (BroadcasterName biçimi); yoksa araştırmanın bulduğu (Precise; numaralı kanalın yanındaki numarasız marka atılır).
+     * Okunurken eklenenler: popüler işareti ve kanal. Panelden elle girilen ya da yayıncının sayfasındaki kanal önce (BroadcasterName biçimi); yoksa araştırmanın bulduğu (Precise; numaralı kanalın yanındaki numarasız marka atılır).
      *
      * @param outcome Özet
      * @param popular Popüler takımın maçı mı
-     * @param manual Elle girilen kanal; yoksa null
+     * @param manual Elle girilen ya da yayıncının sayfasındaki kanal; yoksa null
      * @return Yanıttaki kart
      */
     static FeaturedOutcome present(FeaturedOutcome outcome, boolean popular, String manual) {

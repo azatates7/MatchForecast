@@ -217,7 +217,7 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   ilgisine** göre (`FeaturedImportance`): tahmin araştırması (aynı Gemini çağrısı, ek maliyet yok) maça 0-100
   `globalInterest` verir (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi; büyük kulübün zayıf rakiple
   maçı orta puan). Puanı olmayan maç (araştırma kapalı / başarısız) puanlıların arkasında, lige göre; eşitse başlama
-  saati. Canlı maçta skor + dakika, başlamamışta saat; ikisinde de varsa Türkiye yayıncısı. 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
+  saati. Canlı maçta skor + dakika, başlamamışta saat; ikisinde de varsa Türkiye yayıncısı (`BroadcastPages`: A Spor ve beIN SPORTS sayfaları, yoksa araştırma). 1/X/2 olasılık çubuğu, tıklanınca analiz açılır. `GET /api/matches/featured?date=` önbellekten /
   kayıttan okur, AI çağırmaz, günlük analiz hakkından düşmez. Popüler takımlar listesindeki bir takımın maçı (`popular`) büyüklükten önce seçilir, 6 kartın içinde olur; kartlar saat sırasıyla.
   Maç başına küçük özet Redis'te tutulur (`featured:v1:{id}`,
   12 saat; tahmin yeniden kaydedilince silinir); tam tahmin yalnızca özeti olmayan maç için okunur.
@@ -257,8 +257,9 @@ ve gün içinde değişir; ada ve tarihe göre arama kesin sonuç verir.
 5. **Cevabı yaz** (`AskPrompt`): model yalnızca bulunan kayıtları görür. Cevap `ask:v1:{prompt özeti}` ile
    `Ask:CacheMinutes` (30) saklanır; tahmin, kadro ya da skor değişince anahtar da değişir.
 
-Maç açıkken pencerede iki takım seçilebilir (`team`: `home` / `away`); soru seçilen takım için cevaplanır, soruda başka bir takım adı geçiyorsa
-seçim yok sayılır. "Yeni sohbet" konuşmayı ve seçimi temizler; konuşma sunucuda saklanmaz.
+Maç açıkken pencerenin üstünde maçın adı yalnızca okunur; soruda başka bir takım adı geçiyorsa o takımın maçına bakılır. Sıradaki maç bugün ya da yarın
+değilse cevap, araya başka bir maç eklenebileceğini de söyler. İstekteki `team` (`home` / `away`) alanını arayüz artık göndermez; eski sürümü açık sayfalar için
+durur. "Yeni sohbet" konuşmayı temizler; konuşma sunucuda saklanmaz.
 
 Erişim tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçları; önbellekte olmayan açık maç günlük haktan düşer.
 Piyasa karşılaştırması ve ikinci yarı analizi yetkiye bağlı olduğu için modele verilmez. Çağrılar `ai_usages`'a `Ask` olarak

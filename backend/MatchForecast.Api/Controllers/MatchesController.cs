@@ -176,7 +176,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
      */
     [HttpGet("featured")]
     public async Task<ActionResult<IReadOnlyList<FeaturedOutcome>>> GetFeatured([FromQuery] string? date, [FromServices] JobRunStore runs,
-        [FromServices] AppDbContext db, [FromServices] MatchOverrideStore overrides, CancellationToken cancellationToken)
+        [FromServices] AppDbContext db, [FromServices] MatchOverrideStore overrides, [FromServices] BroadcastPages broadcastPages,
+        CancellationToken cancellationToken)
     {
         if (await PickedAsync(date, runs, db, cancellationToken) is not { } picked)
             return DateNotAllowed();
@@ -188,6 +189,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
         var top = ids.Take(MaxFeatured).ToList();
         var cached = await Task.WhenAll(top.Select(id => cache.GetAsync<FeaturedOutcome>(CacheKeys.FeaturedOutcome(id))));
         var broadcasts = await overrides.GetBroadcastsAsync(cancellationToken);
+        var pageChannels = await broadcastPages.GetAsync(cancellationToken);
         var outcomes = new List<FeaturedOutcome>();
         for (var i = 0; i < top.Count; i++)
         {
@@ -203,9 +205,9 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
                 outcomes.Add(outcome with
                 {
                     Popular = picked.PopularTeamFixtures.Contains(top[i]),
-                    // Panelden elle girilen yayıncı kanalı (Maç bilgileri) önce; ad tek biçimde ("Tabii Spor"). Özete yazılmaz.
+                    // Panelden elle girilen yayıncı kanalı (Maç bilgileri) önce, sonra yayıncının kendi sayfası (BroadcastPages); ad tek biçimde ("Tabii Spor"). Özete yazılmaz.
                     // Araştırmanın bulduğu kanal(lar) virgülle; numaralı kanalın yanındaki numarasız marka ("beIN SPORTS") atılır (eski kayıtlar da okunurken düzelir).
-                    Broadcast = broadcasts.GetValueOrDefault(top[i]) is { } manual
+                    Broadcast = (broadcasts.GetValueOrDefault(top[i]) ?? pageChannels.GetValueOrDefault(top[i])) is { } manual
                         ? GeminiAbsenceResearcher.BroadcasterName(manual) : GeminiAbsenceResearcher.Precise(outcome.Broadcast)
                 });
         }

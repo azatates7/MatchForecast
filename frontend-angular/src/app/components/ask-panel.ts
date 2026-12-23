@@ -4,15 +4,13 @@ import { askAi } from '../core/api';
 import { matchHash } from '../core/match-route';
 import type { AskSource, MatchSummary } from '../core/types';
 
-type Side = 'home' | 'away';
-
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
 
 /*
  * "Bana Sor": üst bardaki düğme ("Canlı"nın solunda; telefonda alt menüdeki sekme) ve sağ altta açılan sohbet penceresi.
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
- * - match: açık maçın takımları üstte seçilebilir; seçilen takım soruyla birlikte gider. Seçim yalnızca o maç için geçerlidir.
+ * - match: açık maçın adı üstte yalnızca okunur ("Sporting CP – Estoril"). Soruda başka bir takım yazılırsa backend o takımın maçına bakar.
  * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, "Yeni sohbet" ile ya da sayfa yenilenince silinir. Esc ile kapanır.
  * React karşılığı: frontend/src/components/AskPanel.tsx
  */
@@ -36,19 +34,15 @@ interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; er
           }
           <button type="button" class="cache-btn" (click)="close()" [attr.aria-label]="i18n.t('ask.close')">✕</button>
         </header>
-        @if (teams(); as teams) {
+        @if (matchName(); as name) {
           <div class="ask-match">
+            <strong>{{ name }}</strong>
             <p>{{ i18n.t('ask.about') }}</p>
-            <div class="ask-teams" role="group" [attr.aria-label]="i18n.t('ask.team')">
-              @for (s of sides; track s) {
-                <button type="button" [attr.aria-pressed]="side() === s" [title]="teams[s]" (click)="pick(s)">{{ teams[s] }}</button>
-              }
-            </div>
           </div>
         }
         <div class="ask-log" #log role="log" aria-live="polite" [attr.aria-busy]="busy()">
           @if (messages().length === 0) {
-            @if (!teams()) {
+            @if (!matchName()) {
               <p class="ask-intro">{{ i18n.t('ask.intro') }}</p>
             }
             <div class="ask-suggest">
@@ -95,40 +89,22 @@ export class AskPanel {
   protected readonly messages = signal<Message[]>([]);
   protected readonly busy = signal(false);
   protected readonly matchHash = matchHash;
-  protected readonly sides: readonly Side[] = ['home', 'away'];
-  private readonly picked = signal<{ id: number; side: Side } | null>(null);
   // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
   private chat = 0;
 
-  protected readonly teams = computed(() => {
+  protected readonly matchName = computed(() => {
     const m = this.match();
 
-    return m && m.id === this.matchId() ? { home: m.homeTeam, away: m.awayTeam } : null;
-  });
-  protected readonly side = computed(() => {
-    const picked = this.picked();
-
-    return this.teams() && picked?.id === this.matchId() ? picked!.side : null;
-  });
-  private readonly team = computed(() => {
-    const side = this.side();
-
-    return side ? this.teams()![side] : null;
+    return m && m.id === this.matchId() ? `${m.homeTeam} – ${m.awayTeam}` : null;
   });
 
   private readonly chip = viewChild.required<ElementRef<HTMLButtonElement>>('chip');
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 
-  protected readonly suggestions = computed(() => {
-    const team = this.team();
-    if (team)
-      return [this.i18n.t('ask.suggest.teamMissing', { team }), this.i18n.t('ask.suggest.teamForm', { team })];
-
-    return this.matchId() === null
-      ? [this.i18n.t('ask.suggest.today'), this.i18n.t('ask.suggest.best')]
-      : [this.i18n.t('ask.suggest.match'), this.i18n.t('ask.suggest.missing')];
-  });
+  protected readonly suggestions = computed(() => this.matchId() === null
+    ? [this.i18n.t('ask.suggest.today'), this.i18n.t('ask.suggest.best')]
+    : [this.i18n.t('ask.suggest.match'), this.i18n.t('ask.suggest.missing')]);
 
   constructor() {
     // Pencere açılınca yazı alanına odaklanılır.
@@ -160,16 +136,7 @@ export class AskPanel {
     this.chat += 1;
     this.messages.set([]);
     this.question.set('');
-    this.picked.set(null);
     this.busy.set(false);
-    this.field()?.nativeElement.focus();
-  }
-
-  protected pick(side: Side) {
-    const id = this.matchId();
-    if (id !== null)
-      this.picked.set(this.side() === side ? null : { id, side });
-
     this.field()?.nativeElement.focus();
   }
 
@@ -184,13 +151,12 @@ export class AskPanel {
       return;
 
     const id = this.chat;
-    const team = this.team();
     const last = [...this.messages()].reverse().find((m) => m.sources?.length)?.sources?.[0].fixtureId ?? null;
-    this.messages.update((list) => [...list, { from: 'user', text: team && !trimmed.includes(team) ? `${team}: ${trimmed}` : trimmed }]);
+    this.messages.update((list) => [...list, { from: 'user', text: trimmed }]);
     this.question.set('');
     this.busy.set(true);
     try {
-      const { answer, sources } = await askAi(trimmed, this.matchId() ?? last, this.side());
+      const { answer, sources } = await askAi(trimmed, this.matchId() ?? last);
       if (id === this.chat)
         this.messages.update((list) => [...list, { from: 'ai', text: answer, sources }]);
     } catch (e) {

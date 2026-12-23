@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import com.matchforecast.backendv2.forecasts.Broadcasters;
 import com.matchforecast.backendv2.forecasts.ForecastService;
+import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
@@ -34,6 +35,7 @@ public class MatchInfoAdmin {
     private final MatchProvider matches;
     private final ForecastService forecasts;
     private final MatchOverrideStore overrides;
+    private final BroadcastPages broadcastPages;
     private final Clock clock;
 
     /**
@@ -41,13 +43,16 @@ public class MatchInfoAdmin {
      * @param matches Maç sağlayıcı
      * @param forecasts Kayıtlı tahmin (araştırmanın bulduğu yayıncı)
      * @param overrides Elle girilen yayıncılar (önbellek)
+     * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
      * @param clock Saat
      */
-    public MatchInfoAdmin(JdbcClient jdbc, MatchProvider matches, ForecastService forecasts, MatchOverrideStore overrides, Clock clock) {
+    public MatchInfoAdmin(JdbcClient jdbc, MatchProvider matches, ForecastService forecasts, MatchOverrideStore overrides, BroadcastPages broadcastPages,
+                          Clock clock) {
         this.jdbc = jdbc;
         this.matches = matches;
         this.forecasts = forecasts;
         this.overrides = overrides;
+        this.broadcastPages = broadcastPages;
         this.clock = clock;
     }
 
@@ -62,7 +67,7 @@ public class MatchInfoAdmin {
 
     /**
      * @param fixtureId Maç numarası
-     * @return Maçın bilgisi, varsa düzeltmesi ve araştırmanın bulduğu yayıncı; maç yoksa boş
+     * @return Maçın bilgisi, varsa düzeltmesi ve kendiliğinden bulunan yayıncı (yayıncının sayfası, yoksa araştırma); maç yoksa boş
      */
     public Optional<MatchInfoResponse> get(int fixtureId) {
         Optional<MatchSummary> match = matches.getMatch(fixtureId);
@@ -70,7 +75,8 @@ public class MatchInfoAdmin {
             return Optional.empty();
         }
 
-        String detected = normalize(forecasts.stored(fixtureId)
+        String pageChannel = broadcastPages.broadcasts().get(fixtureId);
+        String detected = normalize(pageChannel != null ? pageChannel : forecasts.stored(fixtureId)
             .map(forecast -> forecast.absences() == null ? null : forecast.absences().broadcast())
             .orElse(null));
         Optional<MatchInfoResponse> saved = jdbc.sql(SELECT + " where fixture_id = :id").param("id", fixtureId).query((rs, row) -> row(rs, detected)).optional();

@@ -44,7 +44,6 @@ public static class PopularLeagues
         ("Italy", "Serie A", 7),
         ("Germany", "Bundesliga", 8),
         ("France", "Ligue 1", 10),
-        ("France", "Coupe de France", 10),
         ("Portugal", "Primeira Liga", 13),
         ("England", "Championship", 14),
 
@@ -52,8 +51,11 @@ public static class PopularLeagues
         ("England", "FA Cup", 15),
         ("Spain", "Copa del Rey", 15),
         ("Italy", "Coppa Italia", 15),
+        ("Italy", "Super Cup", 15),
         ("Germany", "DFB Pokal", 15),
+        ("France", "Coupe de France", 16),
         ("England", "League Cup", 16),
+        ("England", "EFL Trophy", 17),
         ("Portugal", "Taça de Portugal", 17),
 
         // Avrupa dışı büyük ligler ve kupalar. Suudi Arabistan Pro League listede yok: yalnızca Al-Nassr'ın maçları istenir, o da Popüler takımlar (popular_teams, Yönetim › Zamanlanmış işler) ile alınır.

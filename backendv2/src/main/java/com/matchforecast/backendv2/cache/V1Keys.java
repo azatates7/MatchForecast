@@ -12,6 +12,8 @@ public final class V1Keys {
     public static final String ABSENCES_MATCH_DAY = "absences:v1:";
     public static final String ABSENCES_PRELIMINARY = "absences:v1:pre:";
     public static final String MATCH_OVERRIDES = "match-overrides:v1";
+    public static final String BROADCAST_PAGES = "broadcast-pages:v1";
+    public static final String BROADCAST_PAGES_CHECKED = "broadcast-pages:checked";
     public static final String HOME_ACCURACY = "home:accuracy:v5";
     public static final String HOME_ACCURACY_RECENT = "home:accuracy:recent:v2";
     public static final String LOGIN_SHOWCASE = "login:showcase:v1";

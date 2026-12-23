@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
@@ -37,7 +38,8 @@ class FeaturedOutcomesTest {
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
-    private final FeaturedOutcomes featured = new FeaturedOutcomes(redis, JsonMapper.builder().build(), overrides, "MatchForecast:");
+    private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
+    private final FeaturedOutcomes featured = new FeaturedOutcomes(redis, JsonMapper.builder().build(), overrides, broadcastPages, "MatchForecast:");
 
     private static ForecastResult forecast(String country, String league, Integer interest, String broadcast, String rest) {
         return ForecastSamples.read("""

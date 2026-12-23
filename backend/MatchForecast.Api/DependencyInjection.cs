@@ -277,6 +277,13 @@ public static class DependencyInjection
             });
         // Elle girilen maç bilgisi düzeltmeleri (Maç bilgileri sekmesi); tamamı tek önbellek kaydında.
         services.AddSingleton<MatchOverrideStore>();
+        // Türkiye Kupası ve beIN SPORTS liglerinin kanalları yayıncıların kendi sayfalarından; ana sayfa görüntülenirken okunabildiği için bekleme kısa.
+        services.AddHttpClient(nameof(BroadcastPages), c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(5);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
+        });
+        services.AddSingleton<BroadcastPages>();
         services.AddScoped<ForecastService>();
         services.AddSingleton<ForecastCalibrationStore>();
         services.AddScoped<JobRunStore>();
