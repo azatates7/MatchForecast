@@ -93,16 +93,16 @@ export class ForecastPanel {
     return this.score(m) || this.finalScore(m) ? null : countdownText(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p));
   }
 
-  // Köşe rozeti ve aşama çubuğu (başlamamış maçta, 12 saat kala başlar).
+  // Köşe rozeti (12 saat kala başlar) ve analizin durumunu yazan çubuk; yalnızca başlamamış maçta.
   protected countdown(m: MatchSummary) {
-    if (!this.untilKickoff(m))
+    if (m.status !== 'NS' && m.status !== 'TBD')
       return null;
 
     const f = this.forecast();
     const official = (f?.lineups ?? []).some(l => l.kind === 'Official');
 
-    return countdownView(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p), iso => this.checkedAt(iso),
-      { ready: !!f, published: official, updated: official && !f?.lineupsAfterForecast });
+    return countdownView(m.kickoff, this.now() ?? Date.now(), (k, p) => this.i18n.t(k, p),
+      { ready: !!f, loading: this.loading(), published: official, updated: official && !f?.lineupsAfterForecast });
   }
 
   // Ortadaki gün etiketi: Bugün / Yarın / kısa tarih.

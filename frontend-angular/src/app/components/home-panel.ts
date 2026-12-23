@@ -230,7 +230,7 @@ export class HomePanel {
 
   // Başlamamış maçta köşe rozeti ve aşama çubuğu; canlıda ya da 12 saatten uzakta null.
   protected countdown(c: { match: MatchSummary; outcome: FeaturedOutcome; live: boolean }): CountdownView | null {
-    return c.live ? null : countdownView(c.match.kickoff, this.now(), (k, p) => this.i18n.t(k, p), iso => this.time(iso), { ready: true, updated: c.outcome.withLineups });
+    return c.live ? null : countdownView(c.match.kickoff, this.now(), (k, p) => this.i18n.t(k, p), { ready: true, updated: c.outcome.withLineups });
   }
 
   protected minute(m: MatchSummary): string {

@@ -24,7 +24,7 @@
 } @else {
   <article class="forecast">
     @let countdown = this.countdown(m);
-    <header class="fixture-head" [class.has-countdown]="!!countdown" #fixtureHead>
+    <header class="fixture-head" [class.has-countdown]="!!countdown?.left" #fixtureHead>
       <!-- Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. -->
       <p class="fixture-league">{{ i18n.leagueName(m.league, m.country) }}</p>
       <!-- Başlık (Maçkolik tarzı): logo + sıra, takım adı, teknik direktör, son 5 maç; ortada saat ve gün (canlıda skor). -->

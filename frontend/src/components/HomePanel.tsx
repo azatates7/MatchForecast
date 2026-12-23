@@ -133,10 +133,10 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
             {cards.map(({ match: m, outcome: o, live, score, homeLogo, awayLogo }) => {
               const fav = favouriteOutcome(o)
               // Başlamamış maçta köşe rozeti ve aşama çubuğu (12 saatten uzakta ya da canlıda yok).
-              const countdown = live ? null : countdownView(m.kickoff, now, t, time, { ready: true, updated: o.withLineups })
+              const countdown = live ? null : countdownView(m.kickoff, now, t, { ready: true, updated: o.withLineups })
 
               return (
-              <a href={matchHash(m.id)} className={`home-card${countdown ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
+              <a href={matchHash(m.id)} className={`home-card${countdown?.left ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <span className="home-card-top">
                   <span>{leagueName(m.league, m.country)}</span>
                   <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>

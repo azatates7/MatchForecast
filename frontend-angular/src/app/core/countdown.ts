@@ -65,39 +65,50 @@ export interface CountdownView {
   stage: LineupStage | 'published'
   /** Analizin tipi ve rengi. pre: maç öncesi analiz (mavi); lineup: kadrolu analiz (yeşil); none: analiz yok (gri). */
   kind: 'pre' | 'lineup' | 'none'
-  /** Köşe rozeti: "38 dk" */
-  left: string
+  /** Köşe rozeti: "38 dk"; 12 saatten uzak maçta null (rozet yok) */
+  left: string | null
   /** Rozetin ekran okuyucu metni ve ipucu: "Başlamasına 38 dk" */
-  label: string
-  /** Çubuğun içindeki açıklama */
-  text: string
+  label: string | null
+  /** Çubuğun içindeki açıklama; bugünkü maçın analizi hazır değilse null (çubuk yok) */
+  text: string | null
   /** Ana sayfa kartındaki tek satır: "Maç öncesi analiz hazır" / "Kadrolu analiz hazır" */
-  short: string
-  hint: MessageKey
+  short: string | null
+  /** Çubuğun ipucu; analiz hazır değilse null */
+  hint: MessageKey | null
 }
 
+// Maç bugünden sonraki bir günde mi (kullanıcının takvimine göre; "Bugün / Yarın" etiketiyle aynı) ?
+const isLaterDay = (kickoff: string, now: number): boolean =>
+  new Date(kickoff).setHours(0, 0, 0, 0) > new Date(now).setHours(0, 0, 0, 0)
+
 /**
- * Maça kalan süre görünümü (köşe rozeti + tam dolu renkli çubuk); başlamış ya da 12 saatten uzak maçta null.
- * ready: maçın analizi var mı; yoksa çubukta analizin hazır olduğu yazmaz. published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
+ * Maça kalan süre rozeti ve analizin durumunu yazan çubuk; başlamış maçta ya da yazılacak bir şey yoksa null.
+ * - Analiz hazır: "Maç öncesi analiz hazır · …" ya da "Kadrolu analiz hazır".
+ * - Hazır değil: sonraki günlerin maçında "Analizler maç günü hazır olacaktır"; bugünkü maçta çubuk yok.
+ * ready: maçın analizi var mı. loading: analiz yükleniyor (hazır olup olmadığı bilinmiyor, çubuk yok). published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
  */
 export function countdownView(
-  kickoff: string, now: number, t: Translate, time: (iso: string) => string, state: { ready: boolean; published?: boolean; updated?: boolean }
+  kickoff: string, now: number, t: Translate, state: { ready: boolean; loading?: boolean; published?: boolean; updated?: boolean }
 ): CountdownView | null {
-  const left = minutesToKickoff(kickoff, now)
-  if (left === null)
+  if (!(Date.parse(kickoff) > now))
     return null
 
+  const minutes = minutesToKickoff(kickoff, now)
+  const left = minutes === null ? null : durationText(minutes, t)
+  const label = countdownText(kickoff, now, t)
   const base = lineupStage(kickoff, now, !!state.updated)
   const stage = base !== 'official' && state.published ? 'published' : base
-  const lineupsAt = time(new Date(Date.parse(kickoff) - LINEUP_MINUTES * 60_000).toISOString())
-  const text = stage === 'official' ? t('countdown.bar.official')
-    : t(`countdown.${state.ready ? 'bar' : 'pending'}.${stage}`, { time: lineupsAt })
+  if (!state.ready) {
+    const text = !state.loading && isLaterDay(kickoff, now) ? t('countdown.matchDay') : null
 
-  const kind = stage === 'official' ? 'lineup' : state.ready ? 'pre' : 'none'
+    return left || text ? { stage, kind: 'none', left, label, text, short: text, hint: null } : null
+  }
+
+  const text = t(`countdown.bar.${stage}`)
 
   return {
-    stage, kind, left: durationText(left, t), label: countdownText(kickoff, now, t)!, text,
-    short: kind === 'pre' ? t('countdown.ready') : text,
+    stage, kind: stage === 'official' ? 'lineup' : 'pre', left, label, text,
+    short: stage === 'official' ? text : t('countdown.ready'),
     hint: stage === 'published' ? 'countdown.stage.published' : LINEUP_STAGE_HINT[stage]
   }
 }

@@ -1161,13 +1161,13 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
   // Başlamamış maçta kalan süre ve analizin durumu; resmi 11 maça 45 dk kala gelir, tahmin o zaman yenilenir.
   const untilKickoff = final || score ? null : countdownText(match.kickoff, now ?? Date.now(), t)
   const official = (forecast?.lineups ?? []).some(l => l.kind === 'Official')
-  const countdown = untilKickoff
-    ? countdownView(match.kickoff, now ?? Date.now(), t, time, { ready: !!forecast, published: official, updated: official && !forecast?.lineupsAfterForecast })
+  const countdown = match.status === 'NS' || match.status === 'TBD'
+    ? countdownView(match.kickoff, now ?? Date.now(), t, { ready: !!forecast, loading, published: official, updated: official && !forecast?.lineupsAfterForecast })
     : null
 
   return (
     <article className="forecast">
-      <header className={`fixture-head${countdown ? ' has-countdown' : ''}`} ref={headRef}>
+      <header className={`fixture-head${countdown?.left ? ' has-countdown' : ''}`} ref={headRef}>
         {/* Başlıkta yalnızca lig adı; bağlantı kopyalama alttaki işlemlerde, fikstür ID'si (Admin) maç listesinde. */}
         <p className="fixture-league">{leagueName(match.league, match.country)}</p>
         <h2 className="fixture-board" aria-label={`${match.homeTeam} – ${match.awayTeam}`}>

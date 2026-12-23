@@ -72,7 +72,7 @@
       <div class="home-cards">
         @for (c of cards(); track c.match.id) {
           @let countdown = this.countdown(c);
-          <a [href]="matchHash(c.match.id)" class="home-card" [class.has-countdown]="!!countdown" (click)="openMatch($event, c.match.id)">
+          <a [href]="matchHash(c.match.id)" class="home-card" [class.has-countdown]="!!countdown?.left" (click)="openMatch($event, c.match.id)">
             <span class="home-card-top">
               <span>{{ i18n.leagueName(c.match.league, c.match.country) }}</span>
               <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + minute(c.match) : time(c.match.kickoff) }}</span>
