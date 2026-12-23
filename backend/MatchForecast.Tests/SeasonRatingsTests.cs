@@ -102,6 +102,53 @@ public class SeasonRatingsTests
         Assert.Null(await SeasonRatingsLoader.LoadAsync(odds.Object, cup, [League(203)], [League(9999)], Options, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(203, true, 2026, GoalBaselineSource.Season)]
+    [InlineData(203, false, 2026, GoalBaselineSource.Cup)]
+    [InlineData(204, true, 2026, GoalBaselineSource.Cup)]
+    [InlineData(203, true, 2025, GoalBaselineSource.Cup)]
+    public async Task Loader_CupMatch_UsesLeagueData_OnlyForTeamsOfTheSameTopLeagueWithXg(int league, bool hasXg, int awaySeason, string expected)
+    {
+        var odds = new Mock<IOddsProvider>();
+        odds.Setup(o => o.GetSeasonFixturesAsync(league, 2026, It.IsAny<CancellationToken>())).ReturnsAsync(Level());
+        odds.Setup(o => o.GetSeasonFixturesAsync(league, 2025, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        odds.Setup(o => o.GetSeasonFixturesAsync(league, 2024, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        odds.Setup(o => o.GetSeasonStatsAsync(league, 2026, It.IsAny<IReadOnlyList<RefereeFixture>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Level().Select(g => new FixtureStats(g.FixtureId, hasXg ? 1.2 : null, hasXg ? 1.0 : null, 10, 4)).ToList());
+        TeamRecentMatch Last(int season) => new(Kickoff.AddDays(-7), "Lig", "D", IsLeague: true, LeagueId: league, Season: season);
+        if (awaySeason == 2025)
+            odds.Setup(o => o.GetSeasonFixturesAsync(league, 2025, It.IsAny<CancellationToken>())).ReturnsAsync(Level());
+
+        var baseline = await SeasonRatingsLoader.LoadAsync(odds.Object, Match(round: "Group Stage - 3", league: 206), [Last(2026)], [Last(awaySeason)], Options,
+            CancellationToken.None);
+
+        Assert.Equal(expected, baseline!.Source);
+        Assert.Null(baseline.Corners);
+        Assert.Null(baseline.YellowCards);
+        Assert.Null(baseline.FirstHalf);
+        // Alt ligde ya da sezonu tutmayan takımda istatistik istenmez.
+        odds.Verify(o => o.GetSeasonStatsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IReadOnlyList<RefereeFixture>>(), It.IsAny<CancellationToken>()),
+            league == 203 && awaySeason == 2026 ? Times.AtLeastOnce() : Times.Never());
+    }
+
+    [Fact]
+    public void Prompt_CupMatch_NamesEachTeamsOwnLeague()
+    {
+        TeamForm Form(string team, int league, string name, int season = 2026) => new(team, null, null, null, null, null,
+            Recent: [new TeamRecentMatch(Kickoff.AddDays(-3), "Türkiye Kupası", "W", IsLeague: false, LeagueId: 206, Season: 2026),
+                new TeamRecentMatch(Kickoff.AddDays(-7), name, "D", IsLeague: true, LeagueId: league, Season: season)]);
+        string Prompt(MatchSummary match, TeamForm away) =>
+            ForecastPrompt.BuildUser(match, new AbsenceReport(AbsenceReport.Ready, [], [], Kickoff, Form: [Form("Ev", 203, "Süper Lig"), away]));
+        var cup = Match(round: "Group Stage - 3", league: 206);
+
+        Assert.Contains("Takımların kendi ligi (bu sezon): Ev Süper Lig; Dep Süper Lig. Aynı ligdeler.", Prompt(cup, Form("Dep", 203, "Süper Lig")));
+        Assert.Contains("Takımların kendi ligi (bu sezon): Ev Süper Lig; Dep 1. Lig.", Prompt(cup, Form("Dep", 204, "1. Lig")));
+        Assert.DoesNotContain("Aynı ligdeler", Prompt(cup, Form("Dep", 204, "1. Lig")));
+        // Geçen sezonun ligi yazılmaz (takım yükselmiş ya da düşmüş olabilir); lig maçında satır yoktur.
+        Assert.Contains("(bu sezon): Ev Süper Lig.", Prompt(cup, Form("Dep", 204, "1. Lig", 2025)));
+        Assert.DoesNotContain("Takımların kendi ligi", Prompt(Match(), Form("Dep", 203, "Süper Lig")));
+    }
+
     [Fact]
     public void Anchor_LimitsCornersCardsAndFirstHalf_ButDoesNotInventThem()
     {

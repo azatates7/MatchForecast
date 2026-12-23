@@ -7,7 +7,7 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * Veriye dayalı beklenti, modelden bağımsız. Kaynaklar, sırayla:
  * 1. SeasonRatings.ForLeague: ligin bu ve önceki sezon maçları (son maçlar ağır, xG ve Elo dahil); korner, sarı kart ve ilk yarı golü de verir.
- * 2. SeasonRatings.ForCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı.
+ * 2. SeasonRatings.ForCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı. Takımlar aynı üst ligdeyse ve ligin xG'si varsa 1. kaynak kullanılır (SeasonRatingsLoader).
  * 3. From: puan durumundaki iç saha / deplasman gol ortalamaları (API-Football standings "home" / "away"); ilk ikisi alınamazsa kullanılır.
  * Puan durumundan hesap (From):
  * - Lig ortalaması: tüm takımların iç saha maçlarında atılan gol / iç saha maçı (LH) ve deplasman maçlarında atılan gol / deplasman maçı (LA).

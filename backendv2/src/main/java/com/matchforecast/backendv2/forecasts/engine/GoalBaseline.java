@@ -15,7 +15,7 @@ import com.matchforecast.backendv2.models.common.match.VenueRecord;
 /**
  * Veriye dayalı beklenti, modelden bağımsız; v1'deki GoalBaseline ile aynı formül. Kaynaklar, sırayla:
  * 1. SeasonRatings.forLeague: ligin bu ve önceki sezon maçları (son maçlar ağır, xG ve Elo dahil); korner, sarı kart ve ilk yarı golünü de verir.
- * 2. SeasonRatings.forCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı.
+ * 2. SeasonRatings.forCup: kupa ve Avrupa maçında takımların Elo'su ve lig farkı. Takımlar aynı üst ligdeyse ve ligin xG'si varsa 1. kaynak kullanılır (SeasonRatingsLoader).
  * 3. From: puan durumundaki iç saha / deplasman gol ortalamaları; ilk ikisi alınamazsa kullanılır.
  * Puan durumundan hesap (from):
  * - Lig ortalaması: iç saha maçlarında atılan gol / iç saha maçı (LH) ve deplasman maçlarında atılan gol / deplasman maçı (LA).

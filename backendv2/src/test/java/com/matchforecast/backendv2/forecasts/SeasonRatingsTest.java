@@ -29,6 +29,7 @@ import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
+import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
@@ -135,6 +136,40 @@ class SeasonRatingsTest {
         assertThat(baseline.away()).isLessThan(1);
         // Ligi listede olmayan takım: hesap yok.
         assertThat(SeasonRatingsLoader.load(data, cup, List.of(leagueMatch(203)), List.of(leagueMatch(9999)), OPTIONS)).isNull();
+    }
+
+    @Test
+    void cupMatchUsesLeagueDataOnlyForTeamsOfTheSameTopLeagueWithXg() {
+        assertThat(sameLeagueCup(203, true).source()).isEqualTo(GoalBaseline.SEASON);
+        assertThat(sameLeagueCup(203, true).corners()).isNull();
+        assertThat(sameLeagueCup(203, true).yellowCards()).isNull();
+        assertThat(sameLeagueCup(203, true).firstHalf()).isNull();
+        assertThat(sameLeagueCup(203, false).source()).isEqualTo(GoalBaseline.CUP);
+        assertThat(sameLeagueCup(204, true).source()).isEqualTo(GoalBaseline.CUP);
+    }
+
+    private static GoalBaseline sameLeagueCup(int league, boolean hasXg) {
+        MatchDataProvider data = mock(MatchDataProvider.class);
+        when(data.seasonFixtures(league, 2026)).thenReturn(level());
+        when(data.seasonStats(league, 2026, level())).thenReturn(level().stream()
+            .map(g -> new FixtureStats(g.fixtureId(), hasXg ? 1.2 : null, hasXg ? 1.0 : null, 10, 4)).toList());
+
+        return SeasonRatingsLoader.load(data, match("Group Stage - 3", 206, 2), List.of(leagueMatch(league)), List.of(leagueMatch(league)), OPTIONS);
+    }
+
+    @Test
+    void promptNamesEachTeamsOwnLeagueInCupMatches() {
+        MatchSummary cup = match("Group Stage - 3", 206, 2);
+
+        assertThat(ForecastPrompt.buildUser(cup, List.of(form("Ev", 203), form("Dep", 203)), List.of()))
+            .contains("Takımların kendi ligi (bu sezon): Ev Lig; Dep Lig. Aynı ligdeler.");
+        assertThat(ForecastPrompt.buildUser(cup, List.of(form("Ev", 203), form("Dep", 204)), List.of()))
+            .contains("Takımların kendi ligi (bu sezon): Ev Lig; Dep Lig.").doesNotContain("Aynı ligdeler");
+        assertThat(ForecastPrompt.buildUser(match(), List.of(form("Ev", 203), form("Dep", 203)), List.of())).doesNotContain("Takımların kendi ligi");
+    }
+
+    private static TeamForm form(String team, int leagueId) {
+        return new TeamForm(team, null, null, null, null, null, null, null, null, List.of(leagueMatch(leagueId)), null, null, null, null, null, null, null);
     }
 
     private static TeamRecentMatch leagueMatch(int leagueId) {

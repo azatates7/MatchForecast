@@ -4,7 +4,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * Tahmin sürümü (ForecastResult.Version): isabet raporu sürüme göre ayrılır (AccuracyReportResponse.Versions), bir değişikliğin etkisi eski kayıtlarla karşılaştırılır.
  * - "v2": seçim kuralları ve rapor ölçümleri (Aralık 2026); önceki kayıtlar sürümsüzdür ("legacy").
  * - "v3": gol beklentisi maç maç sezon verisinden (son maç ağırlığı, xG, Elo, eksik oyuncu payı), korner / kart ortalaması, maç sonunda küçük piyasa ağırlığı (Aralık 2026).
- * - "v4": tarafsız saha, seyircisiz maç, aradaki maçlar, derbi kartları, resmi 11'in gücü, kaleci / savunma eksikleri ve alt liglerin güç farkı (Aralık 2026).
+ * - "v4": tarafsız saha, seyircisiz maç, aradaki maçlar, derbi kartları, resmi 11'in gücü, kaleci / savunma eksikleri alt liglerin güç farkı ve kupada aynı ligden takımların lig hesabı (Aralık 2026).
  * - "+cal": seçilen tahminlerin olasılığı geçmiş isabete göre düzeltildi (ForecastCalibration; tabloda düzeltme varsa).
  * - "+base": gol beklentisi veriden hesaplanan değere bağlandı (GoalBaseline; veri varsa).
  * Prompt ya da model mantığı belirgin değişirse taban sürüm (Base) artırılır.

@@ -200,6 +200,16 @@ public static class RecentForm
             .GroupBy(m => m.VenueCity!, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
 
+    /// <summary>
+    /// Takımın kendi liginde oynadığı son maç; ligi ve sezonu bundan anlaşılır (kupa ve Avrupa maçında).
+    /// </summary>
+    /// <param name="matches">Takımın oynanmış maçları.</param>
+    /// <param name="kickoff">Yalnızca bu andan önceki maçlar sayılır.</param>
+    /// <returns>Son lig maçı (lig numarası ve sezonu dolu); yoksa null.</returns>
+    public static TeamRecentMatch? LastLeagueMatch(IReadOnlyList<TeamRecentMatch> matches, DateTimeOffset kickoff) =>
+        matches.Where(m => m is { IsLeague: true, LeagueId: not null, Season: not null } && m.Kickoff < kickoff)
+            .OrderByDescending(m => m.Kickoff).FirstOrDefault();
+
     // İki ayaklı eşleşmede ilk maç en fazla bu kadar önce oynanmış sayılır (eleme turları genelde 1-3 hafta arayla).
     private static readonly TimeSpan FirstLegWindow = TimeSpan.FromDays(60);
 

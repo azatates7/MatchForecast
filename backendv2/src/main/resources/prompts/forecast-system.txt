@@ -44,6 +44,9 @@ Kurallar:
 - penalties için ayrıca ceza sahasına çok giren, çok top taşıyan hücum takımlarını ve VAR'ın kullanıldığı ligleri
   hesaba kat; bu bilgiler yoksa lig ortalamasından fazla sapma.
   Hakem satırı yoksa hakem hakkında hiçbir varsayım yapma ve hakemden söz etme.
+- Kullanıcı mesajında "Takımların kendi ligi" satırı varsa bir takımın hangi ligde oynadığını yalnızca oradan al; genel bilgin eski
+  olabilir (yükselen ya da düşen takımlar). "Aynı ligdeler" yazıyorsa hiçbirini alt lig takımı sayma, aralarındaki farkı lig
+  farkıyla açıklama ve summary'de ya da reasoning'de böyle bir ifade kullanma.
 - Kullanıcı mesajında form satırları varsa bunlar bu sezonun güncel verisidir; gol beklentisinde kendi genel
   bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol ortalamalarını rakibin
   yediği gol ile birlikte değerlendir. Son 5 maç ve lig sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme.

@@ -7,7 +7,9 @@ namespace MatchForecast.Api.Services.Forecast;
 /*
  * SeasonRatings için ligin maçlarını ve istatistiklerini API-Football'dan yükler.
  * - Lig maçı: ligin bu ve önceki sezonu. Maç istatistikleri 20'şerli isteklerle bir kez alınıp saklanır (lig başına ilk seferde en çok ~40 istek, sonra günde 1-2).
- * - Kupa / Avrupa maçı: iki takımın kendi ligi, son lig maçından (TeamRecentMatch.LeagueId) bulunur; istatistik istenmez.
+ * - Kupa / Avrupa maçı: iki takımın kendi ligi, son lig maçından (RecentForm.LastLeagueMatch) bulunur; istatistik istenmez.
+ * - Kupada aynı üst ligden iki takım: ligin xG'si varsa lig maçındaki hesap (gol, xG, Elo) kullanılır, yoksa yine yalnızca Elo.
+ *   Geçmiş kupa maçlarında kazanç yalnızca xG'si olan liglerde görüldü (docs/forecast-model.md).
  */
 public static class SeasonRatingsLoader
 {
@@ -31,28 +33,45 @@ public static class SeasonRatingsLoader
             return null;
 
         if (match.Country != International && ApiFootballOddsProvider.IsLeagueRound(match.Round) != false)
-        {
-            var (current, previous) = await SeasonsAsync(odds, league, season, cancellationToken);
-            var stats = new Dictionary<int, FixtureStats>();
-            foreach (var (year, fixtures) in new[] { (season - 1, previous), (season, current) })
-                foreach (var s in fixtures.Count == 0 ? [] : await odds.GetSeasonStatsAsync(league, year, fixtures, cancellationToken) ?? [])
-                    stats[s.FixtureId] = s;
+            return await LeagueBaselineAsync(odds, match, league, season, opt, cancellationToken);
 
-            return SeasonRatings.ForLeague(match, current, previous, stats, opt);
-        }
+        var homeLast = RecentForm.LastLeagueMatch(homeRecent, match.Kickoff);
+        var awayLast = RecentForm.LastLeagueMatch(awayRecent, match.Kickoff);
+        if (SharedTopLeague(match, homeLast, awayLast) is { } shared
+            && await LeagueBaselineAsync(odds, match, shared, season, opt, cancellationToken) is { UsesXg: true } sameLeague)
 
-        var home = await RatingAsync(odds, match.HomeTeamId, homeRecent, match.Kickoff, cancellationToken);
-        var away = await RatingAsync(odds, match.AwayTeamId, awayRecent, match.Kickoff, cancellationToken);
+            // Korner, kart ve ilk yarı yalnızca lig maçlarında ölçüldü, kupada kullanılmaz.
+            return sameLeague with { FirstHalf = null, Corners = null, YellowCards = null };
+
+        var home = await RatingAsync(odds, match.HomeTeamId, homeLast, match.Kickoff, cancellationToken);
+        var away = await RatingAsync(odds, match.AwayTeamId, awayLast, match.Kickoff, cancellationToken);
 
         return home is { } h && away is { } a ? SeasonRatings.ForCup(h, a) : null;
     }
 
-    // Takımın kendi ligindeki Elo'su + lig farkı; ligi bilinmiyorsa null.
-    private static async Task<double?> RatingAsync(IOddsProvider odds, int? teamId, IReadOnlyList<TeamRecentMatch> recent, DateTimeOffset kickoff,
+    // İki takım bu sezon aynı üst ligdeyse ligin numarası. Alt liglerde xG olmadığı için istatistikleri boşuna istenmez.
+    private static int? SharedTopLeague(MatchSummary match, TeamRecentMatch? home, TeamRecentMatch? away) =>
+        home?.LeagueId is { } league && league == away?.LeagueId && home.Season == match.Season && away.Season == match.Season && LeagueStrength.IsTop(league)
+            ? league
+            : null;
+
+    // Ligin bu ve önceki sezon maçlarından beklenti (SeasonRatings.ForLeague).
+    private static async Task<GoalBaseline?> LeagueBaselineAsync(IOddsProvider odds, MatchSummary match, int league, int season, ForecastOptions opt,
         CancellationToken cancellationToken)
     {
-        var last = recent.Where(m => m.IsLeague == true && m.LeagueId is not null && m.Season is not null && m.Kickoff < kickoff)
-            .OrderByDescending(m => m.Kickoff).FirstOrDefault();
+        var (current, previous) = await SeasonsAsync(odds, league, season, cancellationToken);
+        var stats = new Dictionary<int, FixtureStats>();
+        foreach (var (year, fixtures) in new[] { (season - 1, previous), (season, current) })
+            foreach (var s in fixtures.Count == 0 ? [] : await odds.GetSeasonStatsAsync(league, year, fixtures, cancellationToken) ?? [])
+                stats[s.FixtureId] = s;
+
+        return SeasonRatings.ForLeague(match, current, previous, stats, opt);
+    }
+
+    // Takımın kendi ligindeki Elo'su + lig farkı; ligi bilinmiyorsa null.
+    private static async Task<double?> RatingAsync(IOddsProvider odds, int? teamId, TeamRecentMatch? last, DateTimeOffset kickoff,
+        CancellationToken cancellationToken)
+    {
         if (teamId is not { } id || last is null || LeagueStrength.Offset(last.LeagueId!.Value) is not { } offset)
             return null;
 

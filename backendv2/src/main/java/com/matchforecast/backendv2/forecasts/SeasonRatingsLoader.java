@@ -1,7 +1,6 @@
 package com.matchforecast.backendv2.forecasts;
 
 import java.time.OffsetDateTime;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +12,7 @@ import com.matchforecast.backendv2.forecasts.engine.SeasonRatings;
 import com.matchforecast.backendv2.matches.FixtureStats;
 import com.matchforecast.backendv2.matches.MatchDataParsers;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
@@ -21,6 +21,7 @@ import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
  * SeasonRatings için ligin maçlarını ve istatistiklerini API-Football'dan yükler; v1'deki SeasonRatingsLoader ile aynı kurallar.
  * - Lig maçı: ligin bu ve önceki sezonu. Maç istatistikleri 20'şerli isteklerle bir kez alınıp saklanır (lig başına ilk seferde en çok ~40 istek, sonra günde 1-2).
  * - Kupa / Avrupa maçı: iki takımın kendi ligi, son lig maçından bulunur; istatistik istenmez.
+ * - Kupada aynı üst ligden iki takım: ligin xG'si varsa lig maçındaki hesap (gol, xG, Elo) kullanılır, yoksa yine yalnızca Elo.
  */
 public final class SeasonRatingsLoader {
 
@@ -47,19 +48,41 @@ public final class SeasonRatingsLoader {
         }
 
         if (!INTERNATIONAL.equals(match.country()) && !Boolean.FALSE.equals(MatchDataParsers.isLeagueRound(match.round()))) {
-            List<RefereeFixture> current = data.seasonFixtures(match.leagueId(), match.season());
-            List<RefereeFixture> previous = data.seasonFixtures(match.leagueId(), match.season() - 1);
-            Map<Integer, FixtureStats> stats = new HashMap<>();
-            addStats(stats, data, match.leagueId(), match.season() - 1, previous);
-            addStats(stats, data, match.leagueId(), match.season(), current);
-
-            return SeasonRatings.forLeague(match, current, previous, stats, options);
+            return leagueBaseline(data, match, match.leagueId(), options);
         }
 
-        Double home = rating(data, match.homeTeamId(), homeRecent, match.kickoff());
-        Double away = rating(data, match.awayTeamId(), awayRecent, match.kickoff());
+        TeamRecentMatch homeLast = RecentForms.lastLeagueMatch(homeRecent, match.kickoff());
+        TeamRecentMatch awayLast = RecentForms.lastLeagueMatch(awayRecent, match.kickoff());
+        if (sameTopLeague(match, homeLast, awayLast)) {
+            GoalBaseline sameLeague = leagueBaseline(data, match, homeLast.leagueId(), options);
+            if (sameLeague != null && sameLeague.usesXg()) {
+                // Korner, kart ve ilk yarı yalnızca lig maçlarında ölçüldü, kupada kullanılmaz.
+                return new GoalBaseline(sameLeague.home(), sameLeague.away(), sameLeague.leagueHome(), sameLeague.leagueAway(), sameLeague.leagueMatches(),
+                    sameLeague.source(), sameLeague.homeElo(), sameLeague.awayElo(), true, null, null, null, false);
+            }
+        }
+
+        Double home = rating(data, match.homeTeamId(), homeLast, match.kickoff());
+        Double away = rating(data, match.awayTeamId(), awayLast, match.kickoff());
 
         return home == null || away == null ? null : SeasonRatings.forCup(home, away);
+    }
+
+    // İki takım bu sezon aynı üst ligde mi ? Alt liglerde xG olmadığı için istatistikleri boşuna istenmez.
+    private static boolean sameTopLeague(MatchSummary match, TeamRecentMatch home, TeamRecentMatch away) {
+        return home != null && away != null && home.leagueId().equals(away.leagueId()) && home.season().equals(match.season())
+            && away.season().equals(match.season()) && LeagueStrength.isTop(home.leagueId());
+    }
+
+    // Ligin bu ve önceki sezon maçlarından beklenti (SeasonRatings.forLeague).
+    private static GoalBaseline leagueBaseline(MatchDataProvider data, MatchSummary match, int league, ForecastProperties options) {
+        List<RefereeFixture> current = data.seasonFixtures(league, match.season());
+        List<RefereeFixture> previous = data.seasonFixtures(league, match.season() - 1);
+        Map<Integer, FixtureStats> stats = new HashMap<>();
+        addStats(stats, data, league, match.season() - 1, previous);
+        addStats(stats, data, league, match.season(), current);
+
+        return SeasonRatings.forLeague(match, current, previous, stats, options);
     }
 
     private static void addStats(Map<Integer, FixtureStats> stats, MatchDataProvider data, int league, int season, List<RefereeFixture> fixtures) {
@@ -69,11 +92,7 @@ public final class SeasonRatingsLoader {
     }
 
     // Takımın kendi ligindeki Elo'su + lig farkı; ligi bilinmiyorsa null.
-    private static Double rating(MatchDataProvider data, Integer teamId, List<TeamRecentMatch> recent, OffsetDateTime kickoff) {
-        TeamRecentMatch last = recent.stream()
-            .filter(m -> Boolean.TRUE.equals(m.isLeague()) && m.leagueId() != null && m.season() != null && m.kickoff().isBefore(kickoff))
-            .max(Comparator.comparing(TeamRecentMatch::kickoff))
-            .orElse(null);
+    private static Double rating(MatchDataProvider data, Integer teamId, TeamRecentMatch last, OffsetDateTime kickoff) {
         Double offset = teamId == null || last == null ? null : LeagueStrength.offset(last.leagueId());
         if (offset == null) {
             return null;

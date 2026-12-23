@@ -89,6 +89,20 @@ public final class RecentForms {
     }
 
     /**
+     * Takımın kendi liginde oynadığı son maç; ligi ve sezonu bundan anlaşılır (kupa ve Avrupa maçında).
+     *
+     * @param matches Takımın oynanmış maçları
+     * @param kickoff Yalnızca bu andan önceki maçlar sayılır
+     * @return Son lig maçı (lig numarası ve sezonu dolu); yoksa null
+     */
+    public static TeamRecentMatch lastLeagueMatch(List<TeamRecentMatch> matches, OffsetDateTime kickoff) {
+        return matches.stream()
+            .filter(m -> Boolean.TRUE.equals(m.isLeague()) && m.leagueId() != null && m.season() != null && m.kickoff().isBefore(kickoff))
+            .max(Comparator.comparing(TeamRecentMatch::kickoff))
+            .orElse(null);
+    }
+
+    /**
      * @param all Takımın maçları
      * @return İç saha maçlarında en sık görülen şehir (büyük-küçük harf duyarsız; eşitlikte ilk görülen); yoksa null
      */

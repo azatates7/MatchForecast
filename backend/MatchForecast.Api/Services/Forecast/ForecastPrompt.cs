@@ -57,6 +57,9 @@ public static class ForecastPrompt
         - penalties için ayrıca ceza sahasına çok giren, çok top taşıyan hücum takımlarını ve VAR'ın kullanıldığı ligleri
           hesaba kat; bu bilgiler yoksa lig ortalamasından fazla sapma.
           Hakem satırı yoksa hakem hakkında hiçbir varsayım yapma ve hakemden söz etme.
+        - Kullanıcı mesajında "Takımların kendi ligi" satırı varsa bir takımın hangi ligde oynadığını yalnızca oradan al; genel bilgin eski
+          olabilir (yükselen ya da düşen takımlar). "Aynı ligdeler" yazıyorsa hiçbirini alt lig takımı sayma, aralarındaki farkı lig
+          farkıyla açıklama ve summary'de ya da reasoning'de böyle bir ifade kullanma.
         - Kullanıcı mesajında form satırları varsa bunlar bu sezonun güncel verisidir; gol beklentisinde kendi genel
           bilginden ÖNCE bunları kullan. Ev sahibinin iç saha ve deplasman takımının deplasman gol ortalamalarını rakibin
           yediği gol ile birlikte değerlendir. Son 5 maç ve lig sırası kısa vadeli eğilimi gösterir, aşırı ağırlık verme.
@@ -136,6 +139,7 @@ public static class ForecastPrompt
         sb.AppendLine($"Lig: {match.League} ({match.Country})");
         sb.AppendLine($"Başlama: {match.Kickoff.ToString("dd MMMM yyyy HH:mm", tr)}");
         AppendVenueAndWeather(sb, match, weather);
+        AppendOwnLeagues(sb, match, absences?.Form);
         sb.AppendLine();
         AppendForm(sb, match, absences?.Form);
         AppendGoalBaseline(sb, match, goalBaseline, maxDeviation, statsDeviation);
@@ -223,6 +227,22 @@ public static class ForecastPrompt
 
         if (others.Count > 0)
             sb.AppendLine($"Veriye dayalı diğer beklentiler (iki takımın toplamı): {string.Join(", ", others)}. En fazla %{Percent(statsDeviation)} sapabilir.");
+    }
+
+    /*
+     * Kupa ve Avrupa maçında takımların bu sezonki ligi, son lig maçlarından. Modelin eski bilgisiyle lige yeni çıkan takımı alt ligde sanmasını önler.
+     * Lig maçında ya da takımın bu sezon lig maçı bilinmiyorsa yazılmaz. Ör:
+     * "Takımların kendi ligi (bu sezon): Göztepe Süper Lig; Çorum FK Süper Lig. Aynı ligdeler."
+     */
+    private static void AppendOwnLeagues(StringBuilder sb, MatchSummary match, IReadOnlyList<TeamForm>? form)
+    {
+        var leagues = (form ?? []).Select(f => (f.Team, Last: RecentForm.LastLeagueMatch(f.Recent ?? [], match.Kickoff)))
+            .Where(x => x.Last is { } last && last.Season == match.Season && last.Competition.Length > 0).ToList();
+        if (leagues.Count == 0 || leagues.Any(x => x.Last!.LeagueId == match.LeagueId))
+            return;
+
+        var same = leagues.Count == 2 && leagues[0].Last!.LeagueId == leagues[1].Last!.LeagueId;
+        sb.AppendLine($"Takımların kendi ligi (bu sezon): {string.Join("; ", leagues.Select(x => $"{x.Team} {x.Last!.Competition}"))}.{(same ? " Aynı ligdeler." : "")}");
     }
 
     /*

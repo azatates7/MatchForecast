@@ -272,6 +272,9 @@ Ligin bu ve önceki sezon bitmiş maçlarından hesaplanır (`Forecast:SeasonRat
 - **xG:** her maçta golün yerine %40 gol + %60 xG (`GoalBaselineXgWeight`).
 - **Rakip gücü:** aynı maçlardan Elo; beklentinin %30'u Elo'dan (`GoalBaselineEloWeight`).
 - **Kupa ve Avrupa:** takımların kendi ligindeki Elo'su + lig farkı (`LeagueStrength`: 27 üst lig, 22 alt lig; Türkiye'de 1., 2. ve 3. Lig dahil). Lig listede yoksa hesaplanmaz.
+- **Kupada aynı üst ligden iki takım:** ligin xG'si varsa lig maçındaki hesap (gol, xG, Elo) kullanılır; sapma payı da ligdeki gibi %20'dir. xG yoksa ya da alt ligse yine
+  yalnızca Elo. Korner, kart ve ilk yarı kupada kullanılmaz.
+- **Takımların ligi:** kupa ve Avrupa maçında prompt'a her takımın bu sezonki ligi yazılır ("Aynı ligdeler" notuyla); model eski bilgisiyle yeni çıkan takımı alt ligde sanmasın.
 - **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir.
 - **Eksik oyuncu (`AbsenceImpact`):** kesin eksiklerin gol + asist payının `AbsenceWeight` (0,2) kadarı takımın beklentisinden düşer.
 - **Ek bilgiler (`MatchNotes`):** yeni teknik direktör (45 gün), 14 günde 4+ maç, 300 km üstü yol, penaltıcı. Yalnızca prompt'a girer; etkileri geçmiş maçlarda güvenle ölçülemedi.
@@ -312,6 +315,8 @@ Ek API-Football isteği: aradaki maçlar için maç başına 1 (24 saat önbelle
 | Bilgi | Örnek | Sonuç |
 |---|---|---|
 | Alt ligler | 531 ulusal kupa maçı | Üst lig - 2. lig maçında sapma 1,508 => 1,389; daha alt liglerde 1,745 => 1,460 |
+| Kupada aynı lig, xG var | 86 maç (İngiltere, Almanya, Türkiye) | Gol sapması 1,650 => 1,592 (kazanç 0,058 ± 0,024), 1/X/2 sapması 0,976 => 0,958 (0,018 ± 0,014) |
+| Kupada aynı lig, xG yok | 165 maç | Kazanç yok (gol sapması 0,020 kötü); bu yüzden Elo hesabı kaldı |
 | Aradaki maçlar | 1.935 lig maçı | Sapma 0,9951 => 0,9941 (2025-26), 0,9657 => 0,9624 (2026-27) |
 | Derbi | 67 maç | Sarı kart beklenenin 1,33 ± 0,08 katı, gol 1,00 katı |
 | Resmi 11 | 4.058 takım maçı | Payı %10'dan fazla yüksek 11 beklenenin 1,10 ± 0,04 katı gol attı; iki sezonda da küçük kazanç |
@@ -321,6 +326,7 @@ Ek API-Football isteği: aradaki maçlar için maç başına 1 (24 saat önbelle
 | Penaltı serisi | 229 seri | Ev sahibi 115, deplasman 114 |
 
 - Alt lig farkları ölçüldükleri maçlardan çıkarıldı; ayrı bir sezonla doğrulanmadı. Yeni sezonun kupa maçlarıyla yeniden bakılmalı.
+- xG koşulu, ligler ayrı ayrı incelendikten sonra konuldu ve örnek küçük (Türkiye 24 maç); isabet raporundan izlenmeli.
 - Resmi 11 ve eksik oyuncu ölçümünde oyuncunun sezon sonu istatistiği değil, o maça kadarki maçları kullanıldı.
 
 ## Canlı puan durumu ve İY piyasa harmanı

@@ -34,6 +34,13 @@ public static class LeagueStrength
     };
 
     /// <summary>
+    /// Lig, listedeki üst liglerden biri mi ?
+    /// </summary>
+    /// <param name="leagueId">API-Football lig numarası.</param>
+    /// <returns>Üst ligse true.</returns>
+    public static bool IsTop(int leagueId) => TopLeagues.ContainsKey(leagueId);
+
+    /// <summary>
     /// Ligin Elo farkı.
     /// </summary>
     /// <param name="leagueId">API-Football lig numarası.</param>

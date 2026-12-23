@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
@@ -102,6 +103,7 @@ public final class ForecastPrompt {
         }
 
         appendWeather(sb, context.weather());
+        appendOwnLeagues(sb, match, forms);
         line(sb, "");
         appendForm(sb, match, forms);
         appendGoalBaseline(sb, match, context.goalBaseline(), context.maxDeviation(), context.statsDeviation());
@@ -192,6 +194,29 @@ public final class ForecastPrompt {
 
     private static long percent(double ratio) {
         return (long) Math.rint(Math.max(0, Math.min(1, ratio)) * 100);
+    }
+
+    /*
+     * Kupa ve Avrupa maçında takımların bu sezonki ligi, son lig maçlarından. Modelin eski bilgisiyle lige yeni çıkan takımı alt ligde sanmasını önler.
+     * Lig maçında ya da takımın bu sezon lig maçı bilinmiyorsa yazılmaz. Ör:
+     * "Takımların kendi ligi (bu sezon): Göztepe Süper Lig; Çorum FK Süper Lig. Aynı ligdeler."
+     */
+    private static void appendOwnLeagues(StringBuilder sb, MatchSummary match, List<TeamForm> forms) {
+        List<String> names = new ArrayList<>();
+        List<Integer> leagues = new ArrayList<>();
+        for (TeamForm form : forms) {
+            TeamRecentMatch last = form.recent() == null ? null : RecentForms.lastLeagueMatch(form.recent(), match.kickoff());
+            if (last != null && last.season().equals(match.season()) && last.competition() != null && !last.competition().isEmpty()) {
+                names.add(form.team() + " " + last.competition());
+                leagues.add(last.leagueId());
+            }
+        }
+        if (names.isEmpty() || leagues.contains(match.leagueId())) {
+            return;
+        }
+
+        boolean same = leagues.size() == 2 && leagues.get(0).equals(leagues.get(1));
+        line(sb, "Takımların kendi ligi (bu sezon): " + String.join("; ", names) + "." + (same ? " Aynı ligdeler." : ""));
     }
 
     /*

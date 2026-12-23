@@ -38,6 +38,14 @@ public final class LeagueStrength {
 
     /**
      * @param leagueId API-Football lig numarası
+     * @return Listedeki üst liglerden biriyse true
+     */
+    public static boolean isTop(int leagueId) {
+        return TOP_LEAGUES.containsKey(leagueId);
+    }
+
+    /**
+     * @param leagueId API-Football lig numarası
      * @return Premier League'e göre Elo farkı; lig bilinmiyorsa null (kupa beklentisi hesaplanmaz)
      */
     public static Double offset(int leagueId) {
