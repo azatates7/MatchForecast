@@ -11,7 +11,7 @@ interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; er
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
  * - match: açık maçın adı üstte yalnızca okunur ("Sporting CP – Estoril"). Soruda başka bir takım yazılırsa backend o takımın maçına bakar.
- * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, "Yeni sohbet" ile ya da sayfa yenilenince silinir. Esc ile kapanır.
+ * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez. "Yeni sohbet" ile, başka bir maç açılınca ya da sayfa yenilenince silinir. Esc ile kapanır.
  * React karşılığı: frontend/src/components/AskPanel.tsx
  */
 @Component({
@@ -91,6 +91,8 @@ export class AskPanel {
   protected readonly matchHash = matchHash;
   // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
   private chat = 0;
+  // Sohbetin ait olduğu maç: en son açılan. Maç kapatılıp aynısı yeniden açılırsa sohbet kalır.
+  private chatMatch: number | null = null;
 
   protected readonly matchName = computed(() => {
     const m = this.match();
@@ -107,6 +109,14 @@ export class AskPanel {
     : [this.i18n.t('ask.suggest.match'), this.i18n.t('ask.suggest.missing')]);
 
   constructor() {
+    effect(() => {
+      const matchId = this.matchId();
+      if (matchId === null || matchId === this.chatMatch)
+        return;
+
+      this.chatMatch = matchId;
+      this.reset();
+    });
     // Pencere açılınca yazı alanına odaklanılır.
     effect(() => this.field()?.nativeElement.focus());
     // Yeni mesajda en alta kaydırılır (mesaj çizildikten sonra).
@@ -132,11 +142,15 @@ export class AskPanel {
     });
   }
 
-  protected startNew() {
+  private reset() {
     this.chat += 1;
     this.messages.set([]);
     this.question.set('');
     this.busy.set(false);
+  }
+
+  protected startNew() {
+    this.reset();
     this.field()?.nativeElement.focus();
   }
 

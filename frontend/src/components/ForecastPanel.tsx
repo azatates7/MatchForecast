@@ -7,7 +7,7 @@ import { countdownText, countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  expectedGoals, kickoffDay, matchLineups, periodSummaries, pitchRows, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
+  expectedGoals, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
@@ -658,10 +658,11 @@ function HeadOutcomes({ f }: { f: ForecastResult }) {
 
 function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean }) {
   const { t } = useI18n()
-  // Telefonda tek takımın 11'i (sekme, sola / sağa kaydırma); genişte iki takım yan yana.
+  const shared = sharedPitch(lineups)
+  // Tek saha kurulamazsa takım başına kart: telefonda tek takımın 11'i (sekme, sola / sağa kaydırma), genişte iki takım yan yana.
   const [active, setActive] = useState(0)
   const swipe = useSwipe<HTMLElement>(dir => {
-    const next = matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(active, lineups.length, dir) : null
+    const next = !shared && matchMedia(TEAM_TABS_QUERY).matches ? swipeTeam(active, lineups.length, dir) : null
     if (next !== null)
       setActive(next)
 
@@ -687,7 +688,85 @@ function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean
     <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
       {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
-      <TeamTabs teams={lineups.map(l => ({ name: l.team, badge: l.formation }))} active={active} onChange={setActive} label={t('absences.teamTabs')} />
+      {shared ? <SharedPitch sides={shared} /> : <LineupCards lineups={lineups} active={active} onChange={setActive} />}
+    </section>
+  )
+}
+
+/*
+ * İki takım tek sahada: ev sahibi solda (dar kartta üstte), deplasman karşısında; altında iki takımın yedekleri.
+ * Dairede forma numarası (yoksa baş harfler), altında soyadı; tıklanınca oyuncunun Transfermarkt sayfası. Angular karşılığı: forecast-panel.html (shared-lineups).
+ */
+function SharedPitch({ sides }: { sides: SharedSide[] }) {
+  const { t, locale } = useI18n()
+  const side = (i: number) => (i === 1 ? ' is-away' : '')
+
+  return (
+    <div className="shared-lineups">
+      <div className="shared-heads">
+        {sides.map(({ view }, i) => (
+          <div key={view.team} className={`shared-head${side(i)}`}>
+            <h4>{view.team}</h4>
+            <span className="lineup-formation">{view.formation}</span>
+            <span className={`absence-tag ${view.kind === 'Official' ? 'lineup-official' : 'absence-doubtful'}`}>
+              {t(view.kind === 'Official' ? 'lineups.official' : 'lineups.probable')}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="shared-pitch">
+        {sides.map(({ view, rows }, i) => (
+          <div key={view.team} className={`shared-side${side(i)}`}>
+            {rows.map((row, k) => (
+              <div key={k} className="shared-row">
+                {row.map(p => (
+                  <a key={p.name} className="shared-player" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
+                    title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name} aria-label={t('links.transfermarkt', { name: p.name })}>
+                    <span className="shared-number">{p.number ?? p.initials}</span>
+                    <span className="shared-name">{lastName(p.name)}</span>
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {sides.some(({ view }) => view.substitutes.length > 0) && (
+        <div className="shared-bench">
+          <h4 className="lineup-bench-title">{t(sides.some(({ view }) => view.kind === 'Official') ? 'lineups.bench' : 'lineups.probableBench')}</h4>
+          {sides.map(({ view }, i) => <BenchList key={view.team} view={view} className={side(i)} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Yedekler: numara, ad ve mevki.
+function BenchList({ view, className = '' }: { view: LineupView; className?: string }) {
+  const { t } = useI18n()
+
+  return (
+    <ul className={`lineup-bench-list${className}`} aria-label={view.team}>
+      {view.substitutes.map(p => (
+        <li key={p.name}>
+          <span className="lineup-number">{p.number ?? ''}</span>
+          <span title={p.name}>{p.name}</span>
+          {p.position && (
+            <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Takım başına kart: takımlardan birinin 11'i yoksa ya da dizilişi bilinmiyorsa.
+function LineupCards({ lineups, active, onChange }: { lineups: LineupView[]; active: number; onChange: (team: number) => void }) {
+  const { t } = useI18n()
+
+  return (
+    <>
+      <TeamTabs teams={lineups.map(l => ({ name: l.team, badge: l.formation }))} active={active} onChange={onChange} label={t('absences.teamTabs')} />
       <div className="absences-grid">
         {lineups.map((l, i) => (
           <div key={l.team} className={`absences-team${i === active ? '' : ' is-inactive'}`}>
@@ -736,23 +815,13 @@ function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean
               // Resmi maç kadrosunun yedekleri (kadroda 11 + yedek olmayan oyuncu oynamaz); muhtemel 11'de son maçlardan muhtemel yedekler.
               <div className="lineup-bench">
                 <h4 className="lineup-bench-title">{t(l.kind === 'Official' ? 'lineups.bench' : 'lineups.probableBench')}</h4>
-                <ul className="lineup-bench-list">
-                  {l.substitutes.map(p => (
-                    <li key={p.name}>
-                      <span className="lineup-number">{p.number ?? ''}</span>
-                      <span>{p.name}</span>
-                      {p.position && (
-                        <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <BenchList view={l} />
               </div>
             )}
           </div>
         ))}
       </div>
-    </section>
+    </>
   )
 }
 
@@ -1295,6 +1364,12 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
 
+          {/* Tahminler ayrıntılardan önce: olasılıklar, piyasa karşılaştırması ve en olası tahminler. */}
+          <Outcomes f={shown} />
+          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
+
+          <Picks key={`picks-${shown.match.id}`} f={shown} />
+
           {/* Maç ayrıntıları (bağlam, son maçlar, hakem, eksikler, kadrolar) her zaman açık; katlanır başlık yok. */}
           <div className="forecast-details">
             {shown.absences && <MatchContext match={shown.match} report={shown.absences} />}
@@ -1304,12 +1379,6 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
             <Lineups lineups={matchLineups(shown)} started={Date.parse(match.kickoff) <= (now ?? Date.now())} />
             {standings}
           </div>
-
-
-          <Outcomes f={shown} />
-          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
-
-          <Picks key={`picks-${shown.match.id}`} f={shown} />
 
           <StatsTable stats={shown.stats} />
 

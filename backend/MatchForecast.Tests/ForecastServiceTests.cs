@@ -184,7 +184,7 @@ public class ForecastServiceTests
 
         Assert.Contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", Assert.Single(prompts));
         Assert.True(result.Stats.Single(s => s.Metric == StatMetric.HomeGoals).Expected > 1.6m);
-        Assert.Equal("v4+base", result.Version);
+        Assert.Equal("v5+base", result.Version);
     }
 
     // Tarafsız sahadaki kupa finali: ortam prompt'a yazılır, turu geçme olasılığı eklenir.

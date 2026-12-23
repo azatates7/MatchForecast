@@ -8,11 +8,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.matches.FixtureStats;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
 
 /**
@@ -21,6 +23,7 @@ import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
  * - XG: maçın golü yerine (1 - goalBaselineXgWeight) × gol + goalBaselineXgWeight × xG sayılır; xG'si olmayan maçta yalnızca gol.
  * - Hücum / savunma oranı: takımın attığı (yediği), o sahadaki lig ortalamasına bölünür; az maçta 1'e çekilir (goalBaselineShrinkMatches).
  * - Rakip gücü: aynı maçlardan Elo hesaplanır; beklenti, Elo'dan çıkan beklentiyle goalBaselineEloWeight oranında (geometrik) karıştırılır.
+ * - Hakem: sarı kart beklentisi, hakemin aynı ligde yönettiği maçların ortalamasıyla da çarpılır (takımlarla aynı yumuşatma, statsShrinkMatches).
  * - Kupa ve Avrupa maçı: takımların kendi ligindeki Elo'su lig farkıyla (LeagueStrength) karşılaştırılır; korner ve kart hesaplanmaz.
  * Katsayıların ölçümü docs/forecast-model.md'de.
  */
@@ -45,7 +48,7 @@ public final class SeasonRatings {
     private SeasonRatings() {
     }
 
-    private record Played(int id, double weight, int home, int away, int homeGoals, int awayGoals, Integer firstHalf) {
+    private record Played(int id, double weight, int home, int away, int homeGoals, int awayGoals, Integer firstHalf, boolean sameReferee) {
 
         boolean has(int team) {
             return home == team || away == team;
@@ -80,7 +83,8 @@ public final class SeasonRatings {
         List<Played> played = before(Stream.concat(previous.stream(), current.stream()).toList(), match.kickoff()).stream()
             .map(f -> new Played(f.fixtureId(), Math.pow(0.5, Duration.between(f.kickoff(), match.kickoff()).toMillis() / MILLIS_PER_DAY / halfLife),
                 f.homeTeamId(), f.awayTeamId(), f.homeGoals(), f.awayGoals(),
-                f.firstHalfHome() == null || f.firstHalfAway() == null ? null : Integer.valueOf(f.firstHalfHome() + f.firstHalfAway())))
+                f.firstHalfHome() == null || f.firstHalfAway() == null ? null : Integer.valueOf(f.firstHalfHome() + f.firstHalfAway()),
+                match.referee() != null && f.referee() != null && RefereeRecords.sameReferee(match.referee(), f.referee())))
             .toList();
         if (played.size() < Math.max(1, options.goalBaselineMinLeagueMatches()) || played.stream().noneMatch(p -> p.has(homeId))
             || played.stream().noneMatch(p -> p.has(awayId))) {
@@ -104,14 +108,18 @@ public final class SeasonRatings {
         double eloWeight = clamp(options.goalBaselineEloWeight());
         boolean usesXg = xgWeight > 0 && played.stream().anyMatch(p -> hasXg(stats.get(p.id())));
 
+        Function<Played, Integer> yellow = p -> stats.get(p.id()) == null ? null : stats.get(p.id()).yellowCards();
+        boolean refereeKnown = played.stream().anyMatch(p -> p.sameReferee() && yellow.apply(p) != null);
+        Double yellowCards = total(played, homeId, awayId, yellow, options, refereeKnown);
+
         return new GoalBaseline(
             mix(leagueHome * home.attack() * away.defence(), leagueHome * factor, eloWeight),
             mix(leagueAway * away.attack() * home.defence(), leagueAway / factor, eloWeight),
             PoissonMath.round(leagueHome, 2), PoissonMath.round(leagueAway, 2), played.size(), GoalBaseline.SEASON,
             (int) Math.rint(homeElo), (int) Math.rint(awayElo), usesXg,
-            total(played, homeId, awayId, Played::firstHalf, options),
-            total(played, homeId, awayId, p -> stats.get(p.id()) == null ? null : stats.get(p.id()).corners(), options),
-            total(played, homeId, awayId, p -> stats.get(p.id()) == null ? null : stats.get(p.id()).yellowCards(), options), false);
+            total(played, homeId, awayId, Played::firstHalf, options, false),
+            total(played, homeId, awayId, p -> stats.get(p.id()) == null ? null : stats.get(p.id()).corners(), options, false),
+            yellowCards, false, refereeKnown && yellowCards != null ? List.of(GoalBaseline.REFEREE_INCLUDED) : List.of());
     }
 
     /**
@@ -209,7 +217,9 @@ public final class SeasonRatings {
     }
 
     // Maçtaki toplam (korner, sarı kart, ilk yarı golü): lig ortalaması × iki takımın maçlarındaki sapma. Takım etkisi zayıf olduğu için güçlü biçimde ortalamaya çekilir (statsShrinkMatches).
-    private static Double total(List<Played> played, int homeId, int awayId, Function<Played, Integer> value, ForecastProperties options) {
+    // Sarı kartta hakemin yönettiği maçların sapması da aynı yolla çarpılır (withReferee).
+    private static Double total(List<Played> played, int homeId, int awayId, Function<Played, Integer> value, ForecastProperties options,
+                                boolean withReferee) {
         List<Known> known = new ArrayList<>();
         for (Played match : played) {
             Integer number = value.apply(match);
@@ -229,11 +239,12 @@ public final class SeasonRatings {
 
         double shrink = Math.max(0, options.statsShrinkMatches());
 
-        return PoissonMath.round(average * ratio(homeId, known, average, shrink) * ratio(awayId, known, average, shrink), 2);
+        return PoissonMath.round(average * ratio(p -> p.has(homeId), known, average, shrink) * ratio(p -> p.has(awayId), known, average, shrink)
+            * (withReferee ? ratio(Played::sameReferee, known, average, shrink) : 1), 2);
     }
 
-    private static double ratio(int team, List<Known> known, double average, double shrink) {
-        List<Known> own = known.stream().filter(k -> k.match().has(team)).toList();
+    private static double ratio(Predicate<Played> counts, List<Known> known, double average, double shrink) {
+        List<Known> own = known.stream().filter(k -> counts.test(k.match())).toList();
         double weight = own.stream().mapToDouble(k -> k.match().weight()).sum();
         if (weight <= 0) {
             return 1;

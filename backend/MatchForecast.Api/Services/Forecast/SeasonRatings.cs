@@ -1,4 +1,5 @@
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Referees;
 using MatchForecast.Models.Response;
 
 namespace MatchForecast.Api.Services.Forecast;
@@ -9,6 +10,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - xG: maçın golü yerine (1 - GoalBaselineXgWeight) × gol + GoalBaselineXgWeight × xG sayılır; xG'si olmayan maçta yalnızca gol.
  * - Hücum / savunma oranı: takımın attığı (yediği), o sahadaki lig ortalamasına bölünür; az maçta 1'e çekilir (GoalBaselineShrinkMatches).
  * - Rakip gücü: aynı maçlardan Elo hesaplanır; beklenti, Elo'dan çıkan beklentiyle GoalBaselineEloWeight oranında (geometrik) karıştırılır.
+ * - Hakem: sarı kart beklentisi, hakemin aynı ligde yönettiği maçların ortalamasıyla da çarpılır (takımlarla aynı yumuşatma, StatsShrinkMatches).
  * - Kupa ve Avrupa maçı: takımların kendi ligindeki Elo'su lig farkıyla (LeagueStrength) karşılaştırılır; korner ve kart hesaplanmaz.
  * Katsayılar 5 ligin 2025-26 maçlarıyla seçildi, 2026-27 maçlarıyla doğrulandı (docs/forecast-model.md).
  */
@@ -29,7 +31,7 @@ public static class SeasonRatings
 
     private static readonly TimeSpan SameMatch = TimeSpan.FromMinutes(30);
 
-    private sealed record Played(int Id, double Weight, int Home, int Away, int HomeGoals, int AwayGoals, int? FirstHalf);
+    private sealed record Played(int Id, double Weight, int Home, int Away, int HomeGoals, int AwayGoals, int? FirstHalf, bool SameReferee);
 
     /// <summary>
     /// Lig maçı için beklentileri hesaplar.
@@ -49,7 +51,8 @@ public static class SeasonRatings
         var halfLife = Math.Max(1, opt.GoalBaselineHalfLifeDays);
         var played = Before(previous.Concat(current), match.Kickoff)
             .Select(f => new Played(f.FixtureId, Math.Pow(0.5, (match.Kickoff - f.Kickoff).TotalDays / halfLife), f.HomeTeamId!.Value, f.AwayTeamId!.Value,
-                f.HomeGoals!.Value, f.AwayGoals!.Value, f.FirstHalfHome + f.FirstHalfAway))
+                f.HomeGoals!.Value, f.AwayGoals!.Value, f.FirstHalfHome + f.FirstHalfAway,
+                match.Referee is { } referee && f.Referee is { } other && RefereeRecordBuilder.SameReferee(referee, other)))
             .ToList();
         bool Has(int id) => played.Any(p => p.Home == id || p.Away == id);
         if (played.Count < Math.Max(1, opt.GoalBaselineMinLeagueMatches) || !Has(homeId) || !Has(awayId))
@@ -91,6 +94,10 @@ public static class SeasonRatings
         var eloWeight = Math.Clamp(opt.GoalBaselineEloWeight, 0, 1);
         double Mix(double rate, double elo) => Math.Round(Math.Pow(Math.Max(rate, 0.1), 1 - eloWeight) * Math.Pow(elo, eloWeight), 2);
 
+        int? Yellow(Played p) => stats.GetValueOrDefault(p.Id)?.YellowCards;
+        var refereeKnown = played.Any(p => p.SameReferee && Yellow(p) is not null);
+        var yellowCards = Total(played, homeId, awayId, Yellow, opt, refereeKnown);
+
         return new GoalBaseline(
             Mix(leagueHome * homeRates.Attack * awayRates.Defence, leagueHome * factor),
             Mix(leagueAway * awayRates.Attack * homeRates.Defence, leagueAway / factor),
@@ -102,7 +109,8 @@ public static class SeasonRatings
             UsesXg = xgWeight > 0 && played.Any(p => stats.GetValueOrDefault(p.Id) is { HomeXg: not null, AwayXg: not null }),
             FirstHalf = Total(played, homeId, awayId, p => p.FirstHalf, opt),
             Corners = Total(played, homeId, awayId, p => stats.GetValueOrDefault(p.Id)?.Corners, opt),
-            YellowCards = Total(played, homeId, awayId, p => stats.GetValueOrDefault(p.Id)?.YellowCards, opt)
+            YellowCards = yellowCards,
+            Adjustments = refereeKnown && yellowCards is not null ? [GoalBaseline.RefereeIncluded] : []
         };
     }
 
@@ -169,7 +177,9 @@ public static class SeasonRatings
             .OrderBy(f => f.Kickoff);
 
     // Maçtaki toplam (korner, sarı kart, ilk yarı golü): lig ortalaması × iki takımın maçlarındaki sapma. Takım etkisi zayıf olduğu için güçlü biçimde ortalamaya çekilir (StatsShrinkMatches).
-    private static double? Total(IReadOnlyList<Played> played, int homeId, int awayId, Func<Played, int?> value, ForecastOptions opt)
+    // Sarı kartta hakemin yönettiği maçların sapması da aynı yolla çarpılır (withReferee).
+    private static double? Total(IReadOnlyList<Played> played, int homeId, int awayId, Func<Played, int?> value, ForecastOptions opt,
+        bool withReferee = false)
     {
         var known = played.Select(p => (Match: p, Value: value(p))).Where(x => x.Value is not null).Select(x => (x.Match, Value: (double)x.Value!.Value)).ToList();
         if (known.Count < Math.Max(1, opt.GoalBaselineMinLeagueMatches))
@@ -179,14 +189,15 @@ public static class SeasonRatings
         if (average <= 0)
             return null;
 
-        double Ratio(int team)
+        double Ratio(Func<Played, bool> counts)
         {
-            var own = known.Where(x => x.Match.Home == team || x.Match.Away == team).ToList();
+            var own = known.Where(x => counts(x.Match)).ToList();
             var weight = own.Sum(x => x.Match.Weight);
 
             return weight <= 0 ? 1 : 1 + (own.Sum(x => x.Match.Weight * x.Value) / weight / average - 1) * weight / (weight + Math.Max(0, opt.StatsShrinkMatches));
         }
 
-        return Math.Round(average * Ratio(homeId) * Ratio(awayId), 2);
+        return Math.Round(average * Ratio(p => p.Home == homeId || p.Away == homeId) * Ratio(p => p.Home == awayId || p.Away == awayId)
+            * (withReferee ? Ratio(p => p.SameReferee) : 1), 2);
     }
 }

@@ -38,6 +38,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param lineupWeight Resmi 11'in gol + asist payındaki farkın ne kadarı beklentiye yansır; 0 = kapalı
  * @param headToHeadWeight Aynı ligdeki son 5 karşılaşmanın ağırlığı; 0 = kapalı
  * @param derbyCardFactor Büyük rekabette sarı kart beklentisinin artışı; 0 = kapalı
+ * @param secondLegWeight İki maçlı UEFA eşleşmesinin rövanşında ilk maçta geride kalan takımın gol beklentisinin artışı; 0 = kapalı
  * @param recentXg Form satırında son maçların xG ortalaması açık mı
  * @param dixonColesRho Skor tablosu düzeltmesi (-0,2 ile 0 arası); 0 = bağımsız Poisson
  * @param cornersDispersion Korner için negatif binom parametresi; 0 = Poisson
@@ -61,6 +62,7 @@ public record ForecastProperties(int predictionCount, int minPickProbability, in
                                  double goalBaselineXgWeight, double goalBaselineEloWeight, double goalBaselineCupMaxDeviation,
                                  double statsShrinkMatches, double statsMaxDeviation, double absenceWeight, double keeperAbsenceWeight,
                                  double defenceAbsenceWeight, double lineupWeight, double headToHeadWeight, double derbyCardFactor,
+                                 double secondLegWeight,
                                  boolean recentXg, double dixonColesRho,
                                  double cornersDispersion, double yellowCardsDispersion,
                                  boolean marketComparison, double marketWeight, double resultMarketWeight, double maxTeamGoals,
@@ -73,10 +75,11 @@ public record ForecastProperties(int predictionCount, int minPickProbability, in
     public ForecastProperties {
         groupMinProbability = groupMinProbability == null ? Map.of() : Map.copyOf(groupMinProbability);
         if (DoubleStream.of(resultMarketWeight, goalBaselineXgWeight, goalBaselineEloWeight, goalBaselineCupMaxDeviation, statsMaxDeviation, absenceWeight,
-                keeperAbsenceWeight, defenceAbsenceWeight, lineupWeight, headToHeadWeight, derbyCardFactor)
+                keeperAbsenceWeight, defenceAbsenceWeight, lineupWeight, headToHeadWeight, derbyCardFactor, secondLegWeight)
             .anyMatch(value -> !(value >= 0 && value <= 1))) {
             throw new IllegalArgumentException("Forecast:ResultMarketWeight, GoalBaselineXgWeight, GoalBaselineEloWeight, GoalBaselineCupMaxDeviation, "
-                + "StatsMaxDeviation, AbsenceWeight, KeeperAbsenceWeight, DefenceAbsenceWeight, LineupWeight, HeadToHeadWeight ve DerbyCardFactor 0 ile 1 arasında olmalı.");
+                + "StatsMaxDeviation, AbsenceWeight, KeeperAbsenceWeight, DefenceAbsenceWeight, LineupWeight, HeadToHeadWeight, "
+                + "DerbyCardFactor ve SecondLegWeight 0 ile 1 arasında olmalı.");
         }
 
         if (!(goalBaselineHalfLifeDays > 0) || !(statsShrinkMatches >= 0)) {

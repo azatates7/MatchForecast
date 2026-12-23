@@ -73,7 +73,7 @@ class ForecastCalibrationTest {
 
     @Test
     void versionNamesTheAppliedSteps() {
-        assertThat(ForecastVersions.of(false, false)).isEqualTo("v4");
-        assertThat(ForecastVersions.of(true, true)).isEqualTo("v4+cal+base");
+        assertThat(ForecastVersions.of(false, false)).isEqualTo("v5");
+        assertThat(ForecastVersions.of(true, true)).isEqualTo("v5+cal+base");
     }
 }

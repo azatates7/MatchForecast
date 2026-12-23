@@ -37,7 +37,7 @@ import com.matchforecast.backendv2.models.common.match.VenueRecord;
  * @param corners Maçtaki toplam korner beklentisi; hesaplanamadıysa null
  * @param yellowCards Maçtaki toplam sarı kart beklentisi; hesaplanamadıysa null
  * @param absencesApplied Kesin eksiklerin ya da resmi 11'in payı hesaba katıldı mı (withAbsences)
- * @param adjustments Uygulanan diğer düzeltmeler (tarafsız saha, seyircisiz maç, aradaki maçlar, derbi); istemde beklentinin yanına yazılır
+ * @param adjustments Uygulanan diğer düzeltmeler (tarafsız saha, seyircisiz maç, aradaki maçlar, derbi, hakem, rövanş); istemde beklentinin yanına yazılır
  */
 public record GoalBaseline(double home, double away, double leagueHome, double leagueAway, int leagueMatches, String source, Integer homeElo,
                            Integer awayElo, boolean usesXg, Double firstHalf, Double corners, Double yellowCards, boolean absencesApplied,
@@ -46,6 +46,9 @@ public record GoalBaseline(double home, double away, double leagueHome, double l
     public static final String SEASON = "season";
     public static final String CUP = "cup";
     public static final String STANDINGS = "standings";
+
+    // Sarı kart beklentisine hakemin ortalaması katıldıysa adjustments'a yazılan not (SeasonRatings).
+    public static final String REFEREE_INCLUDED = "sarı kartta hakemin ortalaması dahil";
 
     private static final String REASON = "Takımların sezon verisinden hesaplandı.";
     private static final String REASON_EN = "Calculated from the teams' season data.";
@@ -115,6 +118,17 @@ public record GoalBaseline(double home, double away, double leagueHome, double l
         return yellowCards == null || cardFactor <= 0 ? this : new GoalBaseline(home, away, leagueHome, leagueAway, leagueMatches, source, homeElo, awayElo,
             usesXg, firstHalf, corners, PoissonMath.round(yellowCards * (1 + cardFactor), 2), absencesApplied,
             with("derbi: sarı kart beklentisi artırıldı"));
+    }
+
+    /**
+     * UEFA rövanşında ilk maçta geride kalan takımın gol beklentisini artırır (SecondLeg.factors).
+     *
+     * @param homeFactor Ev sahibinin çarpanı
+     * @param awayFactor Deplasman takımının çarpanı
+     * @return Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne
+     */
+    public GoalBaseline withSecondLeg(double homeFactor, double awayFactor) {
+        return homeFactor == 1 && awayFactor == 1 ? this : scale(homeFactor, awayFactor, absencesApplied, with("rövanş: ilk maçın skoru dahil"));
     }
 
     private List<String> with(String reason) {

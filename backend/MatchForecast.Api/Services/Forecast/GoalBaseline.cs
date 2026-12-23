@@ -18,6 +18,9 @@ namespace MatchForecast.Api.Services.Forecast;
  */
 public sealed record GoalBaseline(double Home, double Away, double LeagueHome, double LeagueAway, int LeagueMatches)
 {
+    // Sarı kart beklentisine hakemin ortalaması katıldıysa Adjustments'a yazılan not (SeasonRatings).
+    public const string RefereeIncluded = "sarı kartta hakemin ortalaması dahil";
+
     // Hesabın kaynağı (GoalBaselineSource); prompt metni ve kupa sapma payı buna göre seçilir.
     public string Source { get; init; } = GoalBaselineSource.Standings;
 
@@ -36,7 +39,7 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
     // Kesin eksiklerin ya da resmi 11'in payı hesaba katıldıysa true (WithAbsences).
     public bool AbsencesApplied { get; init; }
 
-    // Uygulanan diğer düzeltmeler (tarafsız saha, seyircisiz maç, aradaki maçlar, derbi); prompt'ta beklentinin yanına yazılır.
+    // Uygulanan diğer düzeltmeler (tarafsız saha, seyircisiz maç, aradaki maçlar, derbi, hakem, rövanş); prompt'ta beklentinin yanına yazılır.
     public IReadOnlyList<string> Adjustments { get; init; } = [];
 
     /// <summary>
@@ -88,6 +91,17 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
         YellowCards is { } cards && cardFactor > 0
             ? this with { YellowCards = Math.Round(cards * (1 + cardFactor), 2), Adjustments = [.. Adjustments, "derbi: sarı kart beklentisi artırıldı"] }
             : this;
+
+    /// <summary>
+    /// UEFA rövanşında ilk maçta geride kalan takımın gol beklentisini artırır (SecondLeg.Factors).
+    /// </summary>
+    /// <param name="homeFactor">Ev sahibinin çarpanı.</param>
+    /// <param name="awayFactor">Deplasman takımının çarpanı.</param>
+    /// <returns>Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne.</returns>
+    public GoalBaseline WithSecondLeg(double homeFactor, double awayFactor) =>
+        homeFactor == 1 && awayFactor == 1
+            ? this
+            : Scale(homeFactor, awayFactor) with { Adjustments = [.. Adjustments, "rövanş: ilk maçın skoru dahil"] };
 
     // Gol beklentilerini çarpar; ilk yarı beklentisi toplamla aynı oranda değişir.
     private GoalBaseline Scale(double homeFactor, double awayFactor)

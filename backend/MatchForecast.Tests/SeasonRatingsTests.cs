@@ -61,6 +61,23 @@ public class SeasonRatingsTests
     }
 
     [Fact]
+    public void ForLeague_YellowCards_FollowTheReferee()
+    {
+        // Hakem A'nın maçlarında 6, diğerlerinde 3 sarı kart; takımlar her iki grupta da oynar.
+        var games = Level().Select(g => g with { Referee = g.FixtureId % 2 == 0 ? "Halil Umut Meler" : "B. Other" }).ToList();
+        var stats = games.ToDictionary(g => g.FixtureId, g => new FixtureStats(g.FixtureId, null, null, 10, g.FixtureId % 2 == 0 ? 6 : 3));
+        GoalBaseline With(string? referee) => SeasonRatings.ForLeague(Match() with { Referee = referee }, games, [], stats, Options)!;
+        var (strict, lenient, unknown) = (With("H. Meler"), With("B. Other"), With(null));
+
+        Assert.True(strict.YellowCards > unknown.YellowCards && unknown.YellowCards > lenient.YellowCards);
+        Assert.Equal([GoalBaseline.RefereeIncluded], strict.Adjustments);
+        Assert.Empty(unknown.Adjustments);
+        Assert.Empty(With("New Referee").Adjustments);
+        Assert.Equal(unknown.YellowCards, With("New Referee").YellowCards);
+        Assert.Equal((unknown.Home, unknown.Away, unknown.Corners), (strict.Home, strict.Away, strict.Corners));
+    }
+
+    [Fact]
     public void ForLeague_NeedsBothTeams_AndEnoughMatches()
     {
         Assert.Null(SeasonRatings.ForLeague(Match(away: 77), Level(), [], NoStats, Options));

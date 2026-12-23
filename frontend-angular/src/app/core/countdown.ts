@@ -83,7 +83,7 @@ const isLaterDay = (kickoff: string, now: number): boolean =>
 
 /**
  * Maça kalan süre rozeti ve analizin durumunu yazan çubuk; başlamış maçta ya da yazılacak bir şey yoksa null.
- * - Analiz hazır: "Maç öncesi analiz hazır · …" ya da "Kadrolu analiz hazır".
+ * - Analiz hazır: "Maç öncesi analiz hazır, …" ya da "Kadrolu analiz hazır".
  * - Hazır değil: sonraki günlerin maçında "Analizler maç günü hazır olacaktır"; bugünkü maçta çubuk yok.
  * ready: maçın analizi var mı. loading: analiz yükleniyor (hazır olup olmadığı bilinmiyor, çubuk yok). published: 11'ler açıklandı. updated: tahmin resmi 11'lerle yenilendi.
  */

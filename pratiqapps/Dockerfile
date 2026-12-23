@@ -3,3 +3,4 @@ FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY index.html style.css /usr/share/nginx/html/
 COPY icons /usr/share/nginx/html/icons
+COPY en /usr/share/nginx/html/en

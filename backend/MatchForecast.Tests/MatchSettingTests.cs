@@ -141,6 +141,36 @@ public class MatchSettingTests
         Assert.False(Qualification.Decides(Match("Group A - 3", 206), null, []));
         // Rövanş fikstürde görünüyorsa bu ilk maçtır.
         Assert.False(Qualification.Decides(Match("Quarter-finals", 206), null, [new TeamNextMatch(Kickoff.AddDays(7), "Kupa", 5, "Dep", false)]));
+        // Sonraki maçlar listesinde bu maçın kendisi rövanş sayılmaz.
+        Assert.True(Qualification.Decides(Match("Quarter-finals", 206), null, [new TeamNextMatch(Kickoff, "Kupa", 999, "Dep", true)]));
+    }
+
+    [Theory]
+    [InlineData("Round of 16", 2, 0, 1, 1.15, 1)]
+    [InlineData("3rd Qualifying Round", 848, 3, 1, 1, 1.15)]
+    [InlineData("Play-offs", 3, 1, 1, 1, 1)]
+    [InlineData("Final", 2, 0, 1, 1, 1)]
+    [InlineData("League Stage - 4", 2, 0, 1, 1, 1)]
+    [InlineData("Semi-finals", 143, 0, 1, 1, 1)]
+    public void SecondLeg_RaisesTheTrailingTeam_OnlyInUefaTies(string round, int league, int scored, int conceded, double home, double away)
+    {
+        var firstLeg = Meeting(7, scored, conceded, false, league);
+
+        Assert.Equal((home, away), SecondLeg.Factors(Match(round, league), firstLeg, [new TeamNextMatch(Kickoff, "Kupa", 999, "Dep", true)], 0.15));
+        // Rövanşı daha oynanacaksa bu maç ilk maçtır (bulunan önceki maç lig aşamasındandır).
+        Assert.Equal((1, 1), SecondLeg.Factors(Match(round, league), firstLeg, [new TeamNextMatch(Kickoff.AddDays(7), "Kupa", 5, "Dep", false)], 0.15));
+        Assert.Equal((1, 1), SecondLeg.Factors(Match(round, league), null, [], 0.15));
+    }
+
+    [Fact]
+    public void SecondLeg_IsWrittenToThePrompt()
+    {
+        var baseline = new GoalBaseline(1.6, 1.2, 1.55, 1.25, 0) { Source = GoalBaselineSource.Cup };
+        var changed = baseline.WithSecondLeg(1.15, 1);
+
+        Assert.Equal((1.84, 1.2), (changed.Home, changed.Away));
+        Assert.Contains("(rövanş: ilk maçın skoru dahil)", ForecastPrompt.BuildUser(Match("Round of 16", 2), goalBaseline: changed));
+        Assert.Same(baseline, baseline.WithSecondLeg(1, 1));
     }
 
     [Fact]

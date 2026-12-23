@@ -1928,7 +1928,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .share-btn svg { width: 1rem; height: 1rem; }
 
 /* Maç ayrıntıları: bağlam, hakem, eksikler, kadrolar her zaman açık (katlanır başlık yok). */
-.forecast-details { margin: 0 0 1rem; }
+.forecast-details { margin: 2rem 0 1rem; }
 
 /* Analiz sürerken: adımlar + iskelet (yer tutucu bloklar) */
 .loading-card { max-width: 46rem; margin: 0.5rem 0 1.5rem; }
@@ -2311,6 +2311,58 @@ html { scrollbar-gutter: stable; }
 .lineup-bench-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; }
 .lineup-bench-list li { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .lineup-bench-list li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/*
+ * İki takım tek sahada: ev sahibi solda, deplasman sağda; altında iki takımın yedekleri (şerit rengi sahadaki takım rengi).
+ * Kart daralınca (mobil ya da dar sütun) saha dikeydir: ev sahibi üstte. Takımların biri ters dizilir, böylece karşılıklı kanatlar aynı kenarda kalır.
+ */
+.shared-lineups { container-type: inline-size; padding: 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.shared-heads { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.6rem; }
+.shared-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; min-width: 0; }
+.shared-head h4 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; }
+.shared-head h4::before { content: ''; flex: none; width: 0.75rem; height: 0.75rem; border: 2px solid #dff3e6; border-radius: 50%; background: #1c3b2a; }
+.shared-head.is-away { justify-content: flex-end; }
+.shared-head.is-away h4::before { border-color: #fff3cf; background: #f2c23a; }
+.shared-pitch {
+  position: relative; display: flex; height: 25rem; overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 10px;
+  background: repeating-linear-gradient(90deg, #1f6b3a 0 3.6rem, #1b6134 3.6rem 7.2rem);
+}
+.shared-pitch::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px solid rgba(255, 255, 255, 0.28); }
+.shared-pitch::after { content: ''; position: absolute; top: 50%; left: 50%; width: 7rem; height: 7rem; margin: -3.5rem; border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 50%; }
+.shared-side { position: relative; z-index: 1; flex: 1; display: flex; min-width: 0; min-height: 0; padding: 0 0.2rem; }
+.shared-side.is-away { flex-direction: row-reverse; }
+/* Ceza sahası */
+.shared-side::before { content: ''; position: absolute; top: 28%; bottom: 28%; left: -2px; width: 4.4rem; border: 2px solid rgba(255, 255, 255, 0.28); }
+.shared-side.is-away::before { left: auto; right: -2px; }
+.shared-row { position: relative; flex: 1; display: flex; flex-direction: column-reverse; justify-content: space-evenly; align-items: center; min-width: 0; }
+.shared-side.is-away .shared-row { flex-direction: column; }
+.shared-player { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; max-width: 100%; border-radius: 6px; color: #fff; text-decoration: none; }
+.shared-number { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 2px solid #dff3e6; border-radius: 50%; background: #1c3b2a; font: 700 0.85rem var(--font-display); }
+.shared-side.is-away .shared-number { border-color: #fff3cf; background: #f2c23a; color: #1a1a1a; }
+.shared-name { max-width: 100%; padding: 0.08rem 0.3rem; overflow: hidden; border-radius: 4px; background: rgba(6, 28, 15, 0.85); font-size: 0.68rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.shared-bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.shared-bench .lineup-bench-title { grid-column: 1 / -1; margin-bottom: 0.5rem; }
+.shared-bench .lineup-bench-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; padding-left: 0.6rem; border-left: 3px solid var(--ink); }
+.shared-bench .lineup-bench-list.is-away { border-left-color: #f2c23a; }
+.shared-bench .absence-pos { flex: none; }
+@container (max-width: 640px) {
+  .shared-pitch { flex-direction: column; height: 41rem; background: repeating-linear-gradient(180deg, #1f6b3a 0 3rem, #1b6134 3rem 6rem); }
+  .shared-pitch::before { top: 50%; bottom: auto; left: 0; right: 0; border-left: 0; border-top: 2px solid rgba(255, 255, 255, 0.28); }
+  .shared-side { flex-direction: column; padding: 0.25rem 0; }
+  .shared-side.is-away { flex-direction: column-reverse; }
+  .shared-side::before { top: -2px; bottom: auto; left: 28%; right: 28%; width: auto; height: 3.4rem; }
+  .shared-side.is-away::before { top: auto; bottom: -2px; left: 28%; right: 28%; }
+  .shared-row { flex-direction: row; }
+  .shared-side.is-away .shared-row { flex-direction: row-reverse; }
+  .shared-player { flex: 0 1 5.4rem; }
+  .shared-number { width: 1.9rem; height: 1.9rem; font-size: 0.8rem; }
+  .shared-bench { gap: 0 0.75rem; }
+  .shared-bench .lineup-bench-list { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding-left: 0.35rem; font-size: 0.82rem; }
+  .shared-bench .lineup-bench-list li { gap: 0.35rem; }
+  .shared-bench .lineup-number { min-width: 1.2rem; }
+  .shared-bench .absence-pos { margin-left: auto; padding: 0.05rem 0.25rem; font-size: 0.6rem; }
+}
 
 /* Ana sayfa kartı: içerik üstten dizilir (kanalı olmayan kartta takım satırları aralanmaz); kanal adı en fazla 2 satır (birden fazla kanal virgülle, sığmazsa "…", tam adı üzerine gelince). */
 .home-card { align-content: start; }

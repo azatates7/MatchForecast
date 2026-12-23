@@ -21,7 +21,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (45) kala sorulmaya başlar
    (`lineups:v2:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
-   API yedekleri de veriyorsa (`substitutes`) prompt'a "Yedekler" satırı yazılır ve ekranda ilk 11'in altında gösterilir: maç kadrosu
+   API yedekleri de veriyorsa (`substitutes`) prompt'a "Yedekler" satırı yazılır ve ekranda ilk 11'in altında gösterilir (iki takımın dizilişi de biliniyorsa tek sahada, yoksa takım başına kartta): maç kadrosu
    ilk 11 + yedeklerdir, ikisinde de olmayan oyuncu o maçta oynamaz. Gerekçedeki "formdaki oyuncu" yalnızca resmi 11'de (resmi 11
    yoksa muhtemel 11'de) görünen oyuncudan seçilir; 11 hiç bilinmiyorsa bu kural uygulanmaz.
    Resmi 11 açıklanmadan önce muhtemel 11'in altında **muhtemel yedekler** gösterilir: son 3 maçın maç kadrolarında (11 + yedek) en
@@ -275,7 +275,7 @@ Ligin bu ve önceki sezon bitmiş maçlarından hesaplanır (`Forecast:SeasonRat
 - **Kupada aynı üst ligden iki takım:** ligin xG'si varsa lig maçındaki hesap (gol, xG, Elo) kullanılır; sapma payı da ligdeki gibi %20'dir. xG yoksa ya da alt ligse yine
   yalnızca Elo. Korner, kart ve ilk yarı kupada kullanılmaz.
 - **Takımların ligi:** kupa ve Avrupa maçında prompt'a her takımın bu sezonki ligi yazılır ("Aynı ligdeler" notuyla); model eski bilgisiyle yeni çıkan takımı alt ligde sanmasın.
-- **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir.
+- **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir. Sarı kartta hakemin aynı ligdeki maçlarının sapması da aynı yolla çarpılır.
 - **Eksik oyuncu (`AbsenceImpact`):** kesin eksiklerin gol + asist payının `AbsenceWeight` (0,2) kadarı takımın beklentisinden düşer.
 - **Hakem, VAR, AVAR:** Türkiye lig ve kupa maçlarında TFF'nin sayfası (`RefereePages`) => API-Football => araştırma.
 - **Teknik direktör:** maçın resmi 11'i => Türkiye liglerinde Transfermarkt lig sayfası (`CoachPages`) => takımın son maçının 11'i => API-Football kaydı. Hoca yalnızca göreve başladığı günden sonraki maçlarda kullanılır; elle liste yoktur (operations.md).
@@ -293,7 +293,7 @@ API-Football isteği: maç istatistikleri 20'şerli alınıp `season-stats:v1` k
 
 - Sarı kart hatası küçük ölçüde azaldı, kornerde anlamlı kazanç yok (takım farkı zayıf).
 - Lig farkları 308 UEFA maçından çıkarıldı ve aynı maçlarda ölçüldü (1,030 => 0,946); ayrı bir sezonla doğrulanmadı.
-- Piyasa ağırlığı (0,2) ölçülmedi: API-Football eski oranları vermiyor. Admin isabet raporundaki sürüm ayrımından (`v3`, `v4`) izlenir.
+- Piyasa ağırlığı (0,2) ölçülmedi: API-Football eski oranları vermiyor. Admin isabet raporundaki sürüm ayrımından (`v3`, `v4`, `v5`) izlenir.
 
 ### Maçın ortamı ve kadro (`v4`)
 
@@ -306,6 +306,13 @@ API-Football isteği: maç istatistikleri 20'şerli alınıp `season-stats:v1` k
 | Resmi 11'in gol + asist payı | Alışılmış 11'den farkın %20'si; eksik oyuncu payının yerine geçer | `LineupWeight` (0,2) | `LineupStrength` |
 | Düzenli kaleci yok | Rakibin golü +%5 | `KeeperAbsenceWeight` (0,05) | `AbsenceImpact` |
 | Savunma eksikleri | Rakibin golü en fazla +%10 | `DefenceAbsenceWeight` (0,1) | `AbsenceImpact` |
+
+Sonradan eklenenler (`v5`):
+
+| Bilgi | Etkisi | Ayar | Sınıf |
+|---|---|---|---|
+| Hakemin sarı kart ortalaması (lig maçı, hakem biliniyorsa) | Sarı kart beklentisi en fazla yaklaşık %15 değişir | `StatsShrinkMatches` (20) | `SeasonRatings` |
+| UEFA rövanşı: ilk maçta geride kalan takım (ön elemeden yarı finale; final ve diğer kupalar hariç) | Kendi golü +%15 | `SecondLegWeight` (0,15) | `SecondLeg` |
 
 **Turu kim geçer (`Qualification`):** turu belirleyen kupa maçında `Outcomes.QualifyHome` / `QualifyAway`. 90 dakika skor tablosundan (rövanşta ilk maçın averajıyla),
 eşitlikte uzatma (gol beklentisinin üçte biri), o da eşitse penaltılar yarı yarıya. İki ayaklı eşleşmenin ilk maçında ve kuralı bilinmeyen kupada boştur.
@@ -325,9 +332,12 @@ Ek API-Football isteği: aradaki maçlar için maç başına 1 (24 saat önbelle
 | Kaleci / savunma eksiği | 4.058 takım maçı | Etki belirsiz: kaleci yedekken rakip 1,06 ± 0,04 kat; bir sezonda kazanç, diğerinde kayıp. Katsayılar bu yüzden düşük |
 | Tarafsız saha | 186 final ve süper kupa | Kâğıt üstündeki ev sahibi 1,42, rakibi 1,26 gol: fark küçük, örnek az |
 | Seyircisiz maç | 5 lig, 2020-21 | Ev / deplasman gol oranı 1,16; diğer sezonlarda yaklaşık 1,24 |
+| Hakemin sarı kart ortalaması | 2.216 lig maçı | Ortalama kare hata 4,561 => 4,493 (2025-26, kazanç 0,068 ± 0,023), 4,070 => 4,015 (2026-27, 0,055 ± 0,030) |
+| UEFA rövanşı | 181 maç | Geride kalan takım beklenenin 1,26 ± 0,08 katı gol attı, öndeki 1,02 katı. %15 ile gol sapması 0,026 ± 0,011, 1/X/2 sapması 0,011 ± 0,007 azaldı |
 | Penaltı serisi | 229 seri | Ev sahibi 115, deplasman 114 |
 
 - Alt lig farkları ölçüldükleri maçlardan çıkarıldı; ayrı bir sezonla doğrulanmadı. Yeni sezonun kupa maçlarıyla yeniden bakılmalı.
+- UEFA rövanşında örnek küçük olduğu için ölçülen etkinin yaklaşık yarısı kullanılır; ilk maçta geride kalan takımlar aynı sezonun lig aşamasında beklenen kadar gol attı (0,99 kat), yani etki takım gücü hatasından gelmiyor.
 - xG koşulu, ligler ayrı ayrı incelendikten sonra konuldu ve örnek küçük (Türkiye 24 maç); isabet raporundan izlenmeli.
 - Resmi 11 ve eksik oyuncu ölçümünde oyuncunun sezon sonu istatistiği değil, o maça kadarki maçları kullanıldı.
 

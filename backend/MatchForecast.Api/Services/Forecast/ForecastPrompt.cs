@@ -31,12 +31,13 @@ public static class ForecastPrompt
         - Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
           odur (satırda yazan verilerden hesaplandı; form satırındaki gol ve xG ortalamalarını ve rakiplerin gücünü zaten
           içerir, onları ikinci kez sayma). Satırda "eksiklerin ve ilk 11'in payı dahil" yazıyorsa eksik oyuncular (kaleci ve
-          savunma dahil) için gol beklentisini ayrıca değiştirme. Tarafsız saha, seyircisiz maç ya da aradaki maçlar satırda
-          yazıyorsa onlar da değere dahildir, ikinci kez sayma. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
-          bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
+          savunma dahil) için gol beklentisini ayrıca değiştirme. Tarafsız saha, seyircisiz maç, aradaki maçlar ya da rövanş
+          (ilk maçın skoru) satırda yazıyorsa onlar da değere dahildir, ikinci kez sayma. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+          bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava; satırda yazmıyorsa rövanş durumu).
         - Kullanıcı mesajında "Veriye dayalı diğer beklentiler" satırı varsa firstHalfGoals, corners ve yellowCards için başlangıç
-          noktası odur (genel lig ortalamaları yerine); en fazla satırda yazan oranda sap. Sarı kartta sapmanın başlıca nedeni
-          hakemdir.
+          noktası odur (genel lig ortalamaları yerine); en fazla satırda yazan oranda sap. Gol beklentisi satırında
+          "sarı kartta hakemin ortalaması dahil" yazıyorsa hakemin sarı kart ortalaması değere katılmıştır, onun için yeniden
+          sapma; yazmıyorsa sarı kartta sapmanın başlıca nedeni hakemdir.
         - Eksik oyuncunun yanında "gol ve asist payı" ya da "süre payı" yazıyorsa oyuncunun önemini bu sayılardan anla: payı
           yüksek oyuncunun yokluğu belirgin, payı küçük oyuncununki önemsizdir.
         - Kullanıcı mesajında "Ek bilgiler" satırları varsa hafif etki olarak say: yeni teknik direktör belirsizliği artırır;
@@ -52,7 +53,8 @@ public static class ForecastPrompt
           bilgi alınamadıysa bu konuda yorum yapma. Liste "ön bilgi" ise kesin sayılmaz: "şüpheli" oyuncuların etkisini
           daha da az say.
         - Kullanıcı mesajında hakem satırı varsa yellowCards ve redCards beklentisini hakemin maç başı ortalamalarına ve
-          tarzına göre ayarla (lig ve takım etkisini de koruyarak); kart reasoning'inde hakemi kısaca an. Hakemin maç başı
+          tarzına göre ayarla (lig ve takım etkisini de koruyarak; sarı kartta hakem veriye dayalı değere dahilse yalnızca kırmızı
+          kartı); kart reasoning'inde hakemi kısaca an. Hakemin maç başı
           penaltı ortalaması varsa penalties beklentisini de buna göre ayarla (az maça dayanıyorsa lig ortalamasına doğru çek).
         - penalties için ayrıca ceza sahasına çok giren, çok top taşıyan hücum takımlarını ve VAR'ın kullanıldığı ligleri
           hesaba kat; bu bilgiler yoksa lig ortalamasından fazla sapma.
@@ -71,7 +73,7 @@ public static class ForecastPrompt
           skor) aşırı ağırlık verme.
         - Kullanıcı mesajında turnuva aşaması / önceki karşılaşma satırı varsa: eleme turunda önceki karşılaşma iki ayaklı
           eşleşmenin ilk maçıdır. Toplam skorda geride olan takım daha hücumcu oynar (gol beklentisi ve rakibin kontra golü
-          hafifçe artar), önde olan takım temkinli oynar; toplam eşitse iki takım da riskten kaçınabilir. Tek maçlık final ve
+          hafifçe artar; veriye dayalı satırda "ilk maçın skoru dahil" yazıyorsa yeniden artırma), önde olan takım temkinli oynar; toplam eşitse iki takım da riskten kaçınabilir. Tek maçlık final ve
           eleme maçlarında temkin artar: ilk yarı gol beklentisini hafifçe düşür. Rövanşta toplam skoru ilgili reasoning'de an.
         - Kullanıcı mesajında puan durumu ve hedefler satırı varsa: şampiyonluk, Avrupa kupası, play-off ya da küme düşme
           yarışında olan (bölgeye birkaç puan uzaklıkta) takımın motivasyonu yüksektir. Bölgelere uzak, hedefi kalmamış takımda

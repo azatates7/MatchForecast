@@ -41,7 +41,7 @@ public static class SeasonRatingsLoader
             && await LeagueBaselineAsync(odds, match, shared, season, opt, cancellationToken) is { UsesXg: true } sameLeague)
 
             // Korner, kart ve ilk yarı yalnızca lig maçlarında ölçüldü, kupada kullanılmaz.
-            return sameLeague with { FirstHalf = null, Corners = null, YellowCards = null };
+            return sameLeague with { FirstHalf = null, Corners = null, YellowCards = null, Adjustments = [] };
 
         var home = await RatingAsync(odds, match.HomeTeamId, homeLast, match.Kickoff, cancellationToken);
         var away = await RatingAsync(odds, match.AwayTeamId, awayLast, match.Kickoff, cancellationToken);

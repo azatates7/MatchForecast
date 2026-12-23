@@ -74,6 +74,30 @@ class SeasonRatingsTest {
     }
 
     @Test
+    void yellowCardsFollowTheReferee() {
+        // Hakem A'nın maçlarında 6, diğerlerinde 3 sarı kart; takımlar her iki grupta da oynar.
+        List<RefereeFixture> games = level().stream()
+            .map(g -> new RefereeFixture(g.fixtureId(), g.kickoff(), g.fixtureId() % 2 == 0 ? "Halil Umut Meler" : "B. Other", g.homeTeamId(), g.homeTeam(),
+                g.awayTeamId(), g.awayTeam(), g.homeGoals(), g.awayGoals(), g.firstHalfHome(), g.firstHalfAway()))
+            .toList();
+        Map<Integer, FixtureStats> stats = new HashMap<>();
+        games.forEach(g -> stats.put(g.fixtureId(), new FixtureStats(g.fixtureId(), null, null, 10, g.fixtureId() % 2 == 0 ? 6 : 3)));
+
+        GoalBaseline strict = SeasonRatings.forLeague(match().withReferee("H. Meler", "Turkey"), games, List.of(), stats, OPTIONS);
+        GoalBaseline lenient = SeasonRatings.forLeague(match().withReferee("B. Other", null), games, List.of(), stats, OPTIONS);
+        GoalBaseline unknown = SeasonRatings.forLeague(match(), games, List.of(), stats, OPTIONS);
+        GoalBaseline fresh = SeasonRatings.forLeague(match().withReferee("New Referee", null), games, List.of(), stats, OPTIONS);
+
+        assertThat(strict.yellowCards()).isGreaterThan(unknown.yellowCards());
+        assertThat(unknown.yellowCards()).isGreaterThan(lenient.yellowCards());
+        assertThat(strict.adjustments()).containsExactly(GoalBaseline.REFEREE_INCLUDED);
+        assertThat(fresh).isEqualTo(unknown);
+        assertThat(unknown.adjustments()).isEmpty();
+        assertThat(strict.home()).isEqualTo(unknown.home());
+        assertThat(strict.corners()).isEqualTo(unknown.corners());
+    }
+
+    @Test
     void recentMatchesWeighMore() {
         // Takım 1 aynı iki sonucu alır (4-0 ve 0-0); yalnızca hangisinin yeni olduğu değişir.
         GoalBaseline hot = league(levelAnd(game(101, 190, 1, 3, 0, 0), game(102, 5, 1, 3, 4, 0)), Map.of());

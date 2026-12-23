@@ -121,6 +121,7 @@ matchforecast:
     lineup-weight: ${Forecast__LineupWeight:0.2}
     head-to-head-weight: ${Forecast__HeadToHeadWeight:0.04}
     derby-card-factor: ${Forecast__DerbyCardFactor:0.25}
+    second-leg-weight: ${Forecast__SecondLegWeight:0.15}
     recent-xg: ${Forecast__RecentXg:true}
     dixon-coles-rho: ${Forecast__DixonColesRho:-0.1}
     corners-dispersion: ${Forecast__CornersDispersion:40}

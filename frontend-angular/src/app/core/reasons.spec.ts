@@ -1,4 +1,4 @@
-import { accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, swipeDirection, swipeTeam, swipeSection, officialLineupUpdate, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeCard, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
+import { lastName, sharedPitch, type LineupView, accuracyBadge, contextRows, refereeRecordRows, refereeRecordSummary, strictnessFromRecord, refereeGlance, activeSection, swipeDirection, swipeTeam, swipeSection, officialLineupUpdate, favoriteDoubts, favoriteDoubtsText, groupAbsences, absenceKeyLabel, forecastChangeCard, forecastChangeText, forecastReasons, formTip, previousMatchText, reasonText, shareText, squadShare, travelOf, turkishLocative, type TeamContext } from './absences';
 import { pickMarket } from './market';
 import type { AccuracySummary, MarketComparison, Prediction } from './types';
 import { messages } from './i18n/messages';
@@ -449,5 +449,25 @@ describe('previousMatchText', () => {
     expect(previousMatchText({ ...base, previousMatch: { opponent: 'Samsunspor', home: true } }, t)).toBe('(Önceki Maç: Süper Lig · Samsunspor · İç\u00a0Saha)');
     expect(previousMatchText(base, t)).toBe('(Önceki Maç: Süper Lig)');
     expect(previousMatchText(ctx({ restDays: 5 }), t)).toBeNull();
+  });
+});
+
+describe('sharedPitch', () => {
+  const view = (team: string, formation: string | null, count = 11): LineupView => ({
+    team, formation, kind: 'Official', substitutes: [],
+    players: Array.from({ length: count }, (_, i) => ({ name: `${team} ${i + 1}`, number: i + 1, position: null, photo: null, initials: 'X', playerId: null })),
+  });
+
+  it('puts both teams on one pitch only when both formations fit', () => {
+    const sides = sharedPitch([view('Ev', '4-2-3-1'), view('Dep', '3-5-2')]);
+
+    expect(sides?.map(s => s.rows.map(r => r.length))).toEqual([[1, 4, 2, 3, 1], [1, 3, 5, 2]]);
+    expect(sides?.map(s => s.view.team)).toEqual(['Ev', 'Dep']);
+    expect(sharedPitch([view('Ev', '4-2-3-1'), view('Dep', null)])).toBeNull();
+    expect(sharedPitch([view('Ev', '4-2-3-1'), view('Dep', '4-4-2', 10)])).toBeNull();
+  });
+
+  it('shortens names to the surname', () => {
+    expect(['E. Muçi', 'N. Da Costa', 'Hulk'].map(lastName)).toEqual(['Muçi', 'Da Costa', 'Hulk']);
   });
 });

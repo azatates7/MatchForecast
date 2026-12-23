@@ -8,10 +8,10 @@ const at = (minutes: number, lineups: Parameters<typeof countdownView>[3] = { re
 
 describe('countdownView', () => {
   it('says when the ready analysis will be updated', () => {
-    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', kind: 'pre', short: 'Maç öncesi analiz hazır', text: 'Maç öncesi analiz hazır · İlk 11\'lerin açıklanmasıyla güncellenecektir' });
+    expect(at(312)).toMatchObject({ stage: 'waiting', left: '5 sa 12 dk', label: 'Başlamasına 5 sa 12 dk', kind: 'pre', short: 'Maç öncesi analiz hazır', text: 'Maç öncesi analiz hazır, ilk 11\'lerin açıklanmasıyla güncellenecektir' });
     expect(at(300)!.left).toBe('5 sa');
     expect(at(46)!.stage).toBe('waiting');
-    expect(at(45)).toMatchObject({ stage: 'due', kind: 'pre', text: 'Maç öncesi analiz hazır · İlk 11\'ler açıklanınca güncellenecektir' });
+    expect(at(45)).toMatchObject({ stage: 'due', kind: 'pre', text: 'Maç öncesi analiz hazır, ilk 11\'ler açıklanınca güncellenecektir' });
   });
 
   it('says the analysis is ready with the line-ups only after it was refreshed with them', () => {
@@ -31,6 +31,6 @@ describe('countdownView', () => {
 
   it('is hidden after kick-off and has no badge more than 12 hours before', () => {
     expect(at(0)).toBeNull();
-    expect(at(12 * 60 + 1)).toMatchObject({ kind: 'pre', left: null, short: 'Maç öncesi analiz hazır', text: 'Maç öncesi analiz hazır · İlk 11\'lerin açıklanmasıyla güncellenecektir' });
+    expect(at(12 * 60 + 1)).toMatchObject({ kind: 'pre', left: null, short: 'Maç öncesi analiz hazır', text: 'Maç öncesi analiz hazır, ilk 11\'lerin açıklanmasıyla güncellenecektir' });
   });
 });

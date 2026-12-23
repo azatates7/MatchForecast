@@ -182,6 +182,34 @@ class MatchSettingTest {
         // Rövanş fikstürde görünüyorsa bu ilk maçtır.
         assertThat(Qualification.decides(match("Quarter-finals", 206), null,
             List.of(new TeamNextMatch(KICKOFF.plusDays(7), "Kupa", 5, "Dep", false)))).isFalse();
+        // Sonraki maçlar listesinde bu maçın kendisi rövanş sayılmaz.
+        assertThat(Qualification.decides(match("Quarter-finals", 206), null, List.of(new TeamNextMatch(KICKOFF, "Kupa", 999, "Dep", true)))).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Round of 16,2,0,1,1.15,1", "3rd Qualifying Round,848,3,1,1,1.15", "Play-offs,3,1,1,1,1", "Final,2,0,1,1,1",
+        "League Stage - 4,2,0,1,1,1", "Semi-finals,143,0,1,1,1"})
+    void secondLegRaisesTheTrailingTeamOnlyInUefaTies(String round, int league, int scored, int conceded, double home, double away) {
+        TeamRecentMatch firstLeg = meeting(7, scored, conceded, false, league);
+        SecondLeg.Factors none = new SecondLeg.Factors(1, 1);
+
+        assertThat(SecondLeg.factors(match(round, league), firstLeg, List.of(new TeamNextMatch(KICKOFF, "Kupa", 999, "Dep", true)), 0.15))
+            .isEqualTo(new SecondLeg.Factors(home, away));
+        // Rövanşı daha oynanacaksa bu maç ilk maçtır (bulunan önceki maç lig aşamasındandır).
+        assertThat(SecondLeg.factors(match(round, league), firstLeg, List.of(new TeamNextMatch(KICKOFF.plusDays(7), "Kupa", 5, "Dep", false)), 0.15))
+            .isEqualTo(none);
+        assertThat(SecondLeg.factors(match(round, league), null, List.of(), 0.15)).isEqualTo(none);
+    }
+
+    @Test
+    void secondLegIsWrittenToTheAdjustments() {
+        GoalBaseline baseline = baseline(GoalBaseline.CUP, null);
+        GoalBaseline changed = baseline.withSecondLeg(1.15, 1);
+
+        assertThat(changed.home()).isEqualTo(1.72);
+        assertThat(changed.away()).isEqualTo(1.2);
+        assertThat(changed.adjustments()).containsExactly("rövanş: ilk maçın skoru dahil");
+        assertThat(baseline.withSecondLeg(1, 1)).isSameAs(baseline);
     }
 
     @Test

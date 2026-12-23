@@ -22,6 +22,28 @@ public static class Qualification
     // Turu tek maçta belirlenen kupalar: Türkiye, FA Cup, DFB Pokal, Fransa Kupası.
     private static readonly HashSet<int> SingleMatch = [206, 45, 81, 66];
 
+    private static readonly TimeSpan SameMatch = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// İki maçlı UEFA eşleşmesi mi ? Final tek maçtır.
+    /// </summary>
+    /// <param name="match">Maç.</param>
+    /// <returns>Şampiyonlar Ligi, Avrupa Ligi ya da Konferans Ligi'nde final dışındaki eleme turuysa true.</returns>
+    public static bool IsTwoLegged(MatchSummary match) =>
+        match.LeagueId is { } league && TwoLegged.Contains(league) && RecentForm.IsKnockout(match.Round) && !IsFinal(match);
+
+    /// <summary>
+    /// Eşleşmenin rövanşı daha oynanacak mı (bu maç ilk maç mı) ?
+    /// </summary>
+    /// <param name="match">Maç.</param>
+    /// <param name="homeNext">Ev sahibinin sonraki maçları; bu maçın kendisi listede olabilir, sayılmaz.</param>
+    /// <returns>Aynı rakiple aynı turnuvada daha sonra bir maç varsa true.</returns>
+    public static bool SecondLegAhead(MatchSummary match, IReadOnlyList<TeamNextMatch> homeNext) =>
+        homeNext.Any(m => m.Kickoff > match.Kickoff + SameMatch && string.Equals(m.Opponent, match.AwayTeam, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(m.Competition, match.League, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsFinal(MatchSummary match) => string.Equals(match.Round, "Final", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Maç turu belirliyor mu ?
     /// </summary>
@@ -35,15 +57,13 @@ public static class Qualification
         if (!cupRound || match.Round!.Contains("3rd Place", StringComparison.OrdinalIgnoreCase))
             return false;
 
+        if (SecondLegAhead(match, homeNext))
+            return false;
+
         if (firstLeg is { GoalsFor: not null, GoalsAgainst: not null })
             return true;
 
-        var secondLegAhead = homeNext.Any(m => string.Equals(m.Opponent, match.AwayTeam, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(m.Competition, match.League, StringComparison.OrdinalIgnoreCase));
-        if (secondLegAhead)
-            return false;
-
-        var (final, semiFinal) = (match.Round.Equals("Final", StringComparison.OrdinalIgnoreCase), match.Round.Equals("Semi-finals", StringComparison.OrdinalIgnoreCase));
+        var (final, semiFinal) = (IsFinal(match), match.Round.Equals("Semi-finals", StringComparison.OrdinalIgnoreCase));
 
         return match.LeagueId is { } league
             && (VenueEffect.IsSuperCup(league) || SingleMatch.Contains(league) || (TwoLegged.Contains(league) && final) || (TwoLeggedSemiFinals.Contains(league) && !semiFinal));

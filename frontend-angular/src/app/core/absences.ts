@@ -247,7 +247,7 @@ export function absenceFootnote(report: AbsenceReport | null | undefined) {
 // ---- Bölüm gezinme çubuğu ----
 
 /** Maç sayfasının bölümleri, sayfadaki sırayla; öğeler data-section özniteliğiyle işaretlidir. Puan durumu yalnızca dar ekranda bölümdür (genişte sağ sütunda). */
-export const SECTION_KEYS = ['highlight', 'context', 'recent', 'referee', 'absences', 'lineups', 'standings', 'outcomes', 'picks', 'stats'] as const
+export const SECTION_KEYS = ['highlight', 'outcomes', 'picks', 'context', 'recent', 'referee', 'absences', 'lineups', 'standings', 'stats'] as const
 
 /** Bu genişlikte ve üstünde puan durumu maç sayfasının sağ sütunundadır; altında "Maç ayrıntıları" içinde, İlk 11'in altında bir bölümdür (styles.css .match-view ile aynı eşik). */
 export const WIDE_ASIDE_QUERY = '(min-width: 1500px)'
@@ -653,6 +653,30 @@ export function matchLineups(f: ForecastResult): LineupView[] {
       players: l.players.map(lineupPlayer),
       substitutes: (l.substitutes ?? []).map(lineupPlayer)
     }))
+}
+
+/** Tek sahada gösterilen takım: ilk 11'i ve dizilişe göre hatları (kaleciden hücuma). */
+export interface SharedSide { view: LineupView; rows: LineupViewPlayer[][] }
+
+/**
+ * İki takımın tek sahada gösterimi: ikisinin de dizilişi ve 11'i tamsa [ev sahibi, deplasman].
+ * Birinin 11'i yoksa ya da dizilişi tutmuyorsa null (ekranda takım başına kart kullanılır).
+ */
+export function sharedPitch(lineups: LineupView[]): SharedSide[] | null {
+  const sides = lineups.flatMap(view => {
+    const rows = pitchRows(view.formation, view.players)
+
+    return rows ? [{ view, rows }] : []
+  })
+
+  return sides.length === 2 ? sides : null
+}
+
+/** Tek sahadaki kısa ad: ilk ad ya da baş harf atılır ("E. Muçi" => "Muçi"); tam ad ipucundadır. */
+export function lastName(name: string): string {
+  const parts = name.trim().split(/\s+/)
+
+  return parts.length < 2 ? name.trim() : parts.slice(1).join(' ')
 }
 
 /**

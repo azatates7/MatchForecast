@@ -39,6 +39,7 @@ import com.matchforecast.backendv2.forecasts.engine.Qualification;
 import com.matchforecast.backendv2.forecasts.engine.RecentXg;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
+import com.matchforecast.backendv2.forecasts.engine.SecondLeg;
 import com.matchforecast.backendv2.models.common.forecast.StatMetric;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.forecasts.engine.VenueEffect;
@@ -458,6 +459,10 @@ public class ForecastService {
             VenueEffect.isNeutral(match, homeRecent), Boolean.TRUE.equals(absences.closedDoors()), meetings(match));
         // Eksikler ve resmi 11: hücum etkisi takımın kendi golüne, kaleci / savunma eksiği rakibin golüne.
         GoalBaseline baseline = baseline(match, homeRecent, awayRecent, standings, setting);
+        // İki maçlı UEFA eşleşmesinin rövanşında ilk maçta geride kalan takım daha çok gol atar.
+        TeamRecentMatch firstLeg = TeamForms.firstLeg(match, homeRecent);
+        SecondLeg.Factors secondLeg = SecondLeg.factors(match, firstLeg, homeNext, options.secondLegWeight());
+        baseline = baseline == null ? null : baseline.withSecondLeg(secondLeg.home(), secondLeg.away());
         baseline = baseline == null ? null : baseline.withAbsences(
             attackFactor(match.homeTeam(), absences, lineups, homePlayers) * concedeFactor(match.awayTeam(), absences, lineups, awayPlayers),
             attackFactor(match.awayTeam(), absences, lineups, awayPlayers) * concedeFactor(match.homeTeam(), absences, lineups, homePlayers));
@@ -482,7 +487,6 @@ public class ForecastService {
         MatchProjection projection = MarketBlender.blendFirstHalf(blended == response ? modelProjection : ProjectionBuilder.build(blended, options), odds,
             options.marketWeight());
         // Kupada turu geçme olasılığı (uzatma ve penaltılar dahil); yalnızca turu belirleyen maçta.
-        TeamRecentMatch firstLeg = TeamForms.firstLeg(match, homeRecent);
         if (Qualification.decides(match, firstLeg, homeNext)) {
             int lead = firstLeg == null || firstLeg.goalsFor() == null || firstLeg.goalsAgainst() == null ? 0 : firstLeg.goalsFor() - firstLeg.goalsAgainst();
             projection = projection.withOutcomes(Qualification.apply(projection.outcomes(), Qualification.home(

@@ -12,7 +12,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, squadShare,
-  expectedGoals, matchLineups, periodSummaries, pitchRows, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
+  expectedGoals, lastName, matchLineups, periodSummaries, pitchRows, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
@@ -53,6 +53,8 @@ export class ForecastPanel {
   protected readonly updatedBeforeMatch = updatedBeforeMatch;
   protected readonly periodSummaries = periodSummaries;
   protected readonly pitchRows = pitchRows;
+  protected readonly sharedPitch = sharedPitch;
+  protected readonly lastName = lastName;
   protected readonly shortName = shortName;
   protected readonly teamLogo = teamLogo;
   protected readonly playerInitials = playerInitials;
@@ -349,7 +351,12 @@ export class ForecastPanel {
   }
 
   protected readonly absenceSwipe = this.teamSwipe(this.absenceTeam);
-  protected readonly lineupSwipe = this.teamSwipe(this.lineupTeam);
+  // Tek sahada takım değiştirilmez; kaydırma yalnızca takım başına kart gösterilirken çalışır.
+  protected readonly lineupSwipe = (dir: 'left' | 'right') => {
+    const f = this.forecast();
+
+    return !!f && !sharedPitch(matchLineups(f)) && this.teamSwipe(this.lineupTeam)(dir);
+  };
   protected readonly officialLineupUpdate = officialLineupUpdate;
 
   protected lineupTabs(lineups: LineupView[]) {
@@ -362,6 +369,11 @@ export class ForecastPanel {
 
   protected doubtfulAbsences(list: Absence[]): Absence[] {
     return list.filter(a => a.kind === 'doubtful');
+  }
+
+  // Şablon bağlamından gelen takımı türler (ngTemplateOutlet bağlamı any).
+  protected asLineup(view: unknown): LineupView {
+    return view as LineupView;
   }
 
   // Şablon bağlamından gelen listeyi türler (ngTemplateOutlet bağlamı any).

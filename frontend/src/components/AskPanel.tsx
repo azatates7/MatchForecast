@@ -9,7 +9,7 @@ import { useI18n } from '../i18n/useI18n'
  * - Cevaplar kayıtlı analizlerden gelir (backend AskService); altında dayandığı maçlar bağlantı olarak yazılır.
  * - matchId: ekranda açık maç ("Bu maç ne olur ?"). Açık maç yoksa son cevabın maçı gönderilir; "peki kim eksik ?" gibi devam soruları onu kasteder.
  * - match: açık maçın adı üstte yalnızca okunur ("Sporting CP – Estoril"). Soruda başka bir takım yazılırsa backend o takımın maçına bakar.
- * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez, "Yeni sohbet" ile ya da sayfa yenilenince silinir. Esc ile kapanır.
+ * - Konuşma yalnızca bu sayfada tutulur; pencere kapanınca silinmez. "Yeni sohbet" ile, başka bir maç açılınca ya da sayfa yenilenince silinir. Esc ile kapanır.
  * Angular karşılığı: frontend-angular/src/app/components/ask-panel.ts
  */
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
@@ -29,6 +29,8 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
   const [busy, setBusy] = useState(false)
   // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
   const chat = useRef(0)
+  // Sohbetin ait olduğu maç: en son açılan. Maç kapatılıp aynısı yeniden açılırsa sohbet kalır.
+  const chatMatch = useRef(matchId)
   const log = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const chip = useRef<HTMLButtonElement>(null)
@@ -44,11 +46,23 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
 
   const matchName = match && match.id === matchId ? `${match.homeTeam} – ${match.awayTeam}` : null
 
-  const startNew = () => {
+  const reset = () => {
     chat.current += 1
     setMessages([])
     setQuestion('')
     setBusy(false)
+  }
+
+  useEffect(() => {
+    if (matchId === null || matchId === chatMatch.current)
+      return
+
+    chatMatch.current = matchId
+    reset()
+  }, [matchId])
+
+  const startNew = () => {
+    reset()
     field.current?.focus()
   }
 

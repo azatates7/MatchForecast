@@ -816,6 +816,10 @@ public sealed class ForecastService(
         var setting = new MatchNotes.Setting(Derbies.IsDerby(match.HomeTeamId, match.AwayTeamId), VenueEffect.IsNeutral(match, await homeRecentTask),
             absences.ClosedDoors == true, await meetingsTask);
         baseline = WithSetting(baseline, match, setting, opt);
+        // İki maçlı UEFA eşleşmesinin rövanşında ilk maçta geride kalan takım daha çok gol atar.
+        var firstLeg = RecentForm.FirstLeg(match, await homeRecentTask);
+        var (homeSecondLeg, awaySecondLeg) = SecondLeg.Factors(match, firstLeg, await homeNextTask, opt.SecondLegWeight);
+        baseline = baseline?.WithSecondLeg(homeSecondLeg, awaySecondLeg);
         // Eksikler ve resmi 11: hücum etkisi takımın kendi golüne, kaleci / savunma eksiği rakibin golüne.
         baseline = baseline?.WithAbsences(
             AttackFactor(match.HomeTeam, absences, lineups, await homePlayersTask, opt) * ConcedeFactor(match.AwayTeam, absences, lineups, await awayPlayersTask, opt),
@@ -839,7 +843,6 @@ public sealed class ForecastService(
         var projection = MarketBlender.BlendFirstHalf(ReferenceEquals(blended, response) ? modelProjection : ProjectionBuilder.Build(blended, opt, logger),
             marketOdds, opt.MarketWeight);
         // Kupada turu geçme olasılığı (uzatma ve penaltılar dahil); yalnızca turu belirleyen maçta.
-        var firstLeg = RecentForm.FirstLeg(match, await homeRecentTask);
         if (Qualification.Decides(match, firstLeg, await homeNextTask))
             projection = projection with
             {

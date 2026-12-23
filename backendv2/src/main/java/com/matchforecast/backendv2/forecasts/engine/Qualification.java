@@ -1,5 +1,6 @@
 package com.matchforecast.backendv2.forecasts.engine;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -29,7 +30,33 @@ public final class Qualification {
     // Turu tek maçta belirlenen kupalar: Türkiye, FA Cup, DFB Pokal, Fransa Kupası.
     private static final Set<Integer> SINGLE_MATCH = Set.of(206, 45, 81, 66);
 
+    private static final Duration SAME_MATCH = Duration.ofMinutes(30);
+
     private Qualification() {
+    }
+
+    /**
+     * İki maçlı UEFA eşleşmesi mi ? Final tek maçtır.
+     *
+     * @param match Maç
+     * @return Şampiyonlar Ligi, Avrupa Ligi ya da Konferans Ligi'nde final dışındaki eleme turuysa true
+     */
+    public static boolean isTwoLegged(MatchSummary match) {
+        return match.leagueId() != null && TWO_LEGGED.contains(match.leagueId()) && TeamForms.isKnockout(match.round())
+            && !"Final".equalsIgnoreCase(match.round());
+    }
+
+    /**
+     * Eşleşmenin rövanşı daha oynanacak mı (bu maç ilk maç mı) ?
+     *
+     * @param match Maç
+     * @param homeNext Ev sahibinin sonraki maçları; bu maçın kendisi listede olabilir, sayılmaz
+     * @return Aynı rakiple aynı turnuvada daha sonra bir maç varsa true
+     */
+    public static boolean secondLegAhead(MatchSummary match, List<TeamNextMatch> homeNext) {
+        return homeNext.stream().anyMatch(m -> m.kickoff().isAfter(match.kickoff().plus(SAME_MATCH))
+            && m.opponent() != null && m.opponent().equalsIgnoreCase(match.awayTeam())
+            && m.competition() != null && m.competition().equalsIgnoreCase(match.league()));
     }
 
     /**
@@ -46,14 +73,16 @@ public final class Qualification {
             return false;
         }
 
+        if (secondLegAhead(match, homeNext)) {
+            return false;
+        }
+
         if (firstLeg != null && firstLeg.goalsFor() != null && firstLeg.goalsAgainst() != null) {
             return true;
         }
 
-        boolean secondLegAhead = homeNext.stream().anyMatch(m -> m.opponent() != null && m.opponent().equalsIgnoreCase(match.awayTeam())
-            && m.competition() != null && m.competition().equalsIgnoreCase(match.league()));
         Integer league = match.leagueId();
-        if (secondLegAhead || league == null) {
+        if (league == null) {
             return false;
         }
 
