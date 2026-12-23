@@ -57,7 +57,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    açıklayan gol beklentisi bulunur ve modelinkiyle karıştırılır; 1/X/2, alt / üst, KG ve muhtemel skorlar aynı beklentiden çıkar.
    Oran 1 saat önbellekte tutulur.
 
-**Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `forecast:v6:{id}`, `odds:v1:{id}`,
+**Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `head-to-head:v1:{ev}:{deplasman}` (24 saat), `forecast:v6:{id}`, `odds:v1:{id}`,
 `absences:v1:{id}` / `absences:v1:pre:{id}`. Tahmin süresi: `Ai:CacheMinutes`, ancak eksik araması varsa onunla
 sınırlı (maç günü `Absences:CacheMinutes` = 1440 dk: gece araması bütün günü kapsar, gün içinde tekrarlanmaz; ön bilgide maç gününe kadar). Redis hatası önbellek ıskası sayılır.
 Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede ✓ işareti tahmini önbellekte hazır olan maçlardır
@@ -271,7 +271,7 @@ Ligin bu ve önceki sezon bitmiş maçlarından hesaplanır (`Forecast:SeasonRat
 - **Son maç ağırlığı:** maçın ağırlığı `GoalBaselineHalfLifeDays` (240) günde yarıya iner.
 - **xG:** her maçta golün yerine %40 gol + %60 xG (`GoalBaselineXgWeight`).
 - **Rakip gücü:** aynı maçlardan Elo; beklentinin %30'u Elo'dan (`GoalBaselineEloWeight`).
-- **Kupa ve Avrupa:** takımların kendi ligindeki Elo'su + lig farkı (`LeagueStrength`: 9 üst lig, 7 ikinci lig). Lig listede yoksa hesaplanmaz.
+- **Kupa ve Avrupa:** takımların kendi ligindeki Elo'su + lig farkı (`LeagueStrength`: 27 üst lig, 22 alt lig; Türkiye'de 1., 2. ve 3. Lig dahil). Lig listede yoksa hesaplanmaz.
 - **Korner, sarı kart, ilk yarı golü:** lig ortalaması × iki takımın sapması; `StatsShrinkMatches` (20) ile ortalamaya çekilir.
 - **Eksik oyuncu (`AbsenceImpact`):** kesin eksiklerin gol + asist payının `AbsenceWeight` (0,2) kadarı takımın beklentisinden düşer.
 - **Ek bilgiler (`MatchNotes`):** yeni teknik direktör (45 gün), 14 günde 4+ maç, 300 km üstü yol, penaltıcı. Yalnızca prompt'a girer; etkileri geçmiş maçlarda güvenle ölçülemedi.
@@ -288,7 +288,40 @@ API-Football isteği: maç istatistikleri 20'şerli alınıp `season-stats:v1` k
 
 - Sarı kart hatası küçük ölçüde azaldı, kornerde anlamlı kazanç yok (takım farkı zayıf).
 - Lig farkları 308 UEFA maçından çıkarıldı ve aynı maçlarda ölçüldü (1,030 => 0,946); ayrı bir sezonla doğrulanmadı.
-- Piyasa ağırlığı (0,2) ölçülmedi: API-Football eski oranları vermiyor. Admin isabet raporundaki sürüm ayrımından (`v3`) izlenir.
+- Piyasa ağırlığı (0,2) ölçülmedi: API-Football eski oranları vermiyor. Admin isabet raporundaki sürüm ayrımından (`v3`, `v4`) izlenir.
+
+### Maçın ortamı ve kadro (`v4`)
+
+| Bilgi | Etkisi | Ayar | Sınıf |
+|---|---|---|---|
+| Tarafsız saha (final, süper kupa) | Ev sahibi avantajı kalkar | - | `VenueEffect` |
+| Seyircisiz maç (araştırmadaki `closedDoors`, yalnızca duyurulduysa) | Avantajın %70'i kalır | - | `VenueEffect` |
+| Aynı ligdeki son 5 karşılaşma | En fazla yaklaşık %8 | `HeadToHeadWeight` (0,04) | `HeadToHead` |
+| Derbi (listedeki büyük rekabetler) | Sarı kart +%25, gol değişmez | `DerbyCardFactor` (0,25) | `Derbies` |
+| Resmi 11'in gol + asist payı | Alışılmış 11'den farkın %20'si; eksik oyuncu payının yerine geçer | `LineupWeight` (0,2) | `LineupStrength` |
+| Düzenli kaleci yok | Rakibin golü +%5 | `KeeperAbsenceWeight` (0,05) | `AbsenceImpact` |
+| Savunma eksikleri | Rakibin golü en fazla +%10 | `DefenceAbsenceWeight` (0,1) | `AbsenceImpact` |
+
+**Turu kim geçer (`Qualification`):** turu belirleyen kupa maçında `Outcomes.QualifyHome` / `QualifyAway`. 90 dakika skor tablosundan (rövanşta ilk maçın averajıyla),
+eşitlikte uzatma (gol beklentisinin üçte biri), o da eşitse penaltılar yarı yarıya. İki ayaklı eşleşmenin ilk maçında ve kuralı bilinmeyen kupada boştur.
+
+Ek API-Football isteği: aradaki maçlar için maç başına 1 (24 saat önbellek). Ek AI çağrısı yok.
+
+**Ölçüm (23 Aralık 2026).** AI katkısı olmadan, geçmiş maçlarda:
+
+| Bilgi | Örnek | Sonuç |
+|---|---|---|
+| Alt ligler | 531 ulusal kupa maçı | Üst lig - 2. lig maçında sapma 1,508 => 1,389; daha alt liglerde 1,745 => 1,460 |
+| Aradaki maçlar | 1.935 lig maçı | Sapma 0,9951 => 0,9941 (2025-26), 0,9657 => 0,9624 (2026-27) |
+| Derbi | 67 maç | Sarı kart beklenenin 1,33 ± 0,08 katı, gol 1,00 katı |
+| Resmi 11 | 4.058 takım maçı | Payı %10'dan fazla yüksek 11 beklenenin 1,10 ± 0,04 katı gol attı; iki sezonda da küçük kazanç |
+| Kaleci / savunma eksiği | 4.058 takım maçı | Etki belirsiz: kaleci yedekken rakip 1,06 ± 0,04 kat; bir sezonda kazanç, diğerinde kayıp. Katsayılar bu yüzden düşük |
+| Tarafsız saha | 186 final ve süper kupa | Kâğıt üstündeki ev sahibi 1,42, rakibi 1,26 gol: fark küçük, örnek az |
+| Seyircisiz maç | 5 lig, 2020-21 | Ev / deplasman gol oranı 1,16; diğer sezonlarda yaklaşık 1,24 |
+| Penaltı serisi | 229 seri | Ev sahibi 115, deplasman 114 |
+
+- Alt lig farkları ölçüldükleri maçlardan çıkarıldı; ayrı bir sezonla doğrulanmadı. Yeni sezonun kupa maçlarıyla yeniden bakılmalı.
+- Resmi 11 ve eksik oyuncu ölçümünde oyuncunun sezon sonu istatistiği değil, o maça kadarki maçları kullanıldı.
 
 ## Canlı puan durumu ve İY piyasa harmanı
 

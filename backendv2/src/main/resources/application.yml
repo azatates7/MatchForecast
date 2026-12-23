@@ -115,6 +115,12 @@ matchforecast:
     stats-shrink-matches: ${Forecast__StatsShrinkMatches:20}
     stats-max-deviation: ${Forecast__StatsMaxDeviation:0.25}
     absence-weight: ${Forecast__AbsenceWeight:0.2}
+    # Kaleci / savunma eksiği, resmi 11, aradaki maçlar ve derbi kartları.
+    keeper-absence-weight: ${Forecast__KeeperAbsenceWeight:0.05}
+    defence-absence-weight: ${Forecast__DefenceAbsenceWeight:0.1}
+    lineup-weight: ${Forecast__LineupWeight:0.2}
+    head-to-head-weight: ${Forecast__HeadToHeadWeight:0.04}
+    derby-card-factor: ${Forecast__DerbyCardFactor:0.25}
     recent-xg: ${Forecast__RecentXg:true}
     dixon-coles-rho: ${Forecast__DixonColesRho:-0.1}
     corners-dispersion: ${Forecast__CornersDispersion:40}

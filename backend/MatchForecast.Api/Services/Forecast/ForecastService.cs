@@ -380,6 +380,9 @@ public sealed class ForecastService(
                 keys.Add(CacheKeys.PlayerSeasonStats(teamId, season));
         }
 
+        if (match is { HomeTeamId: { } homeId, AwayTeamId: { } awayId })
+            keys.Add(CacheKeys.HeadToHead(homeId, awayId));
+
         if (match.LeagueId is { } leagueId && match.Season is { } leagueSeason)
         {
             keys.Add(CacheKeys.Standings(leagueId, leagueSeason));
@@ -678,6 +681,29 @@ public sealed class ForecastService(
         return cached;
     }
 
+    // Tarafsız saha ev sahibi avantajını kaldırır, seyircisiz maç azaltır; aradaki maçlar ve derbi de beklentiye işlenir.
+    private static GoalBaseline? WithSetting(GoalBaseline? baseline, MatchSummary match, MatchNotes.Setting setting, ForecastOptions opt)
+    {
+        if (setting.Neutral)
+            baseline = baseline?.WithHomeAdvantage(0, "tarafsız saha: ev sahibi avantajı çıkarıldı");
+        else if (setting.ClosedDoors)
+            baseline = baseline?.WithHomeAdvantage(VenueEffect.ClosedDoorsShare, "seyircisiz maç: ev sahibi avantajı azaltıldı");
+
+        baseline = baseline?.WithHeadToHead(HeadToHead.Factor(setting.Meetings, match, opt.HeadToHeadWeight));
+
+        return setting.Derby ? baseline?.WithDerby(opt.DerbyCardFactor) : baseline;
+    }
+
+    // Resmi 11 açıklandıysa 11'in gücü, açıklanmadıysa kesin eksiklerin payı.
+    private static double AttackFactor(string team, AbsenceReport absences, IReadOnlyList<TeamLineup> lineups, IReadOnlyList<PlayerSeasonStats> players, ForecastOptions opt) =>
+        (opt.LineupWeight > 0 ? LineupStrength.Factor(lineups.FirstOrDefault(l => l.Team == team), players, opt.LineupWeight) : null)
+        ?? AbsenceImpact.GoalFactor(absences.Players, team, opt.AbsenceWeight);
+
+    // Takımın kaleci ve savunma eksikleri: rakibinin gol beklentisinin çarpanı.
+    private static double ConcedeFactor(string team, AbsenceReport absences, IReadOnlyList<TeamLineup> lineups, IReadOnlyList<PlayerSeasonStats> players, ForecastOptions opt) =>
+        AbsenceImpact.OpponentFactor(absences.Players, team, opt.KeeperAbsenceWeight, opt.DefenceAbsenceWeight,
+            LineupStrength.KeeperRested(lineups.FirstOrDefault(l => l.Team == team), players));
+
     private async Task<ForecastResult> GenerateAsync(int fixtureId, string key, string? initiatedBy, bool evictInputs, CancellationToken cancellationToken)
     {
         var match = await odds.GetMatchAsync(fixtureId, cancellationToken);
@@ -713,6 +739,12 @@ public sealed class ForecastService(
         var homePlayersTask = PlayerStatsAsync(match.HomeTeamId, match, cancellationToken);
         var awayPlayersTask = PlayerStatsAsync(match.AwayTeamId, match, cancellationToken);
         var standingsTask = StandingsAsync(match, cancellationToken);
+        // İki takımın aradaki maçları, ev sahibinin gözünden.
+        var meetingsTask = MeetingsAsync();
+        async Task<IReadOnlyList<TeamRecentMatch>> MeetingsAsync() =>
+            match is { HomeTeamId: { } homeId, AwayTeamId: { } awayId }
+                ? await FailOpenAsync(() => odds.GetHeadToHeadAsync(homeId, awayId, cancellationToken), "head to head", match.Id) ?? []
+                : [];
         // Hakemin bu sezonki maçları (API-Football; maç türü için puan durumunu bekler).
         var refereeTask = RefereeRecordAsync();
         async Task<RefereeRecord?> RefereeRecordAsync() =>
@@ -764,13 +796,19 @@ public sealed class ForecastService(
         var conditions = await weatherTask;
         // Veriye dayalı beklenti: prompt'a başlangıç noktası olarak girer, modelin değeri ondan en fazla maxDeviation sapar (kupa hesabı daha kaba, payı daha geniş).
         var baseline = opt.GoalBaseline ? await ratingsTask ?? GoalBaseline.From(await standingsTask, match, opt) : null;
-        baseline = baseline?.WithAbsences(AbsenceImpact.GoalFactor(absences.Players, match.HomeTeam, opt.AbsenceWeight),
-            AbsenceImpact.GoalFactor(absences.Players, match.AwayTeam, opt.AbsenceWeight));
+        // Maçın ortamı: tarafsız saha ve seyircisiz maçta ev sahibi avantajı, derbide kart, aradaki maçlar.
+        var setting = new MatchNotes.Setting(Derbies.IsDerby(match.HomeTeamId, match.AwayTeamId), VenueEffect.IsNeutral(match, await homeRecentTask),
+            absences.ClosedDoors == true, await meetingsTask);
+        baseline = WithSetting(baseline, match, setting, opt);
+        // Eksikler ve resmi 11: hücum etkisi takımın kendi golüne, kaleci / savunma eksiği rakibin golüne.
+        baseline = baseline?.WithAbsences(
+            AttackFactor(match.HomeTeam, absences, lineups, await homePlayersTask, opt) * ConcedeFactor(match.AwayTeam, absences, lineups, await awayPlayersTask, opt),
+            AttackFactor(match.AwayTeam, absences, lineups, await awayPlayersTask, opt) * ConcedeFactor(match.HomeTeam, absences, lineups, await homePlayersTask, opt));
         var maxDeviation = baseline?.Source == GoalBaselineSource.Cup ? opt.GoalBaselineCupMaxDeviation : opt.GoalBaselineMaxDeviation;
         var notes = MatchNotes.Build(match,
             new MatchNotes.Side(match.HomeTeam, await homeRecentTask, await homePlayersTask, await homeCoachTask),
             new MatchNotes.Side(match.AwayTeam, await awayRecentTask, await awayPlayersTask, await awayCoachTask),
-            absences.Players, await tripTask);
+            absences.Players, await tripTask, setting);
         var raw = (await CallAiAsync(fixtureId,
             ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask, baseline, maxDeviation, opt.StatsMaxDeviation, notes),
             cancellationToken)).Text;
@@ -784,6 +822,15 @@ public sealed class ForecastService(
         var blended = MarketBlender.BlendGoals(response, marketOdds, opt.ResultMarketWeight, opt.DixonColesRho);
         var projection = MarketBlender.BlendFirstHalf(ReferenceEquals(blended, response) ? modelProjection : ProjectionBuilder.Build(blended, opt, logger),
             marketOdds, opt.MarketWeight);
+        // Kupada turu geçme olasılığı (uzatma ve penaltılar dahil); yalnızca turu belirleyen maçta.
+        var firstLeg = RecentForm.FirstLeg(match, await homeRecentTask);
+        if (Qualification.Decides(match, firstLeg, await homeNextTask))
+            projection = projection with
+            {
+                Outcomes = Qualification.Apply(projection.Outcomes, Qualification.Home(projection.Lambdas[StatMetric.HomeGoals], projection.Lambdas[StatMetric.AwayGoals],
+                    opt.DixonColesRho, firstLeg is { GoalsFor: { } scored, GoalsAgainst: { } conceded } ? scored - conceded : 0))
+            };
+
         // Geçmiş isabete göre olasılık düzeltmesi (ForecastCalibration); kapalıysa ya da kurulamazsa düzeltme yok.
         var calibration = calibrationStore is null ? ForecastCalibration.Empty : await calibrationStore.GetAsync(cancellationToken);
         var predictions = PredictionSelector.Select(projection, opt, calibration.Count > 0 ? calibration : null);

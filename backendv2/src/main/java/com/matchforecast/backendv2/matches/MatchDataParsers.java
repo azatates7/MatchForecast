@@ -84,7 +84,7 @@ public final class MatchDataParsers {
             String city = item.fixture().venue() == null ? null : ApiFootballModels.city(item.fixture().venue().city());
             result.add(new TeamRecentMatch(kickoff, league, res, item.fixture().id(), side.opponent().name(), side.home(), own, opponentGoals, city, null,
                 isLeagueRound(item.league() == null ? null : item.league().round()), item.league() == null ? null : item.league().id(),
-                item.league() == null ? null : item.league().season()));
+                item.league() == null ? null : item.league().season(), item.fixture().venue() == null ? null : item.fixture().venue().name()));
         }
 
         result.sort(Comparator.comparing(TeamRecentMatch::kickoff).reversed());

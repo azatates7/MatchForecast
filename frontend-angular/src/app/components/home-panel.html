@@ -17,20 +17,31 @@
     </ol>
   }
 
-  <!-- Günün en güçlü tahmini (core/home strongestPick) -->
-  @if (best(); as b) {
-    <a [href]="matchHash(b.match.id)" class="home-best" (click)="openMatch($event, b.match.id)">
-      <span class="home-best-text">
-        <small>{{ i18n.t('home.strongest') }} · {{ i18n.leagueName(b.match.league, b.match.country) }} · {{ time(b.match.kickoff) }}</small>
-        <strong class="home-best-teams">{{ b.match.homeTeam }} – {{ b.match.awayTeam }}</strong>
-        <span><i aria-hidden="true">★</i>&ngsp;<b>{{ i18n.loc(b.pick.label) }}</b>@if (b.outcome.likelyScore; as score) { · {{ i18n.t('summary.likelyScore', { score }) }}}</span>
-      </span>
-      <span class="home-best-rate">{{ i18n.pct(b.pick.confidence) }}<small>{{ i18n.t('home.confidence') }}</small></span>
-    </a>
+  <!-- Günün en güçlü 3 tahmini (core/home strongestPicks) -->
+  @if (best().length > 0) {
+    <section>
+      <div class="home-head">
+        <h2 class="home-title">{{ best().length > 1 ? i18n.t('home.strongestN', { n: best().length }) : i18n.t('home.strongest') }}</h2>
+      </div>
+      <div class="home-bests">
+        @for (b of best(); track b.match.id) {
+          <a [href]="matchHash(b.match.id)" class="home-best" (click)="openMatch($event, b.match.id)">
+            <small>{{ i18n.leagueName(b.match.league, b.match.country) }} · {{ time(b.match.kickoff) }}</small>
+            <strong class="home-best-teams">{{ b.match.homeTeam }} – {{ b.match.awayTeam }}</strong>
+            <span class="home-best-pick"><i aria-hidden="true">★</i>&ngsp;<b>{{ i18n.loc(b.pick.label) }}</b></span>
+            <span class="home-best-rate">{{ i18n.pct(b.pick.confidence) }}<small>{{ i18n.t('home.confidence') }}</small></span>
+          </a>
+        }
+      </div>
+    </section>
   }
 
   @if (featuredLoading()) {
-    <div class="home-best skeleton" aria-hidden="true"></div>
+    <div class="home-bests" aria-hidden="true">
+      @for (i of bestSkeletons; track i) {
+        <div class="home-best skeleton"></div>
+      }
+    </div>
     <section aria-busy="true">
       <div class="home-head">
         <h2 class="home-title">{{ i18n.t('home.featuredTitle') }}</h2>

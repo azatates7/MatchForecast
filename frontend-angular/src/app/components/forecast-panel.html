@@ -744,6 +744,19 @@
               }
             </div>
           }
+          <!-- Turu belirleyen kupa maçında turu geçme olasılığı (finalde kupayı kazanma) -->
+          @if (f.outcomes.qualifyHome != null && f.outcomes.qualifyAway != null) {
+            <div class="result-card">
+              <div class="result-card-head">
+                <h4>{{ i18n.t(f.match.round === 'Final' ? 'outcome.trophy' : 'outcome.qualify') }}</h4>
+                <span>{{ i18n.t('outcome.qualifyHint') }}</span>
+              </div>
+              <dl class="result-boxes is-two">
+                <div [class.is-fav]="f.outcomes.qualifyHome >= f.outcomes.qualifyAway"><dt [title]="f.match.homeTeam">{{ f.match.homeTeam }}</dt><dd>{{ i18n.pct(f.outcomes.qualifyHome) }}</dd></div>
+                <div [class.is-fav]="f.outcomes.qualifyAway > f.outcomes.qualifyHome"><dt [title]="f.match.awayTeam">{{ f.match.awayTeam }}</dt><dd>{{ i18n.pct(f.outcomes.qualifyAway) }}</dd></div>
+              </dl>
+            </div>
+          }
         </div>
         <div class="outcome-facts">
           @if (expectedGoals(f.stats); as xg) {

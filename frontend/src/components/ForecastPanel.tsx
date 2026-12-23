@@ -264,7 +264,7 @@ function ResultCard({ title, f, values, scores }: { title: string; f: ForecastRe
 }
 
 function Outcomes({ f }: { f: ForecastResult }) {
-  const { t, locale } = useI18n()
+  const { t, pct, locale } = useI18n()
   const o: OutcomeProbabilities = f.outcomes
   const xg = expectedGoals(f.stats)
   const num = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -278,6 +278,18 @@ function Outcomes({ f }: { f: ForecastResult }) {
           <ResultCard title={t('outcome.firstHalf')} f={f} values={{ home: o.firstHalfHome, draw: o.firstHalfDraw, away: o.firstHalfAway }} scores={o.likelyFirstHalfScores} />
         )}
         <ResultCard title={t('outcome.fullTime')} f={f} values={o} scores={o.likelyScores} />
+        {o.qualifyHome != null && o.qualifyAway != null && (
+          <div className="result-card">
+            <div className="result-card-head">
+              <h4>{t(f.match.round === 'Final' ? 'outcome.trophy' : 'outcome.qualify')}</h4>
+              <span>{t('outcome.qualifyHint')}</span>
+            </div>
+            <dl className="result-boxes is-two">
+              <div className={o.qualifyHome >= o.qualifyAway ? 'is-fav' : undefined}><dt title={f.match.homeTeam}>{f.match.homeTeam}</dt><dd>{pct(o.qualifyHome)}</dd></div>
+              <div className={o.qualifyAway > o.qualifyHome ? 'is-fav' : undefined}><dt title={f.match.awayTeam}>{f.match.awayTeam}</dt><dd>{pct(o.qualifyAway)}</dd></div>
+            </dl>
+          </div>
+        )}
       </div>
       <div className="outcome-facts">
         {xg && (

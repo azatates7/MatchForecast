@@ -54,7 +54,9 @@
         "away": 0,
         "percent": 31
       }
-    ]
+    ],
+    "qualifyHome": 61,
+    "qualifyAway": 39
   },
   "stats": [
     {
@@ -202,7 +204,8 @@
             "travel": null,
             "isLeague": true,
             "leagueId": 203,
-            "season": 2026
+            "season": 2026,
+            "venueName": "Stadyum"
           }
         ],
         "previousMeeting": {
@@ -218,7 +221,8 @@
           "travel": null,
           "isLeague": true,
           "leagueId": 203,
-          "season": 2026
+          "season": 2026,
+          "venueName": "Stadyum"
         },
         "points": 45,
         "played": 17,
@@ -286,7 +290,8 @@
             "travel": null,
             "isLeague": true,
             "leagueId": 203,
-            "season": 2026
+            "season": 2026,
+            "venueName": "Stadyum"
           }
         ],
         "previousMeeting": {
@@ -302,7 +307,8 @@
           "travel": null,
           "isLeague": true,
           "leagueId": 203,
-          "season": 2026
+          "season": 2026,
+          "venueName": "Stadyum"
         },
         "points": 45,
         "played": 17,
@@ -366,7 +372,8 @@
       }
     ],
     "broadcast": "bein sports 1",
-    "globalInterest": 62
+    "globalInterest": 62,
+    "closedDoors": true
   },
   "market": {
     "bookmakers": 8,
@@ -491,7 +498,9 @@
           "away": 0,
           "percent": 31
         }
-      ]
+      ],
+      "qualifyHome": 58,
+      "qualifyAway": 42
     }
   },
   "version": "v3+cal+base",

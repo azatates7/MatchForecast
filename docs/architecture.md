@@ -210,8 +210,8 @@ Aşılırsa `429`):
 ## Ana sayfa paneli (maç seçilmemişken)
 
 Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ortak `Home.ts` / `core/home.ts`):
-- **Günün en güçlü tahmini:** başlamamış maçlar içinde olasılığı en yüksek öne çıkan tahmin (`Home.ts strongestPick`); özet kaydındaki `TopPick` ve
-  `LikelyScore` alanlarından gelir, uygun maç yoksa gösterilmez.
+- **Günün en güçlü 3 tahmini:** başlamamış maçlar içinde olasılığı en yüksek öne çıkan tahminler (`Home.ts strongestPicks`); özet kaydındaki `TopPick`
+  alanından gelir, maç başına bir tahmin. Geniş ekranda yan yana, dar ekranda yana kaydırılır; uygun maç yoksa gösterilmez.
 - **Nasıl çalışır:** 3 adım; yalnızca öne çıkan maç yokken gösterilir (mobilde gizli).
 - **Günün öne çıkan maçları:** popüler maçlardan tahmini hazır ve analizi açık olan en fazla 6 maç; sıra maçın **küresel
   ilgisine** göre (`FeaturedImportance`): tahmin araştırması (aynı Gemini çağrısı, ek maliyet yok) maça 0-100
@@ -229,7 +229,7 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
 
 ## Maç listesi ve telefon alt menüsü
 
-- Hazır tahmini olan satırda 1/X/2 yüzdeleri ve en güçlü tahmin. Canlı maç varken üst bardaki "Canlı" düğmesi listeyi canlı maçlarla sınırlar.
+- Hazır tahmini olan satırda en olası sonuç ("MS 1 %57"; iki sonuç eşitse yazılmaz) ve ikinci satırda en güçlü tahmin. Üç olasılık öne çıkan maç kartında ve maç sayfasındadır. Canlı maç varken üst bardaki "Canlı" düğmesi listeyi canlı maçlarla sınırlar.
 - Telefonda (≤ 760 px) altta sabit menü (`TabBar.tsx` / `tab-bar.ts`): Ana sayfa, Maçlar, Bana Sor, Favoriler, Hesabım (misafirde hesap menüsü açılır).
 
 ## Haftalık fikstür (`FixtureCalendarWorker`)

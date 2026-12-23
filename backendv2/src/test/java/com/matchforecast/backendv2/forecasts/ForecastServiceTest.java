@@ -269,7 +269,7 @@ class ForecastServiceTest {
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur.",
             "Veriye dayalı gol beklentisi", "En fazla %20 sapabilir.", "- Galatasaray: açıklanan eksik yok", "  Yedekler: F. Muslera");
-        assertThat(result.version()).isEqualTo("v3+base");
+        assertThat(result.version()).isEqualTo("v4+base");
         assertThat(result.secondHalf()).isEqualTo(earlier.secondHalf());
         assertThat(result.lineupsAfterForecast()).isFalse();
         assertThat(result.previous()).isEqualTo(new PreviousForecast(earlier.generatedAt(), earlier.outcomes()));
@@ -366,8 +366,9 @@ class ForecastServiceTest {
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", "Ek bilgiler:",
-            "- Yeni teknik direktör: Galatasaray Yeni Hoca (10 gündür görevde).", "- Seyahat: Fenerbahce yaklaşık 900 km yol geliyor.");
-        assertThat(result.version()).isEqualTo("v3+base");
+            "- Yeni teknik direktör: Galatasaray Yeni Hoca (10 gündür görevde).", "- Seyahat: Fenerbahce yaklaşık 900 km yol geliyor.",
+            "- Derbi: iki takım arasında büyük rekabet var.");
+        assertThat(result.version()).isEqualTo("v4+base");
         assertThat(result.stats().get(0).expected().doubleValue()).isGreaterThan(1.6);
     }
 

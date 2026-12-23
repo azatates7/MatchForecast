@@ -50,6 +50,10 @@ public interface IOddsProvider
     // Takımın son oynanmış resmi maçları (en yeni önce; hazırlık maçları hariç), form için. Desteklenmiyorsa boş liste.
     Task<IReadOnlyList<TeamRecentMatch>> GetRecentMatchesAsync(int teamId, CancellationToken cancellationToken);
 
+    // İki takımın aradaki son oynanmış resmi maçları, homeTeamId'nin gözünden (en yeni önce; hazırlık maçları hariç). Desteklenmiyorsa boş liste.
+    Task<IReadOnlyList<TeamRecentMatch>> GetHeadToHeadAsync(int homeTeamId, int awayTeamId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<TeamRecentMatch>>([]);
+
     // Takımın oynanacak sonraki resmi maçları (en yakın önce; hazırlık maçları hariç), maçın önceliği için. Desteklenmiyorsa boş liste.
     Task<IReadOnlyList<TeamNextMatch>> GetNextMatchesAsync(int teamId, CancellationToken cancellationToken);
 

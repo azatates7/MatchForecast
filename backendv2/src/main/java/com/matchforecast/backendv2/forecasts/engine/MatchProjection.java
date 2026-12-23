@@ -28,6 +28,14 @@ public record MatchProjection(Map<StatMetric, Double> lambdas, Map<StatMetric, L
                               Map<StatMetric, CountDistribution> distributions) {
 
     /**
+     * @param newOutcomes Ekrandaki sonuç yüzdeleri
+     * @return Sonuç yüzdeleri değiştirilmiş kopya
+     */
+    public MatchProjection withOutcomes(OutcomeProbabilities newOutcomes) {
+        return new MatchProjection(lambdas, reasons, result, bothTeamsScore, firstHalf, newOutcomes, stats, distributions);
+    }
+
+    /**
      * Metriğin çizgiyi geçme olasılığı.
      *
      * @param metric Metrik

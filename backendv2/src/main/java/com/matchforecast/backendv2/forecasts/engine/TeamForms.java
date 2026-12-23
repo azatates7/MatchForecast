@@ -287,7 +287,7 @@ public final class TeamForms {
      * @param homeRecent Ev sahibinin oynanmış maçları
      * @return İlk maç; lig / grup maçıysa ya da bulunamazsa null
      */
-    static TeamRecentMatch firstLeg(MatchSummary match, List<TeamRecentMatch> homeRecent) {
+    public static TeamRecentMatch firstLeg(MatchSummary match, List<TeamRecentMatch> homeRecent) {
         if (!isKnockout(match.round())) {
             return null;
         }

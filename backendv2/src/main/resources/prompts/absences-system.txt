@@ -58,6 +58,10 @@ Yayın:
   35-54 büyük liglerde sıradan maçlar, diğer liglerin önemli maçları;
   0-34 alt ligler ve yerel ilgi gören maçlar.
 
+Seyirci:
+- closedDoors: maç seyircisiz oynanacaksa (federasyon / UEFA cezası, güvenlik kararı) true. Yalnızca bu maç için açıkça
+  duyurulduysa true yaz; yalnızca deplasman seyircisi alınmıyorsa ya da emin değilsen null.
+
 Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
 - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
 - lastMatchDate: takımın BU MAÇTAN HEMEN ÖNCEKİ resmi maçının tarihi, "yyyy-MM-dd" (lig, kupa, Avrupa kupaları
@@ -84,5 +88,6 @@ JSON şeması:
   "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
   "broadcast": "beIN SPORTS 1",
   "globalInterest": 80,
+  "closedDoors": null,
   "sources": [ { "title": "...", "url": "https://..." } ] }
 Hakem bulunamazsa: "referee": null. Yayıncı bulunamazsa: "broadcast": null

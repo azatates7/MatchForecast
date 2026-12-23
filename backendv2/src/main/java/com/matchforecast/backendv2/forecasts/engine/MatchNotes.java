@@ -20,6 +20,7 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 /**
  * Küçük etkiler: yeni teknik direktör, maç yoğunluğu, seyahat ve penaltıcı; v1'deki MatchNotes ile aynı satırlar. İsteme "Ek bilgiler" olarak girer.
  * Hesaba sayı olarak katılmazlar: geçmiş maçlarda etkileri güvenle ölçülemedi, model yalnızca hafifçe dikkate alır.
+ * Derbi, tarafsız saha, seyircisiz maç ve aradaki maçlar da burada yazılır; bunların sayısal etkisi GoalBaseline'dadır.
  * Bilgisi olmayan madde yazılmaz.
  */
 public final class MatchNotes {
@@ -49,6 +50,19 @@ public final class MatchNotes {
     }
 
     /**
+     * Maçın ortamı.
+     *
+     * @param derby Büyük rekabet (Derbies)
+     * @param neutral Tarafsız saha (VenueEffect)
+     * @param closedDoors Seyircisiz maç
+     * @param meetings Aradaki maçlar, ev sahibinin gözünden
+     */
+    public record Setting(boolean derby, boolean neutral, boolean closedDoors, List<TeamRecentMatch> meetings) {
+
+        public static final Setting NONE = new Setting(false, false, false, List.of());
+    }
+
+    /**
      * İstem satırlarını oluşturur.
      *
      * @param match Maç
@@ -56,10 +70,29 @@ public final class MatchNotes {
      * @param away Deplasman takımı
      * @param absences Eksik oyuncular (penaltıcının durumu için)
      * @param awayTripKm Deplasman takımının yolu (km); bilinmiyorsa null
+     * @param setting Maçın ortamı
      * @return Satırlar; bilgi yoksa boş liste
      */
-    public static List<String> build(MatchSummary match, Side home, Side away, List<TeamAbsence> absences, Double awayTripKm) {
+    public static List<String> build(MatchSummary match, Side home, Side away, List<TeamAbsence> absences, Double awayTripKm,
+                                     Setting setting) {
         List<String> lines = new ArrayList<>();
+        if (setting.derby()) {
+            lines.add("Derbi: iki takım arasında büyük rekabet var.");
+        }
+
+        if (setting.neutral()) {
+            lines.add("Tarafsız saha: ev sahibi avantajı yok.");
+        }
+
+        if (setting.closedDoors()) {
+            lines.add("Seyircisiz maç: ev sahibi avantajı azalır.");
+        }
+
+        List<String> meetings = HeadToHead.before(setting.meetings(), match).stream().limit(HeadToHead.COUNT).map(MatchNotes::meeting).toList();
+        if (!meetings.isEmpty()) {
+            lines.add("Aradaki son " + meetings.size() + " maç (" + home.name() + " açısından, en yeni önce): " + String.join(", ", meetings) + ".");
+        }
+
         add(lines, "Yeni teknik direktör", home, away, side -> newCoach(side, match.kickoff()));
         add(lines, "Maç yoğunluğu (son " + BUSY_DAYS + " gün)", home, away, side -> busy(side, match.kickoff()));
         if (awayTripKm != null && awayTripKm >= LONG_TRIP_KM) {
@@ -69,6 +102,14 @@ public final class MatchNotes {
         add(lines, "Penaltıcı", home, away, side -> penaltyTaker(side, absences));
 
         return lines;
+    }
+
+    // "G 2-1 (iç saha, 2026)"
+    private static String meeting(TeamRecentMatch match) {
+        int difference = match.goalsFor() - match.goalsAgainst();
+
+        return (difference > 0 ? "G " : difference == 0 ? "B " : "M ") + match.goalsFor() + "-" + match.goalsAgainst() + " ("
+            + (Boolean.TRUE.equals(match.isHome()) ? "iç saha" : "deplasman") + ", " + match.kickoff().getYear() + ")";
     }
 
     private static void add(List<String> lines, String title, Side home, Side away, Function<Side, String> describe) {

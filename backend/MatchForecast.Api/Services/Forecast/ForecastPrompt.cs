@@ -30,8 +30,9 @@ public static class ForecastPrompt
           oyun tarzı, lig karakteri ve ev sahibi avantajına göre ayarla.
         - Kullanıcı mesajında "Veriye dayalı gol beklentisi" satırı varsa homeGoals ve awayGoals için başlangıç noktası
           odur (satırda yazan verilerden hesaplandı; form satırındaki gol ve xG ortalamalarını ve rakiplerin gücünü zaten
-          içerir, onları ikinci kez sayma). Satırda "eksiklerin payı düşüldü" yazıyorsa eksik hücumcular için gol beklentisini
-          ayrıca düşürme; yalnızca kaleci ve savunma eksiklerini rakibin gol beklentisine yansıt. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
+          içerir, onları ikinci kez sayma). Satırda "eksiklerin ve ilk 11'in payı dahil" yazıyorsa eksik oyuncular (kaleci ve
+          savunma dahil) için gol beklentisini ayrıca değiştirme. Tarafsız saha, seyircisiz maç ya da aradaki maçlar satırda
+          yazıyorsa onlar da değere dahildir, ikinci kez sayma. Bu değerlerden en fazla satırda yazan oranda sapabilirsin; sapmayı yalnızca bu verinin
           bilmediği nedenlere dayandır (eksik oyuncu, ilk 11, teknik direktör değişikliği, motivasyon, hava, rövanş durumu).
         - Kullanıcı mesajında "Veriye dayalı diğer beklentiler" satırı varsa firstHalfGoals, corners ve yellowCards için başlangıç
           noktası odur (genel lig ortalamaları yerine); en fazla satırda yazan oranda sap. Sarı kartta sapmanın başlıca nedeni
@@ -40,7 +41,9 @@ public static class ForecastPrompt
           yüksek oyuncunun yokluğu belirgin, payı küçük oyuncununki önemsizdir.
         - Kullanıcı mesajında "Ek bilgiler" satırları varsa hafif etki olarak say: yeni teknik direktör belirsizliği artırır;
           sık maç oynayan ya da uzun yol gelen takımda yorgunluk olabilir (dinlenme satırıyla birlikte bir kez say); penaltıcısı
-          eksik takımın penaltıdan gol beklentisi hafifçe düşer. Hiçbiri gol beklentisini tek başına %5'ten fazla değiştirmesin.
+          eksik takımın penaltıdan gol beklentisi hafifçe düşer. "Tarafsız saha" yazıyorsa ev sahibi avantajı verme;
+          "Seyircisiz maç" yazıyorsa avantajı azalt; "Derbi" yazıyorsa sarı kart beklentisi yüksektir (veriye dayalı satırda
+          artırıldıysa yeniden artırma), gol beklentisi değişmez. Aradaki maçlar zayıf bir göstergedir. Hiçbiri gol beklentisini tek başına %5'ten fazla değiştirmesin.
         - Kullanıcı mesajındaki eksik oyuncu listesini hesaba kat. "cezalı", "kadroda yok" ve "sakat" oyuncular bu maçta
           oynamaz; "şüpheli" oyuncular oynayabilir, etkilerini daha az say. Hücum oyuncusu eksikse o takımın, kaleci veya
           savunma oyuncusu eksikse rakibin gol beklentisini buna göre ayarla. Belirgin etkisi olan bir eksik varsa
@@ -204,8 +207,9 @@ public static class ForecastPrompt
         var league = baseline.Source == GoalBaselineSource.Cup ? ""
             : $"; lig ortalaması ev {N(baseline.LeagueHome)}, deplasman {N(baseline.LeagueAway)} gol, {baseline.LeagueMatches} maç";
         var elo = baseline is { HomeElo: { } home, AwayElo: { } away } ? $" Güç puanı (Elo): {match.HomeTeam} {home}, {match.AwayTeam} {away}." : "";
+        IReadOnlyList<string> applied = [.. baseline.AbsencesApplied ? ["eksiklerin ve ilk 11'in payı dahil"] : Array.Empty<string>(), .. baseline.Adjustments];
         sb.AppendLine($"Veriye dayalı gol beklentisi ({source}{league}): {match.HomeTeam} {N(baseline.Home)}, {match.AwayTeam} {N(baseline.Away)}" +
-                      $"{(baseline.AbsencesApplied ? " (eksiklerin payı düşüldü)" : "")}. En fazla %{Percent(maxDeviation)} sapabilir.{elo}");
+                      $"{(applied.Count > 0 ? $" ({string.Join("; ", applied)})" : "")}. En fazla %{Percent(maxDeviation)} sapabilir.{elo}");
 
         var others = new List<string>();
         if (baseline.FirstHalf is { } firstHalf)

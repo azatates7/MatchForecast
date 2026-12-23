@@ -33,28 +33,72 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
     public double? Corners { get; init; }
     public double? YellowCards { get; init; }
 
-    // Kesin eksiklerin gol payı düşüldüyse true (WithAbsences).
+    // Kesin eksiklerin ya da resmi 11'in payı hesaba katıldıysa true (WithAbsences).
     public bool AbsencesApplied { get; init; }
 
+    // Uygulanan diğer düzeltmeler (tarafsız saha, seyircisiz maç, aradaki maçlar, derbi); prompt'ta beklentinin yanına yazılır.
+    public IReadOnlyList<string> Adjustments { get; init; } = [];
+
     /// <summary>
-    /// Kesin eksik oyuncuların payını gol beklentisinden düşer (AbsenceImpact.GoalFactor); ilk yarı beklentisi aynı oranda azalır.
+    /// Eksik oyuncuların ve resmi 11'in etkisini gol beklentisine yansıtır (AbsenceImpact, LineupStrength); ilk yarı beklentisi aynı oranda değişir.
     /// </summary>
     /// <param name="homeFactor">Ev sahibinin çarpanı.</param>
     /// <param name="awayFactor">Deplasman takımının çarpanı.</param>
     /// <returns>Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne.</returns>
     public GoalBaseline WithAbsences(double homeFactor, double awayFactor)
     {
-        if (homeFactor >= 1 && awayFactor >= 1)
+        if (homeFactor == 1 && awayFactor == 1)
             return this;
 
+        return Scale(homeFactor, awayFactor) with { AbsencesApplied = true };
+    }
+
+    /// <summary>
+    /// Ev sahibi avantajını azaltır ya da kaldırır (tarafsız saha, seyircisiz maç; VenueEffect). Toplam gol yaklaşık aynı kalır.
+    /// </summary>
+    /// <param name="share">Avantajın kalan payı; 0 = tarafsız saha.</param>
+    /// <param name="reason">Prompt'a yazılacak neden.</param>
+    /// <returns>Düzeltilmiş beklenti.</returns>
+    public GoalBaseline WithHomeAdvantage(double share, string reason)
+    {
+        if (share >= 1 || LeagueHome <= 0 || LeagueAway <= 0)
+            return this;
+
+        var factor = Math.Pow(LeagueHome / LeagueAway, -(1 - Math.Max(share, 0)) / 2);
+
+        return Scale(factor, 1 / factor) with { Adjustments = [.. Adjustments, reason] };
+    }
+
+    /// <summary>
+    /// Aradaki maçların etkisi (HeadToHead.Factor): ev sahibininki çarpılır, deplasmanınki bölünür. Yalnızca lig maçı verisinden hesapta ölçüldü, diğerlerinde uygulanmaz.
+    /// </summary>
+    /// <param name="factor">Ev sahibinin çarpanı.</param>
+    /// <returns>Düzeltilmiş beklenti.</returns>
+    public GoalBaseline WithHeadToHead(double factor) =>
+        Source != GoalBaselineSource.Season || factor == 1 || factor <= 0
+            ? this
+            : Scale(factor, 1 / factor) with { Adjustments = [.. Adjustments, "aradaki maçlar dahil"] };
+
+    /// <summary>
+    /// Büyük rekabette (Derbies) sarı kart beklentisini artırır.
+    /// </summary>
+    /// <param name="cardFactor">Artış oranı (0,25 = %25).</param>
+    /// <returns>Düzeltilmiş beklenti; sarı kart beklentisi yoksa aynı nesne.</returns>
+    public GoalBaseline WithDerby(double cardFactor) =>
+        YellowCards is { } cards && cardFactor > 0
+            ? this with { YellowCards = Math.Round(cards * (1 + cardFactor), 2), Adjustments = [.. Adjustments, "derbi: sarı kart beklentisi artırıldı"] }
+            : this;
+
+    // Gol beklentilerini çarpar; ilk yarı beklentisi toplamla aynı oranda değişir.
+    private GoalBaseline Scale(double homeFactor, double awayFactor)
+    {
         var (home, away) = (Home * homeFactor, Away * awayFactor);
 
         return this with
         {
             Home = Math.Round(home, 2),
             Away = Math.Round(away, 2),
-            FirstHalf = FirstHalf is { } fh && Home + Away > 0 ? Math.Round(fh * (home + away) / (Home + Away), 2) : FirstHalf,
-            AbsencesApplied = true
+            FirstHalf = FirstHalf is { } fh && Home + Away > 0 ? Math.Round(fh * (home + away) / (Home + Away), 2) : FirstHalf
         };
     }
 

@@ -4,7 +4,7 @@ import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore
 import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
-import { favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
+import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
 interface Props {
@@ -93,7 +93,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
     && <span className="team-id" title={t('matches.teamIdTitle')}>#{id}</span>
   // Takım logosu (API-Football id'sinden); yoksa ya da yüklenemezse yerine renkli baş harf rozeti (Home.initialsHue).
   const logo = (id: number | null | undefined, name: string) => <TeamLogo src={teamLogo(id)} name={name} />
-  // 1 / X / 2 yüzdeleri (en olası vurgulu) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  // En olası sonuç ("MS 1 %57"; üç olasılık da ekran okuyucuya okunur) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
   const odds = (m: MatchSummary) => {
     const o = outcomes?.get(m.id)
     if (!o || isFinished(m))
@@ -104,11 +104,11 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
 
     return (
       <span className="match-forecast">
-        <span className="match-odds" role="img" aria-label={t('matches.oddsAria', { home: pct(o.home), draw: pct(o.draw), away: pct(o.away) })}>
-          <span className={fav === 'home' ? 'is-fav' : undefined}>1 {pct(o.home)}</span>
-          <span className={fav === 'draw' ? 'is-fav' : undefined}>X {pct(o.draw)}</span>
-          <span className={fav === 'away' ? 'is-fav' : undefined}>2 {pct(o.away)}</span>
-        </span>
+        {fav && (
+          <span className="match-odds" role="img" aria-label={t('matches.oddsAria', { home: pct(o.home), draw: pct(o.draw), away: pct(o.away) })}>
+            {t('outcome.fullTimeShort')} {OUTCOME_SIGN[fav]} {pct(o[fav])}
+          </span>
+        )}
         {pick && (
           <span className="match-pick" role="img" aria-label={t('matches.pickAria', { pick: pick.label, p: pick.p })}>
             <i>★</i> <b>{pick.label}</b> {pick.p}
@@ -173,7 +173,8 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
                         <span>{score[1]}</span>
                       </span>
                     )}
-                    {analyzedIds?.has(m.id) && (
+                    {/* Yüzdesi görünen satırda ayrıca işaret gerekmez. */}
+                    {analyzedIds?.has(m.id) && !odds(m) && (
                       <span className="match-analyzed" title={t('matches.analyzed')} aria-label={t('matches.analyzed')}>✓</span>
                     )}
                     {odds(m)}

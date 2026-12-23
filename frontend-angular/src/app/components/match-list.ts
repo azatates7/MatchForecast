@@ -6,7 +6,7 @@ import type { ListOutcome, MatchSummary } from '../core/types';
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
-import { favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
+import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
 
 @Component({
   selector: 'app-match-list',
@@ -90,8 +90,9 @@ export class MatchList {
   // Yalnızca listede maçı olan favori ligler varsayılanı belirler (yoksa hepsi açık).
   private readonly shownFavorites = computed(() => listedFavorites(this.favoriteLeagues(), this.groups().map(g => g.league)));
 
-  // 1 / X / 2 yüzdeleri (en olası vurgulu) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
+  // En olası sonuç ("MS 1 %57"; üç olasılık da ekran okuyucuya okunur) ve en güçlü tahmin: hazır tahmini olan ve bitmemiş maçta (bitince sonuç zaten görünür).
   protected readonly favourite = favouriteOutcome;
+  protected readonly outcomeSign = OUTCOME_SIGN;
   protected odds(m: MatchSummary): ListOutcome | null {
     const o = this.outcomes().get(m.id);
 

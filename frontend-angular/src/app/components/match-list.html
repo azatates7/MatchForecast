@@ -59,17 +59,16 @@
                     <span>{{ score[1] }}</span>
                   </span>
                 }
-                @if (analyzedIds().has(m.id)) {
+                <!-- Yüzdesi görünen satırda ayrıca işaret gerekmez. -->
+                @if (analyzedIds().has(m.id) && !odds(m)) {
                   <span class="match-analyzed" [attr.title]="i18n.t('matches.analyzed')" [attr.aria-label]="i18n.t('matches.analyzed')">✓</span>
                 }
                 @if (odds(m); as o) {
                   @let fav = favourite(o);
                   <span class="match-forecast">
-                    <span class="match-odds" role="img" [attr.aria-label]="i18n.t('matches.oddsAria', { home: i18n.pct(o.home), draw: i18n.pct(o.draw), away: i18n.pct(o.away) })">
-                      <span [class.is-fav]="fav === 'home'">1 {{ i18n.pct(o.home) }}</span>
-                      <span [class.is-fav]="fav === 'draw'">X {{ i18n.pct(o.draw) }}</span>
-                      <span [class.is-fav]="fav === 'away'">2 {{ i18n.pct(o.away) }}</span>
-                    </span>
+                    @if (fav) {
+                      <span class="match-odds" role="img" [attr.aria-label]="i18n.t('matches.oddsAria', { home: i18n.pct(o.home), draw: i18n.pct(o.draw), away: i18n.pct(o.away) })">{{ i18n.t('outcome.fullTimeShort') }} {{ outcomeSign[fav] }} {{ i18n.pct(o[fav]) }}</span>
+                    }
                     @if (o.topPick; as pick) {
                       <span class="match-pick" role="img" [attr.aria-label]="i18n.t('matches.pickAria', { pick: i18n.loc(pick.label), p: i18n.pct(pick.confidence) })"><i>★</i>&ngsp;<b>{{ i18n.loc(pick.label) }}</b>&ngsp;{{ i18n.pct(pick.confidence) }}</span>
                     }

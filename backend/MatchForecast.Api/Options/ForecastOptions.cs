@@ -12,6 +12,9 @@ namespace MatchForecast.Api.Options;
  * - SeasonRatings: beklenti ligin maç maç verisinden hesaplanır (SeasonRatings); false ise yalnızca puan durumundan. GoalBaselineHalfLifeDays: maçın ağırlığının yarıya indiği gün. GoalBaselineXgWeight: gol yerine xG'nin payı (0-1). GoalBaselineEloWeight: rakip gücünün (Elo) payı (0-1). GoalBaselineCupMaxDeviation: kupa / Avrupa maçında modelin sapma payı (hesap daha kaba).
  * - StatsShrinkMatches / StatsMaxDeviation: korner, sarı kart ve ilk yarı golünde takım ortalamasının lig ortalamasına çekilme gücü ve modelin en fazla sapması. Hakem etkisi bu pay içinde kalır.
  * - AbsenceWeight: kesin eksiklerin gol + asist payının bu kadarı takımın gol beklentisinden düşer (AbsenceImpact).
+ * - KeeperAbsenceWeight / DefenceAbsenceWeight: düzenli kaleci ve savunma eksikleri rakibin gol beklentisini en fazla bu kadar artırır (AbsenceImpact.OpponentFactor).
+ * - LineupWeight: resmi 11'in gol + asist payı alışılmış 11'den farklıysa farkın bu kadarı takımın gol beklentisine yansır (LineupStrength); 0 = kapalı.
+ * - HeadToHeadWeight: aynı ligdeki son 5 karşılaşmanın ağırlığı (HeadToHead). DerbyCardFactor: büyük rekabette sarı kart artışı (Derbies). İkisi de 0 = kapalı.
  * - ResultMarketWeight: maç sonu gol beklentisinde piyasanın payı (MarketBlender.BlendGoals); 0 = kapalı.
  * - DixonColesRho: Skor tablosu düzeltmesi (ScoreMatrix). Negatif değer 0-0 ve 1-1'i artırır, 1-0 / 0-1'i azaltır; bağımsız Poisson'un beraberliği düşük hesaplamasını giderir. Literatürde genelde -0,05 ile -0,15 arası bulunur;
  *   0 = düzeltme yok. -0,2 ile 0 arasında olmalı.
@@ -53,6 +56,11 @@ public sealed class ForecastOptions
     public double StatsShrinkMatches { get; set; } = 20;
     public double StatsMaxDeviation { get; set; } = 0.25;
     public double AbsenceWeight { get; set; } = 0.2;
+    public double KeeperAbsenceWeight { get; set; } = 0.05;
+    public double DefenceAbsenceWeight { get; set; } = 0.1;
+    public double LineupWeight { get; set; } = 0.2;
+    public double HeadToHeadWeight { get; set; } = 0.04;
+    public double DerbyCardFactor { get; set; } = 0.25;
 
     public double DixonColesRho { get; set; } = -0.10;
     public double CornersDispersion { get; set; } = 40;

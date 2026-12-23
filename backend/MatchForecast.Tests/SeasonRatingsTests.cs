@@ -138,7 +138,7 @@ public class SeasonRatingsTests
         Assert.Equal((1.76, 1.0, true), (baseline.Home, baseline.Away, baseline.AbsencesApplied));
         var prompt = ForecastPrompt.BuildUser(Match(), new AbsenceReport(AbsenceReport.Ready, shared, [], Kickoff), goalBaseline: baseline);
         Assert.Contains("gol ve asist payı %60, süre payı %96", prompt);
-        Assert.Contains("(eksiklerin payı düşüldü)", prompt);
+        Assert.Contains("(eksiklerin ve ilk 11'in payı dahil)", prompt);
     }
 
     [Fact]

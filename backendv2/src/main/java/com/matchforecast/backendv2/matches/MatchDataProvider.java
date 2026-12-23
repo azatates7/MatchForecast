@@ -111,14 +111,34 @@ public class MatchDataProvider {
      * @return Maçlar
      */
     public List<TeamRecentMatch> recentMatches(int teamId) {
-        // V3: turnuva numarası ve sezonu (takımın kendi ligi için); önceki kayıtlarda yok.
-        String key = "team-recent:v3:" + teamId;
+        // V4: stat adı (tarafsız saha tespiti için); önceki kayıtlarda yok.
+        String key = "team-recent:v4:" + teamId;
         Optional<TeamRecentMatch[]> cached = cache.get(key, TeamRecentMatch[].class);
         if (cached.isPresent()) {
             return Stream.of(cached.get()).map(match -> match.withKickoffIn(MatchProvider.ISTANBUL)).toList();
         }
 
         List<TeamRecentMatch> matches = MatchDataParsers.recentMatches(client.lastFixtures(teamId), teamId);
+        cache.set(key, matches.toArray(TeamRecentMatch[]::new), RECENT_MATCHES_TTL);
+
+        return matches;
+    }
+
+    /**
+     * İki takımın aradaki son (en çok 10) resmi maçı, ev sahibinin gözünden, en yeni önce.
+     *
+     * @param homeTeamId Ev sahibi
+     * @param awayTeamId Deplasman takımı
+     * @return Maçlar
+     */
+    public List<TeamRecentMatch> headToHead(int homeTeamId, int awayTeamId) {
+        String key = "head-to-head:" + homeTeamId + ":" + awayTeamId;
+        Optional<TeamRecentMatch[]> cached = cache.get(key, TeamRecentMatch[].class);
+        if (cached.isPresent()) {
+            return Stream.of(cached.get()).map(match -> match.withKickoffIn(MatchProvider.ISTANBUL)).toList();
+        }
+
+        List<TeamRecentMatch> matches = MatchDataParsers.recentMatches(client.headToHead(homeTeamId, awayTeamId), homeTeamId);
         cache.set(key, matches.toArray(TeamRecentMatch[]::new), RECENT_MATCHES_TTL);
 
         return matches;
@@ -612,13 +632,17 @@ public class MatchDataProvider {
                 continue;
             }
 
-            cache.delete("team-recent:v3:" + teamId);
+            cache.delete("team-recent:v4:" + teamId);
             cache.delete("team-next:" + teamId);
             cache.delete("squad:" + teamId);
             cache.delete("coach:" + teamId);
             if (match.season() != null) {
                 cache.delete("player-season:v2:" + teamId + ":" + match.season());
             }
+        }
+
+        if (match.homeTeamId() != null && match.awayTeamId() != null) {
+            cache.delete("head-to-head:" + match.homeTeamId() + ":" + match.awayTeamId());
         }
 
         if (match.leagueId() != null && match.season() != null) {

@@ -165,8 +165,10 @@ public final class ForecastPrompt {
             + ", deplasman " + format("0.00", baseline.leagueAway()) + " gol, " + baseline.leagueMatches() + " maç";
         String elo = baseline.homeElo() == null || baseline.awayElo() == null ? "" : " Güç puanı (Elo): " + match.homeTeam() + " " + baseline.homeElo()
             + ", " + match.awayTeam() + " " + baseline.awayElo() + ".";
+        List<String> applied = new ArrayList<>(baseline.absencesApplied() ? List.of("eksiklerin ve ilk 11'in payı dahil") : List.of());
+        applied.addAll(baseline.adjustments());
         line(sb, "Veriye dayalı gol beklentisi (" + source + league + "): " + match.homeTeam() + " " + format("0.00", baseline.home()) + ", "
-            + match.awayTeam() + " " + format("0.00", baseline.away()) + (baseline.absencesApplied() ? " (eksiklerin payı düşüldü)" : "")
+            + match.awayTeam() + " " + format("0.00", baseline.away()) + (applied.isEmpty() ? "" : " (" + String.join("; ", applied) + ")")
             + ". En fazla %" + percent(maxDeviation) + " sapabilir." + elo);
 
         List<String> others = new ArrayList<>();

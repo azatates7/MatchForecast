@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { getAccuracyRecent, getAccuracySummary } from '../api'
 import { countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
-import { FEATURED_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPick, teamInitials, trendPath, trendPoints } from '../Home'
+import { FEATURED_COUNT, STRONGEST_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPicks, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
 import { isPlainClick, matchHash } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
@@ -10,7 +10,7 @@ import type { MessageKey } from '../i18n/messages'
 import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
 
 /*
- * Maç seçilmemişken sağ panel: günün en güçlü tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve altında son 30 günün isabet kartı. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
+ * Maç seçilmemişken sağ panel: günün en güçlü 3 tahmini, günün öne çıkan maçları (hazır tahminin 1/X/2 olasılıkları, tıklanınca analiz açılır); yanda (geniş ekranda sağ sütun, maç sayfasındaki puan durumu gibi; dar ekranda altta) son değerlendirilen maçlar ve altında son 30 günün isabet kartı. Veriler AI çağırmaz; alınamazsa ilgili bölüm gizlenir.
  * Angular karşılığı: frontend-angular/src/app/components/home-panel.ts/.html (seçim mantığı ortak: Home.ts).
  */
 const STEPS: [MessageKey, MessageKey][] = [
@@ -45,7 +45,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
   }, [])
 
   const cards = useMemo(() => featuredCards(matches, outcomes ?? [], now), [matches, outcomes, now])
-  const best = useMemo(() => strongestPick(matches, outcomes ?? [], now), [matches, outcomes, now])
+  const best = useMemo(() => strongestPicks(matches, outcomes ?? [], now), [matches, outcomes, now])
   const featuredLoading = showFeatured && outcomes === null
   const rate = accuracyRate(summary)
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -80,18 +80,29 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
         </>
       )}
 
-      {best && (
-        <a href={matchHash(best.match.id)} className="home-best" onClick={e => { if (isPlainClick(e)) onSelect(best.match.id) }}>
-          <span className="home-best-text">
-            <small>{t('home.strongest')} · {leagueName(best.match.league, best.match.country)} · {time(best.match.kickoff)}</small>
-            <strong className="home-best-teams">{best.match.homeTeam} – {best.match.awayTeam}</strong>
-            <span><i aria-hidden="true">★</i> <b>{loc(best.pick.label)}</b>{best.outcome.likelyScore && <> · {t('summary.likelyScore', { score: best.outcome.likelyScore })}</>}</span>
-          </span>
-          <span className="home-best-rate">{pct(best.pick.confidence)}<small>{t('home.confidence')}</small></span>
-        </a>
+      {best.length > 0 && (
+        <section>
+          <div className="home-head">
+            <h2 className="home-title">{best.length > 1 ? t('home.strongestN', { n: best.length }) : t('home.strongest')}</h2>
+          </div>
+          <div className="home-bests">
+            {best.map(({ match: m, pick }) => (
+              <a href={matchHash(m.id)} className="home-best" key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
+                <small>{leagueName(m.league, m.country)} · {time(m.kickoff)}</small>
+                <strong className="home-best-teams">{m.homeTeam} – {m.awayTeam}</strong>
+                <span className="home-best-pick"><i aria-hidden="true">★</i> <b>{loc(pick.label)}</b></span>
+                <span className="home-best-rate">{pct(pick.confidence)}<small>{t('home.confidence')}</small></span>
+              </a>
+            ))}
+          </div>
+        </section>
       )}
 
-      {featuredLoading && <div className="home-best skeleton" aria-hidden="true" />}
+      {featuredLoading && (
+        <div className="home-bests" aria-hidden="true">
+          {Array.from({ length: STRONGEST_COUNT }, (_, i) => <div className="home-best skeleton" key={i} />)}
+        </div>
+      )}
       {featuredLoading && (
         <section aria-busy="true">
           <div className="home-head">

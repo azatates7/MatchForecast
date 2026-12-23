@@ -19,10 +19,19 @@ import java.time.ZoneId;
  * @param isLeague Ulusal lig maçıysa true, kupa / Avrupa / milli maçsa false; tur bilinmiyorsa null
  * @param leagueId Turnuvanın API-Football numarası; bilinmiyorsa null
  * @param season Turnuvanın sezonu; bilinmiyorsa null
+ * @param venueName Maçın oynandığı stat (tarafsız saha tespiti için); bilinmiyorsa null
  */
 public record TeamRecentMatch(OffsetDateTime kickoff, String competition, String result, int fixtureId, String opponent, Boolean isHome,
                               Integer goalsFor, Integer goalsAgainst, String venueCity, String travel, Boolean isLeague, Integer leagueId,
-                              Integer season) {
+                              Integer season, String venueName) {
+
+    /**
+     * Stadı bilinmeyen maç.
+     */
+    public TeamRecentMatch(OffsetDateTime kickoff, String competition, String result, int fixtureId, String opponent, Boolean isHome,
+                           Integer goalsFor, Integer goalsAgainst, String venueCity, String travel, Boolean isLeague, Integer leagueId, Integer season) {
+        this(kickoff, competition, result, fixtureId, opponent, isHome, goalsFor, goalsAgainst, venueCity, travel, isLeague, leagueId, season, null);
+    }
 
     /**
      * Turu bilinmeyen maç.
@@ -46,7 +55,7 @@ public record TeamRecentMatch(OffsetDateTime kickoff, String competition, String
      */
     public TeamRecentMatch withTravel(String newTravel) {
         return new TeamRecentMatch(kickoff, competition, result, fixtureId, opponent, isHome, goalsFor, goalsAgainst, venueCity, newTravel,
-            isLeague, leagueId, season);
+            isLeague, leagueId, season, venueName);
     }
 
     /**
@@ -55,6 +64,6 @@ public record TeamRecentMatch(OffsetDateTime kickoff, String competition, String
      */
     public TeamRecentMatch withKickoffIn(ZoneId zone) {
         return new TeamRecentMatch(kickoff.atZoneSameInstant(zone).toOffsetDateTime(), competition, result, fixtureId, opponent, isHome,
-            goalsFor, goalsAgainst, venueCity, travel, isLeague, leagueId, season);
+            goalsFor, goalsAgainst, venueCity, travel, isLeague, leagueId, season, venueName);
     }
 }

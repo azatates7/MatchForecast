@@ -18,13 +18,16 @@ import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
 import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
+import com.matchforecast.backendv2.forecasts.engine.Derbies;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
 import com.matchforecast.backendv2.forecasts.engine.ForecastPrompt;
 import com.matchforecast.backendv2.forecasts.engine.ForecastVersions;
 import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
+import com.matchforecast.backendv2.forecasts.engine.HeadToHead;
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
+import com.matchforecast.backendv2.forecasts.engine.LineupStrength;
 import com.matchforecast.backendv2.forecasts.engine.MarketBlender;
 import com.matchforecast.backendv2.forecasts.engine.MatchNotes;
 import com.matchforecast.backendv2.forecasts.engine.MatchProjection;
@@ -32,10 +35,13 @@ import com.matchforecast.backendv2.forecasts.engine.OddsMovement;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
 import com.matchforecast.backendv2.forecasts.engine.PredictionSelector;
 import com.matchforecast.backendv2.forecasts.engine.ProjectionBuilder;
+import com.matchforecast.backendv2.forecasts.engine.Qualification;
 import com.matchforecast.backendv2.forecasts.engine.RecentXg;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
+import com.matchforecast.backendv2.models.common.forecast.StatMetric;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
+import com.matchforecast.backendv2.forecasts.engine.VenueEffect;
 import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
@@ -438,14 +444,21 @@ public class ForecastService {
 
         MatchWeather conditions = failOpen(() -> weather.get(match), "weather", match.id());
         RefereeRecord refereeRecord = failOpen(() -> refereeRecords.load(match, standings), "referee record", match.id());
-        GoalBaseline baseline = baseline(match, homeRecent, awayRecent, standings, absences);
+        // Maçın ortamı: tarafsız saha ve seyircisiz maçta ev sahibi avantajı, derbide kart, aradaki maçlar.
+        MatchNotes.Setting setting = new MatchNotes.Setting(Derbies.isDerby(match.homeTeamId(), match.awayTeamId()),
+            VenueEffect.isNeutral(match, homeRecent), Boolean.TRUE.equals(absences.closedDoors()), meetings(match));
+        // Eksikler ve resmi 11: hücum etkisi takımın kendi golüne, kaleci / savunma eksiği rakibin golüne.
+        GoalBaseline baseline = baseline(match, homeRecent, awayRecent, standings, setting);
+        baseline = baseline == null ? null : baseline.withAbsences(
+            attackFactor(match.homeTeam(), absences, lineups, homePlayers) * concedeFactor(match.awayTeam(), absences, lineups, awayPlayers),
+            attackFactor(match.awayTeam(), absences, lineups, awayPlayers) * concedeFactor(match.homeTeam(), absences, lineups, homePlayers));
         // Modelin değeri veriye dayalı beklentiden en fazla bu kadar sapar (kupa hesabı daha kaba, payı daha geniş).
         double maxDeviation = baseline != null && GoalBaseline.CUP.equals(baseline.source()) ? options.goalBaselineCupMaxDeviation()
             : options.goalBaselineMaxDeviation();
         List<String> notes = MatchNotes.build(match,
             new MatchNotes.Side(match.homeTeam(), homeRecent, homePlayers, coachRecord(match, match.homeTeamId())),
             new MatchNotes.Side(match.awayTeam(), awayRecent, awayPlayers, coachRecord(match, match.awayTeamId())),
-            absences.players(), awayTripKm(match, homeRecent, awayRecent));
+            absences.players(), awayTripKm(match, homeRecent, awayRecent), setting);
         String userPrompt = ForecastPrompt.buildUser(match, forms, lineups, absences,
             new ForecastPrompt.Context(conditions, refereeRecord, baseline, maxDeviation, options.statsMaxDeviation(), notes));
         AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, skipDailyLimit);
@@ -459,6 +472,14 @@ public class ForecastService {
         AiStatsResponse blended = MarketBlender.blendGoals(response, odds, options.resultMarketWeight(), options.dixonColesRho());
         MatchProjection projection = MarketBlender.blendFirstHalf(blended == response ? modelProjection : ProjectionBuilder.build(blended, options), odds,
             options.marketWeight());
+        // Kupada turu geçme olasılığı (uzatma ve penaltılar dahil); yalnızca turu belirleyen maçta.
+        TeamRecentMatch firstLeg = TeamForms.firstLeg(match, homeRecent);
+        if (Qualification.decides(match, firstLeg, homeNext)) {
+            int lead = firstLeg == null || firstLeg.goalsFor() == null || firstLeg.goalsAgainst() == null ? 0 : firstLeg.goalsFor() - firstLeg.goalsAgainst();
+            projection = projection.withOutcomes(Qualification.apply(projection.outcomes(), Qualification.home(
+                projection.lambdas().get(StatMetric.HomeGoals), projection.lambdas().get(StatMetric.AwayGoals), options.dixonColesRho(), lead)));
+        }
+
         // Geçmiş isabete göre olasılık düzeltmesi; kapalıysa ya da kurulamazsa düzeltme yok.
         ForecastCalibration calibration = calibrations.get();
         boolean calibrated = calibration.count() > 0;
@@ -484,17 +505,18 @@ public class ForecastService {
     }
 
     /**
-     * Veriye dayalı beklenti: sezon verisinden (son maç ağırlığı, xG, Elo, korner / kart), alınamazsa puan durumundan; kesin eksiklerin payı düşülür.
+     * Veriye dayalı beklenti: sezon verisinden (son maç ağırlığı, xG, Elo, korner / kart), alınamazsa puan durumundan.
+     * Tarafsız saha ev sahibi avantajını kaldırır, seyircisiz maç azaltır; aradaki maçlar ve derbi de beklentiye işlenir.
      *
      * @param match Maç
      * @param homeRecent Ev sahibinin oynanmış maçları
      * @param awayRecent Deplasman takımının oynanmış maçları
      * @param standings Puan durumu; yoksa null
-     * @param absences Payları yazılmış eksik oyuncu raporu
+     * @param setting Maçın ortamı
      * @return Beklenti; kapalıysa ya da veri yetersizse null
      */
     private GoalBaseline baseline(MatchSummary match, List<TeamRecentMatch> homeRecent, List<TeamRecentMatch> awayRecent, LeagueStandings standings,
-                                  AbsenceReport absences) {
+                                  MatchNotes.Setting setting) {
         if (!options.goalBaseline()) {
             return null;
         }
@@ -506,9 +528,47 @@ public class ForecastService {
             baseline = GoalBaseline.from(standings, match, options);
         }
 
-        return baseline == null ? null : baseline.withAbsences(
-            AbsenceImpact.goalFactor(absences.players(), match.homeTeam(), options.absenceWeight()),
-            AbsenceImpact.goalFactor(absences.players(), match.awayTeam(), options.absenceWeight()));
+        if (baseline == null) {
+            return null;
+        }
+
+        if (setting.neutral()) {
+            baseline = baseline.withHomeAdvantage(0, "tarafsız saha: ev sahibi avantajı çıkarıldı");
+        } else if (setting.closedDoors()) {
+            baseline = baseline.withHomeAdvantage(VenueEffect.CLOSED_DOORS_SHARE, "seyircisiz maç: ev sahibi avantajı azaltıldı");
+        }
+
+        baseline = baseline.withHeadToHead(HeadToHead.factor(setting.meetings(), match, options.headToHeadWeight()));
+
+        return setting.derby() ? baseline.withDerby(options.derbyCardFactor()) : baseline;
+    }
+
+    // İki takımın aradaki maçları, ev sahibinin gözünden; alınamazsa boş.
+    private List<TeamRecentMatch> meetings(MatchSummary match) {
+        if (match.homeTeamId() == null || match.awayTeamId() == null) {
+            return List.of();
+        }
+
+        List<TeamRecentMatch> meetings = failOpen(() -> data.headToHead(match.homeTeamId(), match.awayTeamId()), "head to head", match.id());
+
+        return meetings == null ? List.of() : meetings;
+    }
+
+    // Resmi 11 açıklandıysa 11'in gücü, açıklanmadıysa kesin eksiklerin payı.
+    private double attackFactor(String team, AbsenceReport absences, List<TeamLineup> lineups, List<PlayerSeasonStats> players) {
+        Double lineup = options.lineupWeight() > 0 ? LineupStrength.factor(lineup(lineups, team), players, options.lineupWeight()) : null;
+
+        return lineup != null ? lineup : AbsenceImpact.goalFactor(absences.players(), team, options.absenceWeight());
+    }
+
+    // Takımın kaleci ve savunma eksikleri: rakibinin gol beklentisinin çarpanı.
+    private double concedeFactor(String team, AbsenceReport absences, List<TeamLineup> lineups, List<PlayerSeasonStats> players) {
+        return AbsenceImpact.opponentFactor(absences.players(), team, options.keeperAbsenceWeight(), options.defenceAbsenceWeight(),
+            LineupStrength.keeperRested(lineup(lineups, team), players));
+    }
+
+    private static TeamLineup lineup(List<TeamLineup> lineups, String team) {
+        return lineups.stream().filter(l -> l.team().equals(team)).findFirst().orElse(null);
     }
 
     private List<PlayerSeasonStats> players(MatchSummary match, Integer teamId) {

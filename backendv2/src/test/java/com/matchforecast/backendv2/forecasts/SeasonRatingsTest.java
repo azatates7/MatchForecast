@@ -182,7 +182,7 @@ class SeasonRatingsTest {
         assertThat(baseline.absencesApplied()).isTrue();
         String prompt = ForecastPrompt.buildUser(match(), List.of(), List.of(),
             new AbsenceReport(AbsenceReport.READY, shared, List.of(), KICKOFF, null, null, null, null, null), new ForecastPrompt.Context(null, null, baseline, 0.2, 0.25, List.of()));
-        assertThat(prompt).contains("gol ve asist payı %60, süre payı %96", "(eksiklerin payı düşüldü)");
+        assertThat(prompt).contains("gol ve asist payı %60, süre payı %96", "(eksiklerin ve ilk 11'in payı dahil)");
     }
 
     @Test
@@ -194,11 +194,11 @@ class SeasonRatingsTest {
         MatchNotes.Side away = new MatchNotes.Side("Dep", List.of(), List.of(), new CoachRecord("Eski Hoca", LocalDate.of(2024, 7, 1), List.of()));
 
         List<String> notes = MatchNotes.build(match(), home, away,
-            List.of(new TeamAbsence("Ev", "x", TeamAbsence.SUSPENDED, null, 7, null, null, null)), 1234.0);
+            List.of(new TeamAbsence("Ev", "x", TeamAbsence.SUSPENDED, null, 7, null, null, null)), 1234.0, MatchNotes.Setting.NONE);
 
         assertThat(notes).containsExactly("Yeni teknik direktör: Ev Yeni Hoca (12 gündür görevde).", "Maç yoğunluğu (son 14 gün): Ev 4 maç oynadı.",
             "Seyahat: Dep yaklaşık 1250 km yol geliyor.", "Penaltıcı: Ev Penaltıcı (4 penaltı golü, bu maçta eksik).");
-        assertThat(MatchNotes.build(match(), away, away, List.of(), 120.0)).isEmpty();
+        assertThat(MatchNotes.build(match(), away, away, List.of(), 120.0, MatchNotes.Setting.NONE)).isEmpty();
         assertThat(ForecastPrompt.buildUser(match(), List.of(), List.of(), null, new ForecastPrompt.Context(null, null, null, 0, 0, notes))).contains("- Seyahat: Dep");
     }
 }

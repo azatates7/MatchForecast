@@ -168,7 +168,7 @@ public class AbsenceResearcher {
         return new AbsenceReport(daysAhead > 0 ? AbsenceReport.PRELIMINARY : AbsenceReport.READY, players, sources,
             OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), ResearchResponse.referee(response.path("referee"), match.referee()),
             ResearchResponse.form(response.path("form"), match), lineups, ResearchResponse.broadcaster(response.path("broadcast")),
-            ResearchResponse.interest(response.path("globalInterest")));
+            ResearchResponse.interest(response.path("globalInterest")), ResearchResponse.closedDoors(response.path("closedDoors")));
     }
 
     /**
@@ -190,7 +190,7 @@ public class AbsenceResearcher {
                 : report.lineups().stream().filter(lineup -> !RecentLineups.includesRuledOut(lineup, players)).toList();
 
             return new AbsenceReport(report.state(), players, report.sources(), report.checkedAt(), report.referee(), report.form(),
-                withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest());
+                withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest(), report.closedDoors());
         } catch (RuntimeException ex) {
             LOG.warn("Absences for fixture " + match.id() + " could not be supplemented; using the cached report.", ex);
 

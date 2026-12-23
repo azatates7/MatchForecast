@@ -43,9 +43,17 @@ export function featuredCards(matches: MatchSummary[], outcomes: FeaturedOutcome
 }
 
 /*
- * "Günün en güçlü tahmini": henüz başlamamış maçlar içinde güveni en yüksek öne çıkan tahmin; eşitse popüler takımın maçı, sonra büyük maç, sonra erken başlayan. Uygun maç yoksa null.
+ * "Günün en güçlü 3 tahmini": henüz başlamamış maçların öne çıkan tahminleri, güvene göre; eşitse popüler takımın maçı, sonra büyük maç, sonra erken başlayan. Uygun maç yoksa boş.
  */
-export function strongestPick(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): { match: MatchSummary; outcome: FeaturedOutcome; pick: NonNullable<FeaturedOutcome['topPick']> } | null {
+export const STRONGEST_COUNT = 3
+
+export interface StrongestPick {
+  match: MatchSummary
+  outcome: FeaturedOutcome
+  pick: NonNullable<FeaturedOutcome['topPick']>
+}
+
+export function strongestPicks(matches: MatchSummary[], outcomes: FeaturedOutcome[], nowMs: number): StrongestPick[] {
   const byId = new Map(outcomes.map(o => [o.fixtureId, o]))
   const candidates = matches.flatMap(match => {
     const outcome = byId.get(match.id)
@@ -55,8 +63,11 @@ export function strongestPick(matches: MatchSummary[], outcomes: FeaturedOutcome
   candidates.sort((a, b) => b.pick.confidence - a.pick.confidence || Number(b.outcome.popular) - Number(a.outcome.popular)
     || b.outcome.importance - a.outcome.importance || Date.parse(a.match.kickoff) - Date.parse(b.match.kickoff))
 
-  return candidates[0] ?? null
+  return candidates.slice(0, STRONGEST_COUNT)
 }
+
+// Sonucun bahis yazımı: liste satırında "MS 1", "MS X", "MS 2".
+export const OUTCOME_SIGN = { home: '1', draw: 'X', away: '2' } as const
 
 // Açılan maçın tahmininden liste satırı özeti (öne çıkanlar listesinde olmayan maçta da görünsün).
 export const listOutcome = (f: ForecastResult): ListOutcome =>

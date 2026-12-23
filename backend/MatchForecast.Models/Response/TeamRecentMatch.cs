@@ -22,9 +22,10 @@ namespace MatchForecast.Models.Response;
 /// <param name="IsLeague">Ulusal lig maçıysa true, kupa / Avrupa / milli maçsa false; tur bilinmiyorsa null.</param>
 /// <param name="LeagueId">Turnuvanın API-Football numarası; bilinmiyorsa null.</param>
 /// <param name="Season">Turnuvanın sezonu; bilinmiyorsa null.</param>
+/// <param name="VenueName">Maçın oynandığı stat (fixture.venue.name; tarafsız saha tespiti için); bilinmiyorsa null.</param>
 public sealed record TeamRecentMatch(DateTimeOffset Kickoff, string Competition, string Result, int FixtureId = 0,
     string? Opponent = null, bool? IsHome = null, int? GoalsFor = null, int? GoalsAgainst = null, string? VenueCity = null,
-    string? Travel = null, bool? IsLeague = null, int? LeagueId = null, int? Season = null)
+    string? Travel = null, bool? IsLeague = null, int? LeagueId = null, int? Season = null, string? VenueName = null)
 {
     public const string Home = "home";
     public const string Bus = "bus";

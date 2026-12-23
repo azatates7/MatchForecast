@@ -9,11 +9,17 @@ import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
  * Eksik oyuncunun takımdaki ağırlığı, sezon istatistiğinden; v1'deki AbsenceImpact ile aynı kurallar.
  * - ContributionShare: takımın gol + asistlerindeki payı. MinutesShare: en çok oynayan oyuncunun süresine göre payı.
  * - GoalFactor: kesin eksiklerin toplam payı × absenceWeight kadar takımın gol beklentisi düşer. Uzun süredir sakat oyuncunun payı zaten küçüktür, çift sayılmaz.
+ * - opponentFactor: düzenli kaleci ve savunma oyuncusu eksikse rakibin gol beklentisi hafifçe artar. Ölçümde etki küçük ve belirsiz çıktı, katsayılar bu yüzden düşüktür.
  */
 public final class AbsenceImpact {
 
     // Az golde tek bir gol büyük pay görünür; pay hesaplanmaz.
     private static final int MIN_CONTRIBUTIONS = 5;
+
+    // Süre payı bundan düşük kaleci yedektir, yokluğu sayılmaz.
+    private static final double REGULAR_KEEPER_MINUTES = 0.6;
+    // Sahadaki savunma oyuncusu sayısı: süre payları toplamı buna bölününce savunmanın eksik kısmı çıkar.
+    private static final double DEFENDERS = 4;
 
     private AbsenceImpact() {
     }
@@ -61,6 +67,27 @@ public final class AbsenceImpact {
             .sum();
 
         return 1 - Math.max(0, Math.min(1, weight)) * Math.min(1, share);
+    }
+
+    /**
+     * Takımın kaleci ve savunma eksikleri yüzünden rakibinin gol beklentisinin çarpanı; şüpheli oyuncular sayılmaz.
+     *
+     * @param players Eksik oyuncular (iki takım)
+     * @param team Eksikleri sayılan takım
+     * @param keeperWeight Kaleci katsayısı (keeperAbsenceWeight)
+     * @param defenceWeight Savunma katsayısı (defenceAbsenceWeight)
+     * @param keeperRested Resmi 11'de yedek kaleci varsa true (LineupStrength.keeperRested); bilinmiyorsa null, eksik listesine bakılır
+     * @return 1 ya da biraz üstü
+     */
+    public static double opponentFactor(List<TeamAbsence> players, String team, double keeperWeight, double defenceWeight, Boolean keeperRested) {
+        List<TeamAbsence> certain = players.stream().filter(p -> team.equals(p.team()) && !TeamAbsence.DOUBTFUL.equals(p.status())).toList();
+        boolean keeper = keeperRested != null ? keeperRested : certain.stream()
+            .anyMatch(p -> "Goalkeeper".equals(p.position()) && p.minutesShare() != null && p.minutesShare() >= REGULAR_KEEPER_MINUTES);
+        double defence = Math.min(1, certain.stream()
+            .filter(p -> "Defender".equals(p.position()) && p.minutesShare() != null)
+            .mapToDouble(TeamAbsence::minutesShare).sum() / DEFENDERS);
+
+        return 1 + (keeper ? Math.max(0, Math.min(1, keeperWeight)) : 0) + Math.max(0, Math.min(1, defenceWeight)) * defence;
     }
 
     private static PlayerSeasonStats find(TeamAbsence player, List<PlayerSeasonStats> stats) {

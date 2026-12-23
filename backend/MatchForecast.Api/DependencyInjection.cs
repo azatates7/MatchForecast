@@ -186,9 +186,10 @@ public static class DependencyInjection
             .Validate(o => o.CornersDispersion >= 0 && o.YellowCardsDispersion >= 0, "Forecast:CornersDispersion ve YellowCardsDispersion negatif olamaz.")
             .Validate(o => o.DailyMatchLimit >= 0, "Forecast:DailyMatchLimit negatif olamaz (0 = sınır yok).")
             .Validate(o => o.MarketWeight is >= 0 and <= 1, "Forecast:MarketWeight 0 ile 1 arasında olmalı.")
-            .Validate(o => new[] { o.ResultMarketWeight, o.GoalBaselineXgWeight, o.GoalBaselineEloWeight, o.GoalBaselineCupMaxDeviation, o.StatsMaxDeviation, o.AbsenceWeight }
+            .Validate(o => new[] { o.ResultMarketWeight, o.GoalBaselineXgWeight, o.GoalBaselineEloWeight, o.GoalBaselineCupMaxDeviation, o.StatsMaxDeviation, o.AbsenceWeight,
+                    o.KeeperAbsenceWeight, o.DefenceAbsenceWeight, o.LineupWeight, o.HeadToHeadWeight, o.DerbyCardFactor }
                     .All(v => v is >= 0 and <= 1),
-                "Forecast:ResultMarketWeight, GoalBaselineXgWeight, GoalBaselineEloWeight, GoalBaselineCupMaxDeviation, StatsMaxDeviation ve AbsenceWeight 0 ile 1 arasında olmalı.")
+                "Forecast:ResultMarketWeight, GoalBaselineXgWeight, GoalBaselineEloWeight, GoalBaselineCupMaxDeviation, StatsMaxDeviation, AbsenceWeight, KeeperAbsenceWeight, DefenceAbsenceWeight, LineupWeight, HeadToHeadWeight ve DerbyCardFactor 0 ile 1 arasında olmalı.")
             .Validate(o => o.GoalBaselineHalfLifeDays > 0 && o.StatsShrinkMatches >= 0,
                 "Forecast:GoalBaselineHalfLifeDays 0'dan büyük, StatsShrinkMatches 0 ya da büyük olmalı.")
             .ValidateOnStart();

@@ -27,9 +27,11 @@ public static class CacheKeys
     // v2: maç kadrosunun yedekleri (substitutes); v1 kayıtlarında yedek yok.
     public static string Lineups(int fixtureId) => $"lineups:v2:{fixtureId}";
     public static string Injuries(int fixtureId) => $"injuries:v1:{fixtureId}";
+    // v6: stat adı (VenueName; tarafsız saha tespiti için).
     // v5: turnuva numarası ve sezonu (LeagueId, Season; takımın kendi ligi için).
     // v4: lig maçı işareti (IsLeague) ve son 20 maç; v3 kayıtlarında işaret yok.
-    public static string TeamRecent(int teamId) => $"team-recent:v5:{teamId}";
+    public static string TeamRecent(int teamId) => $"team-recent:v6:{teamId}";
+    public static string HeadToHead(int homeTeamId, int awayTeamId) => $"head-to-head:v1:{homeTeamId}:{awayTeamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     // Biten maçın iki takımının xG'si (RecentXg); maç sonuçlanınca değişmediği için uzun süreli.
     public static string MatchXg(int fixtureId) => $"match-xg:v1:{fixtureId}";

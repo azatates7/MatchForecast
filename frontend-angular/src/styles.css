@@ -2427,21 +2427,25 @@ html { scrollbar-gutter: stable; }
   .ask-panel { right: 0; bottom: 0; left: 0; width: 100%; height: min(36rem, 85dvh); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 }
 
-/* Maç listesi: hızlı süzgeçler, 1 / X / 2 yüzdeleri ve en güçlü tahmin. */
-.match-forecast { grid-column: 2 / -1; display: grid; gap: 0.3rem; min-width: 0; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
-.match-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
-.match-odds > span { padding: 0.12rem 0; border-radius: 6px; background: var(--paper); color: var(--muted); font-size: 0.76rem; text-align: center; white-space: nowrap; }
-.match-odds > .is-fav { background: var(--pitch-soft); color: var(--pitch); font-weight: 700; }
-.match-pick { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+/* Maç listesi: saat | takımlar | canlı skor | en olası sonuç ("MS 1 %57"); ikinci satırda en güçlü tahmin. */
+.match-forecast { display: contents; }
+.match-odds { grid-column: 4; grid-row: 1; padding: 0.3rem 0.6rem; border-radius: 6px; background: var(--pitch-soft); color: var(--pitch); font-size: 0.88rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.match-pick { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: 0.78rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .match-pick b { color: var(--ink); font-weight: 600; }
 .match-pick i, .home-best i { color: var(--card); font-style: normal; }
-.fixtures .match.is-selected .match-odds > .is-fav { background: var(--pitch); color: var(--surface); }
-/* Yıldız satırın sağ üstünde durur: yüzdeler kartın tüm genişliğini kullanır. */
+.fixtures .match.is-selected .match-odds { background: var(--pitch); color: var(--surface); }
+.fixtures .match { grid-template-columns: 3.3rem minmax(0, 1fr) auto auto; gap: 0.15rem 0.4rem; padding-block: 0.45rem; }
+/* Yıldız satırın sağında kendi sütununda durur. */
 .fixtures .match-row { position: relative; }
-.fixtures .match-fav { position: absolute; top: 0.45rem; right: 0.25rem; height: 2.4rem; margin: 0; }
-.fixtures .match-row:has(.match-fav) .match-team { padding-right: 1.6rem; }
-.fixtures .match-row:has(.match-fav) .match:has(.match-score, .match-analyzed) .match-team { padding-right: 0; }
-.fixtures .match-row:has(.match-fav) :is(.match-score:not(:has(+ .match-analyzed)), .match-analyzed) { margin-right: 1.7rem; }
+.fixtures .match-row:has(.match-fav) .match { padding-right: 2.3rem; }
+.fixtures .match-fav { position: absolute; inset: 0 0.25rem 0 auto; margin: 0; }
+.fixtures .match-team > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .fixtures .match { grid-template-columns: 2.9rem minmax(0, 1fr) auto auto; padding-left: 0.4rem; }
+  .fixtures .match-row:has(.match-fav) .match { padding-right: 2rem; }
+  .fixtures .match-score { padding: 0 0.2rem; }
+  .match-odds { padding: 0.3rem 0.4rem; font-size: 0.8rem; }
+}
 
 /* Olasılıklar: devre kartları (1 / X / 2 kutuları, muhtemel skorlar) ve gruplanmış tahmin kartları. */
 .outcomes .section-title { margin-bottom: 0; }
@@ -2454,6 +2458,7 @@ html { scrollbar-gutter: stable; }
 .result-boxes > div { display: flex; flex-direction: column-reverse; padding: 0.45rem 0.35rem; border-radius: 8px; background: var(--paper); text-align: center; }
 .result-boxes dt { overflow: hidden; color: var(--muted); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
 .result-boxes dd { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.result-boxes.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .result-boxes .is-fav { background: var(--pitch-soft); }
 .result-boxes .is-fav dd { color: var(--pitch); }
 .result-scores { display: flex; flex-wrap: wrap; gap: 0.1rem 0.7rem; margin: 0.55rem 0 0; }
@@ -2469,25 +2474,30 @@ html { scrollbar-gutter: stable; }
 .pick-card .pick-market { font-size: 0.78rem; }
 .pick-card .pick-market-tag { margin-left: 0.3rem; }
 
-/* Ana sayfa: günün en güçlü tahmini (tıklanınca maç açılır). */
+/* Ana sayfa: günün en güçlü 3 tahmini, yan yana (tıklanınca maç açılır); dar ekranda yana kaydırılır. */
+.home-bests { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.8rem; }
 .home-best {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--pitch); border-radius: 14px;
-  background: linear-gradient(100deg, var(--pitch-soft), var(--surface)); color: inherit; text-decoration: none;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 0.2rem 0.75rem; padding: 0.9rem 1rem;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; text-decoration: none;
 }
-.home-best:not(.skeleton):hover { box-shadow: 0 0 0 1px var(--pitch); }
-.home-best.skeleton { min-height: 7.4rem; border-color: var(--line); background: var(--surface); }
-.home-best-text { display: grid; gap: 0.2rem; min-width: 0; }
-.home-best small { color: var(--muted); font-size: 0.82rem; }
-.home-best-teams { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.2; }
-.home-best-rate { display: grid; color: var(--pitch); font-family: var(--font-display); font-size: 2.6rem; font-weight: 700; line-height: 1; text-align: center; }
-.home-best-rate small { margin-top: 0.25rem; font-family: var(--font-body); font-weight: 400; }
+.home-best:first-child:not(.skeleton) { border-color: var(--pitch); background: linear-gradient(110deg, var(--pitch-soft), var(--surface)); }
+.home-best:not(.skeleton):hover { border-color: var(--pitch); }
+.home-best.skeleton { min-height: 6rem; }
+.home-best > * { grid-column: 1; }
+.home-best small { color: var(--muted); font-size: 0.8rem; }
+.home-best-teams { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.2; }
+.home-best-pick { font-size: 0.92rem; }
+.home-best > .home-best-rate { display: grid; grid-column: 2; grid-row: 1 / 4; color: var(--pitch); font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; line-height: 1; text-align: center; }
+.home-best-rate small { margin-top: 0.2rem; font-family: var(--font-body); font-weight: 400; }
+@media (max-width: 1100px) {
+  .home-bests { grid-auto-columns: min(80%, 19rem); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .home-bests::-webkit-scrollbar { display: none; }
+  .home-best { scroll-snap-align: start; }
+}
 
 /* Telefonda ekranın altındaki sabit menü (TabBar). */
 .tab-bar { display: none; }
 @media (max-width: 760px) {
-  .home-best { padding: 0.9rem 1rem; }
-  .home-best-teams { font-size: 1.3rem; }
-  .home-best-rate { font-size: 2.1rem; }
   .tab-bar {
     position: fixed; right: 0; bottom: 0; left: 0; z-index: 41; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0.15rem 0 env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--surface);

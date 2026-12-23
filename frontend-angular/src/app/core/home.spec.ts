@@ -1,5 +1,5 @@
 import type { FeaturedOutcome, MatchSummary, Prediction } from './types';
-import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, shownUserName, strongestPick, titleCase } from './home';
+import { activeTab, codeCaretStep, codeComplete, codeRest, codeValue, confidenceGap, editCode, featuredCards, formatCode, iosBrowser, isLongCode, leagueOpen, listedFavorites, pickGroups, shownUserName, strongestPicks, titleCase } from './home';
 import { leagueText } from './absences';
 import type { Lang } from './i18n/i18n';
 import { messages } from './i18n/messages';
@@ -153,9 +153,11 @@ describe('strongest pick, pick groups and bottom menu', () => {
   const outcomes = [outcome(1, 70), outcome(2, 78), outcome(3, 90), outcome(4, 95), outcome(5, null)];
 
   it('picks the highest confidence among matches that have not started', () => {
-    expect(strongestPick(matches, outcomes, now)?.match.id).toBe(2);
-    expect(strongestPick(matches, [outcome(1, 70), outcome(2, 70, true)], now)?.match.id).toBe(2);
-    expect(strongestPick(matches, [outcome(3, 90), outcome(5, null)], now)).toBeNull();
+    expect(strongestPicks(matches, outcomes, now).map(p => p.match.id)).toEqual([2, 1]);
+    expect(strongestPicks(matches, [outcome(1, 70), outcome(2, 70, true)], now)[0].match.id).toBe(2);
+    const many = [1, 2, 5, 6].map(id => match(id, id * 10));
+    expect(strongestPicks(many, many.map(m => outcome(m.id, 60 + m.id)), now).map(p => p.match.id)).toEqual([6, 5, 2]);
+    expect(strongestPicks(matches, [outcome(3, 90), outcome(5, null)], now)).toEqual([]);
   });
 
   it('groups predictions with the strongest group first', () => {

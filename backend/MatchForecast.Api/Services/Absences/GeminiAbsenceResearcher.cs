@@ -167,6 +167,10 @@ public sealed class GeminiAbsenceResearcher(
           35-54 büyük liglerde sıradan maçlar, diğer liglerin önemli maçları;
           0-34 alt ligler ve yerel ilgi gören maçlar.
 
+        Seyirci:
+        - closedDoors: maç seyircisiz oynanacaksa (federasyon / UEFA cezası, güvenlik kararı) true. Yalnızca bu maç için açıkça
+          duyurulduysa true yaz; yalnızca deplasman seyircisi alınmıyorsa ya da emin değilsen null.
+
         Form (iki takım için ayrı ayrı; bu sezon, maç gününe kadar oynanmış maçlar):
         - last5: son 5 resmi maçın sonucu, EN YENİ ÖNCE, W (galibiyet), D (beraberlik), L (yenilgi) harfleriyle (ör. "WWDLW").
         - lastMatchDate: takımın BU MAÇTAN HEMEN ÖNCEKİ resmi maçının tarihi, "yyyy-MM-dd" (lig, kupa, Avrupa kupaları
@@ -193,6 +197,7 @@ public sealed class GeminiAbsenceResearcher(
           "lineups": [ { "team": "...", "formation": "4-2-3-1", "players": [ "Kaleci", "...", "... (11 ad)" ] } ],
           "broadcast": "beIN SPORTS 1",
           "globalInterest": 80,
+          "closedDoors": null,
           "sources": [ { "title": "...", "url": "https://..." } ] }
         Hakem bulunamazsa: "referee": null. Yayıncı bulunamazsa: "broadcast": null
         """;
@@ -383,7 +388,7 @@ public sealed class GeminiAbsenceResearcher(
         var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, cancellationToken);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest));
+            ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest), Closed(parsed.ClosedDoors));
     }
 
     /// <summary>
@@ -1053,7 +1058,15 @@ public sealed class GeminiAbsenceResearcher(
     /// Biri bozuk gelse de eksik oyuncu listesi ayrıştırılabilsin.
     /// </summary>
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
-        JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null);
+        JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null, JsonElement? ClosedDoors = null);
+
+    /// <summary>
+    /// closedDoors: true ya da "true" metni; diğer her değer null (bilinmiyor / seyircili).
+    /// </summary>
+    /// <param name="raw">Model cevabındaki closedDoors</param>
+    /// <returns>Maç seyircisizse true, değilse null</returns>
+    public static bool? Closed(JsonElement? raw) =>
+        raw is { ValueKind: JsonValueKind.True } || (raw is { ValueKind: JsonValueKind.String } s && bool.TryParse(s.GetString(), out var closed) && closed) ? true : null;
 
     /// <summary>
     /// globalInterest: sayı ya da sayı metni ("80"); 0-100 aralığına sıkıştırılır, okunamazsa null (sıralamada lig puanı kullanılır).

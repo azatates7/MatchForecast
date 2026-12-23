@@ -184,7 +184,26 @@ public class ForecastServiceTests
 
         Assert.Contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", Assert.Single(prompts));
         Assert.True(result.Stats.Single(s => s.Metric == StatMetric.HomeGoals).Expected > 1.6m);
-        Assert.Equal("v3+base", result.Version);
+        Assert.Equal("v4+base", result.Version);
+    }
+
+    // Tarafsız sahadaki kupa finali: ortam prompt'a yazılır, turu geçme olasılığı eklenir.
+    [Fact]
+    public async Task GetForecastAsync_AddsQualification_AndNeutralVenue_ToCupFinal()
+    {
+        const int id = 9302;
+        _mockOdds.Setup(o => o.GetMatchAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(id, DateTimeOffset.Now.AddDays(1), "Türkiye Kupası", "Turkey", "Galatasaray", "Fenerbahce", "NS", LeagueId: 206, Season: 2026,
+                HomeTeamId: 645, AwayTeamId: 611, Round: "Final", VenueName: "Atatürk Olimpiyat Stadı", VenueCity: "Istanbul"));
+        var prompts = new List<string>();
+        _mockAi.Setup(a => a.CompleteAsync(It.IsAny<string>(), Capture.In(prompts), It.IsAny<CancellationToken>())).ReturnsAsync(new AiCompletion(ValidAiJson));
+
+        var result = await CreateService().GetForecastAsync(id, false, CancellationToken.None);
+
+        Assert.Contains("Tarafsız saha", Assert.Single(prompts));
+        Assert.Contains("Derbi", prompts[0]);
+        Assert.True(result.Outcomes.QualifyHome > result.Outcomes.Home);
+        Assert.Equal(100, result.Outcomes.QualifyHome + result.Outcomes.QualifyAway);
     }
 
     // Yeniden araştırmada kanal bulunamazsa önceki tahmindeki kanal korunur; bulunursa yenisi yazılır.

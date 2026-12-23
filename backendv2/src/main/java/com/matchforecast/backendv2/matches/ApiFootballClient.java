@@ -114,6 +114,18 @@ public class ApiFootballClient {
     }
 
     /**
+     * İki takımın aradaki son 10 maçı (fixtures/headtohead?h2h=ev-deplasman&last=10).
+     *
+     * @param homeTeamId Ev sahibi
+     * @param awayTeamId Deplasman takımı
+     * @return API-Football cevabı
+     */
+    public FixturesResponse headToHead(int homeTeamId, int awayTeamId) {
+        return get(FixturesResponse.class, "/fixtures/headtohead?h2h={teams}&last=10&timezone={timezone}", homeTeamId + "-" + awayTeamId,
+            properties.timezone());
+    }
+
+    /**
      * Takımın sonraki 3 maçı (fixtures?team=&next=3).
      *
      * @param teamId Takım numarası

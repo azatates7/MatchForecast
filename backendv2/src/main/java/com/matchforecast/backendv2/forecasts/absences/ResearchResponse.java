@@ -327,6 +327,14 @@ final class ResearchResponse {
         return value == null ? null : Integer.valueOf((int) Math.rint(Math.max(0, Math.min(100, value))));
     }
 
+    /**
+     * @param raw Modelin "closedDoors" alanı (true ya da "true" metni)
+     * @return Maç seyircisizse true; diğer her değerde null (bilinmiyor / seyircili)
+     */
+    static Boolean closedDoors(JsonNode raw) {
+        return raw != null && raw.isValueNode() && "true".equalsIgnoreCase(raw.asString("")) ? Boolean.TRUE : null;
+    }
+
     private static Integer sum(JsonNode usage, String first, String second) {
         Double a = number(usage.path(first));
         Double b = number(usage.path(second));

@@ -409,6 +409,24 @@ public sealed class ApiFootballOddsProvider(
     }
 
     /*
+     * İki takımın aradaki son 10 maçı (fixtures/headtohead?h2h=ev-deplasman&last=10), ev sahibinin gözünden. Önbellek 24 saat.
+     */
+    public async Task<IReadOnlyList<TeamRecentMatch>> GetHeadToHeadAsync(int homeTeamId, int awayTeamId, CancellationToken cancellationToken)
+    {
+        var key = CacheKeys.HeadToHead(homeTeamId, awayTeamId);
+        var cached = await cache.GetAsync<List<TeamRecentMatch>>(key);
+        if (cached is not null)
+            return cached;
+
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        using var doc = await GetAsync($"fixtures/headtohead?h2h={homeTeamId}-{awayTeamId}&last=10&timezone={timeZone}", cancellationToken);
+        var matches = ParseRecentMatches(doc.RootElement, homeTeamId);
+        await cache.SetAsync(key, matches, RecentMatchesCacheTtl);
+
+        return matches;
+    }
+
+    /*
      * Ligin bu sezon bitmiş maçları (fixtures?league=&season=&status=FT-AET-PEN): hakem adı, takımlar ve skor. Hakem istatistiği bundan hesaplanır (RefereeRecordBuilder). Önbellek 12 saat: lig başına günde en çok iki istek.
      */
     public async Task<IReadOnlyList<RefereeFixture>> GetSeasonFixturesAsync(int leagueId, int season, CancellationToken cancellationToken)
@@ -744,7 +762,7 @@ public sealed class ApiFootballOddsProvider(
             if (res is not null)
                 result.Add(new TeamRecentMatch(kickoff, league, res, OptionalInt(fixture, "id") ?? 0, opponent, side == "home", own, opp,
                     VenueText(fixture, "city"), IsLeague: IsLeagueRound(OptionalString(l, "round")), LeagueId: OptionalInt(l, "id"),
-                    Season: OptionalInt(l, "season")));
+                    Season: OptionalInt(l, "season"), VenueName: VenueText(fixture, "name")));
         }
 
         return result.OrderByDescending(m => m.Kickoff).ToList();

@@ -31,6 +31,8 @@ export interface MatchSummary {
   /** API-Football lig numarası ve sezon (puan durumu için); eski önbellekte yok */
   leagueId?: number | null
   season?: number | null
+  /** Turnuva aşaması ("Final", "Round of 16"); eski önbellekte yok */
+  round?: string | null
 }
 
 /**
@@ -102,6 +104,9 @@ export interface OutcomeProbabilities {
   /** En olası 3 maç sonu / ilk yarı skoru (olasılığa göre azalan); eski kayıtta yok */
   likelyScores?: ScoreChance[] | null
   likelyFirstHalfScores?: ScoreChance[] | null
+  /** Turu belirleyen kupa maçında turu geçme (finalde kupayı kazanma) olasılığı, uzatma ve penaltılar dahil; diğer maçlarda yok */
+  qualifyHome?: number | null
+  qualifyAway?: number | null
 }
 
 export interface ScoreChance {
