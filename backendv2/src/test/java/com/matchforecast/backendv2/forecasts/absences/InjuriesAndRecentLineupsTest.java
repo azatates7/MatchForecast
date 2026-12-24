@@ -88,7 +88,7 @@ class InjuriesAndRecentLineupsTest {
             absence("A. Bülbül", TeamAbsence.INJURED, LocalizedText.of("Sakatlık", "Injury"), null));
         List<TeamAbsence> merged = ApiFootballInjuries.merge(List.of(
             absence("Dia Saba", TeamAbsence.DOUBTFUL, LocalizedText.of("Belirsiz", "Unclear"), 10),
-            absence("Ali Turap Bülbül", TeamAbsence.INJURED, LocalizedText.of("Darbe", "Knock"), null)), api);
+            absence("Ali Turap Bülbül", TeamAbsence.INJURED, LocalizedText.of("Darbe", "Knock"), null)), api, false);
 
         assertThat(merged).extracting(TeamAbsence::player).containsExactly("Dia Saba", "Ali Turap Bülbül", "Furkan Soyalp");
         assertThat(merged.get(0).status()).isEqualTo(TeamAbsence.SUSPENDED);

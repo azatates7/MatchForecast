@@ -256,6 +256,10 @@ Bu kart için ek API anahtarı gerekmez: Gemini'nin skoru asıl tahminden, ChatG
 - `ScoreNews:Pages`: adresler, virgülle ayrılır; verilirse varsayılan listenin yerine geçer, boş bırakılırsa siteler okunmaz. `Absences` ayarlarından bağımsızdır.
 - Logda "AI score news read" satırı kaç sitenin okunduğunu ve kaç yeni haber açıldığını yazar.
 
+Aynı adresler ("yapay zeka" etiket sayfaları hariç) maç önü haberlerindeki eksik oyuncular için de okunur (`AbsenceNews`): haber listesi 30 dakika, maçın
+haberleri 1 saat önbellekte kalır (`match-news:v1`, `absence-news:v1:{id}`; iki sürümde ortak). Haberler araştırma ve yeniden analiz sırasında, en çok
+15 saniye beklenerek okunur. Logda "Absence news for fixture" satırı kaç haber açıldığını ve kaçında eksik yazdığını gösterir.
+
 ## Kadro değerleri (UEFA maçları)
 
 UEFA turnuvalarında iki takımın toplam kadro piyasa değeri maç başlığında, "Maç bağlamı" kartında ve tahmin prompt'unda

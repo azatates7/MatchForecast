@@ -34,6 +34,9 @@ import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,12 +64,18 @@ class AbsenceResearcherTest {
     private final MatchDataProvider data = mock(MatchDataProvider.class);
     private final SourceLinkChecker links = mock(SourceLinkChecker.class);
     private final PublishedScoreChecker publishedScores = mock(PublishedScoreChecker.class);
+    private final AbsenceNews news = mock(AbsenceNews.class);
+
+    @BeforeEach
+    void noNews() {
+        when(news.find(any(), any())).thenReturn(AbsenceNews.Report.EMPTY);
+    }
 
     private AbsenceResearcher researcher(boolean enabled, String apiKey) {
         AiProperties ai = new AiProperties(1000, 0, new AiProperties.Gemini("https://gemini.test/v1beta/", apiKey, "gemini-test", "", null, null));
         AbsencesProperties options = new AbsencesProperties(true, "", "low", 2, 24, 240, BigDecimal.valueOf(14), 5000, 5000, true);
 
-        return new AbsenceResearcher(gemini, usage, data, links, publishedScores, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled, false),
+        return new AbsenceResearcher(gemini, usage, data, links, publishedScores, news, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled, false),
             Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneOffset.UTC));
     }
 
@@ -167,6 +176,48 @@ class AbsenceResearcherTest {
         assertThat(report.players()).extracting(TeamAbsence::status).containsExactly(TeamAbsence.SUSPENDED);
         assertThat(report.broadcast()).isEqualTo("TRT Spor");
         assertThat(researcher(false, "key").supplement(MATCH, AbsenceReport.unavailable())).isEqualTo(AbsenceReport.unavailable());
+    }
+
+    private static TeamRecentMatch recent(int fixtureId, int daysAgo, boolean league) {
+        return new TeamRecentMatch(MATCH.kickoff().minusDays(daysAgo), "X", "W", fixtureId, null, null, null, null, null, null, league, null, null, null);
+    }
+
+    /**
+     * Bu maçın API listesi yoksa son lig maçının sakatları şüpheli yazılır; cezalılar ve sonradan kadroya girenler alınmaz.
+     */
+    @Test
+    void injuriesOfTheLastLeagueMatchAreDoubtfulWhenTheFixtureHasNoList() {
+        when(data.recentMatches(2)).thenReturn(List.of(recent(10, 7, true), recent(11, 3, false), recent(9, 14, true)));
+        when(data.injuries(10)).thenReturn(List.of(new FixtureInjury(2, 501, "E. Agbadou", FixtureInjury.MISSING, "Ankle Injury"),
+            new FixtureInjury(2, 502, "A. Dönen", FixtureInjury.MISSING, "Knee Injury"), new FixtureInjury(2, 503, "C. Cezalı", FixtureInjury.MISSING, "Yellow Cards"),
+            new FixtureInjury(9, 504, "R. Rakip", FixtureInjury.MISSING, "Knee Injury")));
+        when(data.finishedLineups(11)).thenReturn(List.of(new TeamLineup("Trabzonspor", null, List.of(), TeamLineup.OFFICIAL, null,
+            List.of(new LineupPlayer("A. Dönen", null, null, 502, null)))));
+        AbsenceReport cached = new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), null, null, null, null, null, null);
+
+        assertThat(researcher(false, "key").supplement(MATCH, cached).players()).extracting(p -> p.player() + "|" + p.status() + "|" + p.reason().tr())
+            .containsExactly("E. Agbadou|Doubtful|Ayak bileği sakatlığı; son lig maçında yoktu");
+
+        // Bu maçın kendi listesi varsa taşınmaz.
+        when(data.injuries(1636402)).thenReturn(List.of(new FixtureInjury(2, 505, "B. Yeni", FixtureInjury.MISSING, "Knee Injury")));
+        assertThat(researcher(false, "key").supplement(MATCH, cached).players()).extracting(TeamAbsence::player).containsExactly("B. Yeni");
+    }
+
+    /**
+     * Maç önü haberi, şüpheli bilinen oyuncuyu kesinleştirir ve kaynağı rapora eklenir.
+     */
+    @Test
+    void matchNewsCompletesTheReport() {
+        TeamAbsence doubtful = new TeamAbsence("Trabzonspor", "L. Trossard", TeamAbsence.DOUBTFUL, LocalizedText.of("Belirsiz", null), 501, null, null, null);
+        TeamAbsence injured = doubtful.with(TeamAbsence.INJURED, LocalizedText.of("Sakatlık", "Injury"));
+        AbsenceSource source = new AbsenceSource("Haber", "https://haber.example/1");
+        when(news.find(any(), any())).thenReturn(new AbsenceNews.Report(List.of(injured), List.of(source)));
+
+        AbsenceReport report = researcher(false, "key").supplement(MATCH, new AbsenceReport(AbsenceReport.READY, List.of(doubtful), List.of(source), null, null, null, null, null, null));
+
+        assertThat(report.players()).containsExactly(injured);
+        assertThat(report.sources()).containsExactly(source);
+        assertThat(ApiFootballInjuries.merge(List.of(doubtful), List.of(injured), false)).containsExactly(doubtful);
     }
 
     @Test

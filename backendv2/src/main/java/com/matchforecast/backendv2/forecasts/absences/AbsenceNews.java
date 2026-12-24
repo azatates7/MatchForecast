@@ -156,7 +156,7 @@ public class AbsenceNews {
         }
 
         try {
-            String stored = redis.opsForValue().get(keyPrefix + V1Keys.absenceNews(match.id()));
+            String stored = redis.opsForValue().get(keyPrefix + V1Keys.ABSENCE_NEWS + match.id());
             List<Article> articles = stored != null ? List.of(json.readValue(stored, Article[].class))
                 : pages.inBackground(() -> read(match)).get(MAX_WAIT_SECONDS, TimeUnit.SECONDS);
 
@@ -189,7 +189,7 @@ public class AbsenceNews {
 
         // Haber listeleri okunamadıysa boş sonuç saklanmaz.
         if (!links.isEmpty()) {
-            redis.opsForValue().set(keyPrefix + V1Keys.absenceNews(match.id()), json.writeValueAsString(articles), articles.isEmpty() ? LINKS_TTL : ARTICLES_TTL);
+            redis.opsForValue().set(keyPrefix + V1Keys.ABSENCE_NEWS + match.id(), json.writeValueAsString(articles), articles.isEmpty() ? LINKS_TTL : ARTICLES_TTL);
         }
 
         LOG.info("Absence news for fixture " + match.id() + ": " + opened.size() + " articles opened, " + articles.size() + " with absences.");

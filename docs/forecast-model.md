@@ -17,6 +17,13 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    1 gün) ve prompt'a "id: ad" listesi olarak eklenir. Model eksik oyuncu için `playerId` döndürür; id kadroda yoksa ad ile
    eşlenir (`SquadMatcher`: soyadı + baş harf, tek aday şartı). Eşleşen oyuncu mevki, forma numarası ve fotoğrafla
    gösterilir; eşleşmeyen veya fotoğrafı yüklenemeyen oyuncuda baş harfler görünür. Kadro alınamazsa liste yalnızca adla döner.
+   Aramanın bulduğu liste, arama ve AI çağrısı yapmayan üç kaynakla tamamlanır (önbellekteki rapor her okunuşta da):
+   - API-Football'un maça özel listesi (`/injuries?fixture=`).
+   - **Maç önü haberleri** (`AbsenceNews`; Türkiye'deki maçlar ve Türk takımının Avrupa maçı): "... forma giyemeyecek" gibi kesin cümleler ve
+     "Sakatlar: ..." listeleri okunur. Ad, iki kadroda tek oyuncuya uymalıdır; dönen, belirsiz ya da başka maçla ilgili cümle atlanır.
+     Aramanın şüpheli yazdığı oyuncuyu haber kesin yazıyorsa haber geçerlidir. Haberler kaynak listesinde görünür.
+   - Son lig maçının sakatları: bu maçın API listesi boşsa (kupa maçlarında olur) son 21 gündeki lig maçının listesine bakılır. Oyuncu şüpheli
+     yazılır; cezalı ve o maçtan beri maç kadrosuna giren oyuncu alınmaz.
    Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (45) kala sorulmaya başlar
