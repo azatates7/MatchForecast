@@ -41,8 +41,9 @@ public static class ApiFootballInjuries
     /// </summary>
     /// <param name="gemini">Gemini aramasından çıkan eksikler.</param>
     /// <param name="api">API-Football'dan gelen eksikler (ToAbsences).</param>
+    /// <param name="confirms">Eklenen liste daha günceldir: şüpheli bilinen oyuncuyu kesin yazıyorsa o geçerlidir (maç önü haberleri).</param>
     /// <returns>Birleşmiş liste; Gemini'nin sırası korunur, API'den gelen yeni oyuncular sona eklenir.</returns>
-    public static IReadOnlyList<TeamAbsence> Merge(IReadOnlyList<TeamAbsence> gemini, IReadOnlyList<TeamAbsence> api)
+    public static IReadOnlyList<TeamAbsence> Merge(IReadOnlyList<TeamAbsence> gemini, IReadOnlyList<TeamAbsence> api, bool confirms = false)
     {
         var result = gemini.ToList();
         foreach (var a in api)
@@ -52,13 +53,39 @@ public static class ApiFootballInjuries
                 result.Add(a);
             else if (a.Status == TeamAbsence.Suspended && result[index].Status != TeamAbsence.Suspended)
                 result[index] = result[index] with { Status = TeamAbsence.Suspended, Reason = a.Reason };
+            else if (confirms && a.Status != TeamAbsence.Doubtful && result[index].Status == TeamAbsence.Doubtful)
+                result[index] = result[index] with { Status = a.Status, Reason = a.Reason };
         }
 
         return result;
     }
 
     /// <summary>
-    /// Gemini'ye verilen bilgi satırları ("API-Football'a göre: Amed SK – D. Saba: Sarı kart cezası"); liste boşsa boş metin.
+    /// Son lig maçının sakatları, bu maçın kendi listesi yokken (kupa maçlarında olur): durumları bilinmediği için şüpheli yazılır.
+    /// Cezalar taşınmaz (o maçta çekilmiştir); o maçtan beri bir maç kadrosuna giren oyuncu alınmaz.
+    /// </summary>
+    /// <param name="injuries">Takımın son lig maçındaki eksik listesi.</param>
+    /// <param name="since">Takımın o maçtaki ve sonraki maçlardaki resmi kadroları.</param>
+    /// <param name="match">Maç.</param>
+    /// <param name="teamSquads">Takım adı =&gt; kadro.</param>
+    /// <returns>Şüpheli oyuncular.</returns>
+    public static IReadOnlyList<TeamAbsence> Carried(IReadOnlyList<FixtureInjury> injuries, IReadOnlyList<TeamLineup> since, MatchSummary match,
+        IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads)
+    {
+        var played = since.SelectMany(l => l.Players.Concat(l.Substitutes ?? [])).Select(p => p.PlayerId).OfType<int>().ToHashSet();
+
+        return ToAbsences(injuries.Where(i => i.PlayerId is not { } id || !played.Contains(id)).ToList(), match, teamSquads)
+            .Where(a => a.Status == TeamAbsence.Injured)
+            .Select(a => a with
+            {
+                Status = TeamAbsence.Doubtful,
+                Reason = LocalizedText.Of($"{a.Reason.Tr}; son lig maçında yoktu", $"{a.Reason.En}; missed the last league match")
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Gemini'ye verilen bilgi satırları ("- Amed SK – D. Saba: Suspended (Sarı kart cezası)"); liste boşsa boş metin.
     /// </summary>
     /// <param name="api">API-Football'dan gelen eksikler.</param>
     /// <returns>Prompt'a eklenecek metin.</returns>
@@ -69,8 +96,8 @@ public static class ApiFootballInjuries
 
         var lines = api.Select(a => $"- {a.Team} – {a.Player}: {a.Status} ({a.Reason.Tr})");
 
-        return "API-Football'un bu maç için kayıtlı eksik listesi (kulüp / federasyon açıklaması; players listesine al, "
-            + "Suspended / Injured olanları muhtemel 11'e koyma):\n" + string.Join("\n", lines);
+        return "Bu maç için bilinen eksikler (API-Football ve maç önü haberleri; players listesine al, Doubtful olanların güncel durumunu ara, "
+            + "Suspended / Injured / NotInSquad olanları muhtemel 11'e koyma):\n" + string.Join("\n", lines);
     }
 
     // Aynı oyuncu: kadro numarası eşitse; değilse ad eşleşmesi (Gemini listesi tek kişilik "kadro" gibi aranır).

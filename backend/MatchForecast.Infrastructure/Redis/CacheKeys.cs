@@ -84,6 +84,9 @@ public static class CacheKeys
     // Haber sitelerinde bulunan yapay zeka skor haberleri (ScoreNews) ve sitelerin yakında okunduğu işareti; V2 ile ortak.
     public const string ScoreNews = "score-news:v1";
     public const string ScoreNewsChecked = "score-news:checked";
+    // Haber sitelerindeki maç haberlerinin adresleri ve maçın haberlerindeki eksik oyuncu satırları (AbsenceNews); V2 ile ortak.
+    public const string MatchNews = "match-news:v1";
+    public static string AbsenceNews(int fixtureId) => $"absence-news:v1:{fixtureId}";
     // Türkiye liglerinin teknik direktörleri (CoachPages; eski hocalar da saklanır) ve sayfaların yakında okunduğu işareti.
     public const string CoachPages = "coach-pages:v1";
     public const string CoachPagesChecked = "coach-pages:checked";

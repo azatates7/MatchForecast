@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.forecasts.engine.SquadMatcher;
 import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
@@ -12,6 +15,7 @@ import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
+import com.matchforecast.backendv2.models.common.match.TeamLineup;
 
 /**
  * API-Football'un maça özel eksik listesi Gemini aramasını tamamlar; v1'deki ApiFootballInjuries ile aynı kurallar.
@@ -46,9 +50,10 @@ final class ApiFootballInjuries {
     /**
      * @param researched Araştırmanın bulduğu eksikler
      * @param api API-Football'un eksikleri
+     * @param confirms Eklenen liste daha günceldir: şüpheli bilinen oyuncuyu kesin yazıyorsa o geçerlidir (maç önü haberleri)
      * @return Birleşik liste
      */
-    static List<TeamAbsence> merge(List<TeamAbsence> researched, List<TeamAbsence> api) {
+    static List<TeamAbsence> merge(List<TeamAbsence> researched, List<TeamAbsence> api, boolean confirms) {
         List<TeamAbsence> result = new ArrayList<>(researched);
         for (TeamAbsence absence : api) {
             int index = -1;
@@ -60,10 +65,32 @@ final class ApiFootballInjuries {
                 result.add(absence);
             } else if (TeamAbsence.SUSPENDED.equals(absence.status()) && !TeamAbsence.SUSPENDED.equals(result.get(index).status())) {
                 result.set(index, result.get(index).with(TeamAbsence.SUSPENDED, absence.reason()));
+            } else if (confirms && !TeamAbsence.DOUBTFUL.equals(absence.status()) && TeamAbsence.DOUBTFUL.equals(result.get(index).status())) {
+                result.set(index, result.get(index).with(absence.status(), absence.reason()));
             }
         }
 
         return result;
+    }
+
+    /**
+     * Son lig maçının sakatları, bu maçın kendi listesi yokken (kupa maçlarında olur): durumları bilinmediği için şüpheli yazılır.
+     * Cezalar taşınmaz (o maçta çekilmiştir); o maçtan beri bir maç kadrosuna giren oyuncu alınmaz.
+     *
+     * @param injuries Takımın son lig maçındaki eksik listesi
+     * @param since Takımın o maçtaki ve sonraki maçlardaki resmi kadroları
+     * @param match Maç
+     * @param squads Takım kadroları (takım adı => kadro)
+     * @return Şüpheli oyuncular
+     */
+    static List<TeamAbsence> carried(List<FixtureInjury> injuries, List<TeamLineup> since, MatchSummary match, Map<String, List<LineupPlayer>> squads) {
+        Set<Integer> played = since.stream().flatMap(l -> Stream.concat(l.players().stream(), l.substitutes() == null ? Stream.empty() : l.substitutes().stream()))
+            .map(LineupPlayer::playerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<FixtureInjury> out = injuries.stream().filter(i -> i.playerId() == null || !played.contains(i.playerId())).toList();
+
+        return toAbsences(out, match, squads).stream().filter(a -> TeamAbsence.INJURED.equals(a.status()))
+            .map(a -> a.with(TeamAbsence.DOUBTFUL, LocalizedText.of(a.reason().tr() + "; son lig maçında yoktu", a.reason().en() + "; missed the last league match")))
+            .toList();
     }
 
     /**
@@ -75,8 +102,8 @@ final class ApiFootballInjuries {
             return "";
         }
 
-        return "API-Football'un bu maç için kayıtlı eksik listesi (kulüp / federasyon açıklaması; players listesine al, "
-            + "Suspended / Injured olanları muhtemel 11'e koyma):\n"
+        return "Bu maç için bilinen eksikler (API-Football ve maç önü haberleri; players listesine al, Doubtful olanların güncel durumunu ara, "
+            + "Suspended / Injured / NotInSquad olanları muhtemel 11'e koyma):\n"
             + api.stream().map(a -> "- " + a.team() + " – " + a.player() + ": " + a.status() + " (" + a.reason().tr() + ")").collect(Collectors.joining("\n"));
     }
 

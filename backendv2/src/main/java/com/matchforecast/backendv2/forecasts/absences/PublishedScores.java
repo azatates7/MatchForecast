@@ -211,7 +211,14 @@ final class PublishedScores {
             headline.stream().distinct().collect(Collectors.joining(" ")), modelText(text));
     }
 
-    private static boolean isArticleOf(Article article, MatchSummary match) {
+    /**
+     * Haber bu maçın mı: başlığında ya da özetinde iki takım da geçer ve maçtan en çok MAX_AGE_DAYS gün önce yayımlanmıştır.
+     *
+     * @param article Haber
+     * @param match Maç
+     * @return Bu maçın haberiyse true
+     */
+    static boolean isArticleOf(Article article, MatchSummary match) {
         LocalDate date;
         try {
             date = LocalDate.parse(article.published());

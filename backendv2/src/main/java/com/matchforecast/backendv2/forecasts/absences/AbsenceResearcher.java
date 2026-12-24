@@ -45,6 +45,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Maçın eksik oyuncularını, hakemini, formunu, muhtemel 11'lerini ve yayıncısını Gemini'nin Google aramasıyla tek istekte araştırır; v1'deki GeminiAbsenceResearcher ile aynı istem ve kurallar.
  * - API-Football'un maça özel eksik listesi ve takım kadroları isteme eklenir; sonuç bunlarla tamamlanır.
+ * - Türk basınının maç önü haberlerindeki eksikler de aynı şekilde eklenir (AbsenceNews). API'de bu maçın listesi yoksa takımın son lig maçındaki sakatlar şüpheli olarak eklenir (ApiFootballInjuries.carried).
  * - Basında muhtemel 11'i bulunamayan takıma son maçlarının resmi 11'lerinden muhtemel 11 kurulur (RecentLineups).
  * - Arama ücretlidir: tekrar denenmez, kullanımı ai_usages'a yazılır ve aylık sınır (Absences__MonthlySearchLimit) aranmadan önce denetlenir.
  * - Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında aynı aramada basının yayımladığı yapay zeka skorları da istenir (Absences__PublishedScores); haberinde doğrulanmayan atılır.
@@ -64,6 +65,9 @@ public class AbsenceResearcher {
     // Yapay zeka skorlarının haberi çıkan ligler (Süper Lig, Türkiye Kupası) ve Avrupa kupaları; Avrupa maçında takımlardan biri Türkiye'den olmalıdır.
     private static final Set<Integer> SCORE_NEWS_LEAGUES = Set.of(203, 206);
     private static final Set<Integer> EUROPEAN_CUPS = Set.of(2, 3, 848);
+    private static final String TURKEY = "Turkey";
+    // Son lig maçı bundan eskiyse sakat listesi taşınmaz (devre arası, milli ara).
+    private static final int CARRIED_DAYS = 21;
     private static final DateTimeFormatter KICKOFF = DateTimeFormatter.ofPattern("dd MMMM yyyy HH:mm", Locale.forLanguageTag("tr-TR"));
     private static final Log LOG = LogFactory.getLog(AbsenceResearcher.class);
 
@@ -72,6 +76,7 @@ public class AbsenceResearcher {
     private final MatchDataProvider data;
     private final SourceLinkChecker links;
     private final PublishedScoreChecker publishedScores;
+    private final AbsenceNews news;
     private final AiProperties ai;
     private final AbsencesProperties options;
     private final Clock clock;
@@ -83,18 +88,20 @@ public class AbsenceResearcher {
      * @param data Kadro, sakatlık ve son maçlar
      * @param links Kaynak adresi denetimi
      * @param publishedScores Haberlerdeki yapay zeka skorlarını doğrular
+     * @param news Maç önü haberlerindeki eksikler
      * @param ai AI ayarları
      * @param options Araştırma ayarları
      * @param jobs İş ayarları (absenceResearch)
      * @param clock Saat
      */
     public AbsenceResearcher(GeminiClient gemini, AiUsageStore usage, MatchDataProvider data, SourceLinkChecker links,
-                             PublishedScoreChecker publishedScores, AiProperties ai, AbsencesProperties options, JobsProperties jobs, Clock clock) {
+                             PublishedScoreChecker publishedScores, AbsenceNews news, AiProperties ai, AbsencesProperties options, JobsProperties jobs, Clock clock) {
         this.gemini = gemini;
         this.usage = usage;
         this.data = data;
         this.links = links;
         this.publishedScores = publishedScores;
+        this.news = news;
         this.ai = ai;
         this.options = options;
         this.clock = clock;
@@ -145,7 +152,7 @@ public class AbsenceResearcher {
      */
     public AbsenceReport search(MatchSummary match, int daysAhead) {
         Map<String, List<LineupPlayer>> squads = squads(match);
-        List<TeamAbsence> api = ApiFootballInjuries.toAbsences(injuries(match), match, squads);
+        Known known = known(match, squads);
         String model = options.model() == null || options.model().isBlank() ? ai.gemini().model() : options.model();
 
         boolean scoreNews = hasScoreNews(match);
@@ -155,7 +162,7 @@ public class AbsenceResearcher {
         JsonNode candidate;
         long started = System.nanoTime();
         try {
-            JsonNode root = gemini.search(model, options.thinkingLevel(), SYSTEM, userPrompt(match, daysAhead, squads, api) + (scoreNews ? "\n" + PublishedScores.prompt(match) : ""));
+            JsonNode root = gemini.search(model, options.thinkingLevel(), SYSTEM, userPrompt(match, daysAhead, squads, known.merge(List.of())) + (scoreNews ? "\n" + PublishedScores.prompt(match) : ""));
             completion = ResearchResponse.usage(root);
             candidate = root.path("candidates").path(0);
             queries = candidate.isObject() ? ResearchResponse.searchQueries(candidate) : 0;
@@ -168,7 +175,7 @@ public class AbsenceResearcher {
         }
 
         JsonNode response = ResearchResponse.json(ResearchResponse.text(candidate));
-        List<TeamAbsence> players = ApiFootballInjuries.merge(ResearchResponse.players(response, match, squads), api);
+        List<TeamAbsence> players = known.merge(ResearchResponse.players(response, match, squads));
         List<AbsenceSource> sources = ResearchResponse.groundingSources(candidate);
         if (sources.isEmpty()) {
             sources = links.reachable(ResearchResponse.writtenSources(response));
@@ -179,25 +186,37 @@ public class AbsenceResearcher {
             : List.of();
         List<TeamLineup> lineups = withRecentLineups(match, ResearchResponse.lineups(response.path("lineups"), match, squads, players), players);
 
-        return new AbsenceReport(daysAhead > 0 ? AbsenceReport.PRELIMINARY : AbsenceReport.READY, players, sources,
+        return new AbsenceReport(daysAhead > 0 ? AbsenceReport.PRELIMINARY : AbsenceReport.READY, players, withNews(sources, known.news()),
             OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), ResearchResponse.referee(response.path("referee"), match.referee()),
             ResearchResponse.form(response.path("form"), match), lineups, ResearchResponse.broadcaster(response.path("broadcast")),
             ResearchResponse.interest(response.path("globalInterest")), ResearchResponse.closedDoors(response.path("closedDoors")),
             aiScores.isEmpty() ? null : aiScores);
     }
 
-    // Yapay zeka skorlarının haberi çıkan maç mı; son maçlar önbelleklidir, alınamazsa skor aranmaz.
+    // Yapay zeka skorlarının haberi çıkan maç mı.
     private boolean hasScoreNews(MatchSummary match) {
         if (!options.publishedScores() || match.leagueId() == null) {
             return false;
-        } else if (!EUROPEAN_CUPS.contains(match.leagueId())) {
-            return SCORE_NEWS_LEAGUES.contains(match.leagueId());
+        }
+
+        return SCORE_NEWS_LEAGUES.contains(match.leagueId()) || hasTurkishTeamInEurope(match);
+    }
+
+    // Türk basınının maç önü haberi yazdığı maç mı: Türkiye'deki maçlar ve Türk takımının Avrupa maçı.
+    private boolean hasMatchNews(MatchSummary match) {
+        return TURKEY.equals(match.country()) || (match.leagueId() != null && (SCORE_NEWS_LEAGUES.contains(match.leagueId()) || hasTurkishTeamInEurope(match)));
+    }
+
+    // Son maçlar önbelleklidir; alınamazsa Türk takımı yok sayılır.
+    private boolean hasTurkishTeamInEurope(MatchSummary match) {
+        if (!EUROPEAN_CUPS.contains(match.leagueId())) {
+            return false;
         }
 
         try {
             return playsInTurkey(match, match.homeTeamId()) || playsInTurkey(match, match.awayTeamId());
         } catch (RuntimeException ex) {
-            LOG.warn("Recent matches for fixture " + match.id() + " could not be loaded; published AI scores are not searched: " + ex.getMessage());
+            LOG.warn("Recent matches for fixture " + match.id() + " could not be loaded; Turkish news is not searched: " + ex.getMessage());
 
             return false;
         }
@@ -208,7 +227,7 @@ public class AbsenceResearcher {
     }
 
     /**
-     * Önbellekteki raporu API-Football'un güncel eksik listesi ve yedek muhtemel 11'le tamamlar: arama günde bir yapılır, sonradan açıklanan ceza böylece yine görünür.
+     * Önbellekteki raporu API-Football'un güncel eksik listesi, maç önü haberlerindeki eksikler ve yedek muhtemel 11'le tamamlar: arama günde bir yapılır, sonradan açıklanan ceza böylece yine görünür.
      *
      * @param match Maç
      * @param report Önbellekteki rapor
@@ -220,12 +239,12 @@ public class AbsenceResearcher {
         }
 
         try {
-            List<TeamAbsence> known = report.players() == null ? List.of() : report.players();
-            List<TeamAbsence> players = ApiFootballInjuries.merge(known, ApiFootballInjuries.toAbsences(injuries(match), match, squads(match)));
+            Known known = known(match, squads(match));
+            List<TeamAbsence> players = known.merge(report.players() == null ? List.of() : report.players());
             List<TeamLineup> lineups = report.lineups() == null ? List.of()
                 : report.lineups().stream().filter(lineup -> !RecentLineups.includesRuledOut(lineup, players)).toList();
 
-            return new AbsenceReport(report.state(), players, report.sources(), report.checkedAt(), report.referee(), report.form(),
+            return new AbsenceReport(report.state(), players, withNews(report.sources(), known.news()), report.checkedAt(), report.referee(), report.form(),
                 withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest(), report.closedDoors(), report.aiScores());
         } catch (RuntimeException ex) {
             LOG.warn("Absences for fixture " + match.id() + " could not be supplemented; using the cached report.", ex);
@@ -326,6 +345,75 @@ public class AbsenceResearcher {
                 break;
             }
         }
+
+        return result;
+    }
+
+    /**
+     * Araştırmadan bağımsız bilinen eksikler.
+     *
+     * @param api API-Football'un bu maç için listesi
+     * @param news Maç önü haberleri
+     * @param carried Son lig maçının sakatları (şüpheli)
+     */
+    private record Known(List<TeamAbsence> api, AbsenceNews.Report news, List<TeamAbsence> carried) {
+
+        List<TeamAbsence> merge(List<TeamAbsence> researched) {
+            return ApiFootballInjuries.merge(ApiFootballInjuries.merge(ApiFootballInjuries.merge(researched, api, false), news.players(), true), carried, false);
+        }
+    }
+
+    private Known known(MatchSummary match, Map<String, List<LineupPlayer>> squads) {
+        List<FixtureInjury> injuries = injuries(match);
+        AbsenceNews.Report found = hasMatchNews(match) ? news.find(match, squads) : AbsenceNews.Report.EMPTY;
+        List<TeamAbsence> carried = new ArrayList<>();
+        if (injuries.isEmpty()) {
+            carried.addAll(carried(match, match.homeTeam(), match.homeTeamId(), squads));
+            carried.addAll(carried(match, match.awayTeam(), match.awayTeamId(), squads));
+        }
+
+        return new Known(ApiFootballInjuries.toAbsences(injuries, match, squads), found, carried);
+    }
+
+    // Takımın son lig maçındaki sakatlar (ApiFootballInjuries.carried); istekler önbelleklidir, hata olursa boş.
+    private List<TeamAbsence> carried(MatchSummary match, String team, Integer teamId, Map<String, List<LineupPlayer>> squads) {
+        if (teamId == null) {
+            return List.of();
+        }
+
+        try {
+            List<TeamLineup> since = new ArrayList<>();
+            List<TeamRecentMatch> matches = data.recentMatches(teamId).stream()
+                .filter(m -> m.fixtureId() > 0 && m.fixtureId() != match.id() && m.kickoff().isBefore(match.kickoff()) && m.kickoff().isAfter(match.kickoff().minusDays(CARRIED_DAYS)))
+                .sorted(Comparator.comparing(TeamRecentMatch::kickoff).reversed()).toList();
+            TeamRecentMatch league = matches.stream().filter(m -> Boolean.TRUE.equals(m.isLeague())).findFirst().orElse(null);
+            if (league == null) {
+                return List.of();
+            }
+
+            List<FixtureInjury> injuries = data.injuries(league.fixtureId()).stream().filter(i -> i.teamId() == teamId).toList();
+            if (injuries.isEmpty()) {
+                return List.of();
+            }
+
+            for (TeamRecentMatch recent : matches.subList(0, matches.indexOf(league) + 1)) {
+                List<TeamLineup> lineups = data.finishedLineups(recent.fixtureId());
+                if (lineups != null) {
+                    lineups.stream().filter(l -> team.equalsIgnoreCase(l.team())).forEach(since::add);
+                }
+            }
+
+            return ApiFootballInjuries.carried(injuries, since, match, squads);
+        } catch (RuntimeException ex) {
+            LOG.warn("Injuries of team " + teamId + " from its last league match could not be loaded: " + ex.getMessage());
+
+            return List.of();
+        }
+    }
+
+    private static List<AbsenceSource> withNews(List<AbsenceSource> sources, AbsenceNews.Report found) {
+        List<AbsenceSource> result = new ArrayList<>(sources == null ? List.of() : sources);
+        found.sources().stream().filter(s -> result.stream().noneMatch(known -> known.url().equals(s.url()))).forEach(result::add);
 
         return result;
     }

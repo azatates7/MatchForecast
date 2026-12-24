@@ -56,7 +56,8 @@ public class GeminiAbsenceResearcherTests
     }
 
     private (GeminiAbsenceResearcher Researcher, List<string> Bodies) Create(
-        Func<HttpResponseMessage> responder, bool enabled = true, string apiKey = "test-key", int preliminaryDaysAhead = 1)
+        Func<HttpResponseMessage> responder, bool enabled = true, string apiKey = "test-key", int preliminaryDaysAhead = 1,
+        AbsenceNews? news = null)
     {
         var bodies = new List<string>();
         var http = new HttpClient(new StubHandler(responder, bodies)) { BaseAddress = new Uri("https://gemini.test/v1beta/") };
@@ -65,7 +66,7 @@ public class GeminiAbsenceResearcherTests
         ai.Gemini.Model = "gemini-test";
         var researcher = new GeminiAbsenceResearcher(http, new InMemoryRedisCacheService(), Options.Create(ai),
             Options.Create(new AbsencesOptions { Enabled = enabled, CacheMinutes = 240, PreliminaryDaysAhead = preliminaryDaysAhead }), _usage.Object, _links.Object,
-            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance, new FixedTime(TodayNoon), _published.Object);
+            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance, new FixedTime(TodayNoon), _published.Object, news);
 
         return (researcher, bodies);
     }
@@ -106,6 +107,71 @@ public class GeminiAbsenceResearcherTests
         Assert.DoesNotContain("aiScores", bodies[1]);
         _published.Verify(p => p.VerifyAsync(match, It.IsAny<IReadOnlyList<PublishedScoreClaim>>(),
             It.Is<IReadOnlyList<string>>(u => u.Count == 3 && u[0] == "https://vertexaisearch.example/a"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Bu maçın API listesi yoksa son lig maçının sakatları şüpheli yazılır; cezalılar ve sonradan kadroya girenler alınmaz.
+    /// </summary>
+    [Fact]
+    public async Task InjuriesOfLastLeagueMatch_AreDoubtful_WhenFixtureHasNoList()
+    {
+        var match = Match(TodayNoon.AddHours(8)) with { HomeTeamId = 1, AwayTeamId = 2 };
+        TeamRecentMatch Recent(int fixture, int daysAgo, bool league) => new(match.Kickoff.AddDays(-daysAgo), "X", "W", fixture, IsLeague: league);
+        _squads.Setup(s => s.GetRecentMatchesAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync([Recent(10, 7, true), Recent(11, 3, false), Recent(9, 14, true)]);
+        _squads.Setup(s => s.GetInjuriesAsync(10, It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new FixtureInjury(2, 501, "E. Agbadou", FixtureInjury.Missing, "Ankle Injury"), new FixtureInjury(2, 502, "A. Dönen", FixtureInjury.Missing, "Knee Injury"),
+            new FixtureInjury(2, 503, "C. Cezalı", FixtureInjury.Missing, "Yellow Cards"), new FixtureInjury(9, 504, "R. Rakip", FixtureInjury.Missing, "Knee Injury")
+        ]);
+        _squads.Setup(s => s.GetFinishedLineupsAsync(11, It.IsAny<CancellationToken>())).ReturnsAsync(
+            [new TeamLineup("Trabzonspor", null, [], TeamLineup.Official, Substitutes: [new LineupPlayer("A. Dönen", null, null, 502, null)])]);
+        var (researcher, _) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
+
+        var carried = (await researcher.GetAsync(match, CancellationToken.None)).Players.Where(p => p.Reason.Tr.Contains("son lig")).ToList();
+
+        var only = Assert.Single(carried);
+        Assert.Equal(("E. Agbadou", TeamAbsence.Doubtful, "Ayak bileği sakatlığı; son lig maçında yoktu"), (only.Player, only.Status, only.Reason.Tr));
+
+        // Bu maçın kendi listesi varsa taşınmaz.
+        _squads.Setup(s => s.GetInjuriesAsync(match.Id, It.IsAny<CancellationToken>())).ReturnsAsync([new FixtureInjury(2, 505, "B. Yeni", FixtureInjury.Missing, "Knee Injury")]);
+        var (other, _) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
+
+        Assert.DoesNotContain((await other.GetAsync(match, CancellationToken.None)).Players, p => p.Player == "E. Agbadou");
+    }
+
+    [Fact]
+    public void Merge_NewsConfirmsDoubtfulPlayer()
+    {
+        var doubtful = new TeamAbsence("Beşiktaş", "L. Trossard", TeamAbsence.Doubtful, MatchForecast.Models.Common.LocalizedText.Of("Belirsiz", null), 1);
+        var injured = doubtful with { Status = TeamAbsence.Injured };
+
+        Assert.Equal(TeamAbsence.Doubtful, Assert.Single(ApiFootballInjuries.Merge([doubtful], [injured])).Status);
+        Assert.Equal(TeamAbsence.Injured, Assert.Single(ApiFootballInjuries.Merge([doubtful], [injured], confirms: true)).Status);
+        Assert.Equal(TeamAbsence.Injured, Assert.Single(ApiFootballInjuries.Merge([injured], [doubtful], confirms: true)).Status);
+    }
+
+    /// <summary>
+    /// Maç önü haberindeki eksik ve kaynağı, önbellekteki rapora da eklenir; Türkiye dışındaki maçta haber okunmaz.
+    /// </summary>
+    [Fact]
+    public async Task MatchNews_CompletesTheReport_ForTurkishMatches()
+    {
+        var match = Match(TodayNoon.AddHours(8)) with { Country = "Turkey", HomeTeamId = 1, AwayTeamId = 2 };
+        _squads.Setup(s => s.GetSquadAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync([new SquadPlayer(501, "L. Trossard", "Attacker", 11, null)]);
+        var article = new ScoreArticle("l", "https://haber.example/1", "Haber", $"{TodayNoon:yyyy-MM-dd}", "cska sofia trabzonspor", "Sakatlığı süren Trossard forma giyemeyecek.");
+        var cache = new InMemoryRedisCacheService();
+        await cache.SetAsync(CacheKeys.AbsenceNews(match.Id), new List<ScoreArticle> { article });
+        var news = new AbsenceNews(_published.Object, cache, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), NullLogger<AbsenceNews>.Instance);
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse), news: news);
+
+        await researcher.GetAsync(match, CancellationToken.None);
+        var cached = await researcher.GetAsync(match, CancellationToken.None);
+        var foreign = await researcher.GetAsync(match with { Id = 7, Country = "World" }, CancellationToken.None);
+
+        Assert.Equal(TeamAbsence.Injured, Assert.Single(cached.Players, p => p.PlayerId == 501).Status);
+        Assert.Single(cached.Sources, s => s.Url == article.Url);
+        Assert.Contains("L. Trossard: Injured", bodies[0]);
+        Assert.DoesNotContain(foreign.Players, p => p.PlayerId == 501);
     }
 
     [Fact]

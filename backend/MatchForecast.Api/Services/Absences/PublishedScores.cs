@@ -163,7 +163,13 @@ public static partial class PublishedScores
         return new ScoreArticle(link ?? page.AbsoluteUri, page.AbsoluteUri, SiteName(html, page), published.Groups["date"].Value, string.Join(' ', headline.Distinct()), ModelText(text));
     }
 
-    private static bool IsArticleOf(ScoreArticle article, MatchSummary match)
+    /// <summary>
+    /// Haber bu maçın mı: başlığında ya da özetinde iki takım da geçer ve maçtan en çok MaxAgeDays gün önce yayımlanmıştır.
+    /// </summary>
+    /// <param name="article">Haber.</param>
+    /// <param name="match">Maç.</param>
+    /// <returns>Bu maçın haberiyse true.</returns>
+    public static bool IsArticleOf(ScoreArticle article, MatchSummary match)
     {
         if (!DateOnly.TryParseExact(article.Published, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             return false;

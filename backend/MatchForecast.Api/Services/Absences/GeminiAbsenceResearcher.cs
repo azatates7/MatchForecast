@@ -35,6 +35,7 @@ public interface IAbsenceResearcher
  * - Bu aralıktaysa şu ana kadar açıklananlar taranır ("Preliminary", ön bilgi). Ön bilgi ayrı anahtarla Absences:PreliminaryCacheHours (en geç maç gününün başına) kadar önbellekte kalır, sonra yeniden taranır; maç günü ayrıca taranır ("Ready"). Kadro, ceza ve UEFA listesi bilgisi maç gününe doğru netleştiği için ön bilgi kesin sayılmaz.
  * - Kaynakta açıkça yazmayan oyuncu eklenmez; kesinleşmeyen her durum "Doubtful" (şüpheli) olarak yazılır.
  * - API-Football'un maça özel eksik listesi (/injuries: sarı / kırmızı kart cezası, sakatlık) prompt'a verilir ve sonuca eklenir (ApiFootballInjuries); web aramasında kaçan cezalar böylece eksik listesine girer. Önbellekteki rapor her okunuşta API'nin güncel listesiyle tamamlanır (SupplementAsync): arama günde bir yapılsa da sonradan açıklanan ceza görünür.
+ * - Türk basınının maç önü haberlerindeki eksikler de aynı şekilde eklenir (AbsenceNews). API'de bu maçın listesi yoksa takımın son lig maçındaki sakatlar şüpheli olarak eklenir (ApiFootballInjuries.Carried).
  * - Basında muhtemel 11'i bulunamayan takıma son 3 maçının resmi 11'lerinden, kesin eksikler çıkarılarak muhtemel 11 oluşturulur (RecentLineups).
  * - Sonuç Absences:CacheMinutes kadar önbellekte kalır; başarısız deneme 15 dk önbelleğe alınır (ücretli aramayı tekrarlamamak için).
  * - Fail-open: kapalı, anahtar yok, ücretsiz katman (400), kota veya geçersiz cevap => "Unavailable"; tahmin akışı durmaz.
@@ -63,6 +64,7 @@ public interface IAbsenceResearcher
 /// <param name="logger">Günlükleyici.</param>
 /// <param name="clock">Saat sağlayıcı; verilmezse sistem saati (testlerde doğrudan oluşturma için).</param>
 /// <param name="publishedScores">Haberlerdeki yapay zeka skorlarını doğrular; verilmezse skorlar aranmaz.</param>
+/// <param name="news">Maç önü haberlerindeki eksikler</param>
 public sealed class GeminiAbsenceResearcher(
     HttpClient http,
     IRedisCacheService cache,
@@ -73,7 +75,8 @@ public sealed class GeminiAbsenceResearcher(
     IOddsProvider squads,
     ILogger<GeminiAbsenceResearcher> logger,
     TimeProvider? clock = null,
-    IPublishedScoreChecker? publishedScores = null) : IAbsenceResearcher
+    IPublishedScoreChecker? publishedScores = null,
+    AbsenceNews? news = null) : IAbsenceResearcher
 {
     /// <summary>
     /// Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
@@ -99,6 +102,9 @@ public sealed class GeminiAbsenceResearcher(
     /// </summary>
     private static readonly HashSet<int> ScoreNewsLeagues = [203, 206];
     private static readonly HashSet<int> EuropeanCups = [2, 3, 848];
+    private const string Turkey = "Turkey";
+    // Son lig maçı bundan eskiyse sakat listesi taşınmaz (devre arası, milli ara).
+    private const int CarriedDays = 21;
 
     /// <summary>
     /// Prompt'a eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
@@ -119,8 +125,10 @@ public sealed class GeminiAbsenceResearcher(
         Sen bir futbol veri asistanısın. Google araması yaparak verilen maçta iki takımın OYNAYAMAYACAK veya
         oynaması ŞÜPHELİ oyuncularını, maçın HAKEMİNİ, iki takımın güncel FORMUNU ve MUHTEMEL 11'lerini bul.
 
-        Kaynaklar: son 7 gündeki resmi açıklamalar (kulüp, lig/federasyon, UEFA), teknik direktörün maç öncesi
-        basın toplantısı ve güvenilir spor haberleri. Eski haberleri kullanma.
+        Kaynaklar: resmi açıklamalar (kulüp, lig/federasyon, UEFA), teknik direktörün maç öncesi basın toplantısı ve
+        güvenilir spor haberleri. Muhtemel 11, hakem ve yayın için son 7 günün haberlerini kullan.
+        Daha önce açıklanmış ama süren sakatlık ve cezaları da yaz (ör. haftalar önce ameliyat olan, dönüşü maçtan sonraya
+        kalan, son maçlarda bu yüzden oynamayan oyuncu). Sonradan iyileşip maç kadrosuna giren oyuncuyu yazma.
 
         Durumlar:
         - Suspended: cezalı (kırmızı kart, sarı kart birikimi, disiplin cezası).
@@ -370,7 +378,7 @@ public sealed class GeminiAbsenceResearcher(
     {
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
         var teamSquads = await LoadSquadsAsync(match, cancellationToken);
-        var apiAbsences = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, cancellationToken), match, teamSquads);
+        var known = await KnownAsync(match, teamSquads, cancellationToken);
         var scoreNews = await HasScoreNewsAsync(match, cancellationToken);
         var user = $"""
             Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)
@@ -384,14 +392,14 @@ public sealed class GeminiAbsenceResearcher(
                 ? $"Not: Bugün maç günü değil, maça {daysAhead} gün var. Bugüne kadar açıklanmış ceza ve sakatlıkları yaz; maç gününe kadar netleşmeyecek durumları Doubtful yaz."
                 : "")}
             {SquadPrompt(teamSquads)}
-            {ApiFootballInjuries.Prompt(apiAbsences)}
+            {ApiFootballInjuries.Prompt(known.Merge([]))}
             {(scoreNews ? PublishedScores.Prompt(match) : "")}
             """;
 
         var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, cancellationToken);
 
         var parsed = ParseResponse(text);
-        var players = ApiFootballInjuries.Merge(ParsePlayers(parsed, match, teamSquads), apiAbsences);
+        var players = known.Merge(ParsePlayers(parsed, match, teamSquads));
         var sources = ParseSources(candidate);
         if (sources.Count == 0)
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), cancellationToken);
@@ -401,7 +409,7 @@ public sealed class GeminiAbsenceResearcher(
             : [];
         var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, cancellationToken);
 
-        return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
+        return new AbsenceReport(AbsenceReport.Ready, players, WithNews(sources, known.News), _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
             ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest), Closed(parsed.ClosedDoors),
             aiScores.Count > 0 ? aiScores : null);
     }
@@ -412,9 +420,16 @@ public sealed class GeminiAbsenceResearcher(
         if (!absenceOptions.Value.PublishedScores || publishedScores is null || match.LeagueId is not { } league)
             return false;
 
-        if (!EuropeanCups.Contains(league))
-            return ScoreNewsLeagues.Contains(league);
+        return ScoreNewsLeagues.Contains(league) || (EuropeanCups.Contains(league) && await HasTurkishTeamAsync(match, cancellationToken));
+    }
 
+    // Türk basınının maç önü haberi yazdığı maç mı: Türkiye'deki maçlar ve Türk takımının Avrupa maçı.
+    private async Task<bool> HasMatchNewsAsync(MatchSummary match, CancellationToken cancellationToken) =>
+        match.Country == Turkey || (match.LeagueId is { } league && (ScoreNewsLeagues.Contains(league) || (EuropeanCups.Contains(league) && await HasTurkishTeamAsync(match, cancellationToken))));
+
+    // Son maçlar önbelleklidir; alınamazsa Türk takımı yok sayılır.
+    private async Task<bool> HasTurkishTeamAsync(MatchSummary match, CancellationToken cancellationToken)
+    {
         try
         {
             foreach (var id in new[] { match.HomeTeamId, match.AwayTeamId }.OfType<int>())
@@ -425,14 +440,14 @@ public sealed class GeminiAbsenceResearcher(
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Recent matches for fixture {FixtureId} could not be loaded; published AI scores are not searched.", match.Id);
+            logger.LogWarning(ex, "Recent matches for fixture {FixtureId} could not be loaded; Turkish news is not searched.", match.Id);
         }
 
         return false;
     }
 
     /// <summary>
-    /// Önbellekteki rapora API-Football'un güncel eksik listesini ve yedek muhtemel 11'i ekler.
+    /// Önbellekteki rapora API-Football'un güncel eksik listesini, maç önü haberlerindeki eksikleri ve yedek muhtemel 11'i ekler.
     /// Arama günde bir yapılır (ücretli); kulüplerin sonradan açıkladığı ceza ve sakatlıklar böylece yeniden analizde ve maç öncesinde de görünür.
     /// API ve kadro istekleri önbellekli olduğu için ucuzdur; hata olursa rapor olduğu gibi döner (fail-open).
     /// Yeni bir kesin eksiği içeren muhtemel 11 atılır, yerine son maçlardan 11 kurulur (RecentLineups).
@@ -448,11 +463,11 @@ public sealed class GeminiAbsenceResearcher(
 
         try
         {
-            var api = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, cancellationToken), match, await LoadSquadsAsync(match, cancellationToken));
-            var players = ApiFootballInjuries.Merge(report.Players, api);
+            var known = await KnownAsync(match, await LoadSquadsAsync(match, cancellationToken), cancellationToken);
+            var players = known.Merge(report.Players);
             var lineups = (report.Lineups ?? []).Where(l => !RecentLineups.IncludesRuledOut(l, players)).ToList();
 
-            return report with { Players = players, Lineups = await WithRecentLineupsAsync(match, lineups, players, cancellationToken) };
+            return report with { Players = players, Sources = WithNews(report.Sources, known.News), Lineups = await WithRecentLineupsAsync(match, lineups, players, cancellationToken) };
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -461,6 +476,69 @@ public sealed class GeminiAbsenceResearcher(
             return report;
         }
     }
+
+    /// <summary>
+    /// Araştırmadan bağımsız bilinen eksikler.
+    /// </summary>
+    /// <param name="Api">API-Football'un bu maç için listesi.</param>
+    /// <param name="News">Maç önü haberleri.</param>
+    /// <param name="Carried">Son lig maçının sakatları (şüpheli).</param>
+    private sealed record KnownAbsences(IReadOnlyList<TeamAbsence> Api, AbsenceNewsReport News, IReadOnlyList<TeamAbsence> Carried)
+    {
+        public IReadOnlyList<TeamAbsence> Merge(IReadOnlyList<TeamAbsence> researched) =>
+            ApiFootballInjuries.Merge(ApiFootballInjuries.Merge(ApiFootballInjuries.Merge(researched, Api), News.Players, confirms: true), Carried);
+    }
+
+    private async Task<KnownAbsences> KnownAsync(MatchSummary match, IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads, CancellationToken cancellationToken)
+    {
+        var injuries = await LoadInjuriesAsync(match, cancellationToken);
+        var found = news is not null && await HasMatchNewsAsync(match, cancellationToken)
+            ? await news.FindAsync(match, teamSquads, cancellationToken)
+            : AbsenceNewsReport.Empty;
+        var carried = new List<TeamAbsence>();
+        if (injuries.Count == 0)
+        {
+            foreach (var id in new[] { match.HomeTeamId, match.AwayTeamId }.OfType<int>())
+                carried.AddRange(await LoadCarriedAsync(match, id, teamSquads, cancellationToken));
+        }
+
+        return new KnownAbsences(ApiFootballInjuries.ToAbsences(injuries, match, teamSquads), found, carried);
+    }
+
+    // Takımın son lig maçındaki sakatlar (ApiFootballInjuries.Carried); istekler önbelleklidir, hata olursa boş.
+    private async Task<IReadOnlyList<TeamAbsence>> LoadCarriedAsync(MatchSummary match, int teamId, IReadOnlyDictionary<string, IReadOnlyList<SquadPlayer>> teamSquads,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var recent = (await squads.GetRecentMatchesAsync(teamId, cancellationToken) ?? [])
+                .Where(m => m.FixtureId > 0 && m.FixtureId != match.Id && m.Kickoff < match.Kickoff && m.Kickoff > match.Kickoff.AddDays(-CarriedDays))
+                .OrderByDescending(m => m.Kickoff).ToList();
+            var league = recent.FindIndex(m => m.IsLeague == true);
+            if (league < 0)
+                return [];
+
+            var injuries = (await squads.GetInjuriesAsync(recent[league].FixtureId, cancellationToken) ?? []).Where(i => i.TeamId == teamId).ToList();
+            if (injuries.Count == 0)
+                return [];
+
+            var team = teamId == match.HomeTeamId ? match.HomeTeam : match.AwayTeam;
+            var since = new List<TeamLineup>();
+            foreach (var m in recent.Take(league + 1))
+                since.AddRange((await squads.GetFinishedLineupsAsync(m.FixtureId, cancellationToken) ?? []).Where(l => string.Equals(l.Team, team, StringComparison.OrdinalIgnoreCase)));
+
+            return ApiFootballInjuries.Carried(injuries, since, match, teamSquads);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Injuries of team {TeamId} from its last league match could not be loaded.", teamId);
+
+            return [];
+        }
+    }
+
+    private static IReadOnlyList<AbsenceSource> WithNews(IReadOnlyList<AbsenceSource>? sources, AbsenceNewsReport found) =>
+        (sources ?? []).Concat(found.Sources).DistinctBy(s => s.Url).ToList();
 
     /// <summary>
     /// Maça özel eksik listesi (API-Football /injuries); Gemini aramasını tamamlar (ApiFootballInjuries).

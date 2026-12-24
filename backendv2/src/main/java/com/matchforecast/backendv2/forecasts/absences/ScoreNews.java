@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.ask.TeamMentions;
 import com.matchforecast.backendv2.cache.V1Keys;
+import com.matchforecast.backendv2.forecasts.absences.AbsenceNews.NewsLink;
 import com.matchforecast.backendv2.forecasts.absences.PublishedScoreChecker.Page;
 import com.matchforecast.backendv2.forecasts.absences.PublishedScores.Article;
 import com.matchforecast.backendv2.matches.MatchProvider;
@@ -237,7 +238,19 @@ public class ScoreNews {
      * @return Haberler, listedeki sırayla
      */
     static List<Link> links(String text, URI page) {
-        List<Link> links = new ArrayList<>();
+        return entries(text, page).stream().filter(e -> AI.matcher(e.words()).find() && FOOTBALL.matcher(e.words()).find())
+            .map(e -> new Link(e.url(), MATCH.matcher(e.words()).find())).toList();
+    }
+
+    /**
+     * Haber listesindeki bütün haberler.
+     *
+     * @param text Site haritası, RSS ya da haberlerin listelendiği sayfa
+     * @param page Listenin adresi
+     * @return Haberler, listedeki sırayla
+     */
+    static List<NewsLink> entries(String text, URI page) {
+        List<NewsLink> links = new ArrayList<>();
         Matcher entry = ENTRY.matcher(text);
         boolean entries = false;
         while (entry.find()) {
@@ -257,7 +270,7 @@ public class ScoreNews {
         return links;
     }
 
-    private static void add(List<Link> links, URI page, String url, String title) {
+    private static void add(List<NewsLink> links, URI page, String url, String title) {
         URI address;
         try {
             address = page.resolve(HtmlUtils.htmlUnescape(url.strip()));
@@ -269,9 +282,6 @@ public class ScoreNews {
             return;
         }
 
-        String words = String.join(" ", TeamMentions.tokens(address.getPath() + " " + HtmlUtils.htmlUnescape(TAG.matcher(title).replaceAll(" "))));
-        if (AI.matcher(words).find() && FOOTBALL.matcher(words).find()) {
-            links.add(new Link(address.toASCIIString(), MATCH.matcher(words).find()));
-        }
+        links.add(new NewsLink(address.toASCIIString(), String.join(" ", TeamMentions.tokens(address.getPath() + " " + HtmlUtils.htmlUnescape(TAG.matcher(title).replaceAll(" "))))));
     }
 }

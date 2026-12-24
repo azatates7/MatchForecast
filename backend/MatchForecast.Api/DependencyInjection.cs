@@ -279,6 +279,8 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(PublicOnlyHandler);
         // Haber sitelerinin listelerinden yapay zeka skorları; sayfaları aynı korumalı istemci açar.
         services.AddScoped<ScoreNews>();
+        // Aynı listelerden maç önü haberlerindeki eksik oyuncular.
+        services.AddScoped<AbsenceNews>();
         static SocketsHttpHandler PublicOnlyHandler() => new()
         {
             AllowAutoRedirect = false,

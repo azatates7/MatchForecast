@@ -145,24 +145,29 @@ public sealed partial class ScoreNews(IPublishedScoreChecker pages, IRedisCacheS
     /// <param name="text">Site haritası, RSS ya da haberlerin listelendiği sayfa.</param>
     /// <param name="page">Listenin adresi.</param>
     /// <returns>Haberler, listedeki sırayla.</returns>
-    public static IReadOnlyList<Link> Links(string text, Uri page)
+    public static IReadOnlyList<Link> Links(string text, Uri page) =>
+        Entries(text, page).Where(e => AiPattern().IsMatch(e.Words) && FootballPattern().IsMatch(e.Words)).Select(e => new Link(e.Url, MatchPattern().IsMatch(e.Words))).ToList();
+
+    /// <summary>
+    /// Haber listesindeki bütün haberler.
+    /// </summary>
+    /// <param name="text">Site haritası, RSS ya da haberlerin listelendiği sayfa.</param>
+    /// <param name="page">Listenin adresi.</param>
+    /// <returns>Haberler, listedeki sırayla.</returns>
+    public static IReadOnlyList<MatchNewsLink> Entries(string text, Uri page)
     {
         var rows = EntryPattern().Matches(text).Select(e => (Url: UrlPattern().Match(e.Value).Groups["url"].Value, Title: TitlePattern().Match(e.Value).Groups["title"].Value)).ToList();
         if (rows.Count == 0)
             rows = AnchorPattern().Matches(text).Select(a => (Url: a.Groups["url"].Value, Title: a.Groups["title"].Value)).ToList();
 
-        var links = new List<Link>();
+        var entries = new List<MatchNewsLink>();
         foreach (var (url, title) in rows)
         {
-            if (!Uri.TryCreate(page, WebUtility.HtmlDecode(url.Trim()), out var address) || address.Scheme is not ("http" or "https"))
-                continue;
-
-            var words = string.Join(' ', TeamMentions.Tokens($"{address.AbsolutePath} {WebUtility.HtmlDecode(TagPattern().Replace(title, " "))}"));
-            if (AiPattern().IsMatch(words) && FootballPattern().IsMatch(words))
-                links.Add(new Link(address.AbsoluteUri, MatchPattern().IsMatch(words)));
+            if (Uri.TryCreate(page, WebUtility.HtmlDecode(url.Trim()), out var address) && address.Scheme is ("http" or "https"))
+                entries.Add(new MatchNewsLink(address.AbsoluteUri, string.Join(' ', TeamMentions.Tokens($"{address.AbsolutePath} {WebUtility.HtmlDecode(TagPattern().Replace(title, " "))}"))));
         }
 
-        return links;
+        return entries;
     }
 
     [GeneratedRegex(@"<(url|item)\b.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline, 2000)]
