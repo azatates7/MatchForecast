@@ -32,6 +32,7 @@ class AccessTokenIssuerTest {
         assertThat(jwt.getClaims().get("role")).isEqualTo("User");
         assertThat(jwt.getClaims().get("perm")).isEqualTo("forecast.refresh");
         assertThat(jwt.hasClaim("mfa")).isFalse();
+        assertThat(V1JwtClaims.isAdmin(jwt)).isFalse();
         assertThat(jwt.getId()).isNotBlank();
     }
 
@@ -43,6 +44,7 @@ class AccessTokenIssuerTest {
         assertThat(V1JwtClaims.roles(jwt)).containsExactly("Admin", "User");
         assertThat(jwt.getClaimAsString("mfa")).isEqualTo("1");
         assertThat(V1JwtClaims.hasPermission(jwt, "anything")).isTrue();
+        assertThat(V1JwtClaims.isAdmin(jwt)).isTrue();
     }
 
     @Test

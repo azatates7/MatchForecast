@@ -37,6 +37,7 @@ import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
+import com.matchforecast.backendv2.models.common.match.MarketOdds;
 import com.matchforecast.backendv2.models.common.match.MatchCoaches;
 import com.matchforecast.backendv2.models.common.match.MatchPlayerRatings;
 import com.matchforecast.backendv2.models.common.match.MatchRecentForm;
@@ -542,6 +543,25 @@ public class MatchesController {
         RefereeRecord record = referees.load(match, standings);
 
         return record == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(record);
+    }
+
+    /**
+     * Bet365'in maç öncesi oranları; yalnızca Admin. Tahmin yanıtına bilerek eklenmez: orada olsaydı diğer kullanıcıların tarayıcısına da giderdi.
+     * Oranlar piyasa karşılaştırmasıyla aynı kayıttan okunur (önbellek 1 saat), ayrı API-Football isteği harcanmaz.
+     *
+     * @param id Maç numarası
+     * @param jwt Doğrulanmış token
+     * @return Oranlar; bet365 bu maça oran vermediyse 204, Admin değilse 403
+     */
+    @GetMapping("/{id}/bet365")
+    public ResponseEntity<?> getBet365Odds(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
+        if (!V1JwtClaims.isAdmin(jwt)) {
+            return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
+        }
+
+        MarketOdds market = matchData.marketOdds(id);
+
+        return market == null || market.bet365() == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(market.bet365());
     }
 
     /**

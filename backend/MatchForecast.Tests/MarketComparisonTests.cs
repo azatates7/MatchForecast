@@ -27,6 +27,20 @@ public class MarketComparisonTests
     private static JsonElement Response(params string[] bookmakers) =>
         Json("{ \"response\": [ { \"bookmakers\": [ " + string.Join(",", bookmakers) + " ] } ] }");
 
+    // Yalnızca 8 numaralı şirketin oranları ham olarak ayrılır; diğer şirket ortalamaya girer.
+    [Fact]
+    public void Parse_KeepsBet365OddsSeparately()
+    {
+        var other = Bookmaker("2.40", "3.00", "3.00").Replace("\"id\": 8, \"name\": \"Bet365\"", "\"id\": 6, \"name\": \"Bwin\"");
+
+        var odds = MarketOddsParser.Parse(Response(Bookmaker("2.00", "3.50", "3.80", over: "1.90", under: "1.95"), other));
+
+        Assert.Equal((2.0, 3.5, 3.8, 1.9, 1.95), (odds.Bet365!.Home, odds.Bet365.Draw, odds.Bet365.Away, odds.Bet365.Over25, odds.Bet365.Under25));
+        Assert.Null(odds.Bet365.BttsYes);
+        Assert.Equal(2.2, odds.Home!.AverageOdd);
+        Assert.Null(MarketOddsParser.Parse(Response(other)).Bet365);
+    }
+
     [Fact]
     public void Parse_RemovesMargin_AndAveragesBookmakers()
     {

@@ -6,9 +6,11 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import com.matchforecast.backendv2.forecasts.absences.ScoreNews;
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
+import com.matchforecast.backendv2.forecasts.engine.LineupRatings;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
@@ -124,7 +126,7 @@ public class ForecastLiveDetails {
         }
 
         if (result.absences() == null) {
-            return result;
+            return withRatings(result, match);
         }
 
         result = withForm(result, match);
@@ -132,7 +134,28 @@ public class ForecastLiveDetails {
         // Hakem tahminden sonra atandıysa ya da değiştiyse TFF'nin sayfasındaki geçerlidir.
         AbsenceReport report = RefereePages.withOfficials(withBroadcast(result.absences(), match.id()), refereePages.find(match));
 
-        return result.withAbsences(withRefereePhoto(report));
+        return withRatings(result.withAbsences(withRefereePhoto(report)), match);
+    }
+
+    // Oyuncuların sezon ortalama puanı resmi ve muhtemel kadroya eklenir; istatistik önbelleklidir, form satırıyla aynı kayıttan okunur.
+    private ForecastResult withRatings(ForecastResult forecast, MatchSummary match) {
+        List<TeamLineup> probable = forecast.absences() == null ? List.of() : orEmpty(forecast.absences().lineups());
+        if (orEmpty(forecast.lineups()).isEmpty() && probable.isEmpty()) {
+            return forecast;
+        }
+
+        List<PlayerSeasonStats> home = playerStats(match, match.homeTeamId());
+        List<PlayerSeasonStats> away = playerStats(match, match.awayTeamId());
+        UnaryOperator<List<TeamLineup>> rated =
+            lineups -> LineupRatings.apply(LineupRatings.apply(lineups, match.homeTeam(), home), match.awayTeam(), away);
+        ForecastResult result = forecast.withLineups(rated.apply(forecast.lineups()), forecast.lineupsAfterForecast());
+
+        return probable.isEmpty() ? result : result.withAbsences(result.absences().withLineups(rated.apply(probable)));
+    }
+
+    private List<PlayerSeasonStats> playerStats(MatchSummary match, Integer teamId) {
+        return teamId == null || match.season() == null ? List.of()
+            : orEmpty(failOpen(() -> data.playerSeasonStats(teamId, match.season()), "player stats", match.id()));
     }
 
     // Kayıtta resmi 11 yoksa ya da başlamış maçta yedekleri eksikse güncel resmi kadro alınır.
@@ -196,9 +219,8 @@ public class ForecastLiveDetails {
                 : report.form().stream().filter(f -> row.team().equals(f.team())).findFirst().orElse(null);
             TeamForm form = row.withFallback(before);
             Integer teamId = row.team().equals(match.homeTeam()) ? match.homeTeamId() : match.awayTeamId();
-            List<PlayerSeasonStats> stats = match.season() == null ? null
-                : failOpen(() -> data.playerSeasonStats(teamId, match.season()), "player stats", id);
-            TeamForm withPlayers = stats == null || stats.isEmpty() ? form : form.withKeyPlayers(KeyPlayers.of(stats));
+            List<PlayerSeasonStats> stats = playerStats(match, teamId);
+            TeamForm withPlayers = stats.isEmpty() ? form : form.withKeyPlayers(KeyPlayers.of(stats));
             List<String> rested = KeyPlayers.rested(withPlayers, lineups.stream().filter(l -> row.team().equals(l.team())).findFirst().orElse(null),
                 TeamLineup.OFFICIAL, report.players() == null ? List.of() : report.players().stream().filter(p -> row.team().equals(p.team())).toList());
             forms.add(rested == null ? withPlayers : withPlayers.withRestedRegulars(rested));

@@ -22,7 +22,7 @@ class MarketBlenderTest {
     @Test
     void compareBlendsWithWeight() {
         MarketOdds odds = new MarketOdds(5, new MarketPrice(0.40, 2.4), new MarketPrice(0.30, 3.2), new MarketPrice(0.30, 3.2),
-            new MarketPrice(0.55, 1.75), null, null, null, null);
+            new MarketPrice(0.55, 1.75), null, null, null, null, null);
 
         MarketComparison result = MarketBlender.compare(projection, odds, 0.5);
 
@@ -43,7 +43,7 @@ class MarketBlenderTest {
     @Test
     void blendFirstHalfMixesWithMarket() {
         MarketOdds odds = new MarketOdds(5, null, null, null, null, null,
-            new MarketPrice(0.30, 3.3), new MarketPrice(0.45, 2.2), new MarketPrice(0.25, 4.0));
+            new MarketPrice(0.30, 3.3), new MarketPrice(0.45, 2.2), new MarketPrice(0.25, 4.0), null);
         ThreeWay model = projection.firstHalf();
 
         MatchProjection blended = MarketBlender.blendFirstHalf(projection, odds, 0.5);

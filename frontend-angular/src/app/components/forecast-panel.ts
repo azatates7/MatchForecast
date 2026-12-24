@@ -12,7 +12,7 @@ import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, squadShare,
-  expectedGoals, lastName, matchLineups, periodSummaries, pitchRows, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
+  expectedGoals, hasRatings, lastName, matchLineups, periodSummaries, pitchRows, ratingText, ratingTone, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
@@ -26,6 +26,7 @@ import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { RecentForm } from '../core/recent-form';
 import { PlayerRatings } from '../core/player-ratings';
+import { Bet365Card } from '../core/bet365-card';
 import { RefereeRecordView } from '../core/referee-record';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
@@ -42,7 +43,7 @@ interface ResultCard {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
+  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, Bet365Card, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -57,6 +58,9 @@ export class ForecastPanel {
   protected readonly pitchRows = pitchRows;
   protected readonly sharedPitch = sharedPitch;
   protected readonly lastName = lastName;
+  protected readonly hasRatings = hasRatings;
+  protected readonly ratingText = ratingText;
+  protected readonly ratingTone = ratingTone;
   protected readonly shortName = shortName;
   protected readonly teamLogo = teamLogo;
   protected readonly playerInitials = playerInitials;
@@ -433,6 +437,8 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
+  /** Bet365 oranları kartı (yalnızca Admin; uç da Admin dışına 403 döner) */
+  readonly showBet365 = input(false);
   /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
   readonly canSeeSaved = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".

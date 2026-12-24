@@ -20,7 +20,7 @@ class MarketGoalsTest {
     void movesTowardsMarketAndRecoversMarketGoals() {
         ScoreMatrix scores = new ScoreMatrix(2.1, 0.8, -0.1);
         MarketOdds odds = new MarketOdds(5, new MarketPrice(scores.outcome().home(), 0), new MarketPrice(scores.outcome().draw(), 0),
-            new MarketPrice(scores.outcome().away(), 0), new MarketPrice(scores.total().over(new BigDecimal("2.5")), 0), null, null, null, null);
+            new MarketPrice(scores.outcome().away(), 0), new MarketPrice(scores.total().over(new BigDecimal("2.5")), 0), null, null, null, null, null);
 
         MarketBlender.Goals market = MarketBlender.marketGoals(odds, -0.1);
         assertThat(market.home()).isCloseTo(2.1, within(0.05));

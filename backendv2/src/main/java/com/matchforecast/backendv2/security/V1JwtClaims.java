@@ -47,10 +47,20 @@ public final class V1JwtClaims implements Converter<Jwt, Collection<GrantedAutho
      */
     public static boolean hasPermission(Jwt jwt, String key) {
         if (roles(jwt).contains(ADMIN_ROLE)) {
-            return jwt.hasClaim(TWO_FACTOR);
+            return isAdmin(jwt);
         }
 
         return permissions(jwt).contains(key);
+    }
+
+    /**
+     * Kullanıcı 2FA'lı Admin mi; başka role yetki verilerek açılamayacak uçlar için (v1'deki PermissionPolicy.IsAdmin).
+     *
+     * @param jwt Doğrulanmış token
+     * @return Admin rolü ve "mfa" claim'i varsa true
+     */
+    public static boolean isAdmin(Jwt jwt) {
+        return roles(jwt).contains(ADMIN_ROLE) && jwt.hasClaim(TWO_FACTOR);
     }
 
     /**

@@ -85,7 +85,13 @@ public sealed record CupRotation(string Team, string Level, IReadOnlyList<string
 /// <param name="Level">InsightLevels.</param>
 /// <param name="Rank">Ligdeki sırası.</param>
 /// <param name="MatchesLeft">Bu maç dahil kalan maçı.</param>
-public sealed record TeamStakes(string Team, string Kind, string Level, int Rank, int MatchesLeft);
+/// <param name="LeaderGap">Liderin kaç puan gerisinde; liderse eksi (en yakın rakibine farkı). Eski kayıtta null.</param>
+/// <param name="TopZone">Hedef bölge: "Europe" ya da "Promotion"; ligde yoksa null.</param>
+/// <param name="InTop">Takım o bölgede mi; bölge yoksa ve eski kayıtta null.</param>
+/// <param name="TopGap">Bölgedeyse dışındaki en yakın takıma, değilse bölgeye puan farkı (0 ya da pozitif); bölge yoksa null.</param>
+/// <param name="DropGap">Düşme hattına puan farkı: üstündeyse pozitif, içindeyse negatif; bölge yoksa null.</param>
+public sealed record TeamStakes(string Team, string Kind, string Level, int Rank, int MatchesLeft, int? LeaderGap = null, string? TopZone = null,
+    bool? InTop = null, int? TopGap = null, int? DropGap = null);
 
 /// <summary>
 /// Takımın duran top verisi.

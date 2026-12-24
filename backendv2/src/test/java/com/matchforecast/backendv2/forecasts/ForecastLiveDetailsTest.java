@@ -21,6 +21,7 @@ import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights;
@@ -128,6 +129,27 @@ class ForecastLiveDetailsTest {
         });
         assertThat(absences.broadcast()).isEqualTo("TRT Spor");
         assertThat(absences.referee().photo()).isEqualTo("p.jpg");
+    }
+
+    // Resmi ve muhtemel kadroya sezon ortalaması okunurken yazılır: önce numarayla, numarasız oyuncu tam adıyla; puanı olmayan değişmez.
+    @Test
+    void seasonRatingsAreAddedToTheLineups() {
+        when(data.playerSeasonStats(1, 2026)).thenReturn(List.of(stats(50, "M. Icardi", 7.42), stats(60, "Yedek", null)));
+        when(data.playerSeasonStats(2, 2026)).thenReturn(List.of(stats(70, "Fred", 7.1)));
+        TeamLineup probable = new TeamLineup("Fenerbahçe", "4-4-2", List.of(new LineupPlayer("Fred", null, null, null, null)), TeamLineup.PROBABLE, null);
+        ForecastResult stored = forecast(List.of(official("Galatasaray")));
+
+        ForecastResult forecast = details("2026-12-22T12:00:00Z").apply(stored.withAbsences(stored.absences().withLineups(List.of(probable))));
+
+        TeamLineup home = forecast.lineups().get(0);
+        assertThat(home.players().get(0).rating()).isEqualTo(7.42);
+        assertThat(home.substitutes().get(0).rating()).isNull();
+        assertThat(forecast.absences().lineups().get(0).players().get(0).rating()).isEqualTo(7.1);
+        assertThat(forecast.lineupsAfterForecast()).isFalse();
+    }
+
+    private static PlayerSeasonStats stats(int id, String name, Double rating) {
+        return new PlayerSeasonStats(id, name, 10, 10, 900, 1, 1, rating, 0, 0, 0, 0, 0);
     }
 
     // Tahminden sonra değişen hakem: TFF'nin ataması gösterilir, fotoğraf da onundur.

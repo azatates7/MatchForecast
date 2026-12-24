@@ -276,7 +276,7 @@ class ForecastServiceTest {
         when(data.lineups(77)).thenReturn(List.of(new TeamLineup("Galatasaray", null, List.of(new LineupPlayer("M. Icardi", null, null, 9, null)),
             TeamLineup.OFFICIAL, null, List.of(new LineupPlayer("F. Muslera", null, null, 1, null)))));
         when(data.marketOdds(77)).thenReturn(new MarketOdds(8, new MarketPrice(0.5, 1.95), new MarketPrice(0.27, 3.4), new MarketPrice(0.23, 4.0),
-            null, null, null, null, null));
+            null, null, null, null, null, null));
         when(data.playerSeasonStats(645, 2026)).thenReturn(List.of(new PlayerSeasonStats(9, "Mauro Icardi", 16, 15, 1300, 12, 3, 7.3, 1, 1, 1)));
         when(data.playerSeasonStats(611, 2026)).thenThrow(new IllegalStateException("quota"));
         when(coaches.resolve(any(), any())).thenReturn(new MatchCoaches("Okan Buruk", null));

@@ -790,6 +790,26 @@ public class ForecastServiceTests
         Assert.Equal([own, new AiScore(AiScore.Kumru, 3, 1, "Haber", "https://haber.example/1")], result.Insights!.AiScores);
     }
 
+    // Muhtemel 11 ve yedeklere sezon ortalaması okunurken yazılır: önce numarayla, numarasız oyuncu tam adıyla; puanı olmayan değişmez.
+    [Fact]
+    public async Task WithLiveDetails_AddsSeasonRatings_ToTheProbableLineup()
+    {
+        var match = new MatchSummary(1, DateTimeOffset.Now.AddHours(20), "Serie A", "Italy", "Inter", "Milan", "NS") { HomeTeamId = 10, AwayTeamId = 11, Season = 2026 };
+        var lineup = new TeamLineup("Inter", "3-5-2", [new("L. Martinez", PlayerId: 1), new("Nicolo Barella"), new("Yeni Oyuncu", PlayerId: 3)], TeamLineup.Probable,
+            Substitutes: [new("Yedek", PlayerId: 4)]);
+        _mockOdds.Setup(o => o.GetPlayerSeasonStatsAsync(10, 2026, It.IsAny<CancellationToken>())).ReturnsAsync((IReadOnlyList<PlayerSeasonStats>)
+            [new(1, "Lautaro Martinez", 15, 15, 1300, 9, 3, 7.416), new(2, "Nicolo Barella", 15, 14, 1200, 2, 5, 7.1), new(3, "Yeni Oyuncu", 1, 0, 5, 0, 0, null),
+             new(4, "Yedek", 6, 1, 200, 0, 0, 6.6)]);
+        var forecast = Result(match, DateTimeOffset.Now.AddHours(-2)) with { Absences = AbsenceReport.UnavailableReport() with { Lineups = [lineup] } };
+
+        var result = await CreateService().WithLiveDetailsAsync(forecast, false, CancellationToken.None);
+
+        var rated = Assert.Single(result.Absences!.Lineups!);
+        Assert.Equal([7.42, 7.1, null], rated.Players.Select(p => p.Rating));
+        Assert.Equal(6.6, Assert.Single(rated.Substitutes!).Rating);
+        Assert.Null(result.Lineups);
+    }
+
     [Fact]
     public async Task WithLiveDetails_AttachesOfficialLineups_NearKickoff()
     {

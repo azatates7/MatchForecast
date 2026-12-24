@@ -29,10 +29,18 @@ public static class PermissionPolicy
     public static bool HasPermission(ClaimsPrincipal user, string key)
     {
         if (user.IsInRole(RoleNames.Admin))
-            return user.HasClaim(c => c.Type == JwtTokenService.TwoFactorClaimType);
+            return IsAdmin(user);
 
         return user.HasClaim(JwtTokenService.PermissionClaimType, key);
     }
+
+    /// <summary>
+    /// Kullanıcı 2FA'lı Admin mi. Başka role yetki verilerek açılamayacak uçlar için (ör. bet365 oranları).
+    /// </summary>
+    /// <param name="user">Kullanıcı.</param>
+    /// <returns>Admin rolü ve "mfa" claim'i varsa true.</returns>
+    public static bool IsAdmin(ClaimsPrincipal user) =>
+        user.IsInRole(RoleNames.Admin) && user.HasClaim(c => c.Type == JwtTokenService.TwoFactorClaimType);
 
     internal static string[]? ParseKeys(string policyName) =>
         policyName.StartsWith(Prefix, StringComparison.Ordinal)

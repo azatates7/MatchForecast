@@ -726,10 +726,13 @@
             @if (hasProbable(lineups)) {
               <p class="absences-note">{{ i18n.t(started(f.match) ? 'lineups.probableStarted' : 'lineups.probableNote') }}</p>
             }
+            @if (hasRatings(lineups)) {
+              <p class="absences-note">{{ i18n.t('lineups.ratingNote') }}</p>
+            }
             @if (sharedPitch(lineups); as sides) {
               <!--
                 İki takım tek sahada: ev sahibi solda (dar kartta üstte), deplasman karşısında; altında iki takımın yedekleri.
-                Dairede forma numarası (yoksa baş harfler), altında soyadı; tıklanınca oyuncunun Transfermarkt sayfası. React: ForecastPanel SharedPitch.
+                Dairede oyuncunun fotoğrafı ve köşesinde forma numarası (fotoğraf yoksa numara, o da yoksa baş harfler), sol üstünde sezon ortalama puanı, altında soyadı; tıklanınca oyuncunun Transfermarkt sayfası. React: ForecastPanel SharedPitch.
               -->
               <div class="shared-lineups">
                 <div class="shared-heads">
@@ -751,7 +754,16 @@
                           @for (p of row; track p.name) {
                             <a class="shared-player" [href]="tmUrl('player', p.playerId, p.name)" target="_blank" rel="noopener noreferrer"
                                [title]="p.position ? p.name + ' · ' + i18n.t(positionName[p.position]) : p.name" [attr.aria-label]="i18n.t('links.transfermarkt', { name: p.name })">
-                              <span class="shared-number">{{ p.number ?? p.initials }}</span>
+                              <span class="shared-face">
+                                <span class="shared-number">{{ p.number ?? p.initials }}</span>
+                                @if (p.photo) {
+                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                                  @if (p.number !== null) {
+                                    <span class="shared-badge" aria-hidden="true">{{ p.number }}</span>
+                                  }
+                                }
+                                <ng-container *ngTemplateOutlet="seasonRating; context: { rating: p.rating }" />
+                              </span>
                               <span class="shared-name">{{ lastName(p.name) }}</span>
                             </a>
                           }
@@ -809,6 +821,7 @@
                                 @if (p.number !== null) {
                                   <span class="pitch-number">{{ p.number }}</span>
                                 }
+                                <ng-container *ngTemplateOutlet="seasonRating; context: { rating: p.rating }" />
                                 <span>{{ shortName(p.name) }}</span>
                               </span>
                             </div>
@@ -834,6 +847,7 @@
                         @if (p.position) {
                           <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
                         }
+                        <ng-container *ngTemplateOutlet="seasonRating; context: { rating: p.rating }" />
                       </li>
                     }
                   </ol>
@@ -911,6 +925,10 @@
         </section>
       }
 
+      @if (showBet365()) {
+        <app-bet365-card [matchId]="f.match.id" />
+      }
+
       <footer class="forecast-foot">
         <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>
         @if (canReanalyze() && !closed()) {
@@ -960,7 +978,14 @@
   </tr>
 </ng-template>
 
-<!-- Yedekler: numara, ad ve mevki. React karşılığı: ForecastPanel.tsx BenchList. -->
+<!-- Oyuncunun sezon ortalama puanı; bilinmiyorsa hiçbir şey. React karşılığı: ForecastPanel.tsx SeasonRating. -->
+<ng-template #seasonRating let-rating="rating">
+  @if (rating !== null) {
+    <span [class]="'rating-badge is-' + ratingTone(rating)" [title]="i18n.t('lineups.rating', { rating: ratingText(rating) })">{{ ratingText(rating) }}</span>
+  }
+</ng-template>
+
+<!-- Yedekler: numara, ad, mevki ve sezon ortalama puanı. React karşılığı: ForecastPanel.tsx BenchList. -->
 <ng-template #benchList let-view="view" let-away="away">
   <ul class="lineup-bench-list" [class.is-away]="away" [attr.aria-label]="view.team">
     @for (p of asLineup(view).substitutes; track p.name) {
@@ -970,6 +995,7 @@
         @if (p.position) {
           <span class="absence-pos" [title]="i18n.t(positionName[p.position])">{{ i18n.t(positionLabel[p.position]) }}</span>
         }
+        <ng-container *ngTemplateOutlet="seasonRating; context: { rating: p.rating }" />
       </li>
     }
   </ul>

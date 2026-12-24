@@ -138,6 +138,8 @@ export interface LineupPlayer {
   position?: PlayerPosition | null
   playerId?: number | null
   photo?: string | null
+  /** Takımıyla bu sezonki maç başına ortalama puanı (10 üzerinden); puanı bilinmeyen oyuncuda yok */
+  rating?: number | null
 }
 
 export interface ForecastResult {
@@ -186,12 +188,26 @@ export interface MatchInsights {
   /** Ulusal kupada yedek kadro ihtimali; lig maçında boş */
   rotation: { team: string; level: InsightLevel; reasons: RotationReason[]; rested?: number | null }[]
   /** Maçın takımlar için önemi; yalnızca lig maçında */
-  stakes: { team: string; kind: StakesKind; level: InsightLevel; rank: number; matchesLeft: number }[]
+  stakes: TeamStakes[]
   setPieces: { team: string; cornersFor: number | null; cornersAgainst: number | null; matches: number; penaltyGoals: number; level: InsightLevel | null; penaltiesMissed?: number | null; goalTypes?: { matches: number; foot: number; header: number; penalty: number } | null }[]
   range: { low: OutcomePercents; high: OutcomePercents; level: InsightLevel; reasons: RangeReason[] } | null
 }
 
 export type RotationReason = 'LowerLeagueOpponent' | 'NextMatchSoon' | 'EuropeanNext' | 'Busy' | 'EarlyRound' | 'OfficialLineup' | 'ProbableLineup'
+/** Takımın puan durumundaki konumu; puan farkları eski kayıtlarda yok (backend TeamStakes). */
+export interface TeamStakes {
+  team: string
+  kind: StakesKind
+  level: InsightLevel
+  rank: number
+  matchesLeft: number
+  leaderGap?: number | null
+  topZone?: 'Europe' | 'Promotion' | null
+  inTop?: boolean | null
+  topGap?: number | null
+  dropGap?: number | null
+}
+
 export type StakesKind = 'Title' | 'TopPlaces' | 'Relegation' | 'Nothing' | 'Champion' | 'Relegated' | 'MidTable' | 'Early'
 export type RangeReason = 'NoOfficialLineup' | 'CupEstimate' | 'NoSeasonData'
 
@@ -393,6 +409,21 @@ export interface OddsMove {
   from: number
   to: number
   fromAt: string
+}
+
+/** Bet365'in maç öncesi oranları; yalnızca Admin ucundan gelir. */
+export interface Bet365Odds {
+  home: number | null
+  draw: number | null
+  away: number | null
+  over25: number | null
+  under25: number | null
+  bttsYes: number | null
+  bttsNo: number | null
+  firstHalfHome: number | null
+  firstHalfDraw: number | null
+  firstHalfAway: number | null
+  updatedAt: string | null
 }
 
 export interface AuthConfigResponse {

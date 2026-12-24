@@ -28,6 +28,9 @@ public final class SeasonStakes {
     public static final String MID_TABLE = "MidTable";
     public static final String EARLY = "Early";
 
+    public static final String EUROPE = "Europe";
+    public static final String PROMOTION = "Promotion";
+
     // Ölçülen artışın (0,77) yaklaşık 0,4'ü: maç sayısı az olduğu için temkinli tutulur.
     public static final double CHAMPION_CONCEDE_FACTOR = 1.3;
 
@@ -36,7 +39,8 @@ public final class SeasonStakes {
     private static final int LATE_MATCHES = 10;
     private static final int TITLE_GAP = 6;
     private static final int ZONE_GAP = 3;
-    private static final List<String> TOP_ZONES = List.of("champions league", "europa", "conference", "promotion", "play-off");
+    private static final List<String> EUROPE_ZONES = List.of("champions league", "europa", "conference");
+    private static final List<String> TOP_ZONES = Stream.concat(EUROPE_ZONES.stream(), Stream.of("promotion", "play-off")).toList();
 
     private SeasonStakes() {
     }
@@ -69,8 +73,28 @@ public final class SeasonStakes {
         }
 
         String kind = kind(rows, row, left);
+        int leaderGap = rows.stream().filter(r -> r != row).mapToInt(StandingRow::points).max().orElse(0) - row.points();
+        List<StandingRow> top = rows.stream().filter(r -> isTop(r.description())).toList();
+        boolean zoned = !top.isEmpty() && top.size() < rows.size();
+        boolean inTop = zoned && isTop(row.description());
 
-        return new TeamStakes(team, kind, level(kind, left), row.rank(), left);
+        return new TeamStakes(team, kind, level(kind, left), row.rank(), left, leaderGap, zoned ? zone(top) : null, zoned ? inTop : null,
+            zoned ? topGap(rows, top, row, inTop) : null, TeamForms.relegationMargin(rows, row));
+    }
+
+    private static String zone(List<StandingRow> top) {
+        boolean europe = top.stream().map(r -> r.description().toLowerCase(Locale.ROOT)).anyMatch(d -> EUROPE_ZONES.stream().anyMatch(d::contains));
+
+        return europe ? EUROPE : PROMOTION;
+    }
+
+    // Ekrandaki puan farkı: takım Avrupa / yükselme bölgesindeyse dışındaki en yakın takıma, değilse bölgenin son takımına göre.
+    private static int topGap(List<StandingRow> rows, List<StandingRow> top, StandingRow row, boolean inTop) {
+        int gap = inTop
+            ? row.points() - rows.stream().filter(r -> !isTop(r.description())).mapToInt(StandingRow::points).max().orElse(0)
+            : top.stream().mapToInt(StandingRow::points).min().orElse(0) - row.points();
+
+        return Math.max(0, gap);
     }
 
     private static String kind(List<StandingRow> rows, StandingRow row, int left) {

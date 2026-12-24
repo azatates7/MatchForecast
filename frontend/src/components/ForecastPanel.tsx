@@ -7,7 +7,7 @@ import { countdownText, countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  expectedGoals, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
+  expectedGoals, hasRatings, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, ratingText, ratingTone, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
@@ -23,6 +23,7 @@ import MatchStats from './MatchStats'
 import RecentForm from './RecentForm'
 import PlayerRatings from './PlayerRatings'
 import RefereeRecord from './RefereeRecord'
+import Bet365Card from './Bet365Card'
 import SectionNav from './SectionNav'
 import TeamTabs from './TeamTabs'
 import { useSwipe } from './UseSwipe'
@@ -39,6 +40,8 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
+  /** Bet365 oranları kartı (yalnızca Admin; uç da Admin dışına 403 döner) */
+  showBet365?: boolean
   /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
   canSeeSaved?: boolean
   /**
@@ -690,6 +693,7 @@ function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean
     <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
       {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t(started ? 'lineups.probableStarted' : 'lineups.probableNote')}</p>}
+      {hasRatings(lineups) && <p className="absences-note">{t('lineups.ratingNote')}</p>}
       {shared ? <SharedPitch sides={shared} /> : <LineupCards lineups={lineups} active={active} onChange={setActive} />}
     </section>
   )
@@ -697,7 +701,7 @@ function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean
 
 /*
  * İki takım tek sahada: ev sahibi solda (dar kartta üstte), deplasman karşısında; altında iki takımın yedekleri.
- * Dairede forma numarası (yoksa baş harfler), altında soyadı; tıklanınca oyuncunun Transfermarkt sayfası. Angular karşılığı: forecast-panel.html (shared-lineups).
+ * Dairede oyuncunun fotoğrafı ve köşesinde forma numarası (fotoğraf yoksa numara, o da yoksa baş harfler), sol üstünde sezon ortalama puanı, altında soyadı; tıklanınca oyuncunun Transfermarkt sayfası. Angular karşılığı: forecast-panel.html (shared-lineups).
  */
 function SharedPitch({ sides }: { sides: SharedSide[] }) {
   const { t, locale } = useI18n()
@@ -724,7 +728,12 @@ function SharedPitch({ sides }: { sides: SharedSide[] }) {
                 {row.map(p => (
                   <a key={p.name} className="shared-player" href={transfermarktUrl('player', p.playerId, p.name, locale)} target="_blank" rel="noopener noreferrer"
                     title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name} aria-label={t('links.transfermarkt', { name: p.name })}>
-                    <span className="shared-number">{p.number ?? p.initials}</span>
+                    <span className="shared-face">
+                      <span className="shared-number">{p.number ?? p.initials}</span>
+                      {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+                      {p.photo && p.number !== null && <span className="shared-badge" aria-hidden="true">{p.number}</span>}
+                      <SeasonRating rating={p.rating} />
+                    </span>
                     <span className="shared-name">{lastName(p.name)}</span>
                   </a>
                 ))}
@@ -743,7 +752,15 @@ function SharedPitch({ sides }: { sides: SharedSide[] }) {
   )
 }
 
-// Yedekler: numara, ad ve mevki.
+// Oyuncunun sezon ortalama puanı; bilinmiyorsa hiçbir şey.
+function SeasonRating({ rating }: { rating: number | null }) {
+  const { t } = useI18n()
+
+  return rating === null ? null
+    : <span className={`rating-badge is-${ratingTone(rating)}`} title={t('lineups.rating', { rating: ratingText(rating) })}>{ratingText(rating)}</span>
+}
+
+// Yedekler: numara, ad, mevki ve sezon ortalama puanı.
 function BenchList({ view, className = '' }: { view: LineupView; className?: string }) {
   const { t } = useI18n()
 
@@ -756,6 +773,7 @@ function BenchList({ view, className = '' }: { view: LineupView; className?: str
           {p.position && (
             <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
           )}
+          <SeasonRating rating={p.rating} />
         </li>
       ))}
     </ul>
@@ -792,6 +810,7 @@ function LineupCards({ lineups, active, onChange }: { lineups: LineupView[]; act
                         <PlayerPhoto name={p.name} playerId={p.playerId} initials={p.initials} photo={p.photo} />
                         <span className="pitch-label">
                           {p.number !== null && <span className="pitch-number">{p.number}</span>}
+                          <SeasonRating rating={p.rating} />
                           <span>{shortName(p.name)}</span>
                         </span>
                       </div>
@@ -809,6 +828,7 @@ function LineupCards({ lineups, active, onChange }: { lineups: LineupView[]; act
                   {p.position && (
                     <span className="absence-pos" title={t(POSITION_NAME[p.position])}>{t(POSITION_LABEL[p.position])}</span>
                   )}
+                  <SeasonRating rating={p.rating} />
                 </li>
               ))}
             </ol>
@@ -1146,7 +1166,7 @@ function ForecastLoading() {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, showBet365 = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
   const { t, loc, locale, leagueName } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -1380,6 +1400,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
           <StatsTable stats={shown.stats} />
           {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
+
+          {showBet365 && <Bet365Card matchId={shown.match.id} />}
 
           <footer className="forecast-foot">
             <span>{t(absenceFootnote(shown.absences))}</span>

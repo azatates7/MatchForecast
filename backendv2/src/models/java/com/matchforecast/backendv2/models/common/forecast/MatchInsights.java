@@ -112,8 +112,14 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
      * @param level Düzey
      * @param rank Ligdeki sırası
      * @param matchesLeft Bu maç dahil kalan maçı
+     * @param leaderGap Liderin kaç puan gerisinde; liderse eksi (en yakın rakibine farkı). Eski kayıtta null
+     * @param topZone Hedef bölge: "Europe" ya da "Promotion"; ligde yoksa null
+     * @param inTop Takım o bölgede mi; bölge yoksa ve eski kayıtta null
+     * @param topGap Bölgedeyse dışındaki en yakın takıma, değilse bölgeye puan farkı (0 ya da pozitif); bölge yoksa null
+     * @param dropGap Düşme hattına puan farkı: üstündeyse pozitif, içindeyse negatif; bölge yoksa null
      */
-    public record TeamStakes(String team, String kind, String level, int rank, int matchesLeft) {
+    public record TeamStakes(String team, String kind, String level, int rank, int matchesLeft, Integer leaderGap, String topZone, Boolean inTop,
+                             Integer topGap, Integer dropGap) {
     }
 
     /**

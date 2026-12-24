@@ -959,6 +959,7 @@ public sealed class ForecastService(
      * - Resmi 11: tahmin üretildiğinde açıklanmamışsa ve maça PreMatchMinutes kaldıysa API'den (5 dk önbellekle) sorulur.
      * - PreMatchRefreshAt: maç öncesi yenileme açıksa (preMatchScheduled) ve zamanı gelmediyse planlanan zaman.
      * - Güncel maç durumu: başlama saati geçmiş ve kayıtta bitmemiş görünen maçta skor / durum / İY fikstürden (önbellekli) alınır; bağlantıyla açılan, listede olmayan bitmiş maçın başlığında saat yerine skor görünsün diye.
+     * - Oyuncu puanları: kadrodaki oyuncuların sezon ortalaması (LineupRatings).
      * - Form: API-Football'un oynanmış maçlarından maç anına göre yeniden hesaplanır (RecentForm); önbellekteki form üretim anının kopyasıdır, maç bittikten sonra bu maçın sonucunu da içermesi için okumada güncellenir.
      */
     public async Task<ForecastResult> WithLiveDetailsAsync(ForecastResult result, bool preMatchScheduled, CancellationToken cancellationToken)
@@ -1019,7 +1020,28 @@ public sealed class ForecastService(
         if (result.Insights is not null && scoreNews is not null)
             result = result with { Insights = result.Insights with { AiScores = ScoreNews.Merge(result.Insights.AiScores, await scoreNews.FindAsync(result.Match)) } };
 
-        return await WithRefereePhotoAsync(result, cancellationToken);
+        return await WithRefereePhotoAsync(await WithLineupRatingsAsync(result, cancellationToken), cancellationToken);
+    }
+
+    // Oyuncuların sezon ortalama puanı resmi ve muhtemel kadroya eklenir; istatistik 12 saat önbelleklidir, form satırıyla aynı kayıttan okunur.
+    private async Task<ForecastResult> WithLineupRatingsAsync(ForecastResult result, CancellationToken cancellationToken)
+    {
+        if (result.Lineups is not { Count: > 0 } && result.Absences?.Lineups is not { Count: > 0 })
+            return result;
+
+        var match = result.Match;
+        var homeTask = PlayerStatsAsync(match.HomeTeamId, match, cancellationToken);
+        var awayTask = PlayerStatsAsync(match.AwayTeamId, match, cancellationToken);
+        var (home, away) = (await homeTask, await awayTask);
+
+        IReadOnlyList<TeamLineup>? Rated(IReadOnlyList<TeamLineup>? lineups) =>
+            LineupRatings.Apply(LineupRatings.Apply(lineups, match.HomeTeam, home), match.AwayTeam, away);
+
+        return result with
+        {
+            Lineups = Rated(result.Lineups),
+            Absences = result.Absences is null ? null : result.Absences with { Lineups = Rated(result.Absences.Lineups) }
+        };
     }
 
     private async Task<RefereePages.Officials?> OfficialsAsync(MatchSummary match, CancellationToken cancellationToken) =>

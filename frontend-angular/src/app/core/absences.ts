@@ -627,7 +627,7 @@ export interface LineupView {
   substitutes: LineupViewPlayer[]
 }
 
-export interface LineupViewPlayer { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null }
+export interface LineupViewPlayer { name: string; number: number | null; position: PlayerPosition | null; photo: string | null; initials: string; playerId: number | null; rating: number | null }
 
 const lineupPlayer = (p: LineupPlayer): LineupViewPlayer => ({
   name: p.name,
@@ -635,8 +635,13 @@ const lineupPlayer = (p: LineupPlayer): LineupViewPlayer => ({
   position: p.position ?? null,
   photo: p.photo ?? null,
   initials: playerInitials(p.name),
-  playerId: p.playerId ?? null
+  playerId: p.playerId ?? null,
+  rating: p.rating ?? null
 })
+
+/** Kadrolarda puanı bilinen oyuncu var mı (puanın ne olduğunu anlatan not için). */
+export const hasRatings = (lineups: LineupView[]): boolean =>
+  lineups.some(l => [...l.players, ...l.substitutes].some(p => p.rating !== null))
 
 // Her zaman iki takım (ev sahibi önce); takım bazında resmi 11 muhtemelin yerine geçer. 11'i bulunamayan takım kind = null ile döner, ekranda "bulunamadı" yazılır.
 export function matchLineups(f: ForecastResult): LineupView[] {

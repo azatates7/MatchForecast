@@ -1024,6 +1024,7 @@ export default function App() {
                 onRetry={() => selectedId && analyze(selectedId, true)}
                 canRetry={!isGuest}
                 canReanalyze={isAdmin}
+                showBet365={isAdmin}
                 canSeeSaved={hasPermission(me, 'accuracy.view') || (!restricted && pastDay)}
                 live={selectedFresh}
                 onForecastUpdate={setForecast}

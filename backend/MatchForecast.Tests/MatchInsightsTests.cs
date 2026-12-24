@@ -116,6 +116,19 @@ public class MatchInsightsTests
     }
 
     [Fact]
+    public void SeasonStakes_GivesThePointGaps()
+    {
+        // Lider 40, 2. 36, Avrupa bölgesinin sonu 30, dışındakiler 28, düşme hattı 10 puan.
+        var table = Table(16, Enumerable.Range(1, 18).Select(i => (i is 2 ? 1 : i is 5 ? 2 : 100 + i, i == 1 ? 40 : i == 2 ? 36 : i <= 4 ? 30 : i <= 15 ? 28 : 10,
+            i <= 4 ? "Promotion - Champions League" : i >= 16 ? "Relegation" : (string?)null)).ToArray());
+
+        var stakes = SeasonStakes.Of(League, table);
+
+        Assert.Equal(new TeamStakes("Ev", SeasonStakes.Title, InsightLevels.High, 2, 18, 4, SeasonStakes.Europe, true, 8, 26), stakes[0]);
+        Assert.Equal(new TeamStakes("Dep", SeasonStakes.TopPlaces, InsightLevels.Medium, 5, 18, 12, SeasonStakes.Europe, false, 2, 18), stakes[1]);
+    }
+
+    [Fact]
     public void SeasonStakes_SeparatesNothingToPlayForFromTheRelegationFight_AndSkipsCups()
     {
         var table = Table(33, Enumerable.Range(1, 18).Select(i => (i is 8 ? 1 : i is 15 ? 2 : 100 + i, i <= 4 ? 70 - i : i <= 14 ? 50 : i == 15 ? 31 : 30,

@@ -83,6 +83,7 @@ public class PermissionAuthorizationTests(WebApplicationFactory<Program> factory
         Assert.False(PermissionPolicy.HasPermission(legacyAdmin, PermissionKeys.UsersView));
         Assert.True(PermissionPolicy.HasPermission(user, PermissionKeys.UsersView));
         Assert.False(PermissionPolicy.HasPermission(user, PermissionKeys.UsersManage));
+        Assert.Equal((true, false, false), (PermissionPolicy.IsAdmin(admin), PermissionPolicy.IsAdmin(legacyAdmin), PermissionPolicy.IsAdmin(user)));
     }
 
     [Fact]

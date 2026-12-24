@@ -33,6 +33,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    yoksa muhtemel 11'de) görünen oyuncudan seçilir; 11 hiç bilinmiyorsa bu kural uygulanmaz.
    Resmi 11 açıklanmadan önce muhtemel 11'in altında **muhtemel yedekler** gösterilir: son 3 maçın maç kadrolarında (11 + yedek) en
    sık yer alan, muhtemel 11'de olmayan ve kesin eksik olmayan oyuncular (sayı son maçlardaki yedek sayısı kadar, en fazla 12).
+   11'deki ve yedekteki oyuncunun **sezon ortalama puanı** (`LineupRatings`, API-Football `players`, 12 saat önbellek) okunurken eklenir, tahmine girmez.
    **Teknik direktör** önce resmi 11'den (`fixtures/lineups` takım başına `coach`: maça özel, hoca değişikliğini hemen
    yansıtır), yoksa API-Football `/coachs?team=` kaydından (kariyerinde bu takım için bitişi boş olan; `coach:v3:{teamId}`,
    1 gün; değişiklikleri geç işleyebilir) alınır (`CoachLineups`). Ekranda takım adının altında; başlık tahminden bağımsız
@@ -62,7 +63,8 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tablo harmanlanmamış modeli gösterir; sonuç `result_json`'a kaydedilir.
    Maç sonu tahminine piyasa `Forecast:ResultMarketWeight` (0,2) ağırlıkla katılır (`MarketBlender.BlendGoals`): oranları en iyi
    açıklayan gol beklentisi bulunur ve modelinkiyle karıştırılır; 1/X/2, alt / üst, KG ve muhtemel skorlar aynı beklentiden çıkar.
-   Oran 1 saat önbellekte tutulur.
+   Oran 1 saat önbellekte tutulur. Bet365'in kendi oranları aynı kayıtta ayrı durur ve yalnızca Admin'e `GET /api/matches/{id}/bet365`
+   ile verilir; tahmin yanıtına girmez.
 
 **Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `head-to-head:v1:{ev}:{deplasman}` (24 saat), `forecast:v6:{id}`, `odds:v1:{id}`,
 `absences:v1:{id}` / `absences:v1:pre:{id}`. Tahmin süresi: `Ai:CacheMinutes`, ancak eksik araması varsa onunla
@@ -360,7 +362,7 @@ takımın rakibinin gol beklentisidir. Diğerleri yalnızca gösterilir.
 |---|---|---|---|
 | Gol atma ihtimali (`ScorerChances`) | Takımın gol beklentisi, oyuncuların 90 dakikadaki golü ve beklenen süresiyle paylaştırılır; iki takımdan toplam 4 oyuncu | 8.072 oyuncu maçı: resmi 11 belliyken tahmin %21,9, gerçekleşen %22,8; 11 belli değilken %23,0 / %20,7 (bu yüzden 0,9 ile çarpılır) | Hayır |
 | Oynarsa / oynamazsa (`PlayerImpacts`) | Her takımdan bir oyuncu (önce şüpheliler, sonra payı en yüksek olan); yokluğunda takımın gol beklentisi payı × `Forecast:AbsenceWeight` düşer | Katsayı kesin eksiklerle aynı | Yalnızca kesin eksikler |
-| Maçın önemi (`SeasonStakes`) | Puan durumundan: şampiyonluk, üst sıralar, düşme hattı, iddiasız, garantiledi, düştü | Beş lig, 2019-2025, son 6 hafta: şampiyonluğu garantileyen takım beklenenin 1,77 ± 0,18 katı gol yedi (69 maç). Düşme hattı 0,88, iddiasız 1,04: önceki haftalardan belirgin ayrılmıyor | Yalnızca garantileyen takımda: rakibin beklentisi × 1,3 |
+| Maçın önemi (`SeasonStakes`) | Puan durumundan: şampiyonluk, Avrupa / yükselme, düşme hattı, iddiasız, garantiledi, düştü; lidere, bölgeye ve düşme hattına puan farkıyla yazılır | Beş lig, 2019-2025, son 6 hafta: şampiyonluğu garantileyen takım beklenenin 1,77 ± 0,18 katı gol yedi (69 maç). Düşme hattı 0,88, iddiasız 1,04: önceki haftalardan belirgin ayrılmıyor | Yalnızca garantileyen takımda: rakibin beklentisi × 1,3 |
 | Kupada yedek kadro (`CupRotations`) | Rakibin ligi, sonraki maç, yoğunluk, tur, derbi; resmi 11 varsa dinlendirilen as sayısı | Alt lig rakibi ve 4 gün içinde maç: 1,49 ± 0,17 kat gol yedi (71 maç), dinlenmiş takımlar 1,02 ± 0,16 | Hayır |
 | Duran top (`SetPieces`) | Son 5 maçın korner ortalaması, sezonun penaltıları (kullanılan / gol); Süper Lig ve 1. Lig'de gol türleri (`GoalTypePages`, TFF) | Korner gücü 2025'te kazanç sağlamadı, 2026'da küçük kazanç; tutarsız | Hayır |
 | Belirsizlik aralığı (`ForecastRanges`) | Gol beklentileri hata payı kadar kaydırılır (yaklaşık %80 aralık) | Temel hata takım başına yaklaşık %8. Eksik bilgi için eklenen paylar ölçülmedi, temkinli seçildi | Hayır |

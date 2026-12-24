@@ -88,11 +88,29 @@ class MatchInsightsTest {
         LeagueStandings table = new LeagueStandings("Süper Lig", null, rows, false);
         List<TeamStakes> stakes = SeasonStakes.of(match("Süper Lig", 203, "Regular Season - 34"), table);
 
-        assertThat(stakes).containsExactly(new TeamStakes("Ev", SeasonStakes.CHAMPION, "Low", 1, 1), new TeamStakes("Dep", SeasonStakes.RELEGATED, "Low", 18, 1));
+        assertThat(stakes).containsExactly(
+            new TeamStakes("Ev", SeasonStakes.CHAMPION, "Low", 1, 1, -12, SeasonStakes.EUROPE, true, 35, 68),
+            new TeamStakes("Dep", SeasonStakes.RELEGATED, "Low", 18, 1, 70, SeasonStakes.EUROPE, false, 56, -25));
         assertThat(SeasonStakes.concedeFactor(stakes, "Ev", 203)).isEqualTo(1.3);
         assertThat(SeasonStakes.concedeFactor(stakes, "Dep", 203)).isEqualTo(1);
         assertThat(SeasonStakes.concedeFactor(stakes, "Ev", 204)).isEqualTo(1);
         assertThat(SeasonStakes.of(match("Kupa", 206, "Quarter-finals"), table)).isEmpty();
+    }
+
+    // Lider 40, 2. 36, Avrupa bölgesinin sonu 30, dışındakiler 28, düşme hattı 10 puan.
+    @Test
+    void givesThePointGaps() {
+        List<StandingRow> rows = new ArrayList<>();
+        for (int rank = 1; rank <= 18; rank++) {
+            int id = rank == 2 ? 1 : rank == 5 ? 2 : 100 + rank;
+            int points = rank == 1 ? 40 : rank == 2 ? 36 : rank <= 4 ? 30 : rank <= 15 ? 28 : 10;
+            String zone = rank <= 4 ? "Promotion - Champions League" : rank >= 16 ? "Relegation" : null;
+            rows.add(new StandingRow(rank, id, "T" + id, null, 16, 0, 0, 0, 0, 0, 0, points, null, zone, null, null, null, null, null, null));
+        }
+
+        assertThat(SeasonStakes.of(match("Süper Lig", 203, "Regular Season - 17"), new LeagueStandings("Süper Lig", null, rows, false))).containsExactly(
+            new TeamStakes("Ev", SeasonStakes.TITLE, "High", 2, 18, 4, SeasonStakes.EUROPE, true, 8, 26),
+            new TeamStakes("Dep", SeasonStakes.TOP_PLACES, "Medium", 5, 18, 12, SeasonStakes.EUROPE, false, 2, 18));
     }
 
     @Test

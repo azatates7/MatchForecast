@@ -455,7 +455,7 @@ describe('previousMatchText', () => {
 describe('sharedPitch', () => {
   const view = (team: string, formation: string | null, count = 11): LineupView => ({
     team, formation, kind: 'Official', substitutes: [],
-    players: Array.from({ length: count }, (_, i) => ({ name: `${team} ${i + 1}`, number: i + 1, position: null, photo: null, initials: 'X', playerId: null })),
+    players: Array.from({ length: count }, (_, i) => ({ name: `${team} ${i + 1}`, number: i + 1, position: null, photo: null, initials: 'X', playerId: null, rating: null })),
   });
 
   it('puts both teams on one pitch only when both formations fit', () => {

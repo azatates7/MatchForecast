@@ -990,6 +990,12 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .market { margin: 2rem 0 0; }
 .market .absences-note { margin-bottom: 0.5rem; }
 .market-admin-tag { margin-left: 0.5rem; vertical-align: middle; color: var(--card); }
+.bet365-markets { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(15rem, 40%), 1fr)); gap: 0.6rem; }
+.bet365-market { padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.bet365-market h4 { margin: 0 0 0.45rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.bet365-market ul { display: flex; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.bet365-market li { flex: 1; display: flex; justify-content: space-between; gap: 0.35rem; padding: 0.3rem 0.5rem; border-radius: 6px; background: color-mix(in srgb, var(--line) 45%, transparent); font-variant-numeric: tabular-nums; }
+.bet365-market li span { color: var(--muted); }
 .market-divergent { margin-left: 0.4rem; color: var(--danger); }
 
 .muted { color: var(--muted); }
@@ -2384,8 +2390,19 @@ html { scrollbar-gutter: stable; }
 .shared-row { position: relative; flex: 1; display: flex; flex-direction: column-reverse; justify-content: space-evenly; align-items: center; min-width: 0; }
 .shared-side.is-away .shared-row { flex-direction: column; }
 .shared-player { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; max-width: 100%; border-radius: 6px; color: #fff; text-decoration: none; }
-.shared-number { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 2px solid #dff3e6; border-radius: 50%; background: #1c3b2a; font: 700 0.85rem var(--font-display); }
+.shared-number { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 2px solid #dff3e6; border-radius: 50%; background: #1c3b2a; font: 700 0.85rem var(--font-display); }
 .shared-side.is-away .shared-number { border-color: #fff3cf; background: #f2c23a; color: #1a1a1a; }
+/* Fotoğraf dairenin üstünü kaplar, forma numarası köşedeki rozete geçer; fotoğraf yüklenmezse numaralı daire kalır. */
+.shared-face { position: relative; display: block; }
+.shared-face img { position: absolute; inset: 0; width: 100%; height: 100%; border: 2px solid #dff3e6; border-radius: 50%; background: #fff; object-fit: cover; }
+.shared-side.is-away .shared-face img { border-color: #f2c23a; }
+.shared-face .shared-badge { position: absolute; right: -0.45rem; bottom: -0.2rem; min-width: 1.05rem; padding: 0 0.2rem; border-radius: 999px; background: #1c3b2a; color: #fff; font: 700 0.65rem/1.05rem var(--font-display); text-align: center; }
+.shared-side.is-away .shared-badge { background: #f2c23a; color: #1a1a1a; }
+.shared-face img[hidden], .shared-face img[hidden] + .shared-badge { display: none; }
+/* Sezon ortalaması fotoğrafın sol üstünde, forma numarası sağ altta. */
+.shared-face .rating-badge { position: absolute; top: -0.4rem; left: -0.75rem; min-width: 1.5rem; padding: 0 0.2rem; font: 700 0.68rem/1.1rem var(--font-display); box-shadow: 0 0 0 1.5px rgba(6, 28, 15, 0.85); }
+.lineup-list .rating-badge, .lineup-bench-list .rating-badge { min-width: 1.9rem; padding: 0.02rem 0.25rem; font-size: 0.74rem; }
+.pitch-label .rating-badge { min-width: 0; padding: 0 0.2rem; font-size: 0.68rem; }
 .shared-name { max-width: 100%; padding: 0.08rem 0.3rem; overflow: hidden; border-radius: 4px; background: rgba(6, 28, 15, 0.85); font-size: 0.68rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .shared-bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .shared-bench .lineup-bench-title { grid-column: 1 / -1; margin-bottom: 0.5rem; }
@@ -2402,11 +2419,12 @@ html { scrollbar-gutter: stable; }
   .shared-row { flex-direction: row; }
   .shared-side.is-away .shared-row { flex-direction: row-reverse; }
   .shared-player { flex: 0 1 5.4rem; }
-  .shared-number { width: 1.9rem; height: 1.9rem; font-size: 0.8rem; }
+  .shared-number { width: 2.1rem; height: 2.1rem; font-size: 0.8rem; }
   .shared-bench { gap: 0 0.75rem; }
   .shared-bench .lineup-bench-list { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding-left: 0.35rem; font-size: 0.82rem; }
-  .shared-bench .lineup-bench-list li { gap: 0.35rem; }
+  .shared-bench .lineup-bench-list li { gap: 0.25rem; }
   .shared-bench .lineup-number { min-width: 1.2rem; }
+  .shared-bench .rating-badge { min-width: 1.5rem; padding: 0 0.15rem; font-size: 0.68rem; }
   .shared-bench .absence-pos { margin-left: auto; padding: 0.05rem 0.25rem; font-size: 0.6rem; }
 }
 

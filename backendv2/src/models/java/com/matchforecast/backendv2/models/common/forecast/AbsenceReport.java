@@ -95,4 +95,12 @@ public record AbsenceReport(String state, List<TeamAbsence> players, List<Absenc
     public AbsenceReport withReferee(RefereeInfo newReferee) {
         return new AbsenceReport(state, players, sources, checkedAt, newReferee, form, lineups, broadcast, globalInterest, closedDoors, aiScores);
     }
+
+    /**
+     * @param newLineups Muhtemel 11'ler
+     * @return Değiştirilmiş kopya
+     */
+    public AbsenceReport withLineups(List<TeamLineup> newLineups) {
+        return new AbsenceReport(state, players, sources, checkedAt, referee, form, newLineups, broadcast, globalInterest, closedDoors, aiScores);
+    }
 }

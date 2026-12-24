@@ -19,6 +19,9 @@ public static class SeasonStakes
     public const string MidTable = "MidTable";
     public const string Early = "Early";
 
+    public const string Europe = "Europe";
+    public const string Promotion = "Promotion";
+
     // Ölçülen artışın (0,77) yaklaşık 0,4'ü: maç sayısı az olduğu için temkinli tutulur.
     public const double ChampionConcedeFactor = 1.3;
 
@@ -27,6 +30,7 @@ public static class SeasonStakes
     private const int LateMatches = 10;
     private const int TitleGap = 6;
     private const int ZoneGap = 3;
+    private static readonly string[] EuropeZones = ["Champions League", "Europa", "Conference"];
 
     /// <summary>
     /// İki takımın durumu.
@@ -51,8 +55,26 @@ public static class SeasonStakes
 
             var kind = Kind(standings.Rows, row!, left);
 
-            return new TeamStakes(team, kind, Level(kind, left), row!.Rank, left);
+            var leaderGap = standings.Rows.Where(r => r != row).Max(r => r.Points) - row!.Points;
+            var (zone, inTop, topGap) = TopPosition(standings.Rows, row);
+
+            return new TeamStakes(team, kind, Level(kind, left), row.Rank, left, leaderGap, zone, inTop, topGap, StandingsForm.RelegationMargin(standings.Rows, row));
         }
+    }
+
+    // Ekrandaki puan farkı: takım Avrupa / yükselme bölgesindeyse dışındaki en yakın takıma, değilse bölgenin son takımına göre.
+    private static (string? Zone, bool? InTop, int? Gap) TopPosition(IReadOnlyList<StandingRow> rows, StandingRow row)
+    {
+        var top = rows.Where(r => IsTop(r.Description)).ToList();
+        var outside = rows.Where(r => !IsTop(r.Description)).ToList();
+        if (top.Count == 0 || outside.Count == 0)
+            return (null, null, null);
+
+        var inTop = IsTop(row.Description);
+        var gap = inTop ? row.Points - outside.Max(r => r.Points) : top.Min(r => r.Points) - row.Points;
+        var europe = top.Any(r => EuropeZones.Any(x => r.Description!.Contains(x, StringComparison.OrdinalIgnoreCase)));
+
+        return (europe ? Europe : Promotion, inTop, Math.Max(0, gap));
     }
 
     private static string Kind(IReadOnlyList<StandingRow> rows, StandingRow row, int left)
@@ -87,7 +109,7 @@ public static class SeasonStakes
     // Avrupa kupası, yükselme ya da play-off bölgesi (düşme play-off'u hariç).
     private static bool IsTop(string? zone) =>
         zone is not null && !zone.Contains("Relegation", StringComparison.OrdinalIgnoreCase)
-        && new[] { "Champions League", "Europa", "Conference", "Promotion", "Play-off" }.Any(x => zone.Contains(x, StringComparison.OrdinalIgnoreCase));
+        && EuropeZones.Concat(["Promotion", "Play-off"]).Any(x => zone.Contains(x, StringComparison.OrdinalIgnoreCase));
 
     private static string Level(string kind, int left) => kind switch
     {

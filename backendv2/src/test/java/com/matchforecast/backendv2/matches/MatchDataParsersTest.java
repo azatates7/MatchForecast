@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
+import com.matchforecast.backendv2.models.common.match.Bet365Odds;
 import com.matchforecast.backendv2.models.common.match.CachedStandings;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.MarketOdds;
@@ -123,8 +124,8 @@ class MatchDataParsersTest {
     @Test
     void marketOddsRemoveMarginAndAverageBookmakers() {
         String body = """
-            {"errors":[],"response":[{"bookmakers":[
-              {"bets":[{"id":1,"values":[{"value":"Home","odd":"2.00"},{"value":"Draw","odd":"3.40"},{"value":"Away","odd":"3.80"}]},
+            {"errors":[],"response":[{"update":"2026-12-24T18:00:00+00:00","bookmakers":[
+              {"id":8,"bets":[{"id":1,"values":[{"value":"Home","odd":"2.00"},{"value":"Draw","odd":"3.40"},{"value":"Away","odd":"3.80"}]},
                        {"id":5,"values":[{"value":"Over 2.5","odd":"1.80"},{"value":"Under 2.5","odd":"2.00"}]}]},
               {"bets":[{"id":1,"values":[{"value":"Home","odd":"2.10"},{"value":"Draw","odd":"3.30"},{"value":"Away","odd":"3.60"}]},
                        {"id":8,"values":[{"value":"Yes","odd":"1.00"},{"value":"No","odd":"2.00"}]}]}]}]}
@@ -133,6 +134,7 @@ class MatchDataParsersTest {
         MarketOdds odds = MatchDataParsers.marketOdds(json.readValue(body, MatchDataParsers.OddsResponse.class));
 
         assertThat(odds.bookmakers()).isEqualTo(2);
+        assertThat(odds.bet365()).isEqualTo(new Bet365Odds(2.0, 3.4, 3.8, 1.8, 2.0, null, null, null, null, null, "2026-12-24T18:00:00+00:00"));
         assertThat(odds.home().averageOdd()).isEqualTo(2.05);
         double total = odds.home().probability() + odds.draw().probability() + odds.away().probability();
         assertThat(total).isCloseTo(1.0, within(1e-9));

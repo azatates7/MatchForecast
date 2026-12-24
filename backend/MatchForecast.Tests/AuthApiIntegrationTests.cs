@@ -155,6 +155,16 @@ public class AuthApiIntegrationTests : IClassFixture<WebApplicationFactory<Progr
     }
 
     [Fact]
+    public async Task Bet365Odds_ReturnForbidden_WithoutAdminRole()
+    {
+        var client = _factory.CreateAuthorizedClient();
+
+        var response = await client.GetAsync("/api/matches/1/bet365");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task UsersEndpoint_ReturnsOk_WithAdminRole()
     {
         // Token'daki "role" claim'inin [Authorize(Roles = ...)] tarafından okunduğunu doğrular.

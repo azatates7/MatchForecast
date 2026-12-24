@@ -4,7 +4,7 @@ import { rankLabel, shareScore, teamLogo } from './absences'
  * Tahminin yanındaki kartların verisi (ForecastResult.insights): yapay zekaların skoru, gol atma ihtimali, oynarsa / oynamazsa, maçın önemi, kupada yedek kadro, duran top, belirsizlik aralığı.
  * Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Insights.ts = frontend-angular/src/app/core/insights.ts, ilk satır import).
  */
-import type { ForecastResult, InsightLevel } from './types'
+import type { ForecastResult, InsightLevel, TeamStakes } from './types'
 import type { MessageKey } from './i18n/messages'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -77,6 +77,43 @@ export interface InsightFact {
   rows: { team: string; logo: string | null; badge: string | null; level: InsightLevel | null; detail: string }[]
 }
 
+const LATE_MATCHES = 10
+
+const stakesBadge = (s: TeamStakes, t: Translate) =>
+  t(s.kind === 'TopPlaces' && s.topZone ? `insights.stakes.race${s.topZone}` : `insights.stakes.${s.kind}`)
+
+/** Takımın peşinde olduğu yere puan farkı; eski kayıtta fark yoksa yalnızca sıra ve kalan maç. */
+function stakesDetail(s: TeamStakes, t: Translate, locale: string): string {
+  const position = stakesPosition(s, t)
+  if (!position)
+    return t('insights.stakes.detail', { rank: rankLabel(s.rank, locale), n: s.matchesLeft })
+
+  return [
+    `${t('insights.stakes.rank', { rank: rankLabel(s.rank, locale) })}, ${position}`,
+    s.matchesLeft <= LATE_MATCHES ? t('insights.stakes.left', { n: s.matchesLeft }) : ''
+  ].filter(Boolean).join(' · ')
+}
+
+function stakesPosition(s: TeamStakes, t: Translate): string | null {
+  // Fark 0 ise "aynı puanda" metni.
+  const gap = (key: 'leaderBehind' | 'leaderAhead' | 'dropAbove' | 'dropBelow' | 'inEurope' | 'inPromotion' | 'toEurope' | 'toPromotion', n: number) =>
+    n === 0 ? t(`insights.stakes.${key}Level`) : t(`insights.stakes.${key}`, { n })
+  const { leaderGap, topZone, topGap, dropGap } = s
+
+  switch (s.kind) {
+    case 'Title':
+      return leaderGap == null ? null : s.rank === 1 ? gap('leaderAhead', Math.max(0, -leaderGap)) : gap('leaderBehind', Math.max(0, leaderGap))
+    case 'TopPlaces':
+      return !topZone || topGap == null ? null : gap(`${s.inTop ? 'in' : 'to'}${topZone}`, topGap)
+    case 'Relegation':
+      return dropGap == null ? null : dropGap < 0 ? gap('dropBelow', -dropGap) : gap('dropAbove', dropGap)
+    case 'MidTable':
+      return !topZone || topGap == null || dropGap == null ? null : t(`insights.stakes.mid${topZone}`, { top: topGap, drop: dropGap })
+    default:
+      return null
+  }
+}
+
 /** Takım başına bir satırlık kartlar: maçın önemi (lig), yedek kadro ihtimali (kupa), duran top gücü. */
 export function insightFacts(f: ForecastResult, t: Translate, locale: string): InsightFact[] {
   const i = f.insights
@@ -88,9 +125,9 @@ export function insightFacts(f: ForecastResult, t: Translate, locale: string): I
   const facts: InsightFact[] = [
     {
       key: 'stakes', title: t('insights.stakes.title'), note: t('insights.stakes.note'),
-      rows: i.stakes.map(s => ({
-        team: s.team, logo: logoOf(f, s.team), badge: t(`insights.stakes.${s.kind}`), level: s.level,
-        detail: t('insights.stakes.detail', { rank: rankLabel(s.rank, locale), n: s.matchesLeft })
+      // Sezon başında iki takım için de söylenecek bir şey yoktur: kart çıkmaz.
+      rows: i.stakes.every(s => s.kind === 'Early') ? [] : i.stakes.map(s => ({
+        team: s.team, logo: logoOf(f, s.team), badge: stakesBadge(s, t), level: s.level, detail: stakesDetail(s, t, locale)
       }))
     },
     {

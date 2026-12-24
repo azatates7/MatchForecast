@@ -363,7 +363,8 @@
             "number": 9,
             "position": "Attacker",
             "playerId": 50,
-            "photo": "https://media.example.test/50.png"
+            "photo": "https://media.example.test/50.png",
+            "rating": null
           }
         ],
         "kind": "Probable",
@@ -506,5 +507,5 @@
   },
   "version": "v3+cal+base",
   "lineupsAfterForecast": false,
-  "insights":{"scorers": [{"team": "Galatasaray", "playerId": 10, "player": "Osimhen", "goals": 14, "appearances": 15, "probability": 48, "doubtful": true}], "impacts": [{"team": "Galatasaray", "playerId": 10, "player": "Osimhen", "contributionShare": 38, "doubtful": true, "with": {"home": 64, "draw": 21, "away": 15}, "without": {"home": 61, "draw": 23, "away": 16}}], "aiScores": [{"provider": "GPT", "home": 2, "away": 0, "source": "Haber", "url": "https://haber.example/derbi"}], "rotation": [{"team": "Galatasaray", "level": "High", "reasons": ["LowerLeagueOpponent"], "rested": null}], "stakes": [{"team": "Galatasaray", "kind": "Title", "level": "High", "rank": 1, "matchesLeft": 17}], "setPieces": [{"team": "Galatasaray", "cornersFor": 6.4, "cornersAgainst": 3.2, "matches": 5, "penaltyGoals": 3, "level": "High", "penaltiesMissed": 1, "goalTypes": {"matches": 15, "foot": 22, "header": 6, "penalty": 3}}], "range": {"low": {"home": 55, "draw": 18, "away": 11}, "high": {"home": 71, "draw": 25, "away": 22}, "level": "Medium", "reasons": ["NoOfficialLineup"]}}
+  "insights":{"scorers": [{"team": "Galatasaray", "playerId": 10, "player": "Osimhen", "goals": 14, "appearances": 15, "probability": 48, "doubtful": true}], "impacts": [{"team": "Galatasaray", "playerId": 10, "player": "Osimhen", "contributionShare": 38, "doubtful": true, "with": {"home": 64, "draw": 21, "away": 15}, "without": {"home": 61, "draw": 23, "away": 16}}], "aiScores": [{"provider": "GPT", "home": 2, "away": 0, "source": "Haber", "url": "https://haber.example/derbi"}], "rotation": [{"team": "Galatasaray", "level": "High", "reasons": ["LowerLeagueOpponent"], "rested": null}], "stakes": [{"team": "Galatasaray", "kind": "Title", "level": "High", "rank": 1, "matchesLeft": 17, "leaderGap": -3, "topZone": "Europe", "inTop": true, "topGap": 12, "dropGap": 25}], "setPieces": [{"team": "Galatasaray", "cornersFor": 6.4, "cornersAgainst": 3.2, "matches": 5, "penaltyGoals": 3, "level": "High", "penaltiesMissed": 1, "goalTypes": {"matches": 15, "foot": 22, "header": 6, "penalty": 3}}], "range": {"low": {"home": 55, "draw": 18, "away": 11}, "high": {"home": 71, "draw": 25, "away": 22}, "level": "Medium", "reasons": ["NoOfficialLineup"]}}
 }

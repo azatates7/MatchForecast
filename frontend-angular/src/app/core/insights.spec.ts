@@ -53,6 +53,24 @@ describe('insights', () => {
     expect([rows[0].with, rows[0].without, rows[0].detail]).toEqual([15, 13, 'Göztepe · gol ve asist payı %34']);
   });
 
+  it('maçın önemi puan farkıyla yazılır; eski kayıtta sıra ve kalan maç, sezon başında kart yok', () => {
+    const detail = (s: Partial<MatchInsights['stakes'][number]>) => {
+      const [fact] = insightFacts(forecast({ stakes: [{ team: 'Göztepe', kind: 'TopPlaces', level: 'Medium', rank: 8, matchesLeft: 22, ...s }] }), t, 'tr-TR');
+
+      return fact && `${fact.rows[0].badge}: ${fact.rows[0].detail}`;
+    };
+
+    expect(detail({ topZone: 'Europe', inTop: false, topGap: 2, leaderGap: 14, dropGap: 9 })).toBe('Avrupa yarışı: 8. sırada, Avrupa kupası bölgesinin 2 puan gerisinde');
+    expect(detail({ kind: 'Title', rank: 2, leaderGap: 4 })).toBe('Şampiyonluk yarışı: 2. sırada, liderin 4 puan gerisinde');
+    expect(detail({ kind: 'Title', rank: 1, leaderGap: 0 })).toBe('Şampiyonluk yarışı: 1. sırada, en yakın rakibiyle aynı puanda');
+    expect(detail({ kind: 'Relegation', rank: 17, dropGap: -3, matchesLeft: 5 }))
+      .toBe('Düşme hattı: 17. sırada, düşme hattında, kurtuluşa 3 puan uzakta · bu maç dahil 5 maç kaldı');
+    expect(detail({ kind: 'MidTable', rank: 11, topZone: 'Promotion', topGap: 7, dropGap: 8 }))
+      .toBe('Orta sıra: 11. sırada, yükselme bölgesine 7, düşme hattına 8 puan uzakta');
+    expect(detail({})).toBe('Üst sıralar: 8. sırada · bu maç dahil 22 maç kaldı');
+    expect(detail({ kind: 'Early' })).toBeUndefined();
+  });
+
   it('kupa ve duran top satırları', () => {
     const facts = insightFacts(forecast({
       rotation: [{ team: 'Galatasaray', level: 'High', reasons: ['LowerLeagueOpponent', 'EuropeanNext'] }, { team: 'Göztepe', level: 'Medium', reasons: ['OfficialLineup'], rested: 2 }],

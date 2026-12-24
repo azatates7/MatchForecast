@@ -1,4 +1,4 @@
-import type { MarketComparison, MarketKey, MarketLine, Prediction } from './types'
+import type { Bet365Odds, MarketComparison, MarketKey, MarketLine, Prediction } from './types'
 
 /*
  * Piyasa karşılaştırması (oran harmanlama) yardımcıları. Saf mantık; React ve Angular aynı dosyayı kullanır (frontend/src/Market.ts = frontend-angular/src/app/core/market.ts).
@@ -50,4 +50,15 @@ export function pickMarket(p: Prediction, m: MarketComparison | null | undefined
   }
 
   return r ? { ...r, market: Math.round(r.market), diff: Math.round(p.confidence - r.market) } : null
+}
+/** Bet365 kartının pazarları; hiç oranı olmayan pazar çıkmaz. Seçenek etiketi 1 / X / 2 ya da çeviri anahtarı. */
+export function bet365Markets(o: Bet365Odds) {
+  const markets = [
+    { key: 'bet365.result', options: [{ label: '1', odd: o.home }, { label: 'X', odd: o.draw }, { label: '2', odd: o.away }] },
+    { key: 'bet365.firstHalf', options: [{ label: '1', odd: o.firstHalfHome }, { label: 'X', odd: o.firstHalfDraw }, { label: '2', odd: o.firstHalfAway }] },
+    { key: 'bet365.goals', options: [{ label: 'bet365.over', odd: o.over25 }, { label: 'bet365.under', odd: o.under25 }] },
+    { key: 'bet365.btts', options: [{ label: 'bet365.yes', odd: o.bttsYes }, { label: 'bet365.no', odd: o.bttsNo }] }
+  ] as const
+
+  return markets.filter(m => m.options.some(x => x.odd !== null))
 }

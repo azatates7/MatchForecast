@@ -28,5 +28,7 @@ public sealed record TeamLineup(string Team, string? Formation, IReadOnlyList<Li
 /*
  * İlk 11'deki oyuncu. Number / Position / Photo kadrodan (resmi kadroda API'den) gelir; eşleşmeyen oyuncuda null.
  * Position: "Goalkeeper" | "Defender" | "Midfielder" | "Attacker".
+ * Rating: takımıyla bu sezonki maç başına ortalama puanı; saklanmaz, okunurken eklenir (LineupRatings).
  */
-public sealed record LineupPlayer(string Name, int? Number = null, string? Position = null, int? PlayerId = null, string? Photo = null);
+public sealed record LineupPlayer(string Name, int? Number = null, string? Position = null, int? PlayerId = null, string? Photo = null,
+    double? Rating = null);
