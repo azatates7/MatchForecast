@@ -263,7 +263,8 @@ durur. "Yeni sohbet" konuşmayı temizler; konuşma sunucuda saklanmaz.
 
 Erişim tahmin ekranıyla aynıdır: misafir yalnızca bugünün izinli maçları; önbellekte olmayan açık maç günlük haktan düşer.
 Piyasa karşılaştırması ve ikinci yarı analizi yetkiye bağlı olduğu için modele verilmez. Çağrılar `ai_usages`'a `Ask` olarak
-yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapatır (503).
+yazılır ve `Ai:DailyCallLimit`'e sayılmaz. `Ask:Enabled=false` sohbeti kapatır (503). Düşünme seviyesi yalnızca sohbet için `Ask:ThinkingLevel` (varsayılan `minimal`); tahminler
+`Ai:Gemini:ThinkingLevel` kullanır.
 
 ## Çoklu dil (TR / EN / DE)
 

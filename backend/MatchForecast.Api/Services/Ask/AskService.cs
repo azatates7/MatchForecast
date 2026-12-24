@@ -461,7 +461,7 @@ public sealed class AskService(
         AiCompletion completion;
         try
         {
-            completion = await ai.CompleteAsync(AskPrompt.System, prompt, cancellationToken);
+            completion = await ai.CompleteAsync(AskPrompt.System, prompt, options.Value.ThinkingLevel, cancellationToken);
         }
         catch (ForecastException ex)
         {

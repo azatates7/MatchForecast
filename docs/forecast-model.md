@@ -20,7 +20,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    Aynı aramada basının **muhtemel 11**'i istenir (ek arama yok; tam 11
    farklı oyuncu yoksa veya kesin eksik listesindeki oyuncuyu içeriyorsa takım atılır; oyuncular kadroyla eşlenir).
    **Resmi 11** API-Football `/fixtures/lineups` ile maça `Forecast:PreMatchMinutes` (45) kala sorulmaya başlar
-   (`lineups:v2:{id}`; açıklanmadıysa 5 dk, açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
+   (`lineups:v2:{id}`; açıklanmadıysa ya da tek takımınki geldiyse 5 dk, ikisi de açıklandıysa 6 saat önbellek); resmi 11 varsa muhtemelin yerine geçer ve prompt'a girer.
    API yedekleri de veriyorsa (`substitutes`) prompt'a "Yedekler" satırı yazılır ve ekranda ilk 11'in altında gösterilir (iki takımın dizilişi de biliniyorsa tek sahada, yoksa takım başına kartta): maç kadrosu
    ilk 11 + yedeklerdir, ikisinde de olmayan oyuncu o maçta oynamaz. Gerekçedeki "formdaki oyuncu" yalnızca resmi 11'de (resmi 11
    yoksa muhtemel 11'de) görünen oyuncudan seçilir; 11 hiç bilinmiyorsa bu kural uygulanmaz.
@@ -244,8 +244,11 @@ günü önbellek birkaç saatte dolar) başlamadan `Forecast:PreMatchMinutes` (4
 - Resmi kadro ve eksikler (`OfficialSquad`): kadroda (ilk 11 + yedekler) olan oyuncu eksik listesinden çıkar, kadroda
   olmayan şüpheli "kadroda yok" olur. Hem prompt'ta hem okunurken uygulanır.
 - Aynı saatte başlayan maçlar `Forecast:PreMatchParallelism` (2) kadar paralel işlenir; her maç kendi DI scope'unda.
-- Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat); başarısız maç tekrar denenmez. Taramalar üst üste binmez
-  (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
+- Her maç bir kez (`jobs:pre-match:done:{id}`, SET NX, 6 saat). Yenileme hata verirse ya da günlük AI sınırı doluysa işaret kaldırılır;
+  maç, başlamasına 5 dk kalana kadar sonraki taramalarda yeniden denenir (her deneme yeni bir AI çağrısıdır). Taramalar üst
+  üste binmez (`jobs:pre-match:running` kilidi). İşlenen taramalar `job_runs`'a (`pre-match`) yazılır.
+- Açık sayfa (iki arayüzde `lineupRefreshDue`): maça 45 dk kaladan başlama saatine kadar 5 dakikada bir kayıtlı tahmini
+  okur; resmi 11 ve yenilenen tahmin sayfa yenilenmeden gelir. AI çağrılmaz, günlük haktan düşmez, sekme arka plandayken durur.
 - Ekranda: yenileme zamanı gelmediyse "Maç öncesi otomatik güncelleme: HH:mm" (`ForecastResult.PreMatchRefreshAt`, okunurken
   eklenir); tahmin maçtan en fazla 75 dk önce üretildiyse "Maç öncesi son durumla güncellendi".
   11 açıklanmış ama tahmin henüz onunla üretilmemişse (`LineupsAfterForecast`) "Resmi 11 ile güncellendi" yazılmaz.

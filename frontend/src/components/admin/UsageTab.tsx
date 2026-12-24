@@ -275,7 +275,10 @@ function RunsTable({ runs }: { runs: AiUsageRun[] }) {
                 <td className="usage-num">{duration(r.elapsedMs)}</td>
                 <td className="admin-nowrap">
                   {PURPOSE_LABEL[r.purpose] ? t(PURPOSE_LABEL[r.purpose]) : r.purpose}
-                  <span className={`usage-kind${r.calls > 1 ? ' is-batch' : ''}`}>{t(r.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single')}</span>
+                  {/* Bana Sor'da her çağrı ayrı bir sorudur; toplu iş gibi görünmesin. */}
+                  {r.purpose === 'Ask'
+                    ? <span className="usage-kind">{t(r.calls > 1 ? 'admin.usage.kind.questions' : 'admin.usage.kind.question', { n: r.calls })}</span>
+                    : <span className={`usage-kind${r.calls > 1 ? ' is-batch' : ''}`}>{t(r.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single')}</span>}
                 </td>
                 <td className="admin-nowrap">{r.model}<div className="admin-sub">{r.provider}</div></td>
                 <td className="usage-num">{num(r.fixtures)}</td>

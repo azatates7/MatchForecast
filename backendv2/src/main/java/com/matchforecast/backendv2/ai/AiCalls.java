@@ -46,13 +46,30 @@ public class AiCalls {
      * @return Cevap
      */
     public AiCompletion complete(int fixtureId, String purpose, String systemPrompt, String userPrompt, boolean skipDailyLimit) {
+        return complete(fixtureId, purpose, systemPrompt, userPrompt, skipDailyLimit, null);
+    }
+
+    /**
+     * Bu çağrıya özel düşünme seviyesiyle aynı işlem.
+     *
+     * @param fixtureId Maç numarası (kayıt için)
+     * @param purpose Forecast / Absences / SecondHalf / Ask
+     * @param systemPrompt Sistem istemi
+     * @param userPrompt Kullanıcı istemi
+     * @param skipDailyLimit Sınırdan etkilenmeyen çağrılar için true
+     * @param thinkingLevel Düşünme seviyesi; boşsa Ai__Gemini__ThinkingLevel
+     * @return Cevap
+     */
+    public AiCompletion complete(int fixtureId, String purpose, String systemPrompt, String userPrompt, boolean skipDailyLimit, String thinkingLevel) {
         if (!skipDailyLimit) {
             ensureDailyLimit();
         }
 
         long started = System.nanoTime();
         try {
-            AiCompletion completion = gemini.complete(systemPrompt, userPrompt);
+            AiCompletion completion = thinkingLevel == null || thinkingLevel.isBlank()
+                ? gemini.complete(systemPrompt, userPrompt)
+                : gemini.complete(systemPrompt, userPrompt, thinkingLevel);
             usage.record(fixtureId, purpose, completion, null, Duration.ofNanos(System.nanoTime() - started));
 
             return completion;

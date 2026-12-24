@@ -148,6 +148,7 @@ matchforecast:
     enabled: ${Ask__Enabled:true}
     daily-call-limit: ${Ask__DailyCallLimit:300}
     cache-minutes: ${Ask__CacheMinutes:30}
+    thinking-level: ${Ask__ThinkingLevel:minimal} # Yalnızca sohbet; tahminler Ai__Gemini__ThinkingLevel kullanır.
   fixture-calendar:
     # Haftalık fikstür dosyası; v1 ile aynı dosya gösterilebilir. V2'nin yenilemesi için JobsV2__FixtureCalendar da açılmalı.
     enabled: ${FixtureCalendar__Enabled:true}

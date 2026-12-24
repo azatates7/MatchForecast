@@ -66,6 +66,18 @@ public class GeminiClient {
      * @return Cevap
      */
     public AiCompletion complete(String systemPrompt, String userPrompt) {
+        return complete(systemPrompt, userPrompt, properties.gemini().thinkingLevel());
+    }
+
+    /**
+     * Bu çağrıya özel düşünme seviyesiyle gönderir.
+     *
+     * @param systemPrompt Sistem istemi
+     * @param userPrompt Kullanıcı istemi
+     * @param thinkingLevel Düşünme seviyesi (minimal / low / medium / high); boşsa modelin varsayılanı
+     * @return Cevap
+     */
+    public AiCompletion complete(String systemPrompt, String userPrompt, String thinkingLevel) {
         AiProperties.Gemini gemini = properties.gemini();
         if (gemini.apiKey() == null || gemini.apiKey().isBlank()) {
             LOG.error("Ai:Gemini:ApiKey configuration is missing or empty.");
@@ -74,7 +86,7 @@ public class GeminiClient {
                 Lang.t("Ai:Gemini:ApiKey tanımlı değil.", "Ai:Gemini:ApiKey is not set."), null);
         }
 
-        Raw raw = postWithRetry("/models/" + gemini.model() + ":generateContent", requestBody(systemPrompt, userPrompt));
+        Raw raw = postWithRetry("/models/" + gemini.model() + ":generateContent", requestBody(systemPrompt, userPrompt, thinkingLevel));
         if (raw.status() < 200 || raw.status() >= 300) {
             LOG.error("Gemini API call failed with status code " + raw.status() + ". Raw response: " + raw.body());
 

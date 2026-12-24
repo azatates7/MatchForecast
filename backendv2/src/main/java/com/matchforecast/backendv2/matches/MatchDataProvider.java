@@ -654,7 +654,7 @@ public class MatchDataProvider {
     /**
      * @param fixtureId Maç numarası
      * @param ttl Kadro varsa süre
-     * @param emptyTtl Kadro yoksa süre
+     * @param emptyTtl Kadro yoksa ya da yalnızca bir takımınki geldiyse süre (ikincisi sonradan eklenir)
      * @return Kadrolar
      */
     private List<TeamLineup> loadLineups(int fixtureId, Duration ttl, Duration emptyTtl) {
@@ -666,7 +666,7 @@ public class MatchDataProvider {
         }
 
         List<TeamLineup> lineups = MatchDataParsers.lineups(client.lineups(fixtureId));
-        cache.set(key, lineups.toArray(TeamLineup[]::new), lineups.isEmpty() ? emptyTtl : ttl);
+        cache.set(key, lineups.toArray(TeamLineup[]::new), lineups.size() < 2 ? emptyTtl : ttl);
 
         return lineups;
     }

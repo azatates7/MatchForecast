@@ -155,12 +155,12 @@ class AskServiceTest {
             .map(forecast -> ForecastSamples.read(json.writeValueAsString(forecast))));
         when(dailyLimit.isExempt(any())).thenReturn(true);
         when(dailyLimit.limit()).thenReturn(5);
-        when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean())).thenAnswer(call -> {
+        when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean(), anyString())).thenAnswer(call -> {
             prompts.add(call.getArgument(3));
 
             return new AiCompletion("{\"answer\":\"Trabzonspor önde.\"}", 10, 5);
         });
-        service = service(new AskProperties(true, 300, 30));
+        service = service(new AskProperties(true, 300, 30, "minimal"));
     }
 
     private AskService service(AskProperties properties) {
@@ -205,7 +205,7 @@ class AskServiceTest {
         assertThat(answer.sources()).containsExactly(new AskSource(AskSource.CACHE, TODAY_ID, "Trabzonspor – Başakşehir"));
         assertThat(prompts).singleElement().asString().contains("Trabzonspor %61");
         verify(liveDetails).apply(any());
-        verify(ai).complete(eq(TODAY_ID), eq("Ask"), eq(AskPrompt.SYSTEM), anyString(), eq(true));
+        verify(ai).complete(eq(TODAY_ID), eq("Ask"), eq(AskPrompt.SYSTEM), anyString(), eq(true), eq("minimal"));
     }
 
     @Test
@@ -392,7 +392,7 @@ class AskServiceTest {
 
     @Test
     void disabledChatReturns503() {
-        service = service(new AskProperties(false, 300, 30));
+        service = service(new AskProperties(false, 300, 30, "minimal"));
 
         assertThatThrownBy(() -> ask("Merhaba"))
             .isInstanceOfSatisfying(ForecastException.class, ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
@@ -401,7 +401,7 @@ class AskServiceTest {
     @Test
     void unreadableAnswerIsNotCached() {
         save(TODAY, 61);
-        when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean())).thenReturn(new AiCompletion("{\"answer\": \"yarım", 10, 5));
+        when(ai.complete(anyInt(), anyString(), anyString(), anyString(), anyBoolean(), anyString())).thenReturn(new AiCompletion("{\"answer\": \"yarım", 10, 5));
 
         assertThatThrownBy(() -> ask("Trabzonspor maçı ne olur ?"))
             .isInstanceOfSatisfying(ForecastException.class, ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY));

@@ -122,7 +122,12 @@
                 <td class="usage-num">{{ duration(run.elapsedMs) }}</td>
                 <td class="admin-nowrap">
                   {{ purpose(run.purpose) }}
-                  <span class="usage-kind" [class.is-batch]="run.calls > 1">{{ i18n.t(run.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single') }}</span>
+                  <!-- Bana Sor'da her çağrı ayrı bir sorudur; toplu iş gibi görünmesin. -->
+                  @if (run.purpose === 'Ask') {
+                    <span class="usage-kind">{{ i18n.t(run.calls > 1 ? 'admin.usage.kind.questions' : 'admin.usage.kind.question', { n: run.calls }) }}</span>
+                  } @else {
+                    <span class="usage-kind" [class.is-batch]="run.calls > 1">{{ i18n.t(run.calls > 1 ? 'admin.usage.kind.batch' : 'admin.usage.kind.single') }}</span>
+                  }
                 </td>
                 <td class="admin-nowrap">{{ run.model }}<div class="admin-sub">{{ run.provider }}</div></td>
                 <td class="usage-num">{{ num(run.fixtures) }}</td>

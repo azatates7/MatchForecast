@@ -29,11 +29,11 @@ import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
 import { activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, shownUserName, userInitials, type Tab } from './Home'
-import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { applyDefaultLang } from './i18n/i18n'
 import { visibleInterval } from './Visibility'
-import { WIDE_ASIDE_QUERY } from './Absences'
+import { LINEUP_REFRESH_MS, WIDE_ASIDE_QUERY, lineupRefreshDue, lineupRefreshed } from './Absences'
 import { useMediaQuery } from './components/UseMediaQuery'
 import { useSwipe } from './components/UseSwipe'
 
@@ -492,9 +492,10 @@ export default function App() {
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
   // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
+  // Ctrl / Cmd / Shift ile ya da orta tuşla tıklamada karışılmaz: tarayıcı ana sayfayı yeni sekmede / pencerede açar, bu sekme olduğu gibi kalır.
   const goHome = (e: MouseEvent) => {
-    e.preventDefault()
-    showToday()
+    if (isPlainClick(e))
+      showToday()
   }
 
   const showToday = () => {
@@ -691,6 +692,24 @@ export default function App() {
 
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [unlistedId, kickoffPassed, loggedIn])
+
+  // Açık analiz: maça 45 dakika kaladan başlama saatine kadar resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
+  useEffect(() => {
+    if (!loggedIn || !forecast || forecast.match.id !== selectedId)
+      return
+
+    let cancelled = false
+    const stop = visibleInterval(() => {
+      if (!lineupRefreshDue(forecast, Date.now()))
+        return
+
+      getForecast(forecast.match.id)
+        .then(next => { if (!cancelled && lineupRefreshed(forecast, next)) setForecast(next) })
+        .catch(() => { /* ağ hatası: ekrandaki tahmin kalır */ })
+    }, LINEUP_REFRESH_MS)
+
+    return () => { cancelled = true; stop() }
+  }, [forecast, selectedId, loggedIn])
 
   // Misafirin adı arayüz dilinde: "Misafir Kullanıcı" => MK, "Guest User" => GU.
   const userName = me ? shownUserName(me, t('guest.name')) : ''

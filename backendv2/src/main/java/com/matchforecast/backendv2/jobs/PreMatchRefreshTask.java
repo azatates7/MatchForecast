@@ -33,8 +33,9 @@ import org.springframework.stereotype.Component;
 /**
  * Maç öncesi yenileme; v1'deki PreMatchRefreshJob ile aynı kurallar, 5 dakikada bir tarar.
  * - Kapsam: forecasts tablosunda kaydı olan, başlamasına Forecast__PreMatchMinutes (45) ile 5 dakika arası kalmış maçlar.
- * - Yalnızca iki takımın resmi 11'i açıklanınca, maç başına bir kez (6 saatlik işaret; v1 ile ortak anahtar). Başarısız maç tekrar denenmez.
- * - Günlük AI sınırı dolduysa hiçbir maç yenilenmez.
+ * - Yalnızca iki takımın resmi 11'i açıklanınca, maç başına bir kez (6 saatlik işaret; v1 ile ortak anahtar).
+ * - Yenileme hata verirse işaret kaldırılır; maç, başlamasına 5 dakika kalana kadar sonraki taramalarda yeniden denenir.
+ * - Günlük AI sınırı dolduysa hiçbir maç yenilenmez; işaretleri kaldırılır, sınır açılırsa sonraki taramada denenir.
  * - Aynı anda Forecast__PreMatchParallelism (2, en fazla 4) maç işlenir.
  * - Çalışma job_run_details'e "pre-match" adıyla yazılır; maç işlenmeyen tarama yazılmaz.
  * - Tahmin değiştiyse favorileyenlere bildirim gider; bildirim hatası yenilemeyi bozmaz.
@@ -145,15 +146,23 @@ public class PreMatchRefreshTask implements BackgroundTask {
         return left.compareTo(MIN_LEAD) >= 0 && left.compareTo(Duration.ofMinutes(preMatchMinutes)) <= 0;
     }
 
+    /**
+     * @param match Yenilenecek maç
+     * @param lease "Yenilendi" işareti; yenileme yapılamazsa kaldırılır
+     */
+    private record DueMatch(MatchSummary match, DistributedLock.Lease lease) {
+    }
+
     private void refreshDue() {
         OffsetDateTime started = now();
-        List<MatchSummary> due = dueMatches(started);
+        List<DueMatch> due = dueMatches(started);
         if (due.isEmpty()) {
             return;
         }
 
         if (ai.dailyLimitReached()) {
             LOG.info("Pre-match refresh skipped: daily AI call limit reached (" + due.size() + " matches due).");
+            due.forEach(this::unmark);
 
             return;
         }
@@ -162,8 +171,8 @@ public class PreMatchRefreshTask implements BackgroundTask {
         List<String> failed = Collections.synchronizedList(new ArrayList<>());
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(parallelism, due.size()));
         try {
-            for (MatchSummary match : due) {
-                pool.execute(() -> refresh(match, generated, failed));
+            for (DueMatch item : due) {
+                pool.execute(() -> refresh(item, generated, failed));
             }
         } finally {
             pool.shutdown();
@@ -174,12 +183,14 @@ public class PreMatchRefreshTask implements BackgroundTask {
         LOG.info("Pre-match refresh: " + due.size() + " matches, " + generated.get() + " regenerated, " + failed.size() + " failed.");
     }
 
-    private void refresh(MatchSummary match, AtomicInteger generated, List<String> failed) {
+    private void refresh(DueMatch item, AtomicInteger generated, List<String> failed) {
+        MatchSummary match = item.match();
         ForecastResult forecast;
         try {
             forecast = forecasts.regenerate(match, ForecastService.PRE_MATCH);
             generated.incrementAndGet();
         } catch (RuntimeException ex) {
+            unmark(item);
             failed.add(match.homeTeam() + " – " + match.awayTeam());
             LOG.warn("Pre-match refresh failed for fixture " + match.id() + ".", ex);
 
@@ -195,20 +206,29 @@ public class PreMatchRefreshTask implements BackgroundTask {
         }
     }
 
+    // İşaret kaldırılınca sonraki tarama maçı yeniden dener.
+    private void unmark(DueMatch item) {
+        locks.release(V1Keys.PRE_MATCH_DONE + item.match().id(), item.lease());
+    }
+
     // Kayıttaki saat eskimiş olabileceği için geniş aralık okunur; kesin karar maçın güncel bilgisiyle verilir.
-    private List<MatchSummary> dueMatches(OffsetDateTime now) {
+    private List<DueMatch> dueMatches(OffsetDateTime now) {
         List<Integer> ids = jdbc.sql("SELECT fixture_id FROM matchforecast.forecasts WHERE kickoff >= :from AND kickoff <= :to ORDER BY kickoff")
             .param("from", now.minusHours(1)).param("to", now.plusMinutes(preMatchMinutes + 60L))
             .query(Integer.class).list();
 
-        List<MatchSummary> due = new ArrayList<>();
+        List<DueMatch> due = new ArrayList<>();
         for (Integer id : ids) {
             try {
                 MatchSummary match = matches.getMatch(id).orElse(null);
                 // Resmi 11 yoksa maç işaretlenmez, sonraki taramada yeniden bakılır.
-                if (match != null && isDue(match, now, preMatchMinutes) && data.lineups(id).size() >= 2
-                    && locks.acquire(V1Keys.PRE_MATCH_DONE + id, DONE_TTL, false).acquired()) {
-                    due.add(match);
+                if (match == null || !isDue(match, now, preMatchMinutes) || data.lineups(id).size() < 2) {
+                    continue;
+                }
+
+                DistributedLock.Lease lease = locks.acquire(V1Keys.PRE_MATCH_DONE + id, DONE_TTL, false);
+                if (lease.acquired()) {
+                    due.add(new DueMatch(match, lease));
                 }
             } catch (RuntimeException ex) {
                 LOG.warn("Pre-match refresh: fixture " + id + " could not be loaded; skipped.", ex);

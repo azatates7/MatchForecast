@@ -25,6 +25,22 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Maç Analiz');
   });
 
+  it('leaves a Ctrl / Cmd / middle click on the logo to the browser (new tab)', () => {
+    const app = TestBed.createComponent(App).componentInstance as unknown as { goHome(e: MouseEvent): void; query: { (): string; set(v: string): void } };
+    const click = (init: MouseEventInit) => {
+      const event = new MouseEvent('click', { cancelable: true, ...init });
+      app.query.set('gala');
+      app.goHome(event);
+
+      return { handled: event.defaultPrevented, query: app.query() };
+    };
+
+    expect(click({ ctrlKey: true })).toEqual({ handled: false, query: 'gala' });
+    expect(click({ metaKey: true })).toEqual({ handled: false, query: 'gala' });
+    expect(click({ button: 1 })).toEqual({ handled: false, query: 'gala' });
+    expect(click({})).toEqual({ handled: true, query: '' });
+  });
+
   it('should switch brand and texts to English', async () => {
     const fixture = TestBed.createComponent(App);
     const i18n = TestBed.inject(I18nService);

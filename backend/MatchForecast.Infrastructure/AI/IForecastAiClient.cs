@@ -8,6 +8,17 @@ public interface IForecastAiClient
     /// Sistem ve kullanıcı prompt'unu gönderir; modelin düz metin cevabını ve token kullanımını döner.
     /// </summary>
     Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bu çağrıya özel düşünme seviyesiyle gönderir; seviyeyi desteklemeyen sağlayıcı kendi ayarını kullanır.
+    /// </summary>
+    /// <param name="systemPrompt">Sistem prompt'u.</param>
+    /// <param name="userPrompt">Kullanıcı prompt'u.</param>
+    /// <param name="thinkingLevel">minimal / low / medium / high; boşsa sağlayıcının genel ayarı.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <returns>Modelin cevabı ve token kullanımı.</returns>
+    Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, string? thinkingLevel, CancellationToken cancellationToken) =>
+        CompleteAsync(systemPrompt, userPrompt, cancellationToken);
 }
 
 /*

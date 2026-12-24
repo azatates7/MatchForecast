@@ -217,7 +217,8 @@ public class AskService {
 
         ensureWithinDailyLimit();
         // Çağrı "Ask" olarak kaydedilir; tahminlerin günlük AI sınırına takılmaz ve onu harcamaz.
-        AiCompletion completion = ai.complete(context.fixtureId(), AiUsageStore.PURPOSE_ASK, AskPrompt.SYSTEM, prompt, true);
+        AiCompletion completion = ai.complete(context.fixtureId(), AiUsageStore.PURPOSE_ASK, AskPrompt.SYSTEM, prompt, true,
+            properties.thinkingLevel());
         String answer = AskPrompt.parseAnswer(completion.text());
         if (answer == null) {
             throw new ForecastException(HttpStatus.BAD_GATEWAY, Lang.t("Yapay zeka cevap veremedi. Tekrar dener misin ?",

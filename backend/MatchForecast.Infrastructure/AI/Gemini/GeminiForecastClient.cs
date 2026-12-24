@@ -15,7 +15,10 @@ public sealed class GeminiForecastClient(
     private readonly AiProviderOptions _opt = options.Value.Gemini;
     private readonly int _maxTokens = options.Value.MaxTokens;
 
-    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken)
+    public Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken cancellationToken) =>
+        CompleteAsync(systemPrompt, userPrompt, null, cancellationToken);
+
+    public async Task<AiCompletion> CompleteAsync(string systemPrompt, string userPrompt, string? thinkingLevel, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_opt.ApiKey))
         {
@@ -28,7 +31,7 @@ public sealed class GeminiForecastClient(
         {
             systemInstruction = new { parts = new[] { new { text = systemPrompt } } },
             contents = new[] { new { role = "user", parts = new[] { new { text = userPrompt } } } },
-            generationConfig = GeminiThinking.GenerationConfig(_maxTokens, _opt.ThinkingLevel)
+            generationConfig = GeminiThinking.GenerationConfig(_maxTokens, string.IsNullOrWhiteSpace(thinkingLevel) ? _opt.ThinkingLevel : thinkingLevel)
         };
 
         // BaseUrl ".../v1beta/" olmalı; istek ".../v1beta/models/{model}:generateContent" adresine gider.

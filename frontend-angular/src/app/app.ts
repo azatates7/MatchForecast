@@ -25,11 +25,11 @@ import { AdminPanel } from './components/admin-panel';
 import { AccountPanel } from './components/account-panel';
 import { SecurityTab } from './components/admin-security-tab';
 import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
-import { MATCH_DAYS_BACK, addDays, clampMatchDate, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 import { applyDefaultLang } from './core/i18n/i18n';
 import { visibleInterval } from './core/visibility';
-import { WIDE_ASIDE_QUERY } from './core/absences';
+import { LINEUP_REFRESH_MS, WIDE_ASIDE_QUERY, lineupRefreshDue, lineupRefreshed } from './core/absences';
 import { Swipe } from './components/swipe';
 import { OfflineBanner } from './components/offline-banner';
 import { ScoreAnnouncer } from './components/score-announcer';
@@ -603,6 +603,24 @@ export class App {
       onCleanup(() => { cancelled = true; clearTimeout(timer); });
     });
 
+    // Açık analiz: maça 45 dakika kaladan başlama saatine kadar resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
+    effect(onCleanup => {
+      const forecast = this.forecast();
+      if (!this.loggedIn() || !forecast || forecast.match.id !== this.selectedId())
+        return;
+
+      let cancelled = false;
+      const stop = visibleInterval(() => {
+        if (!lineupRefreshDue(forecast, Date.now()))
+          return;
+
+        getForecast(forecast.match.id)
+          .then(next => { if (!cancelled && lineupRefreshed(forecast, next)) this.forecast.set(next); })
+          .catch(() => { /* ağ hatası: ekrandaki tahmin kalır */ });
+      }, LINEUP_REFRESH_MS);
+      onCleanup(() => { cancelled = true; stop(); });
+    });
+
     // Sıradaki başlama saatinde liste bir kez yenilenir; maç hâlâ "NS" görünüyorsa aşağıdaki yenileme devralır.
     effect(onCleanup => {
       if (!this.loggedIn())
@@ -715,9 +733,10 @@ export class App {
   // Logo/site adı: admin panelinden çıkar, bugünün maçlarına döner, seçimi ve aramayı sıfırlar.
   // Lig filtresi ve favoriler korunur (kullanıcının kendi tercihi). Devam eden analiz cevabı yok sayılır.
   // Zaten ana sayfadaysa (bugün, maç / yönetim açık değil) sayfa yenilenir: maç listesi, öne çıkanlar ve isabet özeti yeniden alınır, sayfa başa kayar.
-  protected goHome(e: Event) {
-    e.preventDefault();
-    this.showToday();
+  // Ctrl / Cmd / Shift ile ya da orta tuşla tıklamada karışılmaz: tarayıcı ana sayfayı yeni sekmede / pencerede açar, bu sekme olduğu gibi kalır.
+  protected goHome(e: MouseEvent) {
+    if (isPlainClick(e))
+      this.showToday();
   }
 
   private showToday() {

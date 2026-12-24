@@ -46,8 +46,8 @@ public sealed class AskTests : IClassFixture<WebApplicationFactory<Program>>, ID
             .ReturnsAsync([Today, Today with { Id = 502, League = "Premier League", Country = "England", HomeTeam = "Arsenal", AwayTeam = "Chelsea" }]);
         odds.Setup(o => o.GetMatchAsync(TodayId, It.IsAny<CancellationToken>())).ReturnsAsync(Today);
         odds.Setup(o => o.GetLineupsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        _ai.Setup(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback<string, string, CancellationToken>((_, prompt, _) => _prompts.Add(prompt))
+        _ai.Setup(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), "minimal", It.IsAny<CancellationToken>()))
+            .Callback<string, string, string?, CancellationToken>((_, prompt, _, _) => _prompts.Add(prompt))
             .ReturnsAsync(new AiCompletion("""{"answer":"Trabzonspor önde."}"""));
 
         _factory = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>

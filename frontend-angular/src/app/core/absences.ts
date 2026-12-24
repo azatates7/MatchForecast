@@ -856,6 +856,28 @@ export function officialLineupUpdate(f: ForecastResult): string | null {
   return !f.lineupsAfterForecast && (f.lineups ?? []).some(l => l.kind === 'Official') && !Number.isNaN(checked) && generated > checked ? f.generatedAt : null
 }
 
+/** Açık sayfada kadronun yenilenmeye başladığı süre (maça kalan dakika); sunucu resmi 11'i de bundan önce sormaz (Forecast:PreMatchMinutes). */
+export const LINEUP_REFRESH_MINUTES = 45
+
+/** Açık sayfada kadronun yenilenme aralığı; sunucu açıklanmamış kadroyu da 5 dakikada bir sorar. */
+export const LINEUP_REFRESH_MS = 5 * 60_000
+
+const officialLineups = (f: ForecastResult) => (f.lineups ?? []).filter(l => l.kind === 'Official').length
+
+/** Açık sayfa kadroyu yenilemeli mi: maça 45 dakikadan az kaldı, maç başlamadı ve tahmin henüz iki takımın resmi 11'iyle üretilmedi. */
+export function lineupRefreshDue(f: ForecastResult, now: number): boolean {
+  const left = Date.parse(f.match.kickoff) - now
+  if (!(left > 0 && left <= LINEUP_REFRESH_MINUTES * 60_000))
+    return false
+
+  return officialLineups(f) < 2 || !!f.lineupsAfterForecast
+}
+
+/** Yenilenen tahmin ekranı değiştirmeli mi: yeni resmi 11 geldi ya da tahmin yeniden üretildi. Aynıysa ekran yeniden çizilmez. */
+export function lineupRefreshed(prev: ForecastResult, next: ForecastResult): boolean {
+  return prev.match.id === next.match.id && (prev.generatedAt !== next.generatedAt || officialLineups(prev) !== officialLineups(next))
+}
+
 /** Saat damgası; bugünden eskiyse gün-ay ile ("19.12 23:47"): önceki geceki tarama saati bugünün saati sanılmasın. */
 export function stampTime(iso: string, locale: string, now: number = Date.now()): string {
   const d = new Date(iso)

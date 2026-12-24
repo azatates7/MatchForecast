@@ -1,4 +1,9 @@
 using MatchForecast.Common.Enums;
+using MatchForecast.Common.Extensions;
+using MatchForecast.Data.Configuration;
+using MatchForecast.Api.Services.Locks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
@@ -86,6 +91,46 @@ public class ForecastServiceTests
 
         await CreateService(dailyCallLimit: 200).GetForecastAsync(id, true, CancellationToken.None, freshInputs: true);
 
+        _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Maç öncesi yenileme: AI hatasında ya da günlük sınır doluyken maç "yenilendi" işaretli kalmaz, sonraki tarama yeniden dener; başarılı maç bir daha yenilenmez.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreMatchRefresh_RetriesTheMatchOnTheNextScan_UntilItSucceeds(bool dailyLimit)
+    {
+        const int id = 9205;
+        var kickoff = DateTimeOffset.Now.AddMinutes(30);
+        _mockOdds.Setup(o => o.GetMatchAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(id, kickoff, "Türkiye Kupası", "Turkey", "Gaziantep FK", "Balıkesirspor", "NS"));
+        _mockOdds.Setup(o => o.GetLineupsAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new TeamLineup("Gaziantep FK", null, [], TeamLineup.Official), new TeamLineup("Balıkesirspor", null, [], TeamLineup.Official)]);
+        if (dailyLimit)
+            _mockUsage.Setup(u => u.CallsTodayAsync(It.IsAny<CancellationToken>())).ReturnsAsync(200);
+        else
+            SetupAi("bozuk cevap");
+
+        await using var services = new ServiceCollection()
+            .AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase($"pre-match-{dailyLimit}"))
+            .AddScoped(_ => CreateService(dailyCallLimit: 200))
+            .BuildServiceProvider();
+        var db = services.GetRequiredService<AppDbContext>();
+        db.Forecasts.Add(new ForecastRecord { FixtureId = id, Kickoff = TimeZoneInfo.ConvertTime(kickoff, IstanbulTime.Zone).DateTime });
+        await db.SaveChangesAsync();
+        var job = new PreMatchRefreshJob(db, _mockOdds.Object, new DistributedLock(_cache, scopes: null), services.GetRequiredService<IServiceScopeFactory>(),
+            new JobRunStore(db, NullLogger<JobRunStore>.Instance), Options.Create(new ForecastOptions()), NullLogger<PreMatchRefreshJob>.Instance, TimeProvider.System);
+
+        await job.RunAsync(CancellationToken.None);
+        Assert.False(await _cache.ExistsAsync(PreMatchRefreshJob.DoneKey(id)));
+
+        _mockUsage.Setup(u => u.CallsTodayAsync(It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        SetupAi(ValidAiJson);
+        _mockAi.Invocations.Clear();
+        await job.RunAsync(CancellationToken.None);
+        await job.RunAsync(CancellationToken.None);
+
+        Assert.True(await _cache.ExistsAsync(PreMatchRefreshJob.DoneKey(id)));
         _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 

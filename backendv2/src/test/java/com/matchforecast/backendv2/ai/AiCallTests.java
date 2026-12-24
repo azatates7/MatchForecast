@@ -49,6 +49,16 @@ class AiCallsTest {
     }
 
     @Test
+    void callCanUseItsOwnThinkingLevel() {
+        AiCompletion completion = new AiCompletion("{}", 100, 50);
+        when(gemini.complete("s", "u", "minimal")).thenReturn(completion);
+        when(gemini.complete("s", "u")).thenReturn(new AiCompletion("genel", 100, 50));
+
+        assertThat(calls.complete(7, AiUsageStore.PURPOSE_ASK, "s", "u", true, "minimal")).isSameAs(completion);
+        assertThat(calls.complete(7, AiUsageStore.PURPOSE_ASK, "s", "u", true, " ").text()).isEqualTo("genel");
+    }
+
+    @Test
     void failedCallIsRecordedWithProvidersRealStatus() {
         when(usage.callsToday()).thenReturn(10);
         when(gemini.complete("s", "u")).thenThrow(AiException.upstream("Gemini", 429));
