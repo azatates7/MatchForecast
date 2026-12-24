@@ -21,20 +21,26 @@ class ShareControllerTest {
 
     @Test
     void htmlWritesMatchTitleDayAndTimeAndRedirectsToTheMatch() {
-        String html = ShareController.html(match("Galatasaray", "Fenerbahçe", "2026-12-21T17:00:00Z"), 1001, "https://matchforecast.online", NOW);
+        String html = ShareController.html(match("Galatasaray", "Fenerbahçe", "2026-12-21T17:00:00Z"), 1001, "https://matchforecast.online", NOW, true);
 
         assertThat(html)
             .contains("<meta property=\"og:title\" content=\"Galatasaray – Fenerbahçe\">")
             .contains("<meta property=\"og:description\" content=\"Süper Lig · Bugün 20:00 · Yapay zeka destekli maç analizi\">")
             .contains("<meta property=\"og:image\" content=\"https://matchforecast.online/og-image.png\">")
-            .contains("<meta http-equiv=\"refresh\" content=\"0;url=/#match/1001\">");
+            .contains("<meta http-equiv=\"refresh\" content=\"0;url=/match/1001\">")
+            .contains("<meta property=\"og:url\" content=\"https://matchforecast.online/match/1001\">");
+    }
+
+    @Test
+    void previewBotsAreNotRedirected() {
+        assertThat(ShareController.html(null, 5, "https://x.test", NOW, false)).doesNotContain("http-equiv").contains("<a href=\"/match/5\">");
     }
 
     @Test
     void htmlEscapesNamesAndFallsBackWhenMatchIsUnknown() {
-        assertThat(ShareController.html(match("A&B <FC>", "\"C\"", "2026-12-21T17:00:00Z"), 5, "https://x.test", NOW))
+        assertThat(ShareController.html(match("A&B <FC>", "\"C\"", "2026-12-21T17:00:00Z"), 5, "https://x.test", NOW, true))
             .contains("content=\"A&amp;B &lt;FC&gt; – &quot;C&quot;\"");
-        assertThat(ShareController.html(null, 5, "https://x.test", NOW)).contains("<meta property=\"og:title\" content=\"Maç Analiz\">");
+        assertThat(ShareController.html(null, 5, "https://x.test", NOW, true)).contains("<meta property=\"og:title\" content=\"Maç Analiz\">");
     }
 
     @Test

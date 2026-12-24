@@ -152,7 +152,7 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
             Record(4, now.AddHours(-1)),   // 115 dk dolmadı => sorulmaz
             Record(5, now.AddDays(-10)),   // LookbackDays dışında => vazgeçildi
             Record(6, now.AddHours(-30)));  // Sonucu zaten var
-        db.MatchResults.Add(new MatchResult { FixtureId = 6, Status = "FT", HomeGoals = 0, AwayGoals = 0 });
+        db.MatchResults.Add(new MatchResult { FixtureId = 6, Status = "FT", HomeGoals = 0, AwayGoals = 0, HomeYellowCards = 1, AwayYellowCards = 2 });
         await db.SaveChangesAsync();
 
         var provider = new FakeResultProvider(
@@ -217,6 +217,53 @@ public class AccuracyTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal((1, 0), (requested, saved));
         var waiting = await db.MatchResults.SingleAsync(r => r.FixtureId == 1);
         Assert.Equal(("PST", now), (waiting.Status, waiting.CreatedAt));
+    }
+
+    [Fact]
+    public async Task SettleAsync_FillsMissingCards_WhenTheyArriveLater()
+    {
+        // Skoru kaydedilmiş, kartı gelmemiş maç saatte bir, 3 gün boyunca yeniden sorulur; kart gelince aynı satır güncellenir.
+        var now = new DateTime(2026, 12, 24, 12, 0, 0);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new AppDbContext(options);
+        db.Forecasts.AddRange(Record(1, now.AddHours(-20)), Record(2, now.AddHours(-20)), Record(3, now.AddHours(-20)), Record(4, now.AddDays(-5)));
+        db.MatchResults.AddRange(
+            new MatchResult { FixtureId = 1, Status = "FT", HomeGoals = 7, AwayGoals = 0, CreatedAt = now.AddHours(-18) },
+            new MatchResult { FixtureId = 2, Status = "FT", HomeGoals = 1, AwayGoals = 1, CreatedAt = now.AddHours(-18) },
+            new MatchResult { FixtureId = 3, Status = "FT", HomeGoals = 2, AwayGoals = 0, CreatedAt = now.AddMinutes(-30) },
+            new MatchResult { FixtureId = 4, Status = "FT", HomeGoals = 2, AwayGoals = 0, CreatedAt = now.AddDays(-4) });
+        await db.SaveChangesAsync();
+        var provider = new FakeResultProvider(new FixtureResult(1, "FT", 7, 0, 4, 0, 1, 2), new FixtureResult(2, "FT", 1, 1, 0, 0));
+
+        var (requested, saved) = await ResultSettlementWorker.SettleAsync(db, provider, new AccuracyOptions(), now, CancellationToken.None);
+
+        Assert.Equal((2, 1), (requested, saved));
+        Assert.Equal(new[] { 1, 2 }, provider.Requested.Order());
+        var filled = await db.MatchResults.SingleAsync(r => r.FixtureId == 1);
+        Assert.Equal((7, 1, 2), (filled.HomeGoals, filled.HomeYellowCards, filled.AwayYellowCards));
+        var waiting = await db.MatchResults.SingleAsync(r => r.FixtureId == 2);
+        Assert.Equal((1, null, now), (waiting.HomeGoals, waiting.HomeYellowCards, waiting.CreatedAt));
+    }
+
+    [Theory]
+    [InlineData("FT", 1, 2)]
+    [InlineData("AET", 1, 2)]
+    public void ResultProvider_CountsYellowCardsFromEvents_WithoutStatistics(string status, int home, int away)
+    {
+        using var doc = JsonDocument.Parse($$"""
+            { "fixture": { "id": 80, "status": { "short": "{{status}}" } }, "teams": { "home": { "id": 1 }, "away": { "id": 2 } },
+              "score": { "fulltime": { "home": 1, "away": 1 } }, "statistics": [],
+              "events": [
+                { "time": { "elapsed": 10 }, "team": { "id": 1 }, "type": "Card", "detail": "Yellow Card" },
+                { "time": { "elapsed": 40 }, "team": { "id": 2 }, "type": "Card", "detail": "Yellow Card" },
+                { "time": { "elapsed": 90, "extra": 3 }, "team": { "id": 2 }, "type": "Card", "detail": "Yellow Card" },
+                { "time": { "elapsed": 91 }, "team": { "id": 1 }, "type": "Card", "detail": "Yellow Card" },
+                { "time": { "elapsed": 70 }, "team": { "id": 1 }, "type": "Card", "detail": "Red Card" } ] }
+            """);
+
+        var r = ApiFootballResultProvider.Parse(doc.RootElement);
+
+        Assert.Equal((home, away), (r.HomeYellowCards, r.AwayYellowCards));
     }
 
     [Fact]

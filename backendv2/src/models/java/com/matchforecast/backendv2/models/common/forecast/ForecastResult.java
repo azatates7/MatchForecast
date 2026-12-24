@@ -30,11 +30,13 @@ import com.matchforecast.backendv2.models.common.match.TeamLineup;
  * @param previous Maç öncesi yenilemeden önceki tahmin; diğer durumlarda null
  * @param version Tahmin sürümü (ForecastVersions)
  * @param lineupsAfterForecast Resmi 11 tahminden sonra açıklandıysa true; yalnızca okunurken doldurulur
+ * @param insights Gol atma ihtimalleri, yapay zekaların skorları, maçın önemi gibi ek bilgiler; eski kayıtlarda null
  */
 public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeProbabilities outcomes, List<StatProjection> stats,
                              List<Prediction> predictions, OffsetDateTime generatedAt, AbsenceReport absences, MarketComparison market,
                              MatchCoaches coaches, List<TeamLineup> lineups, OffsetDateTime preMatchRefreshAt, MatchWeather weather,
-                             SecondHalfForecast secondHalf, PreviousForecast previous, String version, boolean lineupsAfterForecast) {
+                             SecondHalfForecast secondHalf, PreviousForecast previous, String version, boolean lineupsAfterForecast,
+                             MatchInsights insights) {
 
     /**
      * @param current Maçın güncel hali
@@ -42,7 +44,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withMatch(MatchSummary current) {
         return new ForecastResult(current, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, lineups, preMatchRefreshAt,
-            weather, secondHalf, previous, version, lineupsAfterForecast);
+            weather, secondHalf, previous, version, lineupsAfterForecast, insights);
     }
 
     /**
@@ -51,7 +53,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withAbsences(AbsenceReport report) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, report, market, coaches, lineups, preMatchRefreshAt,
-            weather, secondHalf, previous, version, lineupsAfterForecast);
+            weather, secondHalf, previous, version, lineupsAfterForecast, insights);
     }
 
     /**
@@ -60,7 +62,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withMarket(MarketComparison comparison) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, comparison, coaches, lineups, preMatchRefreshAt,
-            weather, secondHalf, previous, version, lineupsAfterForecast);
+            weather, secondHalf, previous, version, lineupsAfterForecast, insights);
     }
 
     /**
@@ -70,7 +72,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withLineups(List<TeamLineup> official, boolean afterForecast) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, official, preMatchRefreshAt,
-            weather, secondHalf, previous, version, afterForecast);
+            weather, secondHalf, previous, version, afterForecast, insights);
     }
 
     /**
@@ -79,7 +81,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withPreMatchRefreshAt(OffsetDateTime refreshAt) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, lineups, refreshAt,
-            weather, secondHalf, previous, version, lineupsAfterForecast);
+            weather, secondHalf, previous, version, lineupsAfterForecast, insights);
     }
 
     /**
@@ -88,7 +90,7 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withSecondHalf(SecondHalfForecast analysis) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, lineups, preMatchRefreshAt,
-            weather, analysis, previous, version, lineupsAfterForecast);
+            weather, analysis, previous, version, lineupsAfterForecast, insights);
     }
 
     /**
@@ -97,6 +99,6 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
      */
     public ForecastResult withPrevious(PreviousForecast earlier) {
         return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, lineups, preMatchRefreshAt,
-            weather, secondHalf, earlier, version, lineupsAfterForecast);
+            weather, secondHalf, earlier, version, lineupsAfterForecast, insights);
     }
 }

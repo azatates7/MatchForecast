@@ -26,7 +26,7 @@ class ForecastChangeTest {
 
     private static ForecastResult forecast(OutcomeProbabilities before, OutcomeProbabilities after) {
         return new ForecastResult(MATCH, null, after, null, null, null, null, null, null, null, null, null, null,
-            before == null ? null : new PreviousForecast(null, before), null, false);
+            before == null ? null : new PreviousForecast(null, before), null, false, null);
     }
 
     @Test
@@ -47,7 +47,7 @@ class ForecastChangeTest {
         assertThat(turkish.body()).isEqualTo("Galatasaray – Fenerbahçe: resmi 11'lerle tahmin değişti. Galatasaray kazanır 2-1 => Beraberlik 1-1.");
         assertThat(ForecastChange.message(MATCH, forecast, "en").body())
             .isEqualTo("Galatasaray – Fenerbahçe: forecast changed with the starting XIs. Galatasaray win 2-1 => Draw 1-1.");
-        assertThat(turkish.url()).isEqualTo("/#match/7");
+        assertThat(turkish.url()).isEqualTo("/match/7");
         assertThat(turkish.tag()).isEqualTo("match-7-forecast");
     }
 }

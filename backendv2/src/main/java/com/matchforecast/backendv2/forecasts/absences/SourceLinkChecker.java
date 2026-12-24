@@ -124,21 +124,57 @@ public class SourceLinkChecker {
             return false;
         }
 
+        String status = exchange(uri, TIMEOUT, socket -> {
+            send(socket, uri, USER_AGENT, "*/*");
+
+            return statusLine(socket);
+        });
+
+        return status != null && isFound(status);
+    }
+
+    /**
+     * Açık bağlantıda istek gönderip cevabı okur.
+     *
+     * @param <T> Okunan cevap
+     */
+    @FunctionalInterface
+    interface Exchange<T> {
+
+        /**
+         * @param socket Bağlantı (https'te şifreli)
+         * @return Okunan cevap
+         * @throws IOException Bağlantı kesilirse
+         */
+        T with(Socket socket) throws IOException;
+    }
+
+    /**
+     * Adrese yalnızca açık internetteyse bağlanır (SSRF koruması): ad bir kez çözülür, bağlantı denetlenen IP'ye açılır.
+     *
+     * @param uri Denetlenmiş adres (checkable)
+     * @param limit Bağlanma ve her okuma için süre
+     * @param exchange İstek ve cevap
+     * @param <T> Okunan cevap
+     * @return Cevap; adres yerel ya da özelse null
+     * @throws IOException Bağlanılamazsa
+     */
+    static <T> T exchange(URI uri, Duration limit, Exchange<T> exchange) throws IOException {
         String host = uri.getHost();
         InetAddress[] addresses = InetAddress.getAllByName(host);
         for (InetAddress address : addresses) {
             if (!isPublic(address)) {
-                return false;
+                return null;
             }
         }
 
         boolean https = "https".equalsIgnoreCase(uri.getScheme());
-        int timeout = (int) TIMEOUT.toMillis();
+        int timeout = (int) limit.toMillis();
         try (Socket plain = new Socket()) {
             plain.connect(new InetSocketAddress(addresses[0], https ? 443 : 80), timeout);
             plain.setSoTimeout(timeout);
             if (!https) {
-                return isFound(request(plain, uri));
+                return exchange.with(plain);
             }
 
             try (SSLSocket secure = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(plain, IDN.toASCII(host), 443, true)) {
@@ -146,20 +182,31 @@ public class SourceLinkChecker {
                 parameters.setEndpointIdentificationAlgorithm("HTTPS");
                 secure.setSSLParameters(parameters);
 
-                return isFound(request(secure, uri));
+                return exchange.with(secure);
             }
         }
     }
 
-    // Durum satırı ("HTTP/1.1 200 OK"); toASCIIString satır sonu içermez, başlığa ek satır sızdırılamaz.
-    private static String request(Socket socket, URI uri) throws IOException {
+    /**
+     * GET isteği gönderir; toASCIIString satır sonu içermez, başlığa ek satır sızdırılamaz.
+     *
+     * @param socket Bağlantı
+     * @param uri Adres
+     * @param userAgent İstemci adı
+     * @param accept İstenen içerik türü
+     * @throws IOException Gönderilemezse
+     */
+    static void send(Socket socket, URI uri, String userAgent, String accept) throws IOException {
         URI ascii = URI.create(uri.toASCIIString());
         String path = ascii.getRawPath() == null || ascii.getRawPath().isEmpty() ? "/" : ascii.getRawPath();
         String target = ascii.getRawQuery() == null ? path : path + "?" + ascii.getRawQuery();
-        socket.getOutputStream().write(("GET " + target + " HTTP/1.1\r\nHost: " + ascii.getHost() + "\r\nUser-Agent: " + USER_AGENT
-            + "\r\nAccept: */*\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        socket.getOutputStream().write(("GET " + target + " HTTP/1.1\r\nHost: " + ascii.getHost() + "\r\nUser-Agent: " + userAgent
+            + "\r\nAccept: " + accept + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
+    }
 
+    // Durum satırı ("HTTP/1.1 200 OK").
+    private static String statusLine(Socket socket) throws IOException {
         StringBuilder line = new StringBuilder();
         for (int c = socket.getInputStream().read(); c != -1 && c != '\n' && line.length() < MAX_STATUS_LINE; c = socket.getInputStream().read()) {
             line.append((char) c);

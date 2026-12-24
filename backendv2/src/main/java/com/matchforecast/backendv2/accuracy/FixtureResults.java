@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * API-Football fixtures?ids= cevabından maç sonuçları; v1'deki ApiFootballResultProvider ile aynı kurallar.
  * - Skor score.fulltime / score.halftime'dan: uzatmalı ve penaltılı maçta da 90 dakikanın skoru ("goals" uzatma gollerini de içerir).
- * - Sarı kart maç istatistiğinden, yalnızca normal sürede biten maçta (istatistik uzatmayı 90 dakikadan ayırmaz).
+ * - Sarı kart maç istatistiğinden; istatistik yoksa ya da maç uzatmaya gittiyse (istatistik uzatmayı 90 dakikadan ayırmaz) olaylardan, 90. dakikaya kadar.
  */
 public final class FixtureResults {
 
@@ -55,14 +55,61 @@ public final class FixtureResults {
 
             String status = item.path("fixture").path("status").path("short").asString("");
             JsonNode score = item.path("score");
-            boolean regularTime = "FT".equals(status);
+            Cards cards = cards(item, status);
             results.add(new FixtureResult(id, status,
                 number(score.path("fulltime").path("home")), number(score.path("fulltime").path("away")),
                 number(score.path("halftime").path("home")), number(score.path("halftime").path("away")),
-                regularTime ? yellowCards(item, "home") : null, regularTime ? yellowCards(item, "away") : null));
+                cards.home(), cards.away()));
         }
 
         return results;
+    }
+
+    /**
+     * @param home Ev sahibinin sarı kartı; bilinmiyorsa null
+     * @param away Deplasmanın sarı kartı; bilinmiyorsa null
+     */
+    private record Cards(Integer home, Integer away) {
+    }
+
+    private static Cards cards(JsonNode item, String status) {
+        if ("FT".equals(status)) {
+            Cards statistics = new Cards(yellowCards(item, "home"), yellowCards(item, "away"));
+            if (statistics.home() != null && statistics.away() != null) {
+                return statistics;
+            }
+        }
+
+        return "FT".equals(status) || "AET".equals(status) || "PEN".equals(status) ? eventCards(item) : new Cards(null, null);
+    }
+
+    // Olaylardaki sarı kartlar (90. dakikaya kadar). Hiç kart olayı yoksa kart verisi gelmemiş olabilir => null.
+    private static Cards eventCards(JsonNode item) {
+        Integer homeId = number(item.path("teams").path("home").path("id"));
+        Integer awayId = number(item.path("teams").path("away").path("id"));
+        int home = 0;
+        int away = 0;
+        boolean any = false;
+        for (JsonNode event : item.path("events")) {
+            Integer minute = number(event.path("time").path("elapsed"));
+            if (!"Card".equals(event.path("type").asString("")) || minute == null || minute > 90) {
+                continue;
+            }
+
+            any = true;
+            Integer team = number(event.path("team").path("id"));
+            if (!"Yellow Card".equals(event.path("detail").asString("")) || team == null) {
+                continue;
+            }
+
+            if (team.equals(homeId)) {
+                home++;
+            } else if (team.equals(awayId)) {
+                away++;
+            }
+        }
+
+        return any ? new Cards(home, away) : new Cards(null, null);
     }
 
     // Kart görmeyen takımda değer null gelir => 0; istatistik ya da satır hiç yoksa null.

@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 
 import com.matchforecast.backendv2.models.common.match.TeamRecentForm;
@@ -25,6 +26,8 @@ public final class RecentForms {
     // Deplasman şehri takımın şehrine en fazla bu kadar uzaksa otobüs, daha uzaksa uçak.
     public static final double BUS_DISTANCE_KM = 300;
 
+    // Türkiye liglerinin API-Football numaraları (Süper Lig, 1. Lig, 2. Lig, 3. Lig).
+    private static final Set<Integer> TURKISH_LEAGUES = Set.of(203, 204, 205, 552, 553, 554, 1027);
     // Saat farkı / yuvarlama payı: başlama saati aynı maç "bu maç" sayılır.
     private static final Duration SAME_MATCH = Duration.ofMinutes(30);
 
@@ -100,6 +103,19 @@ public final class RecentForms {
             .filter(m -> Boolean.TRUE.equals(m.isLeague()) && m.leagueId() != null && m.season() != null && m.kickoff().isBefore(kickoff))
             .max(Comparator.comparing(TeamRecentMatch::kickoff))
             .orElse(null);
+    }
+
+    /**
+     * Takım Türkiye liglerinde mi oynuyor.
+     *
+     * @param matches Takımın oynanmış maçları
+     * @param kickoff Yalnızca bu andan önceki maçlar sayılır
+     * @return Son lig maçı bir Türkiye ligindeyse true
+     */
+    public static boolean playsInTurkey(List<TeamRecentMatch> matches, OffsetDateTime kickoff) {
+        TeamRecentMatch last = lastLeagueMatch(matches, kickoff);
+
+        return last != null && TURKISH_LEAGUES.contains(last.leagueId());
     }
 
     /**

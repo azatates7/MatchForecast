@@ -4,12 +4,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import com.matchforecast.backendv2.ai.AiCalls;
 import com.matchforecast.backendv2.ai.AiCompletion;
@@ -18,14 +21,18 @@ import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
 import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
+import com.matchforecast.backendv2.forecasts.engine.CupRotations;
 import com.matchforecast.backendv2.forecasts.engine.Derbies;
 import com.matchforecast.backendv2.forecasts.engine.ForecastCalibration;
 import com.matchforecast.backendv2.forecasts.engine.ForecastException;
+import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiScoreline;
 import com.matchforecast.backendv2.forecasts.engine.ForecastModels.AiStatsResponse;
 import com.matchforecast.backendv2.forecasts.engine.ForecastPrompt;
+import com.matchforecast.backendv2.forecasts.engine.ForecastRanges;
 import com.matchforecast.backendv2.forecasts.engine.ForecastVersions;
 import com.matchforecast.backendv2.forecasts.engine.GoalBaseline;
 import com.matchforecast.backendv2.forecasts.engine.HeadToHead;
+import com.matchforecast.backendv2.forecasts.engine.InsightSide;
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
 import com.matchforecast.backendv2.forecasts.engine.LineupStrength;
 import com.matchforecast.backendv2.forecasts.engine.MarketBlender;
@@ -33,19 +40,24 @@ import com.matchforecast.backendv2.forecasts.engine.MatchNotes;
 import com.matchforecast.backendv2.forecasts.engine.MatchProjection;
 import com.matchforecast.backendv2.forecasts.engine.OddsMovement;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
+import com.matchforecast.backendv2.forecasts.engine.PlayerImpacts;
 import com.matchforecast.backendv2.forecasts.engine.PredictionSelector;
 import com.matchforecast.backendv2.forecasts.engine.ProjectionBuilder;
 import com.matchforecast.backendv2.forecasts.engine.Qualification;
 import com.matchforecast.backendv2.forecasts.engine.RecentXg;
+import com.matchforecast.backendv2.forecasts.engine.ScorerChances;
+import com.matchforecast.backendv2.forecasts.engine.SeasonStakes;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfBuilder;
 import com.matchforecast.backendv2.forecasts.engine.SecondHalfPrompt;
 import com.matchforecast.backendv2.forecasts.engine.SecondLeg;
+import com.matchforecast.backendv2.forecasts.engine.SetPieces;
 import com.matchforecast.backendv2.models.common.forecast.StatMetric;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
 import com.matchforecast.backendv2.forecasts.engine.VenueEffect;
 import com.matchforecast.backendv2.geo.CityDistances;
 import com.matchforecast.backendv2.matches.Coaches;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
+import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
@@ -54,9 +66,13 @@ import com.matchforecast.backendv2.messaging.ForecastPublisher;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.TeamStakes;
 import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
 import com.matchforecast.backendv2.models.common.forecast.Prediction;
 import com.matchforecast.backendv2.models.common.forecast.PreviousForecast;
+import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.MarketOdds;
@@ -69,6 +85,7 @@ import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
+import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
@@ -105,6 +122,8 @@ public class ForecastService {
      */
     public static final String PRE_MATCH = "pre-match";
 
+    private static final int MAX_AI_GOALS = 9;
+    private static final List<String> AI_SCORE_ORDER = List.of(AiScore.GPT, AiScore.GEMINI, AiScore.CLAUDE, AiScore.GROK);
     private static final Log LOG = LogFactory.getLog(ForecastService.class);
 
     private final MatchProvider matches;
@@ -122,6 +141,7 @@ public class ForecastService {
     private final Coaches coaches;
     private final RefereeRecords refereeRecords;
     private final RefereePages refereePages;
+    private final LineupPages lineupPages;
     private final OpenMeteoWeather weather;
     private final CityDistances distances;
     private final ForecastCalibrationStore calibrations;
@@ -145,6 +165,7 @@ public class ForecastService {
      * @param coaches Teknik direktörler
      * @param refereeRecords Hakemin bu sezonki maçları
      * @param refereePages TFF'nin hakem atamaları
+     * @param lineupPages API-Football vermediyse TFF'nin resmi 11'leri
      * @param weather Başlama saatindeki hava
      * @param distances Şehirler arası mesafe (deplasman takımının yolu)
      * @param calibrations Geçmiş isabete göre olasılık düzeltmesi
@@ -155,7 +176,7 @@ public class ForecastService {
     public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
                            AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, ForecastCache cache,
                            ForecastLock locks, AbsenceReports absenceReports, FeaturedOutcomes featured, Coaches coaches, RefereeRecords refereeRecords,
-                           RefereePages refereePages,
+                           RefereePages refereePages, LineupPages lineupPages,
                            OpenMeteoWeather weather, CityDistances distances, ForecastCalibrationStore calibrations, JsonMapper json, Clock clock,
                            @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
@@ -173,6 +194,7 @@ public class ForecastService {
         this.coaches = coaches;
         this.refereeRecords = refereeRecords;
         this.refereePages = refereePages;
+        this.lineupPages = lineupPages;
         this.weather = weather;
         this.distances = distances;
         this.calibrations = calibrations;
@@ -463,6 +485,10 @@ public class ForecastService {
         TeamRecentMatch firstLeg = TeamForms.firstLeg(match, homeRecent);
         SecondLeg.Factors secondLeg = SecondLeg.factors(match, firstLeg, homeNext, options.secondLegWeight());
         baseline = baseline == null ? null : baseline.withSecondLeg(secondLeg.home(), secondLeg.away());
+        // Şampiyonluğu garantileyen takım daha çok gol yer; diğer durumlar yalnızca gösterilir.
+        List<TeamStakes> stakes = SeasonStakes.of(match, standings);
+        baseline = baseline == null ? null : baseline.withChampion(SeasonStakes.concedeFactor(stakes, match.awayTeam(), match.leagueId()),
+            SeasonStakes.concedeFactor(stakes, match.homeTeam(), match.leagueId()));
         baseline = baseline == null ? null : baseline.withAbsences(
             attackFactor(match.homeTeam(), absences, lineups, homePlayers) * concedeFactor(match.awayTeam(), absences, lineups, awayPlayers),
             attackFactor(match.awayTeam(), absences, lineups, awayPlayers) * concedeFactor(match.homeTeam(), absences, lineups, homePlayers));
@@ -477,6 +503,7 @@ public class ForecastService {
             new ForecastPrompt.Context(conditions, refereeRecord, baseline, maxDeviation, options.statsMaxDeviation(), notes));
         AiCompletion completion = ai.complete(match.id(), PURPOSE, ForecastPrompt.SYSTEM, userPrompt, skipDailyLimit);
         AiStatsResponse response = AiResponseParser.parse(completion.text());
+        AiScoreline ownScore = response.score();
         if (baseline != null) {
             response = baseline.anchor(response, maxDeviation, options.statsMaxDeviation());
         }
@@ -505,16 +532,74 @@ public class ForecastService {
 
         // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
         MarketComparison market = MarketBlender.compare(modelProjection, odds, options.marketWeight());
+        InsightInputs inputs = new InsightInputs(
+            side(match.homeTeam(), match.homeTeamId(), projection.lambdas().get(StatMetric.HomeGoals), homePlayers, lineups, homeRecent, homeNext, forms),
+            side(match.awayTeam(), match.awayTeamId(), projection.lambdas().get(StatMetric.AwayGoals), awayPlayers, lineups, awayRecent, awayNext, forms),
+            absences.players(), stakes, setting.derby(), baseline == null ? null : baseline.source(), lineups.size() >= 2);
+        List<AiScore> aiScores = aiScores(ownScore, absences);
+        MatchInsights insights = failOpen(() -> insights(match, inputs, aiScores), "insights", match.id());
         // PreMatchRefreshAt okunurken hesaplanır, saklanmaz; ikinci yarı ve önceki tahmin keepEarlier'da eklenir.
         ForecastResult result = keepEarlier(new ForecastResult(match, LocalizedText.of(response.summary(), response.summaryEn()), projection.outcomes(),
             projection.stats(), predictions, OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), absences.withForm(forms), market,
             failOpen(() -> coaches.resolve(match, lineups), "coaches", match.id()), lineups.isEmpty() ? null : lineups, null, conditions, null, null,
-            ForecastVersions.of(calibrated, baseline != null), false), preMatch);
+            ForecastVersions.of(calibrated, baseline != null), false, insights), preMatch);
         cache.put(result);
         // Maç öncesi yenileme mevcut tahmini ezer ve yeni tahmin sayılmaz.
         save(match.id(), json.writeValueAsString(result), initiatedBy, preMatch ? "Refresh" : "Generated");
 
         return result;
+    }
+
+    /**
+     * Ek bilgilerin girdileri.
+     *
+     * @param home Ev sahibi
+     * @param away Deplasman takımı
+     * @param absences Eksik oyuncular (iki takım)
+     * @param stakes Maçın önemi
+     * @param derby Büyük rekabet mi
+     * @param source Veriye dayalı beklentinin kaynağı; yoksa null
+     * @param officialLineups İki takımın resmi 11'i açıklandı mı
+     */
+    private record InsightInputs(InsightSide home, InsightSide away, List<TeamAbsence> absences, List<TeamStakes> stakes, boolean derby, String source,
+                                 boolean officialLineups) {
+    }
+
+    // Tahminin yanındaki ek bilgiler; olasılıkları değiştirmez. Alınamazsa tahmin onsuz döner.
+    private MatchInsights insights(MatchSummary match, InsightInputs in, List<AiScore> aiScores) {
+        // Son maçların istatistiği xG için alındı; önbellekten okunur.
+        IntFunction<MatchXg> stats = id -> failOpen(() -> data.matchXg(id), "set pieces", match.id());
+
+        return new MatchInsights(ScorerChances.top(in.home(), in.away(), in.absences()),
+            PlayerImpacts.of(in.home(), in.away(), in.absences(), options.absenceWeight(), options.dixonColesRho()), aiScores,
+            CupRotations.of(match, in.home(), in.away(), in.derby()), in.stakes(),
+            Stream.of(SetPieces.of(in.home(), match.kickoff(), stats), SetPieces.of(in.away(), match.kickoff(), stats)).filter(Objects::nonNull).toList(),
+            ForecastRanges.of(in.home().goals(), in.away().goals(), options.dixonColesRho(), in.source(), in.officialLineups()));
+    }
+
+    private static InsightSide side(String team, Integer teamId, double goals, List<PlayerSeasonStats> players, List<TeamLineup> lineups,
+                                    List<TeamRecentMatch> recent, List<TeamNextMatch> next, List<TeamForm> forms) {
+        TeamLineup lineup = lineups.stream().filter(l -> team.equals(l.team())).findFirst().orElse(null);
+        Integer rested = null;
+        if (ScorerChances.starters(lineup) != null && !players.isEmpty()) {
+            rested = forms.stream().filter(f -> team.equals(f.team()) && f.restedRegulars() != null).findFirst().map(f -> f.restedRegulars().size()).orElse(0);
+        }
+
+        return new InsightSide(team, teamId, goals, players, lineup, recent, next, rested);
+    }
+
+    // Gemini'nin skoru asıl tahminin cevabından, diğer modellerinki basından (kaynağıyla).
+    private static List<AiScore> aiScores(AiScoreline own, AbsenceReport absences) {
+        boolean usable = own != null && isGoals(own.home()) && isGoals(own.away());
+        Stream<AiScore> asked = usable ? Stream.of(new AiScore(AiScore.GEMINI, own.home(), own.away())) : Stream.empty();
+        Stream<AiScore> published = absences == null || absences.aiScores() == null ? Stream.empty()
+            : absences.aiScores().stream().filter(news -> !usable || !AiScore.GEMINI.equals(news.provider()));
+
+        return Stream.concat(asked, published).sorted(Comparator.comparingInt(s -> AI_SCORE_ORDER.indexOf(s.provider()))).toList();
+    }
+
+    private static boolean isGoals(Integer goals) {
+        return goals != null && goals >= 0 && goals <= MAX_AI_GOALS;
     }
 
     /**
@@ -690,7 +775,7 @@ public class ForecastService {
 
         List<TeamLineup> lineups = failOpen(() -> data.lineups(match.id()), "lineups", match.id());
 
-        return lineups == null ? List.of() : lineups;
+        return lineupPages.complete(match, lineups == null ? List.of() : lineups);
     }
 
     /**

@@ -843,7 +843,9 @@ public sealed class ApiFootballOddsProvider(
         if (Id(teams[0]) is not { } first || Id(teams[1]) is not { } second)
             return null;
 
-        return new MatchXg(first, TeamStats(teams[0]).ExpectedGoals, second, TeamStats(teams[1]).ExpectedGoals);
+        var (home, away) = (TeamStats(teams[0]), TeamStats(teams[1]));
+
+        return new MatchXg(first, home.ExpectedGoals, second, away.ExpectedGoals, home.Corners, away.Corners);
     }
 
     /*

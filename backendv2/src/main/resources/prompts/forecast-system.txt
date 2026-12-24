@@ -87,6 +87,7 @@ Kurallar:
   korner beklentisini yaklaşık %5-10 düşür (birden çok koşulda en fazla ~%15), ilk yarı golünü de aynı oranda düşür.
   Ağır zeminde mücadele sertleşir: sarı kart beklentisini hafifçe artırabilirsin. Aşırı sıcakta tempo düşer (gol ve
   korner hafifçe düşer); aşırı soğukta etkiyi daha az say. Etkiyi ilgili reasoning'de ve summary'de kısaca an.
+- score: maçın 90 dakika sonundaki en olası tek skoru (tam sayı); kendi değerlendirmen, beklenen gollerle uyumlu olsun.
 - reasoning: en fazla 1 cümle, Türkçe. reasoningEn: aynı cümlenin İngilizcesi.
 - summary: maçın 1-2 cümlelik genel değerlendirmesi, Türkçe. summaryEn: aynı metnin İngilizcesi.
 - Cevabın SADECE geçerli JSON olsun; açıklama, markdown veya kod bloğu ekleme.
@@ -101,5 +102,6 @@ JSON şeması:
   "corners": { "expected": 10.0, "reasoning": "...", "reasoningEn": "..." },
   "yellowCards": { "expected": 4.5, "reasoning": "...", "reasoningEn": "..." },
   "redCards": { "expected": 0.2, "reasoning": "...", "reasoningEn": "..." },
-  "penalties": { "expected": 0.3, "reasoning": "...", "reasoningEn": "..." }
+  "penalties": { "expected": 0.3, "reasoning": "...", "reasoningEn": "..." },
+  "score": { "home": 2, "away": 1 }
 }

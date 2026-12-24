@@ -32,11 +32,7 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
 
     private async Task<bool> IsReachableAsync(string url, CancellationToken cancellationToken)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
-            || !uri.IsDefaultPort
-            || !string.IsNullOrEmpty(uri.UserInfo))
-
+        if (Checkable(url) is not { } uri)
             return false;
 
         try
@@ -53,6 +49,19 @@ public sealed class SourceLinkChecker(HttpClient http, ILogger<SourceLinkChecker
             return false;
         }
     }
+
+    /// <summary>
+    /// Açılabilecek adres: http / https, varsayılan port, kullanıcı bilgisi yok.
+    /// </summary>
+    /// <param name="url">Adres.</param>
+    /// <returns>Adres; uygun değilse null.</returns>
+    public static Uri? Checkable(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && uri.IsDefaultPort
+        && string.IsNullOrEmpty(uri.UserInfo)
+            ? uri
+            : null;
 
     // SocketsHttpHandler.ConnectCallback: adres bağlanmadan önce çözülür; herhangi biri yerel/özel ise bağlantı reddedilir.
     public static async ValueTask<Stream> ConnectPublicOnlyAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)

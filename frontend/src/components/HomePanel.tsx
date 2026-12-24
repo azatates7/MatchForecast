@@ -4,7 +4,7 @@ import { countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
 import { FEATURED_COUNT, STRONGEST_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPicks, teamInitials, trendPath, trendPoints } from '../Home'
 import { minuteLabel } from './MatchStatus'
-import { isPlainClick, matchHash } from '../MatchRoute'
+import { isPlainClick, matchPath } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import type { MessageKey } from '../i18n/messages'
 import type { AccuracyDay, AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary } from '../types'
@@ -87,7 +87,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
           </div>
           <div className="home-bests">
             {best.map(({ match: m, pick }) => (
-              <a href={matchHash(m.id)} className="home-best" key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
+              <a href={matchPath(m.id)} className="home-best" key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <small>{leagueName(m.league, m.country)} · {time(m.kickoff)}</small>
                 <strong className="home-best-teams">{m.homeTeam} – {m.awayTeam}</strong>
                 <span className="home-best-pick"><i aria-hidden="true">★</i> <b>{loc(pick.label)}</b></span>
@@ -136,7 +136,7 @@ export default function HomePanel({ outcomes, matches, now, fetchedAt, showFeatu
               const countdown = live ? null : countdownView(m.kickoff, now, t, { ready: true, updated: o.withLineups })
 
               return (
-              <a href={matchHash(m.id)} className={`home-card${countdown?.left ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
+              <a href={matchPath(m.id)} className={`home-card${countdown?.left ? ' has-countdown' : ''}`} key={m.id} onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}>
                 <span className="home-card-top">
                   <span>{leagueName(m.league, m.country)}</span>
                   <span className={`home-card-time${live ? ' home-card-live' : ''}`}>{live ? `● ${minuteLabel(m, fetchedAt, now)}` : time(m.kickoff)}</span>
@@ -236,9 +236,9 @@ function RecentMatches({ summary, linkRecent }: { summary: AccuracySummary; link
         {page.items.map(m => (
           <li key={m.fixtureId} className="recent-card">
             <div className="recent-card-title">
-              {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. */}
+              {/* Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede /match/<id> ile açılır; misafire kapalı. */}
               {linkRecent
-                ? <a className="home-recent-link" href={matchHash(m.fixtureId)} target="_blank" rel="noopener"
+                ? <a className="home-recent-link" href={matchPath(m.fixtureId)} target="_blank" rel="noopener"
                     title={t('accuracy.openMatch', { match: `${m.homeTeam} – ${m.awayTeam}` })}>{m.homeTeam} – {m.awayTeam}</a>
                 : <>{m.homeTeam} – {m.awayTeam}</>}
             </div>

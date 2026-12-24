@@ -202,7 +202,7 @@ Sayfalar en sık 3 saatte bir okunur, bugünün ve yarının maçlarıyla eşle�
 kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: elle girilen, yayıncının sayfası, araştırma.
 
 Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
-**Yönetim => Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/#match/<id>`) yapıştırılır, "Getir" ile maç ve
+**Yönetim => Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/match/<id>`) yapıştırılır, "Getir" ile maç ve
 araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
 
 - Hemen geçerlidir (yeniden başlatma gerekmez); maç başlığında ve ana sayfa kartında bir sonraki istekte görünür.
@@ -234,6 +234,23 @@ Süper Lig, 1. Lig, 2. Lig, 3. Lig, Türkiye Kupası ve Süper Kupa maçlarını
 - Öncelik: TFF, API-Football, araştırma (Gemini). Kart ortalamaları ve tarz araştırmadan gelir; araştırma başka bir hakem bulduysa onunkiler gösterilmez.
 - Sayfa en sık 3 saatte bir okunur, bugün ile sonraki iki günün maçlarıyla eşleştirilir. Hakem tahminden sonra atanır ya da değişirse hazır tahminde de görünür.
 - Sayfa okunamazsa son bilinen atamalar kullanılır, 15 dakika sonra yeniden denenir ve uyarı loglanır ("Referee page ...").
+
+## Resmi 11'ler (Türkiye lig ve kupa maçları)
+
+Resmi 11 önce API-Football'dan istenir. Aynı maçlarda API iki takımın 11'ini vermediyse (kupa maçlarında ve alt liglerde olur) eksik olan, TFF'nin
+maç sayfasından okunur (`LineupPages`): ilk 11, yedekler ve teknik sorumlu. Elle işlem gerekmez.
+
+- `Referees:MatchPageUrl`: maç sayfasının adresi (sonuna sayfa numarası eklenir). Boş bırakılırsa okunmaz. Numara hakem sayfasından gelir.
+- Maça 45 dakika kaladan başlayarak maç başına en sık 5 dakikada bir okunur; bulunan kadro 30 dakika saklanır, sonra yine önce API'ye sorulur.
+- Sayfada diziliş yoktur: kadro saha yerine listede görünür. Takım kadrosunda bulunmayan oyuncunun yalnızca adı ve numarası yazılır.
+- Sayfa okunamazsa muhtemel 11 kalır ve uyarı loglanır ("TFF match page ..."). Açık sayfa eksik 11'i maç boyunca 5 dakikada bir yeniden sorar.
+
+## Yapay zekaların skoru
+
+Bu kart için ek API anahtarı gerekmez: Gemini'nin skoru asıl tahminden, ChatGPT, Claude ve Grok'un skoru haberlerden (kaynağıyla) gelir. Skoru bulunamayan model kartta yer almaz.
+
+- Haberler Süper Lig, Türkiye Kupası ve Türk takımlarının Avrupa maçlarında eksik oyuncu aramasıyla birlikte aranır (`Absences:Enabled` açık olmalı). Kapatmak için `Absences:PublishedScores=false`.
+- Arama sorgusu artabilir; `Absences:MonthlySearchLimit` sınırı aynen geçerlidir. Logda "published AI scores verified" satırı kaç skorun haberinde doğrulandığını yazar.
 
 ## Kadro değerleri (UEFA maçları)
 
@@ -334,8 +351,9 @@ uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballReq
   `fixtures/statistics` ayrıca isteniyor (gereksiz API kotası).
 - Kayıt doğrulama e-postası bilerek istek içinde gönderilir (gönderilemezse kullanıcı hatayı hemen görür); SMTP yavaşsa
   "Doğrulama kodu gönder" en fazla `Smtp:TimeoutSeconds` kadar bekler (varsayılan 20 sn).
-- Uzatmalı (AET) ve penaltılı maçlarda sarı kart isabeti ölçülmez (istatistik 90 dakikaya ayrılamıyor); penaltı
-  tahmininin isabeti bilinçli olarak ölçülmez.
+- Sarı kart isabeti maç istatistiğinden ölçülür; istatistik yoksa (kupa, küçük ligler) ya da maç uzatmaya gittiyse 90. dakikaya
+  kadarki kart olaylarından. Kart henüz gelmediyse maç `Accuracy:CardsLookbackDays` (3) gün boyunca `CardsRecheckHours` (1)
+  saatte bir yeniden sorulur. Penaltı tahmininin isabeti bilinçli olarak ölçülmez.
 - React tarafında birim testi yok (yalnızca derleme); Angular'da yalnızca yönetim paneli ve uygulama kabuğu test ediliyor.
 
 ## Yol haritası

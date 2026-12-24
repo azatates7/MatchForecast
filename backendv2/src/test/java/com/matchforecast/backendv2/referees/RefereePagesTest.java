@@ -106,7 +106,7 @@ class RefereePagesTest {
     @Test
     void storesTheSameJsonAsV1() {
         JsonMapper json = JsonMapper.builder().build();
-        String stored = "{\"7\":{\"Referee\":\"Oğuzhan Çakır\",\"Var\":\"Sarper Barış Saka\",\"Avar\":\"Işıl İnce\"}}";
+        String stored = "{\"7\":{\"Referee\":\"Oğuzhan Çakır\",\"Var\":\"Sarper Barış Saka\",\"Avar\":\"Işıl İnce\",\"MatchPageId\":null}}";
 
         assertThat(json.readValue(stored, new TypeReference<Map<Integer, RefereePages.Officials>>() { })).isEqualTo(Map.of(7, CAKIR));
         assertThat(json.writeValueAsString(Map.of(7, CAKIR))).isEqualTo(stored);

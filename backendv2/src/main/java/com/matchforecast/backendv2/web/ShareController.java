@@ -19,12 +19,14 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Paylaşım önizlemesi: GET /api/v2/share/{id}; v1'deki ShareController (nginx /m/{id} adresini buraya yönlendirir).
- * WhatsApp, Telegram, X gibi uygulamalar bağlantının önizlemesi için sayfayı okur ama #match/{id} kısmını görmez; bu yüzden paylaşılan adres /m/{id}'dir.
- * Dönen küçük HTML'de maça özel Open Graph etiketleri (başlık: takımlar; açıklama: lig, gün, saat) ve genel görsel (/og-image.png) vardır; tarayıcı sayfayı açınca hemen uygulamadaki maça (/#match/{id}) geçer.
+ * WhatsApp, Telegram, X gibi uygulamalar bağlantının önizlemesi için sayfayı okur ama JavaScript çalıştırmaz; bu yüzden paylaşılan adres /m/{id}'dir.
+ * Nginx /match/{id} adresini açan bilinen önizleme botlarını da buraya gönderir (preview=true: yönlendirme yazılmaz, yoksa bot aynı adrese dönerdi).
+ * Dönen küçük HTML'de maça özel Open Graph etiketleri (başlık: takımlar; açıklama: lig, gün, saat) ve genel görsel (/og-image.png) vardır; tarayıcı sayfayı açınca hemen uygulamadaki maça (/match/{id}) geçer.
  * Anonimdir (önizleme botları giriş yapmaz), bu yüzden API-Football'a ve yapay zekaya hiç gitmez: maç önbellekteki fikstürden, yoksa kayıtlı tahmindeki maçtan okunur; ikisi de yoksa genel önizleme döner.
  * Tahmin içeriği (skor, olasılık) yazılmaz: misafir sınırları ve günlük hak bu yoldan aşılmasın.
  */
@@ -56,16 +58,20 @@ public class ShareController {
      *
      * @param id Maç numarası
      * @param request İstek (sitenin adresi: nginx'in ilettiği Host ve X-Forwarded-Proto)
+     * @param preview true: /match/{id} adresini okuyan önizleme botu; yönlendirme yazılmaz ve ortak önbelleğe alınmaz (aynı adres tarayıcıya uygulamayı verir)
      * @return text/html sayfa (5 dakika önbelleklenebilir)
      */
     @GetMapping("/api/v2/share/{id}")
-    public ResponseEntity<String> preview(@PathVariable int id, HttpServletRequest request) {
+    public ResponseEntity<String> preview(@PathVariable int id, HttpServletRequest request,
+                                          @RequestParam(defaultValue = "false") boolean preview) {
         MatchSummary match = matches.cachedMatch(id).or(() -> forecasts.storedMatch(id)).orElse(null);
 
+        CacheControl cache = CacheControl.maxAge(Duration.ofMinutes(5));
+
         return ResponseEntity.ok()
-            .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+            .cacheControl(preview ? cache.cachePrivate() : cache.cachePublic())
             .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
-            .body(html(match, id, origin(request), OffsetDateTime.now(clock)));
+            .body(html(match, id, origin(request), OffsetDateTime.now(clock), !preview));
     }
 
     /**
@@ -87,14 +93,16 @@ public class ShareController {
      * @param id Maç numarası (yönlendirme adresi)
      * @param origin Sitenin adresi
      * @param now Şimdiki an
+     * @param redirect Tarayıcı uygulamadaki maça yönlendirilsin mi
      * @return HTML metni
      */
-    static String html(MatchSummary match, int id, String origin, OffsetDateTime now) {
+    static String html(MatchSummary match, int id, String origin, OffsetDateTime now, boolean redirect) {
         String title = match == null ? "Maç Analiz" : match.homeTeam() + " – " + match.awayTeam();
         String description = match == null
             ? "Yapay zeka destekli maç analizi: form, eksikler, hakem ve en olası tahminler."
             : match.league() + " · " + when(match.kickoff(), now) + " · Yapay zeka destekli maç analizi";
-        String app = "/#match/" + id;
+        String app = "/match/" + id;
+        String refresh = redirect ? "<meta http-equiv=\"refresh\" content=\"0;url=" + app + "\">\n" : "";
 
         return """
             <!doctype html>
@@ -112,10 +120,9 @@ public class ShareController {
             <meta property="og:image:width" content="1200">
             <meta property="og:image:height" content="630">
             <meta name="twitter:card" content="summary_large_image">
-            <meta http-equiv="refresh" content="0;url=%5$s">
-            </head>
+            %6$s</head>
             <body><a href="%5$s">%1$s</a></body>
-            </html>""".formatted(escape(title), escape(description), escape(origin + "/m/" + id), escape(origin + "/og-image.png"), app);
+            </html>""".formatted(escape(title), escape(description), escape(origin + "/match/" + id), escape(origin + "/og-image.png"), app, refresh);
     }
 
     /**

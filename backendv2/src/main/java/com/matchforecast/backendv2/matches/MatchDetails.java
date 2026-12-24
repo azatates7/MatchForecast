@@ -348,14 +348,23 @@ public final class MatchDetails {
     }
 
     /**
-     * Bitmiş bir maçın iki takımının xG değeri; v1'deki MatchXg.
+     * Bitmiş bir maçın iki takımının xG değeri ve korneri; v1'deki MatchXg.
      *
      * @param homeTeamId Ev sahibi numarası
      * @param homeXg Ev sahibinin xG'si; sağlayıcı vermediyse null
      * @param awayTeamId Deplasman numarası
      * @param awayXg Deplasmanın xG'si; sağlayıcı vermediyse null
+     * @param homeCorners Ev sahibinin kullandığı korner; bilinmiyorsa null
+     * @param awayCorners Deplasmanın kullandığı korner; bilinmiyorsa null
      */
-    public record MatchXg(int homeTeamId, Double homeXg, int awayTeamId, Double awayXg) {
+    public record MatchXg(int homeTeamId, Double homeXg, int awayTeamId, Double awayXg, Integer homeCorners, Integer awayCorners) {
+
+        /**
+         * Korneri bilinmeyen maç.
+         */
+        public MatchXg(int homeTeamId, Double homeXg, int awayTeamId, Double awayXg) {
+            this(homeTeamId, homeXg, awayTeamId, awayXg, null, null);
+        }
     }
 
     /**
@@ -375,7 +384,10 @@ public final class MatchDetails {
             return null;
         }
 
-        return new MatchXg(teamId(home), teamStats(home).expectedGoals(), teamId(away), teamStats(away).expectedGoals());
+        TeamMatchStats homeStats = teamStats(home);
+        TeamMatchStats awayStats = teamStats(away);
+
+        return new MatchXg(teamId(home), homeStats.expectedGoals(), teamId(away), awayStats.expectedGoals(), homeStats.corners(), awayStats.corners());
     }
 
     private static Integer teamId(StatisticsItem item) {

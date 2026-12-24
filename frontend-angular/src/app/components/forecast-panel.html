@@ -273,11 +273,11 @@
         <section class="highlight" data-section="highlight" [class.is-single]="!top || (reasonList.length === 0 && !doubts)">
           <div class="highlight-head">
             <p class="highlight-kicker">{{ top ? i18n.t('highlight.title') : reasonsTitle(f) }}</p>
-            <button type="button" class="share-btn" (click)="share(f)" [title]="i18n.t('share.shareTitle')">
+            <button type="button" class="share-btn" (click)="share(f)" [disabled]="shareState() === 'busy'" [title]="i18n.t('share.shareTitle')">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
               </svg>
-              <span class="share-btn-text">{{ i18n.t(shareCopied() ? 'share.copied' : 'share.button') }}</span>
+              <span class="share-btn-text">{{ shareLabel() }}</span>
             </button>
           </div>
           @if (top) {
@@ -347,8 +347,9 @@
         </section>
       }
 
+      <app-insights-panel [forecast]="f" />
 
-      <!-- Tahminler ayrıntılardan önce: olasılıklar, piyasa karşılaştırması ve en olası tahminler. -->
+      <!-- Tahminler ayrıntılardan önce: olasılıklar ve en olası tahminler. -->
       <section class="outcomes" data-section="outcomes">
         <h3 class="section-title">{{ i18n.t('nav.outcomes') }}</h3>
         <!-- Zaman sırasıyla: önce ilk yarı, sonra maç sonucu. Kart: 1 / X / 2 kutuları, sağ üstte en olası skor, altta diğer olası skorlar. -->
@@ -407,96 +408,49 @@
         </div>
       </section>
 
-      <!-- Piyasa karşılaştırması: API misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle). -->
-      @if (f.market; as m) {
-        @let moves = oddsMoves(f);
-        <section class="market">
-          <h3 class="section-title">
-            {{ i18n.t('market.title') }}
-          </h3>
-          <p class="absences-note">{{ i18n.t('market.note') }}</p>
-          <div class="stats-scroll">
-            <table class="stats-table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ i18n.t('market.option') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.model') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.market') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.odd') }}</th>
-                  @if (moves.length > 0) {
-                    <th scope="col" class="num" [title]="i18n.t('market.movementHint', { time: stamp(moves[0].fromAt) })">{{ i18n.t('market.movement') }}</th>
+      <!-- En olası tahminler: kapalıyken tek satır, açılınca gol ve diğerleri olarak gruplanmış kartlar (core/home pickGroups); piyasa verisi varsa her kartın altında piyasa satırı. React: Picks. -->
+      <details class="picks" data-section="picks">
+        <summary>
+          <h3 class="section-title">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
+          <span class="picks-hint">{{ i18n.t('picks.openHint') }}</span>
+        </summary>
+        @for (g of pickGroups(f.predictions); track g.key) {
+          <section class="pick-group">
+            <h4>{{ i18n.t(g.key === 'goals' ? 'picks.goals' : 'picks.other') }}</h4>
+            <ul class="pick-cards">
+              @for (p of g.items; track p.market + '-' + p.selection) {
+                <li class="pick-card">
+                  <div class="pick-card-head">
+                    <h5>{{ i18n.loc(p.label) }}</h5>
+                    <strong>{{ i18n.pct(p.confidence) }}</strong>
+                  </div>
+                  <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
+                    <span class="meter-fill" [style.width.%]="p.confidence"></span>
+                  </div>
+                  @if (i18n.loc(p.reasoning); as reason) {
+                    <p class="pick-reason">{{ reason }}</p>
                   }
-                  <th scope="col" class="num">{{ i18n.t('market.blended') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (l of m.lines; track l.key) {
-                  <tr>
-                    <th scope="row">
-                      {{ i18n.t(marketLabel[l.key]) }}
-                      @if (isDivergent(l)) {
-                        <span class="absence-tag market-divergent" [title]="i18n.t('market.divergentHint', { n: marketDivergence })">
-                          {{ i18n.t('market.divergent') }}
-                        </span>
+                  @if (pickMarket(p, f.market); as pm) {
+                    <p class="pick-market">
+                      @if (pm.odd != null) {
+                        {{ i18n.t('market.pickOddLabel') }} <strong>{{ oddText(pm.odd) }}</strong> · {{ i18n.t('market.pickProb', { p: i18n.pct(pm.market) }) }}
+                      } @else {
+                        {{ i18n.t('market.pickProbOnly', { p: i18n.pct(pm.market) }) }}
                       }
-                    </th>
-                    <td class="num">{{ i18n.pct(l.model) }}</td>
-                    <td class="num">{{ i18n.pct(l.market) }}</td>
-                    <td class="num">{{ odd(l.averageOdd) }}</td>
-                    @if (moves.length > 0) {
-                      @let mv = moveOf(moves, l.key);
-                      <td class="num odds-move" [class.is-down]="!!mv && mv.to < mv.from" [class.is-up]="!!mv && mv.to > mv.from">
-                        {{ mv ? odd(mv.from) + ' => ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
-                      </td>
-                    }
-                    <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p class="stats-note">{{ i18n.t('market.source', { n: m.bookmakers, w: m.marketWeightPercent }) }}</p>
-        </section>
-      }
-
-      <!-- En olası tahminler: gol ve diğerleri olarak gruplanmış kartlar (core/home pickGroups); piyasa verisi varsa her kartın altında piyasa satırı. React: Picks. -->
-      <h3 class="section-title" data-section="picks">{{ i18n.t('forecast.top', { n: f.predictions.length }) }}</h3>
-      @for (g of pickGroups(f.predictions); track g.key) {
-        <section class="pick-group">
-          <h4>{{ i18n.t(g.key === 'goals' ? 'picks.goals' : 'picks.other') }}</h4>
-          <ul class="pick-cards">
-            @for (p of g.items; track p.market + '-' + p.selection) {
-              <li class="pick-card">
-                <div class="pick-card-head">
-                  <h5>{{ i18n.loc(p.label) }}</h5>
-                  <strong>{{ i18n.pct(p.confidence) }}</strong>
-                </div>
-                <div class="meter" role="img" [attr.aria-label]="i18n.t('forecast.probabilityAria', { p: i18n.pct(p.confidence) })">
-                  <span class="meter-fill" [style.width.%]="p.confidence"></span>
-                </div>
-                @if (i18n.loc(p.reasoning); as reason) {
-                  <p class="pick-reason">{{ reason }}</p>
-                }
-                @if (pickMarket(p, f.market); as pm) {
-                  <p class="pick-market">
-                    @if (pm.odd != null) {
-                      {{ i18n.t('market.pickOddLabel') }} <strong>{{ oddText(pm.odd) }}</strong> · {{ i18n.t('market.pickProb', { p: i18n.pct(pm.market) }) }}
-                    } @else {
-                      {{ i18n.t('market.pickProbOnly', { p: i18n.pct(pm.market) }) }}
-                    }
-                    <span class="pick-market-tag" [class.is-up]="pm.diff >= marketAgreement" [class.is-down]="pm.diff <= -marketAgreement">
-                      {{ marketTag(pm.diff) }}
-                    </span>
-                  </p>
-                }
-              </li>
-            }
-          </ul>
-        </section>
-      }
-      @if (f.market && hasPickMarket(f)) {
-        <p class="stats-note">{{ i18n.t('market.pickNote', { n: f.market.bookmakers }) }}</p>
-      }
+                      <span class="pick-market-tag" [class.is-up]="pm.diff >= marketAgreement" [class.is-down]="pm.diff <= -marketAgreement">
+                        {{ marketTag(pm.diff) }}
+                      </span>
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (f.market && hasPickMarket(f)) {
+          <p class="stats-note">{{ i18n.t('market.pickNote', { n: f.market.bookmakers }) }}</p>
+        }
+      </details>
 
       <!-- Maç ayrıntıları (bağlam, hakem, eksikler, kadrolar) her zaman açık; katlanır başlık yok. -->
       <div class="forecast-details">
@@ -770,7 +724,7 @@
             </div>
           } @else {
             @if (hasProbable(lineups)) {
-              <p class="absences-note">{{ i18n.t('lineups.probableNote') }}</p>
+              <p class="absences-note">{{ i18n.t(started(f.match) ? 'lineups.probableStarted' : 'lineups.probableNote') }}</p>
             }
             @if (sharedPitch(lineups); as sides) {
               <!--
@@ -904,6 +858,58 @@
       </div>
 
       <app-stats-table [stats]="f.stats" />
+
+      <!-- Piyasa karşılaştırması: API misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle). -->
+      @if (f.market; as m) {
+        @let moves = oddsMoves(f);
+        <section class="market">
+          <h3 class="section-title">
+            {{ i18n.t('market.title') }}
+          </h3>
+          <p class="absences-note">{{ i18n.t('market.note') }}</p>
+          <div class="stats-scroll">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ i18n.t('market.option') }}</th>
+                  <th scope="col" class="num">{{ i18n.t('market.model') }}</th>
+                  <th scope="col" class="num">{{ i18n.t('market.market') }}</th>
+                  <th scope="col" class="num">{{ i18n.t('market.odd') }}</th>
+                  @if (moves.length > 0) {
+                    <th scope="col" class="num" [title]="i18n.t('market.movementHint', { time: stamp(moves[0].fromAt) })">{{ i18n.t('market.movement') }}</th>
+                  }
+                  <th scope="col" class="num">{{ i18n.t('market.blended') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of m.lines; track l.key) {
+                  <tr>
+                    <th scope="row">
+                      {{ i18n.t(marketLabel[l.key]) }}
+                      @if (isDivergent(l)) {
+                        <span class="absence-tag market-divergent" [title]="i18n.t('market.divergentHint', { n: marketDivergence })">
+                          {{ i18n.t('market.divergent') }}
+                        </span>
+                      }
+                    </th>
+                    <td class="num">{{ i18n.pct(l.model) }}</td>
+                    <td class="num">{{ i18n.pct(l.market) }}</td>
+                    <td class="num">{{ odd(l.averageOdd) }}</td>
+                    @if (moves.length > 0) {
+                      @let mv = moveOf(moves, l.key);
+                      <td class="num odds-move" [class.is-down]="!!mv && mv.to < mv.from" [class.is-up]="!!mv && mv.to > mv.from">
+                        {{ mv ? odd(mv.from) + ' => ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
+                      </td>
+                    }
+                    <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="stats-note">{{ i18n.t('market.source', { n: m.bookmakers, w: m.marketWeightPercent }) }}</p>
+        </section>
+      }
 
       <footer class="forecast-foot">
         <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>

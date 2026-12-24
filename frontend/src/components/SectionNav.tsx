@@ -91,6 +91,10 @@ export default function SectionNav({ matchId }: { matchId: number }) {
     if (!target)
       return
 
+    // Katlanır bölüm (en olası tahminler) gidilince açılır.
+    if (target instanceof HTMLDetailsElement)
+      target.open = true
+
     // Hedef çip hemen etkin; kaydırma bitince (scrollend) ya da en geç SCROLL_LOCK_MS sonra kilit kalkar.
     lockRef.current = key
     setActive(key)

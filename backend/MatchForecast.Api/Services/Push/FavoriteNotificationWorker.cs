@@ -233,5 +233,5 @@ public sealed class FavoriteNotificationWorker(
     }
 
     private static bool En(string lang) => lang.StartsWith("en", StringComparison.OrdinalIgnoreCase);
-    private static string Url(MatchSummary match) => $"/#match/{match.Id}";
+    private static string Url(MatchSummary match) => $"/match/{match.Id}";
 }

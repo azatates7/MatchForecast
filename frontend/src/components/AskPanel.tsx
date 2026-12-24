@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { askAi } from '../api'
-import { matchHash } from '../MatchRoute'
+import { isPlainClick, matchPath, navigate } from '../MatchRoute'
 import type { AskSource, MatchSummary } from '../types'
 import { useI18n } from '../i18n/useI18n'
 
@@ -132,7 +132,11 @@ export default function AskPanel({ matchId, match, open, onOpenChange }: Props) 
                 <p>{m.text}</p>
                 {!!m.sources?.length && (
                   <ul className="ask-sources" aria-label={t('ask.sources')}>
-                    {m.sources.map(s => <li key={s.fixtureId}><a href={matchHash(s.fixtureId)}>{s.match}</a> · {t(`ask.source.${s.kind}`)}</li>)}
+                    {m.sources.map(s => (
+                      <li key={s.fixtureId}>
+                        <a href={matchPath(s.fixtureId)} onClick={e => { if (isPlainClick(e)) navigate(matchPath(s.fixtureId)) }}>{s.match}</a> · {t(`ask.source.${s.kind}`)}
+                      </li>
+                    ))}
                   </ul>
                 )}
               </div>

@@ -26,6 +26,7 @@ import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereePhotos;
 import org.apache.commons.logging.Log;
@@ -54,6 +55,7 @@ public class ForecastLiveDetails {
     private final MatchOverrideStore overrides;
     private final BroadcastPages broadcastPages;
     private final RefereePages refereePages;
+    private final LineupPages lineupPages;
     private final RefereePhotos photos;
     private final PreMatchRefreshTask preMatchRefresh;
     private final Clock clock;
@@ -66,13 +68,14 @@ public class ForecastLiveDetails {
      * @param overrides Elle girilen maç bilgileri
      * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
      * @param refereePages TFF'nin hakem atamaları
+     * @param lineupPages API-Football vermediyse TFF'nin resmi 11'leri
      * @param photos Hakem fotoğrafları
      * @param preMatchRefresh Maç öncesi yenileme işi (açık mı)
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 ve yenileme maça bu kadar dakika kala
      */
     public ForecastLiveDetails(MatchProvider matches, MatchDataProvider data, SquadValues squadValues, MatchOverrideStore overrides,
-                               BroadcastPages broadcastPages, RefereePages refereePages, RefereePhotos photos,
+                               BroadcastPages broadcastPages, RefereePages refereePages, LineupPages lineupPages, RefereePhotos photos,
                                PreMatchRefreshTask preMatchRefresh, Clock clock,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
@@ -81,6 +84,7 @@ public class ForecastLiveDetails {
         this.overrides = overrides;
         this.broadcastPages = broadcastPages;
         this.refereePages = refereePages;
+        this.lineupPages = lineupPages;
         this.photos = photos;
         this.preMatchRefresh = preMatchRefresh;
         this.clock = clock;
@@ -145,7 +149,7 @@ public class ForecastLiveDetails {
 
         List<TeamLineup> official = failOpen(() -> finished ? data.finishedLineups(match.id()) : data.lineups(match.id()), "lineups", match.id());
 
-        return official == null ? List.of() : official;
+        return lineupPages.complete(match, official == null ? List.of() : official);
     }
 
     private ForecastResult withRefreshTime(ForecastResult forecast, MatchSummary match, OffsetDateTime now) {

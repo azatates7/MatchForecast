@@ -34,7 +34,7 @@ public static class CacheKeys
     public static string HeadToHead(int homeTeamId, int awayTeamId) => $"head-to-head:v1:{homeTeamId}:{awayTeamId}";
     public static string TeamNext(int teamId) => $"team-next:v1:{teamId}";
     // Biten maçın iki takımının xG'si (RecentXg); maç sonuçlanınca değişmediği için uzun süreli.
-    public static string MatchXg(int fixtureId) => $"match-xg:v1:{fixtureId}";
+    public static string MatchXg(int fixtureId) => $"match-xg:v2:{fixtureId}";
     public static string Statistics(int fixtureId) => $"statistics:v1:{fixtureId}";
     public static string Events(int fixtureId) => $"events:v1:{fixtureId}";
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma
@@ -86,7 +86,10 @@ public static class CacheKeys
     public const string CoachPagesChecked = "coach-pages:checked";
     // TFF'nin sayfasındaki hakem atamaları (fikstür => hakem, VAR, AVAR; RefereePages) ve sayfanın yakında okunduğu işareti.
     public const string RefereePages = "referee-pages:v1";
-    public const string RefereePagesChecked = "referee-pages:checked";
+    public const string RefereePagesChecked = "referee-pages:checked:v2";
+
+    // Maçın TFF sayfasında kadroya yakında bakıldığı işareti (LineupPages).
+    public static string LineupPageChecked(int fixtureId) => $"lineup-page:checked:{fixtureId}";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
 

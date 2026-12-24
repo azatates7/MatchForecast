@@ -864,13 +864,19 @@ export const LINEUP_REFRESH_MS = 5 * 60_000
 
 const officialLineups = (f: ForecastResult) => (f.lineups ?? []).filter(l => l.kind === 'Official').length
 
-/** Açık sayfa kadroyu yenilemeli mi: maça 45 dakikadan az kaldı, maç başlamadı ve tahmin henüz iki takımın resmi 11'iyle üretilmedi. */
+/** Resmi 11 başlama saatinde hâlâ yoksa yenilemenin sürdüğü süre (maç başladıktan sonraki dakika; maç boyunca). */
+export const LINEUP_REFRESH_AFTER_MINUTES = 130
+
+/**
+ * Açık sayfa kadroyu yenilemeli mi: maça 45 dakikadan az kaldı ve tahmin henüz iki takımın resmi 11'iyle üretilmedi.
+ * Maç başladıktan sonra tahmin yenilenmez; yalnızca eksik resmi 11 için sorulur (kadro geç gelebilir).
+ */
 export function lineupRefreshDue(f: ForecastResult, now: number): boolean {
   const left = Date.parse(f.match.kickoff) - now
-  if (!(left > 0 && left <= LINEUP_REFRESH_MINUTES * 60_000))
+  if (!(left > -LINEUP_REFRESH_AFTER_MINUTES * 60_000 && left <= LINEUP_REFRESH_MINUTES * 60_000))
     return false
 
-  return officialLineups(f) < 2 || !!f.lineupsAfterForecast
+  return officialLineups(f) < 2 || (left > 0 && !!f.lineupsAfterForecast)
 }
 
 /** Yenilenen tahmin ekranı değiştirmeli mi: yeni resmi 11 geldi ya da tahmin yeniden üretildi. Aynıysa ekran yeniden çizilmez. */
@@ -1288,15 +1294,22 @@ export const TRAVEL_ICONS: Record<'home' | 'bus' | 'plane', string> = {
  * Saat cihazın saatiyle; skor yoksa yazılmaz. React ve Angular aynı metni üretir.
  */
 export function shareText(f: ForecastResult, t: Translate, locale: string, now: number = Date.now()): string {
-  const time = new Date(f.match.kickoff).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-  const score = shareScore(f)
+  const { day, time, broadcast, score } = shareCardText(f, t, locale, now)
 
   return [
-    t('share.match', { teams: `${f.match.homeTeam} – ${f.match.awayTeam}`, day: shareDay(f.match.kickoff, now, locale, t), time }),
-    f.absences?.broadcast?.trim() || null,
+    t('share.match', { teams: `${f.match.homeTeam} – ${f.match.awayTeam}`, day, time }),
+    broadcast,
     score ? t('share.score', { score }) : null
   ].filter(Boolean).join(' ')
 }
+
+/** Paylaşım metninin ve görselinin (ShareCard) ortak parçaları. */
+export const shareCardText = (f: ForecastResult, t: Translate, locale: string, now: number = Date.now()) => ({
+  day: shareDay(f.match.kickoff, now, locale, t),
+  time: new Date(f.match.kickoff).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+  broadcast: f.absences?.broadcast?.trim() || null,
+  score: shareScore(f)
+})
 
 // Paylaşım metnindeki gün: Bugün / Yarın / gün adı (en çok 6 gün sonrası) / kısa tarih.
 function shareDay(iso: string, now: number, locale: string, t: Translate): string {

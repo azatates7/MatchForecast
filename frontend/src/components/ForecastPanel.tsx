@@ -9,10 +9,12 @@ import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   expectedGoals, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
-  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore, shareText,
+  LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
+import { shareForecast, type ShareResult } from '../ShareCard'
+import Insights from './Insights'
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../Home'
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
@@ -687,7 +689,7 @@ function Lineups({ lineups, started }: { lineups: LineupView[]; started: boolean
   return (
     <section className="absences lineups" data-section="lineups" ref={swipe}>
       <h3 className="section-title">{t('lineups.title')}</h3>
-      {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t('lineups.probableNote')}</p>}
+      {lineups.some(l => l.kind === 'Probable') && <p className="absences-note">{t(started ? 'lineups.probableStarted' : 'lineups.probableNote')}</p>}
       {shared ? <SharedPitch sides={shared} /> : <LineupCards lineups={lineups} active={active} onChange={setActive} />}
     </section>
   )
@@ -1036,7 +1038,7 @@ function Highlight({ f }: { f: ForecastResult }) {
 }
 
 /*
- * En olası tahminler: gol ve diğerleri olarak gruplanmış kartlar (Home.pickGroups).
+ * En olası tahminler: kapalıyken tek satır (başlık ve "Detaylar için tıklayınız…"), açılınca gol ve diğerleri olarak gruplanmış kartlar (Home.pickGroups).
  * Piyasa verisi varsa (misafir dışında herkes) her tahminin altında piyasa oranı / olasılığı ve modelle farkı (pickMarket).
  */
 function Picks({ f }: { f: ForecastResult }) {
@@ -1045,8 +1047,11 @@ function Picks({ f }: { f: ForecastResult }) {
   const anyMarket = f.predictions.some(p => pickMarket(p, f.market))
 
   return (
-    <>
-      <h3 className="section-title" data-section="picks">{t('forecast.top', { n: f.predictions.length })}</h3>
+    <details className="picks" data-section="picks">
+      <summary>
+        <h3 className="section-title">{t('forecast.top', { n: f.predictions.length })}</h3>
+        <span className="picks-hint">{t('picks.openHint')}</span>
+      </summary>
       {pickGroups(f.predictions).map(g => (
         <section key={g.key} className="pick-group">
           <h4>{t(`picks.${g.key}`)}</h4>
@@ -1081,39 +1086,32 @@ function Picks({ f }: { f: ForecastResult }) {
         </section>
       ))}
       {anyMarket && f.market && <p className="stats-note">{t('market.pickNote', { n: f.market.bookmakers })}</p>}
-    </>
+    </details>
   )
 }
 
 /*
- * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
+ * Paylaş (ShareCard): telefonda tahmin görseli, metin ve bağlantı sistemin paylaşım menüsüne verilir (WhatsApp, mesaj…; Web Share API); menü yoksa görsel indirilir, metin ve bağlantı panoya kopyalanır.
  * Metin (Absences.shareText): maç adı, bugün / yarın ve saat, muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler (misafir yalnızca bugünün maçlarını açar).
  */
 function ShareButton({ f }: { f: ForecastResult }) {
-  const { t, locale } = useI18n()
-  const [copied, setCopied] = useState(false)
-  const share = () => {
-    const url = matchUrl(f.match.id)
-    const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`
-    const text = shareText(f, t, locale)
-    if (navigator.share) {
-      navigator.share({ title: teams, text, url }).catch(() => undefined) // Kullanıcı kapattıysa sessiz
-
-      return
-    }
-
-    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    }, () => undefined)
+  const tools = useI18n()
+  const { t } = tools
+  const [state, setState] = useState<'busy' | ShareResult | null>(null)
+  const share = async () => {
+    setState('busy')
+    const result = await shareForecast(f, matchUrl(f.match.id), tools).catch(() => null)
+    setState(result === 'shared' ? null : result)
+    if (result && result !== 'shared')
+      setTimeout(() => setState(null), 2500)
   }
 
   return (
-    <button type="button" className="share-btn" onClick={share} title={t('share.shareTitle')}>
+    <button type="button" className="share-btn" onClick={share} disabled={state === 'busy'} title={t('share.shareTitle')}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
       </svg>
-      <span className="share-btn-text">{t(copied ? 'share.copied' : 'share.button')}</span>
+      <span className="share-btn-text">{t(state === 'busy' ? 'share.preparing' : state === 'saved' ? 'share.imageSaved' : state === 'copied' ? 'share.copied' : 'share.button')}</span>
     </button>
   )
 }
@@ -1363,10 +1361,10 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           {!closed && forecastChange(shown) && <ForecastChange f={shown} />}
           {summary && <p className="summary">{summary}</p>}
           <Highlight f={shown} />
+          <Insights f={shown} />
 
-          {/* Tahminler ayrıntılardan önce: olasılıklar, piyasa karşılaştırması ve en olası tahminler. */}
+          {/* Tahminler ayrıntılardan önce: olasılıklar ve en olası tahminler. */}
           <Outcomes f={shown} />
-          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
 
           <Picks key={`picks-${shown.match.id}`} f={shown} />
 
@@ -1381,6 +1379,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           </div>
 
           <StatsTable stats={shown.stats} />
+          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
 
           <footer className="forecast-foot">
             <span>{t(absenceFootnote(shown.absences))}</span>

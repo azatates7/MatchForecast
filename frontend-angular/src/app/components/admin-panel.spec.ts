@@ -45,6 +45,8 @@ describe('admin-view', () => {
     expect(parseFixtureId('1635637')).toBe(1635637);
     expect(parseFixtureId(' #match/1635637 ')).toBe(1635637);
     expect(parseFixtureId('https://matchforecast.online/#match/1635637')).toBe(1635637);
+    expect(parseFixtureId('https://matchforecast.online/match/1635637')).toBe(1635637);
+    expect(parseFixtureId('https://matchforecast.online/m/1635637')).toBe(1635637);
     expect(parseFixtureId('')).toBeNull();
     expect(parseFixtureId('0')).toBeNull();
     expect(parseFixtureId('maç 12')).toBeNull();

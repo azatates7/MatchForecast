@@ -69,7 +69,7 @@ class AbsenceReportsTest {
     }
 
     private AbsenceReports reports(boolean enabled) {
-        return new AbsenceReports(redis, CLOCK, "MatchForecast:", new AbsencesProperties(enabled, "", "low", 2, 24, 1440, null, 5000, 5000), researcher);
+        return new AbsenceReports(redis, CLOCK, "MatchForecast:", new AbsencesProperties(enabled, "", "low", 2, 24, 1440, null, 5000, 5000, true), researcher);
     }
 
     @Test

@@ -6,7 +6,7 @@ import { FEATURED_COUNT, STRONGEST_COUNT, accuracyRate, confidenceGap, favourite
 import { countdownView, type CountdownView } from '../core/countdown';
 import { CountdownBar } from './countdown-bar';
 import { minuteLabel } from '../core/match-status';
-import { isPlainClick, matchHash } from '../core/match-route';
+import { isPlainClick, matchPath } from '../core/match-route';
 import type { MessageKey } from '../core/i18n/messages';
 import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, ResultOutcome } from '../core/types';
 
@@ -33,7 +33,7 @@ export class HomePanel {
   readonly linkRecent = input(true);
   // Ana sayfada logoya basılınca artar (app.ts goHome): isabet özeti yeniden alınır.
   readonly refresh = input(0);
-  protected readonly matchHash = matchHash;
+  protected readonly matchPath = matchPath;
   readonly select = output<number>();
 
   protected readonly steps: [MessageKey, MessageKey][] = [

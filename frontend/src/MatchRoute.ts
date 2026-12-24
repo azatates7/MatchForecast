@@ -1,12 +1,12 @@
 /*
- * Maç adresi: #match/<fikstürId>. Bağlantı paylaşılabilir; tarayıcının geri/ileri tuşu seçilen maçlar arasında gezer.
- * Router kullanılmaz; App hashchange'i dinler (#admin ile aynı yapı). Maçı görme yetkisini API denetler (ör. misafir yalnızca bugünün izinli ligindeki maçları açabilir), burası yalnızca adresi okur/yazar.
+ * Maç adresi: /match/<fikstürId>. Bağlantı paylaşılabilir; tarayıcının geri/ileri tuşu seçilen maçlar arasında gezer. Eski #match/<fikstürId> bağlantıları da açılır (currentRoute).
+ * Router kullanılmaz; App popstate ve hashchange'i dinler. Yönetim ve hesap görünümleri #admin / #account olarak kalır. Maçı görme yetkisini API denetler (ör. misafir yalnızca bugünün izinli ligindeki maçları açabilir), burası yalnızca adresi okur/yazar.
  * Not: frontend-angular/src/app/core/match-route.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
-export const matchHash = (id: number) => `#match/${id}`
+export const matchPath = (id: number) => `/match/${id}`
 
 /*
- * Maç bağlantısına (<a href="#match/...">) düz sol tık: uygulama maçı aynı sekmede kendisi açar, tarayıcının gezinmesi durdurulur ve true döner.
+ * Maç bağlantısına (<a href="/match/...">) düz sol tık: uygulama maçı aynı sekmede kendisi açar, tarayıcının gezinmesi durdurulur ve true döner.
  * Ctrl / Cmd / Shift / Alt ile ya da orta tuşla tıklamada false: tarayıcı yeni sekme / pencere açar. Sağ tık menüsündeki "yeni sekmede aç" da bağlantı olduğu için çalışır.
  */
 export const isPlainClick = (e: { button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void }): boolean => {
@@ -18,9 +18,9 @@ export const isPlainClick = (e: { button: number; ctrlKey: boolean; metaKey: boo
   return true
 }
 
-// "#match/1557485" => 1557485; başka her şey (boş, #admin, bozuk sayı) => null
-export const parseMatchHash = (hash: string): number | null => {
-  const m = /^#match\/(\d{1,10})$/.exec(hash)
+// "/match/1557485" => 1557485; başka her şey (boş, #admin, bozuk sayı) => null
+export const parseMatchPath = (route: string): number | null => {
+  const m = /^\/match\/(\d{1,10})\/?$/.exec(route)
   if (!m)
     return null
 
@@ -30,12 +30,33 @@ export const parseMatchHash = (hash: string): number | null => {
 }
 
 /*
- * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485). WhatsApp gibi uygulamalar önizlemede #match/... kısmını görmez; /m/<maç> sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki #match/<maç> adresine geçer.
+ * Adresteki görünüm: "#admin/...", "#account", "/match/<id>" ya da boş (ana sayfa).
+ * Eski maç bağlantısı (#match/<id>: önceki bildirimler, paylaşılmış mesajlar) aynı maçın yeni adresine çevrilir; geçmişe kayıt eklenmez.
+ */
+export const currentRoute = (): string => {
+  const old = parseMatchPath(location.hash.replace(/^#/, '/'))
+  if (old !== null)
+    history.replaceState(null, '', matchPath(old))
+
+  return location.hash || (parseMatchPath(location.pathname) === null ? '' : location.pathname)
+}
+
+// Sayfa yenilenmeden adrese gider (geçmişe kayıt ekler). PushState olay üretmediği için App'in dinlediği popstate burada gönderilir. Aynı adres yeniden eklenmez.
+export const navigate = (url: string) => {
+  if (url !== location.pathname + location.hash)
+    history.pushState(null, '', url)
+
+  dispatchEvent(new PopStateEvent('popstate'))
+}
+
+/*
+ * Paylaşılacak tam adres (ör. https://matchforecast.online/m/1557485): sunucudaki önizleme sayfasıdır (maça özel başlık, Open Graph), o da uygulamadaki /match/<maç> adresine geçer.
+ * Adres çubuğundan kopyalanan /match/<maç> için önizlemeyi nginx, bilinen önizleme botlarına verir; /m/<maç> bütün botlarda çalışır.
  */
 export const matchUrl = (id: number) => `${location.origin}/m/${id}`
 
-// Adresi geçmişe yeni kayıt eklemeden değiştirir (otomatik seçimde geri tuşu boş ekrana dönmesin). hashchange tetiklenmez.
-export const replaceHash = (hash: string) => history.replaceState(null, '', hash)
+// Adresi geçmişe yeni kayıt eklemeden değiştirir (otomatik seçimde geri tuşu boş ekrana dönmesin). Olay üretmez.
+export const replaceRoute = (url: string) => history.replaceState(null, '', url)
 
 // Bir anın İstanbul takvimindeki günü (YYYY-MM-DD); API ve fikstür tarihleri bu saat dilimindedir.
 export const istanbulDate = (d: Date) => {

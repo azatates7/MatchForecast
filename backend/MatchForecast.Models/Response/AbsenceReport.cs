@@ -15,6 +15,7 @@ namespace MatchForecast.Models.Response;
  * Lineups: aynı aramada bulunan basının muhtemel 11'leri (Kind = "Probable"); bulunamayan takım listede yer almaz.
  * GlobalInterest: maçın dünya genelindeki ilgisi 0-100 (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi); aynı aramada modelin verdiği puan, okunamazsa null. Ana sayfadaki "Günün öne çıkan maçları" sırası için kullanılır.
  * ClosedDoors: maç seyircisiz oynanacaksa true (aynı aramada, yalnızca açıkça duyurulduysa); aksi halde null. Ev sahibi avantajı azaltılır (VenueEffect).
+ * AiScores: basının yayımladığı yapay zeka skorları (aynı aramada, haber sayfasında doğrulanmış, kaynağıyla); yoksa null. Ekranda MatchInsights.AiScores üzerinden gösterilir.
  */
 public sealed record AbsenceReport(
     string State,
@@ -26,7 +27,8 @@ public sealed record AbsenceReport(
     IReadOnlyList<TeamLineup>? Lineups = null,
     string? Broadcast = null,
     int? GlobalInterest = null,
-    bool? ClosedDoors = null)
+    bool? ClosedDoors = null,
+    IReadOnlyList<AiScore>? AiScores = null)
 {
     public const string Pending = "Pending";
     public const string Preliminary = "Preliminary";

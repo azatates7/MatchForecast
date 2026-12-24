@@ -164,7 +164,36 @@ export interface ForecastResult {
   secondHalf?: SecondHalfForecast | null
   /** Maç öncesi yenilemeden (resmi 11'le) önceki tahmin; yalnızca o yenilemede doludur ("tahmin değişti" notu). */
   previous?: { generatedAt: string; outcomes: OutcomeProbabilities } | null
+  /** Gol atma ihtimalleri, yapay zekaların skorları, maçın önemi gibi ek bilgiler; eski kayıtlarda yok */
+  insights?: MatchInsights | null
 }
+
+export type InsightLevel = 'Low' | 'Medium' | 'High'
+
+/** 1 / X / 2 yüzdeleri */
+export interface OutcomePercents {
+  home: number
+  draw: number
+  away: number
+}
+
+/** Tahminin yanındaki ek bilgiler (backend: MatchInsights); verisi olmayan bölüm boş liste ya da null'dır. */
+export interface MatchInsights {
+  scorers: { team: string; playerId: number; player: string; goals: number; appearances: number; probability: number; doubtful: boolean }[]
+  impacts: { team: string; playerId: number; player: string; contributionShare: number; doubtful: boolean; with: OutcomePercents; without: OutcomePercents }[]
+  /** source / url: skor modelin kendisinden değil, bir haberden alındıysa sitesi ve adresi */
+  aiScores: { provider: 'GPT' | 'Gemini' | 'Claude' | 'Grok'; home: number; away: number; source?: string | null; url?: string | null }[]
+  /** Ulusal kupada yedek kadro ihtimali; lig maçında boş */
+  rotation: { team: string; level: InsightLevel; reasons: RotationReason[]; rested?: number | null }[]
+  /** Maçın takımlar için önemi; yalnızca lig maçında */
+  stakes: { team: string; kind: StakesKind; level: InsightLevel; rank: number; matchesLeft: number }[]
+  setPieces: { team: string; cornersFor: number | null; cornersAgainst: number | null; matches: number; penaltyGoals: number; level: InsightLevel | null }[]
+  range: { low: OutcomePercents; high: OutcomePercents; level: InsightLevel; reasons: RangeReason[] } | null
+}
+
+export type RotationReason = 'LowerLeagueOpponent' | 'NextMatchSoon' | 'EuropeanNext' | 'Busy' | 'EarlyRound' | 'OfficialLineup'
+export type StakesKind = 'Title' | 'TopPlaces' | 'Relegation' | 'Nothing' | 'Champion' | 'Relegated' | 'MidTable' | 'Early'
+export type RangeReason = 'NoOfficialLineup' | 'CupEstimate' | 'NoSeasonData'
 
 /** Takımın maç istatistikleri (devre arasında alındığında ilk yarınınkiler); sağlayıcının vermediği alan null. */
 export interface TeamMatchStats {

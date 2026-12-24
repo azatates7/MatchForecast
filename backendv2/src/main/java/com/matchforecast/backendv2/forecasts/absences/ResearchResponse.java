@@ -137,6 +137,21 @@ final class ResearchResponse {
     }
 
     /**
+     * Aramanın döndürdüğü bütün sayfalar (Google'ın yönlendirme adresleri).
+     *
+     * @param candidate Cevabın ilk adayı
+     * @return Adresler
+     */
+    static List<String> searchPages(JsonNode candidate) {
+        List<String> pages = new ArrayList<>();
+        for (JsonNode chunk : candidate.path("groundingMetadata").path("groundingChunks")) {
+            pages.add(string(chunk.path("web"), "uri", ""));
+        }
+
+        return pages.stream().filter(url -> !url.isEmpty()).toList();
+    }
+
+    /**
      * Modelin cevabına yazdığı adresler; açılabilir oldukları ayrıca denetlenmelidir.
      *
      * @param response Modelin JSON'u

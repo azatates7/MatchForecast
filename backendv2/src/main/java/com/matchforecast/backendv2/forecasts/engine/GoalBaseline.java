@@ -131,6 +131,18 @@ public record GoalBaseline(double home, double away, double leagueHome, double l
         return homeFactor == 1 && awayFactor == 1 ? this : scale(homeFactor, awayFactor, absencesApplied, with("rövanş: ilk maçın skoru dahil"));
     }
 
+    /**
+     * Şampiyonluğu garantilemiş takımın rakibinin gol beklentisini artırır (SeasonStakes.concedeFactor).
+     *
+     * @param homeFactor Ev sahibinin çarpanı (deplasman takımı şampiyon olduysa 1'den büyük)
+     * @param awayFactor Deplasman takımının çarpanı
+     * @return Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne
+     */
+    public GoalBaseline withChampion(double homeFactor, double awayFactor) {
+        return homeFactor == 1 && awayFactor == 1 ? this
+            : scale(homeFactor, awayFactor, absencesApplied, with("şampiyonluğu garantileyen takım: rakibin gol beklentisi artırıldı"));
+    }
+
     private List<String> with(String reason) {
         return Stream.concat(adjustments.stream(), Stream.of(reason)).toList();
     }

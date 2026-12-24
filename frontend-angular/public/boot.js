@@ -3,10 +3,10 @@
 // React (frontend/public) ve Angular (frontend-angular/public) kopyaları aynıdır.
 
 // Paylaşım adresi /m/<maç> (MatchRoute.matchUrl): sunucuda önizleme sayfası uygulamaya yönlendirir; sayfa doğrudan
-// uygulamaya düşerse (ör. geliştirmede Vite) aynı maç #match/<maç> olarak açılır.
+// uygulamaya düşerse (ör. geliştirmede Vite) aynı maç /match/<maç> olarak açılır.
 (function () {
   var m = /^\/m\/(\d{1,10})\/?$/.exec(window.location.pathname);
-  if (m) history.replaceState(null, '', '/#match/' + m[1]);
+  if (m) history.replaceState(null, '', '/match/' + m[1]);
 })();
 
 // Tema: kayıtlı seçim, yoksa varsayılan KARANLIK (sistem tercihine bakılmaz); açılışta yanlış tema bir an bile görünmesin.

@@ -8,6 +8,7 @@ namespace MatchForecast.Api.Options;
  * - LookbackDays: Başlama saatinden bu kadar gün sonra hâlâ sonucu alınamayan maç için denemekten vazgeçilir.
  * - PostponedLookbackDays: Ertelenen maç ("PST") 1-2 ay sonra da oynanabilir; asıl başlama saatinden bu kadar gün (120) boyunca tekrar sorulur.
  * - PostponedRecheckHours: Ertelenen maç en fazla bu kadar saatte (12) bir sorulur; her turda sorulup istek kotası harcanmaz.
+ * - CardsLookbackDays / CardsRecheckHours: Skoru gelen ama sarı kartı henüz gelmeyen maç bu kadar gün (3) boyunca, bu kadar saatte (1) bir yeniden sorulur; sonra kartsız kalır.
  */
 public sealed class AccuracyOptions
 {
@@ -19,4 +20,6 @@ public sealed class AccuracyOptions
     public int LookbackDays { get; set; } = 7;
     public int PostponedLookbackDays { get; set; } = 120;
     public int PostponedRecheckHours { get; set; } = 12;
+    public int CardsLookbackDays { get; set; } = 3;
+    public int CardsRecheckHours { get; set; } = 1;
 }

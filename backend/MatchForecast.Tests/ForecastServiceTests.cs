@@ -229,7 +229,7 @@ public class ForecastServiceTests
 
         Assert.Contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", Assert.Single(prompts));
         Assert.True(result.Stats.Single(s => s.Metric == StatMetric.HomeGoals).Expected > 1.6m);
-        Assert.Equal("v5+base", result.Version);
+        Assert.Equal("v6+base", result.Version);
     }
 
     // Tarafsız sahadaki kupa finali: ortam prompt'a yazılır, turu geçme olasılığı eklenir.
@@ -383,6 +383,23 @@ public class ForecastServiceTests
         Assert.Same(report.Sources, result.Absences.Sources);
         Assert.Equal(new[] { ("Inter", (long?)730_300_000), ("Milan", 474_350_000) },
             result.Absences.Form!.Select(f => (f.Team, f.SquadValueEur)));
+    }
+
+    /// <summary>
+    /// Haberdeki skor yalnızca kendisine sorulamayan modelde kullanılır; Gemini'nin skoru kendi cevabından gelir.
+    /// </summary>
+    [Fact]
+    public async Task PublishedAiScores_FillOnlyModelsThatWereNotAsked()
+    {
+        SetupMatch();
+        var grok = new AiScore(AiScore.Grok, 3, 1, "Haber", "https://haber.example/derbi");
+        _mockAbsences.Setup(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, AiScores: [grok, new AiScore(AiScore.Gemini, 0, 0, "Haber", "https://haber.example/derbi")]));
+        SetupAi(ValidAiJson.TrimEnd()[..^1] + ",\"score\":{\"home\":2,\"away\":1}}");
+
+        var result = await CreateService().GetForecastAsync(1, false, CancellationToken.None);
+
+        Assert.Equal([new AiScore(AiScore.Gemini, 2, 1), grok], result.Insights!.AiScores);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
-import { isPlainClick, matchHash } from '../core/match-route';
+import { isPlainClick, matchPath } from '../core/match-route';
 import type { ListOutcome, MatchSummary } from '../core/types';
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
 import { teamLogo } from '../core/absences';
@@ -14,7 +14,7 @@ import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leag
   templateUrl: './match-list.html',
 })
 export class MatchList {
-  protected readonly matchHash = matchHash;
+  protected readonly matchPath = matchPath;
   readonly matches = input.required<MatchSummary[]>();
   readonly loading = input(false);
   readonly error = input<string>();

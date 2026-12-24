@@ -46,6 +46,7 @@ public class GeminiAbsenceResearcherTests
     private readonly Mock<IAiUsageStore> _usage = new();
     private readonly Mock<ISourceLinkChecker> _links = new();
     private readonly Mock<IOddsProvider> _squads = new();
+    private readonly Mock<IPublishedScoreChecker> _published = new();
 
     public GeminiAbsenceResearcherTests()
     {
@@ -64,7 +65,7 @@ public class GeminiAbsenceResearcherTests
         ai.Gemini.Model = "gemini-test";
         var researcher = new GeminiAbsenceResearcher(http, new InMemoryRedisCacheService(), Options.Create(ai),
             Options.Create(new AbsencesOptions { Enabled = enabled, CacheMinutes = 240, PreliminaryDaysAhead = preliminaryDaysAhead }), _usage.Object, _links.Object,
-            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance, new FixedTime(TodayNoon));
+            _squads.Object, NullLogger<GeminiAbsenceResearcher>.Instance, new FixedTime(TodayNoon), _published.Object);
 
         return (researcher, bodies);
     }
@@ -81,6 +82,31 @@ public class GeminiAbsenceResearcherTests
 
     private static HttpResponseMessage Json(HttpStatusCode code, string body) =>
         new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    /// <summary>
+    /// Yapay zeka skorları yalnızca haberi çıkan maçta istenir; doğrulananlar rapora girer ve önbellekten okununca kalır.
+    /// </summary>
+    [Fact]
+    public async Task PublishedScores_AreSearchedOnlyForBigTurkishMatches()
+    {
+        var score = new AiScore(AiScore.Gpt, 2, 1, "Haber", "https://haber.example/derbi");
+        _published.Setup(p => p.VerifyAsync(It.IsAny<MatchSummary>(), It.IsAny<IReadOnlyList<PublishedScoreClaim>>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([score]);
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK, GroundedResponse));
+        var match = Match(TodayNoon.AddHours(8)) with { LeagueId = 203 };
+
+        var report = await researcher.GetAsync(match, CancellationToken.None);
+        var cached = await researcher.GetAsync(match, CancellationToken.None);
+        var foreign = await researcher.GetAsync(match with { Id = 5, LeagueId = 848 }, CancellationToken.None);
+
+        Assert.Equal([score], report.AiScores);
+        Assert.Equal([score], cached.AiScores);
+        Assert.Null(foreign.AiScores);
+        Assert.Contains("aiScores", bodies[0]);
+        Assert.DoesNotContain("aiScores", bodies[1]);
+        _published.Verify(p => p.VerifyAsync(match, It.IsAny<IReadOnlyList<PublishedScoreClaim>>(),
+            It.Is<IReadOnlyList<string>>(u => u.Count == 3 && u[0] == "https://vertexaisearch.example/a"), It.IsAny<CancellationToken>()), Times.Once);
+    }
 
     [Fact]
     public async Task ReturnsPending_AndDoesNotSearch_BeyondPreliminaryWindow()

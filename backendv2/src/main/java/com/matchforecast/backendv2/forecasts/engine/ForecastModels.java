@@ -23,10 +23,27 @@ public final class ForecastModels {
      * @param yellowCards Toplam sarı kart beklentisi
      * @param redCards Toplam kırmızı kart beklentisi
      * @param penalties Toplam penaltı beklentisi
+     * @param score Modelin tek skor tahmini; yalnızca "yapay zekaların skoru" kartında gösterilir, hesaba katılmaz
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AiStatsResponse(String summary, String summaryEn, AiMetric homeGoals, AiMetric awayGoals, AiMetric firstHalfGoals,
-                                  AiMetric corners, AiMetric yellowCards, AiMetric redCards, AiMetric penalties) {
+                                  AiMetric corners, AiMetric yellowCards, AiMetric redCards, AiMetric penalties, AiScoreline score) {
+
+        /**
+         * Skor tahmini olmayan cevap.
+         */
+        public AiStatsResponse(String summary, String summaryEn, AiMetric homeGoals, AiMetric awayGoals, AiMetric firstHalfGoals,
+                               AiMetric corners, AiMetric yellowCards, AiMetric redCards, AiMetric penalties) {
+            this(summary, summaryEn, homeGoals, awayGoals, firstHalfGoals, corners, yellowCards, redCards, penalties, null);
+        }
+    }
+
+    /**
+     * @param home Ev sahibinin golü
+     * @param away Deplasman takımının golü
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AiScoreline(Integer home, Integer away) {
     }
 
     /**

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ListOutcome, MatchSummary } from '../types'
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
-import { isPlainClick, matchHash } from '../MatchRoute'
+import { isPlainClick, matchPath } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
 import { teamLogo } from '../Absences'
 import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
@@ -149,7 +149,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
               return (
                 <li key={m.id} className="match-row">
                   <a
-                    href={matchHash(m.id)}
+                    href={matchPath(m.id)}
                     className={`match${m.id === selectedId ? ' is-selected' : ''}${goals.has(m.id) ? ' is-goal' : ''}`}
                     onClick={e => { if (isPlainClick(e)) onSelect(m.id) }}
                     aria-current={m.id === selectedId || undefined}

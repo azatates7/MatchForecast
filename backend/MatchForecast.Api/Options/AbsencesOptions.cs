@@ -12,6 +12,7 @@ namespace MatchForecast.Api.Options;
  * - SearchPricePer1K / FreeSearchesPerMonth: Google araması maliyeti (AI kullanım raporu için). Gemini 3 modelleri her arama sorgusunu ayrı faturalar; ayın ilk FreeSearchesPerMonth sorgusu ücretsizdir. Token maliyeti ayrıca Ai:Gemini:InputPricePer1M / OutputPricePer1M ile hesaplanır. Fiyat değişirse yalnızca bu ayarlar güncellenir.
  * - MonthlySearchLimit: Bu ay yapılan Google araması sorgusu bu sayıya ulaşınca arama durur (rapor "Unavailable", tahminler aramasız üretilir), ay başında kendiliğinden açılır. Varsayılan ücretsiz kota kadardır (ücret çıkmaz);
  *   0 = sınırsız. Sayaç ai_usages tablosundan okunur (AI kullanım raporundaki "Google araması" ile aynı sayı).
+ * - PublishedScores: Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında aynı aramada basının yayımladığı yapay zeka skorları da aranır (ayrı AI çağrısı yok, arama sorgusu artabilir). Yalnızca haberinde doğrulanan skor gösterilir.
  */
 public sealed class AbsencesOptions
 {
@@ -27,4 +28,5 @@ public sealed class AbsencesOptions
     public decimal SearchPricePer1K { get; set; } = 14m;
     public int FreeSearchesPerMonth { get; set; } = 5000;
     public int MonthlySearchLimit { get; set; } = 5000;
+    public bool PublishedScores { get; set; } = true;
 }

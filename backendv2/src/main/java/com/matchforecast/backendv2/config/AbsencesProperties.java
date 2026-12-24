@@ -17,8 +17,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param searchPricePer1K 1000 Google araması fiyatı (USD)
  * @param freeSearchesPerMonth Ayın ücretsiz arama sayısı
  * @param monthlySearchLimit Aylık arama sınırı; 0 = sınırsız
+ * @param publishedScores Türk takımlarının büyük maçlarında basının yayımladığı yapay zeka skorları da aranır mı
  */
 @ConfigurationProperties("matchforecast.absences")
 public record AbsencesProperties(boolean enabled, String model, String thinkingLevel, int preliminaryDaysAhead, int preliminaryCacheHours,
-                                 int cacheMinutes, BigDecimal searchPricePer1K, int freeSearchesPerMonth, int monthlySearchLimit) {
+                                 int cacheMinutes, BigDecimal searchPricePer1K, int freeSearchesPerMonth, int monthlySearchLimit,
+                                 boolean publishedScores) {
 }

@@ -1,11 +1,8 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
 
-import { routes } from './app.routes';
-
+// Angular Router bilerek yok: adresi core/match-route yönetir. Router tanımadığı /match/<id> adresini "/" yapar.
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideBrowserGlobalErrorListeners(),
-    provideRouter(routes)
+    provideBrowserGlobalErrorListeners()
   ]
 };

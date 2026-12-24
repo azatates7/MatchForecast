@@ -11,11 +11,14 @@ const forecast = (official: number, extra: Partial<ForecastResult> = {}) => ({
 }) as unknown as ForecastResult;
 
 describe('lineup refresh on an open page', () => {
-  it('runs from 45 minutes before kickoff until kickoff', () => {
+  it('runs from 45 minutes before kickoff and keeps asking for a missing line-up during the match', () => {
     expect(lineupRefreshDue(forecast(0), before(46))).toBe(false);
     expect(lineupRefreshDue(forecast(0), before(45))).toBe(true);
     expect(lineupRefreshDue(forecast(0), before(30))).toBe(true);
-    expect(lineupRefreshDue(forecast(0), before(0))).toBe(false);
+    expect(lineupRefreshDue(forecast(0), before(-17))).toBe(true);
+    expect(lineupRefreshDue(forecast(1), before(-17))).toBe(true);
+    expect(lineupRefreshDue(forecast(2, { lineupsAfterForecast: true }), before(-17))).toBe(false);
+    expect(lineupRefreshDue(forecast(0), before(-130))).toBe(false);
   });
 
   it('stops only when the forecast was produced with both official line-ups', () => {

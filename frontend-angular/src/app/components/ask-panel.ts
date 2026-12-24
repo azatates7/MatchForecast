@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, model, signal, viewChild, type ElementRef } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { askAi } from '../core/api';
-import { matchHash } from '../core/match-route';
+import { isPlainClick, matchPath, navigate } from '../core/match-route';
 import type { AskSource, MatchSummary } from '../core/types';
 
 interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; error?: boolean }
@@ -57,7 +57,7 @@ interface Message { from: 'user' | 'ai'; text: string; sources?: AskSource[]; er
               @if (m.sources?.length) {
                 <ul class="ask-sources" [attr.aria-label]="i18n.t('ask.sources')">
                   @for (s of m.sources; track s.fixtureId) {
-                    <li><a [href]="matchHash(s.fixtureId)">{{ s.match }}</a> · {{ sourceLabel(s) }}</li>
+                    <li><a [href]="matchPath(s.fixtureId)" (click)="openMatch($event, s.fixtureId)">{{ s.match }}</a> · {{ sourceLabel(s) }}</li>
                   }
                 </ul>
               }
@@ -88,7 +88,14 @@ export class AskPanel {
   protected readonly question = signal('');
   protected readonly messages = signal<Message[]>([]);
   protected readonly busy = signal(false);
-  protected readonly matchHash = matchHash;
+  protected readonly matchPath = matchPath;
+
+  // Kaynak maça düz tık: sayfa yenilenmeden açılır, sohbet penceresi kalır.
+  protected openMatch(event: MouseEvent, id: number) {
+    if (isPlainClick(event))
+      navigate(matchPath(id));
+  }
+
   // Yeni sohbet açılınca artar: önceki sohbetin geç gelen cevabı yeni sohbete yazılmaz.
   private chat = 0;
   // Sohbetin ait olduğu maç: en son açılan. Maç kapatılıp aynısı yeniden açılırsa sohbet kalır.

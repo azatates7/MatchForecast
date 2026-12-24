@@ -18,7 +18,18 @@ public class ShareControllerTests
         Assert.Contains("<meta property=\"og:title\" content=\"Galatasaray – Fenerbahçe\">", html);
         Assert.Contains("<meta property=\"og:description\" content=\"Süper Lig · Bugün 20:00 · Yapay zeka destekli maç analizi\">", html);
         Assert.Contains("<meta property=\"og:image\" content=\"https://matchforecast.online/og-image.png\">", html);
-        Assert.Contains("<meta http-equiv=\"refresh\" content=\"0;url=/#match/1001\">", html);
+        Assert.Contains("<meta http-equiv=\"refresh\" content=\"0;url=/match/1001\">", html);
+        Assert.Contains("<meta property=\"og:url\" content=\"https://matchforecast.online/match/1001\">", html);
+    }
+
+    // Önizleme botu aynı adrese geri yönlendirilmez.
+    [Fact]
+    public void Html_ForPreviewBots_HasNoRedirect()
+    {
+        var html = ShareController.Html(null, 5, "https://x.test", Now, redirect: false);
+
+        Assert.DoesNotContain("http-equiv", html);
+        Assert.Contains("<a href=\"/match/5\">", html);
     }
 
     [Fact]

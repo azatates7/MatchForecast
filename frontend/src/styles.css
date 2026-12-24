@@ -391,7 +391,8 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 .settlement-more { justify-self: start; margin-top: 0.6rem; font-size: 0.9rem; }
 .login-proof-meta { margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.login-features { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; color: var(--muted); }
+.login-features { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); justify-content: start; gap: 0.35rem 2rem; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; color: var(--muted); }
+@media (max-width: 560px) { .login-features { grid-auto-flow: row; grid-template-rows: none; } }
 .login-features li::before { content: '✓'; margin-right: 0.5rem; font-weight: 700; color: var(--pitch); }
 .login-welcome { margin: 0; font-family: var(--font-display); font-size: 1.5rem; }
 @media (min-width: 900px) {
@@ -986,7 +987,7 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .stats-note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
 /* Piyasa karşılaştırması (oran harmanlama; yalnızca admin): istatistik tablosu biçimini kullanır */
-.market { margin: 1.25rem 0 0; }
+.market { margin: 2rem 0 0; }
 .market .absences-note { margin-bottom: 0.5rem; }
 .market-admin-tag { margin-left: 0.5rem; vertical-align: middle; color: var(--card); }
 .market-divergent { margin-left: 0.4rem; color: var(--danger); }
@@ -1873,6 +1874,50 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 /* İsabet rozeti: öne çıkan tahminin pazarında (yoksa genelde) son 30 günün isabeti */
 .highlight-accuracy { display: inline-block; margin: 0.45rem 0 0; padding: 0.15rem 0.6rem; border-radius: 0.75rem; background: var(--pitch-soft); color: var(--pitch); font-size: 0.78rem; font-weight: 600; }
 .highlight-accuracy span { color: var(--muted); font-weight: 400; }
+/* Tahminin yanındaki ek bilgi kartları (Insights): genişte iki sütun, telefonda tek; yapay zekaların skoru tam genişlikte. */
+.insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; margin: 0 0 1.75rem; }
+.insight { min-width: 0; padding: 0.85rem 1rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.insight-ai, .insight.is-wide { grid-column: 1 / -1; }
+.insight h3 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; line-height: 1.25; }
+.insight p { margin: 0; }
+.insight .insight-note { margin: 0.1rem 0 0.6rem; color: var(--muted); font-size: 0.84rem; }
+.insight-rows, .insight-ranges, .ai-scores { margin: 0; padding: 0; list-style: none; }
+.insight-rows li { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.insight-rows li > strong { flex: none; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.insight-logo { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.insight-main { flex: 1; min-width: 0; }
+.insight-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-weight: 600; }
+.insight-detail { color: var(--muted); font-size: 0.84rem; line-height: 1.4; }
+.insight-main .meter { margin-top: 0.35rem; }
+.insight-badge { padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--line); font-size: 0.75rem; font-weight: 600; }
+.insight-badge.is-High { background: var(--pitch-soft); color: var(--pitch); }
+.insight-badge.is-Medium { background: color-mix(in srgb, var(--card) 22%, transparent); color: var(--warn-ink); }
+.ai-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr)); gap: 0.6rem; }
+.ai-scores li { display: grid; align-content: start; justify-items: center; gap: 0.15rem; padding: 0.7rem 0.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.ai-scores li.is-own { border-color: var(--pitch); background: var(--pitch-soft); }
+.ai-scores strong { font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ai-score-logo { height: 1.75rem; }
+.ai-score-logo svg { display: block; width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.ai-score-name { color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+.ai-score-source { max-width: 100%; color: var(--muted); font-size: 0.75rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.impact { padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.impact:last-child { padding-bottom: 0; }
+.impact-head { display: flex; align-items: center; gap: 0.7rem; }
+.impact-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.55rem 0 0; }
+.impact-boxes div { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.impact-boxes div.is-with { border-color: var(--pitch); background: var(--pitch-soft); }
+.impact-boxes dt { color: var(--muted); font-size: 0.84rem; }
+.impact-boxes dd { margin: 0; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.insight-ranges li { display: grid; grid-template-columns: minmax(0, 7.5rem) 1fr 6.2rem; align-items: center; gap: 0.7rem; padding: 0.5rem 0; border-top: 1px solid var(--line); font-size: 0.92rem; }
+.insight-range-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insight-ranges strong { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.insight-range-bar { position: relative; height: 0.5rem; border-radius: 999px; background: var(--line); }
+.insight-range-bar i { position: absolute; top: 0; height: 100%; border-radius: 999px; background: var(--pitch); opacity: 0.55; }
+.insight-range-bar b { position: absolute; top: -0.2rem; width: 3px; height: 0.9rem; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+@media (max-width: 760px) {
+  .insights { grid-template-columns: minmax(0, 1fr); }
+  .insight-ranges li { grid-template-columns: minmax(0, 6rem) 1fr 5.8rem; }
+}
 /* Tahmin listesi: ilk 3'ten sonrası "Tümünü göster" ile açılır; her tahminin altında piyasa satırı (yetkisi olana). */
 .pick-market { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 .pick-market strong { color: var(--ink); }
@@ -2516,6 +2561,17 @@ html { scrollbar-gutter: stable; }
 .result-boxes .is-fav dd { color: var(--pitch); }
 .result-scores { display: flex; flex-wrap: wrap; gap: 0.1rem 0.7rem; margin: 0.55rem 0 0; }
 .outcome-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.5rem; }
+/* En olası tahminler: kapalıyken tek satır; ok ve yazı açılır olduğunu gösterir, açıkken yazı gizlenir. */
+.picks { margin: 1.5rem 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.picks > summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1rem; cursor: pointer; list-style: none; }
+.picks > summary::-webkit-details-marker { display: none; }
+.picks > summary::after { content: ''; flex: none; width: 0.5rem; height: 0.5rem; margin-left: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
+.picks[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
+.picks .section-title { flex: none; margin: 0; }
+.picks-hint { min-width: 0; overflow: hidden; color: var(--pitch); font-size: 0.88rem; text-overflow: ellipsis; white-space: nowrap; }
+.picks[open] .picks-hint { display: none; }
+.picks > .pick-group, .picks > .stats-note { margin-right: 1rem; margin-left: 1rem; }
+.picks[open] { padding-bottom: 1rem; }
 .pick-group + .pick-group { margin-top: 1.1rem; }
 .pick-group h4 { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
 .pick-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.7rem; margin: 0; padding: 0; list-style: none; }

@@ -48,6 +48,7 @@ public interface IAbsenceResearcher
  * - Kadro: arama öncesi iki takımın kadrosu (API-Football /players/squads, takım başına haftada bir istek) prompt'a "id: ad" listesi olarak eklenir; model eksik oyuncu için playerId döndürür. Id kadroda yoksa isimle eşlenir (SquadMatcher). Eşleşen oyuncuya mevki, numara ve fotoğraf eklenir. Kadro alınamazsa (takım id'si yok, kota, hata) liste eskisi gibi yalnızca adla döner (fail-open).
  * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır; oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
+ * - Yapay zeka skorları: Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında aynı aramada basının yayımladığı ChatGPT, Gemini, Claude ve Grok skorları da istenir (Absences:PublishedScores). Haber sayfasında bulunamayan skor atılır (PublishedScores).
  */
 /// <summary>
 /// Maçın eksik oyuncularını, hakemini, formunu ve muhtemel 11'lerini Gemini'nin Google aramasıyla tek istekte araştırır.
@@ -61,6 +62,7 @@ public interface IAbsenceResearcher
 /// <param name="squads">Takım kadroları (API-Football /players/squads); oyuncu eşleştirmesi için.</param>
 /// <param name="logger">Günlükleyici.</param>
 /// <param name="clock">Saat sağlayıcı; verilmezse sistem saati (testlerde doğrudan oluşturma için).</param>
+/// <param name="publishedScores">Haberlerdeki yapay zeka skorlarını doğrular; verilmezse skorlar aranmaz.</param>
 public sealed class GeminiAbsenceResearcher(
     HttpClient http,
     IRedisCacheService cache,
@@ -70,7 +72,8 @@ public sealed class GeminiAbsenceResearcher(
     ISourceLinkChecker linkChecker,
     IOddsProvider squads,
     ILogger<GeminiAbsenceResearcher> logger,
-    TimeProvider? clock = null) : IAbsenceResearcher
+    TimeProvider? clock = null,
+    IPublishedScoreChecker? publishedScores = null) : IAbsenceResearcher
 {
     /// <summary>
     /// Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
@@ -90,6 +93,12 @@ public sealed class GeminiAbsenceResearcher(
      */
     private const int RecentLineupScan = 6;
     private const int MaxSources = 5;
+
+    /// <summary>
+    /// Yapay zeka skorlarının haberi çıkan ligler (Süper Lig, Türkiye Kupası) ve Avrupa kupaları; Avrupa maçında takımlardan biri Türkiye'den olmalıdır.
+    /// </summary>
+    private static readonly HashSet<int> ScoreNewsLeagues = [203, 206];
+    private static readonly HashSet<int> EuropeanCups = [2, 3, 848];
 
     /// <summary>
     /// Prompt'a eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
@@ -362,6 +371,7 @@ public sealed class GeminiAbsenceResearcher(
         var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
         var teamSquads = await LoadSquadsAsync(match, cancellationToken);
         var apiAbsences = ApiFootballInjuries.ToAbsences(await LoadInjuriesAsync(match, cancellationToken), match, teamSquads);
+        var scoreNews = await HasScoreNewsAsync(match, cancellationToken);
         var user = $"""
             Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)
             Turnuva: {match.League} ({match.Country})
@@ -375,6 +385,7 @@ public sealed class GeminiAbsenceResearcher(
                 : "")}
             {SquadPrompt(teamSquads)}
             {ApiFootballInjuries.Prompt(apiAbsences)}
+            {(scoreNews ? PublishedScores.Prompt(match) : "")}
             """;
 
         var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, cancellationToken);
@@ -385,10 +396,39 @@ public sealed class GeminiAbsenceResearcher(
         if (sources.Count == 0)
             sources = await linkChecker.FilterReachableAsync(ModelSources(parsed), cancellationToken);
 
+        var aiScores = scoreNews && publishedScores is not null
+            ? await publishedScores.VerifyAsync(match, PublishedScores.Claims(parsed.AiScores), SearchPages(candidate), cancellationToken)
+            : [];
         var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, cancellationToken);
 
         return new AbsenceReport(AbsenceReport.Ready, players, sources, _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
-            ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest), Closed(parsed.ClosedDoors));
+            ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest), Closed(parsed.ClosedDoors),
+            aiScores.Count > 0 ? aiScores : null);
+    }
+
+    // Yapay zeka skorlarının haberi çıkan maç mı; son maçlar önbelleklidir, alınamazsa skor aranmaz.
+    private async Task<bool> HasScoreNewsAsync(MatchSummary match, CancellationToken cancellationToken)
+    {
+        if (!absenceOptions.Value.PublishedScores || publishedScores is null || match.LeagueId is not { } league)
+            return false;
+
+        if (!EuropeanCups.Contains(league))
+            return ScoreNewsLeagues.Contains(league);
+
+        try
+        {
+            foreach (var id in new[] { match.HomeTeamId, match.AwayTeamId }.OfType<int>())
+            {
+                if (RecentForm.PlaysInTurkey(await squads.GetRecentMatchesAsync(id, cancellationToken) ?? [], match.Kickoff))
+                    return true;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Recent matches for fixture {FixtureId} could not be loaded; published AI scores are not searched.", match.Id);
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -1033,7 +1073,13 @@ public sealed class GeminiAbsenceResearcher(
     /// </summary>
     /// <param name="candidate">Model cevabı</param>
     /// <returns>Ayrıştırılmış kaynak listesi</returns>
-    private static IReadOnlyList<AbsenceSource> ParseSources(JsonElement candidate)
+    private static IReadOnlyList<AbsenceSource> ParseSources(JsonElement candidate) =>
+        GroundingSources(candidate).DistinctBy(s => s.Title.Length > 0 ? s.Title : s.Url).Take(MaxSources).ToList();
+
+    // Aramanın döndürdüğü bütün sayfalar (Google'ın yönlendirme adresleri).
+    private static IReadOnlyList<string> SearchPages(JsonElement candidate) => GroundingSources(candidate).Select(s => s.Url).ToList();
+
+    private static IReadOnlyList<AbsenceSource> GroundingSources(JsonElement candidate)
     {
         if (!candidate.TryGetProperty("groundingMetadata", out var meta)
             || !meta.TryGetProperty("groundingChunks", out var chunks)
@@ -1048,17 +1094,16 @@ public sealed class GeminiAbsenceResearcher(
                 w.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "",
                 w.TryGetProperty("uri", out var u) ? u.GetString() ?? "" : ""))
             .Where(s => s.Url.Length > 0)
-            .DistinctBy(s => s.Title.Length > 0 ? s.Title : s.Url)
-            .Take(MaxSources)
             .ToList();
     }
 
     /// <summary>
-    /// Modelin JSON cevabı; Referee, Form, Lineups, Broadcast ve GlobalInterest ham (JsonElement) okunur.
+    /// Modelin JSON cevabı; Referee, Form, Lineups, Broadcast, GlobalInterest ve AiScores ham (JsonElement) okunur.
     /// Biri bozuk gelse de eksik oyuncu listesi ayrıştırılabilsin.
     /// </summary>
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
-        JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null, JsonElement? ClosedDoors = null);
+        JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null, JsonElement? ClosedDoors = null,
+        JsonElement? AiScores = null);
 
     /// <summary>
     /// closedDoors: true ya da "true" metni; diğer her değer null (bilinmiyor / seyircili).

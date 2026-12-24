@@ -1,0 +1,70 @@
+import { aiScoreRows, impactRows, insightFacts, rangeView, scorerRows } from './insights';
+import { t as translate } from './i18n/i18n';
+import type { MessageKey } from './i18n/messages';
+import type { ForecastResult, MatchInsights } from './types';
+
+const t = (key: MessageKey, params?: Record<string, string | number>) => translate(key, params, 'tr');
+const pct = (n: number) => `%${n}`;
+const EMPTY: MatchInsights = { scorers: [], impacts: [], aiScores: [], rotation: [], stakes: [], setPieces: [], range: null };
+const forecast = (insights: Partial<MatchInsights> | null) => ({
+  match: { homeTeam: 'Galatasaray', awayTeam: 'Göztepe', homeTeamId: 645, awayTeamId: 994 },
+  outcomes: { home: 64, draw: 21, away: 15, likelyScores: [{ home: 2, away: 0, percent: 13 }] },
+  insights: insights && { ...EMPTY, ...insights },
+}) as unknown as ForecastResult;
+
+describe('insights', () => {
+  it('eski tahminde hiçbir kart yok', () => {
+    const f = forecast(null);
+
+    expect([aiScoreRows(f, t), scorerRows(f, t), impactRows(f, t, pct), insightFacts(f, t, 'tr-TR')]).toEqual([[], [], [], []]);
+    expect(rangeView(f, t)).toBeNull();
+  });
+
+  it('sitenin skoru yapay zekalardan önce gelir; hiç yapay zeka yoksa kart çıkmaz', () => {
+    const rows = aiScoreRows(forecast({ aiScores: [{ provider: 'GPT', home: 1, away: 1 }, { provider: 'Claude', home: 2, away: 1 }] }), t);
+
+    expect(rows.map(r => `${r.name} ${r.score}`)).toEqual(['Maç Analiz 2-0', 'GPT 1-1', 'Claude 2-1']);
+    expect(aiScoreRows(forecast({}), t)).toEqual([]);
+  });
+
+  it('haberden alınan skorun kaynağı bağlantısıyla yazılır; web adresi olmayan yazılmaz', () => {
+    const rows = aiScoreRows(forecast({
+      aiScores: [
+        { provider: 'GPT', home: 2, away: 1, source: 'GZT', url: 'https://www.gzt.com/haber' },
+        { provider: 'Gemini', home: 1, away: 1 },
+        { provider: 'Grok', home: 3, away: 1, source: 'X', url: 'javascript:alert(1)' },
+      ],
+    }), t);
+
+    expect(rows.slice(1).map(r => [r.name, r.source, r.url])).toEqual([
+      ['GPT', 'Kaynak: GZT', 'https://www.gzt.com/haber'], ['Gemini', undefined, undefined], ['Grok', undefined, undefined],
+    ]);
+    expect(rows[3].path).toBeTruthy();
+  });
+
+  it('oynarsa / oynamazsa oyuncunun kendi takımının kazanma ihtimalidir', () => {
+    const rows = impactRows(forecast({
+      impacts: [{ team: 'Göztepe', playerId: 4, player: 'Juan', contributionShare: 34, doubtful: false, with: { home: 64, draw: 21, away: 15 }, without: { home: 66, draw: 21, away: 13 } }],
+    }), t, pct);
+
+    expect([rows[0].with, rows[0].without, rows[0].detail]).toEqual([15, 13, 'Göztepe · gol ve asist payı %34']);
+  });
+
+  it('kupa ve duran top satırları', () => {
+    const facts = insightFacts(forecast({
+      rotation: [{ team: 'Galatasaray', level: 'High', reasons: ['LowerLeagueOpponent', 'EuropeanNext'] }, { team: 'Göztepe', level: 'Medium', reasons: ['OfficialLineup'], rested: 2 }],
+      setPieces: [{ team: 'Göztepe', cornersFor: null, cornersAgainst: null, matches: 0, penaltyGoals: 1, level: null }],
+    }), t, 'tr-TR');
+
+    expect(facts.map(x => x.key)).toEqual(['rotation', 'setPieces']);
+    expect(facts[0].rows.map(r => `${r.badge}: ${r.detail}`)).toEqual(['Yüksek: Rakip alt ligden, birkaç gün sonra Avrupa maçı var', 'Orta: Resmi 11\'de 2 as oyuncu dinleniyor']);
+    expect(facts[1].rows[0].detail).toBe('Korner verisi yok · bu sezon 1 penaltı golü');
+  });
+
+  it('belirsizlik aralığı nedenleriyle', () => {
+    const view = rangeView(forecast({ range: { low: { home: 55, draw: 18, away: 11 }, high: { home: 71, draw: 25, away: 22 }, level: 'Medium', reasons: ['NoOfficialLineup'] } }), t);
+
+    expect(view?.summary).toBe('Belirsizlik orta: resmi 11 açıklanmadı');
+    expect(view?.rows[0]).toEqual({ key: 'home', name: 'Galatasaray', value: 64, low: 55, high: 71 });
+  });
+});

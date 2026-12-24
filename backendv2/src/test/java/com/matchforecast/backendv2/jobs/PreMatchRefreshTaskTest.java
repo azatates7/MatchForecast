@@ -26,6 +26,8 @@ import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
+import com.matchforecast.backendv2.referees.LineupPages;
+import com.matchforecast.backendv2.referees.RefereePages;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -69,7 +71,7 @@ class PreMatchRefreshTaskTest {
     }
 
     private void run() {
-        new PreMatchRefreshTask(jdbc, matches, data, forecasts, ai, mock(FavoriteNotifications.class), locks, mock(JobRunStore.class),
+        new PreMatchRefreshTask(jdbc, matches, data, new LineupPages(mock(RefereePages.class), data, "https://example.test/"), forecasts, ai, mock(FavoriteNotifications.class), locks, mock(JobRunStore.class),
             Clock.fixed(Instant.parse("2026-12-24T09:30:00Z"), ZoneOffset.UTC),
             new JobsProperties(false, false, false, true, false, false, false, false, false), true, 45, 2).runOnce();
     }

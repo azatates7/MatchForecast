@@ -2,7 +2,7 @@ import type { MessageKey } from './i18n/messages'
 import { hasPermission, PERMISSIONS, type MeResponse } from './types'
 
 /*
- * Yönetim görünümü (adres çubuğunda #admin veya #admin/<sekme>). Router kullanılmaz; App hashchange'i dinler.
+ * Yönetim görünümü (adres çubuğunda #admin veya #admin/<sekme>). Router kullanılmaz; App popstate ve hashchange'i dinler.
  * Her sekme yalnızca ilgili yetkisi olana görünür (Admin hepsini görür). Hiç sekmesi olmayan biri #admin açarsa maç ekranında kalır. Asıl kontrol API'dedir; bu yalnızca görünüm içindir.
  * Not: frontend-angular/src/app/core/admin-view.ts ile bu dosya birbirinin kopyasıdır, birlikte güncelleyin.
  */
@@ -30,9 +30,9 @@ export const ADMIN_TABS: readonly AdminTabDef[] = [
   { id: 'security', permission: null, label: 'admin.tab.security' }
 ]
 
-// Maç bilgileri: "1635637", "#match/1635637" ya da tam bağlantı (…/#match/1635637) => 1635637; başka her şey => null.
+// Maç bilgileri: "1635637" ya da bağlantı (…/match/1635637, eski …/#match/1635637, paylaşılan …/m/1635637) => 1635637; başka her şey => null.
 export const parseFixtureId = (input: string): number | null => {
-  const match = /^\s*(?:\S*#match\/)?(\d{1,10})\s*$/.exec(input)
+  const match = /^\s*(?:\S*(?:#match|\/match|\/m)\/)?(\d{1,10})\/?\s*$/.exec(input)
   const id = match ? Number(match[1]) : NaN
 
   return Number.isInteger(id) && id > 0 ? id : null
@@ -63,5 +63,5 @@ export const canOpenAdmin = (me: MeResponse | null) => visibleAdminTabs(me).leng
 // "Hesabım" görünümü (#account): menüdeki kullanıcı adına basınca açılır; misafire kapalı.
 export const ACCOUNT_HASH = '#account'
 
-// Hash'i adres çubuğundan "#" bırakmadan kaldırır (maç ekranına dönüş, çıkış). hashchange tetiklenmez.
-export const clearHash = () => history.pushState(null, '', location.pathname + location.search)
+// Ana sayfanın adresine döner (maç ekranına dönüş, çıkış). Olay üretmez.
+export const clearRoute = () => history.pushState(null, '', '/' + location.search)

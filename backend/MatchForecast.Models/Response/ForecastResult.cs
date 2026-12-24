@@ -47,6 +47,7 @@ namespace MatchForecast.Models.Response;
 /// true: resmi 11 tahminden sonra açıklandı, okunurken eklendi; tahmin henüz bu 11'le yenilenmedi.
 /// Yalnızca okunurken doldurulur; önbelleğe yazılmaz.
 /// </param>
+/// <param name="Insights">Gol atma ihtimalleri, yapay zekaların skorları, maçın önemi gibi ek bilgiler; eski kayıtlarda null.</param>
 public sealed record ForecastResult(
     MatchSummary Match,
     LocalizedText Summary,
@@ -63,4 +64,5 @@ public sealed record ForecastResult(
     SecondHalfForecast? SecondHalf = null,
     PreviousForecast? Previous = null,
     string? Version = null,
-    bool LineupsAfterForecast = false);
+    bool LineupsAfterForecast = false,
+    MatchInsights? Insights = null);

@@ -14,7 +14,11 @@ public sealed record AiStatsResponse(
     AiMetric? Corners,
     AiMetric? YellowCards,
     AiMetric? RedCards,
-    AiMetric? Penalties = null);
+    AiMetric? Penalties = null,
+    AiScoreline? Score = null);
+
+// Modelin tek skor tahmini; yalnızca "yapay zekaların skoru" kartında gösterilir, hesaba katılmaz.
+public sealed record AiScoreline(int? Home, int? Away);
 
 // Reasoning: Türkçe, ReasoningEn: İngilizce gerekçe (ikisi tek çağrıda istenir).
 public sealed record AiMetric(double? Expected, string? Reasoning, string? ReasoningEn = null);

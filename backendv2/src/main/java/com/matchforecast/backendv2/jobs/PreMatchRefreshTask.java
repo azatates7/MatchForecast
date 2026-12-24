@@ -24,6 +24,7 @@ import com.matchforecast.backendv2.matches.MatchStatus;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.response.admin.JobRun;
+import com.matchforecast.backendv2.referees.LineupPages;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +53,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
     private final JdbcClient jdbc;
     private final MatchProvider matches;
     private final MatchDataProvider data;
+    private final LineupPages lineupPages;
     private final ForecastService forecasts;
     private final AiCalls ai;
     private final FavoriteNotifications notifications;
@@ -66,6 +68,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
      * @param jdbc JDBC istemcisi
      * @param matches Maç sağlayıcı
      * @param data Resmi 11'ler
+     * @param lineupPages API-Football vermediyse TFF'nin resmi 11'leri
      * @param forecasts Tahmin üretimi
      * @param ai AI çağrıları (günlük sınır)
      * @param notifications Favori bildirimleri
@@ -77,7 +80,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
      * @param preMatchMinutes Yenilemenin başladığı zaman (maça kalan dakika)
      * @param parallelism Aynı anda işlenen maç sayısı
      */
-    public PreMatchRefreshTask(JdbcClient jdbc, MatchProvider matches, MatchDataProvider data, ForecastService forecasts, AiCalls ai,
+    public PreMatchRefreshTask(JdbcClient jdbc, MatchProvider matches, MatchDataProvider data, LineupPages lineupPages, ForecastService forecasts, AiCalls ai,
                                FavoriteNotifications notifications, DistributedLock locks, JobRunStore runs, Clock clock, JobsProperties jobs,
                                @Value("${matchforecast.forecast.pre-match-refresh:true}") boolean refreshEnabled,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes,
@@ -85,6 +88,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
         this.jdbc = jdbc;
         this.matches = matches;
         this.data = data;
+        this.lineupPages = lineupPages;
         this.forecasts = forecasts;
         this.ai = ai;
         this.notifications = notifications;
@@ -222,7 +226,7 @@ public class PreMatchRefreshTask implements BackgroundTask {
             try {
                 MatchSummary match = matches.getMatch(id).orElse(null);
                 // Resmi 11 yoksa maç işaretlenmez, sonraki taramada yeniden bakılır.
-                if (match == null || !isDue(match, now, preMatchMinutes) || data.lineups(id).size() < 2) {
+                if (match == null || !isDue(match, now, preMatchMinutes) || lineupPages.complete(match, data.lineups(id)).size() < 2) {
                     continue;
                 }
 

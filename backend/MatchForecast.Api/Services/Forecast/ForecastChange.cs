@@ -66,8 +66,8 @@ public static class ForecastChange
         var change = $"{Text(match, FullTime(previous.Outcomes), en)} => {Text(match, FullTime(current), en)}";
 
         return en
-            ? new PushMessage("Forecast updated", $"{teams}: forecast changed with the starting XIs. {change}.", $"/#match/{match.Id}", $"match-{match.Id}-forecast")
-            : new PushMessage("Tahmin güncellendi", $"{teams}: resmi 11'lerle tahmin değişti. {change}.", $"/#match/{match.Id}", $"match-{match.Id}-forecast");
+            ? new PushMessage("Forecast updated", $"{teams}: forecast changed with the starting XIs. {change}.", $"/match/{match.Id}", $"match-{match.Id}-forecast")
+            : new PushMessage("Tahmin güncellendi", $"{teams}: resmi 11'lerle tahmin değişti. {change}.", $"/match/{match.Id}", $"match-{match.Id}-forecast");
     }
 
     // "Galatasaray kazanır 2-1" / "Beraberlik 1-1"

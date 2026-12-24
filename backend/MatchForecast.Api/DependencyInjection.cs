@@ -269,14 +269,23 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(5);
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; MatchForecastLinkCheck/1.0; +https://matchforecast.online)");
             })
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            .ConfigurePrimaryHttpMessageHandler(PublicOnlyHandler);
+        // Haberlerdeki yapay zeka skorlarını sayfasında doğrular; adresler modelden geldiği için aynı korumayla.
+        services.AddHttpClient<IPublishedScoreChecker, PublishedScoreChecker>(c =>
             {
-                AllowAutoRedirect = false,
-                UseProxy = false,
-                UseCookies = false,
-                ConnectTimeout = TimeSpan.FromSeconds(3),
-                ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
-            });
+                c.Timeout = TimeSpan.FromSeconds(6);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; MatchForecast/1.0; +https://matchforecast.online)");
+            })
+            .ConfigurePrimaryHttpMessageHandler(PublicOnlyHandler);
+        static SocketsHttpHandler PublicOnlyHandler() => new()
+        {
+            AllowAutoRedirect = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            UseProxy = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(3),
+            ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
+        };
         // Elle girilen maç bilgisi düzeltmeleri (Maç bilgileri sekmesi); tamamı tek önbellek kaydında.
         services.AddSingleton<MatchOverrideStore>();
         // Türkiye Kupası ve beIN SPORTS liglerinin kanalları yayıncıların kendi sayfalarından; ana sayfa görüntülenirken okunabildiği için bekleme kısa.
@@ -300,6 +309,8 @@ public static class DependencyInjection
             c.DefaultRequestHeaders.UserAgent.ParseAdd("MatchForecast/1.0 (https://matchforecast.online)");
         });
         services.AddSingleton<RefereePages>();
+        // Aynı maçların resmi 11'i (API-Football vermediyse TFF'nin maç sayfasından).
+        services.AddSingleton<LineupPages>();
         services.AddScoped<ForecastService>();
         services.AddSingleton<ForecastCalibrationStore>();
         services.AddScoped<JobRunStore>();

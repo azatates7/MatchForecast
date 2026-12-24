@@ -30,6 +30,7 @@ import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
@@ -59,12 +60,13 @@ class AbsenceResearcherTest {
     private final AiUsageStore usage = mock(AiUsageStore.class);
     private final MatchDataProvider data = mock(MatchDataProvider.class);
     private final SourceLinkChecker links = mock(SourceLinkChecker.class);
+    private final PublishedScoreChecker publishedScores = mock(PublishedScoreChecker.class);
 
     private AbsenceResearcher researcher(boolean enabled, String apiKey) {
         AiProperties ai = new AiProperties(1000, 0, new AiProperties.Gemini("https://gemini.test/v1beta/", apiKey, "gemini-test", "", null, null));
-        AbsencesProperties options = new AbsencesProperties(true, "", "low", 2, 24, 240, BigDecimal.valueOf(14), 5000, 5000);
+        AbsencesProperties options = new AbsencesProperties(true, "", "low", 2, 24, 240, BigDecimal.valueOf(14), 5000, 5000, true);
 
-        return new AbsenceResearcher(gemini, usage, data, links, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled, false),
+        return new AbsenceResearcher(gemini, usage, data, links, publishedScores, ai, options, new JobsProperties(false, false, false, false, false, false, false, enabled, false),
             Clock.fixed(Instant.parse("2026-12-22T09:00:00Z"), ZoneOffset.UTC));
     }
 
@@ -132,6 +134,27 @@ class AbsenceResearcherTest {
         assertThat(prompt).startsWith("Maç: CSKA Sofia (ev) - Trabzonspor (deplasman)\nTurnuva: UEFA Europa Conference League (Turkey)\nTarih: 22 Aralık 2026 20:00\n")
             .contains("maça 2 gün var", "Trabzonspor: 501: O. Yokuşlu", "- Trabzonspor – Okay Yokuşlu: Suspended (Kırmızı kart cezası)", "Hakem: henüz bilinmiyor");
         assertThat(AbsenceResearcher.SYSTEM).startsWith("Sen bir futbol veri asistanısın.").endsWith("Yayıncı bulunamazsa: \"broadcast\": null");
+    }
+
+    /**
+     * Yapay zeka skorları yalnızca haberi çıkan maçta istenir; doğrulananlar rapora girer ve önbellekten okununca kalır.
+     */
+    @Test
+    void publishedScoresAreSearchedOnlyForBigTurkishMatches() {
+        AiScore score = new AiScore("GPT", 2, 1, "Haber", "https://haber.example/derbi");
+        when(publishedScores.verify(any(), any(), any())).thenReturn(List.of(score));
+        answers(GROUNDED);
+
+        AbsenceReport report = researcher(true, "key").search(MATCH, 0);
+        MatchSummary european = new MatchSummary(1636402, MATCH.kickoff(), MATCH.league(), "World", MATCH.homeTeam(), MATCH.awayTeam(), "NS", null, null, null, null, null, 1, 2,
+            null, null, null, null, null, 848, 2026, null);
+        AbsenceReport foreign = researcher(true, "key").search(european, 0);
+
+        assertThat(report.aiScores()).containsExactly(score);
+        assertThat(researcher(true, "key").supplement(MATCH, report).aiScores()).containsExactly(score);
+        assertThat(foreign.aiScores()).isNull();
+        verify(publishedScores).verify(eq(MATCH), eq(List.of()), eq(List.of("https://vertexaisearch.example/a", "https://vertexaisearch.example/b", "https://vertexaisearch.example/c")));
+        verify(gemini).search(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.contains("\"aiScores\""));
     }
 
     @Test

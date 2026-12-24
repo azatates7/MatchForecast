@@ -25,7 +25,7 @@
       </div>
       <div class="home-bests">
         @for (b of best(); track b.match.id) {
-          <a [href]="matchHash(b.match.id)" class="home-best" (click)="openMatch($event, b.match.id)">
+          <a [href]="matchPath(b.match.id)" class="home-best" (click)="openMatch($event, b.match.id)">
             <small>{{ i18n.leagueName(b.match.league, b.match.country) }} · {{ time(b.match.kickoff) }}</small>
             <strong class="home-best-teams">{{ b.match.homeTeam }} – {{ b.match.awayTeam }}</strong>
             <span class="home-best-pick"><i aria-hidden="true">★</i>&ngsp;<b>{{ i18n.loc(b.pick.label) }}</b></span>
@@ -72,7 +72,7 @@
       <div class="home-cards">
         @for (c of cards(); track c.match.id) {
           @let countdown = this.countdown(c);
-          <a [href]="matchHash(c.match.id)" class="home-card" [class.has-countdown]="!!countdown?.left" (click)="openMatch($event, c.match.id)">
+          <a [href]="matchPath(c.match.id)" class="home-card" [class.has-countdown]="!!countdown?.left" (click)="openMatch($event, c.match.id)">
             <span class="home-card-top">
               <span>{{ i18n.leagueName(c.match.league, c.match.country) }}</span>
               <span class="home-card-time" [class.home-card-live]="c.live">{{ c.live ? '● ' + minute(c.match) : time(c.match.kickoff) }}</span>
@@ -198,9 +198,9 @@
           @for (m of recentPage().items; track m.fixtureId) {
             <li class="recent-card">
               <div class="recent-card-title">
-                <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede #match/<id> ile açılır; misafire kapalı. -->
+                <!-- Maç ayrıntısı (olaylar, puanlar, istatistikler) yeni sekmede /match/<id> ile açılır; misafire kapalı. -->
                 @if (linkRecent()) {
-                  <a class="home-recent-link" [href]="matchHash(m.fixtureId)" target="_blank" rel="noopener"
+                  <a class="home-recent-link" [href]="matchPath(m.fixtureId)" target="_blank" rel="noopener"
                     [title]="i18n.t('accuracy.openMatch', { match: m.homeTeam + ' – ' + m.awayTeam })">{{ m.homeTeam }} – {{ m.awayTeam }}</a>
                 } @else {
                   {{ m.homeTeam }} – {{ m.awayTeam }}

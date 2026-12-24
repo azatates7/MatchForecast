@@ -51,7 +51,8 @@ public sealed partial class RefereePages(
     /// <param name="Referee">Orta hakem.</param>
     /// <param name="Var">VAR hakemi; yoksa null.</param>
     /// <param name="Avar">AVAR; yoksa null.</param>
-    public sealed record Officials(string Referee, string? Var, string? Avar);
+    /// <param name="MatchPageId">TFF'deki maç sayfasının numarası (resmi 11 için; LineupPages); eski kayıtlarda null.</param>
+    public sealed record Officials(string Referee, string? Var, string? Avar, int? MatchPageId = null);
 
     /// <summary>
     /// Sayfadaki bir maç.
@@ -128,14 +129,19 @@ public sealed partial class RefereePages(
                 && DateTime.TryParseExact($"{DatePattern().Match(row).Value} {HourPattern().Match(row).Groups[1].Value}", "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var kickoff))
                 listings.Add(new Listing(kickoff, WebUtility.HtmlDecode(home.Groups[1].Value).Trim(), WebUtility.HtmlDecode(away.Groups[1].Value).Trim(),
-                    new Officials(referee, roles.GetValueOrDefault("V"), roles.GetValueOrDefault("A"))));
+                    new Officials(referee, roles.GetValueOrDefault("V"), roles.GetValueOrDefault("A"),
+                        int.TryParse(MatchPagePattern().Match(row).Groups[1].Value, out var pageId) ? pageId : null)));
         }
 
         return listings;
     }
 
-    // "ALPASLAN  ŞEN" => "Alpaslan Şen".
-    private static string PersonName(string text) =>
+    /// <summary>
+    /// Büyük harfli adı düzeltir: "ALPASLAN  ŞEN" =&gt; "Alpaslan Şen".
+    /// </summary>
+    /// <param name="text">Sayfadaki ad.</param>
+    /// <returns>Baş harfleri büyük ad.</returns>
+    public static string PersonName(string text) =>
         Turkish.TextInfo.ToTitleCase(string.Join(' ', WebUtility.HtmlDecode(text).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLower(Turkish));
 
     /// <summary>
@@ -210,6 +216,9 @@ public sealed partial class RefereePages(
 
     [GeneratedRegex("hypMisafir\"[^>]*>([^<]+)<")]
     private static partial Regex AwayPattern();
+
+    [GeneratedRegex("macID=(\\d+)")]
+    private static partial Regex MatchPagePattern();
 
     // H: orta hakem, V: VAR, A: AVAR (Y: yardımcı, D: dördüncü hakem kullanılmaz).
     [GeneratedRegex(@">\s*\(([HVA])\)\s*([^<]+)<")]

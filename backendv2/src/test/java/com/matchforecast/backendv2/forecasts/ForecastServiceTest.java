@@ -40,6 +40,7 @@ import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.forecast.OddsMove;
 import com.matchforecast.backendv2.models.common.forecast.PreviousForecast;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
@@ -55,6 +56,7 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.match.VenueRecord;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
+import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
 import com.matchforecast.backendv2.weather.OpenMeteoWeather;
@@ -102,7 +104,8 @@ class ForecastServiceTest {
         new AiProperties.Gemini("https://example.test/", "key", "gemini-3.1-flash-lite", "low", new BigDecimal("0.25"), new BigDecimal("1.5")));
     private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
-        locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, refereePages, weather, distances, calibrations, JsonMapper.builder().build(),
+        locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, refereePages,
+        new LineupPages(refereePages, data, "https://example.test/"), weather, distances, calibrations, JsonMapper.builder().build(),
         Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
 
     @BeforeEach
@@ -199,6 +202,25 @@ class ForecastServiceTest {
     }
 
     /**
+     * Gemini'nin skoru asıl tahminin cevabından, diğer modellerinki haberlerden gelir.
+     */
+    @Test
+    void insightsCarryAiScores() {
+        when(reader.saved(77)).thenReturn(Optional.empty());
+        AiScore grok = new AiScore("Grok", 3, 1, "Haber", "https://haber.example/derbi");
+        when(absenceReports.get(any())).thenReturn(new AbsenceReport(AbsenceReport.READY, List.of(), List.of(), NOW, null, null, null, null, null, null,
+            List.of(grok, new AiScore("Gemini", 0, 0, "Haber", "https://haber.example/derbi"))));
+        when(ai.complete(eq(77), eq("Forecast"), anyString(), anyString(), eq(false)))
+            .thenReturn(new AiCompletion(AI_JSON.strip().replaceFirst("\\}$", ",\"score\":{\"home\":2,\"away\":1}}"), 1000, 300));
+
+        ForecastResult result = service.forecast(match("NS", NOW.plusHours(3), null), "azat");
+
+        assertThat(result.insights().aiScores()).containsExactly(new AiScore("Gemini", 2, 1), grok);
+        assertThat(result.insights().range().reasons()).contains("NoOfficialLineup");
+        assertThat(result.insights().rotation()).isEmpty();
+    }
+
+    /**
      * V1 aynı maçı üretirken gelen istek kilidi bekler; sonra v1'in yazdığı tahmin döner, AI ikinci kez çağrılmaz.
      */
     @Test
@@ -271,7 +293,7 @@ class ForecastServiceTest {
         verify(ai).complete(eq(77), eq("Forecast"), anyString(), prompt.capture(), eq(false));
         assertThat(prompt.getValue()).contains("Hava (başlama saatinde): 6 °C, yağış 5,2 mm/sa, rüzgâr 28 km/sa (hamle 45); zorlu koşul: yoğun yağmur.",
             "Veriye dayalı gol beklentisi", "En fazla %20 sapabilir.", "- Galatasaray: açıklanan eksik yok", "  Yedekler: F. Muslera");
-        assertThat(result.version()).isEqualTo("v5+base");
+        assertThat(result.version()).isEqualTo("v6+base");
         assertThat(result.secondHalf()).isEqualTo(earlier.secondHalf());
         assertThat(result.lineupsAfterForecast()).isFalse();
         assertThat(result.previous()).isEqualTo(new PreviousForecast(earlier.generatedAt(), earlier.outcomes()));
@@ -370,7 +392,7 @@ class ForecastServiceTest {
         assertThat(prompt.getValue()).contains("Veriye dayalı gol beklentisi (son iki sezonun maçları", "Ek bilgiler:",
             "- Yeni teknik direktör: Galatasaray Yeni Hoca (10 gündür görevde).", "- Seyahat: Fenerbahce yaklaşık 900 km yol geliyor.",
             "- Derbi: iki takım arasında büyük rekabet var.");
-        assertThat(result.version()).isEqualTo("v5+base");
+        assertThat(result.version()).isEqualTo("v6+base");
         assertThat(result.stats().get(0).expected().doubleValue()).isGreaterThan(1.6);
     }
 

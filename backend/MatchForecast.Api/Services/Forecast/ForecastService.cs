@@ -51,7 +51,8 @@ public sealed class ForecastService(
     ForecastCalibrationStore? calibrationStore = null,
     BroadcastPages? broadcastPages = null,
     CoachPages? coachPages = null,
-    RefereePages? refereePages = null)
+    RefereePages? refereePages = null,
+    LineupPages? lineupPages = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -705,6 +706,46 @@ public sealed class ForecastService(
         return setting.Derby ? baseline?.WithDerby(opt.DerbyCardFactor) : baseline;
     }
 
+    // Tahminin yanındaki ek bilgiler; olasılıkları değiştirmez. Alınamazsa tahmin onsuz döner.
+    private async Task<MatchInsights?> InsightsAsync(MatchSummary match, MatchProjection projection, AbsenceReport absences, IReadOnlyList<TeamLineup> lineups,
+        IReadOnlyList<TeamStakes> stakes, bool derby, string? baselineSource, AiScoreline? ownScore,
+        (IReadOnlyList<PlayerSeasonStats> Home, IReadOnlyList<PlayerSeasonStats> Away) players, (IReadOnlyList<TeamRecentMatch> Home, IReadOnlyList<TeamRecentMatch> Away) recent,
+        (IReadOnlyList<TeamNextMatch> Home, IReadOnlyList<TeamNextMatch> Away) next, ForecastOptions opt, CancellationToken cancellationToken)
+    {
+        InsightSide Side(string team, int? teamId, StatMetric goals, IReadOnlyList<PlayerSeasonStats> squad, IReadOnlyList<TeamRecentMatch> played, IReadOnlyList<TeamNextMatch> upcoming)
+        {
+            var lineup = lineups.FirstOrDefault(l => l.Team == team);
+            int? rested = ScorerChances.Starters(lineup) is not null && squad.Count > 0
+                ? absences.Form?.FirstOrDefault(f => f.Team == team)?.RestedRegulars?.Count ?? 0
+                : null;
+
+            return new InsightSide(team, teamId, projection.Lambdas[goals], squad, lineup, played, upcoming, rested);
+        }
+
+        return await FailOpenAsync(async () =>
+        {
+            var home = Side(match.HomeTeam, match.HomeTeamId, StatMetric.HomeGoals, players.Home, recent.Home, next.Home);
+            var away = Side(match.AwayTeam, match.AwayTeamId, StatMetric.AwayGoals, players.Away, recent.Away, next.Away);
+            // Son maçların istatistiği xG için alındı; önbellekten okunur.
+            Task<MatchXg?> Stats(int id) => FailOpenAsync(() => odds.GetMatchXgAsync(id, cancellationToken), "set pieces", match.Id);
+            var setPieces = new[] { await SetPieces.OfAsync(home, match.Kickoff, Stats), await SetPieces.OfAsync(away, match.Kickoff, Stats) };
+            var own = aiOptions.Value.CurrentModel().Provider;
+            // Skor asıl tahminin cevabından; Groq ve Ollama kartta gösterilmez.
+            List<AiScore> scores = own is AiScore.Gemini or AiScore.Claude && ownScore is { Home: int homeScore and >= 0 and <= MaxAiGoals, Away: int awayScore and >= 0 and <= MaxAiGoals }
+                ? [new AiScore(own, homeScore, awayScore)]
+                : [];
+            // Diğer modellerin skoru basından (kaynağıyla); asıl tahmini yapan modelde kendi cevabı geçerlidir.
+            scores = scores.Concat((absences.AiScores ?? []).Where(n => scores.All(s => s.Provider != n.Provider))).OrderBy(s => Array.IndexOf(AiScoreOrder, s.Provider)).ToList();
+
+            return new MatchInsights(ScorerChances.Top(home, away, absences.Players), PlayerImpacts.Of(home, away, absences.Players, opt.AbsenceWeight, opt.DixonColesRho),
+                scores, CupRotations.Of(match, home, away, derby), stakes, setPieces.OfType<SetPieceStrength>().ToList(),
+                ForecastRanges.Of(home.Goals, away.Goals, opt.DixonColesRho, baselineSource, lineups.Count >= 2));
+        }, "insights", match.Id);
+    }
+
+    private const int MaxAiGoals = 9;
+    private static readonly string[] AiScoreOrder = [AiScore.Gpt, AiScore.Gemini, AiScore.Claude, AiScore.Grok];
+
     // Resmi 11 açıklandıysa 11'in gücü, açıklanmadıysa kesin eksiklerin payı.
     private static double AttackFactor(string team, AbsenceReport absences, IReadOnlyList<TeamLineup> lineups, IReadOnlyList<PlayerSeasonStats> players, ForecastOptions opt) =>
         (opt.LineupWeight > 0 ? LineupStrength.Factor(lineups.FirstOrDefault(l => l.Team == team), players, opt.LineupWeight) : null)
@@ -820,6 +861,9 @@ public sealed class ForecastService(
         var firstLeg = RecentForm.FirstLeg(match, await homeRecentTask);
         var (homeSecondLeg, awaySecondLeg) = SecondLeg.Factors(match, firstLeg, await homeNextTask, opt.SecondLegWeight);
         baseline = baseline?.WithSecondLeg(homeSecondLeg, awaySecondLeg);
+        // Şampiyonluğu garantileyen takım daha çok gol yer; diğer durumlar yalnızca gösterilir.
+        var stakes = SeasonStakes.Of(match, await standingsTask);
+        baseline = baseline?.WithChampion(SeasonStakes.ConcedeFactor(stakes, match.AwayTeam, match.LeagueId), SeasonStakes.ConcedeFactor(stakes, match.HomeTeam, match.LeagueId));
         // Eksikler ve resmi 11: hücum etkisi takımın kendi golüne, kaleci / savunma eksiği rakibin golüne.
         baseline = baseline?.WithAbsences(
             AttackFactor(match.HomeTeam, absences, lineups, await homePlayersTask, opt) * ConcedeFactor(match.AwayTeam, absences, lineups, await awayPlayersTask, opt),
@@ -865,6 +909,12 @@ public sealed class ForecastService(
         var result = new ForecastResult(match, LocalizedText.Of(response.Summary, response.SummaryEn), projection.Outcomes, projection.Stats,
             predictions, _clock.GetLocalNow(), absences, market, await coachesTask, lineups.Count > 0 ? lineups : null,
             Weather: conditions, Version: ForecastVersions.Of(calibration.Count > 0, baseline is not null));
+        result = result with
+        {
+            Insights = await InsightsAsync(match, projection, absences, lineups, stakes, setting.Derby, baseline?.Source, response.Score,
+                (await homePlayersTask, await awayPlayersTask), (await homeRecentTask, await awayRecentTask),
+                (await homeNextTask, await awayNextTask), opt, cancellationToken)
+        };
         // İkinci yarı analizi bir kez üretilir: tahmin sonradan yeniden üretilse (ör. yenile) de korunur.
         var earlier = await cache.GetAsync<ForecastResult>(key);
         if (earlier is { SecondHalf: { } secondHalf })
@@ -968,9 +1018,11 @@ public sealed class ForecastService(
 
         try
         {
-            return (finished
+            var lineups = (finished
                 ? await odds.GetFinishedLineupsAsync(match.Id, cancellationToken)
                 : await odds.GetLineupsAsync(match.Id, cancellationToken)) ?? [];
+
+            return lineupPages is null ? lineups : await lineupPages.CompleteAsync(match, lineups, odds, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

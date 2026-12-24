@@ -46,7 +46,7 @@ public final class ForecastChange {
         String teams = match.homeTeam() + " – " + match.awayTeam();
         String change = text(match, fullTime(Objects.requireNonNull(previousOutcomes(forecast))), english) + " => "
             + text(match, fullTime(forecast.outcomes()), english);
-        String url = "/#match/" + match.id();
+        String url = "/match/" + match.id();
         String tag = "match-" + match.id() + "-forecast";
 
         return english

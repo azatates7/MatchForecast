@@ -14,8 +14,8 @@ namespace MatchForecast.Api.Services.Accuracy;
 /// <param name="AwayGoals">Normal süre (90 dk) skoru (deplasman); maç oynanmadıysa null.</param>
 /// <param name="HalfTimeHomeGoals">İlk yarı skoru (ev sahibi); yoksa null.</param>
 /// <param name="HalfTimeAwayGoals">İlk yarı skoru (deplasman); yoksa null.</param>
-/// <param name="HomeYellowCards">Maç istatistiğindeki sarı kart; istatistik yoksa veya maç uzatmaya gittiyse null.</param>
-/// <param name="AwayYellowCards">Maç istatistiğindeki sarı kart (deplasman); istatistik yoksa veya maç uzatmaya gittiyse null.</param>
+/// <param name="HomeYellowCards">Normal süredeki sarı kart; ne istatistik ne de kart olayı varsa null.</param>
+/// <param name="AwayYellowCards">Normal süredeki sarı kart (deplasman); ne istatistik ne de kart olayı varsa null.</param>
 public sealed record FixtureResult(int FixtureId, string Status, int? HomeGoals, int? AwayGoals, int? HalfTimeHomeGoals, int? HalfTimeAwayGoals,
     int? HomeYellowCards = null, int? AwayYellowCards = null);
 
@@ -32,7 +32,7 @@ public interface IMatchResultProvider
  * API-Football fixtures?ids=1-2-3 (en fazla 20 id). Fikstür listesini sağlayan IOddsProvider'dan ayrı bir arayüzdür.
  * Skor kaynağı score.fulltime / score.halftime: uzatmalı (AET) ve penaltılı (PEN) maçlarda da 90 dakikanın skorudur;
  * "goals" alanı uzatma gollerini de içerdiği için kullanılmaz.
- * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" dizisi de gelir (ek istek yok). İstatistik tüm maçı kapsar; uzatmalı maçlarda 90 dakikaya ayrılamadığı için kullanılmaz (null).
+ * Sarı kartlar: ids ile yapılan sorguda her maçın "statistics" ve "events" dizileri de gelir (ek istek yok). Önce istatistik okunur; istatistik yoksa (kupa maçları, küçük ligler) ya da maç uzatmaya gittiyse (istatistik 90 dakikaya ayrılamaz) kartlar olaylardan, 90. dakikaya kadar sayılır. İkisi de yoksa null; sonuç toplama işi maçı yeniden sorar.
  */
 public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProviderOptions> options, ILogger<ApiFootballResultProvider> logger)
     : IMatchResultProvider
@@ -70,7 +70,11 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
         var fixture = item.GetProperty("fixture");
         var score = item.TryGetProperty("score", out var s) ? s : default;
         var status = fixture.GetProperty("status").GetProperty("short").GetString() ?? "";
-        var regularTime = status is "FT";
+        // İstatistik uzatmayı 90 dakikadan ayırmaz; uzatmaya giden maçta yalnızca olaylar kullanılır.
+        var (homeStats, awayStats) = status is "FT" ? (YellowCards(item, "home"), YellowCards(item, "away")) : (null, null);
+        var (homeCards, awayCards) = homeStats is not null && awayStats is not null
+            ? (homeStats, awayStats)
+            : status is "FT" or "AET" or "PEN" ? EventYellowCards(item) : (null, null);
 
         return new FixtureResult(
             fixture.GetProperty("id").GetInt32(),
@@ -79,9 +83,43 @@ public sealed class ApiFootballResultProvider(HttpClient http, IOptions<OddsProv
             Goal(score, "fulltime", "away"),
             Goal(score, "halftime", "home"),
             Goal(score, "halftime", "away"),
-            regularTime ? YellowCards(item, "home") : null,
-            regularTime ? YellowCards(item, "away") : null);
+            homeCards,
+            awayCards);
     }
+
+    // Olaylardaki sarı kartlar (90. dakikaya kadar). Hiç kart olayı yoksa kart verisi gelmemiş olabilir => null.
+    private static (int? Home, int? Away) EventYellowCards(JsonElement item)
+    {
+        if (!item.TryGetProperty("events", out var events) || events.ValueKind != JsonValueKind.Array || !item.TryGetProperty("teams", out var teams))
+            return (null, null);
+
+        var (homeId, awayId) = (Number(teams, "home", "id"), Number(teams, "away", "id"));
+        var (home, away, any) = (0, 0, false);
+        foreach (var e in events.EnumerateArray())
+        {
+            if (Text(e, "type") != "Card" || Number(e, "time", "elapsed") is not { } minute || minute > 90)
+                continue;
+
+            any = true;
+            if (Text(e, "detail") != "Yellow Card" || Number(e, "team", "id") is not { } team)
+                continue;
+
+            if (team == homeId)
+                home++;
+            else if (team == awayId)
+                away++;
+        }
+
+        return any ? (home, away) : (null, null);
+    }
+
+    private static string? Text(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static int? Number(JsonElement item, string parent, string name) =>
+        item.TryGetProperty(parent, out var p) && p.ValueKind == JsonValueKind.Object && p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.GetInt32()
+            : null;
 
     // statistics[] içinden takımın (teams.home/away.id) "Yellow Cards" değeri. Kart görmeyen takımda değer null gelir => 0.
     // İstatistik hiç yoksa (küçük ligler) null.

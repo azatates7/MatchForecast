@@ -28,6 +28,7 @@ import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
+import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereePhotos;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,8 @@ class ForecastLiveDetailsTest {
     private final PreMatchRefreshTask preMatch = mock(PreMatchRefreshTask.class);
 
     private ForecastLiveDetails details(String now) {
-        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, refereePages, photos, preMatch,
+        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, refereePages,
+            new LineupPages(refereePages, data, "https://example.test/"), photos, preMatch,
             Clock.fixed(Instant.parse(now), ZoneOffset.UTC), 45);
     }
 

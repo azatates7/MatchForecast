@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.matchforecast.backendv2.ai.AiCompletion;
@@ -26,9 +27,11 @@ import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.JobsProperties;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
 import com.matchforecast.backendv2.matches.MatchProvider;
+import com.matchforecast.backendv2.matches.RecentForms;
 import com.matchforecast.backendv2.matches.Squads.FixtureInjury;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceSource;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
 import com.matchforecast.backendv2.models.common.forecast.TeamAbsence;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
@@ -44,6 +47,7 @@ import tools.jackson.databind.JsonNode;
  * - API-Football'un maça özel eksik listesi ve takım kadroları isteme eklenir; sonuç bunlarla tamamlanır.
  * - Basında muhtemel 11'i bulunamayan takıma son maçlarının resmi 11'lerinden muhtemel 11 kurulur (RecentLineups).
  * - Arama ücretlidir: tekrar denenmez, kullanımı ai_usages'a yazılır ve aylık sınır (Absences__MonthlySearchLimit) aranmadan önce denetlenir.
+ * - Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında aynı aramada basının yayımladığı yapay zeka skorları da istenir (Absences__PublishedScores); haberinde doğrulanmayan atılır.
  * - Yalnızca JobsV2__AbsenceResearch açıkken arar; önbellek ve zamanlama kuralları AbsenceReports'tadır.
  */
 @Component
@@ -57,6 +61,9 @@ public class AbsenceResearcher {
     // İsteme eklenen kadro sınırı (takım başına); token maliyetini sınırlar.
     private static final int MAX_SQUAD_IN_PROMPT = 40;
     private static final int XI = 11;
+    // Yapay zeka skorlarının haberi çıkan ligler (Süper Lig, Türkiye Kupası) ve Avrupa kupaları; Avrupa maçında takımlardan biri Türkiye'den olmalıdır.
+    private static final Set<Integer> SCORE_NEWS_LEAGUES = Set.of(203, 206);
+    private static final Set<Integer> EUROPEAN_CUPS = Set.of(2, 3, 848);
     private static final DateTimeFormatter KICKOFF = DateTimeFormatter.ofPattern("dd MMMM yyyy HH:mm", Locale.forLanguageTag("tr-TR"));
     private static final Log LOG = LogFactory.getLog(AbsenceResearcher.class);
 
@@ -64,6 +71,7 @@ public class AbsenceResearcher {
     private final AiUsageStore usage;
     private final MatchDataProvider data;
     private final SourceLinkChecker links;
+    private final PublishedScoreChecker publishedScores;
     private final AiProperties ai;
     private final AbsencesProperties options;
     private final Clock clock;
@@ -74,17 +82,19 @@ public class AbsenceResearcher {
      * @param usage AI kullanım kaydı
      * @param data Kadro, sakatlık ve son maçlar
      * @param links Kaynak adresi denetimi
+     * @param publishedScores Haberlerdeki yapay zeka skorlarını doğrular
      * @param ai AI ayarları
      * @param options Araştırma ayarları
      * @param jobs İş ayarları (absenceResearch)
      * @param clock Saat
      */
-    public AbsenceResearcher(GeminiClient gemini, AiUsageStore usage, MatchDataProvider data, SourceLinkChecker links, AiProperties ai,
-                             AbsencesProperties options, JobsProperties jobs, Clock clock) {
+    public AbsenceResearcher(GeminiClient gemini, AiUsageStore usage, MatchDataProvider data, SourceLinkChecker links,
+                             PublishedScoreChecker publishedScores, AiProperties ai, AbsencesProperties options, JobsProperties jobs, Clock clock) {
         this.gemini = gemini;
         this.usage = usage;
         this.data = data;
         this.links = links;
+        this.publishedScores = publishedScores;
         this.ai = ai;
         this.options = options;
         this.clock = clock;
@@ -138,13 +148,14 @@ public class AbsenceResearcher {
         List<TeamAbsence> api = ApiFootballInjuries.toAbsences(injuries(match), match, squads);
         String model = options.model() == null || options.model().isBlank() ? ai.gemini().model() : options.model();
 
+        boolean scoreNews = hasScoreNews(match);
         AiCompletion completion = null;
         int queries = 0;
         Integer failedStatus = null;
         JsonNode candidate;
         long started = System.nanoTime();
         try {
-            JsonNode root = gemini.search(model, options.thinkingLevel(), SYSTEM, userPrompt(match, daysAhead, squads, api));
+            JsonNode root = gemini.search(model, options.thinkingLevel(), SYSTEM, userPrompt(match, daysAhead, squads, api) + (scoreNews ? "\n" + PublishedScores.prompt(match) : ""));
             completion = ResearchResponse.usage(root);
             candidate = root.path("candidates").path(0);
             queries = candidate.isObject() ? ResearchResponse.searchQueries(candidate) : 0;
@@ -163,12 +174,37 @@ public class AbsenceResearcher {
             sources = links.reachable(ResearchResponse.writtenSources(response));
         }
 
+        List<AiScore> aiScores = scoreNews
+            ? publishedScores.verify(match, PublishedScores.claims(response.path("aiScores")), ResearchResponse.searchPages(candidate))
+            : List.of();
         List<TeamLineup> lineups = withRecentLineups(match, ResearchResponse.lineups(response.path("lineups"), match, squads, players), players);
 
         return new AbsenceReport(daysAhead > 0 ? AbsenceReport.PRELIMINARY : AbsenceReport.READY, players, sources,
             OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL)), ResearchResponse.referee(response.path("referee"), match.referee()),
             ResearchResponse.form(response.path("form"), match), lineups, ResearchResponse.broadcaster(response.path("broadcast")),
-            ResearchResponse.interest(response.path("globalInterest")), ResearchResponse.closedDoors(response.path("closedDoors")));
+            ResearchResponse.interest(response.path("globalInterest")), ResearchResponse.closedDoors(response.path("closedDoors")),
+            aiScores.isEmpty() ? null : aiScores);
+    }
+
+    // Yapay zeka skorlarının haberi çıkan maç mı; son maçlar önbelleklidir, alınamazsa skor aranmaz.
+    private boolean hasScoreNews(MatchSummary match) {
+        if (!options.publishedScores() || match.leagueId() == null) {
+            return false;
+        } else if (!EUROPEAN_CUPS.contains(match.leagueId())) {
+            return SCORE_NEWS_LEAGUES.contains(match.leagueId());
+        }
+
+        try {
+            return playsInTurkey(match, match.homeTeamId()) || playsInTurkey(match, match.awayTeamId());
+        } catch (RuntimeException ex) {
+            LOG.warn("Recent matches for fixture " + match.id() + " could not be loaded; published AI scores are not searched: " + ex.getMessage());
+
+            return false;
+        }
+    }
+
+    private boolean playsInTurkey(MatchSummary match, Integer teamId) {
+        return teamId != null && RecentForms.playsInTurkey(data.recentMatches(teamId), match.kickoff());
     }
 
     /**
@@ -190,7 +226,7 @@ public class AbsenceResearcher {
                 : report.lineups().stream().filter(lineup -> !RecentLineups.includesRuledOut(lineup, players)).toList();
 
             return new AbsenceReport(report.state(), players, report.sources(), report.checkedAt(), report.referee(), report.form(),
-                withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest(), report.closedDoors());
+                withRecentLineups(match, lineups, players), report.broadcast(), report.globalInterest(), report.closedDoors(), report.aiScores());
         } catch (RuntimeException ex) {
             LOG.warn("Absences for fixture " + match.id() + " could not be supplemented; using the cached report.", ex);
 

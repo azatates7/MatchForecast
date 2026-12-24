@@ -271,6 +271,6 @@ public class FavoriteNotifications implements BackgroundTask {
     }
 
     private static String url(MatchSummary match) {
-        return "/#match/" + match.id();
+        return "/match/" + match.id();
     }
 }

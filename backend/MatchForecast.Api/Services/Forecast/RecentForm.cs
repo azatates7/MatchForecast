@@ -210,6 +210,18 @@ public static class RecentForm
         matches.Where(m => m is { IsLeague: true, LeagueId: not null, Season: not null } && m.Kickoff < kickoff)
             .OrderByDescending(m => m.Kickoff).FirstOrDefault();
 
+    // Türkiye liglerinin API-Football numaraları (Süper Lig, 1. Lig, 2. Lig, 3. Lig).
+    private static readonly HashSet<int> TurkishLeagues = [203, 204, 205, 552, 553, 554, 1027];
+
+    /// <summary>
+    /// Takım Türkiye liglerinde mi oynuyor.
+    /// </summary>
+    /// <param name="matches">Takımın oynanmış maçları.</param>
+    /// <param name="kickoff">Yalnızca bu andan önceki maçlar sayılır.</param>
+    /// <returns>Son lig maçı bir Türkiye ligindeyse true.</returns>
+    public static bool PlaysInTurkey(IReadOnlyList<TeamRecentMatch> matches, DateTimeOffset kickoff) =>
+        LastLeagueMatch(matches, kickoff)?.LeagueId is { } league && TurkishLeagues.Contains(league);
+
     // İki ayaklı eşleşmede ilk maç en fazla bu kadar önce oynanmış sayılır (eleme turları genelde 1-3 hafta arayla).
     private static readonly TimeSpan FirstLegWindow = TimeSpan.FromDays(60);
 

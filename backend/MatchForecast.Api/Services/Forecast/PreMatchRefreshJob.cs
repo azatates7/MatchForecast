@@ -3,6 +3,7 @@ using Hangfire;
 using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Locks;
 using MatchForecast.Api.Services.Push;
+using MatchForecast.Api.Services.Referees;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
@@ -21,7 +22,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * - Zaman: maça Forecast:PreMatchMinutes (45) veya daha az, en az MinLead (5 dk) kaldığında. 5 dk'lık tarama nedeniyle yenileme en geç 45-40 dk arasında başlar; API kesintisinden sonra kalan süre MinLead'den fazlaysa yine yapılır.
  * - Her maç bir kez: DoneKey kilidi (6 saat; Redis, Redis yoksa veritabanı — DistributedLock). Yenileme hata verirse ya da günlük AI sınırı doluysa kilit bırakılır; maç, başlamasına MinLead kalana kadar sonraki taramalarda yeniden denenir. İkisine de ulaşılamazsa yenileme yapılmaz (aynı maç her taramada tekrar üretilmesin).
  * - Üst üste binme: bir tarama sürerken gelen tarama RunningKey kilidini alamaz ve hemen çıkar (Hangfire worker'ını beklemeyle meşgul etmez; DisableConcurrentExecution bunu yapardı).
- * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football). Pencerede (45 dk kala - MinLead) her taramada resmi 11'e bakılır ve iki takımınki de açıklanınca maç bir kez yenilenir; 11 geç açıklanırsa da tahmin güncellenir. Boş cevap sağlayıcıda 5 dk önbellekli olduğundan maç başına en fazla 8-9 API isteği yapılır. 11 hiç açıklanmazsa (kadro vermeyen lig) mevcut tahmin kalır.
+ * - Yalnızca resmi 11 ile: yenilemenin tek yeni girdisi iki takımın resmi 11'idir (API-Football; vermediyse Türkiye maçlarında TFF, LineupPages). Pencerede (45 dk kala - MinLead) her taramada resmi 11'e bakılır ve iki takımınki de açıklanınca maç bir kez yenilenir; 11 geç açıklanırsa da tahmin güncellenir. Boş cevap sağlayıcıda 5 dk önbellekli olduğundan maç başına en fazla 8-9 API isteği yapılır. 11 hiç açıklanmazsa (kadro vermeyen lig) mevcut tahmin kalır.
  * - Yenileme: eksik oyuncu önbelleği silinmez, Google araması tekrarlanmaz (kadroda olmayan oyuncu zaten oynamaz).
  *   Tahmin refresh=true ile resmi 11'le üretilir; sonuç önbelleğe ve veritabanına yazılır (✓ geri gelir).
  *   Not: eksik oyuncu önbelleği (Absences:CacheMinutes) o sırada dolmuşsa tahmin üretimi aramayı yine yapar.
@@ -37,7 +38,8 @@ public sealed class PreMatchRefreshJob(
     JobRunStore runs,
     IOptions<ForecastOptions> options,
     ILogger<PreMatchRefreshJob> logger,
-    TimeProvider clock)
+    TimeProvider clock,
+    LineupPages? lineupPages = null)
 {
     public const string JobId = "pre-match-refresh";
     public const string Cron = "*/5 * * * *";
@@ -171,7 +173,7 @@ public sealed class PreMatchRefreshJob(
                 if (await odds.GetMatchAsync(id, cancellationToken) is not { } match || !IsDue(match, now, preMatchMinutes))
                     continue;
 
-                if (!await LineupsReadyAsync(id, cancellationToken))
+                if (!await LineupsReadyAsync(match, cancellationToken))
                     continue;
 
                 var lease = await locks.AcquireAsync(DoneKey(id), DoneTtl, failOpen: false, cancellationToken);
@@ -188,15 +190,17 @@ public sealed class PreMatchRefreshJob(
     }
 
     // İki takımın resmi 11'i açıklandı mı. Hata false sayılır; sonraki taramada yeniden bakılır.
-    private async Task<bool> LineupsReadyAsync(int fixtureId, CancellationToken cancellationToken)
+    private async Task<bool> LineupsReadyAsync(MatchSummary match, CancellationToken cancellationToken)
     {
         try
         {
-            return (await odds.GetLineupsAsync(fixtureId, cancellationToken))?.Count >= 2;
+            var lineups = await odds.GetLineupsAsync(match.Id, cancellationToken) ?? [];
+
+            return (lineupPages is null ? lineups : await lineupPages.CompleteAsync(match, lineups, odds, cancellationToken)).Count >= 2;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "Pre-match refresh: lineups of fixture {Id} could not be loaded.", fixtureId);
+            logger.LogWarning(ex, "Pre-match refresh: lineups of fixture {Id} could not be loaded.", match.Id);
 
             return false;
         }

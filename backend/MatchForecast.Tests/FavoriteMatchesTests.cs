@@ -200,7 +200,7 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(["https://fcm.googleapis.com/u1", "https://fcm.googleapis.com/u2"], sender.Sent.Select(s => s.Endpoint).Order());
         Assert.Equal("Kadrolar açıklandı", sender.Sent.Single(s => s.Endpoint.EndsWith("u1")).Message.Title);
         Assert.Equal("Lineups announced", sender.Sent.Single(s => s.Endpoint.EndsWith("u2")).Message.Title);
-        Assert.Equal("/#match/900", sender.Sent[0].Message.Url);
+        Assert.Equal("/match/900", sender.Sent[0].Message.Url);
         Assert.Contains("20:00", sender.Sent.Single(s => s.Endpoint.EndsWith("u1")).Message.Body);
     }
 

@@ -24,8 +24,8 @@ import { InstallPrompt } from './components/install-prompt';
 import { AdminPanel } from './components/admin-panel';
 import { AccountPanel } from './components/account-panel';
 import { SecurityTab } from './components/admin-security-tab';
-import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './core/admin-view';
-import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './core/match-route';
+import { ACCOUNT_HASH, canOpenAdmin, clearRoute, parseAdminHash } from './core/admin-view';
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, currentRoute, matchPath, navigate, parseMatchPath, replaceRoute } from './core/match-route';
 import { I18nService } from './core/i18n/i18n.service';
 import { applyDefaultLang } from './core/i18n/i18n';
 import { visibleInterval } from './core/visibility';
@@ -66,7 +66,7 @@ interface LoadState { loading: boolean; error?: string }
   selector: 'app-root',
   imports: [NgTemplateOutlet, OfflineBanner, ScoreAnnouncer, MatchList, ForecastPanel, HomePanel, LeagueTable, AuthPanel, LeagueFilter, ThemeToggle, LanguageToggle, AdminPanel, AccountPanel, SecurityTab, BrandLogo, SiteFooter, InstallPrompt, PushNote, GuestFavoriteNote, NotifySettings, AskPanel, TabBar, Swipe],
   templateUrl: './app.html',
-  host: { '(window:hashchange)': 'onHashChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
+  host: { '(window:popstate)': 'onRouteChange()', '(window:hashchange)': 'onRouteChange()', '(window:keydown.escape)': 'listOpen.set(false)' },
 })
 export class App {
   protected readonly i18n = inject(I18nService);
@@ -179,27 +179,27 @@ export class App {
   });
 
   // Yönetim görünümü adresteki #admin[/sekme] ile açılır; yönetim yetkisi olmayan maç ekranında kalır.
-  protected readonly hash = signal(location.hash);
-  protected readonly adminRoute = computed(() => parseAdminHash(this.hash()));
+  protected readonly route = signal(currentRoute());
+  protected readonly adminRoute = computed(() => parseAdminHash(this.route()));
   protected readonly canAdmin = computed(() => canOpenAdmin(this.me()));
   protected readonly showAdmin = computed(() => this.adminRoute().admin && this.canAdmin());
   // "Hesabım" (#account): yalnızca üyeye (misafir ortak hesaptır, silinemez).
-  protected readonly showAccount = computed(() => this.hash() === ACCOUNT_HASH && !!this.me() && !this.isGuest());
+  protected readonly showAccount = computed(() => this.route() === ACCOUNT_HASH && !!this.me() && !this.isGuest());
 
-  protected onHashChange() { this.hash.set(location.hash); }
+  protected onRouteChange() { this.route.set(currentRoute()); }
 
-  protected openAdmin() { location.hash = 'admin'; }
+  protected openAdmin() { navigate('/#admin'); }
 
-  protected openAccount() { location.hash = ACCOUNT_HASH; }
+  protected openAccount() { navigate(`/${ACCOUNT_HASH}`); }
 
   // Adresi temizler (maç seçimi de kalkar); logo ve çıkışta kullanılır.
-  private resetHash() {
-    clearHash();
-    this.hash.set('');
+  private resetRoute() {
+    clearRoute();
+    this.route.set('');
   }
 
-  // Adresteki maç (#match/<id>): paylaşılan bağlantı ve tarayıcının geri/ileri tuşu buradan çalışır.
-  protected readonly routeMatchId = computed(() => parseMatchHash(this.hash()));
+  // Adresteki maç (/match/<id>): paylaşılan bağlantı ve tarayıcının geri/ileri tuşu buradan çalışır.
+  protected readonly routeMatchId = computed(() => parseMatchPath(this.route()));
 
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
   // Yönetim paneli parçası indirilemediğinde: sayfa yeni sürümle yeniden yüklenir.
@@ -209,19 +209,19 @@ export class App {
 
   protected selectMatch(id: number) {
     this.listOpen.set(false);
-    if (parseMatchHash(location.hash) === id)
+    if (parseMatchPath(currentRoute()) === id)
       this.analyze(id);
     else
-      location.hash = matchHash(id);
+      navigate(matchPath(id));
   }
 
   // Yönetimden dönüşte açık maç varsa onun adresine dönülür, yoksa adres temizlenir.
   protected backToMatches() {
     const id = this.selectedId();
     if (id !== null)
-      location.hash = matchHash(id);
+      navigate(matchPath(id));
     else
-      this.resetHash();
+      this.resetRoute();
   }
 
   // Listede olmayan seçili maçın güncel durumu; at: alındığı an (dakika etiketi buradan ilerletilir).
@@ -539,8 +539,8 @@ export class App {
 
       untracked(() => {
         this.guestRedirected = true;
-        replaceHash(location.pathname + location.search);
-        this.hash.set('');
+        replaceRoute('/' + location.search);
+        this.route.set('');
         this.clearSelection();
       });
     });
@@ -554,11 +554,11 @@ export class App {
         return;
 
       // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
-      replaceHash(matchHash(matches[0].id));
-      this.hash.set(location.hash);
+      replaceRoute(matchPath(matches[0].id));
+      this.route.set(currentRoute());
     });
 
-    // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
+    // Adres değişince ekran ona uyar: /match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
     // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
     // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
     effect(() => {
@@ -603,7 +603,7 @@ export class App {
       onCleanup(() => { cancelled = true; clearTimeout(timer); });
     });
 
-    // Açık analiz: maça 45 dakika kaladan başlama saatine kadar resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
+    // Açık analiz: maça 45 dakika kaladan (resmi 11 eksikse maç boyunca) resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
     effect(onCleanup => {
       const forecast = this.forecast();
       if (!this.loggedIn() || !forecast || forecast.match.id !== this.selectedId())
@@ -684,7 +684,7 @@ export class App {
 
   protected async handleLogout() {
     await logout();
-    this.resetHash();
+    this.resetRoute();
     this.loggedIn.set(false);
     this.me.set(null);
     this.meFailed.set(false);
@@ -746,7 +746,7 @@ export class App {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    this.resetHash();
+    this.resetRoute();
     this.clearSelection();
     this.date.set(todayInIstanbul());
     this.query.set('');

@@ -227,6 +227,14 @@ Sağ panel boş kalmaz (`HomePanel.tsx` / `home-panel.ts`, seçim mantığı ort
   (giriş yapmış herkes; 1 saat önbellek). 30'dan az sonuçlanan tahmin varsa kart gösterilmez. Sağ sütunda "Son değerlendirilen maçlar"
   5'erli (misafirde 10'arlı) sayfalarla durur.
 
+## Maç adresi
+
+- Maç adresi `/match/<maç numarası>`; `MatchRoute.ts` / `match-route.ts` okur ve yazar (`currentRoute`, `navigate`). Router kütüphanesi yoktur. Yönetim ve hesap `#admin`, `#account` olarak kalır.
+- Eski `#match/<numara>` bağlantıları (önceki bildirimler, paylaşılmış mesajlar) aynı maçın yeni adresine çevrilir.
+- nginx `/match/<numara>` için tarayıcıya ve arama motorlarına uygulamayı, bilinen önizleme botlarına (WhatsApp, Telegram, X ...) `ShareController`'ın Open Graph sayfasını (`preview=true`) verir.
+  Paylaş düğmesi `/m/<numara>` adresini kullanır; o adres bütün botlarda önizleme verir.
+- Sayfa giriş ister: adres değişikliği tek başına Google'da maç sayfası çıkarmaz.
+
 ## Maç listesi ve telefon alt menüsü
 
 - Hazır tahmini olan satırda en olası sonuç ("MS 1 %57"; iki sonuç eşitse yazılmaz) ve ikinci satırda en güçlü tahmin. Üç olasılık öne çıkan maç kartında ve maç sayfasındadır. Canlı maç varken üst bardaki "Canlı" düğmesi listeyi canlı maçlarla sınırlar.

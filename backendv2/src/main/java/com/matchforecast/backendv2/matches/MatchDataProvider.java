@@ -184,6 +184,35 @@ public class MatchDataProvider {
     }
 
     /**
+     * Başka kaynaktan (TFF maç sayfası) bulunan resmi 11'leri kadro önbelleğine yazar; lineups ve finishedLineups bunları döner.
+     *
+     * @param fixtureId Maç numarası
+     * @param lineups Kadrolar
+     * @param ttl Süre; dolunca yine API-Football'a sorulur
+     */
+    public void saveLineups(int fixtureId, List<TeamLineup> lineups, Duration ttl) {
+        cache.set("lineups:v2:" + fixtureId, lineups.toArray(TeamLineup[]::new), ttl);
+    }
+
+    /**
+     * Maçın TFF sayfasına bakılacağını işaretler.
+     *
+     * @param fixtureId Maç numarası
+     * @param interval İki bakış arasındaki en kısa süre
+     * @return Bu süre içinde bakılmadıysa true
+     */
+    public boolean markLineupPageCheck(int fixtureId, Duration interval) {
+        String key = "lineup-page:checked:" + fixtureId;
+        if (cache.get(key, Boolean.class).isPresent()) {
+            return false;
+        }
+
+        cache.set(key, true, interval);
+
+        return true;
+    }
+
+    /**
      * Takımın güncel kadrosu.
      *
      * @param teamId Takım numarası
@@ -455,7 +484,7 @@ public class MatchDataProvider {
      * @return XG'ler; istatistik yoksa null
      */
     public MatchXg matchXg(int fixtureId) {
-        String key = "match-xg:" + fixtureId;
+        String key = "match-xg:v2:" + fixtureId;
         Optional<MatchXg> cached = cache.get(key, MatchXg.class);
         if (cached.isPresent()) {
             return cached.get();

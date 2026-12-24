@@ -104,13 +104,17 @@ public sealed class ResultSettlementWorker(
         var lookbackFrom = now.AddDays(-Math.Max(1, opt.LookbackDays));
         var postponedFrom = now.AddDays(-Math.Max(opt.LookbackDays, opt.PostponedLookbackDays));
         var recheckBefore = now.AddHours(-Math.Max(1, opt.PostponedRecheckHours));
+        var cardsFrom = now.AddDays(-Math.Max(0, opt.CardsLookbackDays));
+        var cardsBefore = now.AddHours(-Math.Max(1, opt.CardsRecheckHours));
         var take = Math.Max(1, opt.MaxRequestsPerRun) * ApiFootballResultProvider.MaxIdsPerRequest;
 
         // Sonucu olmayan maç LookbackDays içinde; ertelenmiş maç PostponedLookbackDays içinde, son kontrolünün üzerinden PostponedRecheckHours geçtiyse sorulur.
+        // Skoru gelmiş ama kartları gelmemiş maç CardsLookbackDays içinde, CardsRecheckHours saatte bir sorulur.
         var pending = await db.Forecasts.AsNoTracking()
             .Where(f => f.Kickoff <= settleBefore)
             .Where(f => (f.Kickoff >= lookbackFrom && !db.MatchResults.Any(r => r.FixtureId == f.FixtureId))
-                || (f.Kickoff >= postponedFrom && db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.Status == Postponed && r.CreatedAt <= recheckBefore)))
+                || (f.Kickoff >= postponedFrom && db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.Status == Postponed && r.CreatedAt <= recheckBefore))
+                || (f.Kickoff >= cardsFrom && db.MatchResults.Any(r => r.FixtureId == f.FixtureId && r.HomeGoals != null && r.HomeYellowCards == null && r.CreatedAt <= cardsBefore)))
             .OrderBy(f => f.Kickoff)
             .Select(f => f.FixtureId)
             .Take(take)
@@ -119,7 +123,8 @@ public sealed class ResultSettlementWorker(
         var saved = 0;
         foreach (var batch in pending.Chunk(ApiFootballResultProvider.MaxIdsPerRequest))
         {
-            var postponed = await db.MatchResults.Where(r => batch.Contains(r.FixtureId) && r.Status == Postponed)
+            // Kesin olmayan kayıtlar: ertelenmiş ya da kartları gelmemiş maçlar.
+            var open = await db.MatchResults.Where(r => batch.Contains(r.FixtureId) && (r.Status == Postponed || r.HomeYellowCards == null))
                 .ToDictionaryAsync(r => r.FixtureId, cancellationToken);
             var changed = new Dictionary<int, MatchResult>();
             var results = await provider.GetResultsAsync(batch, cancellationToken);
@@ -129,8 +134,9 @@ public sealed class ResultSettlementWorker(
                 if (!final && !Void.Contains(r.Status))
                     continue;
 
-                // Ertelenen maç hâlâ ertelenmiş görünüyor: satır zaten var, değişiklik yok.
-                if (postponed.TryGetValue(r.FixtureId, out var row) && string.Equals(r.Status, Postponed, StringComparison.OrdinalIgnoreCase))
+                // Ertelenen maç hâlâ ertelenmiş ya da kartlar hâlâ gelmemiş: satır zaten var, değişiklik yok.
+                if (open.TryGetValue(r.FixtureId, out var row)
+                    && (string.Equals(r.Status, Postponed, StringComparison.OrdinalIgnoreCase) || (IsSettled(row) && r.HomeYellowCards is null)))
                     continue;
 
                 if (row is null)
@@ -151,8 +157,8 @@ public sealed class ResultSettlementWorker(
                 saved++;
             }
 
-            // Hâlâ ertelenmiş (ya da yeni tarihi henüz gelmemiş) maçın son kontrol anı yazılır: PostponedRecheckHours dolmadan tekrar sorulmaz.
-            foreach (var waiting in postponed.Values.Where(x => !changed.ContainsKey(x.FixtureId)))
+            // Hâlâ bekleyen maçın (ertelenmiş, yeni tarihi gelmemiş, kartları gelmemiş) son kontrol anı yazılır: süresi dolmadan tekrar sorulmaz.
+            foreach (var waiting in open.Values.Where(x => !changed.ContainsKey(x.FixtureId)))
                 waiting.CreatedAt = now;
 
             // İşlem kayıtlarına (forecast_requests) maç sonucu yazılır: biten maçta "ev-dep", iptal/ertelemede durum kodu. Ertelenip sonradan oynanan maçta "PST" yerine skor yazılır.

@@ -18,11 +18,11 @@ class FavoriteNotificationsTest {
     @Test
     void messagesUseTheUsersLanguageAndIstanbulTime() {
         assertThat(FavoriteNotifications.lineupsMessage(MATCH, "tr")).isEqualTo(new PushMessage("Kadrolar açıklandı",
-            "Galatasaray – Fenerbahçe: ilk 11'ler belli oldu. Başlama 20:00.", "/#match/7", "match-7-lineups"));
+            "Galatasaray – Fenerbahçe: ilk 11'ler belli oldu. Başlama 20:00.", "/match/7", "match-7-lineups"));
         assertThat(FavoriteNotifications.lineupsMessage(MATCH, "en").body())
             .isEqualTo("Galatasaray – Fenerbahçe: starting XIs are out. Kick-off 20:00.");
         assertThat(FavoriteNotifications.kickoffMessage(MATCH, null)).isEqualTo(new PushMessage("Maç başladı",
-            "Galatasaray – Fenerbahçe maçı başladı.", "/#match/7", "match-7-kickoff"));
+            "Galatasaray – Fenerbahçe maçı başladı.", "/match/7", "match-7-kickoff"));
         assertThat(FavoriteNotifications.kickoffMessage(MATCH, "en-US").title()).isEqualTo("Kick-off");
     }
 }

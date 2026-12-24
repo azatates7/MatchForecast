@@ -168,6 +168,7 @@ matchforecast:
     search-price-per-1k: ${Absences__SearchPricePer1K:14}
     free-searches-per-month: ${Absences__FreeSearchesPerMonth:5000}
     monthly-search-limit: ${Absences__MonthlySearchLimit:5000}
+    published-scores: ${Absences__PublishedScores:true}
   weather:
     # V1'deki Weather:* değerleri (Open-Meteo, anahtarsız); geocoding adresi CityDistances'ta (Weather__GeocodingUrl).
     enabled: ${Weather__Enabled:true}

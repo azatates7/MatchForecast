@@ -35,7 +35,7 @@
           @for (m of g.items; track m.id) {
             <li class="match-row">
               <a
-                [href]="matchHash(m.id)"
+                [href]="matchPath(m.id)"
                 class="match"
                 [class.is-selected]="m.id === selectedId()"
                 [class.is-goal]="goals().has(m.id)"

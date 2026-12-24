@@ -13,10 +13,12 @@ import {
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, squadShare,
   expectedGoals, lastName, matchLineups, periodSummaries, pitchRows, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
-  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, shareText, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
+  kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
+import { shareForecast, type ShareResult } from '../core/share-card';
+import { InsightsPanel } from './insights-panel';
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../core/home';
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
@@ -40,7 +42,7 @@ interface ResultCard {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading],
+  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -178,24 +180,25 @@ export class ForecastPanel {
   }
 
   /*
-   * Paylaş: telefonda sistemin paylaşım menüsü (WhatsApp, mesaj…; Web Share API), yoksa metin + bağlantı panoya kopyalanır.
+   * Paylaş (core/share-card): telefonda tahmin görseli, metin ve bağlantı sistemin paylaşım menüsüne verilir (WhatsApp, mesaj…; Web Share API); menü yoksa görsel indirilir, metin ve bağlantı panoya kopyalanır.
    * Metin (core/absences shareText): maç adı, bugün / yarın ve saat, muhtemel maç sonu skoru. Bağlantıyı açanın yetkisini API denetler.
    */
-  protected readonly shareCopied = signal(false);
-  protected share(f: ForecastResult) {
-    const url = matchUrl(f.match.id);
-    const teams = `${f.match.homeTeam} – ${f.match.awayTeam}`;
-    const text = shareText(f, this.i18n.t.bind(this.i18n), this.i18n.locale());
-    if (navigator.share) {
-      navigator.share({ title: teams, text, url }).catch(() => undefined); // Kullanıcı kapattıysa sessiz
+  protected readonly shareState = signal<'busy' | ShareResult | null>(null);
+  protected async share(f: ForecastResult) {
+    this.shareState.set('busy');
+    const result = await shareForecast(f, matchUrl(f.match.id), {
+      t: this.i18n.t.bind(this.i18n), pct: n => this.i18n.pct(n), loc: text => this.i18n.loc(text),
+      leagueName: (name, country) => this.i18n.leagueName(name, country), locale: this.i18n.locale(),
+    }).catch(() => null);
+    this.shareState.set(result === 'shared' ? null : result);
+    if (result && result !== 'shared')
+      setTimeout(() => this.shareState.set(null), 2500);
+  }
 
-      return;
-    }
+  protected shareLabel(): string {
+    const state = this.shareState();
 
-    navigator.clipboard?.writeText(`${text}\n${url}`).then(() => {
-      this.shareCopied.set(true);
-      setTimeout(() => this.shareCopied.set(false), 1500);
-    }, () => undefined);
+    return this.i18n.t(state === 'busy' ? 'share.preparing' : state === 'saved' ? 'share.imageSaved' : state === 'copied' ? 'share.copied' : 'share.button');
   }
 
   // Piyasa karşılaştırması (React: ForecastPanel içindeki Market); deneme aşaması, yalnızca Admin'e gelir.

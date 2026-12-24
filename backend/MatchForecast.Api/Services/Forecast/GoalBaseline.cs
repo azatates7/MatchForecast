@@ -103,6 +103,17 @@ public sealed record GoalBaseline(double Home, double Away, double LeagueHome, d
             ? this
             : Scale(homeFactor, awayFactor) with { Adjustments = [.. Adjustments, "rövanş: ilk maçın skoru dahil"] };
 
+    /// <summary>
+    /// Şampiyonluğu garantilemiş takımın rakibinin gol beklentisini artırır (SeasonStakes.ConcedeFactor).
+    /// </summary>
+    /// <param name="homeFactor">Ev sahibinin çarpanı (deplasman takımı şampiyon olduysa 1'den büyük).</param>
+    /// <param name="awayFactor">Deplasman takımının çarpanı.</param>
+    /// <returns>Düzeltilmiş beklenti; iki çarpan da 1 ise aynı nesne.</returns>
+    public GoalBaseline WithChampion(double homeFactor, double awayFactor) =>
+        homeFactor == 1 && awayFactor == 1
+            ? this
+            : Scale(homeFactor, awayFactor) with { Adjustments = [.. Adjustments, "şampiyonluğu garantileyen takım: rakibin gol beklentisi artırıldı"] };
+
     // Gol beklentilerini çarpar; ilk yarı beklentisi toplamla aynı oranda değişir.
     private GoalBaseline Scale(double homeFactor, double awayFactor)
     {

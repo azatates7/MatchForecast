@@ -30,6 +30,25 @@ class FixtureResultsTest {
     }
 
     @Test
+    void countsYellowCardsFromEventsWithoutStatistics() {
+        for (String status : new String[] {"FT", "AET"}) {
+            FixtureResult result = parse("""
+                { "fixture": { "id": 80, "status": { "short": "%s" } }, "teams": { "home": { "id": 1 }, "away": { "id": 2 } },
+                  "score": { "fulltime": { "home": 1, "away": 1 } }, "statistics": [],
+                  "events": [
+                    { "time": { "elapsed": 10 }, "team": { "id": 1 }, "type": "Card", "detail": "Yellow Card" },
+                    { "time": { "elapsed": 40 }, "team": { "id": 2 }, "type": "Card", "detail": "Yellow Card" },
+                    { "time": { "elapsed": 90, "extra": 3 }, "team": { "id": 2 }, "type": "Card", "detail": "Yellow Card" },
+                    { "time": { "elapsed": 91 }, "team": { "id": 1 }, "type": "Card", "detail": "Yellow Card" },
+                    { "time": { "elapsed": 70 }, "team": { "id": 1 }, "type": "Card", "detail": "Red Card" } ] }
+                """.formatted(status));
+
+            assertThat(result.homeYellowCards()).isEqualTo(1);
+            assertThat(result.awayYellowCards()).isEqualTo(2);
+        }
+    }
+
+    @Test
     void yellowCardsStayUnknownWithoutStatistics() {
         FixtureResult result = parse("""
             { "fixture": { "id": 79, "status": { "short": "FT" } }, "teams": { "home": { "id": 1 }, "away": { "id": 2 } },

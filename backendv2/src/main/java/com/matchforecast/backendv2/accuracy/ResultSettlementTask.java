@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * - Bir turda en fazla Accuracy__MaxRequestsPerRun istek, her istekte 20 maç.
  * - Bitmiş maç (FT / AET / PEN) skoruyla, oynanmayacak maç (PST / CANC / ABD / AWD / WO) skorsuz kaydedilir; diğerleri sonraki turda tekrar sorulur.
  * - Ertelenen maç kesin sonuç değildir: Accuracy__PostponedLookbackDays boyunca, en fazla Accuracy__PostponedRecheckHours saatte bir tekrar sorulur (created_at son kontrol anıdır).
+ * - Skoru gelen ama sarı kartı henüz gelmeyen maç Accuracy__CardsLookbackDays boyunca, en fazla Accuracy__CardsRecheckHours saatte bir yeniden sorulur.
  * - İşlem kayıtlarına (forecast_requests) sonuç yazılır ve isabet önbellekleri (v1 ve v2) silinir.
  * - API-Football anahtarı yoksa iş çalışmaz.
  */
@@ -48,12 +49,13 @@ public class ResultSettlementTask implements BackgroundTask {
         LEFT JOIN matchforecast.match_results r ON r.fixture_id = f.fixture_id
         WHERE f.kickoff <= :settleBefore
           AND ((f.kickoff >= :lookbackFrom AND r.fixture_id IS NULL)
-            OR (f.kickoff >= :postponedFrom AND r.status = 'PST' AND r.created_at <= :recheckBefore))
+            OR (f.kickoff >= :postponedFrom AND r.status = 'PST' AND r.created_at <= :recheckBefore)
+            OR (f.kickoff >= :cardsFrom AND r.status IN ('FT', 'AET', 'PEN') AND r.home_yellow_cards IS NULL AND r.created_at <= :cardsBefore))
         ORDER BY f.kickoff
         LIMIT :count
         """;
 
-    // Kesin sonucu olan satır değiştirilmez; yalnızca ertelenmiş maçın satırı güncellenir.
+    // Kesin sonucu olan satır değiştirilmez; yalnızca ertelenmiş ya da kartı gelmemiş maçın satırı güncellenir.
     private static final String SAVE = """
         INSERT INTO matchforecast.match_results AS saved
             (fixture_id, status, home_goals, away_goals, half_time_home_goals, half_time_away_goals, home_yellow_cards, away_yellow_cards, created_at)
@@ -61,7 +63,8 @@ public class ResultSettlementTask implements BackgroundTask {
         ON CONFLICT (fixture_id) DO UPDATE SET status = EXCLUDED.status, home_goals = EXCLUDED.home_goals, away_goals = EXCLUDED.away_goals,
             half_time_home_goals = EXCLUDED.half_time_home_goals, half_time_away_goals = EXCLUDED.half_time_away_goals,
             home_yellow_cards = EXCLUDED.home_yellow_cards, away_yellow_cards = EXCLUDED.away_yellow_cards, created_at = EXCLUDED.created_at
-        WHERE saved.status = 'PST' AND EXCLUDED.status <> 'PST'
+        WHERE (saved.status = 'PST' AND EXCLUDED.status <> 'PST')
+            OR (saved.status IN ('FT', 'AET', 'PEN') AND saved.home_yellow_cards IS NULL AND EXCLUDED.home_yellow_cards IS NOT NULL)
         """;
 
     private final JdbcClient jdbc;
@@ -77,6 +80,8 @@ public class ResultSettlementTask implements BackgroundTask {
     private final int lookbackDays;
     private final int postponedLookbackDays;
     private final int postponedRecheckHours;
+    private final int cardsLookbackDays;
+    private final int cardsRecheckHours;
 
     /**
      * @param jdbc JDBC istemcisi
@@ -94,6 +99,8 @@ public class ResultSettlementTask implements BackgroundTask {
      * @param lookbackDays Sonucu olmayan maçın sorulduğu gün sayısı
      * @param postponedLookbackDays Ertelenen maçın sorulduğu gün sayısı
      * @param postponedRecheckHours Ertelenen maçın yeniden sorulma aralığı (saat)
+     * @param cardsLookbackDays Kartı gelmeyen maçın sorulduğu gün sayısı
+     * @param cardsRecheckHours Kartı gelmeyen maçın yeniden sorulma aralığı (saat)
      */
     public ResultSettlementTask(JdbcClient jdbc, TransactionTemplate transactions, ApiFootballClient client, AccuracyService accuracy,
                                 StringRedisTemplate redis, Clock clock, JobsProperties jobs, ApiFootballProperties apiFootball,
@@ -103,7 +110,9 @@ public class ResultSettlementTask implements BackgroundTask {
                                 @Value("${Accuracy__MaxRequestsPerRun:3}") int maxRequestsPerRun,
                                 @Value("${Accuracy__LookbackDays:7}") int lookbackDays,
                                 @Value("${Accuracy__PostponedLookbackDays:120}") int postponedLookbackDays,
-                                @Value("${Accuracy__PostponedRecheckHours:12}") int postponedRecheckHours) {
+                                @Value("${Accuracy__PostponedRecheckHours:12}") int postponedRecheckHours,
+                                @Value("${Accuracy__CardsLookbackDays:3}") int cardsLookbackDays,
+                                @Value("${Accuracy__CardsRecheckHours:1}") int cardsRecheckHours) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.client = client;
@@ -117,6 +126,8 @@ public class ResultSettlementTask implements BackgroundTask {
         this.lookbackDays = Math.max(1, lookbackDays);
         this.postponedLookbackDays = Math.max(this.lookbackDays, postponedLookbackDays);
         this.postponedRecheckHours = Math.max(1, postponedRecheckHours);
+        this.cardsLookbackDays = Math.max(0, cardsLookbackDays);
+        this.cardsRecheckHours = Math.max(1, cardsRecheckHours);
     }
 
     @Override
@@ -168,6 +179,8 @@ public class ResultSettlementTask implements BackgroundTask {
             .param("lookbackFrom", now.minusDays(lookbackDays))
             .param("postponedFrom", now.minusDays(postponedLookbackDays))
             .param("recheckBefore", now.minusHours(postponedRecheckHours))
+            .param("cardsFrom", now.minusDays(cardsLookbackDays))
+            .param("cardsBefore", now.minusHours(cardsRecheckHours))
             .param("count", maxRequestsPerRun * MAX_IDS_PER_REQUEST)
             .query(Integer.class)
             .list();
@@ -215,9 +228,9 @@ public class ResultSettlementTask implements BackgroundTask {
             saved++;
         }
 
-        // Hâlâ ertelenmiş maçın son kontrol anı yazılır: süre dolmadan tekrar sorulmaz.
+        // Hâlâ ertelenmiş ya da kartı gelmemiş maçın son kontrol anı yazılır: süre dolmadan tekrar sorulmaz.
         if (!waiting.isEmpty()) {
-            jdbc.sql("UPDATE matchforecast.match_results SET created_at = :now WHERE fixture_id IN (:ids) AND status = 'PST'")
+            jdbc.sql("UPDATE matchforecast.match_results SET created_at = :now WHERE fixture_id IN (:ids) AND (status = 'PST' OR home_yellow_cards IS NULL)")
                 .param("now", now)
                 .param("ids", waiting)
                 .update();

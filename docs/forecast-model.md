@@ -344,6 +344,27 @@ Ek API-Football isteği: aradaki maçlar için maç başına 1 (24 saat önbelle
 - xG koşulu, ligler ayrı ayrı incelendikten sonra konuldu ve örnek küçük (Türkiye 24 maç); isabet raporundan izlenmeli.
 - Resmi 11 ve eksik oyuncu ölçümünde oyuncunun sezon sonu istatistiği değil, o maça kadarki maçları kullanıldı.
 
+### Tahminin yanındaki bilgiler (`v6`)
+
+`ForecastResult.Insights` tahmin üretilirken hesaplanır ve onunla saklanır; önceki tahminlerde yoktur. Olasılıkları değiştiren tek yenilik, şampiyonluğu garantileyen
+takımın rakibinin gol beklentisidir. Diğerleri yalnızca gösterilir.
+
+| Kart | Hesap | Ölçüm | Olasılığa katılır mı |
+|---|---|---|---|
+| Gol atma ihtimali (`ScorerChances`) | Takımın gol beklentisi, oyuncuların 90 dakikadaki golü ve beklenen süresiyle paylaştırılır; iki takımdan toplam 4 oyuncu | 8.072 oyuncu maçı: resmi 11 belliyken tahmin %21,9, gerçekleşen %22,8; 11 belli değilken %23,0 / %20,7 (bu yüzden 0,9 ile çarpılır) | Hayır |
+| Oynarsa / oynamazsa (`PlayerImpacts`) | Her takımdan bir oyuncu (önce şüpheliler, sonra payı en yüksek olan); yokluğunda takımın gol beklentisi payı × `Forecast:AbsenceWeight` düşer | Katsayı kesin eksiklerle aynı | Yalnızca kesin eksikler |
+| Maçın önemi (`SeasonStakes`) | Puan durumundan: şampiyonluk, üst sıralar, düşme hattı, iddiasız, garantiledi, düştü | Beş lig, 2019-2025, son 6 hafta: şampiyonluğu garantileyen takım beklenenin 1,77 ± 0,18 katı gol yedi (69 maç). Düşme hattı 0,88, iddiasız 1,04: önceki haftalardan belirgin ayrılmıyor | Yalnızca garantileyen takımda: rakibin beklentisi × 1,3 |
+| Kupada yedek kadro (`CupRotations`) | Rakibin ligi, sonraki maç, yoğunluk, tur, derbi; resmi 11 varsa dinlendirilen as sayısı | Alt lig rakibi ve 4 gün içinde maç: 1,49 ± 0,17 kat gol yedi (71 maç), dinlenmiş takımlar 1,02 ± 0,16 | Hayır |
+| Duran top (`SetPieces`) | Son 5 maçın korner ortalaması, sezonun penaltı golleri | Korner gücü 2025'te kazanç sağlamadı, 2026'da küçük kazanç; tutarsız | Hayır |
+| Belirsizlik aralığı (`ForecastRanges`) | Gol beklentileri hata payı kadar kaydırılır (yaklaşık %80 aralık) | Temel hata takım başına yaklaşık %8. Eksik bilgi için eklenen paylar ölçülmedi, temkinli seçildi | Hayır |
+
+Yapay zekaların skoru: Gemini'nin skoru asıl tahmin cevabındaki `score` alanıdır. Diğer modellere sorulmaz; ChatGPT, Claude ve Grok'un skoru haberlerden alınır (`PublishedScores`).
+Kartta sitenin skoru (`Outcomes.LikelyScores` ilk sırası) da yer alır. Skorlar olasılıkları değiştirmez.
+
+- Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında, eksik oyuncu araştırması aynı aramada yayımlanmış ChatGPT, Gemini, Claude ve Grok skorlarını da ister. Ayrı AI çağrısı yoktur.
+- Sunucu haberi açar (`PublishedScoreChecker`). Başlığında ya da özetinde iki takım geçmeyen, maçtan 7 günden eski ya da tarihi okunamayan haber kullanılmaz; skor, modelin adından sonraki ilk skor değilse atılır.
+- Kazananı başa yazan skor ("Galatasaray 2-1 kazanır", Galatasaray deplasmanda) çevrilir. Kartta skorun altında haber sitesi ve bağlantısı yazar; aynı modele farklı siteler farklı skor yazabildiği için ilk doğrulanan kullanılır.
+
 ## Canlı puan durumu ve İY piyasa harmanı
 
 - `GET /api/matches/{id}/standings`: ligde oynanan maç varsa anlık skorlar tabloya işlenir (`ApplyLive`: oynanan maç,

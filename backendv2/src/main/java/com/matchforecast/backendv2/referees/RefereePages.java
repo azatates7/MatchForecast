@@ -71,6 +71,8 @@ public class RefereePages {
     private static final Pattern HOME = Pattern.compile("hypEvSahibi\"[^>]*>([^<]+)<");
     private static final Pattern AWAY = Pattern.compile("hypMisafir\"[^>]*>([^<]+)<");
 
+    private static final Pattern MATCH_PAGE = Pattern.compile("macID=(\\d+)");
+
     // H: orta hakem, V: VAR, A: AVAR (Y: yardımcı, D: dördüncü hakem kullanılmaz).
     private static final Pattern OFFICIAL = Pattern.compile(">\\s*\\(([HVA])\\)\\s*([^<]+)<");
 
@@ -89,8 +91,17 @@ public class RefereePages {
      * @param referee Orta hakem
      * @param var VAR hakemi; yoksa null
      * @param avar AVAR; yoksa null
+     * @param matchPageId TFF'deki maç sayfasının numarası (resmi 11 için; LineupPages); eski kayıtlarda null
      */
-    public record Officials(@JsonProperty("Referee") String referee, @JsonProperty("Var") String var, @JsonProperty("Avar") String avar) {
+    public record Officials(@JsonProperty("Referee") String referee, @JsonProperty("Var") String var, @JsonProperty("Avar") String avar,
+                            @JsonProperty("MatchPageId") Integer matchPageId) {
+
+        /**
+         * Maç sayfası bilinmeyen atama.
+         */
+        public Officials(String referee, String var, String avar) {
+            this(referee, var, avar, null);
+        }
     }
 
     /**
@@ -197,17 +208,23 @@ public class RefereePages {
             Map<String, String> roles = OFFICIAL.matcher(rows[i]).results()
                 .collect(Collectors.toMap(result -> result.group(1), result -> personName(result.group(2)), (a, b) -> a));
             LocalDateTime kickoff = kickoff(first(DATE, rows[i]) + " " + first(HOUR, rows[i]));
+            String pageId = first(MATCH_PAGE, rows[i]);
             if (!home.isEmpty() && !away.isEmpty() && roles.containsKey("H") && kickoff != null) {
                 listings.add(new Listing(kickoff, HtmlUtils.htmlUnescape(home).strip(), HtmlUtils.htmlUnescape(away).strip(),
-                    new Officials(roles.get("H"), roles.get("V"), roles.get("A"))));
+                    new Officials(roles.get("H"), roles.get("V"), roles.get("A"), pageId.isEmpty() ? null : Integer.valueOf(pageId))));
             }
         }
 
         return listings;
     }
 
-    // "ALPASLAN  ŞEN" => "Alpaslan Şen".
-    private static String personName(String text) {
+    /**
+     * Büyük harfli adı düzeltir: "ALPASLAN  ŞEN" => "Alpaslan Şen".
+     *
+     * @param text Sayfadaki ad
+     * @return Baş harfleri büyük ad
+     */
+    static String personName(String text) {
         return Arrays.stream(HtmlUtils.htmlUnescape(text).strip().split("\\s+"))
             .map(word -> word.substring(0, 1).toUpperCase(TURKISH) + word.substring(1).toLowerCase(TURKISH))
             .collect(Collectors.joining(" "));

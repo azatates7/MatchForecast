@@ -128,6 +128,10 @@ export class SectionNav {
     if (!target)
       return;
 
+    // Katlanır bölüm (en olası tahminler) gidilince açılır.
+    if (target instanceof HTMLDetailsElement)
+      target.open = true;
+
     // Hedef çip hemen etkin; kaydırma bitince (scrollend) ya da en geç SCROLL_LOCK_MS sonra kilit kalkar.
     this.lock = key;
     this.active.set(key);

@@ -27,9 +27,9 @@ const LeagueTable = lazy(() => import('./components/LeagueTable'))
 import OfflineBanner from './components/OfflineBanner'
 import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
-import { ACCOUNT_HASH, canOpenAdmin, clearHash, parseAdminHash } from './AdminView'
+import { ACCOUNT_HASH, canOpenAdmin, clearRoute, parseAdminHash } from './AdminView'
 import { activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, shownUserName, userInitials, type Tab } from './Home'
-import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, matchHash, parseMatchHash, replaceHash } from './MatchRoute'
+import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, currentRoute, matchPath, navigate, parseMatchPath, replaceRoute } from './MatchRoute'
 import { useI18n } from './i18n/useI18n'
 import { applyDefaultLang } from './i18n/i18n'
 import { visibleInterval } from './Visibility'
@@ -181,40 +181,44 @@ export default function App() {
   }, [listOpen])
 
   // Yönetim görünümü adresteki #admin[/sekme] ile açılır; yönetim yetkisi olmayan maç ekranında kalır.
-  const [hash, setHash] = useState(() => window.location.hash)
+  const [route, setRoute] = useState(currentRoute)
   useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', onHashChange)
+    const onRouteChange = () => setRoute(currentRoute())
+    window.addEventListener('popstate', onRouteChange)
+    window.addEventListener('hashchange', onRouteChange)
 
-    return () => window.removeEventListener('hashchange', onHashChange)
+    return () => {
+      window.removeEventListener('popstate', onRouteChange)
+      window.removeEventListener('hashchange', onRouteChange)
+    }
   }, [])
-  const adminRoute = parseAdminHash(hash)
+  const adminRoute = parseAdminHash(route)
   const canAdmin = canOpenAdmin(me)
   const showAdmin = adminRoute.admin && canAdmin
   // "Hesabım" (#account): yalnızca üyeye (misafir ortak hesaptır, silinemez).
-  const showAccount = hash === ACCOUNT_HASH && !!me && !isGuest
+  const showAccount = route === ACCOUNT_HASH && !!me && !isGuest
 
-  const openAdmin = () => { window.location.hash = 'admin' }
-  const openAccount = () => { window.location.hash = ACCOUNT_HASH }
+  const openAdmin = () => navigate('/#admin')
+  const openAccount = () => navigate(`/${ACCOUNT_HASH}`)
   // Adresi temizler (maç seçimi de kalkar); logo ve çıkışta kullanılır.
-  const resetHash = () => { clearHash(); setHash('') }
+  const resetRoute = () => { clearRoute(); setRoute('') }
 
-  // Adresteki maç (#match/<id>): paylaşılan bağlantı ve tarayıcının geri/ileri tuşu buradan çalışır.
-  const routeMatchId = parseMatchHash(hash)
+  // Adresteki maç (/match/<id>): paylaşılan bağlantı ve tarayıcının geri/ileri tuşu buradan çalışır.
+  const routeMatchId = parseMatchPath(route)
   // Listeden seçim adrese yazılır; seçimi adresteki değişiklik açar. Aynı maça tekrar tıklanırsa yeniden yüklenir.
   const selectMatch = (id: number) => {
     setListOpen(false)
-    if (parseMatchHash(window.location.hash) === id)
+    if (parseMatchPath(currentRoute()) === id)
       analyze(id)
     else
-      window.location.hash = matchHash(id)
+      navigate(matchPath(id))
   }
   // Yönetimden dönüşte açık maç varsa onun adresine dönülür, yoksa adres temizlenir.
   const backToMatches = () => {
     if (selectedId !== null)
-      window.location.hash = matchHash(selectedId)
+      navigate(matchPath(selectedId))
     else
-      resetHash()
+      resetRoute()
   }
 
   // silent=true: arka plan yenilemesi; listeyi "yükleniyor" durumuna sokmaz, hata olursa eski listeyi korur.
@@ -505,7 +509,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
-    resetHash()
+    resetRoute()
     clearSelection()
     setDate(todayInIstanbul())
     setQuery('')
@@ -591,8 +595,8 @@ export default function App() {
       return
 
     guestRedirected.current = true
-    replaceHash(window.location.pathname + window.location.search)
-    setHash('')
+    replaceRoute(`/${window.location.search}`)
+    setRoute('')
     clearSelection()
     // clearSelection her çizimde yeni; adres ve liste değişince çalışması yeterli.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -605,11 +609,11 @@ export default function App() {
       return
 
     // Geçmişe kayıt eklenmez: geri tuşu kullanıcıyı boş ekrana değil, bir önceki sayfaya götürsün.
-    replaceHash(matchHash(matches[0].id))
-    setHash(window.location.hash)
+    replaceRoute(matchPath(matches[0].id))
+    setRoute(currentRoute())
   }, [isGuest, matchesState, selectedId, routeMatchId, matches])
 
-  // Adres değişince ekran ona uyar: #match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
+  // Adres değişince ekran ona uyar: /match/<id> o maçı açar; adres boşalırsa (geri tuşu) seçim kalkar.
   // Yönetim açıkken (#admin) seçim korunur ki geri dönüldüğünde aynı maç görünsün.
   // Misafir (ya da kim olduğu henüz bilinmeyen kullanıcı) için analiz, maç listesi yüklenip maç listede görülmeden başlamaz: listede olmayan maçın bağlantısında "analiz ediliyor" hiç görünmeden ana sayfaya yönlendirilir (yukarıdaki effect).
   const routeWaiting = routeMatchId !== null && restricted && (matchesState.loading || !matches.some(m => m.id === routeMatchId))
@@ -637,7 +641,7 @@ export default function App() {
   // Ekrandaki veriler temizlenir; başka bir kullanıcı giriş yaparsa önceki oturumun verisini görmesin.
   const handleLogout = async () => {
     await logout()
-    resetHash()
+    resetRoute()
     setLoggedIn(false)
     setMe(null)
     setMeFailed(false)
@@ -693,7 +697,7 @@ export default function App() {
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [unlistedId, kickoffPassed, loggedIn])
 
-  // Açık analiz: maça 45 dakika kaladan başlama saatine kadar resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
+  // Açık analiz: maça 45 dakika kaladan (resmi 11 eksikse maç boyunca) resmi 11 ve onunla yenilenen tahmin, sayfa yenilenmeden gelir (kayıtlı tahmin okunur, AI çağrılmaz). Hata yok sayılır; sonraki turda yeniden denenir.
   useEffect(() => {
     if (!loggedIn || !forecast || forecast.match.id !== selectedId)
       return

@@ -38,7 +38,7 @@ class ForecastCacheTest {
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final ForecastCache cache = new ForecastCache(redis, JsonMapper.builder().build(), CLOCK,
-        new AbsencesProperties(true, "", "low", 2, 4, 240, null, 5000, 5000), "MatchForecast:", 1440);
+        new AbsencesProperties(true, "", "low", 2, 4, 240, null, 5000, 5000, true), "MatchForecast:", 1440);
 
     @BeforeEach
     void redisValues() {

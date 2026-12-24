@@ -525,6 +525,9 @@ export default function AuthPanel({ onAuthenticated, startWithRegister = false }
             <li>{t('login.feature.absences')}</li>
             <li>{t('login.feature.stats')}</li>
             <li>{t('login.feature.market')}</li>
+            <li>{t('login.feature.scorers')}</li>
+            <li>{t('login.feature.ai')}</li>
+            <li>{t('login.feature.impact')}</li>
           </ul>
         </section>
       )}
