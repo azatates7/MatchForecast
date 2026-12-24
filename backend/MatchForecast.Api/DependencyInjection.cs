@@ -277,6 +277,8 @@ public static class DependencyInjection
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; MatchForecast/1.0; +https://matchforecast.online)");
             })
             .ConfigurePrimaryHttpMessageHandler(PublicOnlyHandler);
+        // Haber sitelerinin listelerinden yapay zeka skorları; sayfaları aynı korumalı istemci açar.
+        services.AddScoped<ScoreNews>();
         static SocketsHttpHandler PublicOnlyHandler() => new()
         {
             AllowAutoRedirect = false,

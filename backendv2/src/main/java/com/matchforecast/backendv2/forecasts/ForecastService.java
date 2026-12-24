@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -19,6 +18,7 @@ import com.matchforecast.backendv2.ai.AiCompletion;
 import com.matchforecast.backendv2.ai.AiUsageStore;
 import com.matchforecast.backendv2.config.AiProperties;
 import com.matchforecast.backendv2.config.ForecastProperties;
+import com.matchforecast.backendv2.forecasts.absences.ScoreNews;
 import com.matchforecast.backendv2.forecasts.engine.AbsenceImpact;
 import com.matchforecast.backendv2.forecasts.engine.AiResponseParser;
 import com.matchforecast.backendv2.forecasts.engine.CupRotations;
@@ -125,7 +125,6 @@ public class ForecastService {
     public static final String PRE_MATCH = "pre-match";
 
     private static final int MAX_AI_GOALS = 9;
-    private static final List<String> AI_SCORE_ORDER = List.of(AiScore.GPT, AiScore.GEMINI, AiScore.CLAUDE, AiScore.GROK);
     private static final Log LOG = LogFactory.getLog(ForecastService.class);
 
     private final MatchProvider matches;
@@ -611,11 +610,9 @@ public class ForecastService {
     // Gemini'nin skoru asıl tahminin cevabından, diğer modellerinki basından (kaynağıyla).
     private static List<AiScore> aiScores(AiScoreline own, AbsenceReport absences) {
         boolean usable = own != null && isGoals(own.home()) && isGoals(own.away());
-        Stream<AiScore> asked = usable ? Stream.of(new AiScore(AiScore.GEMINI, own.home(), own.away())) : Stream.empty();
-        Stream<AiScore> published = absences == null || absences.aiScores() == null ? Stream.empty()
-            : absences.aiScores().stream().filter(news -> !usable || !AiScore.GEMINI.equals(news.provider()));
+        List<AiScore> asked = usable ? List.of(new AiScore(AiScore.GEMINI, own.home(), own.away())) : List.of();
 
-        return Stream.concat(asked, published).sorted(Comparator.comparingInt(s -> AI_SCORE_ORDER.indexOf(s.provider()))).toList();
+        return ScoreNews.merge(asked, absences == null || absences.aiScores() == null ? List.of() : absences.aiScores());
     }
 
     private static boolean isGoals(Integer goals) {

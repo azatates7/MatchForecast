@@ -22,6 +22,14 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
     public static final String HIGH = "High";
 
     /**
+     * @param scores Yapay zekaların skorları
+     * @return Skorları değişmiş ek bilgiler
+     */
+    public MatchInsights withAiScores(List<AiScore> scores) {
+        return new MatchInsights(scorers, impacts, scores, rotation, stakes, setPieces, range);
+    }
+
+    /**
      * Oyuncunun bu maçta gol atma ihtimali.
      *
      * @param team Takımı
@@ -63,7 +71,7 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
     /**
      * Bir yapay zekanın skor tahmini (90 dakika).
      *
-     * @param provider "GPT", "Gemini", "Claude" ya da "Grok"
+     * @param provider "GPT", "Gemini", "Claude", "Grok" ya da "Kumru"
      * @param home Ev sahibinin golü
      * @param away Deplasman takımının golü
      * @param source Skoru yayımlayan haber sitesi; skor modelin kendisinden geldiyse null
@@ -75,6 +83,7 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
         public static final String GEMINI = "Gemini";
         public static final String CLAUDE = "Claude";
         public static final String GROK = "Grok";
+        public static final String KUMRU = "Kumru";
 
         /**
          * Modelin kendisinden alınan skor.

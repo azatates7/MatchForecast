@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.matchforecast.backendv2.ask.TeamMentions;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
@@ -21,12 +22,13 @@ import org.springframework.web.util.HtmlUtils;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Basının yayımladığı yapay zeka skorları (ChatGPT, Gemini, Claude, Grok): araştırma cevabından okuma ve haber sayfasında doğrulama; v1'deki PublishedScores ile aynı kurallar.
+ * Basının yayımladığı yapay zeka skorları (ChatGPT, Gemini, Claude, Grok, Kumru): araştırma cevabından okuma ve haber sayfasında doğrulama; v1'deki PublishedScores ile aynı kurallar.
  * Saf mantık; sayfayı PublishedScoreChecker açar. Bir skor ancak şu koşulların hepsi sağlanırsa kabul edilir:
  * - Haber bu maçındır: başlığında ya da özetinde iki takım da geçer ve en fazla MAX_AGE_DAYS gün önce, en geç maç günü yayımlanmıştır (eski derbilerin haberi elenir).
  * - Modelin adından sonra, başka bir modelin adı gelmeden yazan ilk skor budur.
  * - Skor kazanan takım başa alınarak yazılmışsa ("Galatasaray 2-1 kazanır", Galatasaray deplasmanda) çevrilerek karşılaştırılır.
  * Haber bir modele hem 1-2 hem 2-1 yazmışsa (biri kazanan başta) yanında takım adı olan okuma geçerlidir.
+ * scores ise araştırma olmadan, skoru doğrudan haberden alır (ScoreNews). Karşılaştıracak ikinci kaynak olmadığı için hangi takımın golü olduğu belli olmayan yazım atlanır (isClear).
  */
 final class PublishedScores {
 
@@ -38,6 +40,10 @@ final class PublishedScores {
     // Skorun hangi takımla başladığını anlamak için bakılan metin.
     private static final int TEAMS_BEFORE = 60;
     private static final int TEAMS_AFTER = 30;
+    // Geçmiş maçın ya da ilk yarının skorunu anlamak için bakılan metin.
+    private static final int CONTEXT_BEFORE = 40;
+    // Skorun hemen önündeki takım.
+    private static final int TEAM_NEAR = 25;
 
     private static final Pattern PUBLISHED = Pattern.compile(
         "(?:published_time|datePublished)[\"'\\s:=]{1,6}(?:content\\s*=\\s*[\"'])?(?<date>\\d{4}-\\d{2}-\\d{2})", Pattern.CASE_INSENSITIVE);
@@ -50,6 +56,14 @@ final class PublishedScores {
     private static final Pattern MODEL = Pattern.compile("\\b(?:chatgpt|gpt|gemini|claude|grok|deepseek|copilot|perplexity|kumru|cloud|meta ai|mistral)");
     // Diziliş (4-2-3-1), tarih ve iki basamaklı sayılar skor sayılmaz.
     private static final Pattern SCORE = Pattern.compile("(?<![\\d.,-])(\\d)\\s?[-–—]\\s?(\\d)(?![\\d-]|[.,]\\d|\\s?[-–—]\\s?\\d)");
+    private static final Pattern CLOUD = Pattern.compile("\\bcloud\\b");
+    // Tahmin olmayan skorlar: ilk yarı ve oynanmış maçlar.
+    private static final Pattern OTHER_SCORE = Pattern.compile("ilk yari|ilk devre|ilk maç|son maç|geçen|alinan|oynanan|yendiği");
+    private static final Pattern DOUBT = Pattern.compile("karşisinda|önünde|deplasman|kaybe|mağlup|yenil");
+    private static final Pattern WIN = Pattern.compile("kazan|galip|galibiyet|yener|üstün");
+    // "Skor tahmini: 1-2" ve "ChatGPT 1-2": skorun önünde iki nokta ya da yalnızca model adı.
+    private static final Pattern LABEL = Pattern.compile("(?:.*:)?[ \\-–\"“]*", Pattern.DOTALL);
+    private static final List<String> PROVIDERS = List.of(AiScore.GPT, AiScore.GEMINI, AiScore.CLAUDE, AiScore.GROK, AiScore.KUMRU);
     private static final Pattern GOALS = Pattern.compile("\\d");
 
     private PublishedScores() {
@@ -66,8 +80,22 @@ final class PublishedScores {
     record Claim(String provider, int home, int away, String url) {
     }
 
-    // Skor ev sahibi başta; named: yanında takım adı geçiyor.
-    private record Reading(int home, int away, boolean named) {
+    /**
+     * Açılmış bir haberin skor aranan kısmı; kaydı v1 ile ortaktır.
+     *
+     * @param link Haberin listedeki adresi; aynı haber yeniden açılmaz
+     * @param url Yönlendirmelerden sonraki adres
+     * @param site Haber sitesinin adı
+     * @param published Yayın günü ("2026-12-24")
+     * @param headline Başlığın ve özetin sözcükleri
+     * @param text Model adları ve onları izleyen metin; model adı geçmiyorsa boş
+     */
+    record Article(@JsonProperty("Link") String link, @JsonProperty("Url") String url, @JsonProperty("Site") String site,
+                   @JsonProperty("Published") String published, @JsonProperty("Headline") String headline, @JsonProperty("Text") String text) {
+    }
+
+    // Skor ev sahibi başta; named: önünde takım adı geçiyor, clear: hangi sayının hangi takıma ait olduğu belli.
+    private record Reading(int home, int away, boolean named, boolean clear) {
     }
 
     /**
@@ -80,7 +108,7 @@ final class PublishedScores {
         return String.join("\n",
             "Yapay zeka skorları: basının bu maç için yayımladığı yapay zeka skor tahminlerini de ara (ör. \"yapay zeka " + match.homeTeam() + " " + match.awayTeam()
                 + " skor tahmini\"). Cevaptaki JSON'a şu alanı ekle:",
-            "\"aiScores\": [ { \"model\": \"ChatGPT|Gemini|Claude|Grok\", \"home\": 2, \"away\": 1, \"url\": \"https://...\" } ]",
+            "\"aiScores\": [ { \"model\": \"ChatGPT|Gemini|Claude|Grok|Kumru\", \"home\": 2, \"away\": 1, \"url\": \"https://...\" } ]",
             "home " + match.homeTeam() + " takımının, away " + match.awayTeam()
                 + " takımının golüdür; haber kazananı başa yazmışsa çevir. Model birden çok skor verdiyse ilkini yaz.",
             "Yalnızca bu maçın haberinde açıkça yazan skoru ve o haberin tam adresini yaz; kendin tahmin etme. Bulamadıysan boş liste yaz.");
@@ -119,29 +147,74 @@ final class PublishedScores {
      * @return Kaynağıyla skor; sayfa bu maçın haberi değilse ya da skor yazmıyorsa null
      */
     static AiScore verify(String html, URI page, MatchSummary match, Claim claim) {
-        if (!isArticleOf(html, match)) {
+        Article article = article(html, page, page.toASCIIString());
+        if (article == null || !isArticleOf(article, match)) {
             return null;
         }
 
-        List<Reading> readings = readings(plain(html), claim.provider(), match);
+        List<Reading> readings = readings(article.text(), claim.provider(), match);
         List<Reading> found = readings.stream().filter(r -> r.home() == claim.home() && r.away() == claim.away()).toList();
         boolean mirrored = claim.home() != claim.away() && readings.stream().anyMatch(r -> r.home() == claim.away() && r.away() == claim.home());
         if (found.isEmpty() || (mirrored && found.stream().noneMatch(Reading::named))) {
             return null;
         }
 
-        return new AiScore(claim.provider(), claim.home(), claim.away(), siteName(html, page), page.toASCIIString());
+        return new AiScore(claim.provider(), claim.home(), claim.away(), article.site(), article.url());
     }
 
-    private static boolean isArticleOf(String html, MatchSummary match) {
-        Matcher published = PUBLISHED.matcher(html);
-        if (!published.find()) {
-            return false;
+    /**
+     * Haberin yazdığı bütün skorlar; araştırma cevabı gerekmez.
+     *
+     * @param article Haber
+     * @param match Maç
+     * @return Model başına en çok bir skor; haber bu maçın değilse boş
+     */
+    static List<AiScore> scores(Article article, MatchSummary match) {
+        if (article.text().isEmpty() || !isArticleOf(article, match)) {
+            return List.of();
         }
 
+        List<AiScore> scores = new ArrayList<>();
+        for (String provider : PROVIDERS) {
+            List<Reading> clear = readings(article.text(), provider, match).stream().filter(Reading::clear).toList();
+            // Takım adı yazmayan skorlar birbirini tutmuyorsa hangisinin tahmin olduğu bilinemez.
+            boolean agree = clear.stream().map(r -> List.of(r.home(), r.away())).distinct().count() == 1;
+            clear.stream().filter(r -> r.named() || agree).findFirst()
+                .ifPresent(r -> scores.add(new AiScore(provider, r.home(), r.away(), article.site(), article.url())));
+        }
+
+        return scores;
+    }
+
+    /**
+     * Sayfanın skor aranan kısmını ayırır.
+     *
+     * @param html Sayfanın HTML'i
+     * @param page Sayfanın adresi (yönlendirmelerden sonra)
+     * @param link Haberin listedeki adresi
+     * @return Haber; yayın günü yazmıyorsa null
+     */
+    static Article article(String html, URI page, String link) {
+        Matcher published = PUBLISHED.matcher(html);
+        if (!published.find()) {
+            return null;
+        }
+
+        List<String> headline = TeamMentions.tokens(HtmlUtils.htmlUnescape(HEADLINE.matcher(html).results().map(MatchResult::group).collect(Collectors.joining(" "))));
+        String text = plain(html);
+        // Bazı haberler Claude'u "Cloud" diye yazar; başka bir şeyle karışmasın diye haberde Claude da geçmelidir.
+        if (text.contains("claude") || headline.stream().anyMatch(word -> word.startsWith("claude"))) {
+            text = CLOUD.matcher(text).replaceAll("claude");
+        }
+
+        return new Article(link, page.toASCIIString(), siteName(html, page), published.group("date"),
+            headline.stream().distinct().collect(Collectors.joining(" ")), modelText(text));
+    }
+
+    private static boolean isArticleOf(Article article, MatchSummary match) {
         LocalDate date;
         try {
-            date = LocalDate.parse(published.group("date"));
+            date = LocalDate.parse(article.published());
         } catch (DateTimeParseException ex) {
             return false;
         }
@@ -151,12 +224,29 @@ final class PublishedScores {
             return false;
         }
 
-        List<String> words = TeamMentions.tokens(HtmlUtils.htmlUnescape(HEADLINE.matcher(html).results().map(MatchResult::group).collect(Collectors.joining(" "))));
+        List<String> words = List.of(article.headline().split(" "));
 
         return mentions(words, match.homeTeam()) && mentions(words, match.awayTeam());
     }
 
-    // Modelin adının her geçişinden sonraki ilk skor, ev sahibi başta olacak biçimde.
+    // Yalnızca model adlarının ardından skor aranan parçalar; üst üste binenler birleşir.
+    private static String modelText(String text) {
+        StringBuilder parts = new StringBuilder();
+        int end = 0;
+        for (MatchResult model : MODEL.matcher(text).results().toList()) {
+            int start = Math.max(end, model.start());
+            if (model.start() > end && !parts.isEmpty()) {
+                parts.append(' ');
+            }
+
+            end = Math.min(text.length(), model.end() + SCORE_DISTANCE);
+            parts.append(text, start, end);
+        }
+
+        return parts.toString();
+    }
+
+    // Modelin adının her geçişinden sonraki ilk skor; geçmiş maçın ve ilk yarının skoru atlanır.
     private static List<Reading> readings(String text, String provider, MatchSummary match) {
         List<MatchResult> models = MODEL.matcher(text).results().toList();
         List<Reading> readings = new ArrayList<>();
@@ -169,8 +259,15 @@ final class PublishedScores {
             int next = models.stream().skip(i + 1L).filter(m -> !provider.equals(provider(m.group()))).mapToInt(MatchResult::start).findFirst().orElse(text.length());
             String segment = text.substring(start, Math.min(next, Math.min(text.length(), start + SCORE_DISTANCE)));
             Matcher score = SCORE.matcher(segment);
-            if (score.find()) {
-                readings.add(reading(segment, score, match));
+            int previous = 0;
+            while (score.find()) {
+                String context = segment.substring(Math.max(previous, score.start() - CONTEXT_BEFORE), score.start());
+                previous = score.end();
+                if (!OTHER_SCORE.matcher(context).find()) {
+                    readings.add(reading(segment, score, match));
+
+                    break;
+                }
             }
         }
 
@@ -180,14 +277,59 @@ final class PublishedScores {
     private static Reading reading(String segment, Matcher score, MatchSummary match) {
         int first = Integer.parseInt(score.group(1));
         int second = Integer.parseInt(score.group(2));
-        List<String> before = TeamMentions.tokens(segment.substring(Math.max(0, score.start() - TEAMS_BEFORE), score.start()));
-        List<String> after = TeamMentions.tokens(segment.substring(score.end(), Math.min(segment.length(), score.end() + TEAMS_AFTER)));
-        boolean homeBefore = mentions(before, match.homeTeam());
-        boolean awayBefore = mentions(before, match.awayTeam());
+        String before = segment.substring(Math.max(0, score.start() - TEAMS_BEFORE), score.start());
+        String after = segment.substring(score.end(), Math.min(segment.length(), score.end() + TEAMS_AFTER));
+        Sides teamsBefore = Sides.of(before, match);
+        Sides teamsAfter = Sides.of(after, match);
         // Skorun başındaki tek takım deplasmansa ilk sayı onundur; "Galatasaray 1-2 kaybeder" gibi belirsiz yazım çevrilmez.
-        boolean awayFirst = awayBefore && !homeBefore && (first > second || mentions(after, match.homeTeam()));
+        boolean awayFirst = teamsBefore.away() && !teamsBefore.home() && (first > second || teamsAfter.home());
+        boolean label = LABEL.matcher(segment.substring(0, score.start())).matches();
+        boolean clear = first == second || isClear(first > second, awayFirst, label, before, after, match);
 
-        return new Reading(awayFirst ? second : first, awayFirst ? first : second, homeBefore || awayBefore);
+        return new Reading(awayFirst ? second : first, awayFirst ? first : second, teamsBefore.home() || teamsBefore.away(), clear);
+    }
+
+    // Metinde geçen takımlar.
+    private record Sides(boolean home, boolean away) {
+
+        static Sides of(String text, MatchSummary match) {
+            List<String> words = TeamMentions.tokens(text);
+
+            return new Sides(mentions(words, match.homeTeam()), mentions(words, match.awayTeam()));
+        }
+
+        boolean onlyHome() {
+            return home && !away;
+        }
+
+        boolean onlyAway() {
+            return away && !home;
+        }
+    }
+
+    private static boolean isClear(boolean firstWins, boolean awayFirst, boolean label, String before, String after, MatchSummary match) {
+        Sides near = Sides.of(before.substring(Math.max(0, before.length() - TEAM_NEAR)), match);
+        Sides next = Sides.of(after, match);
+        // "Fenerbahçe 2-1 Trabzonspor": iki yanında iki takım.
+        if (near.onlyHome() && next.onlyAway()) {
+            return true;
+        } else if (near.onlyAway() && next.onlyHome()) {
+            return awayFirst;
+        }
+
+        // "Trabzonspor karşısında 2-1", "Fenerbahçe 2-1 kaybeder": ilk sayının kimin olduğu belli değil.
+        if (DOUBT.matcher(before).find() || DOUBT.matcher(after).find()) {
+            return false;
+        }
+
+        // Etiketli skor ev sahibi başta yazılır; "sarı-lacivertliler 2-1 kazanır" yazılmayabilir.
+        boolean wins = WIN.matcher(after).find();
+        Sides teams = Sides.of(before, match);
+        if (teams.home() == teams.away()) {
+            return (teams.home() || label) && !wins;
+        }
+
+        return teams.home() ? firstWins || !wins : awayFirst || label;
     }
 
     private static boolean mentions(List<String> words, String team) {
@@ -204,7 +346,7 @@ final class PublishedScores {
             return AiScore.CLAUDE;
         }
 
-        return name.contains("grok") ? AiScore.GROK : null;
+        return name.contains("grok") ? AiScore.GROK : name.contains("kumru") ? AiScore.KUMRU : null;
     }
 
     private static String text(JsonNode item, String name) {

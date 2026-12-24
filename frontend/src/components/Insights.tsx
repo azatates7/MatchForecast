@@ -27,6 +27,7 @@ function AiScores({ f }: { f: ForecastResult }) {
             <span className="ai-score-logo" style={{ color: r.color }} aria-hidden="true">
               {r.own && <BrandLogo />}
               {r.path && <svg viewBox="0 0 24 24" fill="currentColor"><path d={r.path} /></svg>}
+              {r.image && <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
             </span>
             <span className="ai-score-name">{r.name}</span>
             <strong>{r.score}</strong>

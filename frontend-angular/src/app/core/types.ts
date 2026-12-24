@@ -182,7 +182,7 @@ export interface MatchInsights {
   scorers: { team: string; playerId: number; player: string; goals: number; appearances: number; probability: number; doubtful: boolean }[]
   impacts: { team: string; playerId: number; player: string; contributionShare: number; doubtful: boolean; with: OutcomePercents; without: OutcomePercents }[]
   /** source / url: skor modelin kendisinden değil, bir haberden alındıysa sitesi ve adresi */
-  aiScores: { provider: 'GPT' | 'Gemini' | 'Claude' | 'Grok'; home: number; away: number; source?: string | null; url?: string | null }[]
+  aiScores: { provider: 'GPT' | 'Gemini' | 'Claude' | 'Grok' | 'Kumru'; home: number; away: number; source?: string | null; url?: string | null }[]
   /** Ulusal kupada yedek kadro ihtimali; lig maçında boş */
   rotation: { team: string; level: InsightLevel; reasons: RotationReason[]; rested?: number | null }[]
   /** Maçın takımlar için önemi; yalnızca lig maçında */

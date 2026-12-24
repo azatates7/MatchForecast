@@ -15,12 +15,28 @@ public interface IPublishedScoreChecker
     /// <param name="cancellationToken">İptal tokenı.</param>
     /// <returns>Sayfada bulunan skorlar, model başına en çok bir tane.</returns>
     Task<IReadOnlyList<AiScore>> VerifyAsync(MatchSummary match, IReadOnlyList<PublishedScoreClaim> claims, IReadOnlyList<string> searchPages, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sayfaları açar (haber, haber listesi, site haritası). Hiçbir zaman exception fırlatmaz.
+    /// </summary>
+    /// <param name="urls">Adresler.</param>
+    /// <param name="cancellationToken">İptal tokenı.</param>
+    /// <returns>Açılabilen sayfalar.</returns>
+    Task<IReadOnlyList<NewsPage>> ReadAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Açılan sayfa.
+/// </summary>
+/// <param name="Asked">İstenen adres.</param>
+/// <param name="Address">Yönlendirmelerden sonraki adres.</param>
+/// <param name="Html">Sayfanın (en çok 2 MB) içeriği; HTML ya da XML.</param>
+public sealed record NewsPage(string Asked, Uri Address, string Html);
 
 /*
  * Haber sayfalarını açar; skorun sayfada yazıp yazmadığına PublishedScores karar verir.
  * - SourceLinkChecker ile aynı SSRF koruması: yalnızca http / https ve varsayılan port, yerel / özel IP'ye bağlanılmaz. Yönlendirme elle izlenir (en çok MaxRedirects); her adım yeniden denetlenir.
- * - Sayfanın en çok MaxBytes'ı okunur, sayfalar aynı anda açılır; açılamayan sayfanın skoru gösterilmez.
+ * - Sayfanın en çok MaxBytes'ı okunur, en çok MaxParallel sayfa aynı anda açılır; açılamayan sayfanın skoru gösterilmez.
  * - Her sayfa bir araştırmada bir kez açılır; sonuç araştırma raporuyla önbellekte kalır.
  */
 /// <summary>
@@ -31,6 +47,7 @@ public interface IPublishedScoreChecker
 public sealed class PublishedScoreChecker(HttpClient http, ILogger<PublishedScoreChecker> logger) : IPublishedScoreChecker
 {
     private const int MaxPages = 6;
+    private const int MaxParallel = 6;
     private const int MaxRedirects = 3;
     private const int MaxBytes = 2 * 1024 * 1024;
 
@@ -66,7 +83,7 @@ public sealed class PublishedScoreChecker(HttpClient http, ILogger<PublishedScor
 
         return scores;
 
-        void Add(PublishedScoreClaim claim, IEnumerable<Page> pages)
+        void Add(PublishedScoreClaim claim, IEnumerable<NewsPage> pages)
         {
             if (scores.All(s => s.Provider != claim.Provider)
                 && pages.Select(p => PublishedScores.Verify(p.Html, p.Address, match, claim)).FirstOrDefault(s => s is not null) is { } score)
@@ -74,18 +91,16 @@ public sealed class PublishedScoreChecker(HttpClient http, ILogger<PublishedScor
         }
     }
 
-    /// <summary>
-    /// Açılan sayfa.
-    /// </summary>
-    /// <param name="Asked">İstenen adres.</param>
-    /// <param name="Address">Yönlendirmelerden sonraki adres.</param>
-    /// <param name="Html">Sayfanın (en çok MaxBytes) içeriği.</param>
-    private sealed record Page(string Asked, Uri Address, string Html);
+    public async Task<IReadOnlyList<NewsPage>> ReadAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken)
+    {
+        var pages = new List<NewsPage>();
+        foreach (var group in urls.Chunk(MaxParallel))
+            pages.AddRange((await Task.WhenAll(group.Select(u => ReadAsync(u, cancellationToken)))).OfType<NewsPage>());
 
-    private async Task<IReadOnlyList<Page>> ReadAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken) =>
-        (await Task.WhenAll(urls.Select(u => ReadAsync(u, cancellationToken)))).OfType<Page>().ToList();
+        return pages;
+    }
 
-    private async Task<Page?> ReadAsync(string url, CancellationToken cancellationToken)
+    private async Task<NewsPage?> ReadAsync(string url, CancellationToken cancellationToken)
     {
         try
         {
@@ -100,8 +115,8 @@ public sealed class PublishedScoreChecker(HttpClient http, ILogger<PublishedScor
                     continue;
                 }
 
-                return response.IsSuccessStatusCode && response.Content.Headers.ContentType is { MediaType: "text/html" } type
-                    ? new Page(url, address, await BodyAsync(response.Content, type, cancellationToken))
+                return response.IsSuccessStatusCode && response.Content.Headers.ContentType is { } type && IsPage(type.MediaType)
+                    ? new NewsPage(url, address, await BodyAsync(response.Content, type, cancellationToken))
                     : null;
             }
         }
@@ -112,6 +127,9 @@ public sealed class PublishedScoreChecker(HttpClient http, ILogger<PublishedScor
 
         return null;
     }
+
+    private static bool IsPage(string? type) =>
+        type is not null && (type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.EndsWith("xml", StringComparison.OrdinalIgnoreCase));
 
     // HttpClient.Timeout başlıklardan sonrasını kapsamaz; gövdenin süresi ayrıca sınırlanır.
     private async Task<string> BodyAsync(HttpContent content, MediaTypeHeaderValue type, CancellationToken cancellationToken)

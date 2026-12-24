@@ -3,6 +3,7 @@ using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Api.Services.Locks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MatchForecast.Data.Entity;
 using MatchForecast.Models.Common;
@@ -44,7 +45,7 @@ public class ForecastServiceTests
     private readonly Mock<IAiUsageStore> _mockUsage = new();
     private readonly Mock<IAbsenceResearcher> _mockAbsences = new();
 
-    private ForecastService CreateService(int dailyCallLimit = 0) => new(
+    private ForecastService CreateService(int dailyCallLimit = 0, ScoreNews? scoreNews = null) => new(
         _mockOdds.Object,
         _mockAi.Object,
         _cache,
@@ -54,7 +55,8 @@ public class ForecastServiceTests
         Options.Create(new AiOptions { CacheMinutes = 30, DailyCallLimit = dailyCallLimit }),
         Options.Create(new AbsencesOptions { CacheMinutes = 240 }),
         Options.Create(new ForecastOptions { PredictionCount = 5 }),
-        NullLogger<ForecastService>.Instance);
+        NullLogger<ForecastService>.Instance,
+        scoreNews: scoreNews);
 
     private void SetupMatch(int id = 1) =>
         _mockOdds.Setup(o => o.GetMatchAsync(id, It.IsAny<CancellationToken>()))
@@ -765,6 +767,27 @@ public class ForecastServiceTests
         Assert.Null(soon.PreMatchRefreshAt); // Yenileme zamanı geçti
         // Maça 3 saat varken resmi 11 sorulmaz (henüz açıklanmaz; kota harcanmasın).
         _mockOdds.Verify(o => o.GetLineupsAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Tahminden sonra yayımlanan haberin skoru okunurken eklenir; tahminin kendi skoru değişmez.
+    /// </summary>
+    [Fact]
+    public async Task WithLiveDetails_AddsAiScoresPublishedLater()
+    {
+        var match = new MatchSummary(1, DateTimeOffset.Now.AddDays(-1), "Serie A", "Italy", "Inter", "Milan", "FT");
+        var cache = new InMemoryRedisCacheService();
+        await cache.SetAsync(CacheKeys.ScoreNews, new List<ScoreArticle>
+        {
+            new("https://haber.example/1", "https://haber.example/1", "Haber", $"{match.Kickoff:yyyy-MM-dd}", "inter milan", "gemini: 0-0 kumru: inter 3-1 milan")
+        });
+        var news = new ScoreNews(Mock.Of<IPublishedScoreChecker>(), cache, new ConfigurationBuilder().Build(), NullLogger<ScoreNews>.Instance, TimeProvider.System);
+        var own = new AiScore(AiScore.Gemini, 2, 1);
+        var forecast = Result(match, DateTimeOffset.Now.AddDays(-2)) with { Insights = new MatchInsights([], [], [own], [], [], [], null) };
+
+        var result = await CreateService(scoreNews: news).WithLiveDetailsAsync(forecast, false, CancellationToken.None);
+
+        Assert.Equal([own, new AiScore(AiScore.Kumru, 3, 1, "Haber", "https://haber.example/1")], result.Insights!.AiScores);
     }
 
     [Fact]

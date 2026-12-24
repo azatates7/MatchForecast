@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import com.matchforecast.backendv2.forecasts.absences.ScoreNews;
 import com.matchforecast.backendv2.forecasts.engine.KeyPlayers;
 import com.matchforecast.backendv2.forecasts.engine.OfficialSquad;
 import com.matchforecast.backendv2.forecasts.engine.TeamForms;
@@ -41,6 +42,7 @@ import org.springframework.stereotype.Component;
  * - Maç öncesi yenilemenin planlanan zamanı (v2'nin işi açıksa).
  * - Resmi kadroyla uzlaştırılmış eksikler, güncel form, öne çıkan oyuncular ve rotasyon.
  * - Yayıncı: panelden elle girilen kanal araştırmanınkinin yerine geçer; ad tek biçimde yazılır.
+ * - Yapay zeka skorları: tahminden sonra yayımlanan haberlerdekiler (ScoreNews).
  * - Hakem, VAR ve AVAR: Türkiye lig ve kupa maçlarında TFF'nin ataması (RefereePages); hakem fotoğrafı.
  * Alınamayan bilgi atlanır, kayıttaki değer kalır (fail-open).
  */
@@ -57,6 +59,7 @@ public class ForecastLiveDetails {
     private final RefereePages refereePages;
     private final LineupPages lineupPages;
     private final RefereePhotos photos;
+    private final ScoreNews scoreNews;
     private final PreMatchRefreshTask preMatchRefresh;
     private final Clock clock;
     private final int preMatchMinutes;
@@ -70,13 +73,14 @@ public class ForecastLiveDetails {
      * @param refereePages TFF'nin hakem atamaları
      * @param lineupPages API-Football vermediyse TFF'nin resmi 11'leri
      * @param photos Hakem fotoğrafları
+     * @param scoreNews Haber sitelerindeki yapay zeka skorları
      * @param preMatchRefresh Maç öncesi yenileme işi (açık mı)
      * @param clock Saat
      * @param preMatchMinutes Resmi 11 ve yenileme maça bu kadar dakika kala
      */
     public ForecastLiveDetails(MatchProvider matches, MatchDataProvider data, SquadValues squadValues, MatchOverrideStore overrides,
                                BroadcastPages broadcastPages, RefereePages refereePages, LineupPages lineupPages, RefereePhotos photos,
-                               PreMatchRefreshTask preMatchRefresh, Clock clock,
+                               ScoreNews scoreNews, PreMatchRefreshTask preMatchRefresh, Clock clock,
                                @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
         this.data = data;
@@ -86,6 +90,7 @@ public class ForecastLiveDetails {
         this.refereePages = refereePages;
         this.lineupPages = lineupPages;
         this.photos = photos;
+        this.scoreNews = scoreNews;
         this.preMatchRefresh = preMatchRefresh;
         this.clock = clock;
         this.preMatchMinutes = Math.max(1, preMatchMinutes);
@@ -113,6 +118,11 @@ public class ForecastLiveDetails {
         }
 
         result = withRefreshTime(withLineups(result, match, now), match, now);
+        // Skor haberleri çoğunlukla gece analizinden sonra yayımlanır; okunurken eklenir.
+        if (result.insights() != null) {
+            result = result.withInsights(result.insights().withAiScores(ScoreNews.merge(result.insights().aiScores(), scoreNews.find(match))));
+        }
+
         if (result.absences() == null) {
             return result;
         }

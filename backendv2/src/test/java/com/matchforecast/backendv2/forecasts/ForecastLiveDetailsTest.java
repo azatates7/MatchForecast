@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.matchforecast.backendv2.forecasts.absences.ScoreNews;
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
 import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
@@ -22,6 +23,8 @@ import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
 import com.matchforecast.backendv2.models.common.forecast.RefereeInfo;
 import com.matchforecast.backendv2.models.common.forecast.TeamForm;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
@@ -44,11 +47,12 @@ class ForecastLiveDetailsTest {
     private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
     private final RefereePages refereePages = mock(RefereePages.class);
     private final RefereePhotos photos = mock(RefereePhotos.class);
+    private final ScoreNews scoreNews = mock(ScoreNews.class);
     private final PreMatchRefreshTask preMatch = mock(PreMatchRefreshTask.class);
 
     private ForecastLiveDetails details(String now) {
         return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, refereePages,
-            new LineupPages(refereePages, data, "https://example.test/"), photos, preMatch,
+            new LineupPages(refereePages, data, "https://example.test/"), photos, scoreNews, preMatch,
             Clock.fixed(Instant.parse(now), ZoneOffset.UTC), 45);
     }
 
@@ -90,6 +94,19 @@ class ForecastLiveDetailsTest {
         // Yeniden hesaplanamayan alanlar kayıttan korunur.
         assertThat(form.xgFor()).isEqualTo(1.7);
         assertThat(form.points()).isEqualTo(30);
+    }
+
+    /** Tahminden sonra yayımlanan haberin skoru okunurken eklenir; tahminin kendi skoru değişmez. */
+    @Test
+    void aiScoresPublishedLaterAreAdded() {
+        AiScore own = new AiScore("Gemini", 2, 1);
+        AiScore kumru = new AiScore("Kumru", 3, 1, "Haber", "https://haber.example/1");
+        when(scoreNews.find(any())).thenReturn(List.of(new AiScore("Gemini", 0, 0, "Haber", "https://haber.example/1"), kumru));
+
+        ForecastResult forecast = details("2026-12-22T12:00:00Z")
+            .apply(forecast(null).withInsights(new MatchInsights(List.of(), List.of(), List.of(own), List.of(), List.of(), List.of(), null)));
+
+        assertThat(forecast.insights().aiScores()).containsExactly(own, kumru);
     }
 
     @Test

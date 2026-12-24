@@ -54,7 +54,7 @@ public sealed record OutcomePercents(int Home, int Draw, int Away);
 /// <summary>
 /// Bir yapay zekanın skor tahmini (90 dakika).
 /// </summary>
-/// <param name="Provider">"GPT", "Gemini", "Claude" ya da "Grok".</param>
+/// <param name="Provider">"GPT", "Gemini", "Claude", "Grok" ya da "Kumru".</param>
 /// <param name="Home">Ev sahibinin golü.</param>
 /// <param name="Away">Deplasman takımının golü.</param>
 /// <param name="Source">Skoru yayımlayan haber sitesi; skor modelin kendisinden geldiyse null.</param>
@@ -65,6 +65,7 @@ public sealed record AiScore(string Provider, int Home, int Away, string? Source
     public const string Gemini = "Gemini";
     public const string Claude = "Claude";
     public const string Grok = "Grok";
+    public const string Kumru = "Kumru";
 }
 
 /// <summary>

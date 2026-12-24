@@ -33,13 +33,16 @@ describe('insights', () => {
         { provider: 'GPT', home: 2, away: 1, source: 'GZT', url: 'https://www.gzt.com/haber' },
         { provider: 'Gemini', home: 1, away: 1 },
         { provider: 'Grok', home: 3, away: 1, source: 'X', url: 'javascript:alert(1)' },
+        { provider: 'Kumru', home: 0, away: 3, source: 'GZT', url: 'https://www.gzt.com/haber' },
       ],
     }), t);
 
     expect(rows.slice(1).map(r => [r.name, r.source, r.url])).toEqual([
       ['GPT', 'Kaynak: GZT', 'https://www.gzt.com/haber'], ['Gemini', undefined, undefined], ['Grok', undefined, undefined],
+      ['Kumru', 'Kaynak: GZT', 'https://www.gzt.com/haber'],
     ]);
     expect(rows[3].path).toBeTruthy();
+    expect(rows[4].image).toBeTruthy();
   });
 
   it('oynarsa / oynamazsa oyuncunun kendi takımının kazanma ihtimalidir', () => {

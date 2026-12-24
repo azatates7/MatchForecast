@@ -19,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
@@ -34,13 +35,14 @@ import org.springframework.stereotype.Component;
 /**
  * Yapay zeka skorlarını yayımlandıkları haberde doğrular; v1'deki PublishedScoreChecker ile aynı kurallar. Skorun sayfada yazıp yazmadığına PublishedScores karar verir.
  * - SourceLinkChecker ile aynı SSRF koruması: yalnızca http / https ve varsayılan port, yerel / özel IP'ye bağlanılmaz. Yönlendirme elle izlenir (en çok MAX_REDIRECTS); her adım yeniden denetlenir.
- * - Sayfanın en çok MAX_BYTES'ı okunur, sayfalar aynı anda açılır; açılamayan sayfanın skoru gösterilmez.
+ * - Sayfanın en çok MAX_BYTES'ı okunur, en çok MAX_PARALLEL sayfa aynı anda açılır; açılamayan sayfanın skoru gösterilmez.
  * - Her sayfa bir araştırmada bir kez açılır; sonuç araştırma raporuyla önbellekte kalır.
  */
 @Component
 public class PublishedScoreChecker {
 
     private static final int MAX_PAGES = 6;
+    private static final int MAX_PARALLEL = 6;
     private static final int MAX_REDIRECTS = 3;
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private static final int MAX_LINE = 8192;
@@ -77,13 +79,19 @@ public class PublishedScoreChecker {
      *
      * @param status HTTP durumu
      * @param headers Başlıklar (küçük harfli adla)
-     * @param body Gövde; yalnızca başarılı HTML cevabında dolu
+     * @param body Gövde; yalnızca başarılı HTML ya da XML cevabında dolu
      */
     record Response(int status, Map<String, String> headers, String body) {
     }
 
-    // İstenen adres, yönlendirmelerden sonraki adres ve içerik.
-    private record Page(String asked, URI address, String html) {
+    /**
+     * Açılan sayfa.
+     *
+     * @param asked İstenen adres
+     * @param address Yönlendirmelerden sonraki adres
+     * @param html Sayfanın (en çok MAX_BYTES) içeriği; HTML ya da XML
+     */
+    record Page(String asked, URI address, String html) {
     }
 
     /**
@@ -128,10 +136,32 @@ public class PublishedScoreChecker {
         }
     }
 
-    private List<Page> read(List<String> urls) {
-        List<CompletableFuture<Page>> pages = urls.stream().map(url -> CompletableFuture.supplyAsync(() -> read(url), executor)).toList();
+    /**
+     * Sayfaları açar (haber, haber listesi, site haritası).
+     *
+     * @param urls Adresler
+     * @return Açılabilen sayfalar; hata fırlatmaz
+     */
+    List<Page> read(List<String> urls) {
+        List<Page> pages = new ArrayList<>();
+        for (int i = 0; i < urls.size(); i += MAX_PARALLEL) {
+            List<CompletableFuture<Page>> group = urls.subList(i, Math.min(urls.size(), i + MAX_PARALLEL)).stream()
+                .map(url -> CompletableFuture.supplyAsync(() -> read(url), executor)).toList();
+            group.stream().map(CompletableFuture::join).filter(Objects::nonNull).forEach(pages::add);
+        }
 
-        return pages.stream().map(CompletableFuture::join).filter(Objects::nonNull).toList();
+        return pages;
+    }
+
+    /**
+     * İsteği bekletmeden çalıştırır.
+     *
+     * @param <T> Sonuç
+     * @param work İş
+     * @return Sürmekte olan iş
+     */
+    <T> CompletableFuture<T> inBackground(Supplier<T> work) {
+        return CompletableFuture.supplyAsync(work, executor);
     }
 
     private Page read(String url) {
@@ -160,7 +190,7 @@ public class PublishedScoreChecker {
     private static Response get(URI address) {
         try {
             return SourceLinkChecker.exchange(address, TIMEOUT, socket -> {
-                SourceLinkChecker.send(socket, address, USER_AGENT, "text/html");
+                SourceLinkChecker.send(socket, address, USER_AGENT, "text/html, application/xml, text/xml");
 
                 return response(socket.getInputStream(), System.nanoTime() + TIMEOUT.toNanos());
             });
@@ -200,7 +230,7 @@ public class PublishedScoreChecker {
 
         int code = Integer.parseInt(status[1]);
         String type = headers.getOrDefault("content-type", "").toLowerCase(Locale.ROOT);
-        if (code >= 300 || !type.startsWith("text/html")) {
+        if (code >= 300 || !(type.startsWith("text/html") || type.split(";")[0].strip().endsWith("xml"))) {
             return new Response(code, headers, null);
         }
 

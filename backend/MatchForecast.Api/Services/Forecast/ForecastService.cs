@@ -53,7 +53,8 @@ public sealed class ForecastService(
     CoachPages? coachPages = null,
     RefereePages? refereePages = null,
     LineupPages? lineupPages = null,
-    GoalTypePages? goalTypePages = null)
+    GoalTypePages? goalTypePages = null,
+    ScoreNews? scoreNews = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -748,16 +749,15 @@ public sealed class ForecastService(
                 ? [new AiScore(own, homeScore, awayScore)]
                 : [];
             // Diğer modellerin skoru basından (kaynağıyla); asıl tahmini yapan modelde kendi cevabı geçerlidir.
-            scores = scores.Concat((absences.AiScores ?? []).Where(n => scores.All(s => s.Provider != n.Provider))).OrderBy(s => Array.IndexOf(AiScoreOrder, s.Provider)).ToList();
+            var known = ScoreNews.Merge(scores, absences.AiScores ?? []);
 
             return new MatchInsights(ScorerChances.Top(home, away, absences.Players), PlayerImpacts.Of(home, away, absences.Players, opt.AbsenceWeight, opt.DixonColesRho),
-                scores, CupRotations.Of(match, home, away, derby), stakes, setPieces.OfType<SetPieceStrength>().ToList(),
+                known, CupRotations.Of(match, home, away, derby), stakes, setPieces.OfType<SetPieceStrength>().ToList(),
                 ForecastRanges.Of(home.Goals, away.Goals, opt.DixonColesRho, baselineSource, lineups.Count >= 2));
         }, "insights", match.Id);
     }
 
     private const int MaxAiGoals = 9;
-    private static readonly string[] AiScoreOrder = [AiScore.Gpt, AiScore.Gemini, AiScore.Claude, AiScore.Grok];
 
     // Resmi 11 açıklandıysa 11'in gücü, açıklanmadıysa kesin eksiklerin payı.
     private static double AttackFactor(string team, AbsenceReport absences, IReadOnlyList<TeamLineup> lineups, IReadOnlyList<PlayerSeasonStats> players, ForecastOptions opt) =>
@@ -1014,6 +1014,10 @@ public sealed class ForecastService(
         // Hakem tahminden sonra atandıysa ya da değiştiyse TFF'nin sayfasındaki geçerlidir.
         if (result.Absences is not null)
             result = result with { Absences = RefereePages.WithOfficials(result.Absences, await OfficialsAsync(result.Match, cancellationToken)) };
+
+        // Skor haberleri çoğunlukla gece analizinden sonra yayımlanır; okunurken eklenir.
+        if (result.Insights is not null && scoreNews is not null)
+            result = result with { Insights = result.Insights with { AiScores = ScoreNews.Merge(result.Insights.AiScores, await scoreNews.FindAsync(result.Match)) } };
 
         return await WithRefereePhotoAsync(result, cancellationToken);
     }

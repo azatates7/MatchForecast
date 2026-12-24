@@ -57,6 +57,15 @@ public record ForecastResult(MatchSummary match, LocalizedText summary, OutcomeP
     }
 
     /**
+     * @param info Ek bilgiler
+     * @return Değiştirilmiş kopya
+     */
+    public ForecastResult withInsights(MatchInsights info) {
+        return new ForecastResult(match, summary, outcomes, stats, predictions, generatedAt, absences, market, coaches, lineups, preMatchRefreshAt,
+            weather, secondHalf, previous, version, lineupsAfterForecast, info);
+    }
+
+    /**
      * @param comparison Piyasa karşılaştırması; gizlenecekse null
      * @return Değiştirilmiş kopya
      */

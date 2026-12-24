@@ -361,12 +361,14 @@ takımın rakibinin gol beklentisidir. Diğerleri yalnızca gösterilir.
 Gol türleri (`GoalTypePages`): TFF'nin maç sayfası her golü ayak, kafa, penaltı ya da kendi kalesine diye işaretler. Korner ya da serbest vuruştan geldiğini yazmaz; API-Football da vermez. Fikstür 6 saatte bir, oynanmış maç bir kez okunur.
 Yedek kadro (`CupRotations`): resmi 11 yoksa muhtemel 11'de olmayan düzenli oyuncular da sayılır (en az orta, 4 ve üzeri yüksek). Muhtemel 11 seviyeyi düşürmez.
 
-Yapay zekaların skoru: Gemini'nin skoru asıl tahmin cevabındaki `score` alanıdır. Diğer modellere sorulmaz; ChatGPT, Claude ve Grok'un skoru haberlerden alınır (`PublishedScores`).
+Yapay zekaların skoru: Gemini'nin skoru asıl tahmin cevabındaki `score` alanıdır. Diğer modellere sorulmaz; ChatGPT, Claude, Grok ve Kumru'nun skoru haberlerden alınır (`PublishedScores`, `ScoreNews`).
 Kartta sitenin skoru (`Outcomes.LikelyScores` ilk sırası) da yer alır. Skorlar olasılıkları değiştirmez.
 
-- Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında, eksik oyuncu araştırması aynı aramada yayımlanmış ChatGPT, Gemini, Claude ve Grok skorlarını da ister. Ayrı AI çağrısı yoktur.
+- Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında, eksik oyuncu araştırması aynı aramada yayımlanmış ChatGPT, Gemini, Claude, Grok ve Kumru skorlarını da ister. Ayrı AI çağrısı yoktur.
 - Sunucu haberi açar (`PublishedScoreChecker`). Başlığında ya da özetinde iki takım geçmeyen, maçtan 7 günden eski ya da tarihi okunamayan haber kullanılmaz; skor, modelin adından sonraki ilk skor değilse atılır.
 - Kazananı başa yazan skor ("Galatasaray 2-1 kazanır", Galatasaray deplasmanda) çevrilir. Kartta skorun altında haber sitesi ve bağlantısı yazar; aynı modele farklı siteler farklı skor yazabildiği için ilk doğrulanan kullanılır.
+- `ScoreNews`: sunucu haber sitelerinin listelerini kendisi okur (Google araması ve AI çağrısı yok) ve gece araştırmasından sonra çıkan haberleri de yakalar. Skorlar tahmin okunurken eklenir; araştırmanın bulduğu skor değişmez.
+  Skoru doğrulayacak ikinci kaynak olmadığı için, hangi takımın golü olduğu belli olmayan yazım ("sarı-kırmızılılar 2-1 kazanır"), ilk yarının ve geçmiş maçların skoru alınmaz.
 
 ## Canlı puan durumu ve İY piyasa harmanı
 

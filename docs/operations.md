@@ -247,10 +247,14 @@ maç sayfasından okunur (`LineupPages`): ilk 11, yedekler ve teknik sorumlu. El
 
 ## Yapay zekaların skoru
 
-Bu kart için ek API anahtarı gerekmez: Gemini'nin skoru asıl tahminden, ChatGPT, Claude ve Grok'un skoru haberlerden (kaynağıyla) gelir. Skoru bulunamayan model kartta yer almaz.
+Bu kart için ek API anahtarı gerekmez: Gemini'nin skoru asıl tahminden, ChatGPT, Claude, Grok ve Kumru'nun skoru haberlerden (kaynağıyla) gelir. Skoru bulunamayan model kartta yer almaz.
 
 - Haberler Süper Lig, Türkiye Kupası ve Türk takımlarının Avrupa maçlarında eksik oyuncu aramasıyla birlikte aranır (`Absences:Enabled` açık olmalı). Kapatmak için `Absences:PublishedScores=false`.
 - Arama sorgusu artabilir; `Absences:MonthlySearchLimit` sınırı aynen geçerlidir. Logda "published AI scores verified" satırı kaç skorun haberinde doğrulandığını yazar.
+- Ayrıca haber sitelerinin listeleri doğrudan okunur (`ScoreNews`; site haritaları ve "yapay zeka" etiket sayfaları, 24 adres). Başlamamış bir maç açılınca ve son okumanın üzerinden 30 dakika geçtiyse okunur; iki sürüm aynı kaydı kullanır.
+  Maçı açan en çok 3 saniye bekler; okuma daha uzun sürerse skor bir sonraki açılışta görünür.
+- `ScoreNews:Pages`: adresler, virgülle ayrılır; verilirse varsayılan listenin yerine geçer, boş bırakılırsa siteler okunmaz. `Absences` ayarlarından bağımsızdır.
+- Logda "AI score news read" satırı kaç sitenin okunduğunu ve kaç yeni haber açıldığını yazar.
 
 ## Kadro değerleri (UEFA maçları)
 

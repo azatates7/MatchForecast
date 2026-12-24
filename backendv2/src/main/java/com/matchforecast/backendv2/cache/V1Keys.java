@@ -14,6 +14,8 @@ public final class V1Keys {
     public static final String MATCH_OVERRIDES = "match-overrides:v1";
     public static final String BROADCAST_PAGES = "broadcast-pages:v1";
     public static final String BROADCAST_PAGES_CHECKED = "broadcast-pages:checked";
+    public static final String SCORE_NEWS = "score-news:v1";
+    public static final String SCORE_NEWS_CHECKED = "score-news:checked";
     public static final String COACH_PAGES = "coach-pages:v1";
     public static final String COACH_PAGES_CHECKED = "coach-pages:checked";
     public static final String REFEREE_PAGES = "referee-pages:v1";
