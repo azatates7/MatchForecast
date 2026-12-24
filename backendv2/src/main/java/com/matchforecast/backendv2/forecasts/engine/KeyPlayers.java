@@ -96,16 +96,17 @@ public final class KeyPlayers {
     }
 
     /**
-     * Resmi ilk 11'de olmayan düzenli oyuncular (rotasyon); sakat / cezalı listesinde olanlar sayılmaz.
-     * Eşleştirme oyuncu numarasıyla; resmi 11'de numarası bilinen oyuncu 9'dan azsa ya da düzenli oyuncu 6'dan azsa ölçülmez.
+     * İlk 11'de olmayan düzenli oyuncular (rotasyon); sakat / cezalı listesinde olanlar sayılmaz.
+     * Eşleştirme oyuncu numarasıyla; 11'de numarası bilinen oyuncu 9'dan azsa ya da düzenli oyuncu 6'dan azsa ölçülmez.
      *
      * @param form Takımın form satırı (keyPlayers)
-     * @param lineup Takımın bu maçtaki ilk 11'i; yalnızca resmi 11 kullanılır, null olabilir
+     * @param lineup Takımın bu maçtaki ilk 11'i; null olabilir
+     * @param kind Yalnızca bu türdeki 11 kullanılır (TeamLineup sabitleri)
      * @param absences Takımın eksik oyuncuları
      * @return Dinlendirilen oyuncuların adları (en çok başlayan önce); ölçülemiyorsa null, rotasyon yoksa boş liste
      */
-    public static List<String> rested(TeamForm form, TeamLineup lineup, List<TeamAbsence> absences) {
-        if (form.keyPlayers() == null || form.keyPlayers().isEmpty() || lineup == null || !TeamLineup.OFFICIAL.equals(lineup.kind())) {
+    public static List<String> rested(TeamForm form, TeamLineup lineup, String kind, List<TeamAbsence> absences) {
+        if (form.keyPlayers() == null || form.keyPlayers().isEmpty() || lineup == null || !kind.equals(lineup.kind())) {
             return null;
         }
 

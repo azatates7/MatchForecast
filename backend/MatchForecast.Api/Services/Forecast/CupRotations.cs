@@ -7,6 +7,7 @@ namespace MatchForecast.Api.Services.Forecast;
  * Ulusal kupa maçında takımın yedek kadroyla çıkma ihtimali (düşük / orta / yüksek).
  * - Resmi 11 açıklandıysa ondan: dinlendirilen düzenli oyuncu sayısı.
  * - Açıklanmadıysa nedenlerin puanından: rakip alt ligden (2), birkaç gün sonra maç var (1), o maç Avrupa kupası (1), son iki haftada çok maç (1), erken tur (1); derbi 2 puan düşürür.
+ * - Muhtemel 11'de düzenli oyuncu eksikse (sakat ve cezalılar hariç) seviye en az orta, 4 ve üzerinde yüksek olur. Muhtemel 11 seviyeyi düşürmez: çoğu zaman son maçın 11'idir.
  * Yalnızca bilgidir, sayıya katılmaz: geçmiş kupa maçlarında alt lig takımına karşı ve yakın maçı varken üst lig takımları daha çok gol yedi (71 maç), ama fark gol beklentisini değiştirecek kadar güvenilir değil.
  */
 public static class CupRotations
@@ -17,6 +18,8 @@ public static class CupRotations
     public const string Busy = "Busy";
     public const string EarlyRound = "EarlyRound";
     public const string OfficialLineup = "OfficialLineup";
+
+    public const string ProbableLineup = "ProbableLineup";
 
     private const double LeagueGap = 100;
     private const int ManyRested = 4;
@@ -43,7 +46,7 @@ public static class CupRotations
 
         var reasons = new List<string>();
         var score = derby ? -2 : 0;
-        if (Strength(side, match) - Strength(opponent, match) >= LeagueGap)
+        if (IsLowerLeague(side, opponent, match))
         {
             reasons.Add(LowerLeagueOpponent);
             score += 2;
@@ -70,7 +73,22 @@ public static class CupRotations
             score++;
         }
 
-        return new CupRotation(side.Team, score >= 4 ? InsightLevels.High : score >= 2 ? InsightLevels.Medium : InsightLevels.Low, reasons);
+        var missing = side.ProbableRested is > 0 ? side.ProbableRested : null;
+        if (missing is not null)
+            reasons.Insert(0, ProbableLineup);
+
+        return new CupRotation(side.Team, score >= 4 || missing >= ManyRested ? InsightLevels.High : score >= 2 || missing is not null ? InsightLevels.Medium : InsightLevels.Low,
+            reasons, missing);
+    }
+
+    // Rakibin ligi listede yoksa (bölgesel lig): üst lig takımının ulusal kupadaki rakibi son maçlarında o ligde oynamadıysa alt ligdendir.
+    private static bool IsLowerLeague(InsightSide side, InsightSide opponent, MatchSummary match)
+    {
+        if (Strength(side, match) - Strength(opponent, match) is { } gap)
+            return gap >= LeagueGap;
+
+        return RecentForm.LastLeagueMatch(side.Recent, match.Kickoff)?.LeagueId is { } league && LeagueStrength.IsTop(league)
+            && opponent.Recent.Count > 0 && opponent.Recent.All(m => m.LeagueId != league);
     }
 
     private static double? Strength(InsightSide side, MatchSummary match) =>

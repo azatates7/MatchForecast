@@ -12,7 +12,7 @@ public class MatchInsightsTests
         Round: "Regular Season - 34");
 
     private static PlayerSeasonStats Player(int id, int goals, int assists = 0, int minutes = 2700, int penalties = 0) =>
-        new(id, $"Oyuncu {id}", 30, 30, minutes, goals, assists, null, PenaltiesScored: penalties);
+        new(id, $"Oyuncu {id}", 30, 30, minutes, goals, assists, null, PenaltiesScored: penalties, PenaltiesMissed: penalties > 0 ? 1 : 0);
 
     private static InsightSide Side(string team, int id, double goals, params PlayerSeasonStats[] players) => new(team, id, goals, players, null, [], [], null);
 
@@ -146,16 +146,32 @@ public class MatchInsightsTests
         Assert.Empty(CupRotations.Of(League, home, away, false));
     }
 
+    // Muhtemel 11'de as oyuncu eksikse seviye yükselir; ligi listede olmayan rakip alt ligden sayılır.
+    [Fact]
+    public void CupRotations_ProbableLineupAndUnknownLeagueRaiseTheLevel()
+    {
+        var cup = League with { League = "Türkiye Kupası", LeagueId = 206, Round = "4th Round" };
+        var home = Side("Ev", 1, 2) with { Recent = [Recent(5, 203)], ProbableRested = 2 };
+        var away = Side("Dep", 2, 1) with { Recent = [Recent(5, 9999)] };
+
+        var rows = CupRotations.Of(cup, home, away, derby: false);
+
+        Assert.Equal((InsightLevels.Medium, 2, InsightLevels.Low), (rows[0].Level, rows[0].Rested, rows[1].Level));
+        Assert.Equal([CupRotations.ProbableLineup, CupRotations.LowerLeagueOpponent, CupRotations.EarlyRound], rows[0].Reasons);
+        Assert.Equal(InsightLevels.High, CupRotations.Of(cup, home with { Recent = [], ProbableRested = 4 }, away, derby: true)[0].Level);
+    }
+
     [Fact]
     public async Task SetPieces_AveragesCorners_AndNeedsThreeMatches()
     {
         var side = Side("Ev", 1, 2, Player(10, 8, penalties: 3)) with { Recent = [Recent(3, 203, 31), Recent(9, 203, 32), Recent(15, 203, 33)] };
         Task<MatchXg?> Load(int id) => Task.FromResult<MatchXg?>(id == 32 ? new MatchXg(7, null, 1, null, 2, 9) : new MatchXg(1, null, 7, null, 6, 4));
 
-        var strength = await SetPieces.OfAsync(side, Kickoff, Load);
+        var goals = new GoalTypes(15, 20, 5, 3);
+        var strength = await SetPieces.OfAsync(side, Kickoff, Load, goals);
 
-        Assert.Equal(new SetPieceStrength("Ev", 7, 3.3, 3, 3, InsightLevels.High), strength);
-        Assert.Equal(new SetPieceStrength("Ev", null, null, 0, 3, null), await SetPieces.OfAsync(side, Kickoff, _ => Task.FromResult<MatchXg?>(null)));
+        Assert.Equal(new SetPieceStrength("Ev", 7, 3.3, 3, 3, InsightLevels.High, 1, goals), strength);
+        Assert.Equal(new SetPieceStrength("Ev", null, null, 0, 3, null, 1), await SetPieces.OfAsync(side, Kickoff, _ => Task.FromResult<MatchXg?>(null)));
         Assert.Null(await SetPieces.OfAsync(Side("Ev", 1, 2), Kickoff, Load));
     }
 

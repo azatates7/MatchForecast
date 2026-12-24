@@ -1061,7 +1061,7 @@ public sealed class ApiFootballOddsProvider(
                 || !item.TryGetProperty("statistics", out var statistics) || statistics.ValueKind != JsonValueKind.Array)
                 continue;
 
-            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0, penalties = 0;
+            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0, penalties = 0, missedPenalties = 0;
             double ratingSum = 0;
             var rated = 0;
             foreach (var s in statistics.EnumerateArray())
@@ -1102,11 +1102,14 @@ public sealed class ApiFootballOddsProvider(
                     dribbles += OptionalInt(dr, "success") ?? 0;
 
                 if (s.TryGetProperty("penalty", out var pn) && pn.ValueKind == JsonValueKind.Object)
+                {
                     penalties += OptionalInt(pn, "scored") ?? 0;
+                    missedPenalties += OptionalInt(pn, "missed") ?? 0;
+                }
             }
             if (apps > 0)
                 yield return new PlayerSeasonStats(id, CoachName(name, OptionalString(p, "firstname")) ?? name.Trim(), apps, starts, minutes, goals, assists,
-                    rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles, penalties);
+                    rated > 0 ? Math.Round(ratingSum / rated, 2) : null, tackles, interceptions, dribbles, penalties, missedPenalties);
         }
     }
 

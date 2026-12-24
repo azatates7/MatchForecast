@@ -13,8 +13,9 @@ namespace MatchForecast.Api.Services.Forecast;
 /// <param name="Recent">Oynanmış son maçları.</param>
 /// <param name="Next">Sonraki maçları.</param>
 /// <param name="RestedRegulars">Resmi 11'de dinlendirilen düzenli oyuncu sayısı; bilinmiyorsa null.</param>
+/// <param name="ProbableRested">Resmi 11 açıklanmadıysa muhtemel 11'de olmayan düzenli oyuncu sayısı; bilinmiyorsa null.</param>
 public sealed record InsightSide(string Team, int? TeamId, double Goals, IReadOnlyList<PlayerSeasonStats> Players, TeamLineup? Lineup,
-    IReadOnlyList<TeamRecentMatch> Recent, IReadOnlyList<TeamNextMatch> Next, int? RestedRegulars)
+    IReadOnlyList<TeamRecentMatch> Recent, IReadOnlyList<TeamNextMatch> Next, int? RestedRegulars, int? ProbableRested = null)
 {
     /// <summary>
     /// Oyuncunun eksik listesindeki durumu.

@@ -455,8 +455,8 @@ public class MatchDataProvider {
      * @return Oyuncular (hiç maçı olmayan oyuncu yok)
      */
     public List<PlayerSeasonStats> playerSeasonStats(int teamId, int season) {
-        // V2: penaltı golleri.
-        String key = "player-season:v2:" + teamId + ":" + season;
+        // V3: penaltı golleri ve kaçan penaltılar.
+        String key = "player-season:v3:" + teamId + ":" + season;
         Optional<PlayerSeasonStats[]> cached = cache.get(key, PlayerSeasonStats[].class);
         if (cached.isPresent()) {
             return List.of(cached.get());
@@ -666,7 +666,7 @@ public class MatchDataProvider {
             cache.delete("squad:" + teamId);
             cache.delete("coach:" + teamId);
             if (match.season() != null) {
-                cache.delete("player-season:v2:" + teamId + ":" + match.season());
+                cache.delete("player-season:v3:" + teamId + ":" + match.season());
             }
         }
 

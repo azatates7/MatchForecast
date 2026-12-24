@@ -95,9 +95,10 @@ export function insightFacts(f: ForecastResult, t: Translate, locale: string): I
       key: 'rotation', title: t('insights.rotation.title'), note: t('insights.rotation.note'),
       rows: i.rotation.map(r => ({
         team: r.team, logo: logoOf(f, r.team), badge: t(`insights.level.${r.level}`), level: r.level,
-        detail: r.rested != null
-          ? t('insights.rotation.rested', { n: r.rested })
-          : upper(r.reasons.map(x => x === 'OfficialLineup' ? '' : t(`insights.rotation.${x}`)).filter(Boolean).join(', ')) || t('insights.rotation.none')
+        detail: r.reasons.includes('OfficialLineup')
+          ? t('insights.rotation.rested', { n: r.rested ?? 0 })
+          : upper(r.reasons.map(x => x === 'OfficialLineup' ? '' : t(`insights.rotation.${x}`, { n: r.rested ?? 0 })).filter(Boolean).join(', '))
+            || t('insights.rotation.none')
       }))
     },
     {
@@ -108,8 +109,15 @@ export function insightFacts(f: ForecastResult, t: Translate, locale: string): I
           s.cornersFor != null && s.cornersAgainst != null
             ? t('insights.setPieces.corners', { n: s.matches, own: num(s.cornersFor), other: num(s.cornersAgainst) })
             : t('insights.setPieces.unknown'),
-          t('insights.setPieces.penalties', { n: s.penaltyGoals })
-        ].join(' · ')
+          s.penaltiesMissed == null
+            ? t('insights.setPieces.penalties', { n: s.penaltyGoals })
+            : s.penaltyGoals + s.penaltiesMissed > 0
+              ? t('insights.setPieces.penaltiesTaken', { n: s.penaltyGoals + s.penaltiesMissed, goals: s.penaltyGoals })
+              : t('insights.setPieces.noPenalties'),
+          s.goalTypes
+            ? t('insights.setPieces.goalTypes', { n: s.goalTypes.matches, goals: s.goalTypes.foot + s.goalTypes.header + s.goalTypes.penalty, header: s.goalTypes.header, foot: s.goalTypes.foot, penalty: s.goalTypes.penalty })
+            : ''
+        ].filter(Boolean).join(' · ')
       }))
     }
   ]

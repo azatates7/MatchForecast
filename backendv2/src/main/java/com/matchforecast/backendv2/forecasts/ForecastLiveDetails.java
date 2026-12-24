@@ -190,7 +190,7 @@ public class ForecastLiveDetails {
                 : failOpen(() -> data.playerSeasonStats(teamId, match.season()), "player stats", id);
             TeamForm withPlayers = stats == null || stats.isEmpty() ? form : form.withKeyPlayers(KeyPlayers.of(stats));
             List<String> rested = KeyPlayers.rested(withPlayers, lineups.stream().filter(l -> row.team().equals(l.team())).findFirst().orElse(null),
-                report.players() == null ? List.of() : report.players().stream().filter(p -> row.team().equals(p.team())).toList());
+                TeamLineup.OFFICIAL, report.players() == null ? List.of() : report.players().stream().filter(p -> row.team().equals(p.team())).toList());
             forms.add(rested == null ? withPlayers : withPlayers.withRestedRegulars(rested));
         }
 

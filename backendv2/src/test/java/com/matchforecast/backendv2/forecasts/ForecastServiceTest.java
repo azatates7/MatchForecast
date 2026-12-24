@@ -56,6 +56,7 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.match.VenueRecord;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
 import com.matchforecast.backendv2.referees.RefereeRecords.RefereeFixture;
+import com.matchforecast.backendv2.referees.GoalTypePages;
 import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
@@ -105,7 +106,7 @@ class ForecastServiceTest {
     private final ForecastProperties options = EngineSamples.options(10, 55, 98);
     private final ForecastService service = new ForecastService(matches, data, reader, publisher, ai, aiProperties, options, squadValues, cache,
         locks, absenceReports, mock(FeaturedOutcomes.class), coaches, refereeRecords, refereePages,
-        new LineupPages(refereePages, data, "https://example.test/"), weather, distances, calibrations, JsonMapper.builder().build(),
+        new LineupPages(refereePages, data, "https://example.test/"), mock(GoalTypePages.class), weather, distances, calibrations, JsonMapper.builder().build(),
         Clock.fixed(Instant.from(NOW), ZoneOffset.UTC), 45);
 
     @BeforeEach

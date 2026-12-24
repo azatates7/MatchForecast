@@ -68,6 +68,7 @@ import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.AiScore;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.GoalTypes;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.TeamStakes;
 import com.matchforecast.backendv2.models.common.forecast.MarketComparison;
 import com.matchforecast.backendv2.models.common.forecast.Prediction;
@@ -85,6 +86,7 @@ import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import com.matchforecast.backendv2.models.common.match.TeamNextMatch;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 import com.matchforecast.backendv2.models.common.message.ForecastRequestInfo;
+import com.matchforecast.backendv2.referees.GoalTypePages;
 import com.matchforecast.backendv2.referees.LineupPages;
 import com.matchforecast.backendv2.referees.RefereePages;
 import com.matchforecast.backendv2.referees.RefereeRecords;
@@ -142,6 +144,7 @@ public class ForecastService {
     private final RefereeRecords refereeRecords;
     private final RefereePages refereePages;
     private final LineupPages lineupPages;
+    private final GoalTypePages goalTypePages;
     private final OpenMeteoWeather weather;
     private final CityDistances distances;
     private final ForecastCalibrationStore calibrations;
@@ -166,6 +169,7 @@ public class ForecastService {
      * @param refereeRecords Hakemin bu sezonki maçları
      * @param refereePages TFF'nin hakem atamaları
      * @param lineupPages API-Football vermediyse TFF'nin resmi 11'leri
+     * @param goalTypePages Süper Lig ve 1. Lig takımlarının gol türleri (TFF)
      * @param weather Başlama saatindeki hava
      * @param distances Şehirler arası mesafe (deplasman takımının yolu)
      * @param calibrations Geçmiş isabete göre olasılık düzeltmesi
@@ -176,7 +180,7 @@ public class ForecastService {
     public ForecastService(MatchProvider matches, MatchDataProvider data, ForecastReader reader, ForecastPublisher publisher, AiCalls ai,
                            AiProperties aiProperties, ForecastProperties options, SquadValues squadValues, ForecastCache cache,
                            ForecastLock locks, AbsenceReports absenceReports, FeaturedOutcomes featured, Coaches coaches, RefereeRecords refereeRecords,
-                           RefereePages refereePages, LineupPages lineupPages,
+                           RefereePages refereePages, LineupPages lineupPages, GoalTypePages goalTypePages,
                            OpenMeteoWeather weather, CityDistances distances, ForecastCalibrationStore calibrations, JsonMapper json, Clock clock,
                            @Value("${matchforecast.forecast.pre-match-minutes:45}") int preMatchMinutes) {
         this.matches = matches;
@@ -195,6 +199,7 @@ public class ForecastService {
         this.refereeRecords = refereeRecords;
         this.refereePages = refereePages;
         this.lineupPages = lineupPages;
+        this.goalTypePages = goalTypePages;
         this.weather = weather;
         this.distances = distances;
         this.calibrations = calibrations;
@@ -533,8 +538,10 @@ public class ForecastService {
         // Karşılaştırma tablosu harmanlanmamış model değerleriyle (İY satırlarında model / piyasa / harman ayrı görünsün).
         MarketComparison market = MarketBlender.compare(modelProjection, odds, options.marketWeight());
         InsightInputs inputs = new InsightInputs(
-            side(match.homeTeam(), match.homeTeamId(), projection.lambdas().get(StatMetric.HomeGoals), homePlayers, lineups, homeRecent, homeNext, forms),
-            side(match.awayTeam(), match.awayTeamId(), projection.lambdas().get(StatMetric.AwayGoals), awayPlayers, lineups, awayRecent, awayNext, forms),
+            side(match.homeTeam(), match.homeTeamId(), projection.lambdas().get(StatMetric.HomeGoals), homePlayers, lineups, homeRecent, homeNext, forms,
+                absences),
+            side(match.awayTeam(), match.awayTeamId(), projection.lambdas().get(StatMetric.AwayGoals), awayPlayers, lineups, awayRecent, awayNext, forms,
+                absences),
             absences.players(), stakes, setting.derby(), baseline == null ? null : baseline.source(), lineups.size() >= 2);
         List<AiScore> aiScores = aiScores(ownScore, absences);
         MatchInsights insights = failOpen(() -> insights(match, inputs, aiScores), "insights", match.id());
@@ -573,19 +580,32 @@ public class ForecastService {
         return new MatchInsights(ScorerChances.top(in.home(), in.away(), in.absences()),
             PlayerImpacts.of(in.home(), in.away(), in.absences(), options.absenceWeight(), options.dixonColesRho()), aiScores,
             CupRotations.of(match, in.home(), in.away(), in.derby()), in.stakes(),
-            Stream.of(SetPieces.of(in.home(), match.kickoff(), stats), SetPieces.of(in.away(), match.kickoff(), stats)).filter(Objects::nonNull).toList(),
+            Stream.of(in.home(), in.away()).map(side -> SetPieces.of(side, match.kickoff(), stats, goalTypes(match, side))).filter(Objects::nonNull).toList(),
             ForecastRanges.of(in.home().goals(), in.away().goals(), options.dixonColesRho(), in.source(), in.officialLineups()));
     }
 
+    private GoalTypes goalTypes(MatchSummary match, InsightSide side) {
+        TeamRecentMatch last = RecentForms.lastLeagueMatch(side.recent(), match.kickoff());
+
+        return last == null ? null : failOpen(() -> goalTypePages.find(side.team(), last.leagueId()), "goal types", match.id());
+    }
+
     private static InsightSide side(String team, Integer teamId, double goals, List<PlayerSeasonStats> players, List<TeamLineup> lineups,
-                                    List<TeamRecentMatch> recent, List<TeamNextMatch> next, List<TeamForm> forms) {
+                                    List<TeamRecentMatch> recent, List<TeamNextMatch> next, List<TeamForm> forms, AbsenceReport absences) {
         TeamLineup lineup = lineups.stream().filter(l -> team.equals(l.team())).findFirst().orElse(null);
         Integer rested = null;
         if (ScorerChances.starters(lineup) != null && !players.isEmpty()) {
             rested = forms.stream().filter(f -> team.equals(f.team()) && f.restedRegulars() != null).findFirst().map(f -> f.restedRegulars().size()).orElse(0);
         }
 
-        return new InsightSide(team, teamId, goals, players, lineup, recent, next, rested);
+        List<String> probable = null;
+        TeamForm form = forms.stream().filter(f -> team.equals(f.team())).findFirst().orElse(null);
+        if (rested == null && form != null && absences.lineups() != null) {
+            probable = KeyPlayers.rested(form, absences.lineups().stream().filter(l -> team.equals(l.team())).findFirst().orElse(null), TeamLineup.PROBABLE,
+                absences.players().stream().filter(p -> team.equals(p.team())).toList());
+        }
+
+        return new InsightSide(team, teamId, goals, players, lineup, recent, next, rested, probable == null ? null : probable.size());
     }
 
     // Gemini'nin skoru asıl tahminin cevabından, diğer modellerinki basından (kaynağıyla).
@@ -726,7 +746,7 @@ public class ForecastService {
             }
 
             TeamLineup lineup = lineups.stream().filter(l -> l.team().equals(form.team())).findFirst().orElse(null);
-            List<String> rested = KeyPlayers.rested(enriched, lineup,
+            List<String> rested = KeyPlayers.rested(enriched, lineup, TeamLineup.OFFICIAL,
                 absences.players().stream().filter(player -> form.team().equals(player.team())).toList());
             result.add(rested == null ? enriched : enriched.withRestedRegulars(rested));
         }

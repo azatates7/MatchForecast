@@ -8,12 +8,13 @@ import java.util.function.IntFunction;
 import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.GoalTypes;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.SetPieceStrength;
 import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
 
 /**
- * Takımın duran top verisi: son 5 maçta kullandığı ve verdiği korner (xG ile aynı istatistik cevabından, ek istek yok) ve bu sezonki penaltı golleri; v1'deki SetPieces.
- * API-Football duran toptan atılan golü ayrı vermez. Yalnızca bilgidir, sayıya katılmaz (ölçüm docs/forecast-model.md'de).
+ * Takımın duran top verisi: son 5 maçta kullandığı ve verdiği korner (xG ile aynı istatistik cevabından, ek istek yok) bu sezonki penaltıları ve Türkiye'de lig gollerinin türü (GoalTypePages); v1'deki SetPieces.
+ * API-Football duran toptan ve kafayla atılan golü ayrı vermez; TFF kafa golünü yazar, korner ve serbest vuruş golünü yazmaz. Yalnızca bilgidir, sayıya katılmaz (ölçüm docs/forecast-model.md'de).
  */
 public final class SetPieces {
 
@@ -30,9 +31,10 @@ public final class SetPieces {
      * @param side Takım
      * @param before Bu andan önce oynanmış maçlar sayılır
      * @param load Maç numarasından iki takımın istatistiğini getirir (alınamazsa null)
+     * @param goals Lig gollerinin türü; bilinmiyorsa null
      * @return Satır; ne korner ne oyuncu verisi varsa null
      */
-    public static SetPieceStrength of(InsightSide side, OffsetDateTime before, IntFunction<MatchXg> load) {
+    public static SetPieceStrength of(InsightSide side, OffsetDateTime before, IntFunction<MatchXg> load, GoalTypes goals) {
         List<TeamRecentMatch> window = side.recent().stream()
             .filter(m -> m.fixtureId() > 0 && m.kickoff().isBefore(before))
             .sorted(Comparator.comparing(TeamRecentMatch::kickoff).reversed())
@@ -55,13 +57,14 @@ public final class SetPieces {
         }
 
         int penalties = side.players().stream().mapToInt(PlayerSeasonStats::penaltiesScored).sum();
+        int missed = side.players().stream().mapToInt(PlayerSeasonStats::penaltiesMissed).sum();
         if (count < MIN_MATCHES) {
-            return side.players().isEmpty() ? null : new SetPieceStrength(side.team(), null, null, 0, penalties, null);
+            return side.players().isEmpty() ? null : new SetPieceStrength(side.team(), null, null, 0, penalties, null, missed, goals);
         }
 
         double average = PoissonMath.round(own / (double) count, 1);
 
         return new SetPieceStrength(side.team(), average, PoissonMath.round(other / (double) count, 1), count, penalties,
-            average >= HIGH_CORNERS ? MatchInsights.HIGH : average < LOW_CORNERS ? MatchInsights.LOW : MatchInsights.MEDIUM);
+            average >= HIGH_CORNERS ? MatchInsights.HIGH : average < LOW_CORNERS ? MatchInsights.LOW : MatchInsights.MEDIUM, missed, goals);
     }
 }

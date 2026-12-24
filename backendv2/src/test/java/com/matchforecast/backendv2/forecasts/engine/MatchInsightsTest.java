@@ -11,6 +11,7 @@ import com.matchforecast.backendv2.matches.MatchDetails.MatchXg;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.CupRotation;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.ForecastRange;
+import com.matchforecast.backendv2.models.common.forecast.MatchInsights.GoalTypes;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.OutcomePercents;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.PlayerImpact;
 import com.matchforecast.backendv2.models.common.forecast.MatchInsights.ScorerChance;
@@ -37,12 +38,12 @@ class MatchInsightsTest {
     }
 
     private static PlayerSeasonStats player(int id, int goals, int assists, int penalties) {
-        return new PlayerSeasonStats(id, "Oyuncu " + id, 30, 30, 2700, goals, assists, null, 0, 0, 0, penalties);
+        return new PlayerSeasonStats(id, "Oyuncu " + id, 30, 30, 2700, goals, assists, null, 0, 0, 0, penalties, penalties == 0 ? 0 : 1);
     }
 
     private static InsightSide side(String team, int id, double goals, List<TeamRecentMatch> recent, List<TeamNextMatch> next, Integer rested,
                                     PlayerSeasonStats... players) {
-        return new InsightSide(team, id, goals, List.of(players), null, recent, next, rested);
+        return new InsightSide(team, id, goals, List.of(players), null, recent, next, rested, null);
     }
 
     private static TeamAbsence absence(String team, int id, String status) {
@@ -109,12 +110,27 @@ class MatchInsightsTest {
         assertThat(CupRotations.of(match("Süper Lig", 203, "Regular Season - 34"), home, away, false)).isEmpty();
     }
 
+    // Muhtemel 11'de as oyuncu eksikse seviye yükselir; ligi listede olmayan rakip alt ligden sayılır.
+    @Test
+    void probableLineupAndUnknownLeagueRaiseTheRotation() {
+        MatchSummary cup = match("Türkiye Kupası", 206, "4th Round");
+        InsightSide home = new InsightSide("Ev", 1, 2, List.of(), null, List.of(recent(5, 203, 0)), List.of(), null, 2);
+        InsightSide away = side("Dep", 2, 1, List.of(recent(5, 9999, 0)), List.of(), null);
+
+        assertThat(CupRotations.of(cup, home, away, false)).containsExactly(
+            new CupRotation("Ev", "Medium", List.of(CupRotations.PROBABLE_LINEUP, CupRotations.LOWER_LEAGUE_OPPONENT, CupRotations.EARLY_ROUND), 2),
+            new CupRotation("Dep", "Low", List.of(CupRotations.EARLY_ROUND), null));
+        InsightSide many = new InsightSide("Ev", 1, 2, List.of(), null, List.of(), List.of(), null, 4);
+        assertThat(CupRotations.of(cup, many, away, true).get(0).level()).isEqualTo("High");
+    }
+
     @Test
     void averagesCorners() {
         InsightSide side = side("Ev", 1, 2, List.of(recent(3, 203, 31), recent(9, 203, 32), recent(15, 203, 33)), List.of(), null, player(10, 8, 0, 3));
+        GoalTypes goals = new GoalTypes(15, 20, 5, 3);
 
-        assertThat(SetPieces.of(side, KICKOFF, id -> id == 32 ? new MatchXg(7, null, 1, null, 2, 9) : new MatchXg(1, null, 7, null, 6, 4)))
-            .isEqualTo(new SetPieceStrength("Ev", 7.0, 3.3, 3, 3, "High"));
-        assertThat(SetPieces.of(side, KICKOFF, id -> null)).isEqualTo(new SetPieceStrength("Ev", null, null, 0, 3, null));
+        assertThat(SetPieces.of(side, KICKOFF, id -> id == 32 ? new MatchXg(7, null, 1, null, 2, 9) : new MatchXg(1, null, 7, null, 6, 4), goals))
+            .isEqualTo(new SetPieceStrength("Ev", 7.0, 3.3, 3, 3, "High", 1, goals));
+        assertThat(SetPieces.of(side, KICKOFF, id -> null, null)).isEqualTo(new SetPieceStrength("Ev", null, null, 0, 3, null, 1, null));
     }
 }

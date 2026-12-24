@@ -74,10 +74,11 @@ class KeyPlayersTest {
         TeamLineup lineup = lineup(TeamLineup.OFFICIAL, IntStream.of(1, 2, 9, 10, 21, 22, 23, 24, 25, 26, 27));
         TeamAbsence injured = new TeamAbsence("Sunderland", "Oyuncu 5", TeamAbsence.INJURED, null, 5, null, null, null);
 
-        assertThat(KeyPlayers.rested(form, lineup, List.of(injured))).containsExactly("Oyuncu 3", "Oyuncu 4", "Oyuncu 6", "Oyuncu 7", "Oyuncu 8");
-        assertThat(KeyPlayers.rested(form, lineup(TeamLineup.PROBABLE, IntStream.rangeClosed(1, 11)), List.of())).isNull();
-        assertThat(KeyPlayers.rested(EMPTY, lineup, List.of())).isNull();
-        assertThat(KeyPlayers.rested(form, lineup(TeamLineup.OFFICIAL, IntStream.rangeClosed(1, 11)), List.of())).isEmpty();
+        assertThat(KeyPlayers.rested(form, lineup, TeamLineup.OFFICIAL, List.of(injured))).containsExactly("Oyuncu 3", "Oyuncu 4", "Oyuncu 6", "Oyuncu 7", "Oyuncu 8");
+        assertThat(KeyPlayers.rested(form, lineup(TeamLineup.PROBABLE, IntStream.rangeClosed(1, 11)), TeamLineup.OFFICIAL, List.of())).isNull();
+        assertThat(KeyPlayers.rested(form, lineup(TeamLineup.PROBABLE, IntStream.rangeClosed(1, 11)), TeamLineup.PROBABLE, List.of())).isEmpty();
+        assertThat(KeyPlayers.rested(EMPTY, lineup, TeamLineup.OFFICIAL, List.of())).isNull();
+        assertThat(KeyPlayers.rested(form, lineup(TeamLineup.OFFICIAL, IntStream.rangeClosed(1, 11)), TeamLineup.OFFICIAL, List.of())).isEmpty();
     }
 
     private static TeamLineup lineup(String kind, IntStream ids) {

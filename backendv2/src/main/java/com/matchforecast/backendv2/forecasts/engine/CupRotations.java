@@ -19,6 +19,7 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
  * Ulusal kupa maçında takımın yedek kadroyla çıkma ihtimali (düşük / orta / yüksek); v1'deki CupRotations.
  * - Resmi 11 açıklandıysa ondan: dinlendirilen düzenli oyuncu sayısı.
  * - Açıklanmadıysa nedenlerin puanından: rakip alt ligden (2), birkaç gün sonra maç var (1), o maç Avrupa kupası (1), son iki haftada çok maç (1), erken tur (1); derbi 2 puan düşürür.
+ * - Muhtemel 11'de düzenli oyuncu eksikse (sakat ve cezalılar hariç) seviye en az orta, 4 ve üzerinde yüksek olur. Muhtemel 11 seviyeyi düşürmez: çoğu zaman son maçın 11'idir.
  * Yalnızca bilgidir, sayıya katılmaz (ölçüm v1'de ve docs/forecast-model.md'de).
  */
 public final class CupRotations {
@@ -29,6 +30,7 @@ public final class CupRotations {
     public static final String BUSY = "Busy";
     public static final String EARLY_ROUND = "EarlyRound";
     public static final String OFFICIAL_LINEUP = "OfficialLineup";
+    public static final String PROBABLE_LINEUP = "ProbableLineup";
 
     private static final double LEAGUE_GAP = 100;
     private static final int MANY_RESTED = 4;
@@ -66,9 +68,7 @@ public final class CupRotations {
 
         List<String> reasons = new ArrayList<>();
         int score = derby ? -2 : 0;
-        Double own = strength(side, match);
-        Double other = strength(opponent, match);
-        if (own != null && other != null && own - other >= LEAGUE_GAP) {
+        if (isLowerLeague(side, opponent, match)) {
             reasons.add(LOWER_LEAGUE_OPPONENT);
             score += 2;
         }
@@ -96,7 +96,27 @@ public final class CupRotations {
             score++;
         }
 
-        return new CupRotation(side.team(), score >= 4 ? MatchInsights.HIGH : score >= 2 ? MatchInsights.MEDIUM : MatchInsights.LOW, reasons, null);
+        int missing = side.probableRested() == null ? 0 : side.probableRested();
+        if (missing > 0) {
+            reasons.add(0, PROBABLE_LINEUP);
+        }
+
+        return new CupRotation(side.team(), score >= 4 || missing >= MANY_RESTED ? MatchInsights.HIGH
+            : score >= 2 || missing > 0 ? MatchInsights.MEDIUM : MatchInsights.LOW, reasons, missing > 0 ? missing : null);
+    }
+
+    // Rakibin ligi listede yoksa (bölgesel lig): üst lig takımının ulusal kupadaki rakibi son maçlarında o ligde oynamadıysa alt ligdendir.
+    private static boolean isLowerLeague(InsightSide side, InsightSide opponent, MatchSummary match) {
+        Double own = strength(side, match);
+        Double other = strength(opponent, match);
+        if (own != null && other != null) {
+            return own - other >= LEAGUE_GAP;
+        }
+
+        TeamRecentMatch last = RecentForms.lastLeagueMatch(side.recent(), match.kickoff());
+
+        return last != null && LeagueStrength.isTop(last.leagueId()) && !opponent.recent().isEmpty()
+            && opponent.recent().stream().noneMatch(m -> last.leagueId().equals(m.leagueId()));
     }
 
     private static Double strength(InsightSide side, MatchSummary match) {

@@ -61,6 +61,20 @@ describe('insights', () => {
     expect(facts[1].rows[0].detail).toBe('Korner verisi yok · bu sezon 1 penaltı golü');
   });
 
+  it('muhtemel 11, penaltı ve gol türleri', () => {
+    const facts = insightFacts(forecast({
+      rotation: [{ team: 'Galatasaray', level: 'Medium', reasons: ['ProbableLineup', 'EarlyRound'], rested: 2 }],
+      setPieces: [
+        { team: 'Galatasaray', cornersFor: 6.8, cornersAgainst: 3.6, matches: 5, penaltyGoals: 4, level: 'High', penaltiesMissed: 1, goalTypes: { matches: 17, foot: 22, header: 6, penalty: 4 } },
+        { team: 'Göztepe', cornersFor: null, cornersAgainst: null, matches: 0, penaltyGoals: 0, level: null, penaltiesMissed: 0, goalTypes: null },
+      ],
+    }), t, 'tr-TR');
+
+    expect(facts[0].rows[0].detail).toBe('Muhtemel 11\'de 2 as oyuncu yok, kupada erken tur');
+    expect(facts[1].rows[0].detail).toContain('bu sezon 5 penaltı kullandı, 4 gol · ligde 17 maçta 32 gol attı: 6 kafayla, 22 ayakla, 4 penaltıdan');
+    expect(facts[1].rows[1].detail).toBe('Korner verisi yok · bu sezon penaltı kullanmadı');
+  });
+
   it('belirsizlik aralığı nedenleriyle', () => {
     const view = rangeView(forecast({ range: { low: { home: 55, draw: 18, away: 11 }, high: { home: 71, draw: 25, away: 22 }, level: 'Medium', reasons: ['NoOfficialLineup'] } }), t);
 

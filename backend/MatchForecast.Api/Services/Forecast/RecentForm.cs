@@ -123,18 +123,20 @@ public static class RecentForm
     /// </summary>
     /// <remarks>
     /// Düzenli oyuncu: takımın maçlarının en az yarısında ve en az 3 maçta ilk 11'de başlayan, en çok başlayan 11 oyuncu (KeyPlayers).
-    /// Eşleştirme oyuncu numarasıyla; resmi 11'de numarası bilinen oyuncu 9'dan azsa ya da düzenli oyuncu 6'dan azsa ölçülmez.
+    /// Eşleştirme oyuncu numarasıyla; 11'de numarası bilinen oyuncu 9'dan azsa ya da düzenli oyuncu 6'dan azsa ölçülmez.
     /// </remarks>
     /// <param name="form">Takımın form satırı (KeyPlayers).</param>
-    /// <param name="lineup">Takımın bu maçtaki ilk 11'i; yalnızca resmi 11 kullanılır.</param>
+    /// <param name="lineup">Takımın bu maçtaki ilk 11'i.</param>
     /// <param name="absences">Takımın eksik oyuncuları (sakat, cezalı, kadroda yok).</param>
+    /// <param name="kind">Yalnızca bu türdeki 11 kullanılır (TeamLineup sabitleri).</param>
     /// <returns>Dinlendirilen oyuncuların adları (en çok başlayan önce); ölçülemiyorsa null, rotasyon yoksa boş liste.</returns>
-    public static IReadOnlyList<string>? RestedRegulars(TeamForm? form, TeamLineup? lineup, IEnumerable<TeamAbsence> absences)
+    public static IReadOnlyList<string>? RestedRegulars(TeamForm? form, TeamLineup? lineup, IEnumerable<TeamAbsence> absences,
+        string kind = TeamLineup.Official)
     {
-        if (form?.KeyPlayers is not { Count: > 0 } players || lineup is not { Kind: TeamLineup.Official } official)
+        if (form?.KeyPlayers is not { Count: > 0 } players || lineup is null || lineup.Kind != kind)
             return null;
 
-        var inXi = official.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet();
+        var inXi = lineup.Players.Select(p => p.PlayerId).OfType<int>().ToHashSet();
         if (inXi.Count < 9)
             return null;
 

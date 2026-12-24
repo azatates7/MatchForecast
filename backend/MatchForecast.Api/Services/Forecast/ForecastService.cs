@@ -52,7 +52,8 @@ public sealed class ForecastService(
     BroadcastPages? broadcastPages = null,
     CoachPages? coachPages = null,
     RefereePages? refereePages = null,
-    LineupPages? lineupPages = null)
+    LineupPages? lineupPages = null,
+    GoalTypePages? goalTypePages = null)
 {
     // Saat tek yerden (DI: TimeProvider.System); testlerde doğrudan oluşturulursa sistem saati.
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -719,7 +720,12 @@ public sealed class ForecastService(
                 ? absences.Form?.FirstOrDefault(f => f.Team == team)?.RestedRegulars?.Count ?? 0
                 : null;
 
-            return new InsightSide(team, teamId, projection.Lambdas[goals], squad, lineup, played, upcoming, rested);
+            var probable = rested is null
+                ? RecentForm.RestedRegulars(absences.Form?.FirstOrDefault(f => f.Team == team), absences.Lineups?.FirstOrDefault(l => l.Team == team),
+                    absences.Players.Where(p => p.Team == team), TeamLineup.Probable)?.Count
+                : null;
+
+            return new InsightSide(team, teamId, projection.Lambdas[goals], squad, lineup, played, upcoming, rested, probable);
         }
 
         return await FailOpenAsync(async () =>
@@ -728,7 +734,14 @@ public sealed class ForecastService(
             var away = Side(match.AwayTeam, match.AwayTeamId, StatMetric.AwayGoals, players.Away, recent.Away, next.Away);
             // Son maçların istatistiği xG için alındı; önbellekten okunur.
             Task<MatchXg?> Stats(int id) => FailOpenAsync(() => odds.GetMatchXgAsync(id, cancellationToken), "set pieces", match.Id);
-            var setPieces = new[] { await SetPieces.OfAsync(home, match.Kickoff, Stats), await SetPieces.OfAsync(away, match.Kickoff, Stats) };
+            Task<GoalTypes?> Goals(InsightSide side) => goalTypePages is null
+                ? Task.FromResult<GoalTypes?>(null)
+                : goalTypePages.FindAsync(side.Team, RecentForm.LastLeagueMatch(side.Recent, match.Kickoff)?.LeagueId, cancellationToken);
+            var setPieces = new[]
+            {
+                await SetPieces.OfAsync(home, match.Kickoff, Stats, await Goals(home)),
+                await SetPieces.OfAsync(away, match.Kickoff, Stats, await Goals(away))
+            };
             var own = aiOptions.Value.CurrentModel().Provider;
             // Skor asıl tahminin cevabından; Groq ve Ollama kartta gösterilmez.
             List<AiScore> scores = own is AiScore.Gemini or AiScore.Claude && ownScore is { Home: int homeScore and >= 0 and <= MaxAiGoals, Away: int awayScore and >= 0 and <= MaxAiGoals }

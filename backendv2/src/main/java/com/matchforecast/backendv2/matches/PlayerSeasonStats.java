@@ -21,16 +21,17 @@ import com.matchforecast.backendv2.matches.MatchDataParsers.NamedRef;
  * @param interceptions Top kesme
  * @param dribbles Başarılı çalım
  * @param penaltiesScored Penaltıdan attığı gol; takımın penaltıcısı bundan bulunur
+ * @param penaltiesMissed Kaçırdığı penaltı
  */
 public record PlayerSeasonStats(int playerId, String name, int appearances, int starts, int minutes, int goals, int assists, Double rating,
-                                int tackles, int interceptions, int dribbles, int penaltiesScored) {
+                                int tackles, int interceptions, int dribbles, int penaltiesScored, int penaltiesMissed) {
 
     /**
      * Penaltı golü olmayan oyuncu.
      */
     public PlayerSeasonStats(int playerId, String name, int appearances, int starts, int minutes, int goals, int assists, Double rating, int tackles,
                              int interceptions, int dribbles) {
-        this(playerId, name, appearances, starts, minutes, goals, assists, rating, tackles, interceptions, dribbles, 0);
+        this(playerId, name, appearances, starts, minutes, goals, assists, rating, tackles, interceptions, dribbles, 0, 0);
     }
 
     // ---------- players?team=&season= cevabı ----------
@@ -49,9 +50,10 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
 
     /**
      * @param scored Penaltıdan attığı gol
+     * @param missed Kaçırdığı penaltı
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Penalty(Integer scored) {
+    public record Penalty(Integer scored, Integer missed) {
     }
 
     /**
@@ -117,6 +119,7 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
         int interceptions = 0;
         int dribbles = 0;
         int penalties = 0;
+        int missedPenalties = 0;
         double ratingSum = 0;
         int rated = 0;
         for (Entry entry : entries) {
@@ -152,6 +155,7 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
 
             if (entry.penalty() != null) {
                 penalties += number(entry.penalty().scored());
+                missedPenalties += number(entry.penalty().missed());
             }
         }
 
@@ -163,7 +167,7 @@ public record PlayerSeasonStats(int playerId, String name, int appearances, int 
         Double average = rated == 0 ? null : Double.valueOf(Math.rint(ratingSum / rated * 100) / 100);
 
         return new PlayerSeasonStats(playerId, name, appearances, starts, minutes, goals, assists, average, tackles, interceptions, dribbles,
-            penalties);
+            penalties, missedPenalties);
     }
 
     private static int number(Integer value) {

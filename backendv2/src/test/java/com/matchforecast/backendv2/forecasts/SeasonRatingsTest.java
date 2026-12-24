@@ -248,7 +248,7 @@ class SeasonRatingsTest {
     void notesHoldOnlyKnownEffects() {
         List<TeamRecentMatch> busy = IntStream.rangeClosed(1, 4)
             .mapToObj(i -> new TeamRecentMatch(KICKOFF.minusDays(3L * i), "Lig", "W", 0, null, null, null, null, null, null)).toList();
-        List<PlayerSeasonStats> players = List.of(new PlayerSeasonStats(7, "Penaltıcı", 15, 15, 1300, 9, 3, 7.5, 0, 0, 0, 4));
+        List<PlayerSeasonStats> players = List.of(new PlayerSeasonStats(7, "Penaltıcı", 15, 15, 1300, 9, 3, 7.5, 0, 0, 0, 4, 0));
         MatchNotes.Side home = new MatchNotes.Side("Ev", busy, players, new CoachRecord("Yeni Hoca", LocalDate.of(2026, 12, 8), List.of()));
         MatchNotes.Side away = new MatchNotes.Side("Dep", List.of(), List.of(), new CoachRecord("Eski Hoca", LocalDate.of(2024, 7, 1), List.of()));
 

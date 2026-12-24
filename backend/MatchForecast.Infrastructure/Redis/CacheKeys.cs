@@ -41,7 +41,7 @@ public static class CacheKeys
     public static string PlayerRatings(int fixtureId) => $"player-ratings:v4:{fixtureId}";
     public static string PlayerNames(int teamId, int season) => $"player-names:v1:{teamId}:{season}";
     // v3: penaltı golleri (PenaltiesScored).
-    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v3:{teamId}:{season}";
+    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v4:{teamId}:{season}";
     // v2: satırlara iç saha / deplasman bölümü (Home / Away) eklendi.
     public static string Standings(int leagueId, int season) => $"standings:v2:{leagueId}:{season}";
     // Ligin bu sezon bitmiş maçları (hakem istatistiği) ve bitmiş maçın kart / penaltı sayıları.
@@ -90,6 +90,10 @@ public static class CacheKeys
 
     // Maçın TFF sayfasında kadroya yakında bakıldığı işareti (LineupPages).
     public static string LineupPageChecked(int fixtureId) => $"lineup-page:checked:{fixtureId}";
+
+    // TFF: ligin oynanmış maçları ve maçın gol türleri (GoalTypePages); V2 ile ortak.
+    public static string GoalTypeMatches(int pageId) => $"goal-types:matches:v1:{pageId}";
+    public static string GoalTypesOfMatch(int matchPageId) => $"goal-types:match:v1:{matchPageId}";
 
     // ---- Durum: kilitler, işler, kota, DLQ (sürümlenmez) ----
 

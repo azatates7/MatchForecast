@@ -95,7 +95,19 @@ public sealed record TeamStakes(string Team, string Kind, string Level, int Rank
 /// <param name="Matches">Korner ortalamasının dayandığı maç sayısı.</param>
 /// <param name="PenaltyGoals">Bu sezon penaltıdan attığı gol.</param>
 /// <param name="Level">InsightLevels, korner ortalamasına göre; korner bilinmiyorsa null.</param>
-public sealed record SetPieceStrength(string Team, double? CornersFor, double? CornersAgainst, int Matches, int PenaltyGoals, string? Level);
+/// <param name="PenaltiesMissed">Bu sezon kaçırdığı penaltı; eski kayıtta null.</param>
+/// <param name="GoalTypes">Lig gollerinin türü; yalnızca Süper Lig ve 1. Lig takımlarında, bilinmiyorsa null.</param>
+public sealed record SetPieceStrength(string Team, double? CornersFor, double? CornersAgainst, int Matches, int PenaltyGoals, string? Level,
+    int? PenaltiesMissed = null, GoalTypes? GoalTypes = null);
+
+/// <summary>
+/// Takımın bu sezon ligde attığı gollerin türü (TFF maç sayfaları); rakibin kendi kalesine attıkları sayılmaz.
+/// </summary>
+/// <param name="Matches">Sayfası okunan lig maçı.</param>
+/// <param name="Foot">Ayakla (penaltı hariç).</param>
+/// <param name="Header">Kafayla.</param>
+/// <param name="Penalty">Penaltıdan.</param>
+public sealed record GoalTypes(int Matches, int Foot, int Header, int Penalty);
 
 /// <summary>
 /// Olasılıkların belirsizlik aralığı (yaklaşık %80).

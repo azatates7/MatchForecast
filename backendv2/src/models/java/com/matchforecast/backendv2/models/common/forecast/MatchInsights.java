@@ -116,8 +116,22 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
      * @param matches Korner ortalamasının dayandığı maç sayısı
      * @param penaltyGoals Bu sezon penaltıdan attığı gol
      * @param level Düzey, korner ortalamasına göre; korner bilinmiyorsa null
+     * @param penaltiesMissed Bu sezon kaçırdığı penaltı; eski kayıtta null
+     * @param goalTypes Lig gollerinin türü; yalnızca Süper Lig ve 1. Lig takımlarında, bilinmiyorsa null
      */
-    public record SetPieceStrength(String team, Double cornersFor, Double cornersAgainst, int matches, int penaltyGoals, String level) {
+    public record SetPieceStrength(String team, Double cornersFor, Double cornersAgainst, int matches, int penaltyGoals, String level,
+                                   Integer penaltiesMissed, GoalTypes goalTypes) {
+    }
+
+    /**
+     * Takımın bu sezon ligde attığı gollerin türü (TFF maç sayfaları); rakibin kendi kalesine attıkları sayılmaz.
+     *
+     * @param matches Sayfası okunan lig maçı
+     * @param foot Ayakla (penaltı hariç)
+     * @param header Kafayla
+     * @param penalty Penaltıdan
+     */
+    public record GoalTypes(int matches, int foot, int header, int penalty) {
     }
 
     /**

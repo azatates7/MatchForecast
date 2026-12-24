@@ -187,11 +187,11 @@ export interface MatchInsights {
   rotation: { team: string; level: InsightLevel; reasons: RotationReason[]; rested?: number | null }[]
   /** Maçın takımlar için önemi; yalnızca lig maçında */
   stakes: { team: string; kind: StakesKind; level: InsightLevel; rank: number; matchesLeft: number }[]
-  setPieces: { team: string; cornersFor: number | null; cornersAgainst: number | null; matches: number; penaltyGoals: number; level: InsightLevel | null }[]
+  setPieces: { team: string; cornersFor: number | null; cornersAgainst: number | null; matches: number; penaltyGoals: number; level: InsightLevel | null; penaltiesMissed?: number | null; goalTypes?: { matches: number; foot: number; header: number; penalty: number } | null }[]
   range: { low: OutcomePercents; high: OutcomePercents; level: InsightLevel; reasons: RangeReason[] } | null
 }
 
-export type RotationReason = 'LowerLeagueOpponent' | 'NextMatchSoon' | 'EuropeanNext' | 'Busy' | 'EarlyRound' | 'OfficialLineup'
+export type RotationReason = 'LowerLeagueOpponent' | 'NextMatchSoon' | 'EuropeanNext' | 'Busy' | 'EarlyRound' | 'OfficialLineup' | 'ProbableLineup'
 export type StakesKind = 'Title' | 'TopPlaces' | 'Relegation' | 'Nothing' | 'Champion' | 'Relegated' | 'MidTable' | 'Early'
 export type RangeReason = 'NoOfficialLineup' | 'CupEstimate' | 'NoSeasonData'
 

@@ -311,6 +311,8 @@ public static class DependencyInjection
         services.AddSingleton<RefereePages>();
         // Aynı maçların resmi 11'i (API-Football vermediyse TFF'nin maç sayfasından).
         services.AddSingleton<LineupPages>();
+        // Süper Lig ve 1. Lig takımlarının gol türleri (kafa, ayak, penaltı).
+        services.AddSingleton<GoalTypePages>();
         services.AddScoped<ForecastService>();
         services.AddSingleton<ForecastCalibrationStore>();
         services.AddScoped<JobRunStore>();

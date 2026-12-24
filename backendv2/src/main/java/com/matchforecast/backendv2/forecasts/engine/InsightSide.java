@@ -19,9 +19,10 @@ import com.matchforecast.backendv2.models.common.match.TeamRecentMatch;
  * @param recent Oynanmış son maçları
  * @param next Sonraki maçları
  * @param restedRegulars Resmi 11'de dinlendirilen düzenli oyuncu sayısı; bilinmiyorsa null
+ * @param probableRested Resmi 11 açıklanmadıysa muhtemel 11'de olmayan düzenli oyuncu sayısı; bilinmiyorsa null
  */
 public record InsightSide(String team, Integer teamId, double goals, List<PlayerSeasonStats> players, TeamLineup lineup,
-                          List<TeamRecentMatch> recent, List<TeamNextMatch> next, Integer restedRegulars) {
+                          List<TeamRecentMatch> recent, List<TeamNextMatch> next, Integer restedRegulars, Integer probableRested) {
 
     /**
      * Oyuncunun eksik listesindeki durumu.

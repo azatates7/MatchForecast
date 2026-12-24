@@ -355,8 +355,11 @@ takımın rakibinin gol beklentisidir. Diğerleri yalnızca gösterilir.
 | Oynarsa / oynamazsa (`PlayerImpacts`) | Her takımdan bir oyuncu (önce şüpheliler, sonra payı en yüksek olan); yokluğunda takımın gol beklentisi payı × `Forecast:AbsenceWeight` düşer | Katsayı kesin eksiklerle aynı | Yalnızca kesin eksikler |
 | Maçın önemi (`SeasonStakes`) | Puan durumundan: şampiyonluk, üst sıralar, düşme hattı, iddiasız, garantiledi, düştü | Beş lig, 2019-2025, son 6 hafta: şampiyonluğu garantileyen takım beklenenin 1,77 ± 0,18 katı gol yedi (69 maç). Düşme hattı 0,88, iddiasız 1,04: önceki haftalardan belirgin ayrılmıyor | Yalnızca garantileyen takımda: rakibin beklentisi × 1,3 |
 | Kupada yedek kadro (`CupRotations`) | Rakibin ligi, sonraki maç, yoğunluk, tur, derbi; resmi 11 varsa dinlendirilen as sayısı | Alt lig rakibi ve 4 gün içinde maç: 1,49 ± 0,17 kat gol yedi (71 maç), dinlenmiş takımlar 1,02 ± 0,16 | Hayır |
-| Duran top (`SetPieces`) | Son 5 maçın korner ortalaması, sezonun penaltı golleri | Korner gücü 2025'te kazanç sağlamadı, 2026'da küçük kazanç; tutarsız | Hayır |
+| Duran top (`SetPieces`) | Son 5 maçın korner ortalaması, sezonun penaltıları (kullanılan / gol); Süper Lig ve 1. Lig'de gol türleri (`GoalTypePages`, TFF) | Korner gücü 2025'te kazanç sağlamadı, 2026'da küçük kazanç; tutarsız | Hayır |
 | Belirsizlik aralığı (`ForecastRanges`) | Gol beklentileri hata payı kadar kaydırılır (yaklaşık %80 aralık) | Temel hata takım başına yaklaşık %8. Eksik bilgi için eklenen paylar ölçülmedi, temkinli seçildi | Hayır |
+
+Gol türleri (`GoalTypePages`): TFF'nin maç sayfası her golü ayak, kafa, penaltı ya da kendi kalesine diye işaretler. Korner ya da serbest vuruştan geldiğini yazmaz; API-Football da vermez. Fikstür 6 saatte bir, oynanmış maç bir kez okunur.
+Yedek kadro (`CupRotations`): resmi 11 yoksa muhtemel 11'de olmayan düzenli oyuncular da sayılır (en az orta, 4 ve üzeri yüksek). Muhtemel 11 seviyeyi düşürmez.
 
 Yapay zekaların skoru: Gemini'nin skoru asıl tahmin cevabındaki `score` alanıdır. Diğer modellere sorulmaz; ChatGPT, Claude ve Grok'un skoru haberlerden alınır (`PublishedScores`).
 Kartta sitenin skoru (`Outcomes.LikelyScores` ilk sırası) da yer alır. Skorlar olasılıkları değiştirmez.
