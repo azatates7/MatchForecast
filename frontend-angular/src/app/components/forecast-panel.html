@@ -352,14 +352,14 @@
       <!-- Tahminler ayrıntılardan önce: olasılıklar ve en olası tahminler. -->
       <section class="outcomes" data-section="outcomes">
         <h3 class="section-title">{{ i18n.t('nav.outcomes') }}</h3>
-        <!-- Zaman sırasıyla: önce ilk yarı, sonra maç sonucu. Kart: 1 / X / 2 kutuları, sağ üstte en olası skor, altta diğer olası skorlar. -->
+        <!-- Zaman sırasıyla: önce ilk yarı, sonra maç sonucu. Kart: 1 / X / 2 kutuları, sağ üstte öne çıkan kartla aynı skor (en olası sonuçla uyumlu), altta diğer olası skorlar. -->
         <div class="result-cards">
           @for (c of resultCards(f); track c.title) {
             <div class="result-card">
               <div class="result-card-head">
                 <h4>{{ c.title }}</h4>
-                @if (c.scores[0]; as s) {
-                  <span [title]="i18n.t('outcome.likelyHint')">{{ i18n.t('summary.likely', { score: s.home + '-' + s.away }) }} · {{ i18n.pct(s.percent) }}</span>
+                @if (c.scores.main; as s) {
+                  <span [title]="i18n.t('outcome.likelyHint')">{{ i18n.t(c.scores.top ? 'summary.likely' : 'summary.likelyScore', { score: s.home + '-' + s.away }) }} · {{ i18n.pct(s.percent) }}</span>
                 }
               </div>
               <dl class="result-boxes">
@@ -367,13 +367,16 @@
                   <div [class.is-fav]="c.favourite === b.key"><dt [title]="b.name">{{ b.name }}</dt><dd>{{ i18n.pct(b.value) }}</dd></div>
                 }
               </dl>
-              @if (c.scores.length > 1) {
+              @if (c.scores.rest.length > 0) {
                 <p class="result-scores" [title]="i18n.t('outcome.likelyHint')">
                   {{ i18n.t('outcome.otherScores') }}:
-                  @for (s of c.scores.slice(1); track s.home + '-' + s.away) {
+                  @for (s of c.scores.rest; track s.home + '-' + s.away) {
                     <span class="likely-score"><strong>{{ s.home }}-{{ s.away }}</strong>{{ i18n.pct(s.percent) }}</span>
                   }
                 </p>
+              }
+              @if (c.scores.note) {
+                <p class="result-note">{{ c.scores.note }}</p>
               }
             </div>
           }
@@ -407,6 +410,8 @@
           }
         </div>
       </section>
+
+      <app-bet365-card [matchId]="f.match.id" />
 
       <!-- En olası tahminler: kapalıyken tek satır, açılınca gol ve diğerleri olarak gruplanmış kartlar (core/home pickGroups); piyasa verisi varsa her kartın altında piyasa satırı. React: Picks. -->
       <details class="picks" data-section="picks">
@@ -925,9 +930,7 @@
         </section>
       }
 
-      @if (showBet365()) {
-        <app-bet365-card [matchId]="f.match.id" />
-      }
+      <app-insight-range [forecast]="f" />
 
       <footer class="forecast-foot">
         <span>{{ i18n.t(absenceFootnote(f.absences)) }}</span>

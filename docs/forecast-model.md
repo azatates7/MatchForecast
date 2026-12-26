@@ -63,7 +63,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tablo harmanlanmamış modeli gösterir; sonuç `result_json`'a kaydedilir.
    Maç sonu tahminine piyasa `Forecast:ResultMarketWeight` (0,2) ağırlıkla katılır (`MarketBlender.BlendGoals`): oranları en iyi
    açıklayan gol beklentisi bulunur ve modelinkiyle karıştırılır; 1/X/2, alt / üst, KG ve muhtemel skorlar aynı beklentiden çıkar.
-   Oran 1 saat önbellekte tutulur. Bet365'in kendi oranları aynı kayıtta ayrı durur ve yalnızca Admin'e `GET /api/matches/{id}/bet365`
+   Oran 1 saat önbellekte tutulur. Bet365'in kendi oranları aynı kayıtta ayrı durur ve herkese `GET /api/matches/{id}/bet365`
    ile verilir; tahmin yanıtına girmez.
 
 **Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `head-to-head:v1:{ev}:{deplasman}` (24 saat), `forecast:v6:{id}`, `odds:v1:{id}`,
@@ -241,7 +241,8 @@ kopya => tahmindeki kopya. Tek maç önbelleği (`fixture:{id}`) canlıda ve ba�
 başlama saatine kadar, bitmişte normal süredir (önceden maç öncesi kopya başladıktan sonra da dönebiliyordu).
 
 **Muhtemel skor ve xG:** Skor tablosundan (Dixon-Coles) en olası 3 ilk yarı ve 3 maç sonu skoru `Outcomes.LikelyScores` /
-`LikelyFirstHalfScores` olarak döner. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).
+`LikelyFirstHalfScores` olarak döner. Ekranda (öne çıkan kart, yapay zekaların skoru, olasılıklar, ana sayfa, paylaşım) en olası sonuçla uyumlu
+olan gösterilir: 1-1 tek başına en olası skor olsa da favori ev sahibiyse 2-1; olasılıklar kartında nedeni yazar. Maçın xG'si modelin ev/deplasman gol beklentisidir (ekranda sonuç çubuklarının altında).
 
 **Maç öncesi güncelleme (`PreMatchRefreshJob`):** Hangfire 5 dakikada bir tarar (`DailyForecast:Enabled` ve
 `Forecast:PreMatchRefresh` açıkken). Analizi olan maçlar (`forecasts` tablosunda kaydı olan; Redis ✓'ine bakılmaz çünkü maç

@@ -21,7 +21,6 @@ import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
 import com.matchforecast.backendv2.models.common.forecast.ForecastResult;
 import com.matchforecast.backendv2.models.common.forecast.OutcomeProbabilities;
 import com.matchforecast.backendv2.models.common.forecast.Prediction;
-import com.matchforecast.backendv2.models.common.forecast.ScoreChance;
 import com.matchforecast.backendv2.models.common.match.MatchSummary;
 import com.matchforecast.backendv2.models.common.match.TeamLineup;
 import org.apache.commons.logging.Log;
@@ -163,9 +162,10 @@ public class FeaturedOutcomes {
     }
 
     private static String likelyScore(OutcomeProbabilities outcomes) {
-        List<ScoreChance> scores = outcomes.likelyScores();
+        // Maç sayfasındaki muhtemel skorla aynı: en olası sonuçla uyumlu olan.
+        ForecastChange.Pick pick = ForecastChange.fullTime(outcomes);
 
-        return scores == null || scores.isEmpty() ? null : scores.get(0).home() + "-" + scores.get(0).away();
+        return pick.home() == null ? null : pick.home() + "-" + pick.away();
     }
 
     /**

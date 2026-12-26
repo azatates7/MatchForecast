@@ -12,13 +12,13 @@ import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
   countryLabel, flagUrl, refereeStats, sourceLabel, teamContexts, type Absence, type FormResult, type TeamContext,
   accuracyBadge, contextRows, formTip, forecastChange, forecastChangeCard, forecastChangeText, previousMatchText, squadShare,
-  expectedGoals, hasRatings, lastName, matchLineups, periodSummaries, pitchRows, ratingText, ratingTone, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView,
+  expectedGoals, hasRatings, lastName, matchLineups, periodSummaries, pitchRows, ratingText, ratingTone, resultScores, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView, type ResultScores,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { shareForecast, type ShareResult } from '../core/share-card';
-import { InsightsPanel } from './insights-panel';
+import { InsightRange, InsightsPanel } from './insights-panel';
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../core/home';
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
@@ -38,12 +38,12 @@ interface ResultCard {
   title: string;
   boxes: { key: 'home' | 'draw' | 'away'; name: string; value: number }[];
   favourite: 'home' | 'draw' | 'away' | null;
-  scores: ScoreChance[];
+  scores: ResultScores;
 }
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, CountdownBar, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, Bet365Card, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
+  imports: [NgTemplateOutlet, CountdownBar, InsightRange, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, Bet365Card, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -437,8 +437,6 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
-  /** Bet365 oranları kartı (yalnızca Admin; uç da Admin dışına 403 döner) */
-  readonly showBet365 = input(false);
   /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
   readonly canSeeSaved = input(false);
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
@@ -584,7 +582,7 @@ export class ForecastPanel {
         { key: 'away', name: f.match.awayTeam, value: away },
       ],
       favourite: favouriteOutcome({ home, draw, away }),
-      scores: scores ?? [],
+      scores: resultScores(f, { home, draw, away }, scores, this.i18n.t.bind(this.i18n), n => this.i18n.pct(n)),
     });
 
     const cards: ResultCard[] = [];

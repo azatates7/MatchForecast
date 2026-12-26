@@ -28,7 +28,8 @@ public static class FeaturedImportance
     {
         var o = forecast.Outcomes;
         var top = forecast.Predictions?.FirstOrDefault();
-        var score = o.LikelyScores?.FirstOrDefault();
+        // Maç sayfasındaki muhtemel skorla aynı: en olası sonuçla uyumlu olan.
+        var score = ForecastChange.FullTime(o).Score;
 
         return new FeaturedOutcome(fixtureId, o.Home, o.Draw, o.Away, forecast.Absences?.Broadcast,
             Score(forecast.Match, forecast.Absences?.GlobalInterest),

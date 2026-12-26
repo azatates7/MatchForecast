@@ -20,7 +20,7 @@ public final class ForecastChange {
     private ForecastChange() {
     }
 
-    private record Pick(String side, Integer home, Integer away) {
+    record Pick(String side, Integer home, Integer away) {
     }
 
     /**
@@ -58,7 +58,7 @@ public final class ForecastChange {
         return forecast.previous() == null ? null : forecast.previous().outcomes();
     }
 
-    private static Pick fullTime(OutcomeProbabilities outcomes) {
+    static Pick fullTime(OutcomeProbabilities outcomes) {
         String side = outcomes.home() >= outcomes.draw() && outcomes.home() >= outcomes.away() ? "home"
             : outcomes.away() > outcomes.draw() ? "away" : "draw";
         List<ScoreChance> scores = outcomes.likelyScores() == null ? List.of() : outcomes.likelyScores();

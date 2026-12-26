@@ -6,7 +6,7 @@ import type { ForecastResult } from '../core/types';
 import { BrandLogo } from './brand-logo';
 
 /**
- * Tahminin yanındaki ek bilgi kartları (ForecastResult.insights): yapay zekaların skoru, gol atma ihtimali, oynarsa / oynamazsa, maçın önemi, kupada yedek kadro, duran top, belirsizlik aralığı.
+ * Tahminin yanındaki ek bilgi kartları (ForecastResult.insights): yapay zekaların skoru, gol atma ihtimali, oynarsa / oynamazsa, maçın önemi, kupada yedek kadro, duran top.
  * Verisi olmayan kart çıkmaz, eski tahminlerde hiçbiri yoktur. React karşılığı: frontend/src/components/Insights.tsx.
  */
 @Component({
@@ -24,13 +24,39 @@ export class InsightsPanel {
   protected readonly scorers = computed(() => scorerRows(this.forecast(), this.t));
   protected readonly impacts = computed(() => impactRows(this.forecast(), this.t, n => this.i18n.pct(n)));
   protected readonly facts = computed(() => insightFacts(this.forecast(), this.t, this.i18n.locale()));
-  protected readonly range = computed(() => rangeView(this.forecast(), this.t));
-
-  // Üstündeki kartlar çift sayıdaysa son kart satırda tek kalır: tam genişlik.
-  protected readonly wide = computed(() => (Number(this.scorers().length > 0) + Number(this.impacts().length > 0) + this.facts().length) % 2 === 0);
 
   // Yüklenemeyen logo gizlenir.
   protected hide(event: Event) {
     (event.target as HTMLImageElement).hidden = true;
   }
+}
+
+/** Tahminin belirsizlik aralığı; sayfanın en altında durur. React karşılığı: Insights.tsx InsightRange. */
+@Component({
+  selector: 'app-insight-range',
+  template: `
+    @if (range(); as view) {
+      <section class="insight insight-range">
+        <h3>{{ i18n.t('insights.range.title') }}</h3>
+        <p class="insight-note">{{ i18n.t('insights.range.note') }}</p>
+        <ul class="insight-ranges">
+          @for (r of view.rows; track r.key) {
+            <li>
+              <span class="insight-range-name">{{ r.name }}</span>
+              <span class="insight-range-bar" aria-hidden="true">
+                <i [style.left.%]="r.low" [style.width.%]="r.high - r.low"></i><b [style.left.%]="r.value"></b>
+              </span>
+              <strong>{{ i18n.pct(r.low) }} – {{ i18n.pct(r.high) }}</strong>
+            </li>
+          }
+        </ul>
+        <p class="insight-detail">{{ view.summary }}</p>
+      </section>
+    }
+  `,
+})
+export class InsightRange {
+  readonly forecast = input.required<ForecastResult>();
+  protected readonly i18n = inject(I18nService);
+  protected readonly range = computed(() => rangeView(this.forecast(), this.i18n.t.bind(this.i18n)));
 }

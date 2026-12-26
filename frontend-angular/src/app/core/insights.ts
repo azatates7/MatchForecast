@@ -40,8 +40,8 @@ export function aiScoreRows(f: ForecastResult, t: Translate): AiScoreRow[] {
   if (scores.length === 0)
     return []
 
-  const own = f.outcomes.likelyScores?.[0]
-  const ownScore = own ? `${own.home}-${own.away}` : shareScore(f)
+  // Öne çıkan karttaki skorla aynı: en olası sonuçla uyumlu olan.
+  const ownScore = shareScore(f)
   const rows = scores.map(s => ({
     key: s.provider, name: s.provider, score: `${s.home}-${s.away}`, own: false, ...AI_LOGO[s.provider],
     ...(s.source && isWebUrl(s.url) ? { source: t('insights.ai.source', { site: s.source }), url: s.url } : {})

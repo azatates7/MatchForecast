@@ -434,17 +434,18 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /// <summary>
-    /// Bet365'in maç öncesi oranları; yalnızca Admin. Tahmin yanıtına bilerek eklenmez: orada olsaydı diğer kullanıcıların tarayıcısına da giderdi.
+    /// Bet365'in maç öncesi oranları (herkese açık; misafir kuralı diğer maç uçlarıyla aynı).
     /// Oranlar piyasa karşılaştırmasıyla aynı kayıttan okunur (önbellek 1 saat), ayrı API-Football isteği harcanmaz.
     /// </summary>
     /// <param name="id">Maç numarası</param>
     /// <param name="cancellationToken">İptal belirteci</param>
-    /// <returns>Oranlar; bet365 bu maça oran vermediyse 204, Admin değilse 403</returns>
+    /// <returns>Oranlar; bet365 bu maça oran vermediyse 204, maç yoksa ya da misafire kapalıysa 404</returns>
     [HttpGet("{id:int}/bet365")]
     public async Task<ActionResult<Bet365Odds>> GetBet365Odds(int id, CancellationToken cancellationToken)
     {
-        if (!PermissionPolicy.IsAdmin(User))
-            return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
+        var match = await odds.GetMatchAsync(id, cancellationToken);
+        if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, GuestLeague)))
+            return Problem(statusCode: StatusCodes.Status404NotFound, detail: Lang.T("Maç bulunamadı.", "Match not found."));
 
         var market = await odds.GetMarketOddsAsync(id, cancellationToken);
 

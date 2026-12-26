@@ -292,7 +292,7 @@ export const getMatchCoaches = (id: number) =>
 export const getSavedForecast = (id: number) =>
   request<ForecastResult | undefined>(`/api/matches/${id}/forecast/saved`)
 
-// Bet365 oranları; yalnızca Admin (diğerlerine 403). Bet365 bu maça oran vermediyse 204 => undefined.
+// Bet365 oranları; bet365 bu maça oran vermediyse 204 => undefined.
 export const getBet365Odds = (id: number) =>
   request<Bet365Odds | undefined>(`/api/matches/${id}/bet365`)
 

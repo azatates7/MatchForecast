@@ -23,7 +23,7 @@ public sealed record MarketPrice(double Probability, double AverageOdd);
 /// <param name="FirstHalfHome">İlk yarı sonucu (First Half Winner) ev sahibi; oran yoksa null.</param>
 /// <param name="FirstHalfDraw">İlk yarı sonucu beraberlik; oran yoksa null.</param>
 /// <param name="FirstHalfAway">İlk yarı sonucu deplasman; oran yoksa null.</param>
-/// <param name="Bet365">Bet365'in kendi oranları (yalnızca Admin ucu okur); yoksa ya da eski kayıtta null.</param>
+/// <param name="Bet365">Bet365'in kendi oranları (ayrı uçtan verilir); yoksa ya da eski kayıtta null.</param>
 public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes,
     MarketPrice? FirstHalfHome = null, MarketPrice? FirstHalfDraw = null, MarketPrice? FirstHalfAway = null, Bet365Odds? Bet365 = null)
 {

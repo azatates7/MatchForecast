@@ -6,7 +6,7 @@ import { bet365Markets } from './market';
 import type { Bet365Odds } from './types';
 
 /*
- * Bet365'in maç öncesi oranları; yalnızca Admin (uç da Admin dışına 403 döner). Oran yoksa bilgi satırı, istek başarısızsa hiçbir şey gösterilmez.
+ * Bet365'in maç öncesi oranları. Oran yoksa bilgi satırı, istek başarısızsa hiçbir şey gösterilmez.
  * React karşılığı: frontend/src/components/Bet365Card.tsx
  */
 @Component({
@@ -15,10 +15,8 @@ import type { Bet365Odds } from './types';
     @let o = odds();
     @if (o !== undefined) {
       <section class="market">
-        <h3 class="section-title">
-          {{ i18n.t('bet365.title') }}
-          <span class="absence-tag market-admin-tag">{{ i18n.t('bet365.adminOnly') }}</span>
-        </h3>
+        <h3 class="section-title">{{ i18n.t('bet365.title') }}</h3>
+        <p class="stats-note">{{ i18n.t('bet365.note') }}</p>
         @if (o === null) {
           <p class="stats-note">{{ i18n.t('bet365.none') }}</p>
         } @else {

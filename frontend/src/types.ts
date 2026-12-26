@@ -411,7 +411,7 @@ export interface OddsMove {
   fromAt: string
 }
 
-/** Bet365'in maç öncesi oranları; yalnızca Admin ucundan gelir. */
+/** Bet365'in maç öncesi oranları. */
 export interface Bet365Odds {
   home: number | null
   draw: number | null

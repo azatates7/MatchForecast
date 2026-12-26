@@ -7,14 +7,14 @@ import { countdownText, countdownView } from '../Countdown'
 import CountdownBar from './CountdownBar'
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
-  expectedGoals, hasRatings, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, ratingText, ratingTone, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
+  expectedGoals, hasRatings, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, ratingText, ratingTone, resultScores, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { shareForecast, type ShareResult } from '../ShareCard'
-import Insights from './Insights'
+import Insights, { InsightRange } from './Insights'
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../Home'
 import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
@@ -40,8 +40,6 @@ interface Props {
   canRetry?: boolean
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   canReanalyze?: boolean
-  /** Bet365 oranları kartı (yalnızca Admin; uç da Admin dışına 403 döner) */
-  showBet365?: boolean
   /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
   canSeeSaved?: boolean
   /**
@@ -241,18 +239,18 @@ function YesNo({ yes, yesLabel, noLabel }: { yes: number; yesLabel: string; noLa
 }
 
 /*
- * Bir devrenin sonucu: 1 / X / 2 kutuları (en olası vurgulu), sağ üstte en olası skor, altta diğer olası skorlar.
+ * Bir devrenin sonucu: 1 / X / 2 kutuları (en olası vurgulu), sağ üstte öne çıkan kartla aynı skor (en olası sonuçla uyumlu), altta diğer olası skorlar.
  */
 function ResultCard({ title, f, values, scores }: { title: string; f: ForecastResult; values: { home: number; draw: number; away: number }; scores?: ScoreChance[] | null }) {
   const { t, pct } = useI18n()
   const fav = favouriteOutcome(values)
-  const rest = scores?.slice(1) ?? []
+  const { main, top, rest, note } = resultScores(f, values, scores, t, pct)
 
   return (
     <div className="result-card">
       <div className="result-card-head">
         <h4>{title}</h4>
-        {!!scores?.length && <span title={t('outcome.likelyHint')}>{t('summary.likely', { score: `${scores[0].home}-${scores[0].away}` })} · {pct(scores[0].percent)}</span>}
+        {main && <span title={t('outcome.likelyHint')}>{t(top ? 'summary.likely' : 'summary.likelyScore', { score: `${main.home}-${main.away}` })} · {pct(main.percent)}</span>}
       </div>
       <dl className="result-boxes">
         {([['home', f.match.homeTeam], ['draw', t('outcome.draw')], ['away', f.match.awayTeam]] as const).map(([key, name]) => (
@@ -264,6 +262,7 @@ function ResultCard({ title, f, values, scores }: { title: string; f: ForecastRe
           {t('outcome.otherScores')}: {rest.map(s => <span key={`${s.home}-${s.away}`} className="likely-score"><strong>{s.home}-{s.away}</strong>{pct(s.percent)}</span>)}
         </p>
       )}
+      {note && <p className="result-note">{note}</p>}
     </div>
   )
 }
@@ -1166,7 +1165,7 @@ function ForecastLoading() {
   )
 }
 
-export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, showBet365 = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
+export default function ForecastPanel({ match, forecast, loading, error, onRetry, canRetry = true, canReanalyze = false, canSeeSaved = false, live = false, pending = false, onForecastUpdate, fetchedAt, now, standings }: Props) {
   const { t, loc, locale, leagueName } = useI18n()
   const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   // Canlı skor değişince başlıktaki skor birkaç saniye büyüyüp küçülür ve "Gol!" rozeti görünür.
@@ -1385,6 +1384,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
           {/* Tahminler ayrıntılardan önce: olasılıklar ve en olası tahminler. */}
           <Outcomes f={shown} />
+          <Bet365Card matchId={shown.match.id} />
 
           <Picks key={`picks-${shown.match.id}`} f={shown} />
 
@@ -1401,7 +1401,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           <StatsTable stats={shown.stats} />
           {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
 
-          {showBet365 && <Bet365Card matchId={shown.match.id} />}
+          <InsightRange f={shown} />
 
           <footer className="forecast-foot">
             <span>{t(absenceFootnote(shown.absences))}</span>

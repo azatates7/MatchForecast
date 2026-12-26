@@ -20,13 +20,13 @@ public class FeaturedImportanceTests
     private static MatchSummary Match(string league, string country) =>
         new(1, DateTimeOffset.Now, league, country, "Home", "Away", "NS");
 
-    // Özet: listenin ilk tahmini ve en olası skor; tahmin ya da skor yoksa null (eski kayıt).
+    // Özet: listenin ilk tahmini ve favoriyle uyumlu en olası skor (tek başına en olası 1-1 olsa da); tahmin ya da skor yoksa null (eski kayıt).
     [Fact]
     public void Outcome_CarriesTopPickAndLikelyScore()
     {
         var label = new LocalizedText("2,5 gol üstü", "Over 2.5 goals");
         var forecast = new ForecastResult(Match("Serie A", "Italy"), LocalizedText.Empty,
-            new OutcomeProbabilities(50, 28, 22, 55, null, null, null) { LikelyScores = [new ScoreChance(2, 1, 11), new ScoreChance(1, 1, 10)] },
+            new OutcomeProbabilities(50, 28, 22, 55, null, null, null) { LikelyScores = [new ScoreChance(1, 1, 13), new ScoreChance(2, 1, 9)] },
             [], [new Prediction(1, label, "Goals Over/Under", "Over 2.5", 72, LocalizedText.Empty)], DateTimeOffset.Now);
 
         var outcome = FeaturedImportance.Outcome(7, forecast);

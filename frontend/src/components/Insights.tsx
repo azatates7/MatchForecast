@@ -45,9 +45,6 @@ export default function Insights({ f }: { f: ForecastResult }) {
   const scorers = scorerRows(f, t)
   const impacts = impactRows(f, t, pct)
   const facts = insightFacts(f, t, locale)
-  const range = rangeView(f, t)
-  // Üstündeki kartlar çift sayıdaysa son kart satırda tek kalır: tam genişlik.
-  const wide = (Number(scorers.length > 0) + Number(impacts.length > 0) + facts.length) % 2 === 0
   if (!f.insights)
     return null
 
@@ -111,24 +108,33 @@ export default function Insights({ f }: { f: ForecastResult }) {
           </ul>
         </section>
       ))}
-      {range && (
-        <section className={`insight${wide ? ' is-wide' : ''}`}>
-          <h3>{t('insights.range.title')}</h3>
-          <p className="insight-note">{t('insights.range.note')}</p>
-          <ul className="insight-ranges">
-            {range.rows.map(r => (
-              <li key={r.key}>
-                <span className="insight-range-name">{r.name}</span>
-                <span className="insight-range-bar" aria-hidden="true">
-                  <i style={{ left: `${r.low}%`, width: `${r.high - r.low}%` }} /><b style={{ left: `${r.value}%` }} />
-                </span>
-                <strong>{pct(r.low)} – {pct(r.high)}</strong>
-              </li>
-            ))}
-          </ul>
-          <p className="insight-detail">{range.summary}</p>
-        </section>
-      )}
     </div>
+  )
+}
+
+/** Tahminin belirsizlik aralığı; sayfanın en altında durur. Angular karşılığı: insights-panel.ts InsightRange. */
+export function InsightRange({ f }: { f: ForecastResult }) {
+  const { t, pct } = useI18n()
+  const range = rangeView(f, t)
+  if (!range)
+    return null
+
+  return (
+    <section className="insight insight-range">
+      <h3>{t('insights.range.title')}</h3>
+      <p className="insight-note">{t('insights.range.note')}</p>
+      <ul className="insight-ranges">
+        {range.rows.map(r => (
+          <li key={r.key}>
+            <span className="insight-range-name">{r.name}</span>
+            <span className="insight-range-bar" aria-hidden="true">
+              <i style={{ left: `${r.low}%`, width: `${r.high - r.low}%` }} /><b style={{ left: `${r.value}%` }} />
+            </span>
+            <strong>{pct(r.low)} – {pct(r.high)}</strong>
+          </li>
+        ))}
+      </ul>
+      <p className="insight-detail">{range.summary}</p>
+    </section>
   )
 }

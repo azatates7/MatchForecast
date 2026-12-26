@@ -1,3 +1,4 @@
+import { resultScores, shareScore } from './absences';
 import { aiScoreRows, impactRows, insightFacts, rangeView, scorerRows } from './insights';
 import { t as translate } from './i18n/i18n';
 import type { MessageKey } from './i18n/messages';
@@ -25,6 +26,19 @@ describe('insights', () => {
 
     expect(rows.map(r => `${r.name} ${r.score}`)).toEqual(['Maç Analiz 2-0', 'GPT 1-1', 'Claude 2-1']);
     expect(aiScoreRows(forecast({}), t)).toEqual([]);
+  });
+
+  it('tek başına en olası skor 1-1 olsa da her yerde favoriyle uyumlu skor yazar', () => {
+    const f = forecast({ aiScores: [{ provider: 'Gemini', home: 2, away: 1 }] });
+    const scores = [{ home: 1, away: 1, percent: 13 }, { home: 2, away: 1, percent: 9 }, { home: 1, away: 0, percent: 8 }];
+    f.outcomes = { ...f.outcomes, home: 43, draw: 27, away: 30, likelyScores: scores };
+    const view = resultScores(f, f.outcomes, scores, t, pct);
+
+    expect(aiScoreRows(f, t)[0].score).toBe('2-1');
+    expect([shareScore(f), view.main, view.top]).toEqual(['2-1', scores[1], false]);
+    expect(view.rest).toEqual([scores[0], scores[2]]);
+    expect(view.note).toBe('Tek başına en olası skor 1-1, ama toplamda en olası sonuç Galatasaray galibiyeti (%43); muhtemel skor bu sonuca göre seçildi.');
+    expect(resultScores(f, { home: 30, draw: 40, away: 30 }, scores, t, pct)).toEqual({ main: scores[0], top: true, rest: scores.slice(1), note: null });
   });
 
   it('haberden alınan skorun kaynağı bağlantısıyla yazılır; web adresi olmayan yazılmaz', () => {

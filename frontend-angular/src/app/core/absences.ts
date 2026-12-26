@@ -1,6 +1,6 @@
 import type {
   AbsenceReport, AbsenceSource, ForecastResult, LocalizedText, MatchPlayerRatings, MatchSummary, PlayerPosition, PlayerRating, RefereeCategory, RefereeInfo, RefereeRecord, StatProjection, TeamAbsence,
-  TeamForm, TeamLineup, LineupPlayer, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary
+  TeamForm, TeamLineup, LineupPlayer, KeyPlayer, KeyPlayerRole, TeamRecentMatch, Prediction, AccuracySummary, ScoreChance
 } from './types'
 import type { MessageKey } from './i18n/messages'
 import { apiUrl } from './apiBase'
@@ -770,25 +770,48 @@ export function forecastChangeText(f: ForecastResult, t: Translate, pct: (n: num
     : t('forecast.unchanged', { after: side(c.after) })
 }
 
+type Outcome3 = 'home' | 'draw' | 'away'
+
+const likeliestOutcome = (home: number, draw: number, away: number): { outcome: Outcome3; percent: number } =>
+  home >= draw && home >= away ? { outcome: 'home', percent: home }
+    : away > draw ? { outcome: 'away', percent: away }
+      : { outcome: 'draw', percent: draw }
+
+// En olası sonuçla uyumlu ilk skor; listede uyumlusu yoksa en olası skor.
+const fittingScore = <T extends { home: number; away: number }>(scores: T[] | null | undefined, outcome: Outcome3): T | null =>
+  scores?.find(s => (outcome === 'home' ? s.home > s.away : outcome === 'away' ? s.home < s.away : s.home === s.away)) ?? scores?.[0] ?? null
+
+/** Olasılıklar kartının skorları: main öne çıkan kartla aynı skor, rest diğerleri; note: tek başına en olası skor başkaysa nedeni. */
+export interface ResultScores { main: ScoreChance | null; top: boolean; rest: ScoreChance[]; note: string | null }
+
+export function resultScores(f: ForecastResult, values: { home: number; draw: number; away: number }, scores: ScoreChance[] | null | undefined,
+  t: Translate, pct: (n: number) => string): ResultScores {
+  const { outcome, percent } = likeliestOutcome(values.home, values.draw, values.away)
+  const main = fittingScore(scores, outcome)
+  const top = scores?.[0] ?? null
+  if (!main || !top || main === top)
+    return { main, top: true, rest: scores?.slice(1) ?? [], note: null }
+
+  const result = outcome === 'draw' ? t('outcome.draw') : t('outcome.winOf', { team: outcome === 'home' ? f.match.homeTeam : f.match.awayTeam })
+
+  return {
+    main, top: false, rest: scores!.filter(s => s !== main),
+    note: t('outcome.scoreNote', { score: `${top.home}-${top.away}`, result, percent: pct(percent) })
+  }
+}
+
 export function periodSummaries(f: ForecastResult): PeriodSummary[] {
   const o = f.outcomes
-  const pick = (home: number, draw: number, away: number) =>
-    home >= draw && home >= away ? { outcome: 'home' as const, percent: home }
-      : away > draw ? { outcome: 'away' as const, percent: away }
-        : { outcome: 'draw' as const, percent: draw }
-  const fits = (s: { home: number; away: number }, outcome: 'home' | 'draw' | 'away') =>
-    outcome === 'home' ? s.home > s.away : outcome === 'away' ? s.home < s.away : s.home === s.away
-  const withScore = (p: { outcome: 'home' | 'draw' | 'away'; percent: number }, scores?: { home: number; away: number }[] | null) => {
-    const top = scores?.[0]
-    const match = scores?.find(s => fits(s, p.outcome)) ?? top
+  const withScore = (p: { outcome: Outcome3; percent: number }, scores?: ScoreChance[] | null) => {
+    const match = fittingScore(scores, p.outcome)
 
-    return { ...p, score: match ? `${match.home}-${match.away}` : null, scoreTop: !!match && match === top }
+    return { ...p, score: match ? `${match.home}-${match.away}` : null, scoreTop: !!match && match === scores?.[0] }
   }
   const result: PeriodSummary[] = []
   if (o.firstHalfHome != null && o.firstHalfDraw != null && o.firstHalfAway != null)
-    result.push({ period: 'firstHalf', ...withScore(pick(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), o.likelyFirstHalfScores) })
+    result.push({ period: 'firstHalf', ...withScore(likeliestOutcome(o.firstHalfHome, o.firstHalfDraw, o.firstHalfAway), o.likelyFirstHalfScores) })
 
-  result.push({ period: 'fullTime', ...withScore(pick(o.home, o.draw, o.away), o.likelyScores) })
+  result.push({ period: 'fullTime', ...withScore(likeliestOutcome(o.home, o.draw, o.away), o.likelyScores) })
 
   return result
 }

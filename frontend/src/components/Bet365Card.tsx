@@ -5,7 +5,7 @@ import { bet365Markets } from '../Market'
 import { useI18n } from '../i18n/useI18n'
 
 /*
- * Bet365'in maç öncesi oranları; yalnızca Admin (uç da Admin dışına 403 döner). Oran yoksa bilgi satırı, istek başarısızsa hiçbir şey gösterilmez.
+ * Bet365'in maç öncesi oranları. Oran yoksa bilgi satırı, istek başarısızsa hiçbir şey gösterilmez.
  * Angular karşılığı: frontend-angular/src/app/core/bet365-card.ts
  */
 export default function Bet365Card({ matchId }: { matchId: number }) {
@@ -28,10 +28,8 @@ export default function Bet365Card({ matchId }: { matchId: number }) {
 
   return (
     <section className="market">
-      <h3 className="section-title">
-        {t('bet365.title')}
-        <span className="absence-tag market-admin-tag">{t('bet365.adminOnly')}</span>
-      </h3>
+      <h3 className="section-title">{t('bet365.title')}</h3>
+      <p className="stats-note">{t('bet365.note')}</p>
       {odds === null ? <p className="stats-note">{t('bet365.none')}</p> : (
         <>
           <div className="bet365-markets">

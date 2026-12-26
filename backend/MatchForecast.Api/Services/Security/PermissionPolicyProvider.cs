@@ -35,7 +35,7 @@ public static class PermissionPolicy
     }
 
     /// <summary>
-    /// Kullanıcı 2FA'lı Admin mi. Başka role yetki verilerek açılamayacak uçlar için (ör. bet365 oranları).
+    /// Kullanıcı 2FA'lı Admin mi.
     /// </summary>
     /// <param name="user">Kullanıcı.</param>
     /// <returns>Admin rolü ve "mfa" claim'i varsa true.</returns>

@@ -546,17 +546,18 @@ public class MatchesController {
     }
 
     /**
-     * Bet365'in maç öncesi oranları; yalnızca Admin. Tahmin yanıtına bilerek eklenmez: orada olsaydı diğer kullanıcıların tarayıcısına da giderdi.
+     * Bet365'in maç öncesi oranları (herkese açık; misafir kuralı diğer maç uçlarıyla aynı).
      * Oranlar piyasa karşılaştırmasıyla aynı kayıttan okunur (önbellek 1 saat), ayrı API-Football isteği harcanmaz.
      *
      * @param id Maç numarası
      * @param jwt Doğrulanmış token
-     * @return Oranlar; bet365 bu maça oran vermediyse 204, Admin değilse 403
+     * @param request İstek
+     * @return Oranlar; bet365 bu maça oran vermediyse 204, maç yoksa ya da misafire kapalıysa 404
      */
     @GetMapping("/{id}/bet365")
-    public ResponseEntity<?> getBet365Odds(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
-        if (!V1JwtClaims.isAdmin(jwt)) {
-            return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
+    public ResponseEntity<?> getBet365Odds(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        if (visibleMatch(id, jwt, request) == null) {
+            return notFound();
         }
 
         MarketOdds market = matchData.marketOdds(id);

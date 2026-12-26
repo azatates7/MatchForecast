@@ -97,7 +97,7 @@ class FeaturedOutcomesTest {
     void cardCarriesTopPickLikelyScoreAndLineups() {
         ForecastResult forecast = ForecastSamples.read("""
             {"match":{"country":"Italy","league":"Serie A"},
-             "outcomes":{"home":50,"draw":28,"away":22,"likelyScores":[{"home":2,"away":1,"percent":11}]},
+             "outcomes":{"home":50,"draw":28,"away":22,"likelyScores":[{"home":1,"away":1,"percent":13},{"home":2,"away":1,"percent":9}]},
              "predictions":[{"label":{"tr":"2,5 gol üstü","en":"Over 2.5 goals"},"confidence":72}],"lineups":[{"kind":"Official"}]}
             """);
 

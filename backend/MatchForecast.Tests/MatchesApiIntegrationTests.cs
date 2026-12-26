@@ -94,6 +94,29 @@ public class MatchesApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/10/ratings")).StatusCode);
     }
 
+    // Bet365 oranları herkese açık; bet365 oran vermediyse 204, maç yoksa 404.
+    [Fact]
+    public async Task GetBet365Odds_IsOpenToAll_NoContentWhenMissing()
+    {
+        var match = new MatchSummary(13, DateTimeOffset.Now.AddHours(3), "Premier League", "England", "Aston Villa", "Leeds", "NS");
+        var bet365 = new Bet365Odds(2.2, 3.5, 3.2, 1.7, 2.1, 1.6, 2.25, null, null, null, null);
+        var mockOdds = new Mock<IOddsProvider>();
+        mockOdds.Setup(o => o.GetMatchAsync(13, It.IsAny<CancellationToken>())).ReturnsAsync(match);
+        mockOdds.Setup(o => o.GetMatchAsync(14, It.IsAny<CancellationToken>())).ReturnsAsync(match with { Id = 14 });
+        mockOdds.Setup(o => o.GetMatchAsync(15, It.IsAny<CancellationToken>())).ReturnsAsync((MatchSummary?)null);
+        mockOdds.Setup(o => o.GetMarketOddsAsync(13, It.IsAny<CancellationToken>())).ReturnsAsync(new MarketOdds(1, null, null, null, null, null, Bet365: bet365));
+        mockOdds.Setup(o => o.GetMarketOddsAsync(14, It.IsAny<CancellationToken>())).ReturnsAsync(new MarketOdds(1, null, null, null, null, null));
+        var user = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => services.AddSingleton(mockOdds.Object)))
+            .CreateAuthorizedClient("User");
+
+        var response = await user.GetAsync("/api/matches/13/bet365");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(bet365, await response.Content.ReadFromJsonAsync<Bet365Odds>());
+        Assert.Equal(HttpStatusCode.NoContent, (await user.GetAsync("/api/matches/14/bet365")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync("/api/matches/15/bet365")).StatusCode);
+    }
+
     // Teknik direktör tahminden bağımsız: bitmiş maçta resmi 11'deki ad, yoksa API-Football kaydı; ikisi de yoksa 204.
     [Fact]
     public async Task GetCoaches_PrefersLineupCoach_FallsBackToRegistered()

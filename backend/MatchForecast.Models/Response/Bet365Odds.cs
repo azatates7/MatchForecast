@@ -1,7 +1,7 @@
 namespace MatchForecast.Models.Response;
 
 /// <summary>
-/// Bet365'in maç öncesi oranları, olduğu gibi (marj çıkarılmaz). Yalnızca Admin görür; tahmin yanıtına ve "Bana Sor" verisine girmez.
+/// Bet365'in maç öncesi oranları, olduğu gibi (marj çıkarılmaz). Ayrı uçtan verilir; tahmin yanıtına ve "Bana Sor" verisine girmez.
 /// </summary>
 /// <param name="Home">Ev sahibi kazanır; oran yoksa null (diğerlerinde de).</param>
 /// <param name="Draw">Beraberlik.</param>
