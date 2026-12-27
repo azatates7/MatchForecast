@@ -88,6 +88,16 @@ li::before { content: ""; flex: none; width: 7px; height: 13px; margin: 4px 4px 
 .contact { background: var(--violet); color: #fff; padding-block: 64px; }
 .contact .wrap { display: grid; gap: 20px; justify-items: start; }
 .mail { font-size: clamp(24px, 4vw, 40px); text-underline-offset: 8px; text-decoration-color: var(--cyan); text-decoration-thickness: 3px; }
+/* Gizlilik sayfaları: metni CourierChase deposundaki npm run gizlilik üretir */
+.bar { background: #000; color: #fff; }
+.bar :focus-visible { outline-color: var(--cyan); }
+.legal { padding-block: 48px 56px; }
+.legal > * { max-width: 68ch; }
+.legal h1 { font-size: clamp(34px, 4.4vw, 48px); margin: 4px 0 12px; }
+.legal h2 { font-size: 23px; margin: 34px 0 8px; }
+.legal p + p { margin-top: 10px; }
+.legal a { overflow-wrap: anywhere; }
+
 footer { display: flex; justify-content: space-between; gap: 16px; padding-block: 24px; font-size: 15px; }
 
 @media (max-width: 860px) {
@@ -110,7 +120,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding-block
   article > img { grid-row: 1; }
   article > div { display: contents; }
   article h3 { align-self: center; }
-  article p, article ul, article .button { grid-column: 1 / -1; }
+  article p, article ul, article a { grid-column: 1 / -1; justify-self: start; }
   article .button { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
