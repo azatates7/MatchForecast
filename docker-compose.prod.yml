@@ -74,6 +74,13 @@ services:
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true" # API'ye yalnızca tunnel üzerinden ulaşılıyor; CF-Connecting-IP güvenilir.
       Ai__Provider: Gemini                           # Tahmin Gemini; eksik oyuncu araması her zaman Gemini (Ai:Gemini). app_settings'teki değer bunu ezer.
+      # Zamanlanmış işlerin hepsini v1 yapar. Buradaki değerler .env'i ezer; DailyForecast ve HealthMonitor veritabanındaki Enabled ayarını da ezer.
+      JobsV1__DailyForecast: "true"
+      JobsV1__HealthMonitor: "true"
+      JobsV1__ResultSettlement: "true"
+      JobsV1__Cleanup: "true"
+      JobsV1__FavoriteNotifications: "true"
+      JobsV1__FixtureCalendar: "true"
     # Storage: haftalık fikstür dosyası (FixtureCalendar:Path); konteyner yenilenince kaybolmasın.
     volumes: ["./logs:/app/logs", "./storage:/app/storage"]
     depends_on:
@@ -90,8 +97,8 @@ services:
       retries: 3
       start_period: 60s
 
-  # V2 (Java): nginx /api/v2/ isteklerini buraya gönderir; Angular v1'i (api), React v2'yi kullanır.
-  # Zamanlanmış işleri ve kuyruk dinleyicisi varsayılan kapalıdır (.env'de JobsV2__...); v1'deki karşılığı kapatılmadan açılmamalı.
+  # V2 (Java): React'in görüntüleme API'si. nginx /api/v2/ isteklerini buraya gönderir; tahmin üretimi ve "Bana Sor" v1'e (api) gider.
+  # Zamanlanmış iş, kuyruk dinleyicisi ve yönetim paneli yoktur; hepsi v1'dedir.
   api-v2:
     build: ./backendv2
     restart: unless-stopped
@@ -105,8 +112,21 @@ services:
       RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true"
-    # Haftalık fikstür dosyasını v1 yazar, v2 yalnızca okur. Dosyayı v2 yazacaksa (JobsV2__FixtureCalendar) .env'e STORAGE_V2_MODE=rw eklenir ve klasör sunucuda imajın kullanıcısına (10001) verilir.
-    volumes: ["./storage:/app/storage:${STORAGE_V2_MODE:-ro}"]
+      # Buradaki değerler .env'i ezer: sunucuda eski JobsV2__...=true satırları kalsa da işler v2'de çalışmaz.
+      JobsV2__Enabled: "false"
+      JobsV2__ForecastListener: "false"
+      JobsV2__ResultSettlement: "false"
+      JobsV2__Cleanup: "false"
+      JobsV2__HealthMonitor: "false"
+      JobsV2__PreMatch: "false"
+      JobsV2__HalfTime: "false"
+      JobsV2__FavoriteNotifications: "false"
+      JobsV2__TransfermarktImport: "false"
+      JobsV2__AbsenceResearch: "false"
+      JobsV2__FixtureCalendar: "false"
+      AdminV2__Enabled: "false"
+    # Haftalık fikstür dosyasını v1 yazar, v2 yalnızca okur.
+    volumes: ["./storage:/app/storage:ro"]
     depends_on:
       redis: { condition: service_started }
       rabbitmq: { condition: service_started, required: false }
@@ -123,17 +143,17 @@ services:
     build: ./frontend-angular
     restart: unless-stopped
     environment:
-      # Angular'ın iş paneli: işler v2'ye geçince .env'de JOBS_PANEL_API=v2.
-      JOBS_PANEL_API: ${JOBS_PANEL_API:-v1}
+      # Angular'ın iş paneli: işleri v1 yapar.
+      JOBS_PANEL_API: v1
     # Nginx v2 olmadan da açılır (adres istek anında çözülür); v2 kapalıysa yalnızca /api/v2/ hata verir.
     depends_on: [api]
     # ports yok: dışarıya yalnızca Cloudflare Tunnel üzerinden açılır (sunucuda açık port gerekmez).
 
   web-react:
-    # İkinci adres (v2.matchforecast.online): React, v2'yi (api-v2) kullanır. Angular'dan bağımsızdır; durdurulması ana adresi etkilemez.
+    # İkinci adres (v2.matchforecast.online): React, v2'yi (api-v2) kullanır; tahmin üretimi v1'den gelir. Angular'dan bağımsızdır; durdurulması ana adresi etkilemez.
     build: ./frontend
     restart: unless-stopped
-    depends_on: [api-v2]
+    depends_on: [api, api-v2]
     # ports yok: Cloudflare Tunnel'da bu adres için ayrı bir public hostname tanımlanana kadar dışarıdan ulaşılamaz.
 
   # pratiqapps.com tanıtım sitesi (statik); MatchForecast servislerinden bağımsızdır.

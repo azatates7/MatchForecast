@@ -27,6 +27,7 @@ const LeagueTable = lazy(() => import('./components/LeagueTable'))
 import OfflineBanner from './components/OfflineBanner'
 import ScoreAnnouncer from './components/ScoreAnnouncer'
 import SecurityTab from './components/admin/SecurityTab'
+import { ADMIN_PANEL } from './apiBase'
 import { ACCOUNT_HASH, canOpenAdmin, clearRoute, parseAdminHash } from './AdminView'
 import { activeTab, dayLabel, forgetCollapsedLeagues, guestLeagueName, listOutcome, shownUserName, userInitials, type Tab } from './Home'
 import { MATCH_DAYS_BACK, addDays, clampMatchDate, isPlainClick, isSelectableDate, istanbulDate, currentRoute, matchPath, navigate, parseMatchPath, replaceRoute } from './MatchRoute'
@@ -193,7 +194,7 @@ export default function App() {
     }
   }, [])
   const adminRoute = parseAdminHash(route)
-  const canAdmin = canOpenAdmin(me)
+  const canAdmin = ADMIN_PANEL && canOpenAdmin(me)
   const showAdmin = adminRoute.admin && canAdmin
   // "Hesabım" (#account): yalnızca üyeye (misafir ortak hesaptır, silinemez).
   const showAccount = route === ACCOUNT_HASH && !!me && !isGuest

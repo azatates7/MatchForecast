@@ -58,19 +58,19 @@ public static class DailyForecastSchedule
         return TimeOf(options.Cron) is { } t ? [t] : [];
     }
 
-    // Açılışta: ayarlardaki zamanlamayı Hangfire'a kaydeder.
-    public static void Register(IRecurringJobManager jobs, DailyForecastOptions options)
+    // Açılışta: ayarlardaki zamanlamayı Hangfire'a kaydeder. Saatler bu uygulama kapalıyken ya da işler başka sürümdeyken değiştiyse eski saatlerin kaydı silinir; yoksa iş o saatlerde de çalışırdı.
+    public static void Register(IRecurringJobManager jobs, JobStorage storage, DailyForecastOptions options)
     {
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.TimeZone);
         var times = Resolve(options);
         if (times.Count > 0)
-            AddTimes(jobs, times, timeZone);
+            Replace(jobs, storage, times, options.TimeZone);
         else
             jobs.AddOrUpdate<DailyForecastJob>(LegacyJobId, job => job.RunAsync(false, null, CancellationToken.None),
                 options.Cron, new RecurringJobOptions { TimeZone = timeZone });
     }
 
-    // Panelden: listede olmayan eski job'lar (legacy dahil) silinir, yeni saatler eklenir. Hemen geçerli olur.
+    // Panelden ve açılışta: listede olmayan eski job'lar (legacy dahil) silinir, yeni saatler eklenir. Hemen geçerli olur.
     public static void Replace(IRecurringJobManager jobs, JobStorage storage, IReadOnlyList<TimeOnly> times, string timeZone)
     {
         var keep = times.Select(JobId).ToHashSet();

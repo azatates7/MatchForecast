@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import com.matchforecast.backendv2.security.V1JwtClaims;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -44,14 +45,23 @@ public class SecurityConfig {
     static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
     /**
+     * Yönetim uçları; matchforecast.admin.enabled (AdminV2__Enabled) kapalıyken Admin'e de 403 döner. Yönetim v1'in panelinden yapılır.
+     */
+    static final String[] ADMIN_PATHS = {
+        "/api/v2/admin/**", "/api/v2/users/**", "/api/v2/roles/**", "/api/v2/groups/**", "/api/v2/permissions/**",
+        "/api/v2/app-settings/**", "/api/v2/ai-usage/**", "/api/v2/cache/**", "/api/v2/accuracy"
+    };
+
+    /**
      * Sağlık ve giriş uçları açık, diğer tüm uçlar geçerli token ister (v1'deki fallback policy gibi).
      *
      * @param http Spring Security yapılandırıcısı
+     * @param adminEnabled Yönetim uçları açık mı
      * @return Filtre zinciri
      * @throws Exception Yapılandırma hatası
      */
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, @Value("${matchforecast.admin.enabled:false}") boolean adminEnabled) throws Exception {
         JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
         authenticationConverter.setJwtGrantedAuthoritiesConverter(new V1JwtClaims());
         authenticationConverter.setPrincipalClaimName(V1JwtClaims.NAME);
@@ -67,21 +77,27 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable) // Cookie yok, yalnızca Bearer token: CSRF riski yok.
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(authorize -> authorize
-                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke", "/api/v2/auth/forgot-password",
-                    "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify", "/api/v2/auth/2fa",
-                    "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google", "/api/v2/auth/phone-recovery",
-                    "/api/v2/auth/phone-recovery/verify").permitAll()
-                // Şifre önerisi: kayıt ekranında token yok, hiçbir veriye erişmez (PasswordController).
-                .requestMatchers("/api/v2/password").permitAll()
-                // Paylaşım önizlemesi: bağlantı önizleme botları giriş yapmaz (ShareController).
-                .requestMatchers("/api/v2/share/*").permitAll()
-                // Transfermarkt yönlendirmesi: tarayıcı yeni sekmede açar, token gönderemez (LinksController).
-                .requestMatchers("/api/v2/links/transfermarkt/*/*").permitAll()
-                // Giriş ekranı vitrini: giriş yapmamış ziyaretçiye 30 günlük isabet ve tek maçın sonucu (AccuracyController).
-                .requestMatchers("/api/v2/accuracy/summary/showcase").permitAll()
-                .anyRequest().authenticated())
+            .authorizeHttpRequests(authorize -> {
+                if (!adminEnabled) {
+                    authorize.requestMatchers(ADMIN_PATHS).denyAll();
+                }
+
+                authorize
+                    .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                    .requestMatchers("/api/v2/auth/token", "/api/v2/auth/refresh", "/api/v2/auth/revoke", "/api/v2/auth/forgot-password",
+                        "/api/v2/auth/reset-password", "/api/v2/auth/register", "/api/v2/auth/register/verify", "/api/v2/auth/2fa",
+                        "/api/v2/auth/guest", "/api/v2/auth/config", "/api/v2/auth/google", "/api/v2/auth/phone-recovery",
+                        "/api/v2/auth/phone-recovery/verify").permitAll()
+                    // Şifre önerisi: kayıt ekranında token yok, hiçbir veriye erişmez (PasswordController).
+                    .requestMatchers("/api/v2/password").permitAll()
+                    // Paylaşım önizlemesi: bağlantı önizleme botları giriş yapmaz (ShareController).
+                    .requestMatchers("/api/v2/share/*").permitAll()
+                    // Transfermarkt yönlendirmesi: tarayıcı yeni sekmede açar, token gönderemez (LinksController).
+                    .requestMatchers("/api/v2/links/transfermarkt/*/*").permitAll()
+                    // Giriş ekranı vitrini: giriş yapmamış ziyaretçiye 30 günlük isabet ve tek maçın sonucu (AccuracyController).
+                    .requestMatchers("/api/v2/accuracy/summary/showcase").permitAll()
+                    .anyRequest().authenticated();
+            })
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .bearerTokenResolver(tokenResolver)
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter)));

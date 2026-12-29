@@ -98,4 +98,20 @@ public static class DatabaseSettings
 
         return crypto;
     }
+
+    // Kapatma ayarı ortak app_settings satırında duran işler: ayar JobsV1:<iş> ile ortamdan ezilebilir.
+    private static readonly string[] SwitchableSections = ["DailyForecast", "HealthMonitor"];
+
+    /// <summary>
+    /// JobsV1:DailyForecast ve JobsV1:HealthMonitor doluysa ilgili bölümün Enabled ayarını ezer; işlerin sahibi veritabanına dokunmadan dağıtımla seçilir. LoadAsync'ten sonra çağrılmalı.
+    /// </summary>
+    /// <param name="configuration">Uygulama ayarları (veritabanı değerleri yüklenmiş).</param>
+    public static void ApplyJobSwitches(IConfigurationManager configuration)
+    {
+        var overrides = SwitchableSections
+            .Where(section => !string.IsNullOrWhiteSpace(configuration[$"JobsV1:{section}"]))
+            .ToDictionary(section => $"{section}:Enabled", section => configuration[$"JobsV1:{section}"]);
+        if (overrides.Count > 0)
+            configuration.AddInMemoryCollection(overrides);
+    }
 }

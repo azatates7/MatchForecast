@@ -220,8 +220,11 @@ matchforecast:
     from-name: ${Smtp__FromName:MatchForecast API}
     # Yönetici bildirimleri (API-Football kota uyarısı, sağlık, 5xx hataları); virgülle ayrılmış adresler. Boşsa ya da Smtp__Enabled=false ise gönderilmez.
     admin-emails: ${Smtp__AdminEmails:}
+  admin:
+    # Yönetim uçları (kullanıcı, rol, ayar, iş, önbellek...). Kapalı: yönetim v1'in (Angular) panelinden yapılır, v2'de Admin'e de 403 döner.
+    enabled: ${AdminV2__Enabled:false}
   jobs:
-    # V2'nin zamanlanmış işleri. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.
+    # V2'nin zamanlanmış işleri; hepsi kapalıdır, işleri v1 (.NET) yapar. DİKKAT: v1'in gece işi çalışırken açılmamalı (aynı maçlar iki kez üretilir, AI maliyeti ikiye katlanır); v1'den geçişte açılır.
     enabled: ${JobsV2__Enabled:false}
     # Diğer işler; hepsi kapalı başlar. Bir işi açmadan önce v1'deki karşılığını kapatın, aynı iş iki sürümde birden çalışmamalı.
     tasks:

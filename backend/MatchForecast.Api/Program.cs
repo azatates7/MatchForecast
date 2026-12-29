@@ -50,6 +50,7 @@ try
      * Ortamdan yalnızca ConnectionStrings:Supabase ve AppSettings:EncryptionKey okunur (bkz. DatabaseSettings).
      */
     var settingsCrypto = await DatabaseSettings.LoadAsync(builder, logger);
+    DatabaseSettings.ApplyJobSwitches(builder.Configuration);
 
     /*
      * Katman bazlı kayıtlar: her proje kendi DependencyInjection.cs dosyasında (Data: AddData, Infrastructure: AddInfrastructure).
@@ -100,7 +101,7 @@ try
     if (dailyForecast.Enabled)
     {
         var recurring = app.Services.GetRequiredService<IRecurringJobManager>();
-        DailyForecastSchedule.Register(recurring, dailyForecast);
+        DailyForecastSchedule.Register(recurring, app.Services.GetRequiredService<JobStorage>(), dailyForecast);
         // Maç öncesi yenileme (Forecast:PreMatchRefresh); 5 dakikada bir tarar.
         PreMatchRefreshJob.Register(recurring, app.Services.GetRequiredService<IOptions<ForecastOptions>>().Value);
         // İkinci yarı analizi zamanlanmaz; admin panelinden elle başlatılır (JobsController). Eski kayıt varsa silinir.

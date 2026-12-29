@@ -383,7 +383,7 @@ public static class DependencyInjection
     }
 
     /*
-     * V2 (Java) aynı işi devraldığında v1'dekini kapatan anahtarlar (JobsV1:*; varsayılan açık). Yalnızca ortamdan okunur (.env: JobsV1__ResultSettlement=false); app_settings'e eklenmez, iki sürüm o tabloyu ortak kullanır.
+     * İşi v1'de açan / kapatan anahtarlar (JobsV1:*; varsayılan açık). Bütün işleri v1 yapar; v2 (Java) bir işi devralırsa v1'deki buradan kapatılır. Gece analizi ve sağlık izleme: DatabaseSettings.ApplyJobSwitches. Yalnızca ortamdan okunur (.env: JobsV1__ResultSettlement=false); app_settings'e eklenmez, iki sürüm o tabloyu ortak kullanır.
      */
     private static void AddBackgroundWorkers(IServiceCollection services, IConfiguration configuration)
     {

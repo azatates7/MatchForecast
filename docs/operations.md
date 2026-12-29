@@ -294,7 +294,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 
   Kapatmak: `.env`'den `SITE_URL_V2` silinir, `up -d api-v2` ve `docker compose -f docker-compose.prod.yml stop web-react` (sonraki deploy yeniden başlatır). Oturum ve bildirim izni adrese özeldir: kullanıcı yeni
   adreste yeniden giriş yapar; iki adreste de bildirime izin verirse aynı bildirimi iki kez alır.
-- `api-v2`: nginx `/api/v2/` isteklerini buraya gönderir; durumu `/healthz/v2`. Ayrıntılar: `backendv2/README.md`.
+- `api-v2`: nginx `/api/v2/` isteklerini buraya gönderir; durumu `/healthz/v2`. Yalnızca görüntüleme: zamanlanmış işler, tahmin üretimi ve yönetim paneli `api`'dedir (.NET). `.env`'deki eski `JobsV1__...`, `JobsV2__...`,
+  `JOBS_PANEL_API` ve `STORAGE_V2_MODE` satırları etkisizdir, silinebilir. Ayrıntılar: `backendv2/README.md`.
   Kontrol: `curl -s https://matchforecast.online/ | grep -o '<app-root>\|<div id="root">'`.
 - `site`: `pratiqapps/` klasöründeki pratiqapps.com tanıtım sitesi (statik, nginx). Cloudflare Tunnel'da `pratiqapps.com` ve
   `www.pratiqapps.com` => `http://site:80`. Kontrol: `curl -sI https://pratiqapps.com/`.
