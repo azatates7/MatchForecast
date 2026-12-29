@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@700&display=swap">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#apps">Skip to content</a>
@@ -32,7 +32,7 @@
       <a href="#apps">Apps</a>
       <a href="#game">Game</a>
       <a href="#contact">Contact</a>
-      <a href="/" lang="tr" hreflang="tr" aria-label="Türkçe">TR</a>
+      <span class="langs"><a href="/?tr" lang="tr" hreflang="tr" aria-label="Türkçe">TR</a><a href="/en/" lang="en" hreflang="en" aria-label="English" aria-current="page">EN</a></span>
     </nav>
   </header>
 
@@ -40,7 +40,7 @@
     <div class="lead">
       <h1>Practical apps for everyday tasks</h1>
       <p>Read the match through its stats, manage your calls, measure your signal and control your TV.</p>
-      <div class="go"><a class="button" href="#apps">See the apps</a> <a class="button line" href="/kurye-is-basinda/dene/">Play the game</a></div>
+      <a class="button" href="#apps">See the apps</a>
     </div>
 
     <!-- Temsili ekranlar: sayılar örnektir. -->
@@ -72,10 +72,10 @@
 <section id="game" class="game">
   <div class="wrap">
     <div class="about">
-      <p class="kind"><img src="/icons/kurye.webp?v=2" alt="" width="64" height="64">New game</p>
+      <p class="kind"><img src="/icons/kurye.webp?v=2" alt="" width="64" height="64"><span class="new"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 1.500l3 6.700 7.300.8-5.400 5 1.500 7.200L12 17.500l-6.400 3.700L7.100 14l-5.400-5 7.300-.8z" fill="currentColor"/></svg>New game</span></p>
       <h2>Couriera: Delivery Run</h2>
       <p>Grab the parcel and get it to the door. Dodge cars and potholes, outrun the thief and stay out of no entry streets.</p>
-      <a class="button" href="/kurye-is-basinda/dene/">Play in your browser <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 2.500v11l9-5.500z" fill="currentColor"/></svg></a>
+      <a class="button" href="/kurye-is-basinda/dene/?dil=en" target="_blank" rel="noopener">Play in your browser <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 2.500v11l9-5.500z" fill="currentColor"/></svg></a>
       <p class="note">Free, with no download or account. Swipe on a phone or use the arrow keys on a computer. Your progress stays in this browser only.</p>
       <ul>
         <li>14 couriers, some with their own outfits</li>
@@ -84,7 +84,7 @@
         <li>Daily tasks, a weekly run and a season path</li>
         <li>10 languages</li>
       </ul>
-      <p class="note">The Android app is coming soon to Google Play. <a href="/en/courier-chase/privacy/">Privacy policy</a></p>
+      <p class="note">The Android app is coming soon to Google Play. <a href="/en/courier-chase/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
     </div>
     <div class="shots">
       <img src="/icons/oyun/en-ana.webp" alt="Home screen: five couriers side by side" width="360" height="640" loading="lazy">

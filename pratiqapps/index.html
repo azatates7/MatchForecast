@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@700&display=swap">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#uygulamalar">İçeriğe geç</a>
@@ -32,7 +32,7 @@
       <a href="#uygulamalar">Uygulamalar</a>
       <a href="#oyun">Oyun</a>
       <a href="#iletisim">İletişim</a>
-      <a href="/en/" lang="en" hreflang="en" aria-label="English">EN</a>
+      <span class="langs"><a href="/?tr" lang="tr" hreflang="tr" aria-label="Türkçe" aria-current="page">TR</a><a href="/en/" lang="en" hreflang="en" aria-label="English">EN</a></span>
     </nav>
   </header>
 
@@ -40,7 +40,7 @@
     <div class="lead">
       <h1>Günlük işler için pratik uygulamalar</h1>
       <p>Maçı istatistiklerle okuyun, aramalarınızı yönetin, çekim gücünü ölçün, televizyona kumanda edin.</p>
-      <div class="go"><a class="button" href="#uygulamalar">Uygulamaları gör</a> <a class="button line" href="/kurye-is-basinda/dene/">Oyunu dene</a></div>
+      <a class="button" href="#uygulamalar">Uygulamaları gör</a>
     </div>
 
     <!-- Temsili ekranlar: sayılar örnektir. -->
@@ -72,10 +72,10 @@
 <section id="oyun" class="game">
   <div class="wrap">
     <div class="about">
-      <p class="kind"><img src="/icons/kurye.webp?v=2" alt="" width="64" height="64">Yeni oyun</p>
+      <p class="kind"><img src="/icons/kurye.webp?v=2" alt="" width="64" height="64"><span class="new"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 1.500l3 6.700 7.300.8-5.400 5 1.500 7.200L12 17.500l-6.400 3.700L7.100 14l-5.400-5 7.300-.8z" fill="currentColor"/></svg>Yeni oyun</span></p>
       <h2>Kurye İş Başında</h2>
       <p>Kargoyu kapıp kapıya yetiştirin. Araçlardan ve çukurlardan kaçın, peşinizdeki hırsızı atlatın, girilmez sokağa sapmayın.</p>
-      <a class="button" href="/kurye-is-basinda/dene/">Tarayıcıda dene <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 2.500v11l9-5.500z" fill="currentColor"/></svg></a>
+      <a class="button" href="/kurye-is-basinda/dene/?dil=tr" target="_blank" rel="noopener">Tarayıcıda dene <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 2.500v11l9-5.500z" fill="currentColor"/></svg></a>
       <p class="note">Ücretsiz, indirme ve hesap gerekmez. Telefonda ekranı kaydırarak, bilgisayarda yön tuşlarıyla oynanır. İlerlemeniz yalnız bu tarayıcıda saklanır.</p>
       <ul>
         <li>14 kurye; bazılarının kendine özgü kıyafeti var</li>
@@ -84,7 +84,7 @@
         <li>Günlük görevler, haftalık koşu ve sezon yolu</li>
         <li>10 dil</li>
       </ul>
-      <p class="note">Android uygulaması yakında Google Play’de. <a href="/kurye-is-basinda/gizlilik/">Gizlilik politikası</a></p>
+      <p class="note">Android uygulaması yakında Google Play’de. <a href="/kurye-is-basinda/gizlilik/" target="_blank" rel="noopener">Gizlilik politikası</a></p>
     </div>
     <div class="shots">
       <img src="/icons/oyun/tr-ana.webp" alt="Oyunun ana ekranı: beş kurye yan yana" width="360" height="640" loading="lazy">
