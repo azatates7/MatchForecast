@@ -38,6 +38,9 @@ h1 { font-size: clamp(38px, 5vw, 60px); }
 .lead p { font-size: 19px; max-width: 34ch; }
 .button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 12px; background: var(--cyan); color: var(--ink-fixed); font-weight: 600; text-decoration: none; }
 .button:hover { background: #fff; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; }
+.line { background: none; color: #fff; box-shadow: inset 0 0 0 2px #fff; }
+.line:hover { color: var(--ink-fixed); }
 
 /* Telefonlar alt kenardan taşar. */
 .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-self: end; height: clamp(460px, 68svh, 600px); }
@@ -85,6 +88,22 @@ ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-wei
 li { display: flex; gap: 12px; }
 li::before { content: ""; flex: none; width: 7px; height: 13px; margin: 4px 4px 0; border: solid var(--accent); border-width: 0 3px 3px 0; rotate: 45deg; }
 
+/* Oyun bölümü: oyunun kendi renkleri */
+.game { background: #14342c; color: #fff; padding-block: 72px; overflow: hidden; }
+.game :focus-visible { outline-color: #ffc62e; }
+.game .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+.about { display: grid; gap: 20px; justify-items: start; }
+.about > p { max-width: 46ch; }
+.kind { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #ffc62e; }
+.kind img { border-radius: 24%; }
+.game .button { background: #ffc62e; color: #14342c; font-size: 19px; min-height: 56px; padding-inline: 28px; }
+.game .button:hover { background: #fff; }
+.game .note { color: #c3d6ce; }
+.game li::before { border-color: #ffc62e; }
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: center; }
+.shots img { width: 100%; height: auto; border-radius: 22px; }
+.shots img:first-child { grid-column: 2; grid-row: 1; scale: 1.08; z-index: 1; }
+
 .contact { background: var(--violet); color: #fff; padding-block: 64px; }
 .contact .wrap { display: grid; gap: 20px; justify-items: start; }
 .mail { font-size: clamp(24px, 4vw, 40px); text-underline-offset: 8px; text-decoration-color: var(--cyan); text-decoration-thickness: 3px; }
@@ -103,6 +122,8 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding-block
 @media (max-width: 860px) {
   .intro { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .lead { padding-block: 32px 28px; }
+  .game { padding-block: 48px; }
+  .game .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .phones { height: 380px; }
   article { grid-template-columns: 88px minmax(0, 1fr); gap: 20px 24px; align-items: start; }
   article ul { grid-column: 2; }
@@ -117,6 +138,8 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding-block
   .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); height: 340px; }
   .remote { display: none; }
   article { grid-template-columns: 72px minmax(0, 1fr); }
+  .shots { gap: 8px; }
+  .shots img { border-radius: 14px; }
   article > img { grid-row: 1; }
   article > div { display: contents; }
   article h3 { align-self: center; }
