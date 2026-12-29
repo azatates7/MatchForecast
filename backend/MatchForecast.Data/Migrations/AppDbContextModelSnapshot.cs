@@ -580,6 +580,14 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTime?>("FullTimeNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("full_time_notified_at");
+
+                    b.Property<DateTime?>("HalfTimeNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("half_time_notified_at");
+
                     b.Property<string>("HomeTeam")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -597,6 +605,18 @@ namespace MatchForecast.Data.Migrations
                     b.Property<DateTime?>("LineupsNotifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lineups_notified_at");
+
+                    b.Property<int?>("LiveAwayGoals")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_away_goals");
+
+                    b.Property<int?>("LiveHomeGoals")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_home_goals");
+
+                    b.Property<int?>("LiveRedCards")
+                        .HasColumnType("integer")
+                        .HasColumnName("live_red_cards");
 
                     b.HasKey("UserId", "FixtureId");
 
@@ -1273,6 +1293,18 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnName("first_created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("FullTimeNotificationsOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("full_time_notifications_off");
+
+                    b.Property<bool>("GoalNotificationsOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("goal_notifications_off");
+
+                    b.Property<bool>("HalfTimeNotificationsOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("half_time_notifications_on");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -1301,6 +1333,10 @@ namespace MatchForecast.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("password_hash");
+
+                    b.Property<bool>("RedCardNotificationsOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("red_card_notifications_off");
 
                     b.Property<string>("Telephone")
                         .HasMaxLength(64)

@@ -7,7 +7,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
-import com.matchforecast.backendv2.models.common.match.Bet365Odds;
 import com.matchforecast.backendv2.models.common.match.CachedStandings;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.MarketOdds;
@@ -134,7 +133,9 @@ class MatchDataParsersTest {
         MarketOdds odds = MatchDataParsers.marketOdds(json.readValue(body, MatchDataParsers.OddsResponse.class));
 
         assertThat(odds.bookmakers()).isEqualTo(2);
-        assertThat(odds.bet365()).isEqualTo(new Bet365Odds(2.0, 3.4, 3.8, 1.8, 2.0, null, null, null, null, null, "2026-12-24T18:00:00+00:00"));
+        assertThat(odds.under25().averageOdd()).isEqualTo(2.0);
+        assertThat(odds.bttsNo()).isNull();
+        assertThat(odds.updatedAt()).isEqualTo("2026-12-24T18:00:00+00:00");
         assertThat(odds.home().averageOdd()).isEqualTo(2.05);
         double total = odds.home().probability() + odds.draw().probability() + odds.away().probability();
         assertThat(total).isCloseTo(1.0, within(1e-9));

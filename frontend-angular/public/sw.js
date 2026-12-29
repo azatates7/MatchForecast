@@ -1,7 +1,7 @@
 /*
  * Service worker: yalnızca push bildirimleri (önbellek / çevrimdışı yok). frontend/public/sw.js ve
  * frontend-angular/public/sw.js aynı dosyadır. Bildirim içeriği backend'deki PushMessage: { title, body, url, tag }.
- * - Aynı tag'li yeni bildirim eskisinin yerine geçer (maç başına "kadrolar" ve "başladı" ayrı).
+ * - Aynı tag'li yeni bildirim eskisinin yerine geçer (maç başına her tür ayrı; gol etiketi skoru içerir, her gol ayrı bildirimdir).
  * - Tıklanınca site açıksa o sekme maça gider, değilse yeni pencere açılır.
  */
 self.addEventListener('install', () => self.skipWaiting())

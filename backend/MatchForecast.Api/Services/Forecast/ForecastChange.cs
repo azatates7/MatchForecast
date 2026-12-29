@@ -57,27 +57,26 @@ public static class ForecastChange
     /// <param name="match">Maç.</param>
     /// <param name="previous">Yenilemeden önceki tahmin.</param>
     /// <param name="current">Yeni tahminin olasılıkları.</param>
-    /// <param name="lang">Kullanıcının dili ("tr" | "en").</param>
+    /// <param name="lang">Kullanıcının dili ("tr" | "en" | "de").</param>
     /// <returns>Bildirim; dokununca maç açılır.</returns>
     public static PushMessage Message(MatchSummary match, PreviousForecast previous, OutcomeProbabilities current, string lang)
     {
-        var en = lang.StartsWith("en", StringComparison.OrdinalIgnoreCase);
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
-        var change = $"{Text(match, FullTime(previous.Outcomes), en)} => {Text(match, FullTime(current), en)}";
+        var change = $"{Text(match, FullTime(previous.Outcomes), lang)} => {Text(match, FullTime(current), lang)}";
 
-        return en
-            ? new PushMessage("Forecast updated", $"{teams}: forecast changed with the starting XIs. {change}.", $"/match/{match.Id}", $"match-{match.Id}-forecast")
-            : new PushMessage("Tahmin güncellendi", $"{teams}: resmi 11'lerle tahmin değişti. {change}.", $"/match/{match.Id}", $"match-{match.Id}-forecast");
+        return new PushMessage(PushLanguage.T(lang, "Tahmin güncellendi", "Forecast updated", "Prognose aktualisiert"),
+            PushLanguage.T(lang, $"{teams}: resmi 11'lerle tahmin değişti. {change}.", $"{teams}: forecast changed with the starting XIs. {change}.",
+                $"{teams}: Die Prognose hat sich mit den Startaufstellungen geändert. {change}."), $"/match/{match.Id}", $"match-{match.Id}-forecast");
     }
 
     // "Galatasaray kazanır 2-1" / "Beraberlik 1-1"
-    private static string Text(MatchSummary match, Pick pick, bool en)
+    private static string Text(MatchSummary match, Pick pick, string lang)
     {
         var side = pick.Side switch
         {
-            "home" => en ? $"{match.HomeTeam} win" : $"{match.HomeTeam} kazanır",
-            "away" => en ? $"{match.AwayTeam} win" : $"{match.AwayTeam} kazanır",
-            _ => en ? "Draw" : "Beraberlik",
+            "home" => PushLanguage.T(lang, $"{match.HomeTeam} kazanır", $"{match.HomeTeam} win", $"Sieg {match.HomeTeam}"),
+            "away" => PushLanguage.T(lang, $"{match.AwayTeam} kazanır", $"{match.AwayTeam} win", $"Sieg {match.AwayTeam}"),
+            _ => PushLanguage.T(lang, "Beraberlik", "Draw", "Unentschieden"),
         };
 
         return pick.Score is { } s ? $"{side} {s.Home.ToString(CultureInfo.InvariantCulture)}-{s.Away.ToString(CultureInfo.InvariantCulture)}" : side;

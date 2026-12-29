@@ -48,7 +48,7 @@ public class PushNotifier {
      * @param endpoint Push adresi (doğrulanmış)
      * @param p256dh Tarayıcının açık anahtarı
      * @param auth Tarayıcının auth değeri
-     * @param language Tarayıcı dili; "en" ile başlıyorsa en, değilse tr
+     * @param language Tarayıcı dili; "en" ya da "de" ile başlıyorsa o dil, değilse tr
      */
     public void save(int userId, String endpoint, String p256dh, String auth, String language) {
         jdbc.sql("""
@@ -57,9 +57,22 @@ public class PushNotifier {
                 ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, language = EXCLUDED.language
                 """)
             .param("userId", userId).param("endpoint", endpoint.trim()).param("p256dh", p256dh.trim()).param("auth", auth.trim())
-            .param("language", language != null && language.toLowerCase(Locale.ROOT).startsWith("en") ? "en" : "tr")
+            .param("language", language(language))
             .param("now", OffsetDateTime.now(clock))
             .update();
+    }
+
+    /**
+     * @param language Tarayıcı dili (ör. "de-DE")
+     * @return en, de ya da varsayılan olarak tr
+     */
+    static String language(String language) {
+        String value = language == null ? "" : language.toLowerCase(Locale.ROOT);
+        if (value.startsWith("en")) {
+            return "en";
+        }
+
+        return value.startsWith("de") ? "de" : "tr";
     }
 
     /**
@@ -75,7 +88,7 @@ public class PushNotifier {
 
     /**
      * @param userIds Kullanıcılar
-     * @param message Dile göre bildirim ("tr" / "en")
+     * @param message Dile göre bildirim ("tr" / "en" / "de")
      * @return Gönderilen bildirim sayısı
      */
     public int notify(Collection<Integer> userIds, Function<String, PushSender.PushMessage> message) {

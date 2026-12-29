@@ -986,16 +986,19 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .stats-note { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
 
-/* Piyasa karşılaştırması (oran harmanlama; yalnızca admin): istatistik tablosu biçimini kullanır */
+/* Piyasa oranları: bahis şirketlerinin ortalaması, piyasa olasılığı ve tahminimiz */
 .market { margin: 2rem 0 0; }
-.market .absences-note { margin-bottom: 0.5rem; }
-.bet365-markets { display: grid; margin-top: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(max(15rem, 40%), 1fr)); gap: 0.6rem; }
-.bet365-market { padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.bet365-market h4 { margin: 0 0 0.45rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.bet365-market ul { display: flex; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.bet365-market li { flex: 1; display: flex; justify-content: space-between; gap: 0.35rem; padding: 0.3rem 0.5rem; border-radius: 6px; background: color-mix(in srgb, var(--line) 45%, transparent); font-variant-numeric: tabular-nums; }
-.bet365-market li span { color: var(--muted); }
-.market-divergent { margin-left: 0.4rem; color: var(--danger); }
+.market-groups { display: grid; margin-top: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(max(15rem, 40%), 1fr)); gap: 0.6rem; }
+.market-group { padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.market-group h4 { margin: 0 0 0.45rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.market-group ul { display: flex; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.market-group li { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.05rem; padding: 0.4rem 0.3rem; border: 1px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--line) 45%, transparent); font-variant-numeric: tabular-nums; }
+.market-group li.is-divergent { border-color: var(--card); }
+.market-group li span, .market-group li small { color: var(--muted); }
+.market-group li small { font-size: 0.76rem; }
+.market-group li strong { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.2; }
+.market-group li b { font-size: 0.8rem; font-weight: 600; }
+.market-gap { margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--card); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--card) 10%, transparent); font-size: 0.9rem; }
 
 .muted { color: var(--muted); }
 

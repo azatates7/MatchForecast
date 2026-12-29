@@ -30,7 +30,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Favori maç bildirimleri; v1'deki FavoriteNotificationWorker ile aynı kurallar, dakikada bir tarar.
+ * Favori maç bildirimleri; v1'deki FavoriteNotificationWorker ile aynı kadro ve başlama kuralları, dakikada bir tarar. Varsayılan kapalıdır, bildirimleri v1 gönderir.
+ * Gol, kırmızı kart, devre arası ve maç sonu bildirimleri yalnızca v1'dedir.
  * - Kadro: maça Push__LineupLeadMinutes (60) kala, iki takımın resmi 11'i açıklanınca bir kez. Maç başlayınca ya da bitince sessizce kapanır.
  * - Başlama: durum canlıya geçince bir kez, başlama saatinden en geç Push__KickoffGraceMinutes (20) sonra.
  * - En fazla bir kez: satır önce işaretlenir, sonra gönderilir. İşaretleme koşulludur, yani aynı satırı iki örnek birden gönderemez.

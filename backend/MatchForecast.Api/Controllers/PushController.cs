@@ -57,7 +57,7 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
         row.UserId = userId;
         row.P256dh = request.P256dh!.Trim();
         row.Auth = request.Auth!.Trim();
-        row.Language = request.Language?.StartsWith("en", StringComparison.OrdinalIgnoreCase) == true ? "en" : "tr";
+        row.Language = PushLanguage.Normalize(request.Language);
         await db.SaveChangesAsync(cancellationToken);
 
         return NoContent();
@@ -86,9 +86,10 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
         if (User.GetUserId() is not { } userId)
             return Unauthorized();
 
-        var sent = await notifier.NotifyAsync([userId], lang => lang == "en"
-            ? new PushMessage("MatchForecast", "Notifications are on. You'll be notified about your favourite matches.", "/", "test")
-            : new PushMessage("MatchForecast", "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.", "/", "test"), cancellationToken);
+        var sent = await notifier.NotifyAsync([userId], lang => new PushMessage("MatchForecast", PushLanguage.T(lang,
+            "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.",
+            "Notifications are on. You'll be notified about your favourite matches.",
+            "Benachrichtigungen sind an. Du wirst über deine Favoriten informiert."), "/", "test"), cancellationToken);
 
         return new TestResponse(sent);
     }

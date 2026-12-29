@@ -1,5 +1,6 @@
 using System.Globalization;
 using MatchForecast.Api.Options;
+using MatchForecast.Api.Services.Accuracy;
 using MatchForecast.Api.Services.Locks;
 using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
@@ -15,10 +16,12 @@ namespace MatchForecast.Api.Services.Push;
 
 /*
  * Favori maç bildirimleri; dakikada bir tarar. Push kapalıysa (VAPID anahtarı yok) hiçbir şey yapmaz.
- * - Aday: başlamasına LineupLeadMinutes (60) kalmış ya da KickoffGraceMinutes (20) önce başlamış, bildirimi bitmemiş favoriler.
- *   Maç başına bir kez API-Football'a sorulur (önbellekli); aynı maçı favorileyen herkes aynı sonucu kullanır.
+ * - Aday: başlamasına LineupLeadMinutes (60) kalmış ya da son InPlayHours (4) saatte başlamış, maç sonu bildirimi bitmemiş favoriler. Aynı maçı favorileyen herkes aynı sonucu kullanır.
+ *   Başlama saati geçen maçların hepsi tek istekte okunur (20 maça kadar; durum, skor ve olaylar), başlamamış maç önbellekli maç bilgisinden.
  * - Kadro: maç başlamadan resmi 11'ler (iki takım) açıklanınca "kadrolar açıklandı". Açıklanmadıysa bildirim gitmez; boş kadro 5 dk önbellekte durduğu için API'ye en fazla 5 dakikada bir sorulur. Maç başlayınca kadro bildirimi kapanır.
  * - Başlama: durum canlıya geçince "maç başladı" (başlama saatinden en geç KickoffGraceMinutes sonra; daha geç kalan bildirim gönderilmez, yalnızca işaretlenir). Bitmiş / ertelenmiş / iptal maçta ikisi de sessizce kapanır.
+ * - Gol / kırmızı kart: favoride kayıtlı son skor ve kart sayısıyla karşılaştırılır. Maç sürerken eklenen favoride ilk tarama yalnızca güncel değeri yazar, eski olaylar bildirilmez. Skor geri düşerse (VAR) "gol iptal" gider.
+ * - Devre arası: durum HT iken; ikinci yarı başladıysa sessizce kapanır. Maç sonu: FT / AET / PEN, varsa maç öncesi tahminin sonucuyla.
  * - En fazla bir kez: alanlar önce veritabanına yazılır, sonra gönderilir (gönderim başarısızsa tekrar denenmez).
  * - Birden fazla API örneği varsa aynı anda tek tarama (RunningKey kilidi; Redis ve veritabanı yoksa yine çalışır).
  * - Kullanıcı bir türü kapattıysa (bildirim tercihleri) o tür ona gönderilmez.
@@ -33,6 +36,7 @@ public sealed class FavoriteNotificationWorker(
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RunningTtl = TimeSpan.FromMinutes(2);
     public const int RetentionDays = 2;
+    public const int InPlayHours = 4; // Uzatma, penaltılar ve geç başlama dahil
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -84,6 +88,9 @@ public sealed class FavoriteNotificationWorker(
         }
     }
 
+    // Kullanıcının açık tuttuğu türler (NotificationSettingsController). Kayıt yoksa (ör. testte) varsayılan: devre arası dışında hepsi açık.
+    private sealed record Wanted(bool Lineups = true, bool Kickoff = true, bool Goals = true, bool RedCards = true, bool HalfTime = false, bool FullTime = true);
+
     private sealed record Outgoing(IReadOnlyCollection<int> UserIds, Func<string, PushMessage> Message);
 
     // Test edilebilsin diye zaman ve bağımlılıklar parametre. Dönüş: gönderilen bildirim sayısı (cihaz başına).
@@ -96,28 +103,41 @@ public sealed class FavoriteNotificationWorker(
 
         var lead = TimeSpan.FromMinutes(Math.Max(1, opt.LineupLeadMinutes));
         var grace = TimeSpan.FromMinutes(Math.Max(1, opt.KickoffGraceMinutes));
-        var from = local - grace;
+        var from = local.AddHours(-InPlayHours);
         var to = local + lead;
         var rows = await db.MatchFavorites
-            .Where(f => f.Kickoff >= from && f.Kickoff <= to && (f.LineupsNotifiedAt == null || f.KickoffNotifiedAt == null))
+            .Where(f => f.Kickoff >= from && f.Kickoff <= to && f.FullTimeNotifiedAt == null)
             .ToListAsync(cancellationToken);
 
-        // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş bir maç için bildirim gelmez. Kayıt yoksa (ör. testte) ikisi de açık sayılır.
+        // Bildirim tercihi (NotificationSettingsController): kapatılan tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş bir maç için bildirim gelmez.
         var userIds = rows.Select(r => r.UserId).Distinct().ToList();
-        var muted = await db.Users
-            .Where(u => userIds.Contains(u.Id) && (u.LineupNotificationsOff || u.KickoffNotificationsOff))
-            .Select(u => new { u.Id, u.LineupNotificationsOff, u.KickoffNotificationsOff })
-            .ToDictionaryAsync(u => u.Id, cancellationToken);
-        bool Wants(int userId, bool lineups) =>
-            !muted.TryGetValue(userId, out var m) || !(lineups ? m.LineupNotificationsOff : m.KickoffNotificationsOff);
+        var settings = await db.Users
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => new
+            {
+                u.Id,
+                Wanted = new Wanted(!u.LineupNotificationsOff, !u.KickoffNotificationsOff, !u.GoalNotificationsOff, !u.RedCardNotificationsOff,
+                    u.HalfTimeNotificationsOn, !u.FullTimeNotificationsOff)
+            })
+            .ToDictionaryAsync(u => u.Id, u => u.Wanted, cancellationToken);
+        var defaults = new Wanted();
 
         var outgoing = new List<Outgoing>();
+        void Queue(IEnumerable<MatchFavorite> favorites, Func<Wanted, bool> wants, Func<string, PushMessage> message)
+        {
+            var ids = favorites.Select(r => r.UserId).Where(id => wants(settings.GetValueOrDefault(id, defaults))).ToList();
+            if (ids.Count > 0)
+                outgoing.Add(new Outgoing(ids, message));
+        }
+
+        var snapshots = await LoadSnapshotsAsync(odds, rows.Where(r => r.Kickoff <= local).Select(r => r.FixtureId).Distinct().ToList(), logger, cancellationToken);
         foreach (var group in rows.GroupBy(r => r.FixtureId))
         {
+            var snapshot = snapshots.GetValueOrDefault(group.Key);
             MatchSummary? match;
             try
             {
-                match = await odds.GetMatchAsync(group.Key, cancellationToken);
+                match = snapshot?.Match ?? await odds.GetMatchAsync(group.Key, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -143,7 +163,7 @@ public sealed class FavoriteNotificationWorker(
                 else if (match.Kickoff - now <= lead && await LineupsReadyAsync(odds, match.Id, logger, cancellationToken))
                 {
                     Mark(waitingLineups, lineups: true, local);
-                    outgoing.Add(new Outgoing(waitingLineups.Select(r => r.UserId).Where(id => Wants(id, lineups: true)).ToList(), lang => LineupsMessage(match, lang)));
+                    Queue(waitingLineups, w => w.Lineups, lang => LineupsMessage(match, lang));
                 }
             }
 
@@ -151,7 +171,32 @@ public sealed class FavoriteNotificationWorker(
             {
                 Mark(waitingKickoff, lineups: false, local);
                 if (live && now - match.Kickoff <= grace)
-                    outgoing.Add(new Outgoing(waitingKickoff.Select(r => r.UserId).Where(id => Wants(id, lineups: false)).ToList(), lang => KickoffMessage(match, lang)));
+                    Queue(waitingKickoff, w => w.Kickoff, lang => KickoffMessage(match, lang));
+            }
+
+            if (!live && !over)
+            {
+                // Başlamadan görülen favori 0-0'dan sayılır; ilk dakikadaki gol de bildirilir.
+                foreach (var row in group.Where(r => r.LiveHomeGoals is null))
+                    (row.LiveHomeGoals, row.LiveAwayGoals, row.LiveRedCards) = (0, 0, 0);
+                continue;
+            }
+
+            QueueScoreChanges(snapshot ?? new LiveSnapshot(match, []), group.ToList(), Queue);
+            if (snapshot is not null)
+                QueueRedCards(snapshot, group.ToList(), Queue);
+
+            QueueHalfTime(match, group.ToList(), local, Queue);
+
+            if (over)
+            {
+                foreach (var row in group)
+                    row.FullTimeNotifiedAt = local;
+                if (Played(match))
+                {
+                    var settlement = await LoadSettlementAsync(db, match, logger, cancellationToken);
+                    Queue(group, w => w.FullTime, lang => LiveMatchNotifications.FullTime(match, settlement, lang));
+                }
             }
         }
 
@@ -162,6 +207,104 @@ public sealed class FavoriteNotificationWorker(
             sent += await notifier.NotifyAsync(o.UserIds, o.Message, cancellationToken);
 
         return sent;
+    }
+
+    // Gol ve iptal edilen gol; favoriler farklı zamanda eklenmiş olabileceği için her biri kendi kayıtlı değeriyle karşılaştırılır.
+    private static void QueueScoreChanges(LiveSnapshot live, List<MatchFavorite> favorites, Action<IEnumerable<MatchFavorite>, Func<Wanted, bool>, Func<string, PushMessage>> queue)
+    {
+        var match = live.Match;
+        if (match.HomeGoals is { } home && match.AwayGoals is { } away)
+        {
+            foreach (var same in favorites.GroupBy(r => (Home: r.LiveHomeGoals, Away: r.LiveAwayGoals)).ToList())
+            {
+                foreach (var row in same)
+                    (row.LiveHomeGoals, row.LiveAwayGoals) = (home, away);
+                if (same.Key is not { Home: { } oldHome, Away: { } oldAway })
+                    continue;
+
+                if (home > oldHome || away > oldAway)
+                    queue(same, w => w.Goals, lang => LiveMatchNotifications.Goal(live, oldHome + oldAway, lang));
+                else if (home < oldHome || away < oldAway)
+                    queue(same, w => w.Goals, lang => LiveMatchNotifications.GoalCancelled(match, lang));
+            }
+        }
+    }
+
+    // Olay listesi sonradan boş gelirse (kaynak vermedi) kayıtlı sayı değişmez ki aynı kart iki kez bildirilmesin.
+    private static void QueueRedCards(LiveSnapshot live, List<MatchFavorite> favorites, Action<IEnumerable<MatchFavorite>, Func<Wanted, bool>, Func<string, PushMessage>> queue)
+    {
+        if (live.Events.Count == 0)
+        {
+            foreach (var row in favorites)
+                row.LiveRedCards ??= 0;
+
+            return;
+        }
+
+        var cards = LiveMatchNotifications.RedCards(live.Events);
+        foreach (var same in favorites.GroupBy(r => r.LiveRedCards).ToList())
+        {
+            foreach (var row in same)
+                row.LiveRedCards = cards.Count;
+            if (same.Key is not { } known)
+                continue;
+
+            for (var i = known; i < cards.Count; i++)
+            {
+                var (card, number) = (cards[i], i + 1);
+                queue(same, w => w.RedCards, lang => LiveMatchNotifications.RedCard(live.Match, card, number, lang));
+            }
+        }
+    }
+
+    private static void QueueHalfTime(MatchSummary match, List<MatchFavorite> favorites, DateTime at,
+        Action<IEnumerable<MatchFavorite>, Func<Wanted, bool>, Func<string, PushMessage>> queue)
+    {
+        // İlk yarı sürüyor ya da maç durdu (SUSP / INT): devre arası henüz gelmemiş olabilir.
+        if (match.Status.ToUpperInvariant() is "1H" or "LIVE" or "SUSP" or "INT")
+            return;
+
+        var waiting = favorites.Where(r => r.HalfTimeNotifiedAt is null).ToList();
+        foreach (var row in waiting)
+            row.HalfTimeNotifiedAt = at;
+        if (string.Equals(match.Status, "HT", StringComparison.OrdinalIgnoreCase))
+            queue(waiting, w => w.HalfTime, lang => LiveMatchNotifications.HalfTime(match, lang));
+    }
+
+    // Sahada tamamlanmış maç; hükmen, iptal, yarıda kalan ve ertelenen maçta "maç bitti" gitmez.
+    private static bool Played(MatchSummary match) =>
+        match.Status.ToUpperInvariant() is "FT" or "AET" or "PEN" && match.HomeGoals is not null && match.AwayGoals is not null;
+
+    // Toplu okuma başarısız olursa boş döner: maçlar önbellekli maç bilgisinden okunur, bir dakika sonra yeniden denenir.
+    private static async Task<Dictionary<int, LiveSnapshot>> LoadSnapshotsAsync(IOddsProvider odds, List<int> fixtureIds, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (fixtureIds.Count == 0)
+            return [];
+
+        try
+        {
+            return (await odds.GetLiveSnapshotsAsync(fixtureIds, cancellationToken) ?? []).ToDictionary(s => s.Match.Id);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Favorite notifications: {Count} live fixtures could not be loaded together.", fixtureIds.Count);
+
+            return [];
+        }
+    }
+
+    private static async Task<MatchSettlementResponse?> LoadSettlementAsync(AppDbContext db, MatchSummary match, ILogger logger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ForecastSettlement.LoadAsync(db, match, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Favorite notifications: forecast result of fixture {Id} could not be loaded.", match.Id);
+
+            return null;
+        }
     }
 
     private static void Mark(IEnumerable<MatchFavorite> rows, bool lineups, DateTime at)
@@ -218,20 +361,18 @@ public sealed class FavoriteNotificationWorker(
         var time = TimeZoneInfo.ConvertTime(match.Kickoff, IstanbulTime.Zone).ToString("HH:mm", CultureInfo.InvariantCulture);
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
 
-        return En(lang)
-            ? new PushMessage("Lineups announced", $"{teams}: starting XIs are out. Kick-off {time}.", Url(match), $"match-{match.Id}-lineups")
-            : new PushMessage("Kadrolar açıklandı", $"{teams}: ilk 11'ler belli oldu. Başlama {time}.", Url(match), $"match-{match.Id}-lineups");
+        return new PushMessage(PushLanguage.T(lang, "Kadrolar açıklandı", "Lineups announced", "Aufstellungen sind da"),
+            PushLanguage.T(lang, $"{teams}: ilk 11'ler belli oldu. Başlama {time}.", $"{teams}: starting XIs are out. Kick-off {time}.",
+                $"{teams}: Die Startelf steht fest. Anpfiff {time}."), Url(match), $"match-{match.Id}-lineups");
     }
 
     public static PushMessage KickoffMessage(MatchSummary match, string lang)
     {
         var teams = $"{match.HomeTeam} – {match.AwayTeam}";
 
-        return En(lang)
-            ? new PushMessage("Kick-off", $"{teams} has started.", Url(match), $"match-{match.Id}-kickoff")
-            : new PushMessage("Maç başladı", $"{teams} maçı başladı.", Url(match), $"match-{match.Id}-kickoff");
+        return new PushMessage(PushLanguage.T(lang, "Maç başladı", "Kick-off", "Anpfiff"),
+            PushLanguage.T(lang, $"{teams} maçı başladı.", $"{teams} has started.", $"{teams} hat begonnen."), Url(match), $"match-{match.Id}-kickoff");
     }
 
-    private static bool En(string lang) => lang.StartsWith("en", StringComparison.OrdinalIgnoreCase);
     private static string Url(MatchSummary match) => $"/match/{match.Id}";
 }

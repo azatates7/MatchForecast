@@ -92,9 +92,12 @@ sekmeyi, `#admin/<sekme>` ilgili sekmeyi açar; tarayıcının geri/ileri düğm
 
 ## Favori maç bildirimleri (Web Push)
 
-Giriş yapmış kullanıcı maç listesindeki yıldızla maçı favoriler (misafirde yok). Favori maç için iki bildirim gider:
-resmi 11'ler açıklanınca (maça en fazla 60 dk kala; açıklanmazsa bildirim yok) ve maç başlayınca. Tarama dakikada bir
-çalışır (`FavoriteNotificationWorker`); her bildirim en fazla bir kez gider.
+Giriş yapmış kullanıcı maç listesindeki yıldızla maçı favoriler (misafirde yok). Favori maç için giden bildirimler:
+resmi 11'ler açıklanınca (maça en fazla 60 dk kala; açıklanmazsa bildirim yok), maç başlayınca, gol olunca (VAR iptal
+ederse "gol iptal"), kırmızı kartta, devre arasında (varsayılan kapalı) ve maç bitince (varsa maç öncesi tahminin
+sonucuyla). Tarama dakikada bir çalışır (`FavoriteNotificationWorker`, yalnızca v1); her bildirim en fazla bir kez gider.
+Süren favori maçların hepsi tek API-Football isteğiyle okunur (`fixtures?ids=`, 20 maça kadar): favori maç sürerken
+dakikada bir istek. Son bildirilen skor ve kart sayısı `match_favorites.live_*` kolonlarındadır.
 
 Kurulum:
 1. VAPID anahtar çifti üret (bir kez; değişirse tüm abonelikler geçersiz olur): `npx web-push generate-vapid-keys`
@@ -103,10 +106,11 @@ Kurulum:
 3. Migration: `dotnet ef migrations add AddMatchFavoritesAndPush --project MatchForecast.Data --startup-project MatchForecast.Api`
    (`match_favorites`, `push_subscriptions` tabloları). Bildirim tercihleri için ayrıca:
    `dotnet ef migrations add AddNotificationPreferences --project MatchForecast.Data --startup-project MatchForecast.Api`
-   (`users.lineup_notifications_off`, `users.kickoff_notifications_off`; varsayılan false = bildirim açık). İlk migration
+   (`users.lineup_notifications_off`, `users.kickoff_notifications_off`; varsayılan false = bildirim açık). Gol, kırmızı
+   kart, devre arası ve maç sonu kolonları: `AddLiveMatchNotifications`. İlk migration
    henüz oluşturulmadıysa tek migration ikisini birlikte kapsar.
 
-Bildirim tercihleri: üst bardaki zil (üyelerde). "Kadrolar açıklanınca" / "Maç başlayınca" hesaba bağlıdır
+Bildirim tercihleri: üst bardaki zil (üyelerde). Altı tür ayrı ayrı açılıp kapanır, hesaba bağlıdır
 (`GET/PUT /api/me/notification-settings`). Kapalı tür gönderilmez ama yine işaretlenir; sonradan açılınca geçmiş maç
 için bildirim gelmez. Misafir yıldıza dokununca üyelik notu çıkar ("Ücretsiz kayıt ol" => kayıt formu).
 Zilde bildirimi bekleyen maç sayısı (rozet) ve panelde liste (`GET /api/me/favorite-matches/pending`; yalnızca

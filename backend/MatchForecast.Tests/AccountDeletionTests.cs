@@ -72,6 +72,8 @@ public partial class AccountDeletionTests(WebApplicationFactory<Program> factory
         Assert.False(await db.UserFavoriteLeagues.AnyAsync(x => x.UserId == user.Id));
         Assert.False(await db.MatchFavorites.AnyAsync(x => x.UserId == user.Id));
         Assert.False(user.LineupNotificationsOff);
+        Assert.False(user.GoalNotificationsOff);
+        Assert.False(user.HalfTimeNotificationsOn);
         Assert.Equal([RoleNames.User], await db.UserRoles.Where(x => x.UserId == user.Id).Select(x => x.Role.Name).ToListAsync());
     }
 
@@ -157,6 +159,8 @@ public partial class AccountDeletionTests(WebApplicationFactory<Program> factory
         user.CreatedAt = at;
         user.FirstCreatedAt = at;
         user.LineupNotificationsOff = true;
+        user.GoalNotificationsOff = true;
+        user.HalfTimeNotificationsOn = true;
         db.UserFavoriteLeagues.Add(new UserFavoriteLeague { UserId = user.Id, League = "Turkey / Süper Lig", CreatedAt = at });
         db.MatchFavorites.Add(new MatchFavorite { UserId = user.Id, FixtureId = 1, Kickoff = at, HomeTeam = "A", AwayTeam = "B", CreatedAt = at });
         await db.SaveChangesAsync();

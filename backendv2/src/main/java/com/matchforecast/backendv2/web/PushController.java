@@ -104,9 +104,11 @@ public class PushController {
             return guest();
         }
 
-        int sent = notifier.notify(List.of(userId(jwt)), language -> "en".equals(language)
-            ? new PushSender.PushMessage("MatchForecast", "Notifications are on. You'll be notified about your favourite matches.", "/", "test")
-            : new PushSender.PushMessage("MatchForecast", "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.", "/", "test"));
+        int sent = notifier.notify(List.of(userId(jwt)), language -> new PushSender.PushMessage("MatchForecast", switch (language) {
+            case "en" -> "Notifications are on. You'll be notified about your favourite matches.";
+            case "de" -> "Benachrichtigungen sind an. Du wirst über deine Favoriten informiert.";
+            default -> "Bildirimler açık. Favori maçlarınız için bildirim alacaksınız.";
+        }, "/", "test"));
 
         return ResponseEntity.ok(new PushTestResponse(sent));
     }

@@ -5,7 +5,7 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
 ## Nasıl çalışır
 
 1. **Maçlar:** `ApiFootballOddsProvider` günün maçlarını çeker (canlı maç varsa liste önbelleği 1 dk), bitmiş maçları
-   eler. Canlı maçlarda skor ve dakika listede ve tahmin başlığında görünür; frontend listeyi canlı maç varken periyodik
+   eler. Canlı maçlarda skor ve dakika listede ve tahmin başlığında görünür; frontend listeyi canlı maç varken dakikada bir
    yeniler. Listede Türkiye Süper Lig grubu her zaman en üstte gösterilir.
 2. **Araştırma** (`Absences:Enabled`): `GeminiAbsenceResearcher` tek bir Google aramasıyla eksik oyuncuları, hakemi
    (maç başı kart/penaltı, VAR/AVAR; orta hakemin adı API-Football biliyorsa ondan) ve yedek olarak son 5 maçı ve son resmi
@@ -58,15 +58,16 @@ Veri akışı, araştırma, olasılık hesabı ve tahmin seçimi. Genel bakış 
    saklanır, kalibrasyon bununla öğrenir. Grup bazında ayrı alt sınır: `GroupMinProbability` (ör. `{ "MatchWinner": 60 }`).
    Korner, kırmızı kart ve penaltı listeye girmez ("Yok/Olmaz" çoğu maçta %70+ çıkar); tabloda ve sonuç bölümünde
    ("Maçta penaltı: Olur / Olmaz") gösterilir.
-7. **Piyasa** (tablo yalnızca `forecast.market`): tahmin üretilirken `/odds` ile bahis
-   şirketlerinin oranları alınır, marj çıkarılıp ortalanır; 1X2, 2,5 üst ve KG için model / piyasa / harman
-   (`Forecast:MarketWeight`, 0,5) tablosu gösterilir. Tablo harmanlanmamış modeli gösterir; sonuç `result_json`'a kaydedilir.
+7. **Piyasa:** tahmin üretilirken `/odds` ile bahis şirketlerinin oranları alınır, marj çıkarılıp ortalanır. Model / piyasa / harman
+   (`Forecast:MarketWeight`, 0,5) karşılaştırması `forecast.market` olarak `result_json`'a kaydedilir ve isabet raporunda izlenir.
+   Ekranda Olasılıklar'ın altındaki **Piyasa oranları** kartı ortalama oranı, piyasa olasılığını ve ekrandaki tahminimizi yan yana
+   gösterir; fark 10 puan ve üstündeyse belirtir (`MarketCard`, `Market.ts`).
    Maç sonu tahminine piyasa `Forecast:ResultMarketWeight` (0,2) ağırlıkla katılır (`MarketBlender.BlendGoals`): oranları en iyi
    açıklayan gol beklentisi bulunur ve modelinkiyle karıştırılır; 1/X/2, alt / üst, KG ve muhtemel skorlar aynı beklentiden çıkar.
-   Oran 1 saat önbellekte tutulur. Bet365'in kendi oranları aynı kayıtta ayrı durur ve herkese `GET /api/matches/{id}/bet365`
-   ile verilir; tahmin yanıtına girmez.
+   Oran 1 saat önbellekte tutulur. Ortalamalar herkese `GET /api/matches/{id}/market-odds` ile verilir; hiçbir bahis şirketinin adı ya da
+   kendi oranı saklanmaz ve gösterilmez. Oran artık yoksa (bitmiş maç) kart tahminle saklanan ortalamaları kullanır.
 
-**Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `head-to-head:v1:{ev}:{deplasman}` (24 saat), `forecast:v6:{id}`, `odds:v1:{id}`,
+**Önbellek (Redis, `MatchForecast:` önekiyle):** `fixtures:{date}`, `fixture:{id}`, `head-to-head:v1:{ev}:{deplasman}` (24 saat), `forecast:v6:{id}`, `odds:v3:{id}`,
 `absences:v1:{id}` / `absences:v1:pre:{id}`. Tahmin süresi: `Ai:CacheMinutes`, ancak eksik araması varsa onunla
 sınırlı (maç günü `Absences:CacheMinutes` = 1440 dk: gece araması bütün günü kapsar, gün içinde tekrarlanmaz; ön bilgide maç gününe kadar). Redis hatası önbellek ıskası sayılır.
 Aynı maç için eşzamanlı istekler tek bir AI çağrısını bekler. Listede ✓ işareti tahmini önbellekte hazır olan maçlardır

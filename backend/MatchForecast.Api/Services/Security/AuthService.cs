@@ -253,6 +253,10 @@ public sealed partial class AuthService(
         user.DisplayName = null;
         user.LineupNotificationsOff = false;
         user.KickoffNotificationsOff = false;
+        user.GoalNotificationsOff = false;
+        user.RedCardNotificationsOff = false;
+        user.FullTimeNotificationsOff = false;
+        user.HalfTimeNotificationsOn = false;
         ResetTwoFactor(user);
         user.Telephone = null;
         user.TelephoneHint = null;

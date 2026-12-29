@@ -47,6 +47,11 @@ public sealed class User
     // Favori maç bildirim tercihleri (NotificationSettingsController). "Kapalı" olarak tutulur: varsayılan false = açık, yeni kolon mevcut kullanıcılarda da açık başlar (bool DB default'u gerekmez).
     public bool LineupNotificationsOff { get; set; }
     public bool KickoffNotificationsOff { get; set; }
+    public bool GoalNotificationsOff { get; set; }
+    public bool RedCardNotificationsOff { get; set; }
+    public bool FullTimeNotificationsOff { get; set; }
+    // Devre arası varsayılan kapalıdır; bu yüzden tersine "açık" olarak tutulur (varsayılan yine false).
+    public bool HalfTimeNotificationsOn { get; set; }
 
     public List<UserRole> UserRoles { get; set; } = [];
     public List<UserGroup> UserGroups { get; set; } = [];

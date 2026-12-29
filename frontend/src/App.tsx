@@ -38,8 +38,8 @@ import { LINEUP_REFRESH_MS, WIDE_ASIDE_QUERY, lineupRefreshDue, lineupRefreshed 
 import { useMediaQuery } from './components/UseMediaQuery'
 import { useSwipe } from './components/UseSwipe'
 
-// Canlı maç varken listenin arka planda yenilenme aralığı. API kotasını korumak için kısa tutulmadı; aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
-const LIVE_REFRESH_MS = 5 * 60_000
+// Canlı maç varken listenin arka planda yenilenme aralığı. Sunucu canlı listeyi 1 dakika ortak önbellekte tutar: kullanıcı sayısı API-Football kotasını etkilemez. Aradaki dakikalar matchStatus.minuteLabel içinde yerelde ilerletilir.
+const LIVE_REFRESH_MS = 60_000
 // Ekrandaki dakika etiketinin güncellenme aralığı (ağ isteği yapmaz)
 const CLOCK_TICK_MS = 30_000
 // Listede olmayan seçili maçın (bitince listeden düşen / başka günden açılan) canlıyken yenilenme aralığı.

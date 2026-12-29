@@ -627,7 +627,7 @@ public class MatchDataProvider {
      * @return Oranlar; yoksa null
      */
     public MarketOdds marketOdds(int fixtureId) {
-        String key = "odds:" + fixtureId;
+        String key = "odds:v2:" + fixtureId;
         MarketOdds odds = cache.get(key, MarketOdds.class).orElse(null);
         if (odds == null) {
             odds = MatchDataParsers.marketOdds(client.odds(fixtureId));
@@ -643,7 +643,7 @@ public class MatchDataProvider {
      * @param fixtureId Maç numarası
      */
     public void evictMarketOdds(int fixtureId) {
-        cache.delete("odds:" + fixtureId);
+        cache.delete("odds:v2:" + fixtureId);
     }
 
     /**

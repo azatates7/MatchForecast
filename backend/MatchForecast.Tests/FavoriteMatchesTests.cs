@@ -71,13 +71,17 @@ public class FavoriteMatchesTests(WebApplicationFactory<Program> factory) : ICla
         }
         var client = testFactory.CreateClientFor(36, [RoleNames.User]);
 
-        Assert.Equal(new NotificationSettingsController.NotificationSettings(true, true),
+        Assert.Equal(new NotificationSettingsController.NotificationSettings(true, true, true, true, false, true),
             await client.GetFromJsonAsync<NotificationSettingsController.NotificationSettings>(url));
 
         var saved = await client.PutAsJsonAsync(url, new NotificationSettingsController.NotificationSettings(false, true));
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        Assert.Equal(new NotificationSettingsController.NotificationSettings(false, true),
+        Assert.Equal(new NotificationSettingsController.NotificationSettings(false, true, true, true, false, true), // Eski istemci yalnızca ikisini gönderir: diğerleri değişmez
             await client.GetFromJsonAsync<NotificationSettingsController.NotificationSettings>(url));
+
+        var all = new NotificationSettingsController.NotificationSettings(true, false, false, false, true, false);
+        Assert.Equal(all, await (await client.PutAsJsonAsync(url, all)).Content.ReadFromJsonAsync<NotificationSettingsController.NotificationSettings>());
+        Assert.Equal(all, await client.GetFromJsonAsync<NotificationSettingsController.NotificationSettings>(url));
 
         var guest = testFactory.CreateClientFor(37, [RoleNames.Guest]);
         Assert.Equal(HttpStatusCode.Forbidden, (await guest.GetAsync(url)).StatusCode);

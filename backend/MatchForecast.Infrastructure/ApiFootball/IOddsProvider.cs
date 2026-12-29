@@ -34,6 +34,10 @@ public interface IOddsProvider
     // Canlı veya bitmiş maçın olayları (gol, asist, kart, oyuncu değişikliği, penaltı, VAR); başlamamışsa boş liste.
     Task<IReadOnlyList<MatchEvent>> GetEventsAsync(MatchSummary match, CancellationToken cancellationToken);
 
+    // Birden çok maçın güncel durumu, skoru ve olayları tek istekte (en fazla 20 maç); önbelleğe bakılmaz. Bulunamayan maç listede olmaz.
+    Task<IReadOnlyList<LiveSnapshot>> GetLiveSnapshotsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LiveSnapshot>>([]);
+
     // Canlı veya bitmiş maçın takım istatistikleri (şut, topa sahip olma, korner, kart, xG); devre arasında ilk yarınınkiler.
     // Başlamamışsa, sağlayıcı desteklemiyorsa veya veri yoksa null.
     Task<MatchStatistics?> GetStatisticsAsync(MatchSummary match, CancellationToken cancellationToken);

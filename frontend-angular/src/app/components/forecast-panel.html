@@ -411,7 +411,7 @@
         </div>
       </section>
 
-      <app-bet365-card [matchId]="f.match.id" />
+      <app-market-card [forecast]="f" />
 
       <!-- En olası tahminler: kapalıyken tek satır, açılınca gol ve diğerleri olarak gruplanmış kartlar (core/home pickGroups); piyasa verisi varsa her kartın altında piyasa satırı. React: Picks. -->
       <details class="picks" data-section="picks">
@@ -877,58 +877,6 @@
       </div>
 
       <app-stats-table [stats]="f.stats" />
-
-      <!-- Piyasa karşılaştırması: API misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle). -->
-      @if (f.market; as m) {
-        @let moves = oddsMoves(f);
-        <section class="market">
-          <h3 class="section-title">
-            {{ i18n.t('market.title') }}
-          </h3>
-          <p class="absences-note">{{ i18n.t('market.note') }}</p>
-          <div class="stats-scroll">
-            <table class="stats-table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ i18n.t('market.option') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.model') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.market') }}</th>
-                  <th scope="col" class="num">{{ i18n.t('market.odd') }}</th>
-                  @if (moves.length > 0) {
-                    <th scope="col" class="num" [title]="i18n.t('market.movementHint', { time: stamp(moves[0].fromAt) })">{{ i18n.t('market.movement') }}</th>
-                  }
-                  <th scope="col" class="num">{{ i18n.t('market.blended') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (l of m.lines; track l.key) {
-                  <tr>
-                    <th scope="row">
-                      {{ i18n.t(marketLabel[l.key]) }}
-                      @if (isDivergent(l)) {
-                        <span class="absence-tag market-divergent" [title]="i18n.t('market.divergentHint', { n: marketDivergence })">
-                          {{ i18n.t('market.divergent') }}
-                        </span>
-                      }
-                    </th>
-                    <td class="num">{{ i18n.pct(l.model) }}</td>
-                    <td class="num">{{ i18n.pct(l.market) }}</td>
-                    <td class="num">{{ odd(l.averageOdd) }}</td>
-                    @if (moves.length > 0) {
-                      @let mv = moveOf(moves, l.key);
-                      <td class="num odds-move" [class.is-down]="!!mv && mv.to < mv.from" [class.is-up]="!!mv && mv.to > mv.from">
-                        {{ mv ? odd(mv.from) + ' => ' + odd(mv.to) + (mv.to < mv.from ? ' ▼' : ' ▲') : '–' }}
-                      </td>
-                    }
-                    <td class="num"><strong>{{ i18n.pct(l.blended) }}</strong></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p class="stats-note">{{ i18n.t('market.source', { n: m.bookmakers, w: m.marketWeightPercent }) }}</p>
-        </section>
-      }
 
       <app-insight-range [forecast]="f" />
 

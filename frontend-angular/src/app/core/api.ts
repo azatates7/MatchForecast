@@ -4,7 +4,7 @@ import type {
   AccuracyRecentPage,
   AccuracySummary,
   AiUsageReport,
-  RefereeRecord, Bet365Odds,
+  RefereeRecord, MarketOdds,
   AuthConfigResponse, LoginShowcase, CacheClearResponse, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   DlqTestResult, KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
@@ -292,9 +292,9 @@ export const getMatchCoaches = (id: number) =>
 export const getSavedForecast = (id: number) =>
   request<ForecastResult | undefined>(`/api/matches/${id}/forecast/saved`)
 
-// Bet365 oranları; bet365 bu maça oran vermediyse 204 => undefined.
-export const getBet365Odds = (id: number) =>
-  request<Bet365Odds | undefined>(`/api/matches/${id}/bet365`)
+// Ortalama piyasa oranları; bu maça oran yoksa 204 => undefined.
+export const getMarketOdds = (id: number) =>
+  request<MarketOdds | undefined>(`/api/matches/${id}/market-odds`)
 
 // Bitmiş maçta kayıtlı tahminin sonucu (seçenek seçenek tuttu / tutmadı); tahmin ya da skor yoksa 204 => undefined.
 export const getMatchSettlement = (id: number) =>

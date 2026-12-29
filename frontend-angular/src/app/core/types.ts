@@ -411,18 +411,26 @@ export interface OddsMove {
   fromAt: string
 }
 
-/** Bet365'in maç öncesi oranları. */
-export interface Bet365Odds {
-  home: number | null
-  draw: number | null
-  away: number | null
-  over25: number | null
-  under25: number | null
-  bttsYes: number | null
-  bttsNo: number | null
-  firstHalfHome: number | null
-  firstHalfDraw: number | null
-  firstHalfAway: number | null
+/** Bir seçeneğin piyasa fiyatı (bahis şirketlerinin ortalaması). */
+export interface MarketPrice {
+  /** Marjı çıkarılmış olasılık (0-1) */
+  probability: number
+  averageOdd: number
+}
+
+/** Bahis şirketlerinin ortalama maç öncesi oranları; şirket adı verilmez. Oranı olmayan seçenek null. */
+export interface MarketOdds {
+  bookmakers: number
+  home: MarketPrice | null
+  draw: MarketPrice | null
+  away: MarketPrice | null
+  over25: MarketPrice | null
+  under25: MarketPrice | null
+  bttsYes: MarketPrice | null
+  bttsNo: MarketPrice | null
+  firstHalfHome: MarketPrice | null
+  firstHalfDraw: MarketPrice | null
+  firstHalfAway: MarketPrice | null
   updatedAt: string | null
 }
 
@@ -1223,6 +1231,12 @@ export interface NotificationSettings {
   lineups: boolean
   /** Maç başlayınca */
   kickoff: boolean
+  goals: boolean
+  redCards: boolean
+  /** Varsayılan kapalı */
+  halfTime: boolean
+  /** Maç bitince, tahmin sonucuyla */
+  fullTime: boolean
 }
 
 /** Favori maç bildiriminin durumu: gönderildi, bekliyor, kullanıcı o türü kapattı. */

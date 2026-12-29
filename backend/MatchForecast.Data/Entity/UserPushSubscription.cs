@@ -4,7 +4,7 @@ namespace MatchForecast.Data.Entity;
  * Tarayıcının Web Push aboneliği (PushManager.subscribe çıktısı). Kullanıcının her tarayıcısı / cihazı ayrı satırdır.
  * - Endpoint tekildir: aynı tarayıcıda başka hesapla giriş yapılırsa abonelik yeni kullanıcıya geçer.
  * - P256dh / Auth: bildirim içeriğini şifrelemek için tarayıcının açık anahtarı ve doğrulama sırrı.
- * - Language: bildirim metninin dili ("tr" | "en"), abone olunduğu andaki arayüz dili.
+ * - Language: bildirim metninin dili ("tr" | "en" | "de"), abone olunduğu andaki arayüz dili.
  * - Push servisi 404 / 410 dönerse (kullanıcı izni kaldırdı, abonelik süresi doldu) satır silinir.
  */
 public sealed class UserPushSubscription

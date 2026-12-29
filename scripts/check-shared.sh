@@ -19,6 +19,7 @@ PAIRS=(
   "$R/Insights.ts $A/app/core/insights.ts 1"
   "$R/ShareCard.ts $A/app/core/share-card.ts 1"
   "$R/Push.ts $A/app/core/push.ts 0"
+  "$R/NotifyKinds.ts $A/app/core/notify-kinds.ts 0"
   "$R/AiUsage.ts $A/app/core/ai-usage.ts 0"
   "$R/Visibility.ts $A/app/core/visibility.ts 0"
   # Statik / sunucu dosyaları (CSP ile birlikte değişir)

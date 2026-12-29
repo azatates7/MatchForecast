@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getNotificationSettings, getPendingFavorites, saveNotificationSettings } from '../api'
+import { NOTIFY_KINDS } from '../NotifyKinds'
 import type { NotificationSettings, NotifyStatus, PendingFavorite } from '../types'
 import { kickoffDay } from '../Absences'
 import { useI18n } from '../i18n/useI18n'
@@ -7,7 +8,7 @@ import { useI18n } from '../i18n/useI18n'
 /*
  * Üst bardaki zil: favori maç bildirim tercihleri ve bildirimi bekleyen favoriler.
  * - Rozet: en az bir bildirimi bekleyen maç sayısı (yoksa gizli). Girişte ve favoriler değişince yeniden okunur.
- * - Tercihler (kadrolar açıklanınca / maç başlayınca): hesaba bağlı; her değişiklik hemen kaydedilir, başarısızsa geri alınır.
+ * - Tercihler (NOTIFY_KINDS: kadro, başlama, gol, kırmızı kart, devre arası, maç sonu): hesaba bağlı; her değişiklik hemen kaydedilir, başarısızsa geri alınır.
  * - Bekleyen liste: saat, takımlar, kadro / başlama durumu (gönderildi / bekliyor / kapalı). Satır maçı açar, × favoriden çıkarır.
  *   Panel her açılışta listeyi yeniden okur. Dışına tıklayınca veya Esc ile kapanır. Misafirde görünmez.
  * Angular karşılığı: frontend-angular/src/app/components/notify-settings.ts
@@ -103,16 +104,13 @@ export default function NotifySettings({ favoriteIds, onOpenMatch, onRemoveFavor
         <div className="notify-panel" role="dialog" aria-label={t('notify.title')}>
           <h2>{t('notify.title')}</h2>
           <p>{t('notify.intro')}</p>
-          <label>
-            <input type="checkbox" checked={settings?.lineups ?? true} disabled={!settings}
-              onChange={e => change('lineups', e.target.checked)} />
-            {t('notify.lineups')}
-          </label>
-          <label>
-            <input type="checkbox" checked={settings?.kickoff ?? true} disabled={!settings}
-              onChange={e => change('kickoff', e.target.checked)} />
-            {t('notify.kickoff')}
-          </label>
+          {NOTIFY_KINDS.map(kind => (
+            <label key={kind}>
+              <input type="checkbox" checked={settings?.[kind] ?? kind !== 'halfTime'} disabled={!settings}
+                onChange={e => change(kind, e.target.checked)} />
+              {t(`notify.${kind}`)}
+            </label>
+          ))}
           <p className={`notify-status${status === 'failed' ? ' is-error' : ''}`} role="status">
             {status === 'saved' ? t('notify.saved') : status === 'failed' ? t('notify.failed') : ''}
           </p>

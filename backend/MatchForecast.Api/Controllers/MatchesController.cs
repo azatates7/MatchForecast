@@ -434,14 +434,14 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     }
 
     /// <summary>
-    /// Bet365'in maç öncesi oranları (herkese açık; misafir kuralı diğer maç uçlarıyla aynı).
+    /// Bahis şirketlerinin ortalama maç öncesi oranları; şirket adı verilmez (herkese açık; misafir kuralı diğer maç uçlarıyla aynı).
     /// Oranlar piyasa karşılaştırmasıyla aynı kayıttan okunur (önbellek 1 saat), ayrı API-Football isteği harcanmaz.
     /// </summary>
     /// <param name="id">Maç numarası</param>
     /// <param name="cancellationToken">İptal belirteci</param>
-    /// <returns>Oranlar; bet365 bu maça oran vermediyse 204, maç yoksa ya da misafire kapalıysa 404</returns>
-    [HttpGet("{id:int}/bet365")]
-    public async Task<ActionResult<Bet365Odds>> GetBet365Odds(int id, CancellationToken cancellationToken)
+    /// <returns>Oranlar; bu maça oran yoksa 204, maç yoksa ya da misafire kapalıysa 404</returns>
+    [HttpGet("{id:int}/market-odds")]
+    public async Task<ActionResult<MarketOdds>> GetMarketOdds(int id, CancellationToken cancellationToken)
     {
         var match = await odds.GetMatchAsync(id, cancellationToken);
         if (match is null || (GuestAccess.IsGuest(User) && !GuestAccess.IsAllowedToday(match, GuestLeague)))
@@ -449,7 +449,7 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
 
         var market = await odds.GetMarketOddsAsync(id, cancellationToken);
 
-        return market?.Bet365 is { } bet365 ? Ok(bet365) : NoContent();
+        return market is null ? NoContent() : Ok(market);
     }
 
     [HttpGet("{id:int}/coaches")]

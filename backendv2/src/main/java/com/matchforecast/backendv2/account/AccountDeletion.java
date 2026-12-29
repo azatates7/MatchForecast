@@ -74,7 +74,8 @@ public class AccountDeletion {
         OffsetDateTime now = OffsetDateTime.now(clock.withZone(MatchProvider.ISTANBUL));
         jdbc.sql("""
                 update matchforecast.users set is_deleted = true, deleted_at = :now, updated_at = :now, display_name = null,
-                    lineup_notifications_off = false, kickoff_notifications_off = false,
+                    lineup_notifications_off = false, kickoff_notifications_off = false, goal_notifications_off = false,
+                    red_card_notifications_off = false, full_time_notifications_off = false, half_time_notifications_on = false,
                     two_factor_enabled = false, two_factor_secret = null, two_factor_recovery_codes = null, two_factor_last_used_step = null,
                     telephone = null, telephone_hint = null, telephone_verified = false
                 where id = :id

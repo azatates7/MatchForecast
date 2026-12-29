@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using MatchForecast.Models.Response;
 
 namespace MatchForecast.Infrastructure.ApiFootball;
 
@@ -23,9 +22,12 @@ public sealed record MarketPrice(double Probability, double AverageOdd);
 /// <param name="FirstHalfHome">İlk yarı sonucu (First Half Winner) ev sahibi; oran yoksa null.</param>
 /// <param name="FirstHalfDraw">İlk yarı sonucu beraberlik; oran yoksa null.</param>
 /// <param name="FirstHalfAway">İlk yarı sonucu deplasman; oran yoksa null.</param>
-/// <param name="Bet365">Bet365'in kendi oranları (ayrı uçtan verilir); yoksa ya da eski kayıtta null.</param>
+/// <param name="Under25">2,5 gol altı; oran yoksa null.</param>
+/// <param name="BttsNo">Karşılıklı gol yok; oran yoksa null.</param>
+/// <param name="UpdatedAt">Oranların API-Football'daki güncellenme zamanı (ISO 8601); bilinmiyorsa null.</param>
 public sealed record MarketOdds(int Bookmakers, MarketPrice? Home, MarketPrice? Draw, MarketPrice? Away, MarketPrice? Over25, MarketPrice? BttsYes,
-    MarketPrice? FirstHalfHome = null, MarketPrice? FirstHalfDraw = null, MarketPrice? FirstHalfAway = null, Bet365Odds? Bet365 = null)
+    MarketPrice? FirstHalfHome = null, MarketPrice? FirstHalfDraw = null, MarketPrice? FirstHalfAway = null,
+    MarketPrice? Under25 = null, MarketPrice? BttsNo = null, string? UpdatedAt = null)
 {
     public static readonly MarketOdds Empty = new(0, null, null, null, null, null);
 }
@@ -43,7 +45,6 @@ public static class MarketOddsParser
     private const int OverUnderId = 5;
     private const int BttsId = 8;
     private const int FirstHalfWinnerId = 13;
-    private const int Bet365Id = 8;
 
     public static MarketOdds Parse(JsonElement root)
     {
@@ -57,14 +58,12 @@ public static class MarketOddsParser
         var over = new Accumulator(2);
         var btts = new Accumulator(2);
         var firstHalf = new Accumulator(3);
-        Bet365Odds? bet365 = null;
 
         foreach (var bookmaker in bookmakers.EnumerateArray())
         {
             if (!bookmaker.TryGetProperty("bets", out var bets) || bets.ValueKind != JsonValueKind.Array)
                 continue;
 
-            double[]? winner = null, goals = null, both = null, half = null;
             foreach (var bet in bets.EnumerateArray())
             {
                 var id = bet.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Number ? idEl.GetInt32() : 0;
@@ -73,22 +72,18 @@ public static class MarketOddsParser
 
                 switch (id)
                 {
-                    case MatchWinnerId: result.Add(winner = Odds(values, "Home", "Draw", "Away")); break;
-                    case OverUnderId: over.Add(goals = Odds(values, "Over 2.5", "Under 2.5")); break;
-                    case BttsId: btts.Add(both = Odds(values, "Yes", "No")); break;
-                    case FirstHalfWinnerId: firstHalf.Add(half = Odds(values, "Home", "Draw", "Away")); break;
+                    case MatchWinnerId: result.Add(Odds(values, "Home", "Draw", "Away")); break;
+                    case OverUnderId: over.Add(Odds(values, "Over 2.5", "Under 2.5")); break;
+                    case BttsId: btts.Add(Odds(values, "Yes", "No")); break;
+                    case FirstHalfWinnerId: firstHalf.Add(Odds(values, "Home", "Draw", "Away")); break;
                 }
             }
-
-            if (bookmaker.TryGetProperty("id", out var bookmakerId) && bookmakerId.ValueKind == JsonValueKind.Number && bookmakerId.GetInt32() == Bet365Id
-                && (winner ?? goals ?? both ?? half) is not null)
-
-                bet365 = new Bet365Odds(winner?[0], winner?[1], winner?[2], goals?[0], goals?[1], both?[0], both?[1], half?[0], half?[1], half?[2],
-                    response[0].TryGetProperty("update", out var update) && update.ValueKind == JsonValueKind.String ? update.GetString() : null);
         }
 
+        var updatedAt = response[0].TryGetProperty("update", out var update) && update.ValueKind == JsonValueKind.String ? update.GetString() : null;
+
         return new MarketOdds(result.Count, result.Price(0), result.Price(1), result.Price(2), over.Price(0), btts.Price(0),
-            firstHalf.Price(0), firstHalf.Price(1), firstHalf.Price(2), bet365);
+            firstHalf.Price(0), firstHalf.Price(1), firstHalf.Price(2), over.Price(1), btts.Price(1), updatedAt);
     }
 
     // İstenen seçeneklerin oranları, verilen sırayla; biri eksik veya 1'den küçük/eşitse null.

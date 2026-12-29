@@ -7,11 +7,9 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -20,7 +18,6 @@ import java.util.stream.Collectors;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixtureItem;
 import com.matchforecast.backendv2.matches.ApiFootballModels.FixturesResponse;
 import com.matchforecast.backendv2.matches.ApiFootballModels.Team;
-import com.matchforecast.backendv2.models.common.match.Bet365Odds;
 import com.matchforecast.backendv2.models.common.match.CachedStandings;
 import com.matchforecast.backendv2.models.common.match.LeagueStandings;
 import com.matchforecast.backendv2.models.common.match.LineupPlayer;
@@ -41,7 +38,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public final class MatchDataParsers {
 
-    private static final int BET365_ID = 8;
     private static final Set<String> NOT_PLAYED = Set.of("PST", "CANC", "ABD", "AWD", "WO");
     private static final Set<String> FINISHED = Set.of("FT", "AET", "PEN");
 
@@ -265,13 +261,11 @@ public final class MatchDataParsers {
         Accumulator over = new Accumulator(2);
         Accumulator btts = new Accumulator(2);
         Accumulator firstHalf = new Accumulator(3);
-        Bet365Odds bet365 = null;
         for (Bookmaker bookmaker : response.response().get(0).bookmakers()) {
             if (bookmaker.bets() == null) {
                 continue;
             }
 
-            Map<Integer, double[]> own = new HashMap<>();
             for (Bet bet : bookmaker.bets()) {
                 if (bet.values() == null || bet.id() == null) {
                     continue;
@@ -287,7 +281,6 @@ public final class MatchDataParsers {
                     continue;
                 }
 
-                own.put(bet.id(), odds);
                 switch (bet.id()) {
                     case 1 -> result.add(odds);
                     case 5 -> over.add(odds);
@@ -295,21 +288,10 @@ public final class MatchDataParsers {
                     default -> firstHalf.add(odds);
                 }
             }
-
-            if (Integer.valueOf(BET365_ID).equals(bookmaker.id()) && !own.isEmpty()) {
-                bet365 = new Bet365Odds(at(own, 1, 0), at(own, 1, 1), at(own, 1, 2), at(own, 5, 0), at(own, 5, 1), at(own, 8, 0), at(own, 8, 1),
-                    at(own, 13, 0), at(own, 13, 1), at(own, 13, 2), response.response().get(0).update());
-            }
         }
 
         return new MarketOdds(result.count, result.price(0), result.price(1), result.price(2), over.price(0), btts.price(0),
-            firstHalf.price(0), firstHalf.price(1), firstHalf.price(2), bet365);
-    }
-
-    private static Double at(Map<Integer, double[]> odds, int bet, int index) {
-        double[] values = odds.get(bet);
-
-        return values == null ? null : values[index];
+            firstHalf.price(0), firstHalf.price(1), firstHalf.price(2), over.price(1), btts.price(1), response.response().get(0).update());
     }
 
     /**
@@ -663,7 +645,7 @@ public final class MatchDataParsers {
     }
 
     /**
-     * @param id Şirket numarası (bet365: 8)
+     * @param id Şirket numarası
      * @param bets Pazarlar
      */
     @JsonIgnoreProperties(ignoreUnknown = true)

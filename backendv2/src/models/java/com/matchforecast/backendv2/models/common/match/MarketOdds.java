@@ -12,10 +12,13 @@ package com.matchforecast.backendv2.models.common.match;
  * @param firstHalfHome İlk yarı ev sahibi
  * @param firstHalfDraw İlk yarı beraberlik
  * @param firstHalfAway İlk yarı deplasman
- * @param bet365 Bet365'in kendi oranları (ayrı uçtan verilir); yoksa ya da eski kayıtta null
+ * @param under25 2,5 gol altı
+ * @param bttsNo Karşılıklı gol yok
+ * @param updatedAt Oranların API-Football'daki güncellenme zamanı (ISO 8601); bilinmiyorsa null
  */
 public record MarketOdds(int bookmakers, MarketPrice home, MarketPrice draw, MarketPrice away, MarketPrice over25, MarketPrice bttsYes,
-                         MarketPrice firstHalfHome, MarketPrice firstHalfDraw, MarketPrice firstHalfAway, Bet365Odds bet365) {
+                         MarketPrice firstHalfHome, MarketPrice firstHalfDraw, MarketPrice firstHalfAway,
+                         MarketPrice under25, MarketPrice bttsNo, String updatedAt) {
 
-    public static final MarketOdds EMPTY = new MarketOdds(0, null, null, null, null, null, null, null, null, null);
+    public static final MarketOdds EMPTY = new MarketOdds(0, null, null, null, null, null, null, null, null, null, null, null);
 }

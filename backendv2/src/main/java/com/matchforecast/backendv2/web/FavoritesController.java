@@ -163,7 +163,7 @@ public class FavoritesController {
 
     /**
      * @param jwt Doğrulanmış token
-     * @return lineups, kickoff (true = açık)
+     * @return lineups, kickoff, goals, redCards, halfTime, fullTime (true = açık)
      */
     @GetMapping("/notification-settings")
     public ResponseEntity<?> notificationSettings(@AuthenticationPrincipal Jwt jwt) {
@@ -185,7 +185,7 @@ public class FavoritesController {
             return guest();
         }
 
-        return store.saveNotificationSettings(userId(jwt), request) ? ResponseEntity.ok(request) : ResponseEntity.notFound().build();
+        return store.saveNotificationSettings(userId(jwt), request).<ResponseEntity<?>>map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**

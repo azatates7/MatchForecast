@@ -1425,6 +1425,40 @@ public sealed class ApiFootballOddsProvider(
         return events;
     }
 
+    /*
+     * Dakikalık bildirim taraması için: canlı favorilerin hepsi "fixtures?ids=" ile 20'şerli istenir, yani maç sayısından bağımsız olarak genelde tek istek.
+     * Yeni durum maç önbelleğine de yazılır (maç sayfası aynı skoru görür). Olaylar yazılmaz: kadrosuz okunduğu için oyuncu değişikliğinde giren / çıkan ayrımı kesin değildir.
+     */
+    public async Task<IReadOnlyList<LiveSnapshot>> GetLiveSnapshotsAsync(IReadOnlyCollection<int> fixtureIds, CancellationToken cancellationToken)
+    {
+        var snapshots = new List<LiveSnapshot>();
+        var timeZone = Uri.EscapeDataString(_opt.Timezone);
+        foreach (var chunk in fixtureIds.Distinct().Chunk(MaxFixtureIds))
+        {
+            using var doc = await GetAsync($"fixtures?ids={string.Join('-', chunk)}&timezone={timeZone}", cancellationToken);
+            foreach (var snapshot in ParseLiveSnapshots(doc.RootElement))
+            {
+                await cache.SetAsync(CacheKeys.Fixture(snapshot.Match.Id), snapshot.Match, MatchCacheTtl(snapshot.Match, _clock.GetLocalNow()));
+                snapshots.Add(snapshot);
+            }
+        }
+
+        return snapshots;
+    }
+
+    public static List<LiveSnapshot> ParseLiveSnapshots(JsonElement root)
+    {
+        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return response.EnumerateArray().Select(item =>
+        {
+            var match = ParseFixture(item);
+
+            return new LiveSnapshot(match, item.TryGetProperty("events", out var events) ? ParseEventItems(events, match, []) : []);
+        }).ToList();
+    }
+
     private static bool HasSubstitution(JsonElement root) =>
         root.TryGetProperty("response", out var r) && r.ValueKind == JsonValueKind.Array
         && r.EnumerateArray().Any(e => string.Equals(OptionalString(e, "type"), "subst", StringComparison.OrdinalIgnoreCase));
@@ -1435,9 +1469,12 @@ public sealed class ApiFootballOddsProvider(
      * - Oyuncu değişikliği: API'nin player/assist alanlarından hangisinin çıkan olduğu sahadaki oyunculardan bulunur (resmi ilk 11 ile başlar, her değişiklikte güncellenir). Kadro yoksa ya da ikisi de belirsizse player = çıkan.
      * - Skor: her golden sonra ev-dep. Kendi kalesine golün hangi takıma yazıldığı iki türlü hesaplanır; maçın güncel skoruyla tutan seçilir (skor bilinmiyorsa gol rakibe yazılır).
      */
-    public static List<MatchEvent> ParseEvents(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup> lineups)
+    public static List<MatchEvent> ParseEvents(JsonElement root, MatchSummary match, IReadOnlyList<TeamLineup> lineups) =>
+        root.TryGetProperty("response", out var response) ? ParseEventItems(response, match, lineups) : [];
+
+    private static List<MatchEvent> ParseEventItems(JsonElement response, MatchSummary match, IReadOnlyList<TeamLineup> lineups)
     {
-        if (!root.TryGetProperty("response", out var response) || response.ValueKind != JsonValueKind.Array)
+        if (response.ValueKind != JsonValueKind.Array)
             return [];
 
         var onPitch = new Dictionary<string, HashSet<int>>

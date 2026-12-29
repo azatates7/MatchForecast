@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * Kullanıcının favori ligleri, favori maçları ve favori maç bildirim tercihleri; v1 ile aynı tablolar (user_favorite_leagues, match_favorites, users.*_notifications_off).
+ * Kullanıcının favori ligleri, favori maçları ve favori maç bildirim tercihleri; v1 ile aynı tablolar (user_favorite_leagues, match_favorites, users.*_notifications_off / _on).
  * Ekleme ve silme idempotenttir (birincil anahtar çakışması yok sayılır); v1 ve v2'den aynı anda eklenen favori tek satır kalır.
  * Zamanlar timestamptz: maç saati gerçek an olarak yazılır, "dün" ve "şimdi" İstanbul saatine göre hesaplanır (v1 ile aynı).
  */
@@ -156,7 +156,7 @@ public class FavoriteStore {
      * @return Bekleyen favoriler (başlama saatine göre)
      */
     public List<PendingFavoriteResponse> pending(int userId) {
-        NotificationSettings settings = notificationSettings(userId).orElse(new NotificationSettings(true, true));
+        NotificationSettings settings = notificationSettings(userId).orElse(NotificationSettings.DEFAULT);
         OffsetDateTime from = OffsetDateTime.now(clock).minusMinutes(kickoffGraceMinutes);
         List<FavoriteRow> rows = jdbc.sql("""
                 SELECT fixture_id, home_team, away_team, kickoff, lineups_notified_at, kickoff_notified_at
@@ -203,21 +203,38 @@ public class FavoriteStore {
      * @return Tercihler; kullanıcı yoksa boş
      */
     public Optional<NotificationSettings> notificationSettings(int userId) {
-        return jdbc.sql("SELECT lineup_notifications_off, kickoff_notifications_off FROM matchforecast.users WHERE id = :userId")
+        return jdbc.sql("""
+                SELECT lineup_notifications_off, kickoff_notifications_off, goal_notifications_off, red_card_notifications_off,
+                       half_time_notifications_on, full_time_notifications_off
+                FROM matchforecast.users WHERE id = :userId
+                """)
             .param("userId", userId)
-            .query((rs, row) -> new NotificationSettings(!rs.getBoolean("lineup_notifications_off"), !rs.getBoolean("kickoff_notifications_off")))
+            .query((rs, row) -> new NotificationSettings(!rs.getBoolean("lineup_notifications_off"), !rs.getBoolean("kickoff_notifications_off"),
+                !rs.getBoolean("goal_notifications_off"), !rs.getBoolean("red_card_notifications_off"), rs.getBoolean("half_time_notifications_on"),
+                !rs.getBoolean("full_time_notifications_off")))
             .optional();
     }
 
     /**
+     * Boş (null) gelen tür değişmez.
+     *
      * @param userId Kullanıcı
      * @param settings Yeni tercihler
-     * @return Kaydedildiyse true; kullanıcı yoksa false
+     * @return Kaydedilen tercihler; kullanıcı yoksa boş
      */
-    public boolean saveNotificationSettings(int userId, NotificationSettings settings) {
-        return jdbc.sql("UPDATE matchforecast.users SET lineup_notifications_off = :lineupsOff, kickoff_notifications_off = :kickoffOff WHERE id = :userId")
-            .param("lineupsOff", !settings.lineups()).param("kickoffOff", !settings.kickoff()).param("userId", userId)
-            .update() > 0;
+    public Optional<NotificationSettings> saveNotificationSettings(int userId, NotificationSettings settings) {
+        Optional<NotificationSettings> merged = notificationSettings(userId).map(settings::orElse);
+        merged.ifPresent(saved -> jdbc.sql("""
+                UPDATE matchforecast.users SET lineup_notifications_off = :lineupsOff, kickoff_notifications_off = :kickoffOff,
+                    goal_notifications_off = :goalsOff, red_card_notifications_off = :redCardsOff,
+                    half_time_notifications_on = :halfTimeOn, full_time_notifications_off = :fullTimeOff
+                WHERE id = :userId
+                """)
+            .param("lineupsOff", !saved.lineups()).param("kickoffOff", !saved.kickoff()).param("goalsOff", !saved.goals())
+            .param("redCardsOff", !saved.redCards()).param("halfTimeOn", saved.halfTime()).param("fullTimeOff", !saved.fullTime())
+            .param("userId", userId).update());
+
+        return merged;
     }
 
     /**

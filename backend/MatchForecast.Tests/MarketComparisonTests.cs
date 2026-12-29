@@ -27,18 +27,15 @@ public class MarketComparisonTests
     private static JsonElement Response(params string[] bookmakers) =>
         Json("{ \"response\": [ { \"bookmakers\": [ " + string.Join(",", bookmakers) + " ] } ] }");
 
-    // Yalnızca 8 numaralı şirketin oranları ham olarak ayrılır; diğer şirket ortalamaya girer.
     [Fact]
-    public void Parse_KeepsBet365OddsSeparately()
+    public void Parse_AveragesUnderOdds_AndKeepsNoBookmakerName()
     {
-        var other = Bookmaker("2.40", "3.00", "3.00").Replace("\"id\": 8, \"name\": \"Bet365\"", "\"id\": 6, \"name\": \"Bwin\"");
+        var odds = MarketOddsParser.Parse(Response(Bookmaker("2.00", "3.50", "3.80", over: "1.90", under: "1.95"), Bookmaker("2.40", "3.00", "3.00", over: "1.70", under: "2.15")));
 
-        var odds = MarketOddsParser.Parse(Response(Bookmaker("2.00", "3.50", "3.80", over: "1.90", under: "1.95"), other));
-
-        Assert.Equal((2.0, 3.5, 3.8, 1.9, 1.95), (odds.Bet365!.Home, odds.Bet365.Draw, odds.Bet365.Away, odds.Bet365.Over25, odds.Bet365.Under25));
-        Assert.Null(odds.Bet365.BttsYes);
-        Assert.Equal(2.2, odds.Home!.AverageOdd);
-        Assert.Null(MarketOddsParser.Parse(Response(other)).Bet365);
+        Assert.Equal((2.2, 1.8, 2.05), (odds.Home!.AverageOdd, odds.Over25!.AverageOdd, odds.Under25!.AverageOdd));
+        Assert.Equal(1, odds.Over25.Probability + odds.Under25.Probability, 6);
+        Assert.Null(odds.BttsNo);
+        Assert.DoesNotContain("bet365", JsonSerializer.Serialize(odds), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

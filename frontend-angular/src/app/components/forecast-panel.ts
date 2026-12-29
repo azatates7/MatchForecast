@@ -6,7 +6,7 @@ import { Component, ElementRef, computed, effect, inject, input, output, signal,
 import { countdownText, countdownView } from '../core/countdown';
 import { CountdownBar } from './countdown-bar';
 import { I18nService } from '../core/i18n/i18n.service';
-import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, OddsMove, Prediction, ScoreChance } from '../core/types';
+import type { AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, MatchWeather, Prediction, ScoreChance } from '../core/types';
 import { getAccuracySummary, getMatchCoaches, getSavedForecast } from '../core/api';
 import {
   ABSENCE_LABEL, FORM_LABEL, POSITION_LABEL, POSITION_NAME, STRICTNESS_CLASS, STRICTNESS_LABEL, absenceFootnote, groupAbsences, hasAbsenceList,
@@ -20,13 +20,13 @@ import { matchUrl } from '../core/match-route';
 import { shareForecast, type ShareResult } from '../core/share-card';
 import { InsightRange, InsightsPanel } from './insights-panel';
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../core/home';
-import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../core/market';
+import { MARKET_AGREEMENT, pickMarket } from '../core/market';
 import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { RecentForm } from '../core/recent-form';
 import { PlayerRatings } from '../core/player-ratings';
-import { Bet365Card } from '../core/bet365-card';
+import { MarketCard } from '../core/market-card';
 import { RefereeRecordView } from '../core/referee-record';
 import { ForecastSettlement } from '../core/forecast-settlement';
 import { SecondHalfPanel } from './second-half-panel';
@@ -43,7 +43,7 @@ interface ResultCard {
 
 @Component({
   selector: 'app-forecast-panel',
-  imports: [NgTemplateOutlet, CountdownBar, InsightRange, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, Bet365Card, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
+  imports: [NgTemplateOutlet, CountdownBar, InsightRange, SectionNav, TeamTabs, Swipe, StatsTable, MatchEvents, MatchStats, RecentForm, PlayerRatings, RefereeRecordView, MarketCard, ForecastSettlement, SecondHalfPanel, ForecastLoading, InsightsPanel],
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
@@ -203,14 +203,6 @@ export class ForecastPanel {
     const state = this.shareState();
 
     return this.i18n.t(state === 'busy' ? 'share.preparing' : state === 'saved' ? 'share.imageSaved' : state === 'copied' ? 'share.copied' : 'share.button');
-  }
-
-  // Piyasa karşılaştırması (React: ForecastPanel içindeki Market); deneme aşaması, yalnızca Admin'e gelir.
-  protected readonly marketLabel = MARKET_LABEL;
-  protected readonly marketDivergence = MARKET_DIVERGENCE;
-  protected readonly isDivergent = isDivergent;
-  protected odd(n: number): string {
-    return n.toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   // Hakem ve kart eğilimi (React: ForecastPanel içindeki Referee). Yalnızca bulunan bilgiler gösterilir.
@@ -409,15 +401,6 @@ export class ForecastPanel {
       parts.push(t('absences.number', { n: a.number }));
 
     return parts.join(' · ');
-  }
-
-  // Oran hareketi: yalnızca resmi 11 açıklandıktan sonra (tahmin yenilenince) ve ilk orandan değişen satırlar için.
-  protected oddsMoves(f: ForecastResult): OddsMove[] {
-    return (f.lineups ?? []).some(l => l.kind === 'Official') ? f.market?.movement ?? [] : [];
-  }
-
-  protected moveOf(moves: OddsMove[], key: string): OddsMove | undefined {
-    return moves.find(x => x.key === key);
   }
 
   // Eksik taraması / resmi 11 saati; bugünden eskiyse gün-ay ile (gece taraması bugünün saati sanılmasın).

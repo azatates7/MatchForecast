@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AbsenceReport, AccuracySummary, ForecastResult, MarketComparison, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
+import type { AbsenceReport, AccuracySummary, ForecastResult, MatchCoaches, MatchSummary, OutcomeProbabilities, RefereeInfo, ScoreChance, SecondHalfForecast, TeamMatchStats } from '../types'
 import { createSecondHalf, getAccuracySummary, getMatchCoaches, getSavedForecast } from '../api'
 import StatsTable from './StatsTable'
 import { useI18n } from '../i18n/useI18n'
@@ -16,14 +16,14 @@ import { matchUrl } from '../MatchRoute'
 import { shareForecast, type ShareResult } from '../ShareCard'
 import Insights, { InsightRange } from './Insights'
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../Home'
-import { MARKET_AGREEMENT, MARKET_DIVERGENCE, MARKET_LABEL, isDivergent, pickMarket } from '../Market'
+import { MARKET_AGREEMENT, pickMarket } from '../Market'
 import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import RecentForm from './RecentForm'
 import PlayerRatings from './PlayerRatings'
 import RefereeRecord from './RefereeRecord'
-import Bet365Card from './Bet365Card'
+import MarketCard from './MarketCard'
 import SectionNav from './SectionNav'
 import TeamTabs from './TeamTabs'
 import { useSwipe } from './UseSwipe'
@@ -310,64 +310,6 @@ function Outcomes({ f }: { f: ForecastResult }) {
           </p>
         )}
       </div>
-    </section>
-  )
-}
-
-/*
- * Piyasa karşılaştırması: model, bahis piyasası ve harman olasılıkları. API bu alanı misafir dışında herkese gönderir (misafire yalnızca forecast.market yetkisiyle); alan yoksa bölüm hiç çıkmaz. Tahmin listesini değiştirmez.
- */
-function Market({ m, officialLineups }: { m: MarketComparison; officialLineups: boolean }) {
-  const { t, pct, locale } = useI18n()
-  const odd = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  // Oran hareketi yalnızca resmi 11 açıklandıktan (tahmin yenilendikten) sonra, ilk orandan değişen satırlar için gösterilir.
-  const moves = officialLineups ? m.movement ?? [] : []
-  const move = (key: string) => moves.find(x => x.key === key)
-
-  return (
-    <section className="market">
-      <h3 className="section-title">
-        {t('market.title')}
-      </h3>
-      <p className="absences-note">{t('market.note')}</p>
-      <div className="stats-scroll">
-        <table className="stats-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('market.option')}</th>
-              <th scope="col" className="num">{t('market.model')}</th>
-              <th scope="col" className="num">{t('market.market')}</th>
-              <th scope="col" className="num">{t('market.odd')}</th>
-              {moves.length > 0 && <th scope="col" className="num" title={t('market.movementHint', { time: new Date(moves[0].fromAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}>{t('market.movement')}</th>}
-              <th scope="col" className="num">{t('market.blended')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {m.lines.map(l => (
-              <tr key={l.key}>
-                <th scope="row">
-                  {t(MARKET_LABEL[l.key])}
-                  {isDivergent(l) && (
-                    <span className="absence-tag market-divergent" title={t('market.divergentHint', { n: MARKET_DIVERGENCE })}>
-                      {t('market.divergent')}
-                    </span>
-                  )}
-                </th>
-                <td className="num">{pct(l.model)}</td>
-                <td className="num">{pct(l.market)}</td>
-                <td className="num">{odd(l.averageOdd)}</td>
-                {moves.length > 0 && (
-                  <td className={`num odds-move${move(l.key) ? (move(l.key)!.to < move(l.key)!.from ? ' is-down' : ' is-up') : ''}`}>
-                    {move(l.key) ? `${odd(move(l.key)!.from)} => ${odd(move(l.key)!.to)} ${move(l.key)!.to < move(l.key)!.from ? '▼' : '▲'}` : '–'}
-                  </td>
-                )}
-                <td className="num"><strong>{pct(l.blended)}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="stats-note">{t('market.source', { n: m.bookmakers, w: m.marketWeightPercent })}</p>
     </section>
   )
 }
@@ -1384,7 +1326,7 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
 
           {/* Tahminler ayrıntılardan önce: olasılıklar ve en olası tahminler. */}
           <Outcomes f={shown} />
-          <Bet365Card matchId={shown.match.id} />
+          <MarketCard f={shown} />
 
           <Picks key={`picks-${shown.match.id}`} f={shown} />
 
@@ -1399,7 +1341,6 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
           </div>
 
           <StatsTable stats={shown.stats} />
-          {shown.market && <Market m={shown.market} officialLineups={(shown.lineups ?? []).some(l => l.kind === 'Official')} />}
 
           <InsightRange f={shown} />
 

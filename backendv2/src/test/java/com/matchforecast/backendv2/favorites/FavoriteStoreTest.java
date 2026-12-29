@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.matchforecast.backendv2.models.common.account.NotificationSettings;
 import com.matchforecast.backendv2.models.response.account.PendingFavoriteResponse;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,16 @@ class FavoriteStoreTest {
         assertThat(FavoriteStore.status(true, true)).isEqualTo(FavoriteStore.SENT);
         assertThat(FavoriteStore.status(false, true)).isEqualTo(FavoriteStore.OFF);
         assertThat(FavoriteStore.status(false, false)).isEqualTo(FavoriteStore.PENDING);
+    }
+
+    @Test
+    void missingSettingsKeepTheStoredValue() {
+        NotificationSettings stored = new NotificationSettings(true, true, false, true, true, true);
+
+        assertThat(new NotificationSettings(false, true, null, null, null, null).orElse(stored))
+            .isEqualTo(new NotificationSettings(false, true, false, true, true, true));
+        assertThat(new NotificationSettings(true, true, true, false, false, false).orElse(stored))
+            .isEqualTo(new NotificationSettings(true, true, true, false, false, false));
     }
 
     @Test

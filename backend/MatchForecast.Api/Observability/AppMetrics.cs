@@ -54,7 +54,7 @@ public static class AppMetrics
 
     public static void DailyLimitHit() => DailyLimitHits.Add(1);
 
-    // type: bildirim etiketinden (match-1-lineups => lineups, match-1-kickoff => kickoff, test => test); result: sent / gone / failed.
+    // type: bildirim etiketinden (match-1-lineups => lineups, match-1-kickoff => kickoff, match-1-goal-2-1 => goal, test => test); result: sent / gone / failed.
     public static void PushSent(string? tag, string result) =>
         PushesSent.Add(1, new KeyValuePair<string, object?>("type", PushType(tag)), new("result", result));
 
@@ -64,6 +64,10 @@ public static class AppMetrics
         "test" => "test",
         _ when tag.EndsWith("-lineups", StringComparison.Ordinal) => "lineups",
         _ when tag.EndsWith("-kickoff", StringComparison.Ordinal) => "kickoff",
+        _ when tag.EndsWith("-halftime", StringComparison.Ordinal) => "halftime",
+        _ when tag.EndsWith("-fulltime", StringComparison.Ordinal) => "fulltime",
+        _ when tag.Contains("-goal-", StringComparison.Ordinal) => "goal",
+        _ when tag.Contains("-red-", StringComparison.Ordinal) => "red",
         _ => "other"
     };
 

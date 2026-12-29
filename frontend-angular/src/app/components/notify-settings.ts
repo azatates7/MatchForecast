@@ -1,13 +1,14 @@
 import { Component, ElementRef, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getNotificationSettings, getPendingFavorites, saveNotificationSettings } from '../core/api';
+import { NOTIFY_KINDS } from '../core/notify-kinds';
 import type { NotificationSettings, NotifyStatus, PendingFavorite } from '../core/types';
 import { kickoffDay } from '../core/absences';
 
 /*
  * Üst bardaki zil: favori maç bildirim tercihleri ve bildirimi bekleyen favoriler.
  * - Rozet: en az bir bildirimi bekleyen maç sayısı (yoksa gizli). Girişte ve favoriler değişince yeniden okunur.
- * - Tercihler (kadrolar açıklanınca / maç başlayınca): hesaba bağlı; her değişiklik hemen kaydedilir, başarısızsa geri alınır.
+ * - Tercihler (NOTIFY_KINDS: kadro, başlama, gol, kırmızı kart, devre arası, maç sonu): hesaba bağlı; her değişiklik hemen kaydedilir, başarısızsa geri alınır.
  * - Bekleyen liste: saat, takımlar, kadro / başlama durumu (gönderildi / bekliyor / kapalı). Satır maçı açar, × favoriden çıkarır.
  *   Panel her açılışta listeyi yeniden okur. Dışına tıklayınca veya Esc ile kapanır. Misafirde görünmez.
  * React karşılığı: frontend/src/components/NotifySettings.tsx
@@ -32,14 +33,12 @@ type Status = 'idle' | 'saved' | 'failed';
       <div class="notify-panel" role="dialog" [attr.aria-label]="i18n.t('notify.title')">
         <h2>{{ i18n.t('notify.title') }}</h2>
         <p>{{ i18n.t('notify.intro') }}</p>
-        <label>
-          <input type="checkbox" [checked]="s?.lineups ?? true" [disabled]="!s" (change)="change('lineups', $any($event.target).checked)" />
-          {{ i18n.t('notify.lineups') }}
-        </label>
-        <label>
-          <input type="checkbox" [checked]="s?.kickoff ?? true" [disabled]="!s" (change)="change('kickoff', $any($event.target).checked)" />
-          {{ i18n.t('notify.kickoff') }}
-        </label>
+        @for (kind of kinds; track kind) {
+          <label>
+            <input type="checkbox" [checked]="s ? s[kind] : kind !== 'halfTime'" [disabled]="!s" (change)="change(kind, $any($event.target).checked)" />
+            {{ kindLabel(kind) }}
+          </label>
+        }
         <p class="notify-status" [class.is-error]="status() === 'failed'" role="status">
           {{ status() === 'saved' ? i18n.t('notify.saved') : status() === 'failed' ? i18n.t('notify.failed') : '' }}
         </p>
@@ -80,6 +79,7 @@ type Status = 'idle' | 'saved' | 'failed';
 })
 export class NotifySettings {
   protected readonly i18n = inject(I18nService);
+  protected readonly kinds = NOTIFY_KINDS;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Favori maçlar: değişince rozet yeniden okunur. */
@@ -144,6 +144,10 @@ export class NotifySettings {
 
   protected tagTitle(label: 'notify.lineupsShort' | 'notify.kickoffShort', s: NotifyStatus): string {
     return `${this.i18n.t(label)}: ${this.i18n.t(`notify.status.${s}`)}`;
+  }
+
+  protected kindLabel(kind: keyof NotificationSettings): string {
+    return this.i18n.t(`notify.${kind}`);
   }
 
   protected openMatch(id: number) {

@@ -18,8 +18,8 @@ public static class CacheKeys
     public static string Fixtures(DateOnly date) => $"fixtures:{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
     public static string Fixture(int fixtureId) => $"fixture:{fixtureId}";
 
-    // v2: ilk yarı sonucu (First Half Winner) oranları
-    public static string Odds(int fixtureId) => $"odds:v2:{fixtureId}";
+    // v2: ilk yarı sonucu (First Half Winner) oranları v3: 2,5 alt, karşılıklı gol yok ve güncellenme zamanı
+    public static string Odds(int fixtureId) => $"odds:v3:{fixtureId}";
     public static string Squad(int teamId) => $"squad:v1:{teamId}";
     // v2: baş harf yerine ilk ad ("O. Buruk" => "Okan Buruk") v3: süre 7 günden 1 güne indi; v2 kayıtları 7 günlük süreyle kalmasın.
     public static string Coach(int teamId) => $"coach:v3:{teamId}";
