@@ -4,6 +4,8 @@
 Kullanım:
   python3 scripts/bzzoiro-check.py                       Süper Lig
   python3 scripts/bzzoiro-check.py --country England --league "Premier League"
+  python3 scripts/bzzoiro-check.py --match Galatasaray --date 2027-01-04
+                                                         tek maçı arar: Bzzoiro'da var mı, yoksa kupası mı yok (birkaç istek)
   python3 scripts/bzzoiro-check.py --save klasor         ham cevapları da kaydeder (anahtar yazılmaz)
 
 Anahtar çalışınca sorulur, ekranda görünmez ve kaydedilmez. Yaklaşık 20 istek harcar.
@@ -111,16 +113,47 @@ def title(event):
     return f"{event.get('home_team')} - {event.get('away_team')}{score} ({(event.get('event_date') or '')[:16]} UTC, no {event.get('id')})"
 
 
-def find_league(client, country, name):
+def all_leagues(client, **query):
     leagues, offset = [], 0
     while True:
-        page = client.get("leagues/", limit=200, offset=offset) or {}
+        page = client.get("leagues/", limit=200, offset=offset, **query)
+        if page is None:
+            sys.exit("Lig listesi alınamadı; sonuç çıkarılamaz.")
+
         leagues += page.get("results") or []
         if not page.get("next") or offset >= 1800:
-            break
+            return leagues
 
         offset += 200
 
+
+def find_match(client, team, day, country):
+    """Takımın o günlerdeki maçlarını ve ülkenin kupalarını yazar; bulunamayan maçın nedeni buradan anlaşılır."""
+    near = client.get("events/", team_name=team, date_from=day - dt.timedelta(days=7), date_to=day + dt.timedelta(days=8), limit=200)
+    if near is None:
+        sys.exit("Maç listesi alınamadı; sonuç çıkarılamaz.")
+
+    leagues = {x.get("id"): x for x in all_leagues(client, include_inactive="true")}
+    events = sorted(near.get("results") or [], key=lambda x: x.get("event_date") or "")
+    print(f"\n== '{team}' maçları ({day} öncesi ve sonrası 7 gün) ==")
+    for event in events:
+        same = "=> " if (event.get("event_date") or "")[:10] == day.isoformat() else "   "
+        print(f"{same}{title(event)} | {(leagues.get(event.get('league_id')) or {}).get('name') or 'lig bilinmiyor'} | {event.get('status')}")
+
+    if not events:
+        print("   Kayıt yok (takım adının Bzzoiro'daki yazımı farklı olabilir).")
+
+    names = {plain(country), "turkiye" if plain(country) == "turkey" else plain(country)}
+    print(f"\n== {country} ligleri ve kupaları ==")
+    for league in sorted((x for x in leagues.values() if plain(x.get("country")) in names), key=lambda x: x.get("name") or ""):
+        print(f"   {league.get('name')} (no {league.get('id')}{'' if league.get('is_active', True) else ', kapalı'})")
+
+    found = any((e.get("event_date") or "")[:10] == day.isoformat() for e in events)
+    print("\nSonuç: " + (f"{day} günü (UTC) maç Bzzoiro'da VAR." if found else f"{day} günü (UTC) bu adla maç Bzzoiro'da YOK."))
+
+
+def find_league(client, country, name):
+    leagues = all_leagues(client)
     in_country = [x for x in leagues if plain(x.get("country")) in (plain(country), "turkiye" if plain(country) == "turkey" else "") and not x.get("is_women")]
     match = sorted((x for x in in_country if plain(name) in plain(x.get("name"))), key=lambda x: len(x["name"]))
     if not match:
@@ -177,7 +210,12 @@ def main():
     parser.add_argument("--country", default="Turkey")
     parser.add_argument("--league", default="Super Lig")
     parser.add_argument("--save", type=pathlib.Path, help="ham cevapların yazılacağı klasör")
+    parser.add_argument("--match", metavar="TAKIM", help="tek maçı arar (takım adının bir parçası); --date ile")
+    parser.add_argument("--date", type=dt.date.fromisoformat, help="maçın günü (YYYY-AA-GG)")
     args = parser.parse_args()
+    if bool(args.match) != bool(args.date):
+        parser.error("--match ve --date birlikte verilmeli")
+
     key = getpass.getpass("Bzzoiro API anahtarı (yazarken görünmez): ").strip()
     if not key:
         sys.exit("Anahtar girilmedi.")
@@ -186,6 +224,11 @@ def main():
         args.save.mkdir(parents=True, exist_ok=True)
 
     client = Client(key, args.save)
+    if args.match:
+        find_match(client, args.match, args.date, args.country)
+
+        return
+
     league = find_league(client, args.country, args.league)
     season = league.get("current_season") or {}
     print(f"\n== {league['name']} ({league['country']}), sezon {season.get('name') or season.get('year')} ==")
