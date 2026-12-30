@@ -184,6 +184,8 @@ matchforecast:
     base-url: ${OddsProvider__BaseUrl:https://v3.football.api-sports.io/}
     api-key: ${OddsProvider__ApiKey:}
     timezone: ${OddsProvider__Timezone:Europe/Istanbul}
+    # V1'in iç adresi (docker-compose.prod.yml): veri, yönetim panelinde seçilen kaynaktan gelir. Boşsa doğrudan API-Football.
+    gateway-url: ${FOOTBALL_GATEWAY_URL:}
     cache-minutes: ${OddsProvider__CacheMinutes:30}
   rate-limiting:
     # V1'deki RateLimiting:* değerleri: giriş / refresh için IP başına pencere içindeki en fazla istek.

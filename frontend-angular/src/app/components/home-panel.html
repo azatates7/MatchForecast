@@ -81,7 +81,7 @@
               <span class="home-team">
                 <!-- Logo yüklenemezse baş harfler (listedeki gibi); bozuk resim simgesi görünmez. -->
                 @if (side.logo && !failedLogos().has(side.logo)) {
-                  <img class="home-logo" [src]="side.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(side.logo)" />
+                  <img class="home-logo" [src]="side.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(side.logo)" (load)="isBlankImage($event.target) && logoFailed(side.logo)" />
                 } @else {
                   <span class="home-initials" aria-hidden="true">{{ initials(side.name) }}</span>
                 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MatchPlayerRatings, MatchSummary, PlayerRating } from '../types'
 import { getMatchRatings } from '../api'
 import { useI18n } from '../i18n/useI18n'
-import { POSITION_LABEL, POSITION_NAME, bestRated, playerInitials, ratingText, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
+import { POSITION_LABEL, POSITION_NAME, bestRated, isBlankImage, playerInitials, ratingText, ratingTone, ratingsTeams, shortName, transfermarktUrl } from '../Absences'
 import { isFinished, isLive } from './MatchStatus'
 
 /*
@@ -93,7 +93,7 @@ function PitchPlayer({ p, best }: { p: PlayerRating; best: boolean }) {
         title={label} aria-label={label}>
         <span className="absence-photo" aria-hidden="true">
           {playerInitials(p.name)}
-          {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+          {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
         </span>
         {best && <span className="rating-motm" title={t('ratings.best')} aria-label={t('ratings.best')}>★</span>}
         {p.goals > 0 && <span className="rating-goal" title={t('ratings.goals')}>⚽{p.goals > 1 ? p.goals : ''}</span>}

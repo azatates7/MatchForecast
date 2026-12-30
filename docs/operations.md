@@ -333,6 +333,28 @@ cd frontend-angular && npm test -- --watch=false   # Vitest
   istemcisi `WithTestJwt()` / `CreateAuthorizedClient()` üzerinden oluşturulmalı.** Testlerde Hangfire kapalıdır
   (`DailyForecast:Enabled=false`).
 
+## Futbol veri kaynağı: API-Football ↔ Bzzoiro
+
+Yönetim paneli => **Veri kaynağı** (`app-settings.manage`; yalnızca Angular). Seçim hemen ve iki sitede birden geçerli olur, yeniden başlatma gerekmez; aynı yerden geri dönülür.
+Varsayılan API-Football'dur, Bzzoiro anahtarı girilmeden hiçbir şey değişmez.
+
+| Grup | Veriler | Ayar |
+|---|---|---|
+| Maçlar | fikstür, skor, istatistik, puan durumu, form, geçmiş maçlar | `OddsProvider:Sources:Matches` |
+| Oyuncular | resmi 11, kadro, eksikler, oyuncu puanı, maç olayları, teknik direktör | `OddsProvider:Sources:Players` |
+| Oranlar | piyasa ortalaması | `OddsProvider:Sources:Odds` |
+
+**Geçiş:** sports.bzzoiro.com'da ücretsiz hesap ve anahtar (günde 7.500 istek) => anahtarı sekmeye girip kaynağı seçmek => kaydetmek. Anahtar önce denenir; kabul edilmezse hiçbir şey değişmez. Anahtar `app_settings`'te şifreli durur (`OddsProvider:Bzzoiro:ApiKey`).
+
+**Nasıl çalışır**
+- `FootballSourceHandler` API-Football istemcilerinin önündedir. Bzzoiro seçiliyse `BzzoiroFootball` cevabı API-Football biçimine çevirir; ayrıştırma, önbellek ve hesaplar iki kaynakta aynıdır.
+- Bzzoiro cevap veremezse (hata, kota, eşleşmeyen maç) o istek API-Football'a gider. O da veremezse kullanıcı hata görür.
+- Numaralar `football_links` tablosunda eşlenir (başlama saati + iki takımın adı). Eşleşen maç, takım ve lig API-Football numarasını ve adını korur; kayıtlı tahmin ve favoriler bağlı kalır. Yalnızca Bzzoiro'da olan kayıt 1.000.000.000 + kendi numarasını alır. API-Football'a dönünce bu maçların karşılığı aranır, numaraları değişmez.
+- Geçişten sonra API-Football aboneliğini birkaç gün açık tutmak eşlemeyi kolaylaştırır. Kapalıysa kayıtlı tahminler ve bilinen lig adlarıyla (`KnownLeagues`) eşlenir.
+- v2 veriyi v1'den okur (`FOOTBALL_GATEWAY_URL`, `/internal/football/...`; nginx bu yolu iletmez, ortak API-Football anahtarı istenir). v1'e ulaşamazsa doğrudan API-Football'a gider.
+
+**Bzzoiro'da eksik kalanlar:** ilk yarı oranı, iç saha / deplasman puan tablosu, oranın kaç şirketten hesaplandığı, ayrılan teknik direktörler. Oyuncunun ilk 11 sayısı dakikadan yaklaşık hesaplanır.
+
 ## API-Football istek kaydı
 
 `ApiFootballQuotaHandler` her API-Football cevabını `ApiFootballRequestLog` kuyruğuna atar (uç nokta, sorgu, HTTP durumu,

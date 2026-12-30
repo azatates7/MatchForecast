@@ -1,10 +1,11 @@
+import { isBlankImage } from '../Absences'
 import type { ForecastResult } from '../types'
 import { aiScoreRows, impactRows, insightFacts, rangeView, scorerRows } from '../Insights'
 import { useI18n } from '../i18n/useI18n'
 import BrandLogo from './BrandLogo'
 
 function Logo({ src }: { src: string | null }) {
-  return src ? <img className="insight-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} /> : null
+  return src ? <img className="insight-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} /> : null
 }
 
 /*
@@ -27,7 +28,7 @@ function AiScores({ f }: { f: ForecastResult }) {
             <span className="ai-score-logo" style={{ color: r.color }} aria-hidden="true">
               {r.own && <BrandLogo />}
               {r.path && <svg viewBox="0 0 24 24" fill="currentColor"><path d={r.path} /></svg>}
-              {r.image && <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+              {r.image && <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
             </span>
             <span className="ai-score-name">{r.name}</span>
             <strong>{r.score}</strong>

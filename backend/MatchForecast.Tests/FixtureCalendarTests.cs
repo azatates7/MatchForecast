@@ -6,6 +6,7 @@ using MatchForecast.Data.Entity;
 using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.FootballSource;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Redis;
 using MatchForecast.Models.Common;
@@ -37,7 +38,7 @@ public sealed class FixtureCalendarTests : IDisposable
         _store = new FixtureCalendarStore(options, environment.Object, NullLogger<FixtureCalendarStore>.Instance);
         _quota = new ApiFootballQuotaTracker(_cache, Mock.Of<IEmailSender>(), Microsoft.Extensions.Options.Options.Create(new OddsProviderOptions()),
             Microsoft.Extensions.Options.Options.Create(new SmtpOptions { Enabled = false }), environment.Object, NullLogger<ApiFootballQuotaTracker>.Instance);
-        _updater = new FixtureCalendarUpdater(_odds.Object, _store, _quota, _db, options, NullLogger<FixtureCalendarUpdater>.Instance, TimeProvider.System);
+        _updater = new FixtureCalendarUpdater(_odds.Object, _store, _quota, new FootballSources(Microsoft.Extensions.Options.Options.Create(new OddsProviderOptions())), _db, options, NullLogger<FixtureCalendarUpdater>.Instance, TimeProvider.System);
         _odds.Setup(o => o.GetDayFixturesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DateOnly d, CancellationToken _) => [Match(d.DayNumber, d)]);
     }

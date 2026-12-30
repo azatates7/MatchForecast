@@ -1157,6 +1157,9 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
   .match-info-fields { grid-template-columns: 1fr; }
   .match-info-detected { grid-column: 1; }
 }
+/* Yönetim => Veri kaynağı: üç seçim, altında açıklaması */
+.source-all { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.9rem 0 0; }
+.source-fields select, .source-fields input { width: 100%; max-width: 22rem; margin: 0; }
 .jobs-progress { height: 0.5rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
 .jobs-progress-bar { height: 100%; background: var(--pitch); transition: width 0.4s ease; }
 .jobs-failed { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.85rem; }

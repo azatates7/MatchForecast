@@ -99,7 +99,7 @@
 <!-- Logo; adres yoksa ya da yüklenemezse baş harf rozeti (renk takım adından: aynı takım hep aynı renk). -->
 <ng-template #teamLogo let-src="src" let-name="name">
   @if (src && !failedLogos().has(src)) {
-    <img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(src)" />
+    <img class="match-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="logoFailed(src)" (load)="isBlankImage($event.target) && logoFailed(src)" />
   } @else {
     <span class="match-ini" aria-hidden="true" [style.background]="initialsColor(name)">{{ initials(name) }}</span>
   }

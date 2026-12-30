@@ -205,7 +205,7 @@ class FixtureCalendarTest {
 
     private FixtureCalendarTask task(boolean job, boolean feature, String apiKey) {
         return new FixtureCalendarTask(store, updater, properties(feature), new JobsProperties(false, false, false, false, false, false, false, false, job),
-            new ApiFootballProperties("https://example.test", apiKey, "Europe/Istanbul", 30), clock);
+            new ApiFootballProperties("https://example.test", apiKey, "Europe/Istanbul", "", 30), clock);
     }
 
     @ParameterizedTest

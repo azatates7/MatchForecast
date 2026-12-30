@@ -1,3 +1,5 @@
+using MatchForecast.Api.Services.Settings;
+using MatchForecast.Infrastructure;
 using System.Globalization;
 using System.Text;
 using Hangfire;
@@ -389,17 +391,11 @@ public static class DependencyInjection
     {
         var jobs = configuration.GetSection("JobsV1");
 
+        services.AddScoped<FootballSourceSwitcher>();
+
         // İsabet takibi: biten maçların sonucu API-Football'dan toplanır (Accuracy:*). Fikstür sağlayıcısından ayrı istemci.
         services.Configure<AccuracyOptions>(configuration.GetSection(AccuracyOptions.Section));
-        services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>((sp, c) =>
-            {
-                var o = sp.GetRequiredService<IOptions<OddsProviderOptions>>().Value;
-                c.BaseAddress = new Uri(o.BaseUrl);
-                c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
-            })
-            // Fikstür istemcisiyle aynı kural: tekrar günlük kotadan yer, kota handler'ı içte kalır (her deneme kayda girer).
-            .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
-            .AddHttpMessageHandler<ApiFootballQuotaHandler>();
+        services.AddHttpClient<IMatchResultProvider, ApiFootballResultProvider>().AddFootballSource();
         if (jobs.GetValue("ResultSettlement", true))
             services.AddHostedService<ResultSettlementWorker>();
 

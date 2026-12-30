@@ -4,7 +4,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { isPlainClick, matchPath } from '../core/match-route';
 import type { ListOutcome, MatchSummary } from '../core/types';
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from '../core/match-status';
-import { teamLogo } from '../core/absences';
+import { isBlankImage, teamLogo } from '../core/absences';
 import { goalFlash } from '../core/goal-flash';
 import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../core/home';
 
@@ -14,6 +14,7 @@ import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leag
   templateUrl: './match-list.html',
 })
 export class MatchList {
+  protected readonly isBlankImage = isBlankImage;
   protected readonly matchPath = matchPath;
   readonly matches = input.required<MatchSummary[]>();
   readonly loading = input(false);

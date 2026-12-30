@@ -227,6 +227,60 @@ namespace MatchForecast.Data.Migrations
                     b.ToTable("app_settings", "matchforecast");
                 });
 
+            modelBuilder.Entity("MatchForecast.Data.Entity.FootballLink", b =>
+                {
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("BzzoiroId")
+                        .HasColumnType("integer")
+                        .HasColumnName("bzzoiro_id");
+
+                    b.Property<int?>("ApiFootballId")
+                        .HasColumnType("integer")
+                        .HasColumnName("api_football_id");
+
+                    b.Property<string>("AwayName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("away_name");
+
+                    b.Property<int>("CanonicalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("canonical_id");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("Kickoff")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kickoff");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Kind", "BzzoiroId");
+
+                    b.HasIndex("Kind", "ApiFootballId");
+
+                    b.HasIndex("Kind", "CanonicalId")
+                        .IsUnique();
+
+                    b.ToTable("football_links", "matchforecast");
+                });
+
             modelBuilder.Entity("MatchForecast.Data.Entity.ForecastRecord", b =>
                 {
                     b.Property<int>("Id")

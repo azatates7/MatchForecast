@@ -29,6 +29,7 @@ public static class DatabaseSettings
     private static readonly HashSet<string> SecretKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "OddsProvider:ApiKey",
+        "OddsProvider:Bzzoiro:ApiKey",
         "Ai:Gemini:ApiKey",
         "Ai:Claude:ApiKey",
         "Ai:Groq:ApiKey",

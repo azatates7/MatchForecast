@@ -21,7 +21,7 @@
                         <span class="absence-photo" aria-hidden="true">
                           {{ initials(p.name) }}
                           @if (p.photo) {
-                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                            <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
                           }
                         </span>
                         @if (p === best()) { <span class="rating-motm" [title]="i18n.t('ratings.best')" [attr.aria-label]="i18n.t('ratings.best')">★</span> }

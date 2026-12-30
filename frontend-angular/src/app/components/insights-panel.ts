@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
+import { isBlankImage } from '../core/absences';
 import { I18nService } from '../core/i18n/i18n.service';
 import { aiScoreRows, impactRows, insightFacts, rangeView, scorerRows } from '../core/insights';
 import type { ForecastResult } from '../core/types';
@@ -15,6 +16,7 @@ import { BrandLogo } from './brand-logo';
   templateUrl: './insights-panel.html',
 })
 export class InsightsPanel {
+  protected readonly isBlankImage = isBlankImage;
   readonly forecast = input.required<ForecastResult>();
   protected readonly i18n = inject(I18nService);
   private readonly t = this.i18n.t.bind(this.i18n);

@@ -35,7 +35,7 @@ export default function MarketCard({ f }: { f: ForecastResult }) {
   return (
     <section className="market">
       <h3 className="section-title">{t('market.title')}</h3>
-      <p className="stats-note">{groups.length > 0 && bookmakers ? `${t('market.average', { n: bookmakers })} · ` : ''}{t('market.note')}</p>
+      <p className="stats-note">{groups.length > 0 && bookmakers ? `${bookmakers > 1 ? t('market.average', { n: bookmakers }) : t('market.averageOnly')} · ` : ''}{t('market.note')}</p>
       {groups.length === 0 ? <p className="stats-note">{t('market.none')}</p> : (
         <>
           <div className="market-groups">

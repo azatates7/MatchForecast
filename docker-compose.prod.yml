@@ -112,6 +112,8 @@ services:
       RabbitMq__UserName: ${RABBITMQ_USER:-matchforecast}
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-matchforecast}
       RateLimiting__TrustCloudflareHeader: "true"
+      # Futbol verisi v1 üzerinden okunur: kaynak (API-Football / Bzzoiro) yönetim panelinden iki site için birlikte değişir. Adres yalnızca konteyner ağından açıktır.
+      FOOTBALL_GATEWAY_URL: http://api:8080/internal/football
       # Buradaki değerler .env'i ezer: sunucuda eski JobsV2__...=true satırları kalsa da işler v2'de çalışmaz.
       JobsV2__Enabled: "false"
       JobsV2__ForecastListener: "false"

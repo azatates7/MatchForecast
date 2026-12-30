@@ -15,6 +15,7 @@ import {
   expectedGoals, hasRatings, lastName, matchLineups, periodSummaries, pitchRows, ratingText, ratingTone, resultScores, sharedPitch, shortName, squadValueText, stampTime, updatedBeforeMatch, type LineupView, type ResultScores,
   kickoffDay, playerInitials, rankLabel, teamLogo, transfermarktUrl, forecastReasons, shareScore, REASON_ICONS, type ForecastReason, reasonText, reasonsFavorite,
   absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY,
+  isBlankImage,
 } from '../core/absences';
 import { matchUrl } from '../core/match-route';
 import { shareForecast, type ShareResult } from '../core/share-card';
@@ -47,6 +48,7 @@ interface ResultCard {
   templateUrl: './forecast-panel.html',
 })
 export class ForecastPanel {
+  protected readonly isBlankImage = isBlankImage;
   // Eksik oyuncular (React: ForecastPanel içindeki Absences); maç günü resmi açıklamalardan, öncesinde "maç günü netleşir".
   protected readonly absenceLabel = ABSENCE_LABEL;
   protected readonly positionLabel = POSITION_LABEL;

@@ -44,6 +44,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TransfermarktLink> TransfermarktLinks => Set<TransfermarktLink>();
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
     public DbSet<PopularTeam> PopularTeams => Set<PopularTeam>();
+    public DbSet<FootballLink> FootballLinks => Set<FootballLink>();
     public DbSet<MatchOverride> MatchOverrides => Set<MatchOverride>();
     public DbSet<LockEntry> Locks => Set<LockEntry>();
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
@@ -356,6 +357,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         // API-Football istek kaydı (ApiFootballRequestLog); panel dönem ve uç noktaya göre okur.
+        modelBuilder.Entity<FootballLink>(e =>
+        {
+            e.ToTable("football_links");
+            e.HasKey(x => new { x.Kind, x.BzzoiroId });
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.AwayName).HasMaxLength(150);
+            e.Property(x => x.Country).HasMaxLength(100);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasIndex(x => new { x.Kind, x.CanonicalId }).IsUnique();
+            e.HasIndex(x => new { x.Kind, x.ApiFootballId });
+        });
+
         modelBuilder.Entity<ApiFootballRequest>(e =>
         {
             e.ToTable("api_football_requests");

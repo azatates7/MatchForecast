@@ -37,6 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
  * - Hatalar 200 ile "errors" alanında da dönebilir (hatalı anahtar, kota, plan kısıtı); bilinenler 4xx'e çevrilir.
  * - Her cevaptaki kota başlıkları (x-ratelimit-requests-limit / remaining) v1'in Redis anahtarına v1'in JSON biçimiyle yazılır; yönetim panelindeki kota bilgisi iki API'nin isteklerini birlikte gösterir.
  * - Kota azalınca / bitince yöneticiye günde bir e-posta (ApiFootballQuotaAlert) ve her istek api_football_requests'e kaydedilir (ApiFootballRequestLog); ikisi de v1 ile ortak.
+ * - Gateway adresi ayarlıysa istek önce v1'e gider: veri, yönetim panelinde seçilen kaynaktan (API-Football ya da Bzzoiro) aynı biçimde gelir. V1'e ulaşılamazsa doğrudan API-Football'a gidilir.
  */
 @Component
 public class ApiFootballClient {
@@ -46,7 +47,11 @@ public class ApiFootballClient {
     private static final DateTimeFormatter UPDATED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
     private static final Log LOG = LogFactory.getLog(ApiFootballClient.class);
 
+    // Bzzoiro seçiliyken v1 bir cevap için birkaç istek yapabilir.
+    private static final Duration GATEWAY_TIMEOUT = Duration.ofSeconds(90);
+
     private final RestClient rest;
+    private final RestClient gateway;
     private final JsonMapper json;
     private final StringRedisTemplate redis;
     private final ApiFootballProperties properties;
@@ -65,22 +70,27 @@ public class ApiFootballClient {
     public ApiFootballClient(ApiFootballProperties properties, JsonMapper json, StringRedisTemplate redis,
                              @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName, ApiFootballRequestLog requestLog,
                              ApiFootballQuotaAlert quotaAlert) {
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
-        requestFactory.setReadTimeout(Duration.ofSeconds(30));
-
-        String baseUrl = properties.baseUrl().endsWith("/") ? properties.baseUrl().substring(0, properties.baseUrl().length() - 1) : properties.baseUrl();
-        this.rest = RestClient.builder()
-            .baseUrl(baseUrl)
-            .requestFactory(requestFactory)
-            .defaultHeader("x-apisports-key", properties.apiKey())
-            .build();
+        this.rest = client(properties.baseUrl(), properties.apiKey(), Duration.ofSeconds(30));
+        this.gateway = properties.gatewayUrl() == null || properties.gatewayUrl().isBlank() ? null
+            : client(properties.gatewayUrl().trim(), properties.apiKey(), GATEWAY_TIMEOUT);
         this.json = json;
         this.redis = redis;
         this.properties = properties;
         this.quotaKey = redisInstanceName + V1Keys.API_FOOTBALL_QUOTA;
         this.requestLog = requestLog;
         this.quotaAlert = quotaAlert;
+    }
+
+    private static RestClient client(String url, String apiKey, Duration readTimeout) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(readTimeout);
+
+        return RestClient.builder()
+            .baseUrl(url.endsWith("/") ? url.substring(0, url.length() - 1) : url)
+            .requestFactory(requestFactory)
+            .defaultHeader("x-apisports-key", apiKey)
+            .build();
     }
 
     /**
@@ -317,6 +327,18 @@ public class ApiFootballClient {
      * @return Cevap
      */
     private <T extends ApiFootballModels.ApiFootballResponse> T get(Class<T> type, String uriTemplate, Object... variables) {
+        byte[] fromGateway = gateway == null ? null : gatewayBody(uriTemplate, variables);
+        if (fromGateway != null) {
+            try {
+                return parse(type, uriTemplate, fromGateway);
+            } catch (JacksonException ex) {
+                LOG.error("Football gateway response for " + uriTemplate + " could not be read.", ex);
+
+                throw new ApiFootballException(HttpStatus.BAD_GATEWAY,
+                    Lang.t("Futbol verisi okunamadı; biraz sonra tekrar deneyin.", "The football data could not be read; please try again shortly."));
+            }
+        }
+
         long started = System.nanoTime();
         try {
             return rest.get().uri(uriTemplate, variables).exchange((request, response) -> {
@@ -332,15 +354,7 @@ public class ApiFootballClient {
                         Lang.t("API-Football HTTP " + status + " döndü.", "API-Football returned HTTP " + status + "."));
                 }
 
-                T parsed = json.readValue(TeamNames.fix(new String(body, StandardCharsets.UTF_8)), type);
-                ApiFootballException error2 = errorOf(parsed.errors());
-                if (error2 != null) {
-                    LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());
-
-                    throw error2;
-                }
-
-                return parsed;
+                return parse(type, uriTemplate, body);
             });
         } catch (RestClientException | JacksonException ex) {
             LOG.error("API-Football request to " + uriTemplate + " failed.", ex);
@@ -355,11 +369,49 @@ public class ApiFootballClient {
         }
     }
 
+    private <T extends ApiFootballModels.ApiFootballResponse> T parse(Class<T> type, String uriTemplate, byte[] body) {
+        T parsed = json.readValue(TeamNames.fix(new String(body, StandardCharsets.UTF_8)), type);
+        ApiFootballException error = errorOf(parsed.errors());
+        if (error != null) {
+            LOG.warn("API-Football error for " + uriTemplate + ": " + parsed.errors());
+
+            throw error;
+        }
+
+        return parsed;
+    }
+
+    /**
+     * İsteği v1 üzerinden gönderir; kota ve istek kaydını v1 tutar.
+     *
+     * @param uriTemplate Yol şablonu
+     * @param variables Şablon değerleri
+     * @return Cevap gövdesi; v1'e ulaşılamadıysa ya da 200 dönmediyse null (doğrudan API-Football denenir)
+     */
+    private byte[] gatewayBody(String uriTemplate, Object... variables) {
+        try {
+            return gateway.get().uri(uriTemplate, variables).exchange((request, response) -> {
+                if (response.getStatusCode().value() == 200) {
+                    return response.getBody().readAllBytes();
+                }
+
+                LOG.warn("Football gateway returned HTTP " + response.getStatusCode().value() + " for " + uriTemplate + "; API-Football is used directly.");
+
+                return null;
+            });
+        } catch (RestClientException ex) {
+            LOG.warn("Football gateway could not be reached for " + uriTemplate + "; API-Football is used directly: " + ex.getMessage());
+
+            return null;
+        }
+    }
+
     /**
      * "errors" alanını kullanıcı hatasına çevirir; v1'deki KnownError ile aynı kurallar.
      * - plan: plan bu tarihi vermiyor => 400.
      * - requests: günlük kota doldu => 429.
      * - rateLimit: dakikalık sınır aşıldı => 429.
+     * - bzzoiro: seçili kaynak Bzzoiro ve iki kaynak da cevap veremedi (v1 yazar) => 502.
      * - Diğerleri (hatalı anahtar vb.) => 502.
      *
      * @param errors API-Football "errors" alanı (boş liste, nesne veya null)
@@ -367,7 +419,11 @@ public class ApiFootballClient {
      */
     static ApiFootballException errorOf(Object errors) {
         if (errors instanceof Map<?, ?> map && !map.isEmpty()) {
-            if (map.containsKey("plan")) {
+            if (map.containsKey("bzzoiro")) {
+                return new ApiFootballException(HttpStatus.BAD_GATEWAY, Lang.t(
+                    "Futbol verisi kaynağına ulaşılamadı; biraz sonra tekrar deneyin.",
+                    "The football data source could not be reached; please try again shortly."));
+            } else if (map.containsKey("plan")) {
                 return new ApiFootballException(HttpStatus.BAD_REQUEST, Lang.t(
                     "Bu tarihin maçları API-Football planında açık değil; yalnızca yakın tarihler görüntülenebilir.",
                     "Matches for this date are not available on the API-Football plan; only nearby dates can be viewed."));

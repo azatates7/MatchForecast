@@ -63,6 +63,8 @@ cd backend/MatchForecast.Api
 dotnet user-secrets set "ConnectionStrings:Supabase" "Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require"
 dotnet user-secrets set "AppSettings:EncryptionKey" "$(openssl rand -base64 32)"   # kaybetmeyin
 dotnet user-secrets set "OddsProvider:ApiKey" "<api-sports anahtarı>"
+# İsteğe bağlı ikinci kaynak; canlıda yönetim paneli => Veri kaynağı (docs/operations.md)
+dotnet user-secrets set "OddsProvider:Bzzoiro:ApiKey" "<bzzoiro anahtarı>"
 dotnet user-secrets set "Ai:Provider" "Gemini"                                    # Gemini | Claude | Groq | Ollama
 dotnet user-secrets set "Ai:Gemini:ApiKey" "<anahtar>"                            # veya Ai:Claude:ApiKey / Ai:Groq:ApiKey / Ai:Ollama:*
 dotnet user-secrets set "Jwt:SecretKey" "<en az 32 rastgele karakter>"

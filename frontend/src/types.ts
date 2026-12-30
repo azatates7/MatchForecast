@@ -585,6 +585,20 @@ export interface UpdatePermissionRequest {
   description: string | null
 }
 
+export type FootballSourceName = 'ApiFootball' | 'Bzzoiro'
+
+/** Futbol verisi kaynağı seçimi ve durumu (yönetim paneli). Anahtar hiçbir zaman dönmez, yalnızca kayıtlı olup olmadığı bilinir. */
+export interface FootballSource {
+  matches: FootballSourceName
+  players: FootballSourceName
+  odds: FootballSourceName
+  hasBzzoiroKey: boolean
+  linkedFixtures: number
+  linkedTeams: number
+  quotaLimit: number | null
+  quotaRemaining: number | null
+}
+
 export interface CacheClearResponse {
   deletedKeys: number
 }

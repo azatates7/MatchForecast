@@ -10,7 +10,7 @@ import {
   expectedGoals, hasRatings, kickoffDay, matchLineups, periodSummaries, lastName, pitchRows, ratingText, ratingTone, resultScores, sharedPitch, type SharedSide, playerInitials, rankLabel, refereeStats, countryLabel, flagUrl, shortName, squadValueText, teamLogo, transfermarktUrl, sourceLabel, teamContexts, updatedBeforeMatch, stampTime, type LineupView, type TeamContext,
   accuracyBadge, contextRows, forecastChange, forecastChangeCard, forecastChangeText, formTip, previousMatchText, squadShare, type ContextCell,
   LOADING_STEPS, REASON_ICONS, forecastReasons, loadingStepIndex, reasonText, reasonsFavorite, shareScore,
-  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, type Absence
+  absenceKeyLabel, favoriteDoubts, favoriteDoubtsText, officialLineupUpdate, swipeTeam, TEAM_TABS_QUERY, isBlankImage, type Absence
 } from '../Absences'
 import { matchUrl } from '../MatchRoute'
 import { shareForecast, type ShareResult } from '../ShareCard'
@@ -671,7 +671,7 @@ function SharedPitch({ sides }: { sides: SharedSide[] }) {
                     title={p.position ? `${p.name} · ${t(POSITION_NAME[p.position])}` : p.name} aria-label={t('links.transfermarkt', { name: p.name })}>
                     <span className="shared-face">
                       <span className="shared-number">{p.number ?? p.initials}</span>
-                      {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+                      {p.photo && <img src={p.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
                       {p.photo && p.number !== null && <span className="shared-badge" aria-hidden="true">{p.number}</span>}
                       <SeasonRating rating={p.rating} />
                     </span>
@@ -797,7 +797,7 @@ function PlayerPhoto({ name, playerId, initials, photo }: { name: string; player
     <a className="tm-link" href={transfermarktUrl('player', playerId, name, locale)} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}>
       <span className="absence-photo" aria-hidden="true">
         {initials}
-        {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+        {photo && <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
       </span>
     </a>
   )
@@ -810,7 +810,7 @@ function StickyLogo({ name, teamId }: { name: string; teamId?: number | null }) 
   return (
     <span className="fixture-sticky-logo">
       {playerInitials(name)}
-      {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+      {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
     </span>
   )
 }
@@ -832,7 +832,7 @@ function TeamSide({ name, teamId, context, coach, showCoach }: {
       <a className="fixture-logo tm-link" href={transfermarktUrl('team', teamId, name, locale)} target="_blank" rel="noopener noreferrer"
         title={t('links.transfermarkt', { name })} aria-label={t('links.transfermarkt', { name })}>
         <span className="fixture-logo-initials" aria-hidden="true">{playerInitials(name)}</span>
-        {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} />}
+        {logo && <img src={logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = isBlankImage(e.currentTarget) }} />}
         {context?.position != null && <span className="fixture-rank" aria-hidden="true">{rankLabel(context.position, locale)}</span>}
       </a>
       <span className="fixture-team-name" title={name}>{name}</span>
@@ -1046,7 +1046,7 @@ function Picks({ f }: { f: ForecastResult }) {
           </ul>
         </section>
       ))}
-      {anyMarket && f.market && <p className="stats-note">{t('market.pickNote', { n: f.market.bookmakers })}</p>}
+      {anyMarket && f.market && <p className="stats-note">{f.market.bookmakers > 1 ? t('market.pickNote', { n: f.market.bookmakers }) : t('market.pickNoteOnly')}</p>}
     </details>
   )
 }

@@ -1,7 +1,7 @@
 <!-- React karşılığı: frontend/src/components/Insights.tsx -->
 <ng-template #logo let-src>
   @if (src) {
-    <img class="insight-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hide($event)" />
+    <img class="insight-logo" [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hide($event)" (load)="isBlankImage($event.target) && hide($event)" />
   }
 </ng-template>
 
@@ -22,7 +22,7 @@
                   <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="r.path" /></svg>
                 }
                 @if (r.image) {
-                  <img [src]="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hide($event)" />
+                  <img [src]="r.image" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="hide($event)" (load)="isBlankImage($event.target) && hide($event)" />
                 }
               </span>
               <span class="ai-score-name">{{ r.name }}</span>

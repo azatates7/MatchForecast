@@ -174,7 +174,7 @@ public final class MatchDataParsers {
             .filter(Objects::nonNull)
             .filter(player -> player.name() != null && !player.name().isEmpty())
             .map(player -> new LineupPlayer(player.name().trim(), player.number(), position(player.pos()), player.id(),
-                player.id() == null ? null : "https://media.api-sports.io/football/players/" + player.id() + ".png"))
+                FootballMedia.playerPhoto(player.id())))
             .toList();
     }
 

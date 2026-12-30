@@ -14,7 +14,7 @@ import type { ForecastResult, MarketOdds } from './types';
     @if (odds() !== undefined || groups().length > 0) {
       <section class="market">
         <h3 class="section-title">{{ i18n.t('market.title') }}</h3>
-        <p class="stats-note">{{ groups().length > 0 && bookmakers() ? i18n.t('market.average', { n: bookmakers()! }) + ' · ' : '' }}{{ i18n.t('market.note') }}</p>
+        <p class="stats-note">{{ groups().length > 0 && bookmakers() ? (bookmakers()! > 1 ? i18n.t('market.average', { n: bookmakers()! }) : i18n.t('market.averageOnly')) + ' · ' : '' }}{{ i18n.t('market.note') }}</p>
         @if (groups().length === 0) {
           <p class="stats-note">{{ i18n.t('market.none') }}</p>
         } @else {

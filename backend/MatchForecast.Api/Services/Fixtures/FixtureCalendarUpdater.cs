@@ -3,6 +3,7 @@ using MatchForecast.Common.Extensions;
 using MatchForecast.Data.Configuration;
 using MatchForecast.Infrastructure.AI;
 using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.FootballSource;
 using MatchForecast.Models.Common;
 using MatchForecast.Models.Response;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,7 @@ public sealed class FixtureCalendarUpdater(
     IOddsProvider odds,
     FixtureCalendarStore store,
     ApiFootballQuotaTracker quota,
+    FootballSources sources,
     AppDbContext db,
     IOptions<FixtureCalendarOptions> options,
     ILogger<FixtureCalendarUpdater> logger,
@@ -46,7 +48,7 @@ public sealed class FixtureCalendarUpdater(
 
         foreach (var day in days)
         {
-            if (await quota.GetAsync() is { } q && q.UpdatedAt.UtcDateTime.Date == clock.GetUtcNow().UtcDateTime.Date && q.Remaining <= opt.MinRemainingQuota)
+            if (sources.Of(FootballDataGroup.Matches) == FootballSourceName.ApiFootball && await quota.GetAsync() is { } q && q.UpdatedAt.UtcDateTime.Date == clock.GetUtcNow().UtcDateTime.Date && q.Remaining <= opt.MinRemainingQuota)
             {
                 logger.LogWarning("Fixture calendar update stopped at {Day}: {Remaining} API-Football requests left today.", day, q.Remaining);
                 break;

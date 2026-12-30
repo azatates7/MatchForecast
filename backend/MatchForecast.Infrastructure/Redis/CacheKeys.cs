@@ -50,6 +50,19 @@ public static class CacheKeys
     public static string SeasonStats(int leagueId, int season) => $"season-stats:v1:{leagueId}:{season}";
     public static string Discipline(int fixtureId) => $"discipline:v1:{fixtureId}";
 
+    // Bzzoiro'nun seyrek değişen cevapları (ligler, sezonlar, hakem, stat, bitmiş maç); anahtar istek yolu.
+    public static string Bzzoiro(string path) => $"bzzoiro:v1:{path}";
+
+    /*
+     * Veri kaynağı değişince silinen kayıtlar (v1 ve v2, sürümden bağımsız): iki kaynağın oyuncu numaraları farklıdır, eski kadro yeni maçla eşleşmez.
+     * Bitmiş maçın xG, kart ve sezon istatistikleri kalır: maç numarası iki kaynakta aynıdır, yeniden istemek gereksiz kota harcar.
+     */
+    public static readonly IReadOnlyList<string> SourceDependent =
+    [
+        "fixtures:", "fixture:", "odds:", "squad:", "coach:", "lineups:", "injuries:", "team-recent:", "team-next:", "head-to-head:", "statistics:",
+        "events:", "player-ratings:", "ratings:", "player-names:", "player-season:", "standings:", "season-fixtures:"
+    ];
+
     // ---- Diğer dış kaynaklar ----
 
     public static string Weather(int fixtureId, DateTimeOffset kickoff) =>

@@ -82,6 +82,9 @@ public sealed class InMemoryRedisCacheService : IRedisCacheService
         }
     }
 
+    public Task<long> RemoveByPrefixAsync(IReadOnlyCollection<string> prefixes) =>
+        Task.FromResult((long)_store.Keys.Where(k => prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))).ToList().Count(k => _store.TryRemove(k, out _)));
+
     public Task<long> ClearAsync()
     {
         long count = _store.Count + _sets.Count;

@@ -26,7 +26,7 @@ class MatchRulesTest {
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-19T18:00:00+03:00");
 
     private final MatchProvider provider = new MatchProvider(mock(ApiFootballClient.class), mock(V2Cache.class),
-        new ApiFootballProperties("https://v3.football.api-sports.io/", "key", "Europe/Istanbul", 30), Clock.systemUTC());
+        new ApiFootballProperties("https://v3.football.api-sports.io/", "key", "Europe/Istanbul", "", 30), Clock.systemUTC());
 
     @Test
     void cacheTtlFollowsMatchState() {

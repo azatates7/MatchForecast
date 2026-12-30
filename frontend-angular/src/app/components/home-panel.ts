@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, computed, effect, inject, input, output, signal } from '@angular/core';
+import { isBlankImage } from '../core/absences';
 import { I18nService } from '../core/i18n/i18n.service';
 import { getAccuracyRecent, getAccuracySummary } from '../core/api';
 import { FEATURED_COUNT, STRONGEST_COUNT, accuracyRate, confidenceGap, favouriteOutcome, featuredCards, rateText, strongestPicks, teamInitials, trendPath, trendPoints } from '../core/home';
@@ -20,6 +21,7 @@ import type { AccuracyMatch, AccuracySummary, FeaturedOutcome, MatchSummary, Res
   templateUrl: './home-panel.html',
 })
 export class HomePanel {
+  protected readonly isBlankImage = isBlankImage;
   protected readonly i18n = inject(I18nService);
   // Hazır tahminlerin 1/X/2 olasılıkları (App çeker; maç listesindeki şerit de kullanır). null: yükleniyor.
   readonly outcomes = input<FeaturedOutcome[] | null>(null);

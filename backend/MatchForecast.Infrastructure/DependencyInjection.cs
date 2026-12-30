@@ -5,6 +5,7 @@ using MatchForecast.Infrastructure.AI.Groq;
 using MatchForecast.Infrastructure.AI.Ollama;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Email;
+using MatchForecast.Infrastructure.FootballSource;
 using MatchForecast.Infrastructure.Http;
 using MatchForecast.Infrastructure.Kafka;
 using MatchForecast.Infrastructure.RabbitMq;
@@ -55,16 +56,37 @@ public static class DependencyInjection
         services.AddHostedService<ApiFootballRequestLogWriter>();
         services.AddTransient<ApiFootballQuotaHandler>();
 
-        services.AddHttpClient<IOddsProvider, ApiFootballOddsProvider>((sp, c) =>
+        // Seçilebilir ikinci kaynak: Bzzoiro (OddsProvider:Sources; yönetim paneli => Veri kaynağı).
+        services.AddSingleton<FootballSources>();
+        services.AddSingleton<FootballLinks>();
+        services.AddSingleton<BzzoiroClient>();
+        services.AddSingleton<BzzoiroFootball>();
+        services.AddTransient<FootballSourceHandler>();
+        services.AddHttpClient(BzzoiroClient.HttpClientName).AddExternalApiResilience(TimeSpan.FromSeconds(10), maxRetries: 1);
+
+        services.AddHttpClient<IOddsProvider, ApiFootballOddsProvider>().AddFootballSource();
+        // v2 (Java) futbol verisini v1 üzerinden okur (FootballGatewayController): kaynak seçimi iki sitede de aynı olur.
+        services.AddHttpClient(GatewayHttpClientName).AddFootballSource();
+    }
+
+    public const string GatewayHttpClientName = "football-gateway";
+
+    /// <summary>
+    /// API-Football adresini, anahtarını, tekrar kuralını, kaynak seçimini ve kota kaydını istemciye ekler; futbol verisi okuyan bütün istemciler bunu kullanır.
+    /// </summary>
+    /// <param name="builder">HttpClient kurucusu.</param>
+    /// <returns>Aynı kurucu.</returns>
+    public static IHttpClientBuilder AddFootballSource(this IHttpClientBuilder builder) => builder
+        .ConfigureHttpClient((sp, c) =>
         {
             var o = sp.GetRequiredService<IOptions<OddsProviderOptions>>().Value;
             c.BaseAddress = new Uri(o.BaseUrl);
             c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
         })
-        // Tekrar günlük kotadan yer; bu yüzden tek tekrar. Kota handler'ı içte: her deneme ayrı kayda girer.
+        // Tekrar günlük kotadan yer; bu yüzden tek tekrar. Kota handler'ı en içte: yalnızca API-Football'a giden denemeler kayda girer.
         .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
-        .AddHttpMessageHandler<ApiFootballQuotaHandler>(); // Günlük kota başlıklarını okur (ApiFootballQuotaTracker).
-    }
+        .AddHttpMessageHandler<FootballSourceHandler>()
+        .AddHttpMessageHandler<ApiFootballQuotaHandler>();
 
     // AI istemcilerine bilerek dayanıklılık hattı (retry) eklenmez: hata zaten mail ile bildirilir, genel bir kesintide tekrar denemeler yalnızca maliyeti ve kota kullanımını artırır. Tek deneme, 90 sn zaman aşımı.
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.

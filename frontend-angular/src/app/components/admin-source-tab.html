@@ -1,0 +1,47 @@
+<section class="jobs-section">
+  <h3 class="section-title">{{ i18n.t('admin.tab.source') }}</h3>
+  <p class="admin-hint">{{ i18n.t('source.intro') }}</p>
+  @if (loadError()) {
+    <p class="note-error" role="alert">{{ loadError() }}</p>
+  } @else if (current(); as c) {
+    <div class="source-all">
+      <span class="jobs-meta">{{ i18n.t('source.all') }}</span>
+      @for (s of sources; track s.name) {
+        <button type="button" class="link-btn" [disabled]="action().busy" (click)="selectAll(s.name)">{{ s.label }}</button>
+      }
+    </div>
+    <form class="match-info-card" (submit)="save($event)">
+      <div class="match-info-fields source-fields">
+        @for (g of groups; track g.key) {
+          <label [for]="'source-' + g.key">{{ i18n.t(g.label) }}</label>
+          <select [id]="'source-' + g.key" class="search" [value]="selection()[g.key]" (change)="select(g.key, $any($event.target).value)">
+            @for (s of sources; track s.name) {
+              <option [value]="s.name" [selected]="s.name === selection()[g.key]">{{ s.label }}</option>
+            }
+          </select>
+          <p class="match-info-detected">{{ i18n.t(g.hint) }}</p>
+        }
+        <label for="source-key">{{ i18n.t('source.key') }}</label>
+        <input id="source-key" class="search" type="password" autocomplete="off" maxlength="200"
+          [placeholder]="i18n.t(c.hasBzzoiroKey ? 'source.keySaved' : 'source.keyMissing')" [value]="key()" (input)="key.set($any($event.target).value)" />
+      </div>
+      <div class="match-info-actions">
+        <button type="submit" class="cache-btn" [disabled]="action().busy">{{ i18n.t(action().busy ? 'source.saving' : 'source.save') }}</button>
+      </div>
+      @if (action().error) {
+        <p class="note-error admin-status" role="alert">{{ action().error }}</p>
+      } @else if (action().info) {
+        <p class="auth-info admin-status" role="status">{{ action().info }}</p>
+      }
+    </form>
+    <p class="jobs-meta">
+      {{ i18n.t('source.linked', { fixtures: c.linkedFixtures, teams: c.linkedTeams }) }}
+      @if (c.quotaRemaining !== null && c.quotaLimit) {
+        · {{ i18n.t('source.quota', { remaining: c.quotaRemaining, limit: c.quotaLimit }) }}
+      }
+    </p>
+    <p class="admin-hint">{{ i18n.t('source.fallback') }}</p>
+  } @else {
+    <p class="jobs-meta pulse">{{ i18n.t('admin.loading') }}</p>
+  }
+</section>

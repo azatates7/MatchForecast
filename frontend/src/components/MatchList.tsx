@@ -3,7 +3,7 @@ import type { ListOutcome, MatchSummary } from '../types'
 import { finalScore, finishedLabel, groupByLeague, isFinished, isLive, liveScore, minuteLabel } from './MatchStatus'
 import { isPlainClick, matchPath } from '../MatchRoute'
 import { useI18n } from '../i18n/useI18n'
-import { teamLogo } from '../Absences'
+import { isBlankImage, teamLogo } from '../Absences'
 import { OUTCOME_SIGN, favouriteOutcome, favoriteLeaguesFirst, initialsHue, leagueOpen, listedFavorites, teamInitials, timeZoneNote } from '../Home'
 import { useGoalFlash } from './UseGoalFlash'
 
@@ -198,7 +198,7 @@ export default function MatchList({ matches, loading, error, selectedId, onSelec
 function TeamLogo({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
   if (src && !failed)
-    return <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    return <img className="match-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} onLoad={e => setFailed(isBlankImage(e.currentTarget))} />
 
   return <span className="match-ini" aria-hidden="true" style={{ background: `hsl(${initialsHue(name)} 45% 38%)` }}>{teamInitials(name)}</span>
 }

@@ -48,6 +48,7 @@ MatchForecast/
 │   │   ├── Kafka/                   KafkaClientFactory, KafkaForecastPublisher (DB fallback: anahtarlı IForecastStore)
 │   │   ├── Persistence/             IForecastStore, ForecastRequestInfo, ForecastView (uygulaması Api'de ForecastStore)
 │   │   ├── Referees/                WikidataRefereePhotoProvider (hakem fotoğrafı, Wikimedia Commons)
+│   │   ├── FootballSource/          kaynak seçimi, Bzzoiro istemcisi ve çevirisi, numara eşleme
 │   │   └── Options/                 Ai, Kafka, OddsProvider, Redis, Smtp, Transfermarkt, Weather
 │   ├── MatchForecast.Common/        projeler arası ortak yardımcılar: IstanbulTime (Today, LocalDate),
 │   │                                TimeProviderExtensions (GetIstanbulNow, GetIstanbulToday)
@@ -184,6 +185,7 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | POST | `/api/ask` | Yapay zekaya soru: kayıtlı analizlerden cevap, yeni tahmin üretmez (`{ question, fixtureId? }`) |
 | GET | `/api/matches/{id}/forecast` | Maçın tahmini (günlük limit; `refresh=true` yalnızca `forecast.refresh`) |
 | DELETE | `/api/cache` | Redis önbelleğini temizler — `cache.clear` |
+| GET, PUT | `/api/football-source` | Futbol veri kaynağı seçimi (API-Football / Bzzoiro) — `app-settings.manage` |
 | GET | `/api/ai-usage` | AI kullanım raporu + API-Football kotası — `ai-usage.view` |
 | GET | `/api/accuracy` | İsabet raporu — `accuracy.view` |
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |

@@ -5,6 +5,7 @@ using MatchForecast.Models.Response;
 using MatchForecast.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Infrastructure.FootballSource;
 
 namespace MatchForecast.Infrastructure.ApiFootball;
 
@@ -376,7 +377,7 @@ public sealed class ApiFootballOddsProvider(
                 var id = OptionalInt(p, "id");
 
                 return new LineupPlayer(OptionalString(p, "name")!.Trim(), OptionalInt(p, "number"), LineupPosition(OptionalString(p, "pos")),
-                    id, id is { } i ? $"https://media.api-sports.io/football/players/{i}.png" : null);
+                    id, id is { } i ? FootballIds.PlayerPhoto(i) : null);
             })
             .ToList();
 
@@ -1672,6 +1673,12 @@ public sealed class ApiFootballOddsProvider(
     {
         if (errors.ValueKind != JsonValueKind.Object)
             return null;
+
+        // Seçili kaynak Bzzoiro ve iki kaynak da cevap veremedi (FootballSourceHandler).
+        if (errors.TryGetProperty("bzzoiro", out _))
+            return new ForecastException(Lang.T(
+                "Futbol verisi kaynağına ulaşılamadı; biraz sonra tekrar deneyin.",
+                "The football data source could not be reached; please try again shortly."));
 
         if (errors.TryGetProperty("plan", out _))
             return new ForecastException(Lang.T(

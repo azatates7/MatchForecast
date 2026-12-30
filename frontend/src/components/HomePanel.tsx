@@ -1,3 +1,4 @@
+import { isBlankImage } from '../Absences'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { getAccuracyRecent, getAccuracySummary } from '../api'
 import { countdownView } from '../Countdown'
@@ -496,6 +497,6 @@ function HomeLogo({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
 
   return src && !failed
-    ? <img className="home-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    ? <img className="home-logo" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} onLoad={e => setFailed(isBlankImage(e.currentTarget))} />
     : <span className="home-initials" aria-hidden="true">{teamInitials(name)}</span>
 }

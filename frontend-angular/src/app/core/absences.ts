@@ -830,9 +830,17 @@ export function transfermarktUrl(kind: 'player' | 'team' | 'coach', apiId: numbe
   return `https://${host}/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(name)}`
 }
 
-/** Takım logosu (API-Football görsel adresi); takım id'si yoksa null, ekranda baş harfler gösterilir. */
+// Yalnızca Bzzoiro'da bulunan kayıtların numarası buradan başlar (backend: FootballIds.Offset).
+const BZZOIRO_OFFSET = 1_000_000_000
+
+/** Takım logosu (veri kaynağının görsel adresi); takım id'si yoksa null, ekranda baş harfler gösterilir. */
 export const teamLogo = (teamId?: number | null): string | null =>
-  teamId ? `https://media.api-sports.io/football/teams/${teamId}.png` : null
+  !teamId ? null
+    : teamId >= BZZOIRO_OFFSET ? `https://sports.bzzoiro.com/img/team/${teamId - BZZOIRO_OFFSET}/`
+    : `https://media.api-sports.io/football/teams/${teamId}.png`
+
+// Bzzoiro, görseli olmayan takım ve oyuncu için hata yerine 1x1 boş görsel döner; o da "görsel yok" sayılır.
+export const isBlankImage = (image: EventTarget | null) => image instanceof HTMLImageElement && image.naturalWidth <= 1
 
 /** Lig sırası rozeti: Türkçe "16.", İngilizce "16th" / "1st" / "2nd" / "3rd". */
 export function rankLabel(n: number, locale: string): string {

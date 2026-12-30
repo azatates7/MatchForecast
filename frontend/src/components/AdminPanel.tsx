@@ -28,7 +28,8 @@ interface Props {
  */
 export default function AdminPanel({ me, tab, onBack }: Props) {
   const { t } = useI18n()
-  const tabs = visibleAdminTabs(me)
+  // Veri kaynağı v1'in ayarıdır; sekmesi Angular'dadır (admin-source-tab.ts).
+  const tabs = visibleAdminTabs(me).filter(x => x.id !== 'source')
   const active = tabs.find(x => x.id === tab) ?? tabs[0]
   const navRef = useRef<HTMLElement>(null)
 

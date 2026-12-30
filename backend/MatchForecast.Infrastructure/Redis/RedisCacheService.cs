@@ -36,6 +36,9 @@ public interface IRedisCacheService
     // Uygulamanın önekiyle (Redis:InstanceName) başlayan tüm key'leri siler, silinen key sayısını döner.
     Task<long> ClearAsync();
 
+    // Verilen öneklerden biriyle başlayan key'leri siler (Redis:InstanceName öneki eklenmeden yazılır), silinen key sayısını döner.
+    Task<long> RemoveByPrefixAsync(IReadOnlyCollection<string> prefixes);
+
     /*
      * Sabit pencereli sayaç (rate limiting): sayacı 1 artırır, ilk artışta pencere süresini koyar (INCR + PEXPIRE tek script, atomik). Yeni sayaç ve pencerenin kalan süresi döner; Redis'e ulaşılamazsa null. Sayaç anahtarları ayrı önektedir ("ratelimit:"): önbellek temizleme (ClearAsync) limitleri sıfırlamaz.
      */
@@ -181,7 +184,13 @@ public sealed class RedisCacheService(
         }
     }
 
-    public async Task<long> ClearAsync()
+    public Task<long> ClearAsync() => DeleteAsync(null);
+
+    public Task<long> RemoveByPrefixAsync(IReadOnlyCollection<string> prefixes) =>
+        DeleteAsync(prefixes.Select(p => _opt.InstanceName + p).ToList());
+
+    // prefixes null ise uygulamanın bütün key'leri.
+    private async Task<long> DeleteAsync(List<string>? prefixes)
     {
         var database = Database;
         var pattern = $"{_opt.InstanceName}*";
@@ -203,6 +212,9 @@ public sealed class RedisCacheService(
             var batch = new List<RedisKey>(ScanPageSize);
             await foreach (var key in server.KeysAsync(database.Database, pattern, ScanPageSize))
             {
+                if (prefixes is not null && !prefixes.Any(p => key.ToString().StartsWith(p, StringComparison.Ordinal)))
+                    continue;
+
                 batch.Add(key);
                 if (batch.Count < ScanPageSize)
                     continue;

@@ -37,7 +37,7 @@
                [title]="i18n.t('links.transfermarkt', { name: t.name })" [attr.aria-label]="i18n.t('links.transfermarkt', { name: t.name })">
               <span class="fixture-logo-initials" aria-hidden="true">{{ t.initials }}</span>
               @if (t.logo) {
-                <img [src]="t.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                <img [src]="t.logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
               }
               @if (t.rank) {
                 <span class="fixture-rank" aria-hidden="true">{{ t.rank }}</span>
@@ -132,7 +132,7 @@
         <!-- Takım (logo ve ad) başlıktaki logo gibi kulübün Transfermarkt sayfasını yeni sekmede açar. -->
         <a class="fixture-sticky-team tm-link" [href]="tmUrl('team', m.homeTeamId ?? null, m.homeTeam)" target="_blank" rel="noopener noreferrer"
           [title]="i18n.t('links.transfermarkt', { name: m.homeTeam })">
-          <span class="fixture-sticky-logo">{{ st[0].initials }}@if (st[0].logo) {<img [src]="st[0].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
+          <span class="fixture-sticky-logo">{{ st[0].initials }}@if (st[0].logo) {<img [src]="st[0].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />}</span>
           <span>{{ m.homeTeam }}</span>
         </a>
         <span class="fixture-sticky-center">
@@ -142,7 +142,7 @@
         <a class="fixture-sticky-team is-away tm-link" [href]="tmUrl('team', m.awayTeamId ?? null, m.awayTeam)" target="_blank" rel="noopener noreferrer"
           [title]="i18n.t('links.transfermarkt', { name: m.awayTeam })">
           <span>{{ m.awayTeam }}</span>
-          <span class="fixture-sticky-logo">{{ st[1].initials }}@if (st[1].logo) {<img [src]="st[1].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />}</span>
+          <span class="fixture-sticky-logo">{{ st[1].initials }}@if (st[1].logo) {<img [src]="st[1].logo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />}</span>
         </a>
       </div>
     }
@@ -453,7 +453,7 @@
           </section>
         }
         @if (f.market && hasPickMarket(f)) {
-          <p class="stats-note">{{ i18n.t('market.pickNote', { n: f.market.bookmakers }) }}</p>
+          <p class="stats-note">{{ f.market.bookmakers > 1 ? i18n.t('market.pickNote', { n: f.market.bookmakers }) : i18n.t('market.pickNoteOnly') }}</p>
         }
       </details>
 
@@ -659,7 +659,7 @@
                       <span class="absence-photo" aria-hidden="true">
                         {{ a.initials }}
                         @if (a.photo) {
-                          <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                          <img [src]="a.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
                         }
                       </span>
                     </a>
@@ -762,7 +762,7 @@
                               <span class="shared-face">
                                 <span class="shared-number">{{ p.number ?? p.initials }}</span>
                                 @if (p.photo) {
-                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                                  <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
                                   @if (p.number !== null) {
                                     <span class="shared-badge" aria-hidden="true">{{ p.number }}</span>
                                   }
@@ -818,7 +818,7 @@
                                 <span class="absence-photo" aria-hidden="true">
                                   {{ p.initials }}
                                   @if (p.photo) {
-                                    <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                                    <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
                                   }
                                 </span>
                               </a>
@@ -844,7 +844,7 @@
                           <span class="absence-photo" aria-hidden="true">
                             {{ p.initials }}
                             @if (p.photo) {
-                              <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" />
+                              <img [src]="p.photo" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="$any($event.target).hidden = true" (load)="$any($event.target).hidden = isBlankImage($event.target)" />
                             }
                           </span>
                         </a>

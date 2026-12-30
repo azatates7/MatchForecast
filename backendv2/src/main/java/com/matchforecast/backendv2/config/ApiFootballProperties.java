@@ -8,8 +8,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param baseUrl API adresi
  * @param apiKey API anahtarı (x-apisports-key)
  * @param timezone Fikstür saatlerinin istendiği saat dilimi
+ * @param gatewayUrl V1'in futbol verisi adresi (kaynak seçimi v1'dedir); boşsa doğrudan API-Football kullanılır
  * @param cacheMinutes Bitmiş maç ve uzak tarihteki listeler için önbellek süresi (dakika)
  */
 @ConfigurationProperties("matchforecast.api-football")
-public record ApiFootballProperties(String baseUrl, String apiKey, String timezone, int cacheMinutes) {
+public record ApiFootballProperties(String baseUrl, String apiKey, String timezone, String gatewayUrl, int cacheMinutes) {
 }
