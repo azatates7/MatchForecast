@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatchForecast.Infrastructure.ApiFootball;
 
 /*
- * API-Football istek kaydı. ApiFootballQuotaHandler her cevapta Record çağırır; kayıt isteği bekletmez: sınırlı bir kuyruğa atılır (dolarsa en eskisi düşer), ApiFootballRequestLogWriter birkaç saniyede bir toplu yazar. Veritabanı hatası isteği hiçbir zaman bozmaz (yalnızca loglanır). RetentionDays günden eski kayıtlar günde bir silinir.
+ * Futbol verisi istek kaydı. ApiFootballQuotaHandler ve BzzoiroRequestHandler her cevapta Record çağırır; kayıt isteği bekletmez: sınırlı bir kuyruğa atılır (dolarsa en eskisi düşer), ApiFootballRequestLogWriter birkaç saniyede bir toplu yazar. Veritabanı hatası isteği hiçbir zaman bozmaz (yalnızca loglanır). RetentionDays günden eski kayıtlar günde bir silinir.
  */
 public sealed class ApiFootballRequestLog
 {
@@ -20,10 +20,14 @@ public sealed class ApiFootballRequestLog
     public ChannelReader<ApiFootballRequest> Reader => _queue.Reader;
 
     public void Record(Uri? uri, int statusCode, string? error, int durationMs, int? remaining, DateTime at) =>
+        Record(ApiFootballRequest.ApiFootball, uri?.AbsolutePath.Trim('/'), uri?.Query.TrimStart('?'), statusCode, error, durationMs, remaining, at);
+
+    public void Record(string source, string? endpoint, string? query, int statusCode, string? error, int durationMs, int? remaining, DateTime at) =>
         _queue.Writer.TryWrite(new ApiFootballRequest
         {
-            Endpoint = Trim(uri?.AbsolutePath.Trim('/'), 50) ?? "",
-            Query = Trim(uri?.Query.TrimStart('?'), MaxText),
+            Source = source,
+            Endpoint = Trim(endpoint, 50) ?? "",
+            Query = Trim(query, MaxText),
             StatusCode = statusCode,
             Success = statusCode is >= 200 and < 300 && error is null,
             Error = Trim(error, MaxText),

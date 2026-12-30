@@ -362,6 +362,8 @@ Varsayılan API-Football'dur, Bzzoiro anahtarı girilmeden hiçbir şey değişm
 ve 30 günden eskileri siler. İstek kaydı isteği bekletmez ve hatası isteği bozmaz. Yönetim paneli => AI kullanımı: toplam,
 uç noktaya ve güne göre sayılar, son 50 istek. Migration: `AddApiFootballRequests`.
 
+Bzzoiro istekleri aynı tabloya `source = 'Bzzoiro'` ile yazılır (`BzzoiroRequestHandler`; migration `AddFootballRequestSource`). Kullanıldıysa aynı sekmede kendi kotası ve istek tablolarıyla ayrı görünür.
+
 ## Geliştirme notları
 
 - **Dosya adlarında büyük/küçük harf (Windows):** Docker/Linux harf farkını önemser; diskteki ad, git'teki ad

@@ -688,6 +688,9 @@ export interface AiUsageReport {
   apiFootball: ApiFootballQuota | null
   /** Seçilen dönemin API-Football istekleri (kayıtlar 30 gün tutulur) */
   apiFootballRequests?: ApiFootballRequests | null
+  /** İkinci futbol verisi kaynağı (Bzzoiro); hiç kullanılmadıysa null */
+  bzzoiro?: ApiFootballQuota | null
+  bzzoiroRequests?: ApiFootballRequests | null
 }
 
 export interface ApiFootballRequests {

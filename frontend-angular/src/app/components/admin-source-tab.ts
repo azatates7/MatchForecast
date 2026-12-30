@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
+import { adminHash } from '../core/admin-view';
 import { getFootballSource, updateFootballSource } from '../core/api';
 import type { FootballSource, FootballSourceName } from '../core/types';
 import { idle, runAction, type ActionState } from './admin-action';
@@ -17,6 +18,8 @@ type Selection = Pick<FootballSource, 'matches' | 'players' | 'odds'>;
 })
 export class SourceTab {
   protected readonly i18n = inject(I18nService);
+  // İstek sayıları, hatalar ve son istekler AI kullanımı sekmesindedir.
+  protected readonly usageLink = adminHash('usage');
   protected readonly current = signal<FootballSource | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly selection = signal<Selection>({ matches: 'ApiFootball', players: 'ApiFootball', odds: 'ApiFootball' });

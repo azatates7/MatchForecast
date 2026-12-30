@@ -62,7 +62,9 @@ public static class DependencyInjection
         services.AddSingleton<BzzoiroClient>();
         services.AddSingleton<BzzoiroFootball>();
         services.AddTransient<FootballSourceHandler>();
-        services.AddHttpClient(BzzoiroClient.HttpClientName).AddExternalApiResilience(TimeSpan.FromSeconds(10), maxRetries: 1);
+        services.AddTransient<BzzoiroRequestHandler>();
+        // Kayıt en içte: tekrar denemeleri de kotadan yer ve ayrı satır olur.
+        services.AddHttpClient(BzzoiroClient.HttpClientName).AddExternalApiResilience(TimeSpan.FromSeconds(10), maxRetries: 1).AddHttpMessageHandler<BzzoiroRequestHandler>();
 
         services.AddHttpClient<IOddsProvider, ApiFootballOddsProvider>().AddFootballSource();
         // v2 (Java) futbol verisini v1 üzerinden okur (FootballGatewayController): kaynak seçimi iki sitede de aynı olur.

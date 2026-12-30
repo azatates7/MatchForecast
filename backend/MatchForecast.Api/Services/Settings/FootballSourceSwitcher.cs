@@ -34,7 +34,7 @@ public sealed class FootballSourceSwitcher(AppDbContext db, FootballSources sour
     {
         await links.LoadAsync(cancellationToken);
         var selection = sources.Selection;
-        var quota = bzzoiro.LastQuota is { } q && q.At.UtcDateTime.Date == clock.GetUtcNow().UtcDateTime.Date ? q : null;
+        var quota = await bzzoiro.GetQuotaAsync() is { } q && q.UpdatedAt.UtcDateTime.Date == clock.GetUtcNow().UtcDateTime.Date ? q : null;
 
         return new FootballSourceResponse(selection.Matches.ToString(), selection.Players.ToString(), selection.Odds.ToString(), sources.HasBzzoiroKey,
             links.Count(FootballLinkKind.Fixture), links.Count(FootballLinkKind.Team), quota?.Limit, quota?.Remaining);

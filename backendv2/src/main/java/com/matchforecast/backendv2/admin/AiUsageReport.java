@@ -177,7 +177,7 @@ public class AiUsageReport {
     private ApiFootballRequests requests(OffsetDateTime fromTime) {
         List<ApiFootballEndpoint> endpoints = jdbc.sql("""
                 select endpoint, count(*) as requests, count(*) filter (where not success) as failures, avg(duration_ms) as duration
-                from matchforecast.api_football_requests where created_at >= :from group by endpoint
+                from matchforecast.api_football_requests where source = 'ApiFootball' and created_at >= :from group by endpoint
                 """)
             .param("from", fromTime)
             .query((rs, row) -> new ApiFootballEndpoint(rs.getString("endpoint"), rs.getInt("requests"), rs.getInt("failures"),
@@ -188,7 +188,7 @@ public class AiUsageReport {
             .toList();
 
         Map<LocalDate, int[]> days = new LinkedHashMap<>();
-        jdbc.sql("select created_at, success from matchforecast.api_football_requests where created_at >= :from")
+        jdbc.sql("select created_at, success from matchforecast.api_football_requests where source = 'ApiFootball' and created_at >= :from")
             .param("from", fromTime)
             .query((rs, row) -> Map.entry(rs.getObject(1, OffsetDateTime.class).atZoneSameInstant(MatchProvider.ISTANBUL).toLocalDate(), rs.getBoolean(2)))
             .list()
@@ -206,7 +206,7 @@ public class AiUsageReport {
 
         List<ApiFootballRequestEntry> recent = jdbc.sql("""
                 select created_at, endpoint, query, status_code, success, error, duration_ms, remaining
-                from matchforecast.api_football_requests where created_at >= :from order by id desc limit
+                from matchforecast.api_football_requests where source = 'ApiFootball' and created_at >= :from order by id desc limit
                 """ + RECENT_REQUESTS)
             .param("from", fromTime)
             .query((rs, row) -> new ApiFootballRequestEntry(rs.getObject("created_at", OffsetDateTime.class).atZoneSameInstant(MatchProvider.ISTANBUL).toOffsetDateTime(),

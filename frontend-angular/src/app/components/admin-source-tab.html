@@ -39,6 +39,7 @@
       @if (c.quotaRemaining !== null && c.quotaLimit) {
         · {{ i18n.t('source.quota', { remaining: c.quotaRemaining, limit: c.quotaLimit }) }}
       }
+      · <a [href]="usageLink">{{ i18n.t('source.usage') }}</a>
     </p>
     <p class="admin-hint">{{ i18n.t('source.fallback') }}</p>
   } @else {

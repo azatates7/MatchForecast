@@ -125,6 +125,7 @@ public static class CacheKeys
     public const string HalfTimeRunning = "jobs:half-time:running";
     public static string HalfTimeDone(int fixtureId) => $"jobs:half-time:done:{fixtureId}";
     public const string ApiFootballQuota = "apifootball:quota";
+    public const string BzzoiroQuota = "bzzoiro:quota";
     public static string ApiFootballQuotaWarned(DateTimeOffset now, string level) =>
         $"apifootball:quota:warned:{now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}:{level}";
     public static string KafkaDlqReplayed(int partition, long offset) => $"kafka:dlq:replayed:{partition}:{offset}";

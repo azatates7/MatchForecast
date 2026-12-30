@@ -138,6 +138,14 @@ namespace MatchForecast.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("remaining");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ApiFootball")
+                        .HasColumnName("source");
+
                     b.Property<int>("StatusCode")
                         .HasColumnType("integer")
                         .HasColumnName("status_code");

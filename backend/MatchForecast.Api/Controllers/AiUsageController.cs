@@ -3,12 +3,14 @@ using MatchForecast.Api.Options;
 using MatchForecast.Api.Services.Forecast;
 using MatchForecast.Api.Services.Security;
 using MatchForecast.Data.Configuration;
+using MatchForecast.Data.Entity;
 using MatchForecast.Data.Seed;
 using MatchForecast.Models.Response;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MatchForecast.Infrastructure.ApiFootball;
+using MatchForecast.Infrastructure.FootballSource;
 
 namespace MatchForecast.Api.Controllers;
 
@@ -20,7 +22,7 @@ namespace MatchForecast.Api.Controllers;
 [ApiController]
 [Route("api/ai-usage")]
 [RequirePermission(PermissionKeys.AiUsageView)]
-public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions> absenceOptions, ApiFootballQuotaTracker apiFootballQuota, TimeProvider clock) : ControllerBase
+public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions> absenceOptions, ApiFootballQuotaTracker apiFootballQuota, BzzoiroClient bzzoiro, TimeProvider clock) : ControllerBase
 {
     private const int MaxDays = 90;
 
@@ -81,18 +83,20 @@ public sealed class AiUsageController(AppDbContext db, IOptions<AbsencesOptions>
         return new AiUsageReportResponse(from, to, totals, daily,
             new AiUsageSearchMonthResponse(monthSearches, Math.Max(0, opt.MonthlySearchLimit), Math.Max(0, opt.FreeSearchesPerMonth)),
             await apiFootballQuota.GetAsync(),
-            await ApiFootballRequestsAsync(fromTime, cancellationToken),
-            AiUsageRuns.Build(rows, RunGap, MaxRuns));
+            await RequestsAsync(ApiFootballRequest.ApiFootball, fromTime, cancellationToken),
+            AiUsageRuns.Build(rows, RunGap, MaxRuns),
+            await bzzoiro.GetQuotaAsync(),
+            await RequestsAsync(ApiFootballRequest.Bzzoiro, fromTime, cancellationToken) is { Requests: > 0 } used ? used : null);
     }
 
     private const int RecentRequests = 50;
 
     /*
-     * API-Football istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
+     * Bir sağlayıcının istek özeti (ApiFootballRequestLog; kayıtlar 30 gün tutulur). Uç nokta grupları veritabanında, günlük sayılar yalnızca zaman ve başarı sütunu okunarak bellekte hesaplanır; son istekler ayrıca okunur.
      */
-    private async Task<ApiFootballRequestsResponse> ApiFootballRequestsAsync(DateTime fromTime, CancellationToken cancellationToken)
+    private async Task<ApiFootballRequestsResponse> RequestsAsync(string source, DateTime fromTime, CancellationToken cancellationToken)
     {
-        var rows = db.ApiFootballRequests.AsNoTracking().Where(x => x.CreatedAt >= fromTime);
+        var rows = db.ApiFootballRequests.AsNoTracking().Where(x => x.Source == source && x.CreatedAt >= fromTime);
 
         var endpoints = (await rows
                 .GroupBy(x => x.Endpoint)

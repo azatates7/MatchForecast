@@ -61,7 +61,26 @@ export class UsageTab implements OnInit {
     return n.toLocaleString(this.i18n.locale(), { notation: 'compact', maximumFractionDigits: 2 });
   }
 
-  // API-Football: bugün kullanılan istek (limit − kalan).
+  // Kota çubukları: API-Football ve kullanıldıysa Bzzoiro (günlük sınırı bildirilmediyse çubuk çizilemez).
+  protected quotas(r: AiUsageReport) {
+    const rows = [
+      { quota: r.apiFootball, title: 'admin.usage.quota.apiFootball', low: 'admin.usage.apiFootballLow', empty: 'admin.usage.apiFootballEmpty' },
+      { quota: r.bzzoiro?.limit ? r.bzzoiro : null, title: 'admin.usage.quota.bzzoiro', low: 'admin.usage.bzzoiroLow', empty: 'admin.usage.bzzoiroEmpty' },
+    ] as const;
+
+    return rows.flatMap(x => x.quota ? [{ ...x, quota: x.quota }] : []);
+  }
+
+  protected requestLogs(r: AiUsageReport) {
+    const rows = [
+      { log: r.apiFootballRequests, title: 'admin.usage.af.title', note: 'admin.usage.af.note' },
+      { log: r.bzzoiroRequests, title: 'admin.usage.bzzoiro.title', note: 'admin.usage.bzzoiro.note' },
+    ] as const;
+
+    return rows.flatMap(x => x.log ? [{ ...x, log: x.log }] : []);
+  }
+
+  // Bugün kullanılan istek (limit − kalan).
   protected usedOf(q: ApiFootballQuota): number {
     return Math.max(0, q.limit - q.remaining);
   }

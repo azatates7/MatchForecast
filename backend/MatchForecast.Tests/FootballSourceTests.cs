@@ -52,10 +52,14 @@ public class FootballSourceTests
 
             var route = _routes.FirstOrDefault(r => path.StartsWith(r.Prefix, StringComparison.Ordinal));
 
-            return Task.FromResult(new HttpResponseMessage(route.Prefix is null ? HttpStatusCode.NotFound : route.Status)
+            var response = new HttpResponseMessage(route.Prefix is null ? HttpStatusCode.NotFound : route.Status)
             {
                 Content = new StringContent(route.Body ?? "{}", Encoding.UTF8, "application/json")
-            });
+            };
+            response.Headers.TryAddWithoutValidation("RateLimit-Policy", "\"football\";q=7500;w=86400");
+            response.Headers.TryAddWithoutValidation("RateLimit", "\"football\";r=7213;t=52800");
+
+            return Task.FromResult(response);
         }
     }
 
@@ -504,6 +508,33 @@ public class FootballSourceApiTests(WebApplicationFactory<Program> factory) : IC
         Assert.Equal(HttpStatusCode.Forbidden, (await app.CreateClientFor(1, []).GetAsync("/api/football-source")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await app.CreateClientFor(1, [], PermissionKeys.AppSettingsManage).PutAsJsonAsync("/api/football-source", Request("Baska"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Usage_ShowsBzzoiroSeparately()
+    {
+        var app = App();
+        _bzzoiro.On("/api/v2/events/7/odds/", "{}", HttpStatusCode.InternalServerError);
+        app.Services.GetRequiredService<FootballSources>().Set(FootballSourceSelection.AllApiFootball, "bsd-key");
+        var client = app.Services.GetRequiredService<BzzoiroClient>();
+        await client.GetAsync("leagues/?limit=1", TimeSpan.Zero, CancellationToken.None);
+        await Assert.ThrowsAsync<BzzoiroException>(() => client.GetAsync("events/7/odds/", TimeSpan.Zero, CancellationToken.None));
+
+        // Kayıtlar arka planda toplu yazılır (en çok 5 sn).
+        var admin = app.CreateClientFor(1, [], PermissionKeys.AiUsageView);
+        AiUsageReportResponse? report = null;
+        for (var i = 0; i < 60 && report?.BzzoiroRequests is null; i++)
+        {
+            await Task.Delay(200);
+            report = await admin.GetFromJsonAsync<AiUsageReportResponse>("/api/ai-usage?days=7");
+        }
+
+        var used = report!.BzzoiroRequests!;
+        Assert.Equal(["events/{id}/odds", "leagues"], used.Endpoints.Select(x => x.Endpoint).Order());
+        Assert.True(used.Failures >= 1);
+        Assert.Contains(used.Recent, x => x is { Query: "id=7", StatusCode: 500, Remaining: 7213 });
+        Assert.Equal((7500, 7213), (report.Bzzoiro!.Limit, report.Bzzoiro.Remaining));
+        Assert.Equal(0, report.ApiFootballRequests!.Requests);
     }
 
     [Fact]

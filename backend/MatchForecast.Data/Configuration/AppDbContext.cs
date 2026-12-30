@@ -372,6 +372,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<ApiFootballRequest>(e =>
         {
             e.ToTable("api_football_requests");
+            e.Property(x => x.Source).HasMaxLength(20).HasDefaultValue(ApiFootballRequest.ApiFootball);
             e.Property(x => x.Endpoint).HasMaxLength(50);
             e.Property(x => x.Query).HasMaxLength(300);
             e.Property(x => x.Error).HasMaxLength(300);

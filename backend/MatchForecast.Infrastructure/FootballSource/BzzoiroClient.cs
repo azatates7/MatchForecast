@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MatchForecast.Infrastructure.Options;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Models.Response;
 using Microsoft.Extensions.Options;
 
 namespace MatchForecast.Infrastructure.FootballSource;
@@ -32,12 +33,21 @@ public sealed partial class BzzoiroClient(IHttpClientFactory clients, IRedisCach
     private static readonly TimeSpan SharedCacheFrom = TimeSpan.FromHours(1);
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset Until, string Body)> _memory = new();
+    private static readonly TimeSpan QuotaSaveInterval = TimeSpan.FromMinutes(1);
     private volatile Quota? _quota;
+    private DateTimeOffset _savedQuotaAt = DateTimeOffset.MinValue;
 
     public sealed record Quota(int Limit, int Remaining, DateTimeOffset At);
 
     // Son cevaptaki günlük kota; ücretli planda başlık gelmez, null kalır.
     public Quota? LastQuota => _quota;
+
+    /// <summary>
+    /// Yönetim paneli için günlük kota. Yeniden başlatmadan sonra ilk isteğe kadar son bilinen değer Redis'ten gelir.
+    /// </summary>
+    /// <returns>Son kota; hiç istek yapılmadıysa null.</returns>
+    public async Task<ApiFootballQuotaResponse?> GetQuotaAsync() =>
+        _quota is { } q ? new ApiFootballQuotaResponse(q.Limit, q.Remaining, q.At) : await cache.GetAsync<ApiFootballQuotaResponse>(CacheKeys.BzzoiroQuota);
 
     /// <summary>
     /// Tek kaynağı okur.
@@ -138,7 +148,7 @@ public sealed partial class BzzoiroClient(IHttpClientFactory clients, IRedisCach
 
         using (response)
         {
-            ReadQuota(response);
+            await ReadQuotaAsync(response);
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return null;
 
@@ -150,14 +160,25 @@ public sealed partial class BzzoiroClient(IHttpClientFactory clients, IRedisCach
     }
 
     // RateLimit-Policy: "football";q=7500;w=86400   RateLimit: "football";r=7213;t=52800
-    private void ReadQuota(HttpResponseMessage response)
+    private async Task ReadQuotaAsync(HttpResponseMessage response)
     {
-        int? Read(string header, Regex pattern) =>
-            response.Headers.TryGetValues(header, out var values) && pattern.Match(string.Join(',', values)) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+        if (RemainingOf(response) is not { } remaining)
+            return;
 
-        if (Read("RateLimit", RemainingPattern()) is { } remaining)
-            _quota = new Quota(Read("RateLimit-Policy", LimitPattern()) ?? 0, remaining, clock.GetUtcNow());
+        var quota = new Quota(Read(response, "RateLimit-Policy", LimitPattern()) ?? 0, remaining, clock.GetUtcNow());
+        _quota = quota;
+        // Panel için saklanır; her istekte Redis'e yazılmaz.
+        if (_savedQuotaAt + QuotaSaveInterval < quota.At)
+        {
+            _savedQuotaAt = quota.At;
+            await cache.SetAsync(CacheKeys.BzzoiroQuota, new ApiFootballQuotaResponse(quota.Limit, quota.Remaining, quota.At), TimeSpan.FromDays(2));
+        }
     }
+
+    public static int? RemainingOf(HttpResponseMessage response) => Read(response, "RateLimit", RemainingPattern());
+
+    private static int? Read(HttpResponseMessage response, string header, Regex pattern) =>
+        response.Headers.TryGetValues(header, out var values) && pattern.Match(string.Join(',', values)) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
 
     [GeneratedRegex(@";\s*r=(\d{1,9})")]
     private static partial Regex RemainingPattern();

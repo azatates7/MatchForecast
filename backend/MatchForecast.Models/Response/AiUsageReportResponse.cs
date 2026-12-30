@@ -10,10 +10,12 @@ public sealed record AiUsageReportResponse(
     AiUsageSearchMonthResponse SearchMonth,
     ApiFootballQuotaResponse? ApiFootball = null, // Henüz API-Football isteği yapılmadıysa null
     ApiFootballRequestsResponse? ApiFootballRequests = null,
-    IReadOnlyList<AiUsageRunResponse>? Runs = null); // Zaman aralıklı çalışmalar (en yeni önce); eski istemcilerde yok
+    IReadOnlyList<AiUsageRunResponse>? Runs = null, // Zaman aralıklı çalışmalar (en yeni önce); eski istemcilerde yok
+    ApiFootballQuotaResponse? Bzzoiro = null, // İkinci futbol verisi kaynağının kotası; hiç kullanılmadıysa null
+    ApiFootballRequestsResponse? BzzoiroRequests = null); // Dönemde Bzzoiro isteği yoksa null
 
 /*
- * Seçilen dönemdeki API-Football istekleri (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
+ * Seçilen dönemde bir sağlayıcıya (API-Football ya da Bzzoiro) giden istekler (api_football_requests; en çok 30 gün tutulur). Endpoints: uç noktaya göre (çoktan aza), Daily: güne göre (yeniden eskiye), Recent: son istekler (önce hatalılar değil, zamana göre; en çok 50).
  */
 public sealed record ApiFootballRequestsResponse(
     int Requests,

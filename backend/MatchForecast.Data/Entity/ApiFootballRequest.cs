@@ -1,12 +1,18 @@
 namespace MatchForecast.Data.Entity;
 
 /*
- * API-Football'a giden her HTTP isteğinin kaydı (fikstür ve sonuç istemcileri; önbellekten dönen cevaplar kotayı harcamadığı için yazılmaz). ApiFootballQuotaHandler doldurur, ApiFootballRequestLogWriter toplu yazar ve ApiFootballRequestLog.RetentionDays günden eskileri siler. Yönetim panelinde AI kullanımı sekmesinde özetlenir.
+ * Futbol verisi sağlayıcısına (API-Football ya da Bzzoiro; Source) giden her HTTP isteğinin kaydı (fikstür ve sonuç istemcileri; önbellekten dönen cevaplar kotayı harcamadığı için yazılmaz). ApiFootballQuotaHandler ve BzzoiroRequestHandler doldurur, ApiFootballRequestLogWriter toplu yazar ve ApiFootballRequestLog.RetentionDays günden eskileri siler. Yönetim panelinde AI kullanımı sekmesinde özetlenir.
  * Success: HTTP 2xx ve cevabın "errors" alanı boş (API-Football hataları 200 ile döner: kota, plan, hatalı parametre).
  */
 public sealed class ApiFootballRequest
 {
+    public const string ApiFootball = "ApiFootball";
+    public const string Bzzoiro = "Bzzoiro";
+
     public long Id { get; set; }
+
+    // İsteğin gittiği sağlayıcı. v2 (Java) bu kolonu yazmaz; varsayılanı API-Football'dur.
+    public string Source { get; set; } = ApiFootball;
 
     // Yol, sorgusuz ("fixtures", "fixtures/events", "odds", "standings" ...)
     public string Endpoint { get; set; } = string.Empty;

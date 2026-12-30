@@ -29,17 +29,19 @@
         <p>{{ i18n.t(level === 'full' ? 'admin.usage.monthFull' : 'admin.usage.monthNear') }}</p>
       }
     </div>
-    @if (r.apiFootball; as q) {
+    @for (x of quotas(r); track x.title) {
+      @let q = x.quota;
       @let qLevel = quotaLevel(q);
       <div class="usage-quota" [class.is-near]="qLevel === 'near'" [class.is-full]="qLevel === 'full'" [attr.role]="qLevel === 'ok' ? null : 'status'">
-        <div class="usage-quota-head"><span>{{ i18n.t('admin.usage.quota.apiFootball') }}</span><b>{{ num(usedOf(q)) }} / {{ num(q.limit) }}</b></div>
+        <div class="usage-quota-head"><span>{{ i18n.t(x.title) }}</span><b>{{ num(usedOf(q)) }} / {{ num(q.limit) }}</b></div>
         <div class="usage-quota-bar" role="img" [attr.aria-label]="num(usedOf(q)) + ' / ' + num(q.limit)"><i [style.width.%]="percent(usedOf(q), q.limit)"></i></div>
         <p>{{ i18n.t('admin.usage.quota.updated', { time: quotaTime(q.updatedAt) }) }}</p>
         @if (qLevel !== 'ok') {
-          <p>{{ i18n.t(qLevel === 'full' ? 'admin.usage.apiFootballEmpty' : 'admin.usage.apiFootballLow') }}</p>
+          <p>{{ i18n.t(qLevel === 'full' ? x.empty : x.low) }}</p>
         }
       </div>
-    } @else {
+    }
+    @if (!r.apiFootball) {
       <div class="usage-quota"><p>{{ i18n.t('admin.usage.apiFootballNone') }}</p></div>
     }
   </div>
@@ -200,11 +202,12 @@
     </details>
   }
 
-  <!-- API-Football istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur). React: UsageTab.tsx ApiFootballRequestsSection -->
-  @if (r.apiFootballRequests; as af) {
+  <!-- API-Football ve (kullanıldıysa) Bzzoiro istek kaydı (seçilen dönem; kayıtlar 30 gün tutulur). React: UsageTab.tsx ApiFootballRequestsSection -->
+  @for (x of requestLogs(r); track x.title) {
+    @let af = x.log;
     <section class="usage-af">
-      <h3 class="section-title">{{ i18n.t('admin.usage.af.title') }}</h3>
-      <p class="admin-hint">{{ i18n.t('admin.usage.af.note') }}</p>
+      <h3 class="section-title">{{ i18n.t(x.title) }}</h3>
+      <p class="admin-hint">{{ i18n.t(x.note) }}</p>
       <dl class="usage-stats">
         <div><dt>{{ i18n.t('admin.usage.af.requests') }}</dt><dd>{{ num(af.requests) }}</dd></div>
         <div><dt>{{ i18n.t('admin.usage.af.failures') }}</dt><dd>{{ num(af.failures) }}</dd></div>
