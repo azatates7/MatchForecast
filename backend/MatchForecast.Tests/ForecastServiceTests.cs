@@ -603,7 +603,7 @@ public class ForecastServiceTests
         _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    // Eski analizler de gösterilmez: veritabanında kayıtlı tahmin olsa da 409; Gemini / arama çağrılmaz.
+    // Kayıtlı tahmin bu uçtan dönmez (ayrı uç: forecast/saved): veritabanında olsa da 409; Gemini / arama çağrılmaz.
     [Fact]
     public async Task GetForecastAsync_DoesNotShowSavedForecast_ForFinishedMatch()
     {
@@ -615,7 +615,7 @@ public class ForecastServiceTests
         var ex = await Assert.ThrowsAsync<ForecastException>(() => CreateService().GetForecastAsync(6, true, CancellationToken.None, "ali"));
 
         Assert.Equal(409, ex.StatusCode);
-        Assert.Contains("eski analizler gösterilmez", ex.Message);
+        Assert.Contains("yeni analiz yapılmaz", ex.Message);
         _mockAi.Verify(a => a.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockAbsences.Verify(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()), Times.Never);
     }

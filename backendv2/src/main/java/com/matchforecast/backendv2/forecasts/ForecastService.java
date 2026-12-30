@@ -395,6 +395,19 @@ public class ForecastService {
     }
 
     /**
+     * Kayıtlı (maç öncesi) analiz herkese açık mı: maç bitti ya da 60. dakika geçti; v1'deki IsSavedPublic.
+     *
+     * @param match Maç
+     * @param now Şimdi
+     * @return Açıksa true
+     */
+    public static boolean isSavedPublic(MatchSummary match, OffsetDateTime now) {
+        String reason = closedReason(match, now);
+
+        return CLOSED_FINISHED.equals(reason) || CLOSED_LATE.equals(reason);
+    }
+
+    /**
      * @param match Maç
      * @throws ForecastException Maç analize kapalıysa (409)
      */
@@ -409,10 +422,10 @@ public class ForecastService {
                 "This match was postponed or cancelled; it is not analysed.");
             case CLOSED_SUSPENDED -> Lang.t("Maç kesildi ya da askıya alındı; bu sırada analiz yapılmaz, eski analizler gösterilmez.",
                 "The match is interrupted or suspended; it is not analysed meanwhile and earlier analyses are not shown.");
-            case CLOSED_LATE -> Lang.t("Maç 60. dakikayı geçti; analiz yapılmaz, eski analizler gösterilmez.",
-                "The match is past the 60th minute; it is not analysed and earlier analyses are not shown.");
-            default -> Lang.t("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",
-                "This match has finished; finished matches are not analysed and earlier analyses are not shown.");
+            case CLOSED_LATE -> Lang.t("Maç 60. dakikayı geçti; yeni analiz yapılmaz.",
+                "The match is past the 60th minute; it is not analysed again.");
+            default -> Lang.t("Bu maç bitti; biten maçlar için yeni analiz yapılmaz.",
+                "This match has finished; finished matches are not analysed again.");
         };
 
         throw new ForecastException(HttpStatus.CONFLICT, detail);

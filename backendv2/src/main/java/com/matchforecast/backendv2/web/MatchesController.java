@@ -589,17 +589,22 @@ public class MatchesController {
 
     /**
      * Maçın kayıtlı son tahmini; analizi kapalı maçta da (bitti, 60. dk geçti, ertelendi).
-     * Yalnızca accuracy.view yetkisi (Admin): normal akışta kapalı maçta eski analiz gösterilmez. Kayıt yoksa 204.
+     * Bitmiş ya da 60. dakikayı geçmiş maçta herkese açıktır (canSeeSaved); accuracy.view yetkisi (Admin) her maçta görür. Kayıt yoksa 204.
      * V1 önce kendi önbelleğine bakar; v2 doğrudan veritabanından okur (tahmin üretilir üretilmez kaydedildiği için içerik aynıdır).
      *
      * @param id Maç numarası
      * @param jwt Doğrulanmış token
+     * @param request İstek
      * @return Tahmin, 204 veya 403
      */
     @GetMapping("/{id}/forecast/saved")
-    public ResponseEntity<?> getSavedForecast(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<?> getSavedForecast(@PathVariable int id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
         if (!V1JwtClaims.hasPermission(jwt, ACCURACY_VIEW_PERMISSION)) {
-            return problem(HttpStatus.FORBIDDEN, Lang.t("Bu işlem için yetkiniz yok.", "You do not have permission for this action."));
+            MatchSummary match = matches.getMatch(id).orElse(null);
+            GuestLeague guestLeague = MatchAccess.guestLeague(request, rateLimit.trustCloudflareHeader());
+            if (match == null || !canSeeSaved(match, jwt, guestLeague, matches.today(), OffsetDateTime.now(MatchProvider.ISTANBUL))) {
+                return problem(HttpStatus.FORBIDDEN, Lang.t("Bu maçın kayıtlı analizini görme yetkin yok.", "You do not have access to this match's saved analysis."));
+            }
         }
 
         ForecastResult saved = forecasts.saved(id).orElse(null);
@@ -612,6 +617,26 @@ public class MatchesController {
         }
 
         return ResponseEntity.ok(viewer.filter(saved, jwt));
+    }
+
+    /**
+     * Kayıtlı analizi görebilir mi (v1 ile aynı kural): bitmiş ya da 60. dakikayı geçmiş maçta herkes, misafir yalnızca bugünün kendi ligindeki maçlarda.
+     * Diğer maçlarda üyenin listede görebildiği gün (dün, bugün, yarın) gerekir.
+     *
+     * @param match Maç
+     * @param jwt Doğrulanmış token
+     * @param guestLeague Misafirin ligi
+     * @param today İstanbul'a göre bugün
+     * @param now Şimdi
+     * @return Görebiliyorsa true
+     */
+    static boolean canSeeSaved(MatchSummary match, Jwt jwt, GuestLeague guestLeague, LocalDate today, OffsetDateTime now) {
+        boolean open = ForecastService.isSavedPublic(match, now);
+        if (MatchAccess.isGuest(jwt)) {
+            return open && MatchAccess.isGuestAllowedToday(match, guestLeague, today);
+        }
+
+        return open || MatchAccess.isDateAllowed(jwt, match.kickoff().atZoneSameInstant(MatchProvider.ISTANBUL).toLocalDate(), today);
     }
 
     /**

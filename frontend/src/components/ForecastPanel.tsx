@@ -17,7 +17,7 @@ import { shareForecast, type ShareResult } from '../ShareCard'
 import Insights, { InsightRange } from './Insights'
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../Home'
 import { MARKET_AGREEMENT, pickMarket } from '../Market'
-import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, severeConditions, weatherInfo } from './MatchStatus'
+import { analysisClosed, finalScore, isFinished, isLive, finishedLabel, halftimeScore, liveScore, minuteLabel, savedIsPublic, severeConditions, weatherInfo } from './MatchStatus'
 import MatchEvents from './MatchEvents'
 import MatchStats from './MatchStats'
 import RecentForm from './RecentForm'
@@ -1290,8 +1290,8 @@ export default function ForecastPanel({ match, forecast, loading, error, onRetry
       {closed === 'finished' && <PlayerRatings match={match} />}
       {closed === 'finished' && <ForecastSettlement match={match} />}
       {closed && <p className="note">{t(`forecast.closed.${closed}`)}</p>}
-      {/* Admin: kapalı maçta kayıtlı son tahmin istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). */}
-      {closed && canSeeSaved && (!savedFor || savedFor.loading) && (
+      {/* Kapalı maçta kayıtlı son tahmin (bitti / 60'ı geçti: herkes; ertelendi / durdu: canSeeSaved) istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). */}
+      {(savedIsPublic(closed) || (closed && canSeeSaved)) && (!savedFor || savedFor.loading) && (
         <button type="button" className="link-btn" disabled={!!savedFor?.loading} onClick={() => {
           const id = match.id
           setSavedState({ id, f: null, loading: true })

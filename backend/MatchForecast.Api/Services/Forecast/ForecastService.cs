@@ -259,7 +259,7 @@ public sealed class ForecastService(
     public const string ClosedSuspended = "suspended";
 
     /*
-     * Analizin kapalı olduğu maçlar (Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin kullanılmaz; ekranda yalnızca maç olayları ve bir not görünür):
+     * Analizin kapalı olduğu maçlar (Gemini ve Google araması çalışmaz; ekranda maç olayları ve bir not görünür, kayıtlı analiz ayrıca istenince açılır: IsSavedPublic):
      * - finished: bitti (FT / AET / PEN / hükmen) ya da başlama saatinden 3 saat sonra hâlâ "NS" görünüyor (canlı takibi yok).
      * - cancelled: ertelendi, iptal edildi ya da yarıda kaldı (PST / CANC / ABD).
  * - suspended: maç kesildi / askıya alındı (INT / SUSP; hava, saha olayı vb.). Maç yeniden başlarsa durum 1H / 2H'ye döner ve kurallar yeniden uygulanır (ör. 60. dakika geçtiyse "late").
@@ -291,16 +291,19 @@ public sealed class ForecastService(
         return null;
     }
 
+    // Kayıtlı (maç öncesi) analiz herkese açık mı: maç bitti ya da 60. dakika geçti.
+    public static bool IsSavedPublic(MatchSummary match, DateTimeOffset now) => ClosedReason(match, now) is ClosedFinished or ClosedLate;
+
     private static ForecastException Closed(MatchSummary match, string reason) => new(reason switch
     {
         ClosedCancelled => Lang.T("Bu maç ertelendi ya da iptal edildi; analiz yapılmaz.",
             "This match was postponed or cancelled; it is not analysed."),
         ClosedSuspended => Lang.T("Maç kesildi ya da askıya alındı; bu sırada analiz yapılmaz, eski analizler gösterilmez.",
             "The match is interrupted or suspended; it is not analysed meanwhile and earlier analyses are not shown."),
-        ClosedLate => Lang.T("Maç 60. dakikayı geçti; analiz yapılmaz, eski analizler gösterilmez.",
-            "The match is past the 60th minute; it is not analysed and earlier analyses are not shown."),
-        _ => Lang.T("Bu maç bitti; biten maçlar için analiz yapılmaz, eski analizler gösterilmez.",
-            "This match has finished; finished matches are not analysed and earlier analyses are not shown.")
+        ClosedLate => Lang.T("Maç 60. dakikayı geçti; yeni analiz yapılmaz.",
+            "The match is past the 60th minute; it is not analysed again."),
+        _ => Lang.T("Bu maç bitti; biten maçlar için yeni analiz yapılmaz.",
+            "This match has finished; finished matches are not analysed again.")
     }, StatusCodes.Status409Conflict);
 
     /*

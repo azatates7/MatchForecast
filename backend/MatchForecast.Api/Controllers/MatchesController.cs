@@ -567,7 +567,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     /// Maçın kayıtlı son tahminini döner (önbellek, yoksa veritabanı); analizi kapalı maçta da (bitti, 60. dk geçti, ertelendi).
     /// </summary>
     /// <remarks>
-    /// accuracy.view yetkisi (Admin) her maçta; misafir dışındaki kullanıcılar yalnızca listede görebildikleri günlerin (dün, bugün, yarın: MatchDateAccess) maçlarında. Diğerlerine 403.
+    /// Bitmiş ya da 60. dakikayı geçmiş maçta herkese açıktır (misafir yine yalnızca açabildiği maçlarda: GuestAccess).
+    /// Diğer maçlarda accuracy.view yetkisi (Admin) ya da üyenin listede görebildiği gün (dün, bugün, yarın: MatchDateAccess) gerekir; yoksa 403.
     /// AI çağrılmaz, günlük hakka sayılmaz. Kayıt yoksa 204.
     /// </remarks>
     /// <param name="id">Maç numarası.</param>
@@ -578,8 +579,8 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
     {
         if (!PermissionPolicy.HasPermission(User, PermissionKeys.AccuracyView))
         {
-            var match = GuestAccess.IsGuest(User) ? null : await odds.GetMatchAsync(id, cancellationToken);
-            if (match is null || !MatchDateAccess.IsAllowed(User, IstanbulTime.LocalDate(match.Kickoff), clock.GetIstanbulToday()))
+            var match = await odds.GetMatchAsync(id, cancellationToken);
+            if (match is null || !CanSeeSaved(match))
                 return Problem(statusCode: StatusCodes.Status403Forbidden, detail: Lang.T(
                     "Bu maçın kayıtlı analizini görme yetkin yok.", "You do not have access to this match's saved analysis."));
         }
@@ -589,6 +590,15 @@ public sealed class MatchesController(IOddsProvider odds, ForecastService foreca
             return NoContent();
 
         return Ok(ForViewer(saved with { Absences = SquadValues.Apply(saved.Match, saved.Absences) }));
+    }
+
+    private bool CanSeeSaved(MatchSummary match)
+    {
+        var open = ForecastService.IsSavedPublic(match, clock.GetLocalNow());
+
+        return GuestAccess.IsGuest(User)
+            ? open && GuestAccess.IsAllowedToday(match, GuestLeague)
+            : open || MatchDateAccess.IsAllowed(User, IstanbulTime.LocalDate(match.Kickoff), clock.GetIstanbulToday());
     }
 
     /*

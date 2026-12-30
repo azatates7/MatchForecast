@@ -50,7 +50,7 @@ const OVER = new Set([...FINISHED, 'AWD', 'WO', 'CANC', 'ABD', 'PST'])
 export const isOver = (m: MatchSummary) => OVER.has(m.status)
 
 /*
- * Analizin kapalı olduğu maç (backend ForecastService.ClosedReason ile aynı kurallar): analiz istenmez, Gemini / arama çalışmaz, ekranda yalnızca maç olayları ve bir not görünür.
+ * Analizin kapalı olduğu maç (backend ForecastService.ClosedReason ile aynı kurallar): analiz istenmez, Gemini / arama çalışmaz; ekranda maç olayları ve bir not görünür, kayıtlı analiz düğmeyle açılır (savedIsPublic).
  * - finished: bitti ya da başlama saatinden 3 saat sonra hâlâ "NS" (canlı takibi yok)
  * - cancelled: ertelendi / iptal / yarıda kaldı
  * - suspended: kesildi / askıya alındı (INT / SUSP); maç yeniden başlarsa kurallar yeniden uygulanır
@@ -80,6 +80,9 @@ export function analysisClosed(m: MatchSummary, nowMs: number): AnalysisClosed |
 
   return null
 }
+
+// Kayıtlı (maç öncesi) analiz herkese açık mı: maç bitti ya da 60. dakika geçti (backend ForecastService.IsSavedPublic).
+export const savedIsPublic = (closed: AnalysisClosed | null) => closed === 'finished' || closed === 'late'
 
 // Bitmiş maçın skoru [ev, deplasman]; skor yoksa null. Başlıkta saat yerine gösterilir (altında "MS" ve İY skoru).
 export const finalScore = (m: MatchSummary): [number, number] | null =>

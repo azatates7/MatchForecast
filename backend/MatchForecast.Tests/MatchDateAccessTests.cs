@@ -26,11 +26,14 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
 
     private static string Day(int offset) => GuestAccess.Today.AddDays(offset).ToString("yyyy-MM-dd");
 
-    private (HttpClient Client, IServiceProvider Services) Create(params string[] roles)
+    private (HttpClient Client, IServiceProvider Services) Create(params string[] roles) => Create(null, roles);
+
+    private (HttpClient Client, IServiceProvider Services) Create(MatchSummary? opened, params string[] roles)
     {
         var odds = new Mock<IOddsProvider>();
         odds.Setup(o => o.GetMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>())).ReturnsAsync([Sample, Other]);
         odds.Setup(o => o.GetPopularMatchesAsync(It.IsAny<DateOnly>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([Sample]);
+        odds.Setup(o => o.GetMatchAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(opened);
 
         var testFactory = factory
             .WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton(odds.Object)))
@@ -108,12 +111,23 @@ public class MatchDateAccessTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(2, today!.Count); // Bugün API-Football listesi
     }
 
-    [Fact]
-    public async Task Guest_CannotViewYesterdaysSavedAnalysis()
+    // Bitmiş ya da 60. dakikayı geçmiş maçta kayıtlı analiz herkese açık; misafir yalnızca bugünün kendi ligindeki maçlarda. Kayıt olmadığı için izinli istek 204 döner.
+    [Theory]
+    [InlineData(RoleNames.Guest, "Süper Lig", 0, "FT", 90, HttpStatusCode.NoContent)]
+    [InlineData(RoleNames.Guest, "Süper Lig", 0, "2H", 61, HttpStatusCode.NoContent)]
+    [InlineData(RoleNames.Guest, "Süper Lig", 0, "2H", 60, HttpStatusCode.Forbidden)]
+    [InlineData(RoleNames.Guest, "Süper Lig", 0, "PST", null, HttpStatusCode.Forbidden)]
+    [InlineData(RoleNames.Guest, "Süper Lig", -1, "FT", 90, HttpStatusCode.Forbidden)]
+    [InlineData(RoleNames.Guest, "1. Lig", 0, "FT", 90, HttpStatusCode.Forbidden)]
+    [InlineData(RoleNames.User, "1. Lig", -30, "FT", 90, HttpStatusCode.NoContent)]
+    [InlineData(RoleNames.User, "1. Lig", -30, "PST", null, HttpStatusCode.Forbidden)]
+    [InlineData(RoleNames.User, "1. Lig", -1, "PST", null, HttpStatusCode.NoContent)]
+    public async Task SavedAnalysis_IsPublic_OnceMatchIsFinishedOrPastSixty(string role, string league, int dayOffset, string status, int? elapsed, HttpStatusCode expected)
     {
-        var (client, _) = Create(RoleNames.Guest);
+        var kickoff = new DateTimeOffset(GuestAccess.Today.AddDays(dayOffset).ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(3));
+        var (client, _) = Create(new MatchSummary(9, kickoff, league, "Turkey", "Galatasaray", "Rizespor", status, elapsed), role);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/matches/{Sample.Id}/forecast/saved")).StatusCode);
+        Assert.Equal(expected, (await client.GetAsync("/api/matches/9/forecast/saved")).StatusCode);
     }
 
     [Fact]

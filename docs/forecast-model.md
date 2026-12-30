@@ -215,11 +215,14 @@ görünür. Migration: `AddPopularTeams` (ilk 15 büyük Avrupa kulübüyle). Ay
 değer elle güncellenmelidir. Migration: `AddJobRunFixtureIds` (`job_runs.fixture_ids integer[]`).
 
 **Analizi kapalı maçlar:** Bitmiş (ya da başlama saatinden 3 saat sonra hâlâ "NS"), ertelenmiş / iptal edilmiş ve ikinci
-yarıda 60. dakikayı geçmiş maçlarda (uzatma ve penaltılar dahil) Gemini, Google araması, tahmin önbelleği ve kayıtlı tahmin
-kullanılmaz (`ForecastService.ClosedReason`, frontend `analysisClosed`). Ekran analiz istemez ("analiz ediliyor" yazısı çıkmaz),
-yalnızca başlık, maç olayları ve altında bir not gösterir. Listede olmayan maçta durum önce `GET /api/matches/{id}` ile öğrenilir.
+yarıda 60. dakikayı geçmiş maçlarda (uzatma ve penaltılar dahil) Gemini ve Google araması
+çalışmaz (`ForecastService.ClosedReason`, frontend `analysisClosed`). Ekran analiz istemez ("analiz ediliyor" yazısı çıkmaz),
+başlık, maç olayları ve altında bir not gösterir. Listede olmayan maçta durum önce `GET /api/matches/{id}` ile öğrenilir.
 API doğrudan çağrılırsa 409 döner; önbellekte hazır tahmin olsa da maçın başlamasından 60 dk sonra güncel durum kontrol edilir.
 Maç izlenirken 60. dakika geçerse ekrandaki analiz gizlenir.
+Maç bittiğinde ya da 60. dakika geçtiğinde kayıtlı maç öncesi analiz **herkese açıktır** (`ForecastService.IsSavedPublic`, frontend
+`savedIsPublic`): "Maç öncesi analizi göster" düğmesi `GET /api/matches/{id}/forecast/saved` ile açar, AI çağrılmaz, günlük hak düşmez.
+Misafir yine yalnızca açabildiği maçlarda (bugün, kendi ligi) görür. Ertelenen ya da durdurulan maçta Admin ve üye (dün / bugün / yarın) içindir.
 
 **İkinci yarı analizi (`ForecastResult.SecondHalf`):** Devre arasında (durum `HT`) maç başına **bir kez** üretilir, sonra
 değişmez; tahmin yeniden üretilse de korunur. Gemini ilk yarı verisine (devre arası skoru, olaylar, `fixtures/statistics`

@@ -181,9 +181,9 @@
         }
       }
       <p class="note">{{ closedNote(c) }}</p>
-      <!-- Admin: kapalı maçta kayıtlı son tahmin istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). -->
+      <!-- Kapalı maçta kayıtlı son tahmin (bitti / 60'ı geçti: herkes; ertelendi / durdu: canSeeSaved) istenince aşağıda tahmin bölümleri onunla gösterilir (salt okunur). -->
       @let sv = savedFor();
-      @if (canSeeSaved() && (!sv || sv.loading)) {
+      @if ((savedIsPublic(c) || canSeeSaved()) && (!sv || sv.loading)) {
         <button type="button" class="link-btn" [disabled]="!!sv?.loading" (click)="loadSaved(m.id)">
           {{ i18n.t(sv?.loading ? 'forecast.saved.loading' : 'forecast.saved.show') }}
         </button>
@@ -221,7 +221,7 @@
       </div>
     }
 
-    <!-- Açık maçta güncel tahmin, kapalı maçta (yalnızca Admin isterse) kayıtlı son tahmin (shown). -->
+    <!-- Açık maçta güncel tahmin, kapalı maçta (istenirse) kayıtlı son tahmin (shown). -->
     @if (f) {
       @if (!closed() && f.preMatchRefreshAt) {
         <p class="prematch-note">{{ i18n.t('forecast.preMatchPlanned', { time: checkedAt(f.preMatchRefreshAt) }) }}</p>

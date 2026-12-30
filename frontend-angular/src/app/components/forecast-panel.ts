@@ -22,7 +22,7 @@ import { shareForecast, type ShareResult } from '../core/share-card';
 import { InsightRange, InsightsPanel } from './insights-panel';
 import { favouriteOutcome, pickGroups, ringDash, titleCase } from '../core/home';
 import { MARKET_AGREEMENT, pickMarket } from '../core/market';
-import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, severeConditions, weatherInfo } from '../core/match-status';
+import { type AnalysisClosed, analysisClosed, finalScore, finishedLabel, halftimeScore, isFinished, isLive, liveScore, minuteLabel, savedIsPublic, severeConditions, weatherInfo } from '../core/match-status';
 import { MatchEvents } from '../core/match-events';
 import { MatchStats } from '../core/match-stats';
 import { RecentForm } from '../core/recent-form';
@@ -422,8 +422,9 @@ export class ForecastPanel {
   readonly canRetry = input(true);
   /** true: "Yeniden analiz et" gösterilir (yalnızca Admin; tahmini yeniden üretir, AI maliyeti var) */
   readonly canReanalyze = input(false);
-  /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir (accuracy.view; Admin) */
+  /** true: analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin istenebilir; bitmiş ya da 60. dakikayı geçmiş maçta buna bakılmaz, herkes isteyebilir (savedIsPublic) */
   readonly canSeeSaved = input(false);
+  protected readonly savedIsPublic = savedIsPublic;
   // Adreste bir maç var (bağlantı / sayfa yenileme) ama bilgisi henüz gelmedi: boş ekran yerine "yükleniyor".
   readonly pending = input(false);
   // Bitmiş / ertelenmiş / 60. dakikayı geçmiş maçta analiz yok: yalnızca olaylar ve not; düğmeler gizlenir.

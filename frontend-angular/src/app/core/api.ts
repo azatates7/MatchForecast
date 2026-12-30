@@ -288,7 +288,7 @@ export const getRefereeRecord = (id: number) =>
 export const getMatchCoaches = (id: number) =>
   request<MatchCoaches | undefined>(`/api/matches/${id}/coaches`)
 
-// Analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin; yalnızca Admin (accuracy.view). Kayıt yoksa 204 => undefined.
+// Analizi kapalı maçta (bitti, 60. dk geçti…) kayıtlı son tahmin; bitmiş ya da 60. dakikayı geçmiş maçta herkese açık. Kayıt yoksa 204 => undefined.
 export const getSavedForecast = (id: number) =>
   request<ForecastResult | undefined>(`/api/matches/${id}/forecast/saved`)
 

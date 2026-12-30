@@ -144,8 +144,7 @@ export class App {
   // Fikstür ID'leri yalnızca Admin'e gösterilir (API-Football'da maçı sorgulamak, log ve Redis anahtarlarını bulmak için).
   // Tarih seçimi: matches.any-date yetkisi (Admin dahil) yoksa yalnızca bugün ve yarın (API de aynı kuralı uygular).
   protected readonly anyDate = computed(() => hasPermission(this.me(), 'matches.any-date'));
-  // Analizi kapalı maçta kayıtlı son tahmini görebilir (accuracy.view; Admin).
-  // Kayıtlı (maç öncesi) analiz: Admin her maçta; üye dünün listesinde (API dün / bugün / yarın maçlarında izin verir).
+  // Ertelenmiş / durdurulmuş maçın kayıtlı analizi: Admin her maçta; üye dünün listesinde. Bitmiş ya da 60. dakikayı geçmiş maçta herkese açık (savedIsPublic).
   protected readonly canSeeSaved = computed(() => hasPermission(this.me(), 'accuracy.view') || (!this.restricted() && this.pastDay()));
   // Tahmini önbellekte hazır olan maçlar (listede işaretlenir); liste her yüklendiğinde yenilenir.
   protected readonly analyzed = signal<ReadonlySet<number>>(new Set());
