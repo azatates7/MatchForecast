@@ -80,7 +80,10 @@ public class AccountSecurityTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(42, service.ReadChallenge(challenge.TwoFactorToken, now));
         Assert.Null(service.ReadChallenge(challenge.TwoFactorToken, now.AddSeconds(62)));               // Süresi doldu
         Assert.Null(Service("another-secret-key-another-secret-key!!").ReadChallenge(challenge.TwoFactorToken, now)); // Başka anahtar
-        Assert.Null(service.ReadChallenge(challenge.TwoFactorToken[..^2] + "AA", now));                  // İmza bozuk
+        // İmzanın ilk harfi her zaman farklı bir harfle değiştirilir; sabit bir ek ("AA") yaklaşık 1000 imzadan birinin gerçek sonuyla aynı çıkar.
+        var parts = challenge.TwoFactorToken.Split('.');
+        var tampered = $"{parts[0]}.{(parts[1][0] == 'A' ? 'B' : 'A')}{parts[1][1..]}";
+        Assert.Null(service.ReadChallenge(tampered, now));                                                // İmza bozuk
         Assert.Null(service.ReadChallenge("bozuk", now));
     }
 
