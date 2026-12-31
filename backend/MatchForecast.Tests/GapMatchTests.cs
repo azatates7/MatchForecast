@@ -108,6 +108,28 @@ public partial class FootballSourceTests
     }
 
     [Fact]
+    public async Task Gap_ManualCheck_DoesNotWaitForNight_AndDoesNotRepeatFoundDay()
+    {
+        var (h, clock) = Cup(new DateTimeOffset(2027, 1, 1, 15, 0, 0, TimeSpan.FromHours(3)));
+        h.Api.On("/fixtures?date=2027-01-05", """{"errors":{"requests":"limit"},"response":[]}""");
+        Assert.All((await h.Updater.StatusAsync()).Days, d => Assert.Null(d.CheckedAt));
+
+        var first = await h.Updater.CheckNowAsync(CancellationToken.None);
+        var match = Assert.Single(first.Days[0].Matches);
+        Assert.Equal(("Galatasaray", "Konyaspor", false, false), (match.HomeTeam, match.AwayTeam, match.HasOdds, match.HasLineups));
+        Assert.Equal((false, true), (first.Days[0].Failed, first.Days[1].Failed));
+
+        // Bulunan gün sorulmaz; cevap alınamayan gün bekleme süresi dolmadan da elle denenebilir.
+        h.Api.On("/fixtures?date=2027-01-05", Body());
+        h.Api.Requests.Clear();
+        clock.Now = clock.Now.AddMinutes(1);
+        var second = await h.Updater.CheckNowAsync(CancellationToken.None);
+        Assert.Equal(["/fixtures?date=2027-01-05&timezone=Europe/Istanbul"], h.Api.Requests);
+        Assert.False(second.Days[1].Failed);
+        Assert.NotNull(second.Days[1].CheckedAt);
+    }
+
+    [Fact]
     public async Task Gap_Stops_WhenBzzoiroHasTheMatch_OrSourceIsApiFootball()
     {
         var (h, clock) = Cup(new DateTimeOffset(2027, 1, 4, 0, 5, 0, TimeSpan.FromHours(3)));

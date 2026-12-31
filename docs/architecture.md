@@ -186,6 +186,7 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | GET | `/api/matches/{id}/forecast` | Maçın tahmini (günlük limit; `refresh=true` yalnızca `forecast.refresh`) |
 | DELETE | `/api/cache` | Redis önbelleğini temizler — `cache.clear` |
 | GET, PUT | `/api/football-source` | Futbol veri kaynağı seçimi (API-Football / Bzzoiro) — `app-settings.manage` |
+| GET, POST | `/api/football-source/gap` | Bzzoiro'da olmayan seçili takım maçları: durum / şimdi kontrol et — `app-settings.manage` |
 | GET | `/api/ai-usage` | AI kullanım raporu + API-Football kotası — `ai-usage.view` |
 | GET | `/api/accuracy` | İsabet raporu — `accuracy.view` |
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |

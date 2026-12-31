@@ -599,6 +599,17 @@ export interface FootballSource {
   quotaRemaining: number | null
 }
 
+/** Bzzoiro'da olmayıp API-Football'dan eklenen seçili takım maçları. */
+export interface FootballGap {
+  active: boolean
+  days: {
+    date: string
+    checkedAt: string | null
+    failed: boolean
+    matches: { id: number; homeTeam: string; awayTeam: string; league: string; kickoff: string; hasOdds: boolean; hasLineups: boolean }[]
+  }[]
+}
+
 export interface CacheClearResponse {
   deletedKeys: number
 }

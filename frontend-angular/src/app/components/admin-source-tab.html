@@ -42,6 +42,40 @@
       · <a [href]="usageLink">{{ i18n.t('source.usage') }}</a>
     </p>
     <p class="admin-hint">{{ i18n.t('source.fallback') }}</p>
+    @if (gap(); as g) {
+      <h3 class="section-title">{{ i18n.t('source.gap.title') }}</h3>
+      <p class="admin-hint">{{ i18n.t(g.active ? 'source.gap.note' : 'source.gap.inactive') }}</p>
+      @if (g.active) {
+        <button type="button" class="cache-btn" [disabled]="gapAction().busy" (click)="checkGap()">{{ i18n.t(gapAction().busy ? 'source.gap.running' : 'source.gap.run') }}</button>
+        @if (gapAction().error) {
+          <p class="note-error admin-status" role="alert">{{ gapAction().error }}</p>
+        } @else if (gapAction().info) {
+          <p class="auth-info admin-status" role="status">{{ gapAction().info }}</p>
+        }
+        <div class="admin-table-wrap">
+          <table class="admin-table source-gap">
+            <tbody>
+              @for (d of g.days; track d.date) {
+                <tr>
+                  <td class="admin-nowrap">{{ day(d.date) }}</td>
+                  <td>
+                    @for (m of d.matches; track m.id) {
+                      <div>{{ m.homeTeam }} – {{ m.awayTeam }} · {{ m.league }} · {{ time(m.kickoff) }}</div>
+                      <div class="admin-sub">{{ i18n.t('source.gap.info', { odds: yesNo(m.hasOdds), lineups: yesNo(m.hasLineups) }) }}</div>
+                    } @empty {
+                      {{ i18n.t(d.failed ? 'source.gap.failed' : d.checkedAt ? 'source.gap.none' : 'source.gap.never') }}
+                    }
+                    @if (d.checkedAt) {
+                      <div class="admin-sub">{{ i18n.t('source.gap.checked', { time: time(d.checkedAt) }) }}</div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
   } @else {
     <p class="jobs-meta pulse">{{ i18n.t('admin.loading') }}</p>
   }

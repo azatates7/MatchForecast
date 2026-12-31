@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MatchForecast.Common.Extensions;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Infrastructure.Redis;
+using MatchForecast.Models.Response;
 
 namespace MatchForecast.Infrastructure.FootballSource;
 
@@ -30,12 +32,45 @@ public sealed class GapMatchUpdater(GapMatches gaps, FootballSources sources, Bz
     private static readonly TimeOnly NightEnd = new(6, 0);
     private static readonly HashSet<string> Over = ["FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "PST"];
 
-    private readonly Dictionary<DateOnly, DateTimeOffset> _pausedUntil = [];
+    private readonly ConcurrentDictionary<DateOnly, DateTimeOffset> _pausedUntil = [];
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    private bool Active => sources.Of(FootballDataGroup.Matches) == FootballSourceName.Bzzoiro;
+
+    /// <summary>
+    /// Gece saatini beklemeden kontrol eder (yönetim paneli). Maçı zaten bulunmuş gün yeniden sorulmaz; geçmiş güne bakılmaz.
+    /// </summary>
+    /// <param name="cancellationToken">İptal tokenı.</param>
+    /// <returns>Günlerin durumu.</returns>
+    public async Task<FootballGapResponse> CheckNowAsync(CancellationToken cancellationToken)
+    {
+        var started = clock.GetUtcNow();
+        await RunAsync(cancellationToken, force: true);
+        var status = await StatusAsync();
+
+        return status with { Days = status.Days.Select(d => d with { Failed = _pausedUntil.TryGetValue(d.Date, out var until) && until >= started + RetryPause }).ToList() };
+    }
+
+    public async Task<FootballGapResponse> StatusAsync()
+    {
+        await gaps.LoadAsync();
+
+        return new FootballGapResponse(Active, GapMatches.Days.Select(date => new FootballGapDayResponse(date, gaps.Day(date)?.ListedAt, false,
+            (gaps.Day(date)?.Matches ?? []).Select(Describe).OfType<FootballGapMatchResponse>().ToList())).ToList());
+    }
+
+    private static FootballGapMatchResponse? Describe(GapMatch match)
+    {
+        var item = GapMatches.Item(match);
+
+        return BzzoiroFootball.ApiFixture(item) is { } f
+            ? new FootballGapMatchResponse(f.Id, f.Home, f.Away, f.League ?? "", f.Kickoff, match.Odds is not (null or "[]"), (item["lineups"] as JsonArray)?.Count >= 2)
+            : null;
+    }
+
+    public async Task RunAsync(CancellationToken cancellationToken, bool force = false)
     {
         var now = clock.GetIstanbulNow();
-        if (sources.Of(FootballDataGroup.Matches) != FootballSourceName.Bzzoiro || DateOnly.FromDateTime(now.DateTime) > GapMatches.Days.Max().AddDays(1))
+        if (!Active || DateOnly.FromDateTime(now.DateTime) > GapMatches.Days.Max().AddDays(1))
             return;
 
         // Birden çok uygulama örneğinde istek bir kez gitsin; diğer örnekler kaydı Redis'ten okur.
@@ -49,7 +84,7 @@ public sealed class GapMatchUpdater(GapMatches gaps, FootballSources sources, Bz
             await gaps.LoadAsync();
             foreach (var date in GapMatches.Days)
             {
-                await ListAsync(date, now, cancellationToken);
+                await ListAsync(date, now, force, cancellationToken);
                 await ExtrasAsync(date, now, cancellationToken);
             }
 
@@ -62,14 +97,14 @@ public sealed class GapMatchUpdater(GapMatches gaps, FootballSources sources, Bz
         }
     }
 
-    private async Task ListAsync(DateOnly date, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task ListAsync(DateOnly date, DateTimeOffset now, bool force, CancellationToken cancellationToken)
     {
         var (today, time) = (DateOnly.FromDateTime(now.DateTime), TimeOnly.FromDateTime(now.DateTime));
         var known = gaps.Day(date);
         // Maç günü gece kaçırıldıysa (ör. sunucu kapalıydı) gün içinde de alınır.
-        if (today > date || time < NightStart || time >= NightEnd && today < date || known?.Matches.Count > 0
-            || known is not null && IstanbulTime.LocalDate(known.ListedAt) == today || _pausedUntil.TryGetValue(date, out var until) && now < until)
-
+        var waiting = time < NightStart || time >= NightEnd && today < date || known is not null && IstanbulTime.LocalDate(known.ListedAt) == today
+            || _pausedUntil.TryGetValue(date, out var until) && now < until;
+        if (today > date || known?.Matches.Count > 0 || waiting && !force)
             return;
 
         if (await ReadAsync($"fixtures?date={date:yyyy-MM-dd}&timezone=Europe%2FIstanbul", cancellationToken) is not { } items)
@@ -79,6 +114,7 @@ public sealed class GapMatchUpdater(GapMatches gaps, FootballSources sources, Bz
             return;
         }
 
+        _pausedUntil.TryRemove(date, out _);
         var found = new List<GapMatch>();
         foreach (var item in items.OfType<JsonObject>())
             if (BzzoiroFootball.ApiFixture(item) is { } fixture && (GapMatches.Teams.Contains(fixture.HomeId ?? 0) || GapMatches.Teams.Contains(fixture.AwayId ?? 0))

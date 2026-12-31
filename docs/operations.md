@@ -358,6 +358,8 @@ Varsayılan API-Football'dur, Bzzoiro anahtarı girilmeden hiçbir şey değişm
 - Başlamadan 50 dk önce: maç + ilk 11 ve oran. İlk 11 yoksa başlama saatine kadar 5 dakikada bir.
 - Maç başlayınca bitene kadar 5 dakikada bir tek istek: dakika, skor, olaylar, istatistik, oyuncu puanları.
 
+Geceyi beklemeden denemek için: Yönetim => Veri kaynağı => **Şimdi kontrol et** (`POST /api/football-source/gap`; gün başına en çok bir istek, maçı bulunmuş gün sorulmaz). Aynı bölümde bulunan maçlar, oran ve ilk 11 durumu görünür.
+
 Kayıt Redis'tedir (`football-gap:`); kullanıcı istekleri buradan karşılanır. Bu takım ya da lig için Bzzoiro'da karşılığı olmayan istekler (ör. puan durumu, kadro) günde en çok bir kez API-Football'a gider. Maç Bzzoiro'ya eklenirse ya da maçlar API-Football'a alınırsa istekler durur.
 
 **Bzzoiro'da eksik kalanlar:** ilk yarı oranı, iç saha / deplasman puan tablosu, oranın kaç şirketten hesaplandığı, ayrılan teknik direktörler. Oyuncunun ilk 11 sayısı dakikadan yaklaşık hesaplanır.

@@ -6,6 +6,7 @@ import { SourceTab } from './admin-source-tab';
 // Veri kaynağı sekmesi: seçim gönderilir, API reddederse kayıtlı durum değişmez.
 describe('SourceTab', () => {
   const saved = { matches: 'ApiFootball', players: 'ApiFootball', odds: 'ApiFootball', hasBzzoiroKey: false, linkedFixtures: 0, linkedTeams: 0, quotaLimit: null, quotaRemaining: null };
+  const gapMatch = { id: 7001, homeTeam: 'Galatasaray', awayTeam: 'Konyaspor', league: 'Super Cup', kickoff: '2027-01-04T17:30:00Z', hasOdds: false, hasLineups: false };
   let calls: { method: string; body: unknown }[];
   let reply: () => Response;
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -19,6 +20,9 @@ describe('SourceTab', () => {
         return json({ accessToken: 't', refreshToken: 'test' });
 
       const method = init?.method ?? 'GET';
+      if (url.endsWith('/gap'))
+        return json({ active: true, days: [{ date: '2027-01-04', checkedAt: method === 'POST' ? '2027-01-01T10:00:00Z' : null, failed: false, matches: method === 'POST' ? [gapMatch] : [] }] });
+
       calls.push({ method, body: init?.body ? JSON.parse(String(init.body)) : null });
 
       return method === 'GET' ? json(saved) : reply();
@@ -66,6 +70,24 @@ describe('SourceTab', () => {
       fixture.detectChanges();
       expect(el.querySelector('.note-error')?.textContent).toContain('kabul etmedi');
     });
+  });
+
+  it('checks the matches missing in Bzzoiro on demand', async () => {
+    reply = () => json(saved);
+    const { fixture, el } = await open();
+    const text = () => {
+      fixture.detectChanges();
+
+      return el.querySelector('.source-gap')?.textContent ?? '';
+    };
+    await vi.waitFor(() => {
+      expect(text()).toMatch(/Henüz kontrol edilmedi|Not checked yet/);
+      // Açılıştaki kaydetme bitti; durum bundan sonra yeniden okunur.
+      expect(el.querySelector('form .auth-info')).not.toBeNull();
+    });
+
+    [...el.querySelectorAll<HTMLButtonElement>('button.cache-btn')].at(-1)!.click();
+    await vi.waitFor(() => expect(text()).toContain('Galatasaray – Konyaspor'));
   });
 
   it('uses the logo of the source the team id belongs to', () => {

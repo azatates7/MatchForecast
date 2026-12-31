@@ -5,7 +5,7 @@ import type {
   AccuracySummary,
   AiUsageReport,
   RefereeRecord, MarketOdds,
-  AuthConfigResponse, LoginShowcase, CacheClearResponse, FootballSource, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
+  AuthConfigResponse, LoginShowcase, CacheClearResponse, FootballGap, FootballSource, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   DlqTestResult, KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
   LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
@@ -329,6 +329,11 @@ export const getFootballSource = () => request<FootballSource>('/api/football-so
 
 export const updateFootballSource = (body: Pick<FootballSource, 'matches' | 'players' | 'odds'> & { bzzoiroKey: string | null }) =>
   request<FootballSource>('/api/football-source', 'PUT', body)
+
+export const getFootballGap = () => request<FootballGap>('/api/football-source/gap')
+
+// Gece saatini beklemeden API-Football'da arar.
+export const checkFootballGap = () => request<FootballGap>('/api/football-source/gap', 'POST')
 
 // Kullanıcının favori ligleri ("Ülke / Lig" anahtarları). Ekleme/silme güncel listeyi döner.
 const favoriteLeaguesUrl = (league: string) => `/api/me/favorite-leagues?league=${encodeURIComponent(league)}`
