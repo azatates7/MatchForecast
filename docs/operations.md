@@ -193,7 +193,7 @@ Maç listesi tarihe göre alınır; 23:00'te başlayan bir maç 00:00'dan sonra 
   (canlıyken 1 dk; skor tazelenir).
 - Dünün gece analizinde seçilen maç bugünün "popüler" süzgecinde de kalır. Misafir kuralı değişmez (yalnızca bugün).
 
-## Maç bilgilerini elle düzeltme (yayıncı kanalı)
+## Yayıncı kanalı
 
 Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kanalı bulamazsa önceki tahmindeki kanal korunur.
 Önce yayıncıların kendi sayfaları kullanılır (`BroadcastPages`):
@@ -203,19 +203,7 @@ Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kana
   Ligue 1, Ligue 2. Adresin sonundaki numara haftalık artmaz; aynı sayfa güncellenir. Adres değişirse yalnızca bu ayar değiştirilir.
 
 Sayfalar en sık 3 saatte bir okunur, bugünün ve yarının maçlarıyla eşleştirilir; okunamazsa son bilinen kanallar, o da yoksa araştırmanın bulduğu
-kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: elle girilen, yayıncının sayfası, araştırma.
-
-Gemini araştırması bir maçın Türkiye'deki yayıncısını bulamazsa ya da yanlış bulursa, kanal yönetim panelinden düzeltilir:
-**Yönetim => Maç bilgileri**. Maç numarası ya da maç bağlantısı (`…/match/<id>`) yapıştırılır, "Getir" ile maç ve
-araştırmanın bulduğu kanal görünür, yeni kanal yazılıp kaydedilir.
-
-- Hemen geçerlidir (yeniden başlatma gerekmez); maç başlığında ve ana sayfa kartında bir sonraki istekte görünür.
-- Okunurken uygulanır: kayıtlı tahmin, maç öncesi yenileme ve tahmin önbelleği değişmez, AI çağrılmaz.
-- Ad tek biçimde saklanır ("tabii spor 1" => "Tabii Spor 1"). Alan boş bırakılıp kaydedilirse ya da "Kaldır" ile düzeltme
-  silinir; araştırmanın bulduğu kanal geri gelir.
-- Kayıtlar `match_overrides` tablosunda; yetki `matches.manage` (Admin örtük olarak sahip). İleride başka maç bilgileri
-  (ör. stadyum) aynı sekmeye ve tabloya kolon olarak eklenir.
-- Eski yöntemin (`app_settings` => `Forecast:BroadcastOverrides:<id>`) kayıtları artık okunmaz; varsa silinebilir.
+kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: yayıncının sayfası, araştırma. Elle düzeltme yoktur.
 
 ## Teknik direktörler (Türkiye ligleri)
 

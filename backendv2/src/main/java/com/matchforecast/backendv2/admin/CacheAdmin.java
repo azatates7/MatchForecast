@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Önbellek temizleme (v1'deki RedisCacheService.ClearAsync'in v2 karşılığı).
- * Silinenler: v2'nin kendi kayıtları ("MatchForecastV2:*": maç listeleri, oranlar, tahminler...) ve v2'nin v1 önekiyle yazdığı ortak kayıtlar (ana sayfa kart özetleri "featured:v1:*", elle girilen yayıncılar "match-overrides:v1").
+ * Silinenler: v2'nin kendi kayıtları ("MatchForecastV2:*": maç listeleri, oranlar, tahminler...) ve v2'nin v1 önekiyle yazdığı ortak kayıtlar (ana sayfa kart özetleri "featured:v1:*").
  * V1'in kendi kayıtlarına (oturum, kota, v1 tahmin önbelleği) dokunulmaz; onları v1'in "Cache temizle"si siler. Hız sınırı sayaçları ayrı önekte ("ratelimit:") olduğu için sıfırlanmaz.
  * KEYS yerine SCAN kullanılır: Redis'i bloklamaz.
  */
@@ -35,8 +35,7 @@ public class CacheAdmin {
      */
     public CacheAdmin(StringRedisTemplate redis, @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
         this.redis = redis;
-        this.patterns = List.of(V2Cache.PREFIX + "*", redisInstanceName + V1Keys.FEATURED_OUTCOME + "*",
-            redisInstanceName + V1Keys.MATCH_OVERRIDES);
+        this.patterns = List.of(V2Cache.PREFIX + "*", redisInstanceName + V1Keys.FEATURED_OUTCOME + "*");
     }
 
     /**

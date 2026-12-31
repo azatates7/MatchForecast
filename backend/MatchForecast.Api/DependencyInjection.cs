@@ -292,8 +292,6 @@ public static class DependencyInjection
             ConnectTimeout = TimeSpan.FromSeconds(3),
             ConnectCallback = SourceLinkChecker.ConnectPublicOnlyAsync
         };
-        // Elle girilen maç bilgisi düzeltmeleri (Maç bilgileri sekmesi); tamamı tek önbellek kaydında.
-        services.AddSingleton<MatchOverrideStore>();
         // Türkiye Kupası ve beIN SPORTS liglerinin kanalları yayıncıların kendi sayfalarından; ana sayfa görüntülenirken okunabildiği için bekleme kısa.
         services.AddHttpClient(nameof(BroadcastPages), c =>
         {

@@ -1140,19 +1140,14 @@ a.brand-link:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .jobs-add input.jobs-team-id { flex: 0 0 7rem; }
 .jobs-section .admin-hint + .jobs-times { margin-top: 0.6rem; }
 .jobs-meta { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
-/* Yönetim => Maç bilgileri: bulunan maçın kartı (alanlar alt alta; yeni düzeltme alanı aynı ızgaraya eklenir) */
-.match-info-find { margin-top: 0.6rem; }
+/* Yönetim => Veri kaynağı: ayar kartı (alanlar alt alta, aynı ızgarada) */
 .match-info-card .admin-hint { margin-top: 0.75rem; }
 .match-info-card { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.match-info-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem; }
-.match-info-title { margin: 0; font-size: 1rem; font-weight: 600; }
-.match-info-sub { color: var(--muted); font-size: 0.85rem; }
 .match-info-fields { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 0.5rem 0.9rem; align-items: center; margin-top: 0.85rem; }
 .match-info-fields label { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 .match-info-fields input { margin: 0; }
 .match-info-detected { grid-column: 2; margin: -0.2rem 0 0; color: var(--muted); font-size: 0.8rem; }
 .match-info-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.85rem; }
-.admin-table .match-info-row-actions { white-space: nowrap; text-align: right; }
 @media (max-width: 560px) {
   .match-info-fields { grid-template-columns: 1fr; }
   .match-info-detected { grid-column: 1; }

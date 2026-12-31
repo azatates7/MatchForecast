@@ -13,7 +13,6 @@ import java.util.function.IntFunction;
 
 import com.matchforecast.backendv2.cache.V1Keys;
 import com.matchforecast.backendv2.matches.BroadcastPages;
-import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
@@ -34,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Ana sayfa "Günün öne çıkan maçları": popüler maçlardan tahmini hazır olanların maç sonucu olasılıkları; v1'deki MatchesController.GetFeatured.
  * AI çağrılmaz, günlük analiz hakkından düşmez. Tam tahmin büyük JSON olduğu için her maçın küçük özeti önbelleğe yazılır; tahmin yeniden üretilince silinir (evict).
  * Özet kaydı v1 ile ortaktır ("featured:v1:{id}", v1 önekiyle, PascalCase): v1 ya da v2 hangisi tahmini yeniden üretirse kaydı siler, ikisi de güncel olasılığı gösterir.
- * Popular ve yayıncı kanalı özete yazılmaz, okunurken eklenir (popüler takım listesi ve panelden girilen kanal değişince hemen geçerli).
+ * Popular ve yayıncı kanalı özete yazılmaz, okunurken eklenir (popüler takım listesi ve yayıncının sayfası değişince hemen geçerli).
  */
 @Component
 public class FeaturedOutcomes {
@@ -47,22 +46,19 @@ public class FeaturedOutcomes {
 
     private final StringRedisTemplate redis;
     private final JsonMapper json;
-    private final MatchOverrideStore overrides;
     private final BroadcastPages broadcastPages;
     private final String keyPrefix;
 
     /**
      * @param redis Spring'in string Redis istemcisi
      * @param json JSON eşleyici
-     * @param overrides Elle girilen yayıncı kanalları
      * @param broadcastPages Yayıncıların kendi sayfalarındaki kanallar
      * @param redisInstanceName V1'in Redis öneki
      */
-    public FeaturedOutcomes(StringRedisTemplate redis, JsonMapper json, MatchOverrideStore overrides, BroadcastPages broadcastPages,
+    public FeaturedOutcomes(StringRedisTemplate redis, JsonMapper json, BroadcastPages broadcastPages,
                             @Value("${Redis__InstanceName:MatchForecast:}") String redisInstanceName) {
         this.redis = redis;
         this.json = json;
-        this.overrides = overrides;
         this.broadcastPages = broadcastPages;
         this.keyPrefix = redisInstanceName + V1Keys.FEATURED_OUTCOME;
     }
@@ -78,9 +74,7 @@ public class FeaturedOutcomes {
     public List<FeaturedOutcome> forPicked(List<Integer> ids, Set<Integer> popularTeamFixtures, IntFunction<Optional<ForecastResult>> stored) {
         List<Integer> top = top(ids, popularTeamFixtures);
         List<String> cached = cached(top);
-        // Elle girilen kanal, yayıncının sayfasındakinin yerine geçer.
-        Map<Integer, String> broadcasts = new HashMap<>(broadcastPages.broadcasts());
-        broadcasts.putAll(overrides.broadcasts());
+        Map<Integer, String> broadcasts = broadcastPages.broadcasts();
         List<FeaturedOutcome> outcomes = new ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
             int id = top.get(i);
@@ -169,15 +163,15 @@ public class FeaturedOutcomes {
     }
 
     /**
-     * Okunurken eklenenler: popüler işareti ve kanal. Panelden elle girilen ya da yayıncının sayfasındaki kanal önce (BroadcasterName biçimi); yoksa araştırmanın bulduğu (Precise; numaralı kanalın yanındaki numarasız marka atılır).
+     * Okunurken eklenenler: popüler işareti ve kanal. Yayıncının sayfasındaki kanal önce (BroadcasterName biçimi); yoksa araştırmanın bulduğu (Precise; numaralı kanalın yanındaki numarasız marka atılır).
      *
      * @param outcome Özet
      * @param popular Popüler takımın maçı mı
-     * @param manual Elle girilen ya da yayıncının sayfasındaki kanal; yoksa null
+     * @param channel Yayıncının sayfasındaki kanal; yoksa null
      * @return Yanıttaki kart
      */
-    static FeaturedOutcome present(FeaturedOutcome outcome, boolean popular, String manual) {
-        String broadcast = manual != null ? Broadcasters.name(manual) : Broadcasters.precise(outcome.broadcast());
+    static FeaturedOutcome present(FeaturedOutcome outcome, boolean popular, String channel) {
+        String broadcast = channel != null ? Broadcasters.name(channel) : Broadcasters.precise(outcome.broadcast());
 
         return new FeaturedOutcome(outcome.fixtureId(), outcome.home(), outcome.draw(), outcome.away(), broadcast, outcome.importance(), popular,
             outcome.withLineups(), outcome.topPick(), outcome.likelyScore());

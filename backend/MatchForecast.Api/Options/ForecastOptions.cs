@@ -99,6 +99,4 @@ public sealed class ForecastOptions
      */
     public bool SecondHalf { get; set; } = true;
     public bool SecondHalfOpenToAll { get; set; } = true;
-
-    // Yayıncı kanalını elle düzeltme artık admin panelinden (Maç bilgileri => match_overrides tablosu, MatchOverrideStore).
 }

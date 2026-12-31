@@ -19,7 +19,6 @@ import com.matchforecast.backendv2.forecasts.absences.ScoreNews;
 import com.matchforecast.backendv2.jobs.PreMatchRefreshTask;
 import com.matchforecast.backendv2.matches.BroadcastPages;
 import com.matchforecast.backendv2.matches.MatchDataProvider;
-import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.matches.MatchProvider;
 import com.matchforecast.backendv2.matches.PlayerSeasonStats;
 import com.matchforecast.backendv2.models.common.forecast.AbsenceReport;
@@ -44,7 +43,6 @@ class ForecastLiveDetailsTest {
 
     private final MatchProvider matches = mock(MatchProvider.class);
     private final MatchDataProvider data = mock(MatchDataProvider.class);
-    private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
     private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
     private final RefereePages refereePages = mock(RefereePages.class);
     private final RefereePhotos photos = mock(RefereePhotos.class);
@@ -52,7 +50,7 @@ class ForecastLiveDetailsTest {
     private final PreMatchRefreshTask preMatch = mock(PreMatchRefreshTask.class);
 
     private ForecastLiveDetails details(String now) {
-        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), overrides, broadcastPages, refereePages,
+        return new ForecastLiveDetails(matches, data, mock(SquadValues.class), broadcastPages, refereePages,
             new LineupPages(refereePages, data, "https://example.test/"), photos, scoreNews, preMatch,
             Clock.fixed(Instant.parse(now), ZoneOffset.UTC), 45);
     }
@@ -113,7 +111,7 @@ class ForecastLiveDetailsTest {
     @Test
     void lineupsAnnouncedLaterAreAddedAndAbsencesReconciled() {
         when(data.lineups(7)).thenReturn(List.of(official("Galatasaray")));
-        when(overrides.broadcasts()).thenReturn(Map.of(7, "trt spor"));
+        when(broadcastPages.broadcasts()).thenReturn(Map.of(7, "trt spor"));
         when(photos.find("Halil Umut Meler")).thenReturn(new RefereePhotos.Photo("p.jpg", "page"));
 
         ForecastResult forecast = details("2026-12-22T16:30:00Z").apply(forecast(null));

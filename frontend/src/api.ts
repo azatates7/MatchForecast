@@ -8,7 +8,7 @@ import type {
   AuthConfigResponse, LoginShowcase, CacheClearResponse, FootballGap, FootballSource, CreatePermissionRequest, CreateUserRequest, ForecastResult, GroupRequest, GroupResponse,
   DlqTestResult, KafkaDlqPurgeResult, KafkaDlqReplayResult, KafkaDlqReport, DailyForecastJobStatus, FeaturedOutcome,
   TwoFactorChallenge, TwoFactorRecoveryCodes, TwoFactorSetup, TwoFactorStatus, PhoneCodeSent, PhoneStatus,
-  LeagueStandings, MatchCoaches, MatchEvent, MatchInfo, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
+  LeagueStandings, MatchCoaches, MatchEvent, MatchPlayerRatings, MatchRecentForm, MatchSettlement, MatchStatistics, MatchSummary, MeResponse, NotificationSettings, PasswordResponse, PendingFavorite, PermissionResponse, PopularTeam, RegistrationPending, RoleRequest, RoleResponse, TokenResponse, UpdatePermissionRequest,
   UpdateUserRequest, UserResponse
 } from './types'
 import { getLang, t } from './i18n/i18n'
@@ -449,13 +449,6 @@ export const getPopularTeams = () => request<PopularTeam[]>('/api/admin/jobs/pop
 export const addPopularTeam = (teamId: number, name: string) =>
   request<PopularTeam>('/api/admin/jobs/popular-teams', 'POST', { teamId, name })
 export const removePopularTeam = (teamId: number) => request<void>(`/api/admin/jobs/popular-teams/${teamId}`, 'DELETE')
-
-// Maç bilgilerini elle düzeltme (yayıncı kanalı). Boş broadcast ile kaydetmek düzeltmeyi kaldırır.
-export const getMatchInfos = () => request<MatchInfo[]>('/api/admin/match-info')
-export const getMatchInfo = (fixtureId: number) => request<MatchInfo>(`/api/admin/match-info/${fixtureId}`)
-export const saveMatchInfo = (fixtureId: number, broadcast: string) =>
-  request<MatchInfo>(`/api/admin/match-info/${fixtureId}`, 'PUT', { broadcast })
-export const removeMatchInfo = (fixtureId: number) => request<void>(`/api/admin/match-info/${fixtureId}`, 'DELETE')
 
 // Kendi hesabının iki adımlı doğrulaması (yönetim paneli => Güvenlik).
 export const getTwoFactor = () => request<TwoFactorStatus>('/api/me/2fa')

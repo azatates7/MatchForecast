@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.stream.IntStream;
 
 import com.matchforecast.backendv2.matches.BroadcastPages;
-import com.matchforecast.backendv2.matches.MatchOverrideStore;
 import com.matchforecast.backendv2.models.common.LocalizedText;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedOutcome;
 import com.matchforecast.backendv2.models.common.forecast.FeaturedPick;
@@ -37,9 +36,8 @@ class FeaturedOutcomesTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
-    private final MatchOverrideStore overrides = mock(MatchOverrideStore.class);
     private final BroadcastPages broadcastPages = mock(BroadcastPages.class);
-    private final FeaturedOutcomes featured = new FeaturedOutcomes(redis, JsonMapper.builder().build(), overrides, broadcastPages, "MatchForecast:");
+    private final FeaturedOutcomes featured = new FeaturedOutcomes(redis, JsonMapper.builder().build(), broadcastPages, "MatchForecast:");
 
     private static ForecastResult forecast(String country, String league, Integer interest, String broadcast, String rest) {
         return ForecastSamples.read("""
@@ -75,12 +73,12 @@ class FeaturedOutcomesTest {
             "{\"FixtureId\":1,\"Home\":50,\"Draw\":30,\"Away\":20,\"Broadcast\":\"Bein Sports, beIN SPORTS 2\",\"Importance\":120,\"Popular\":false,"
                 + "\"WithLineups\":true,\"TopPick\":{\"Label\":{\"Tr\":\"MS 1\",\"En\":\"Home win\"},\"Confidence\":61},\"LikelyScore\":\"2-1\"}",
             null));
-        when(overrides.broadcasts()).thenReturn(Map.of(2, "trt spor"));
+        when(broadcastPages.broadcasts()).thenReturn(Map.of(2, "trt spor"));
 
         List<FeaturedOutcome> outcomes = featured.forPicked(List.of(1, 2, 3), Set.of(2),
             id -> id == 2 ? Optional.of(forecast("England", "Premier League", 85, "S Sport", "")) : Optional.empty());
 
-        // 2 popüler takımın maçı: önce; elle girilen kanal araştırmanınkinin yerine geçer. 3'ün tahmini yok: kart yok.
+        // 2 popüler takımın maçı: önce; yayıncının sayfasındaki kanal araştırmanınkinin yerine geçer. 3'ün tahmini yok: kart yok.
         assertThat(outcomes).containsExactly(
             new FeaturedOutcome(2, 48, 27, 25, "TRT Spor", 185, true, false, null, null),
             new FeaturedOutcome(1, 50, 30, 20, "beIN SPORTS 2", 120, false, true, new FeaturedPick(new LocalizedText("MS 1", "Home win"), 61), "2-1"));
@@ -118,7 +116,6 @@ class FeaturedOutcomesTest {
         when(redis.opsForValue()).thenReturn(values);
         when(values.multiGet(anyList())).thenReturn(
             Arrays.asList("{\"FixtureId\":1,\"Home\":50,\"Draw\":30,\"Away\":20,\"Importance\":120,\"Popular\":false}"));
-        when(overrides.broadcasts()).thenReturn(Map.of());
         ForecastResult forecast = forecast("Italy", "Serie A", 20, null,
             ",\"predictions\":[{\"label\":{\"tr\":\"MS 1\",\"en\":\"Home win\"},\"confidence\":61}]");
 

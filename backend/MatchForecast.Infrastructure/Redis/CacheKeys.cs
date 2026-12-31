@@ -93,8 +93,6 @@ public static class CacheKeys
     public const string LoginShowcase = "login:showcase:v1";
     // Yapay zeka sohbetinin cevabı; anahtar prompt'un tamamının özeti (soru + kullanılan kayıtlar + dil).
     public static string AskAnswer(string promptHash) => $"ask:v1:{promptHash}";
-    // Elle girilen maç bilgisi düzeltmeleri (match_overrides; fikstür => yayıncı). Panelden kayıtta silinir (MatchOverrideStore).
-    public const string MatchOverrides = "match-overrides:v1";
     // Yayıncıların kendi sayfalarındaki kanallar (fikstür => kanal; BroadcastPages) ve sayfaların yakında okunduğu işareti.
     public const string BroadcastPages = "broadcast-pages:v1";
     public const string BroadcastPagesChecked = "broadcast-pages:checked";

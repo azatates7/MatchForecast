@@ -10,13 +10,10 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 
 import com.matchforecast.backendv2.admin.AppSettingsAdmin;
 import com.matchforecast.backendv2.admin.CacheAdmin;
-import com.matchforecast.backendv2.admin.MatchInfoAdmin;
 import com.matchforecast.backendv2.config.RateLimitProperties;
-import com.matchforecast.backendv2.models.request.admin.MatchInfoRequest;
 import com.matchforecast.backendv2.models.request.admin.UpdateAppSettingRequest;
 import com.matchforecast.backendv2.models.response.admin.CacheClearResponse;
 import com.matchforecast.backendv2.ratelimit.RedisWindowCounter;
@@ -25,17 +22,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * Uygulama ayarları, önbellek temizleme ve maç bilgileri uçları (v1'deki AppSettingsController, CacheController, MatchInfoController).
+ * Uygulama ayarları ve önbellek temizleme uçları (v1'deki AppSettingsController, CacheController).
  */
 class AdminToolsControllersTest {
 
     private final AppSettingsAdmin settings = mock(AppSettingsAdmin.class);
     private final CacheAdmin cacheAdmin = mock(CacheAdmin.class);
     private final RedisWindowCounter counter = mock(RedisWindowCounter.class);
-    private final MatchInfoAdmin matchInfoAdmin = mock(MatchInfoAdmin.class);
     private final AppSettingsController appSettings = new AppSettingsController(settings);
     private final CacheController cache = new CacheController(cacheAdmin, counter, new RateLimitProperties(10, 60, false, "MatchForecast:"), 2, 60);
-    private final MatchInfoController matchInfo = new MatchInfoController(matchInfoAdmin);
 
     private static Jwt jwt(String... permissions) {
         return Jwt.withTokenValue("t").header("alg", "HS256").subject("1").claim("unique_name", "azat").claim("role", List.of("User"))
@@ -73,15 +68,5 @@ class AdminToolsControllersTest {
             new UpdateAppSettingRequest("x".repeat(4001), false, null), jwt("app-settings.manage")).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(AppSettingsController.parse("6F1C0F5E-2B8A-4A51-9D2C-1F4A8F0E9A11")).isPresent();
-    }
-
-    @Test
-    void matchInfoUsesTheUserNameAndReportsMissingMatch() {
-        when(matchInfoAdmin.save(99, "trt spor", "azat")).thenReturn(Optional.empty());
-
-        assertThat(matchInfo.getAll(jwt("users.view")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(matchInfo.save(99, new MatchInfoRequest("trt spor"), jwt("matches.manage")).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        verify(matchInfoAdmin).save(99, "trt spor", "azat");
-        assertThat(matchInfo.save(99, new MatchInfoRequest("x".repeat(101)), jwt("matches.manage")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }

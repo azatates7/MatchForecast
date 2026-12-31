@@ -45,7 +45,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ForecastRequest> ForecastRequests => Set<ForecastRequest>();
     public DbSet<PopularTeam> PopularTeams => Set<PopularTeam>();
     public DbSet<FootballLink> FootballLinks => Set<FootballLink>();
-    public DbSet<MatchOverride> MatchOverrides => Set<MatchOverride>();
     public DbSet<LockEntry> Locks => Set<LockEntry>();
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
     public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
@@ -269,17 +268,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             // Numarası bilinmeyen kulüpler 0 ile tutulduğu için ilk indeks tekil değildir (tekillik içe aktarmada sağlanır).
             e.HasIndex(x => new { x.Kind, x.ApiFootballId });
             e.HasIndex(x => new { x.Kind, x.NameKey });
-        });
-
-        modelBuilder.Entity<MatchOverride>(e =>
-        {
-            e.ToTable("match_overrides");
-            e.HasKey(x => x.FixtureId);
-            e.Property(x => x.FixtureId).ValueGeneratedNever(); // API-Football fikstür numarası
-            e.Property(x => x.MatchLabel).HasMaxLength(150);
-            e.Property(x => x.League).HasMaxLength(100);
-            e.Property(x => x.Broadcast).HasMaxLength(100);
-            e.Property(x => x.UpdatedBy).HasMaxLength(50);
         });
 
         modelBuilder.Entity<PopularTeam>(e =>

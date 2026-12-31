@@ -192,7 +192,6 @@ olacaksa iki frontend'de `types.ts` (`PERMISSIONS`) ve `AdminView.ts` (`ADMIN_TA
 | GET, POST, DELETE | `/api/admin/kafka/dlq[...]` | DLQ listele, yeniden işle, sil — `kafka.manage` |
 | GET | `/api/admin/jobs/daily-forecasts` | Gece analizi durumu — `jobs.manage` |
 | GET, POST, DELETE | `/api/admin/jobs/popular-teams[/{teamId}]` | Gece analizine her zaman alınan takımlar — `jobs.manage` |
-| GET, PUT, DELETE | `/api/admin/match-info[/{fixtureId}]` | Maç bilgilerini elle düzeltme (yayıncı kanalı) — `matches.manage` |
 | POST | `/api/admin/jobs/daily-forecasts/run` | Gece analizini hemen çalıştır (✓'i kaldırır, tahminleri yeniden üretir) — `jobs.manage` |
 | PUT | `/api/admin/jobs/daily-forecasts/schedule` | Her gün çalışma saatleri `{ "times": ["00:15", "12:15"] }` (1-6) — `jobs.manage` |
 | * | `/api/users`, `/api/roles`, `/api/groups`, `/api/permissions` | Yönetim uçları |
