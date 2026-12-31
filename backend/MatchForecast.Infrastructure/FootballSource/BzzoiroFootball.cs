@@ -103,6 +103,23 @@ public sealed class BzzoiroFootball(BzzoiroClient api, FootballLinks links, Time
     private Task<List<JsonObject>> DayEventsAsync(DateOnly date, CancellationToken cancellationToken) =>
         api.GetAllAsync($"events/?date_from={date.AddDays(-1):yyyy-MM-dd}&date_to={date:yyyy-MM-dd}", LiveTtl, MaxPages, cancellationToken);
 
+    /// <summary>
+    /// Maç Bzzoiro'da var mı (başlama saati ve iki takıma göre).
+    /// </summary>
+    /// <param name="fixture">API-Football'daki maç.</param>
+    /// <param name="cancellationToken">İptal tokenı.</param>
+    /// <returns>Varsa true.</returns>
+    public async Task<bool> HasMatchAsync(SourceFixture fixture, CancellationToken cancellationToken)
+    {
+        var events = await DayEventsAsync(DateOnly.FromDateTime(FootballLinks.Local(fixture.Kickoff)), cancellationToken);
+        var named = events.Where(e => Int(e, "id") is not null && Text(e, "home_team") is not null && Text(e, "away_team") is not null).Select(Fixture).ToList();
+
+        return FixtureMatcher.Match(named, [fixture], id => links.ByBzzoiro(FootballLinkKind.Team, id)?.ApiFootballId).Count > 0;
+    }
+
+    private static SourceFixture Fixture(JsonObject e) =>
+        new(Int(e, "id")!.Value, Kickoff(e), Int(e, "home_team_id"), Text(e, "home_team")!, Int(e, "away_team_id"), Text(e, "away_team")!, Int(e, "league_id"));
+
     private async Task<JsonArray?> FixtureAsync(Call call)
     {
         if (call.Int("id") is not { } id || await EventAsync(id, call) is not { } match)
@@ -935,8 +952,7 @@ public sealed class BzzoiroFootball(BzzoiroClient api, FootballLinks links, Time
             if (unknown.Count == 0)
                 return;
 
-            var fixtures = unknown.Select(e => new SourceFixture(Int(e, "id")!.Value, Kickoff(e), Int(e, "home_team_id"), Text(e, "home_team")!, Int(e, "away_team_id"),
-                Text(e, "away_team")!, Int(e, "league_id"))).ToList();
+            var fixtures = unknown.Select(Fixture).ToList();
             var candidates = new List<SourceFixture>();
             foreach (var path in apiFootballPaths)
                 candidates.AddRange((await ReadApiFootballAsync(path, call) ?? []).OfType<JsonObject>().Select(ApiFixture).OfType<SourceFixture>());

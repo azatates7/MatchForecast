@@ -26,7 +26,7 @@ namespace MatchForecast.Tests;
  * Futbol veri kaynağı seçimi: Bzzoiro cevabının API-Football biçimine çevrilmesi, numara eşleme, yedeğe düşme ve geri dönüş.
  * Bzzoiro örnekleri OpenAPI şemasına göre elle yazıldı; gerçek cevap değildir.
  */
-public class FootballSourceTests
+public partial class FootballSourceTests
 {
     private static readonly DateOnly Today = IstanbulTime.Today;
     private static readonly DateTimeOffset Kickoff = new DateTimeOffset(Today.ToDateTime(new TimeOnly(20, 0)), TimeSpan.FromHours(3)).ToUniversalTime();
@@ -73,23 +73,29 @@ public class FootballSourceTests
         public ApiFootballOddsProvider Provider { get; }
         private readonly HttpClient _http;
 
-        private sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
+        private sealed class Factory(HttpMessageHandler handler, Uri? baseAddress = null) : IHttpClientFactory
         {
-            public HttpClient CreateClient(string name) => new(handler, false);
+            public HttpClient CreateClient(string name) => new(handler, false) { BaseAddress = baseAddress };
         }
 
-        public Harness(FootballSourceName source = FootballSourceName.Bzzoiro)
+        public GapMatches Gaps { get; }
+        public GapMatchUpdater Updater { get; }
+
+        public Harness(FootballSourceName source = FootballSourceName.Bzzoiro, TimeProvider? time = null)
         {
+            var clock = time ?? TimeProvider.System;
             var options = Microsoft.Extensions.Options.Options.Create(new OddsProviderOptions { ApiKey = "af-key" });
             var database = Guid.NewGuid().ToString();
             Services = new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(database)).BuildServiceProvider();
             Sources = new FootballSources(options);
             Use(source);
             var cache = new InMemoryRedisCacheService();
-            Links = new FootballLinks(Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<FootballLinks>.Instance);
-            var client = new BzzoiroClient(new Factory(Bzzoiro), cache, Sources, options, TimeProvider.System);
-            var football = new BzzoiroFootball(client, Links, TimeProvider.System, NullLogger<BzzoiroFootball>.Instance);
-            _http = new HttpClient(new FootballSourceHandler(Sources, football, Links, NullLogger<FootballSourceHandler>.Instance) { InnerHandler = Api })
+            Links = new FootballLinks(Services.GetRequiredService<IServiceScopeFactory>(), clock, NullLogger<FootballLinks>.Instance);
+            var client = new BzzoiroClient(new Factory(Bzzoiro), cache, Sources, options, clock);
+            var football = new BzzoiroFootball(client, Links, clock, NullLogger<BzzoiroFootball>.Instance);
+            Gaps = new GapMatches(cache);
+            Updater = new GapMatchUpdater(Gaps, Sources, football, Links, new Factory(Api, new Uri(options.Value.BaseUrl)), cache, clock, NullLogger<GapMatchUpdater>.Instance);
+            _http = new HttpClient(new FootballSourceHandler(Sources, football, Links, Gaps, NullLogger<FootballSourceHandler>.Instance) { InnerHandler = Api })
             {
                 BaseAddress = new Uri(options.Value.BaseUrl)
             };

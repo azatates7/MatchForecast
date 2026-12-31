@@ -353,6 +353,13 @@ Varsayılan API-Football'dur, Bzzoiro anahtarı girilmeden hiçbir şey değişm
 - Geçişten sonra API-Football aboneliğini birkaç gün açık tutmak eşlemeyi kolaylaştırır. Kapalıysa kayıtlı tahminler ve bilinen lig adlarıyla (`KnownLeagues`) eşlenir.
 - v2 veriyi v1'den okur (`FOOTBALL_GATEWAY_URL`, `/internal/football/...`; nginx bu yolu iletmez, ortak API-Football anahtarı istenir). v1'e ulaşamazsa doğrudan API-Football'a gider.
 
+**Bzzoiro'da olmayan seçili maçlar (`GapMatches`):** Bzzoiro bazı kupaları kapsamaz (ör. Türkiye Süper Kupa). Yalnızca Galatasaray (645), Fenerbahçe (611), Trabzonspor (998) ve Muş Sport Kulübü'nün (6536), yalnızca 4 ve 5 Ocak 2027 maçları API-Football'dan eklenir; takım ve gün listesi `GapMatches.cs` içindedir. `GapMatchUpdater` istekleri:
+- Gece 00:05: günün listesi (gün başına bir istek; maç bulununca tekrarlanmaz, bulunmazsa ertesi gece denenir). Maç günü gecesi maç başına oran ve eksik oyuncu.
+- Başlamadan 50 dk önce: maç + ilk 11 ve oran. İlk 11 yoksa başlama saatine kadar 5 dakikada bir.
+- Maç başlayınca bitene kadar 5 dakikada bir tek istek: dakika, skor, olaylar, istatistik, oyuncu puanları.
+
+Kayıt Redis'tedir (`football-gap:`); kullanıcı istekleri buradan karşılanır. Bu takım ya da lig için Bzzoiro'da karşılığı olmayan istekler (ör. puan durumu, kadro) günde en çok bir kez API-Football'a gider. Maç Bzzoiro'ya eklenirse ya da maçlar API-Football'a alınırsa istekler durur.
+
 **Bzzoiro'da eksik kalanlar:** ilk yarı oranı, iç saha / deplasman puan tablosu, oranın kaç şirketten hesaplandığı, ayrılan teknik direktörler. Oyuncunun ilk 11 sayısı dakikadan yaklaşık hesaplanır.
 
 ## API-Football istek kaydı

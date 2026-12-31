@@ -62,6 +62,11 @@ public static class DependencyInjection
         services.AddSingleton<BzzoiroClient>();
         services.AddSingleton<BzzoiroFootball>();
         services.AddTransient<FootballSourceHandler>();
+        // Bzzoiro'da olmayan seçili takım maçları (GapMatches): doğrudan API-Football'a gider, kaynak seçiminden geçmez.
+        services.AddSingleton<GapMatches>();
+        services.AddSingleton<GapMatchUpdater>();
+        services.AddHostedService<GapMatchWorker>();
+        services.AddHttpClient(GapMatchUpdater.HttpClientName).AddApiFootball().AddHttpMessageHandler<ApiFootballQuotaHandler>();
         services.AddTransient<BzzoiroRequestHandler>();
         // Kayıt en içte: tekrar denemeleri de kotadan yer ve ayrı satır olur.
         services.AddHttpClient(BzzoiroClient.HttpClientName).AddExternalApiResilience(TimeSpan.FromSeconds(10), maxRetries: 1).AddHttpMessageHandler<BzzoiroRequestHandler>();
@@ -78,7 +83,11 @@ public static class DependencyInjection
     /// </summary>
     /// <param name="builder">HttpClient kurucusu.</param>
     /// <returns>Aynı kurucu.</returns>
-    public static IHttpClientBuilder AddFootballSource(this IHttpClientBuilder builder) => builder
+    public static IHttpClientBuilder AddFootballSource(this IHttpClientBuilder builder) => builder.AddApiFootball()
+        .AddHttpMessageHandler<FootballSourceHandler>()
+        .AddHttpMessageHandler<ApiFootballQuotaHandler>();
+
+    private static IHttpClientBuilder AddApiFootball(this IHttpClientBuilder builder) => builder
         .ConfigureHttpClient((sp, c) =>
         {
             var o = sp.GetRequiredService<IOptions<OddsProviderOptions>>().Value;
@@ -86,9 +95,7 @@ public static class DependencyInjection
             c.DefaultRequestHeaders.Add("x-apisports-key", o.ApiKey);
         })
         // Tekrar günlük kotadan yer; bu yüzden tek tekrar. Kota handler'ı en içte: yalnızca API-Football'a giden denemeler kayda girer.
-        .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1)
-        .AddHttpMessageHandler<FootballSourceHandler>()
-        .AddHttpMessageHandler<ApiFootballQuotaHandler>();
+        .AddExternalApiResilience(TimeSpan.FromSeconds(30), maxRetries: 1);
 
     // AI istemcilerine bilerek dayanıklılık hattı (retry) eklenmez: hata zaten mail ile bildirilir, genel bir kesintide tekrar denemeler yalnızca maliyeti ve kota kullanımını artırır. Tek deneme, 90 sn zaman aşımı.
     // AI sağlayıcısı Ai:Provider ile seçilir; iki sağlayıcının anahtarı user-secrets'ta aynı anda durabilir.

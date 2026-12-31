@@ -53,6 +53,11 @@ public static class CacheKeys
     // Bzzoiro'nun seyrek değişen cevapları (ligler, sezonlar, hakem, stat, bitmiş maç); anahtar istek yolu.
     public static string Bzzoiro(string path) => $"bzzoiro:v1:{path}";
 
+    // Bzzoiro'da olmayıp API-Football'dan eklenen maçlar (GapMatches).
+    public static string GapDay(DateOnly date) => $"football-gap:v1:{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+    public static string GapFallback(string path) => $"football-gap:v1:path:{path}";
+    public const string GapLock = "football-gap:lock";
+
     /*
      * Veri kaynağı değişince silinen kayıtlar (v1 ve v2, sürümden bağımsız): iki kaynağın oyuncu numaraları farklıdır, eski kadro yeni maçla eşleşmez.
      * Bitmiş maçın xG, kart ve sezon istatistikleri kalır: maç numarası iki kaynakta aynıdır, yeniden istemek gereksiz kota harcar.
