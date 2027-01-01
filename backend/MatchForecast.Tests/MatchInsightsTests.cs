@@ -188,6 +188,27 @@ public class MatchInsightsTests
         Assert.Null(await SetPieces.OfAsync(Side("Ev", 1, 2), Kickoff, Load));
     }
 
+    // Kaynak atılan penaltıyı vermiyorsa (Bzzoiro) aramadaki sayı kullanılır; o da yoksa kaçan tek başına yazılmaz.
+    [Fact]
+    public async Task SetPieces_UseResearchedPenalties_WhenTheSourceHasNone()
+    {
+        Task<MatchXg?> None(int id) => Task.FromResult<MatchXg?>(null);
+        Task<MatchXg?> Load(int id) => Task.FromResult<MatchXg?>(new MatchXg(1, null, 7, null, 6, 4));
+        var unknown = Side("Ev", 1, 2, Player(10, 8) with { PenaltiesScored = null, PenaltiesMissed = 1 }) with { Recent = [Recent(3, 203, 31), Recent(9, 203, 32), Recent(15, 203, 33)] };
+        var researched = new TeamPenalties("Ev", 4, null, "Oyuncu 10", 3);
+
+        Assert.Equal(new SetPieceStrength("Ev", null, null, 0, 4, null), await SetPieces.OfAsync(unknown, Kickoff, None, researched: researched));
+        Assert.Null(await SetPieces.OfAsync(unknown, Kickoff, None));
+
+        var corners = await SetPieces.OfAsync(unknown, Kickoff, Load);
+
+        Assert.Equal((3, null, null), (corners!.Matches, corners.PenaltyGoals, corners.PenaltiesMissed));
+
+        var known = unknown with { Players = [Player(10, 8, penalties: 2)] };
+
+        Assert.Equal(2, (await SetPieces.OfAsync(known, Kickoff, None, researched: researched))!.PenaltyGoals);
+    }
+
     [Fact]
     public void ForecastRanges_WidenWhenDataIsMissing()
     {

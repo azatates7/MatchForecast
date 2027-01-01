@@ -110,6 +110,42 @@ public class GeminiAbsenceResearcherTests
     }
 
     /// <summary>
+    /// Penaltı yalnızca oyuncu istatistiğinde olmayan takım için, aynı istekte sorulur.
+    /// </summary>
+    [Fact]
+    public async Task Penalties_AreAskedOnlyForTeamsWithoutThem()
+    {
+        PlayerSeasonStats Player(int? scored) => new(1, "Oyuncu", 10, 10, 900, 5, 1, null, PenaltiesScored: scored);
+        _squads.Setup(s => s.GetPlayerSeasonStatsAsync(1, 2026, It.IsAny<CancellationToken>())).ReturnsAsync([Player(null)]);
+        _squads.Setup(s => s.GetPlayerSeasonStatsAsync(2, 2026, It.IsAny<CancellationToken>())).ReturnsAsync([Player(0)]);
+        var match = Match(TodayNoon.AddHours(8)) with { HomeTeamId = 1, AwayTeamId = 2, Season = 2026 };
+        var answer = JsonSerializer.Serialize(new { players = Array.Empty<object>(), penalties = new[] { new { team = match.HomeTeam, scored = 4, missed = 1, taker = "Mauro Icardi", takerGoals = 3 } } });
+        var (researcher, bodies) = Create(() => Json(HttpStatusCode.OK,
+            JsonSerializer.Serialize(new { candidates = new[] { new { content = new { parts = new[] { new { text = answer } } } } } })));
+
+        var report = await researcher.GetAsync(match, CancellationToken.None);
+        await researcher.GetAsync(match with { Id = 5, HomeTeamId = 2 }, CancellationToken.None);
+
+        Assert.Equal([new TeamPenalties(match.HomeTeam, 4, 1, "Mauro Icardi", 3)], report.Penalties);
+        Assert.Equal(2, bodies.Count);
+        Assert.Contains("takerGoals", bodies[0]);
+        Assert.DoesNotContain("takerGoals", bodies[1]);
+    }
+
+    [Fact]
+    public void Penalties_InconsistentRowsAreDropped()
+    {
+        using var doc = JsonDocument.Parse("""
+            [ { "team": "Ev", "scored": 2, "missed": null, "taker": "A. Oyuncu", "takerGoals": 5 }, { "team": "Ev", "scored": 9 },
+              { "team": "Başka", "scored": 3 }, { "team": "Dep", "scored": null, "missed": 1 }, { "team": "Dep", "scored": 400 }, "x" ]
+            """);
+
+        Assert.Equal([new TeamPenalties("Ev", 2, null, "A. Oyuncu", null)], PenaltyResearch.Parse(doc.RootElement, t => t is "Ev" or "Dep" ? t : null));
+        Assert.Empty(PenaltyResearch.Parse(null, t => t));
+        Assert.Equal("", PenaltyResearch.Prompt([]));
+    }
+
+    /// <summary>
     /// Bu maçın API listesi yoksa son lig maçının sakatları şüpheli yazılır; cezalılar ve sonradan kadroya girenler alınmaz.
     /// </summary>
     [Fact]

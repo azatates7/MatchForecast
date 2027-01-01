@@ -221,6 +221,11 @@ public class SeasonRatingsTests
             "Seyahat: Dep yaklaşık 1250 km yol geliyor.", "Penaltıcı: Ev Penaltıcı (4 penaltı golü, bu maçta eksik)."
         ], notes);
         Assert.Empty(MatchNotes.Build(Match(), away, away, [], 120));
+
+        // Kaynakta penaltı yoksa aramadaki penaltıcı; eksik listesiyle adından eşlenir.
+        var researched = away with { Name = "Ev", Penalties = new TeamPenalties("Ev", 5, 1, "Mauro Icardi", 4) };
+        Assert.Equal(["Penaltıcı: Ev Mauro Icardi (4 penaltı golü, bu maçta eksik)."],
+            MatchNotes.Build(Match(), researched, away, [new TeamAbsence("Ev", "M. Icardi", TeamAbsence.Injured, LocalizedText.Empty)], null));
         Assert.Contains("- Seyahat: Dep", ForecastPrompt.BuildUser(Match(), notes: notes));
     }
 

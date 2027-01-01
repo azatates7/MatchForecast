@@ -39,8 +39,8 @@ public static class CacheKeys
     // v4: ilk 11 kadrodan (v3), açılmış adlar (v3), oyundan çıkma / girme dakikası ve atılma
     public static string PlayerRatings(int fixtureId) => $"player-ratings:v4:{fixtureId}";
     public static string PlayerNames(int teamId, int season) => $"player-names:v1:{teamId}:{season}";
-    // v3: penaltı golleri (PenaltiesScored).
-    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v4:{teamId}:{season}";
+    // v5: penaltı golleri bilinmiyorsa null (PenaltiesScored).
+    public static string PlayerSeasonStats(int teamId, int season) => $"player-season:v5:{teamId}:{season}";
     // v2: satırlara iç saha / deplasman bölümü (Home / Away) eklendi.
     public static string Standings(int leagueId, int season) => $"standings:v2:{leagueId}:{season}";
     // Ligin bu sezon bitmiş maçları (hakem istatistiği) ve bitmiş maçın kart / penaltı sayıları.

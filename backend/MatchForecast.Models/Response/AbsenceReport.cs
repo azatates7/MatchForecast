@@ -16,6 +16,7 @@ namespace MatchForecast.Models.Response;
  * GlobalInterest: maçın dünya genelindeki ilgisi 0-100 (derbi, final, zirve yarışı, kulüplerin küresel taraftar kitlesi); aynı aramada modelin verdiği puan, okunamazsa null. Ana sayfadaki "Günün öne çıkan maçları" sırası için kullanılır.
  * ClosedDoors: maç seyircisiz oynanacaksa true (aynı aramada, yalnızca açıkça duyurulduysa); aksi halde null. Ev sahibi avantajı azaltılır (VenueEffect).
  * AiScores: basının yayımladığı yapay zeka skorları (aynı aramada, haber sayfasında doğrulanmış, kaynağıyla); yoksa null. Ekranda MatchInsights.AiScores üzerinden gösterilir.
+ * Penalties: takımların bu sezonki penaltıları (aynı aramada); yalnızca oyuncu istatistiğinde yoksa sorulur, bulunamazsa null.
  */
 public sealed record AbsenceReport(
     string State,
@@ -28,7 +29,8 @@ public sealed record AbsenceReport(
     string? Broadcast = null,
     int? GlobalInterest = null,
     bool? ClosedDoors = null,
-    IReadOnlyList<AiScore>? AiScores = null)
+    IReadOnlyList<AiScore>? AiScores = null,
+    IReadOnlyList<TeamPenalties>? Penalties = null)
 {
     public const string Pending = "Pending";
     public const string Preliminary = "Preliminary";
@@ -42,6 +44,16 @@ public sealed record AbsenceReport(
     public bool IsResearched => State is Ready or Preliminary;
     public static AbsenceReport UnavailableReport() => new(Unavailable, [], [], null);
 }
+
+/// <summary>
+/// Takımın bu sezonki penaltıları (web araması); seri penaltı atışları sayılmaz.
+/// </summary>
+/// <param name="Team">Fikstürdeki takım adı.</param>
+/// <param name="Scored">Attığı penaltı.</param>
+/// <param name="Missed">Kaçırdığı penaltı; bilinmiyorsa null.</param>
+/// <param name="Taker">Birinci penaltıcısı; bilinmiyorsa null.</param>
+/// <param name="TakerGoals">Penaltıcının attığı penaltı; bilinmiyorsa null.</param>
+public sealed record TeamPenalties(string Team, int Scored, int? Missed, string? Taker, int? TakerGoals);
 
 /// <summary>
 /// Bir takımın maçta oynayamayacak ya da durumu şüpheli oyuncusu.

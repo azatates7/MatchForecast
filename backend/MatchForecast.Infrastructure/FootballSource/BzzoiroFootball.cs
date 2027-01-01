@@ -17,7 +17,7 @@ public delegate Task<JsonObject?> ApiFootballReader(string path, CancellationTok
  * API-Football biçimindeki isteği Bzzoiro'dan karşılar: aynı uç nokta ve parametreler, aynı JSON biçimi. Ayrıştırma, önbellek ve hesaplar bu yüzden iki kaynakta da aynı kodla çalışır (v2 dahil).
  * Alan biçimleri Bzzoiro'nun OpenAPI şemasından alındı (https://sports.bzzoiro.com/api/schema/).
  * Karşılığı olmayan ya da eşleşmeyen istekte null döner; FootballSourceHandler o isteği API-Football'a gönderir.
- * Bzzoiro'nun vermediği bilgiler boş kalır: ilk yarı oranı, iç saha / deplasman puan tablosu, atılan penaltı sayısı (oyuncu sezonu).
+ * Bzzoiro'nun vermediği bilgiler boş kalır: ilk yarı oranı, iç saha / deplasman puan tablosu, atılan penaltı sayısı (oyuncu sezonu; eksik oyuncu aramasında sorulur, PenaltyResearch).
  */
 public sealed class BzzoiroFootball(BzzoiroClient api, FootballLinks links, TimeProvider clock, ILogger<BzzoiroFootball> logger)
 {

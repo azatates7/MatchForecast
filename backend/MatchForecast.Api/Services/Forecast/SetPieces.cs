@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Absences;
 using MatchForecast.Models.Response;
 
 namespace MatchForecast.Api.Services.Forecast;
@@ -19,8 +20,10 @@ public static class SetPieces
     /// <param name="before">Bu andan önce oynanmış maçlar sayılır.</param>
     /// <param name="load">Maç numarasından iki takımın istatistiğini getirir (alınamazsa null).</param>
     /// <param name="goals">Lig gollerinin türü; bilinmiyorsa null.</param>
-    /// <returns>Satır; ne korner ne oyuncu verisi varsa null.</returns>
-    public static async Task<SetPieceStrength?> OfAsync(InsightSide side, DateTimeOffset before, Func<int, Task<MatchXg?>> load, GoalTypes? goals = null)
+    /// <param name="researched">Aramada bulunan penaltılar; oyuncu istatistiğinde yoksa kullanılır.</param>
+    /// <returns>Satır; korner, penaltı ve gol türü bilinmiyorsa null.</returns>
+    public static async Task<SetPieceStrength?> OfAsync(InsightSide side, DateTimeOffset before, Func<int, Task<MatchXg?>> load, GoalTypes? goals = null,
+        TeamPenalties? researched = null)
     {
         int own = 0, other = 0, count = 0;
         foreach (var m in side.Recent.Where(r => r.FixtureId > 0 && r.Kickoff < before).OrderByDescending(r => r.Kickoff).Take(RecentXg.Window))
@@ -33,10 +36,12 @@ public static class SetPieces
             count++;
         }
 
-        var penalties = side.Players.Sum(p => p.PenaltiesScored);
-        var missed = side.Players.Sum(p => p.PenaltiesMissed);
+        // Atılan bilinmiyorsa kaçan tek başına yazılmaz: takım hiç penaltı atmamış gibi görünür.
+        var known = PenaltyResearch.IsKnown(side.Players);
+        var penalties = known ? side.Players.Sum(p => p.PenaltiesScored ?? 0) : researched?.Scored;
+        var missed = known ? side.Players.Sum(p => p.PenaltiesMissed) : researched?.Missed;
         if (count < MinMatches)
-            return side.Players.Count == 0 ? null : new SetPieceStrength(side.Team, null, null, 0, penalties, null, missed, goals);
+            return penalties is null && goals is null ? null : new SetPieceStrength(side.Team, null, null, 0, penalties, null, missed, goals);
 
         var average = Math.Round(own / (double)count, 1);
 

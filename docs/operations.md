@@ -203,7 +203,8 @@ Kanal, maç başına yapılan tek araştırmadan gelir. Yeniden araştırma kana
   Ligue 1, Ligue 2. Adresin sonundaki numara haftalık artmaz; aynı sayfa güncellenir. Adres değişirse yalnızca bu ayar değiştirilir.
 
 Sayfalar en sık 3 saatte bir okunur, bugünün ve yarının maçlarıyla eşleştirilir; okunamazsa son bilinen kanallar, o da yoksa araştırmanın bulduğu
-kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: yayıncının sayfası, araştırma. Elle düzeltme yoktur.
+kanal gösterilir. Boş bırakılan adres okunmaz. Öncelik: yayıncının sayfası, araştırma, ligin varsayılan kanalı. Elle düzeltme yoktur.
+Varsayılan yalnızca İngiltere Championship'te vardır: kanal bilinmiyorsa ya da yalnızca "Sky Sports" bulunduysa "S Sport Plus, Sky Sports" (`BroadcastPages.WithDefault`). Tahmine kaydedilmez.
 
 ## Teknik direktörler (Türkiye ligleri)
 
@@ -351,6 +352,7 @@ Geceyi beklemeden denemek için: Yönetim => Veri kaynağı => **Şimdi kontrol 
 Kayıt Redis'tedir (`football-gap:`); kullanıcı istekleri buradan karşılanır. Bu takım ya da lig için Bzzoiro'da karşılığı olmayan istekler (ör. puan durumu, kadro) günde en çok bir kez API-Football'a gider. Maç Bzzoiro'ya eklenirse ya da maçlar API-Football'a alınırsa istekler durur.
 
 **Bzzoiro'da eksik kalanlar:** ilk yarı oranı, iç saha / deplasman puan tablosu, oranın kaç şirketten hesaplandığı, ayrılan teknik direktörler. Oyuncunun ilk 11 sayısı dakikadan yaklaşık hesaplanır.
+Atılan penaltılar ve penaltıcı da gelmez: eksik oyuncu aramasıyla aynı istekte Google'dan sorulur (`PenaltyResearch`). Bulunamazsa penaltı satırı gösterilmez.
 
 ## API-Football istek kaydı
 

@@ -65,6 +65,15 @@ class FeaturedOutcomesTest {
         assertThat(top).hasSize(FeaturedOutcomes.MAX_FEATURED).startsWith(3, 65, 1, 2, 4);
     }
 
+    /** Championship'te kanal yoksa ya da yalnızca Sky Sports ise Türkiye yayıncısı da yazılır; bulunan başka kanal ve öteki ligler değişmez. */
+    @Test
+    void championshipHasADefaultChannel() {
+        assertThat(FeaturedOutcomes.fromStored(1, forecast("England", "Championship", 20, null, "")).orElseThrow().broadcast()).isEqualTo("S Sport Plus, Sky Sports");
+        assertThat(FeaturedOutcomes.fromStored(1, forecast("England", "Championship", 20, "Sky Sports", "")).orElseThrow().broadcast()).isEqualTo("S Sport Plus, Sky Sports");
+        assertThat(FeaturedOutcomes.fromStored(1, forecast("England", "Championship", 20, "S Sport", "")).orElseThrow().broadcast()).isEqualTo("S Sport");
+        assertThat(FeaturedOutcomes.fromStored(1, forecast("Scotland", "Championship", 20, null, "")).orElseThrow().broadcast()).isNull();
+    }
+
     @Test
     void missingSummaryIsBuiltFromStoredForecastAndCached() {
         when(redis.opsForValue()).thenReturn(values);

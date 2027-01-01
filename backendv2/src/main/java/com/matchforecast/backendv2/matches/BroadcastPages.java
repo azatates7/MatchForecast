@@ -137,6 +137,20 @@ public class BroadcastPages {
     }
 
     /**
+     * Kanalı bilinmeyen ya da yalnızca Sky Sports (İngiltere) olarak bulunan İngiltere Championship maçında Türkiye'deki yayıncı da yazılır: "S Sport Plus, Sky Sports".
+     * Yalnızca gösterilirken eklenir, tahmine kaydedilmez; kanal sonradan bulunursa onun yerini alır.
+     *
+     * @param match Maç
+     * @param channel Yayıncının sayfasında ya da araştırmada bulunan kanal; yoksa null
+     * @return Gösterilecek kanal; bilinmiyorsa ve ligin varsayılanı yoksa null
+     */
+    public static String withDefault(MatchSummary match, String channel) {
+        boolean championship = match != null && "England".equalsIgnoreCase(match.country()) && "Championship".equalsIgnoreCase(match.league());
+
+        return championship && (channel == null || channel.isBlank() || "Sky Sports".equalsIgnoreCase(channel.trim())) ? "S Sport Plus, Sky Sports" : channel;
+    }
+
+    /**
      * @return Fikstür numarasına göre kanallar (süresi geldiyse önce sayfalar okunur); bilinmiyorsa boş
      */
     public Map<Integer, String> broadcasts() {

@@ -102,12 +102,14 @@ describe('insights', () => {
       setPieces: [
         { team: 'Galatasaray', cornersFor: 6.8, cornersAgainst: 3.6, matches: 5, penaltyGoals: 4, level: 'High', penaltiesMissed: 1, goalTypes: { matches: 17, foot: 22, header: 6, penalty: 4 } },
         { team: 'Göztepe', cornersFor: null, cornersAgainst: null, matches: 0, penaltyGoals: 0, level: null, penaltiesMissed: 0, goalTypes: null },
+        { team: 'Samsunspor', cornersFor: null, cornersAgainst: null, matches: 0, penaltyGoals: null, level: null, penaltiesMissed: null, goalTypes: null },
       ],
     }), t, 'tr-TR');
 
     expect(facts[0].rows[0].detail).toBe('Muhtemel 11\'de 2 as oyuncu yok, kupada erken tur');
     expect(facts[1].rows[0].detail).toContain('bu sezon 5 penaltı kullandı, 4 gol · ligde 17 maçta 32 gol attı: 6 kafayla, 22 ayakla, 4 penaltıdan');
     expect(facts[1].rows[1].detail).toBe('Korner verisi yok · bu sezon penaltı kullanmadı');
+    expect(facts[1].rows[2].detail).toBe('Korner verisi yok');
   });
 
   it('belirsizlik aralığı nedenleriyle', () => {

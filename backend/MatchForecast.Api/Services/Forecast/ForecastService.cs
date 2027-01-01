@@ -740,10 +740,11 @@ public sealed class ForecastService(
             Task<GoalTypes?> Goals(InsightSide side) => goalTypePages is null
                 ? Task.FromResult<GoalTypes?>(null)
                 : goalTypePages.FindAsync(side.Team, RecentForm.LastLeagueMatch(side.Recent, match.Kickoff)?.LeagueId, cancellationToken);
+            TeamPenalties? Penalties(string team) => absences.Penalties?.FirstOrDefault(p => p.Team == team);
             var setPieces = new[]
             {
-                await SetPieces.OfAsync(home, match.Kickoff, Stats, await Goals(home)),
-                await SetPieces.OfAsync(away, match.Kickoff, Stats, await Goals(away))
+                await SetPieces.OfAsync(home, match.Kickoff, Stats, await Goals(home), Penalties(home.Team)),
+                await SetPieces.OfAsync(away, match.Kickoff, Stats, await Goals(away), Penalties(away.Team))
             };
             var own = aiOptions.Value.CurrentModel().Provider;
             // Skor asıl tahminin cevabından; Groq ve Ollama kartta gösterilmez.
@@ -885,8 +886,8 @@ public sealed class ForecastService(
             AttackFactor(match.AwayTeam, absences, lineups, await awayPlayersTask, opt) * ConcedeFactor(match.HomeTeam, absences, lineups, await homePlayersTask, opt));
         var maxDeviation = baseline?.Source == GoalBaselineSource.Cup ? opt.GoalBaselineCupMaxDeviation : opt.GoalBaselineMaxDeviation;
         var notes = MatchNotes.Build(match,
-            new MatchNotes.Side(match.HomeTeam, await homeRecentTask, await homePlayersTask, await homeCoachTask),
-            new MatchNotes.Side(match.AwayTeam, await awayRecentTask, await awayPlayersTask, await awayCoachTask),
+            new MatchNotes.Side(match.HomeTeam, await homeRecentTask, await homePlayersTask, await homeCoachTask, absences.Penalties?.FirstOrDefault(p => p.Team == match.HomeTeam)),
+            new MatchNotes.Side(match.AwayTeam, await awayRecentTask, await awayPlayersTask, await awayCoachTask, absences.Penalties?.FirstOrDefault(p => p.Team == match.AwayTeam)),
             absences.Players, await tripTask, setting);
         var raw = (await CallAiAsync(fixtureId,
             ForecastPrompt.BuildUser(match, absences, lineups, conditions, await refereeTask, baseline, maxDeviation, opt.StatsMaxDeviation, notes),
@@ -1007,7 +1008,8 @@ public sealed class ForecastService(
             {
                 Absences = result.Absences with
                 {
-                    Broadcast = channel is not null ? GeminiAbsenceResearcher.BroadcasterName(channel) : GeminiAbsenceResearcher.Precise(result.Absences.Broadcast)
+                    Broadcast = BroadcastPages.WithDefault(result.Match,
+                        channel is not null ? GeminiAbsenceResearcher.BroadcasterName(channel) : GeminiAbsenceResearcher.Precise(result.Absences.Broadcast))
                 }
             };
 

@@ -1062,7 +1062,8 @@ public sealed class ApiFootballOddsProvider(
                 || !item.TryGetProperty("statistics", out var statistics) || statistics.ValueKind != JsonValueKind.Array)
                 continue;
 
-            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0, penalties = 0, missedPenalties = 0;
+            int apps = 0, starts = 0, minutes = 0, goals = 0, assists = 0, tackles = 0, interceptions = 0, dribbles = 0, missedPenalties = 0;
+            int? penalties = null;
             double ratingSum = 0;
             var rated = 0;
             foreach (var s in statistics.EnumerateArray())
@@ -1104,7 +1105,7 @@ public sealed class ApiFootballOddsProvider(
 
                 if (s.TryGetProperty("penalty", out var pn) && pn.ValueKind == JsonValueKind.Object)
                 {
-                    penalties += OptionalInt(pn, "scored") ?? 0;
+                    penalties = OptionalInt(pn, "scored") is { } scored ? (penalties ?? 0) + scored : penalties;
                     missedPenalties += OptionalInt(pn, "missed") ?? 0;
                 }
             }

@@ -122,7 +122,7 @@ public class FeaturedOutcomes {
     }
 
     /**
-     * Kayıtlı tahminden kart: olasılıklar, araştırmanın bulduğu kanal ve büyüklük puanı.
+     * Kayıtlı tahminden kart: olasılıklar, araştırmanın bulduğu (yoksa ligin varsayılan) kanalı ve büyüklük puanı.
      *
      * @param fixtureId Maç numarası
      * @param forecast Kayıtlı tahmin
@@ -136,10 +136,11 @@ public class FeaturedOutcomes {
 
         MatchSummary match = forecast.match();
         AbsenceReport absences = forecast.absences();
+        String broadcast = BroadcastPages.withDefault(match, absences == null ? null : absences.broadcast());
         int importance = FeaturedImportance.score(match == null ? null : match.country(), match == null ? null : match.league(),
             absences == null ? null : absences.globalInterest());
 
-        return Optional.of(new FeaturedOutcome(fixtureId, outcomes.home(), outcomes.draw(), outcomes.away(), absences == null ? null : absences.broadcast(),
+        return Optional.of(new FeaturedOutcome(fixtureId, outcomes.home(), outcomes.draw(), outcomes.away(), broadcast,
             importance, false, withLineups(forecast), topPick(forecast), likelyScore(outcomes)));
     }
 

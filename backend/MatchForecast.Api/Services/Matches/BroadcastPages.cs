@@ -17,7 +17,7 @@ namespace MatchForecast.Api.Services.Matches;
 /// <remarks>
 /// - Sayfalar en sık RefreshInterval'de bir okunur ve bugünün ve yarının maçlarıyla (lig, gün, takım adı) eşleştirilir; ek API-Football isteği gerekmez (günün listesi önbellektedir).
 /// - Sonuç fikstür numarası => kanal olarak saklanır. Biten maç sayfadan düştüğü için eski kayıtlar korunur, yenileri üzerine yazılır.
-/// - Öncelik: panelden elle girilen kanal, bu sayfalar, araştırmanın (Gemini) bulduğu kanal.
+/// - Öncelik: bu sayfalar, araştırmanın (Gemini) bulduğu kanal, ligin varsayılan kanalı (WithDefault).
 /// - Fail-open: okunamayan sayfa ötekini etkilemez; son bilinen kanallar kullanılır, RetryInterval sonra yeniden denenir.
 /// - Adresler Broadcasts:CupPageUrl ve Broadcasts:LeaguePageUrl; boş olan okunmaz. Kayıt V2 ile ortaktır (BroadcastPages.java).
 /// </remarks>
@@ -61,6 +61,19 @@ public sealed partial class BroadcastPages(
         new("ligue 1", "France", "ligue 1"),
         new("ligue 2", "France", "ligue 2")
     ];
+
+    /// <summary>
+    /// Kanalı bilinmeyen ya da yalnızca Sky Sports (İngiltere) olarak bulunan İngiltere Championship maçında Türkiye'deki yayıncı da yazılır: "S Sport Plus, Sky Sports".
+    /// Yalnızca gösterilirken eklenir, tahmine kaydedilmez; kanal sonradan bulunursa onun yerini alır.
+    /// </summary>
+    /// <param name="match">Maç.</param>
+    /// <param name="channel">Yayıncının sayfasında ya da araştırmada bulunan kanal; yoksa null.</param>
+    /// <returns>Gösterilecek kanal; bilinmiyorsa ve ligin varsayılanı yoksa null.</returns>
+    public static string? WithDefault(MatchSummary match, string? channel) =>
+        string.Equals(match.Country, "England", StringComparison.OrdinalIgnoreCase) && string.Equals(match.League, "Championship", StringComparison.OrdinalIgnoreCase)
+        && (string.IsNullOrWhiteSpace(channel) || string.Equals(channel.Trim(), "Sky Sports", StringComparison.OrdinalIgnoreCase))
+            ? "S Sport Plus, Sky Sports"
+            : channel;
 
     private static readonly HashSet<string> OtherSports = ["basketbol", "voleybol", "hentbol", "kadin", "kadinlar"];
 

@@ -43,6 +43,15 @@ public class BroadcastPagesTests
         Assert.Empty(BroadcastPages.ParseLeagues("<html>bakım</html>"));
     }
 
+    [Theory]
+    [InlineData("England", "Championship", null, "S Sport Plus, Sky Sports")]
+    [InlineData("England", "Championship", "sky sports", "S Sport Plus, Sky Sports")]
+    [InlineData("England", "Championship", "beIN SPORTS 3", "beIN SPORTS 3")]
+    [InlineData("England", "Premier League", null, null)]
+    [InlineData("Scotland", "Championship", "Sky Sports", "Sky Sports")]
+    public void WithDefault_OnlyForTheEnglishChampionship(string country, string league, string? channel, string? expected) =>
+        Assert.Equal(expected, BroadcastPages.WithDefault(new MatchSummary(1, DateTimeOffset.Now, league, country, "Ev", "Dep", "NS"), channel));
+
     [Fact]
     public void Match_UsesDayAndTeamNames_AndOnlyTheCup()
     {

@@ -128,7 +128,7 @@ public class ForecastLiveDetails {
         result = withForm(result, match);
 
         // Hakem tahminden sonra atandıysa ya da değiştiyse TFF'nin sayfasındaki geçerlidir.
-        AbsenceReport report = RefereePages.withOfficials(withBroadcast(result.absences(), match.id()), refereePages.find(match));
+        AbsenceReport report = RefereePages.withOfficials(withBroadcast(result.absences(), match), refereePages.find(match));
 
         return withRatings(result.withAbsences(withRefereePhoto(report)), match);
     }
@@ -225,11 +225,13 @@ public class ForecastLiveDetails {
         return forms.isEmpty() ? reconciled : reconciled.withAbsences(report.withForm(forms));
     }
 
-    private AbsenceReport withBroadcast(AbsenceReport report, int fixtureId) {
+    private AbsenceReport withBroadcast(AbsenceReport report, MatchSummary match) {
         // Yayıncının kendi sayfası (Türkiye Kupası, beIN SPORTS ligleri) araştırmadan önce gelir.
-        String channel = broadcastPages.broadcasts().get(fixtureId);
+        String channel = broadcastPages.broadcasts().get(match.id());
 
-        return report.withBroadcast(channel != null ? Broadcasters.name(channel) : report.broadcast() == null ? null : Broadcasters.precise(report.broadcast()));
+        String known = channel != null ? Broadcasters.name(channel) : Broadcasters.precise(report.broadcast());
+
+        return report.withBroadcast(BroadcastPages.withDefault(match, known));
     }
 
     private AbsenceReport withRefereePhoto(AbsenceReport report) {

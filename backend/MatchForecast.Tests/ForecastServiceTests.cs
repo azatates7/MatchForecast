@@ -253,6 +253,28 @@ public class ForecastServiceTests
         Assert.Equal(100, result.Outcomes.QualifyHome + result.Outcomes.QualifyAway);
     }
 
+    // Championship'te kanal bulunamazsa okunurken S Sport Plus ve Sky Sports yazılır; tahmine kaydedilmez.
+    [Theory]
+    [InlineData(null, "S Sport Plus, Sky Sports")]
+    [InlineData("Sky Sports", "S Sport Plus, Sky Sports")]
+    [InlineData("S Sport", "S Sport")]
+    public async Task WithLiveDetailsAsync_AddsDefaultChannelForChampionship(string? found, string expected)
+    {
+        _mockOdds.Setup(o => o.GetMatchAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MatchSummary(1, DateTimeOffset.Now.AddHours(3), "Championship", "England", "Leeds", "Hull City", "NS"));
+        SetupAi(ValidAiJson);
+        _mockAbsences.Setup(a => a.GetAsync(It.IsAny<MatchSummary>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AbsenceReport(AbsenceReport.Ready, [], [], DateTimeOffset.Now, Broadcast: found));
+        var service = CreateService();
+
+        var stored = await service.GetForecastAsync(1, false, CancellationToken.None);
+        var shown = await service.WithLiveDetailsAsync(stored, false, CancellationToken.None);
+
+        Assert.Equal(found, stored.Absences?.Broadcast);
+        Assert.Equal(expected, shown.Absences?.Broadcast);
+        Assert.Equal(expected, FeaturedImportance.Outcome(1, stored).Broadcast);
+    }
+
     // Yeniden araştırmada kanal bulunamazsa önceki tahmindeki kanal korunur; bulunursa yenisi yazılır.
     [Theory]
     [InlineData(null, "TRT Spor")]

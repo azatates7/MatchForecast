@@ -100,11 +100,11 @@ public sealed record TeamStakes(string Team, string Kind, string Level, int Rank
 /// <param name="CornersFor">Son maçlarında maç başına kullandığı korner; bilinmiyorsa null.</param>
 /// <param name="CornersAgainst">Son maçlarında maç başına rakibine verdiği korner; bilinmiyorsa null.</param>
 /// <param name="Matches">Korner ortalamasının dayandığı maç sayısı.</param>
-/// <param name="PenaltyGoals">Bu sezon penaltıdan attığı gol.</param>
+/// <param name="PenaltyGoals">Bu sezon penaltıdan attığı gol; bilinmiyorsa null.</param>
 /// <param name="Level">InsightLevels, korner ortalamasına göre; korner bilinmiyorsa null.</param>
-/// <param name="PenaltiesMissed">Bu sezon kaçırdığı penaltı; eski kayıtta null.</param>
+/// <param name="PenaltiesMissed">Bu sezon kaçırdığı penaltı; bilinmiyorsa ve eski kayıtta null.</param>
 /// <param name="GoalTypes">Lig gollerinin türü; yalnızca Süper Lig ve 1. Lig takımlarında, bilinmiyorsa null.</param>
-public sealed record SetPieceStrength(string Team, double? CornersFor, double? CornersAgainst, int Matches, int PenaltyGoals, string? Level,
+public sealed record SetPieceStrength(string Team, double? CornersFor, double? CornersAgainst, int Matches, int? PenaltyGoals, string? Level,
     int? PenaltiesMissed = null, GoalTypes? GoalTypes = null);
 
 /// <summary>

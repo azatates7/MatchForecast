@@ -50,6 +50,7 @@ public interface IAbsenceResearcher
  * - Muhtemel 11: aynı aramada basının muhtemel 11'leri istenir (ek arama yok). Tam 11 farklı oyuncu yoksa o takım atılır; oyuncular kadroyla (SquadMatcher) eşlenip numara/mevki/fotoğraf eklenir. Resmi 11 ayrıca API-Football'dan gelir.
  *   Takımdan ayrılan oyuncu eski muhtemel 11'lerde ve API kadrosunda (haftalık önbellek, API gecikmesi) kalabildiği için prompt, oyuncunun hâlâ takımda olduğunun doğrulanmasını ister; kadrodaki eşleşme bunu kanıtlamaz.
  * - Yapay zeka skorları: Süper Lig, Türkiye Kupası ve Türk takımının Avrupa maçında aynı aramada basının yayımladığı ChatGPT, Gemini, Claude ve Grok skorları da istenir (Absences:PublishedScores). Haber sayfasında bulunamayan skor atılır (PublishedScores).
+ * - Penaltılar: seçili kaynak atılan penaltıyı vermiyorsa (Bzzoiro) aynı aramada iki takımın sezonluk penaltıları ve penaltıcısı da istenir (PenaltyResearch).
  */
 /// <summary>
 /// Maçın eksik oyuncularını, hakemini, formunu ve muhtemel 11'lerini Gemini'nin Google aramasıyla tek istekte araştırır.
@@ -380,6 +381,7 @@ public sealed class GeminiAbsenceResearcher(
         var teamSquads = await LoadSquadsAsync(match, cancellationToken);
         var known = await KnownAsync(match, teamSquads, cancellationToken);
         var scoreNews = await HasScoreNewsAsync(match, cancellationToken);
+        var unknownPenalties = await UnknownPenaltiesAsync(match, cancellationToken);
         var user = $"""
             Maç: {match.HomeTeam} (ev) - {match.AwayTeam} (deplasman)
             Turnuva: {match.League} ({match.Country})
@@ -394,6 +396,7 @@ public sealed class GeminiAbsenceResearcher(
             {SquadPrompt(teamSquads)}
             {ApiFootballInjuries.Prompt(known.Merge([]))}
             {(scoreNews ? PublishedScores.Prompt(match) : "")}
+            {PenaltyResearch.Prompt(unknownPenalties)}
             """;
 
         var (candidate, text) = await GenerateWithSearchAsync(model, SystemPrompt, user, usage, cancellationToken);
@@ -407,11 +410,35 @@ public sealed class GeminiAbsenceResearcher(
         var aiScores = scoreNews && publishedScores is not null
             ? await publishedScores.VerifyAsync(match, PublishedScores.Claims(parsed.AiScores), SearchPages(candidate), cancellationToken)
             : [];
+        var penalties = unknownPenalties.Count > 0 ? PenaltyResearch.Parse(parsed.Penalties, t => ResolveTeam(t, match)) : [];
         var lineups = await WithRecentLineupsAsync(match, ParseLineupsSafe(parsed, match, teamSquads, players), players, cancellationToken);
 
         return new AbsenceReport(AbsenceReport.Ready, players, WithNews(sources, known.News), _clock.GetLocalNow(), ParseRefereeSafe(parsed, match),
             ParseFormSafe(parsed, match), lineups, Broadcaster(parsed.Broadcast), Interest(parsed.GlobalInterest), Closed(parsed.ClosedDoors),
-            aiScores.Count > 0 ? aiScores : null);
+            aiScores.Count > 0 ? aiScores : null, penalties.Count > 0 ? penalties : null);
+    }
+
+    // Oyuncu istatistiğinde penaltı golü olmayan takımlar. İstatistik önbelleklidir (tahmin de okur); alınamazsa penaltı sorulmaz.
+    private async Task<IReadOnlyList<string>> UnknownPenaltiesAsync(MatchSummary match, CancellationToken cancellationToken)
+    {
+        if (match.Season is not { } season)
+            return [];
+
+        var teams = new List<string>();
+        try
+        {
+            foreach (var (team, id) in new[] { (match.HomeTeam, match.HomeTeamId), (match.AwayTeam, match.AwayTeamId) })
+                if (id is { } teamId && !PenaltyResearch.IsKnown(await squads.GetPlayerSeasonStatsAsync(teamId, season, cancellationToken) ?? []))
+                    teams.Add(team);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Player stats for fixture {FixtureId} could not be loaded; penalties are not searched.", match.Id);
+
+            return [];
+        }
+
+        return teams;
     }
 
     // Yapay zeka skorlarının haberi çıkan maç mı; son maçlar önbelleklidir, alınamazsa skor aranmaz.
@@ -994,7 +1021,7 @@ public sealed class GeminiAbsenceResearcher(
     /// <param name="a">Birinci ad</param>
     /// <param name="b">İkinci ad</param>
     /// <returns>Aynı kişi görünüyorsa true</returns>
-    private static bool SamePerson(string a, string b)
+    internal static bool SamePerson(string a, string b)
     {
         static HashSet<string> Tokens(string s) => Normalize(s)
             .Split([' ', '.', '-', '\''], StringSplitOptions.RemoveEmptyEntries)
@@ -1176,12 +1203,12 @@ public sealed class GeminiAbsenceResearcher(
     }
 
     /// <summary>
-    /// Modelin JSON cevabı; Referee, Form, Lineups, Broadcast, GlobalInterest ve AiScores ham (JsonElement) okunur.
+    /// Modelin JSON cevabı; Referee, Form, Lineups, Broadcast, GlobalInterest, AiScores ve Penalties ham (JsonElement) okunur.
     /// Biri bozuk gelse de eksik oyuncu listesi ayrıştırılabilsin.
     /// </summary>
     private sealed record RawResponse(List<RawPlayer>? Players, List<RawSource>? Sources, JsonElement? Referee, JsonElement? Form = null,
         JsonElement? Lineups = null, JsonElement? Broadcast = null, JsonElement? GlobalInterest = null, JsonElement? ClosedDoors = null,
-        JsonElement? AiScores = null);
+        JsonElement? AiScores = null, JsonElement? Penalties = null);
 
     /// <summary>
     /// closedDoors: true ya da "true" metni; diğer her değer null (bilinmiyor / seyircili).

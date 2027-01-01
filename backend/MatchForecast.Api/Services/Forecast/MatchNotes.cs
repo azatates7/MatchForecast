@@ -1,4 +1,5 @@
 using System.Globalization;
+using MatchForecast.Api.Services.Absences;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Models.Response;
 
@@ -28,7 +29,9 @@ public static class MatchNotes
     /// <param name="Recent">Oynanmış son maçları.</param>
     /// <param name="Players">Oyuncularının sezon istatistiği.</param>
     /// <param name="Coach">Teknik direktör kaydı; yoksa null.</param>
-    public sealed record Side(string Name, IReadOnlyList<TeamRecentMatch> Recent, IReadOnlyList<PlayerSeasonStats> Players, TeamCoachRecord? Coach);
+    /// <param name="Penalties">Aramada bulunan penaltılar; oyuncu istatistiğinde yoksa kullanılır.</param>
+    public sealed record Side(string Name, IReadOnlyList<TeamRecentMatch> Recent, IReadOnlyList<PlayerSeasonStats> Players, TeamCoachRecord? Coach,
+        TeamPenalties? Penalties = null);
 
     /// <summary>
     /// Maçın ortamı.
@@ -110,13 +113,27 @@ public static class MatchNotes
 
     private static string? PenaltyTaker(Side side, IReadOnlyList<TeamAbsence> absences)
     {
+        if (!PenaltyResearch.IsKnown(side.Players))
+            return ResearchedTaker(side, absences);
+
         var taker = side.Players.OrderByDescending(p => p.PenaltiesScored).ThenByDescending(p => p.Minutes).FirstOrDefault();
-        if (taker is null || taker.PenaltiesScored < MinPenalties)
+        if (taker is null || taker.PenaltiesScored is null or < MinPenalties)
             return null;
 
         var missing = absences.Any(a => a.Team == side.Name && a.Status != TeamAbsence.Doubtful
             && (a.PlayerId == taker.PlayerId || string.Equals(a.Player, taker.Name, StringComparison.OrdinalIgnoreCase)));
 
         return $"{side.Name} {taker.Name} ({taker.PenaltiesScored} penaltı golü{(missing ? ", bu maçta eksik" : "")})";
+    }
+
+    // Aramadaki penaltıcının oyuncu numarası yoktur; eksik listesiyle adı karşılaştırılır.
+    private static string? ResearchedTaker(Side side, IReadOnlyList<TeamAbsence> absences)
+    {
+        if (side.Penalties is not { Taker: { } taker, TakerGoals: >= MinPenalties and var goals })
+            return null;
+
+        var missing = absences.Any(a => a.Team == side.Name && a.Status != TeamAbsence.Doubtful && GeminiAbsenceResearcher.SamePerson(a.Player, taker));
+
+        return $"{side.Name} {taker} ({goals} penaltı golü{(missing ? ", bu maçta eksik" : "")})";
     }
 }

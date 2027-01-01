@@ -148,11 +148,13 @@ export function insightFacts(f: ForecastResult, t: Translate, locale: string): I
           s.cornersFor != null && s.cornersAgainst != null
             ? t('insights.setPieces.corners', { n: s.matches, own: num(s.cornersFor), other: num(s.cornersAgainst) })
             : t('insights.setPieces.unknown'),
-          s.penaltiesMissed == null
-            ? t('insights.setPieces.penalties', { n: s.penaltyGoals })
-            : s.penaltyGoals + s.penaltiesMissed > 0
-              ? t('insights.setPieces.penaltiesTaken', { n: s.penaltyGoals + s.penaltiesMissed, goals: s.penaltyGoals })
-              : t('insights.setPieces.noPenalties'),
+          s.penaltyGoals == null
+            ? ''
+            : s.penaltiesMissed == null
+              ? t('insights.setPieces.penalties', { n: s.penaltyGoals })
+              : s.penaltyGoals + s.penaltiesMissed > 0
+                ? t('insights.setPieces.penaltiesTaken', { n: s.penaltyGoals + s.penaltiesMissed, goals: s.penaltyGoals })
+                : t('insights.setPieces.noPenalties'),
           s.goalTypes
             ? t('insights.setPieces.goalTypes', { n: s.goalTypes.matches, goals: s.goalTypes.foot + s.goalTypes.header + s.goalTypes.penalty, header: s.goalTypes.header, foot: s.goalTypes.foot, penalty: s.goalTypes.penalty })
             : ''

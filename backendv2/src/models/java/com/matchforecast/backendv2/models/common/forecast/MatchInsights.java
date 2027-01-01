@@ -129,12 +129,12 @@ public record MatchInsights(List<ScorerChance> scorers, List<PlayerImpact> impac
      * @param cornersFor Son maçlarında maç başına kullandığı korner; bilinmiyorsa null
      * @param cornersAgainst Son maçlarında maç başına rakibine verdiği korner; bilinmiyorsa null
      * @param matches Korner ortalamasının dayandığı maç sayısı
-     * @param penaltyGoals Bu sezon penaltıdan attığı gol
+     * @param penaltyGoals Bu sezon penaltıdan attığı gol; bilinmiyorsa null
      * @param level Düzey, korner ortalamasına göre; korner bilinmiyorsa null
-     * @param penaltiesMissed Bu sezon kaçırdığı penaltı; eski kayıtta null
+     * @param penaltiesMissed Bu sezon kaçırdığı penaltı; bilinmiyorsa ve eski kayıtta null
      * @param goalTypes Lig gollerinin türü; yalnızca Süper Lig ve 1. Lig takımlarında, bilinmiyorsa null
      */
-    public record SetPieceStrength(String team, Double cornersFor, Double cornersAgainst, int matches, int penaltyGoals, String level,
+    public record SetPieceStrength(String team, Double cornersFor, Double cornersAgainst, int matches, Integer penaltyGoals, String level,
                                    Integer penaltiesMissed, GoalTypes goalTypes) {
     }
 

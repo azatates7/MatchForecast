@@ -14,10 +14,10 @@ namespace MatchForecast.Models.Response;
 /// <param name="Tackles">Top kapma (tackles.total).</param>
 /// <param name="Interceptions">Top kesme / araya girme (tackles.interceptions).</param>
 /// <param name="Dribbles">Başarılı çalım (dribbles.success).</param>
-/// <param name="PenaltiesScored">Penaltıdan attığı gol (penalty.scored); takımın penaltıcısı bundan bulunur.</param>
+/// <param name="PenaltiesScored">Penaltıdan attığı gol (penalty.scored); takımın penaltıcısı bundan bulunur. Kaynak vermiyorsa null (Bzzoiro).</param>
 /// <param name="PenaltiesMissed">Kaçırdığı penaltı (penalty.missed).</param>
 public sealed record PlayerSeasonStats(int PlayerId, string Name, int Appearances, int Starts, int Minutes, int Goals, int Assists, double? Rating,
-    int Tackles = 0, int Interceptions = 0, int Dribbles = 0, int PenaltiesScored = 0, int PenaltiesMissed = 0);
+    int Tackles = 0, int Interceptions = 0, int Dribbles = 0, int? PenaltiesScored = null, int PenaltiesMissed = 0);
 
 /// <summary>
 /// Takımın öne çıkan oyuncusu (form satırında taşınır, gerekçe kartında kullanılır).

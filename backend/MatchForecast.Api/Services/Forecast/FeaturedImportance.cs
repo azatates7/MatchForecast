@@ -1,3 +1,4 @@
+using MatchForecast.Api.Services.Matches;
 using MatchForecast.Infrastructure.ApiFootball;
 using MatchForecast.Models.Response;
 
@@ -31,7 +32,7 @@ public static class FeaturedImportance
         // Maç sayfasındaki muhtemel skorla aynı: en olası sonuçla uyumlu olan.
         var score = ForecastChange.FullTime(o).Score;
 
-        return new FeaturedOutcome(fixtureId, o.Home, o.Draw, o.Away, forecast.Absences?.Broadcast,
+        return new FeaturedOutcome(fixtureId, o.Home, o.Draw, o.Away, BroadcastPages.WithDefault(forecast.Match, forecast.Absences?.Broadcast),
             Score(forecast.Match, forecast.Absences?.GlobalInterest),
             WithLineups: !forecast.LineupsAfterForecast && forecast.Lineups?.Any(l => l.Kind == TeamLineup.Official) == true,
             TopPick: top is null ? null : new FeaturedPick(top.Label, top.Confidence),
